@@ -1,0 +1,3 @@
+fixtures/feature-map/placeholder/todo.md:13 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
