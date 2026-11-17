@@ -21,6 +21,10 @@ const PLAYBOOKS = ["feature", "bugfix", "chore"];
 const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
+const RELATED_KINDS = ["pattern", "touches", "follow-up-of"];
+const RELATED_LINE = new RegExp(`^- #(\\d+) \\((${RELATED_KINDS.join("|")})\\): (\\S.*)$`);
+const RELATED_FORMAT = '"- #<N> (<kind>): <why>"';
+const RELATED_ACTIVE = ["In progress", "In review"];
 const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
 const NO_CHECKS_WAIT_MS = 60 * 1000;
 const FAILED_LOG_LINES = 80;
@@ -76,7 +80,9 @@ export function lintTicketBody(body) {
   const { sections, duplicates } = parseSections(body);
   const errors = [];
   for (const name of new Set(duplicates)) {
-    if (SECTIONS.includes(name)) errors.push(`section "## ${name}" appears more than once`);
+    if (SECTIONS.includes(name) || name === "Related") {
+      errors.push(`section "## ${name}" appears more than once`);
+    }
   }
   for (const name of SECTIONS) {
     const text = sections.get(name);
@@ -111,7 +117,58 @@ export function lintTicketBody(body) {
   if (playbook && !PLAYBOOKS.includes(playbook)) {
     errors.push(`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`);
   }
+
+  const related = sections.get("Related");
+  if (related !== undefined) {
+    const kinds = `kind is one of ${RELATED_KINDS.join(", ")}`;
+    const lines = related.split("\n").filter((line) => /^[-*] /.test(line));
+    if (lines.length === 0) {
+      errors.push(`"## Related" needs at least one line like ${RELATED_FORMAT}; ${kinds}`);
+    }
+    for (const line of lines) {
+      if (!RELATED_LINE.test(line)) {
+        errors.push(`"## Related" line "${line}" does not match ${RELATED_FORMAT}; ${kinds}`);
+      }
+    }
+  }
   return errors;
+}
+
+/** References under the optional `## Related` section: `[{ number, kind, why }]`. */
+export function parseRelated(body) {
+  const text = parseSections(body).sections.get("Related") ?? "";
+  return text.split("\n").flatMap((line) => {
+    const match = RELATED_LINE.exec(line);
+    return match ? [{ number: Number(match[1]), kind: match[2], why: match[3] }] : [];
+  });
+}
+
+/**
+ * The `Related:` block that `start` prints. Each reference carries its fetched state:
+ * `{ number, kind, title, state, status, mergedPrUrl }`, or `{ number, kind, error }` when the
+ * lookup failed. Empty when there are no references.
+ */
+export function relatedStatusLines(refs) {
+  if (refs.length === 0) return [];
+  const lines = ["Related:"];
+  const warnings = [];
+  for (const ref of refs) {
+    if (ref.error !== undefined) {
+      lines.push(`  #${ref.number} (${ref.kind}): lookup failed: ${ref.error}`);
+      continue;
+    }
+    const status = ref.status ?? "not on the board";
+    const pr = ref.mergedPrUrl ? `, merged in ${ref.mergedPrUrl}` : "";
+    lines.push(
+      `  #${ref.number} (${ref.kind}) ${ref.title}: ${ref.state.toLowerCase()}, ${status}${pr}`,
+    );
+    if (ref.kind === "touches" && RELATED_ACTIVE.includes(ref.status)) {
+      warnings.push(
+        `warning: #${ref.number} touches the same area and is ${ref.status}; expect to merge main (git merge origin/main) before ship`,
+      );
+    }
+  }
+  return [...lines, ...warnings];
 }
 
 /** Issue numbers listed under `## Blocked by` (empty for `none` or a missing section). */
@@ -323,6 +380,37 @@ function openBlockers(repo, numbers, cache = new Map()) {
     }
     const state = cache.get(n);
     return state !== "CLOSED" && state !== "MERGED";
+  });
+}
+
+/** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */
+function fetchRelated(board, refs) {
+  return refs.map((ref) => {
+    try {
+      const issue = ghJson([
+        "issue",
+        "view",
+        String(ref.number),
+        "-R",
+        board.repo,
+        "--json",
+        "title,state,closedByPullRequestsReferences",
+      ]);
+      let mergedPrUrl = null;
+      if (issue.state === "CLOSED") {
+        for (const pr of issue.closedByPullRequestsReferences ?? []) {
+          if (ghJson(["pr", "view", pr.url, "--json", "state"]).state === "MERGED") {
+            mergedPrUrl = pr.url;
+            break;
+          }
+        }
+      }
+      const status = board.item(ref.number)?.status ?? null;
+      return { ...ref, title: issue.title, state: issue.state, status, mergedPrUrl };
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return { ...ref, error: tail(error.message, 1) };
+    }
   });
 }
 
@@ -796,6 +884,12 @@ function cmdStart(args, ctx) {
   say(`# ${issue.title}`);
   say("");
   say((issue.body ?? "").trim());
+
+  const related = relatedStatusLines(fetchRelated(board, parseRelated(issue.body ?? "")));
+  if (related.length) {
+    say("");
+    say(related.join("\n"));
+  }
 }
 
 function evidenceIds(n) {
