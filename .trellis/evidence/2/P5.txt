@@ -1,0 +1,6 @@
+$ node tools/gate/run.mjs --only typecheck,boundaries,test
+✔ typecheck
+✔ test
+✔ boundaries
+
+gate: GREEN

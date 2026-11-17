@@ -1,0 +1,2 @@
+policy invalid: packages/cli/fixtures/policy-no-protected-paths.json
+  protectedPaths: Invalid input: expected array, received undefined
