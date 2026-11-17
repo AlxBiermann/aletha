@@ -2,7 +2,7 @@
 // Drives the Trellis CLI from sources against temp copies of fixture repos.
 // Usage: node .agents/skills/verify-trellis/scripts/drive.mjs doctor|cleanup|list|<feature>
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,6 +12,15 @@ const BIN = join(ROOT, "packages/cli/src/bin.ts");
 const FIXTURES = join(ROOT, "fixtures");
 const TEMP_PREFIX = "trellis-verify-";
 const MIN_NODE_MAJOR = 24;
+
+// Git variables set by a calling hook (GIT_DIR, GIT_INDEX_FILE) would point git at this repo.
+const ENV = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  GIT_AUTHOR_NAME: "trellis-verify",
+  GIT_AUTHOR_EMAIL: "trellis-verify@example.invalid",
+  GIT_COMMITTER_NAME: "trellis-verify",
+  GIT_COMMITTER_EMAIL: "trellis-verify@example.invalid",
+};
 
 class DriveFailure extends Error {}
 
@@ -37,9 +46,35 @@ export function withFixtures(names, callback) {
 
 /** Runs `trellis <args>` from sources in `cwd`; returns `{ code, out }` with stderr appended. */
 export function trellis(args, cwd) {
-  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", env: ENV });
   if (result.error) throw result.error;
   return { code: result.status ?? 1, out: result.stdout + result.stderr };
+}
+
+/** Runs `git <args>` in `cwd` with a fixed identity; throws with git's message on failure. */
+export function git(args, cwd) {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new DriveFailure(`git ${args.join(" ")}: ${result.stderr.trim()}`);
+}
+
+/** Makes `dir` a git repo with everything committed on `main`, then checks out branch `feature`. */
+export function initGitRepo(dir) {
+  git(["init", "-q", "-b", "main"], dir);
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", "base"], dir);
+  git(["switch", "-q", "-c", "feature"], dir);
+}
+
+/** Appends a line to each of `paths` in `dir` and commits the change. */
+export function commitChange(dir, paths) {
+  for (const path of paths) appendFileSync(join(dir, path), "// changed\n");
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", `change ${paths.join(", ")}`], dir);
 }
 
 /** Runs `trellis <args>` in `cwd`, prints the transcript, and asserts exit code and output. */
@@ -63,6 +98,8 @@ const FIXTURE_FILES = [
   "policy/valid/.trellis/policy.json",
   "policy/invalid/.trellis/policy.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
+  "feature-map/repo/src/greet/index.js",
+  "feature-map/repo/src/other.js",
   "feature-map/missing-section/no-gotchas.md",
   "feature-map/placeholder/todo.md",
   "feature-map/bad-status/bad-status.md",
@@ -70,6 +107,41 @@ const FIXTURE_FILES = [
 
 /** One driver per feature-map file in `features/` (file name without `.md`). */
 const FEATURES = {
+  "map-drift": () => {
+    const map = ".agents/skills/verify-demo/features/greet.md";
+    const covered = "src/greet/index.js";
+    const uncovered = "src/other.js";
+    withFixtures(
+      ["feature-map/repo", "feature-map/repo", "feature-map/repo"],
+      (coveredOnly, withMap, outside) => {
+        for (const dir of [coveredOnly, withMap, outside]) initGitRepo(dir);
+        commitChange(coveredOnly, [covered, uncovered]);
+        expectRun({
+          label: "covered file changed without its map drifts: map and path named",
+          args: ["map", "drift", "--base", "main"],
+          cwd: coveredOnly,
+          exit: 1,
+          includes: [`${map}: covered files changed since main`, `  ${covered}\n`, "fix: "],
+        });
+        commitChange(withMap, [covered, map]);
+        expectRun({
+          label: "covered file changed together with its map is accepted",
+          args: ["map", "drift", "--base", "main"],
+          cwd: withMap,
+          exit: 0,
+          includes: ["map drift ok: 1 map file(s), 2 changed file(s) since main"],
+        });
+        commitChange(outside, [uncovered]);
+        expectRun({
+          label: "change outside every covers is accepted",
+          args: ["map", "drift", "--base", "main"],
+          cwd: outside,
+          exit: 0,
+          includes: ["map drift ok: 1 map file(s), 1 changed file(s) since main"],
+        });
+      },
+    );
+  },
   "map-lint": () =>
     withFixtures(
       [

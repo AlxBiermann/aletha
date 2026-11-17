@@ -65,6 +65,10 @@ Check that nothing is left:
 - `copyFixture(name)`: copies `fixtures/<name>/` into a fresh temp dir and returns its path.
 - `withFixtures(names, callback)`: calls `callback(...dirs)` with temp copies, removes them after.
 - `trellis(args, cwd)`: runs the CLI from sources in `cwd`, returns `{ code, out }`.
+- `git(args, cwd)`: runs git in `cwd` with a fixed identity and without inherited `GIT_*`
+  variables; throws on a non-zero exit.
+- `initGitRepo(dir)`: commits everything in `dir` on `main`, then checks out branch `feature`.
+- `commitChange(dir, paths)`: appends a line to each path and commits.
 - `expectRun({ label, args, cwd, exit, includes })`: runs, prints the transcript, and fails the
   drive unless the exit code matches and the output contains every `includes` string.
 
