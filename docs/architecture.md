@@ -63,14 +63,15 @@ Code paths are relative to `packages/`.
 The rules live in `.dependency-cruiser.cjs` and run as `gate:boundaries`. Every new package or
 module boundary comes with its rule in the same PR.
 
-| Rule                 | Forbids                                                         |
-| -------------------- | --------------------------------------------------------------- |
-| `no-circular`        | any dependency cycle                                            |
-| `core-is-pure`       | `packages/core/src` importing Node builtins                     |
-| `core-only-zod`      | `packages/core/src` importing npm packages other than `zod`     |
-| `core-no-siblings`   | `packages/core/` importing other packages                       |
-| `package-entry-only` | importing another package's files other than its `src/index.ts` |
-| `tools-standalone`   | `tools/` importing from `packages/`                             |
+| Rule                 | Forbids                                                                       |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `no-circular`        | any dependency cycle                                                          |
+| `core-is-pure`       | `packages/core/src` importing Node builtins                                   |
+| `core-only-zod`      | `packages/core/src` importing npm packages other than `zod`                   |
+| `core-no-siblings`   | `packages/core/` importing other packages                                     |
+| `package-entry-only` | importing another package's files other than its `src/index.ts`               |
+| `cli-module-entry`   | `packages/cli/src` importing another module's files other than its `index.ts` |
+| `tools-standalone`   | `tools/` importing from `packages/`                                           |
 
 ## Repo contracts
 
