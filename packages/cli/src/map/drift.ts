@@ -25,7 +25,9 @@ function readCoverage(root: string): FeatureMapCoverage[] {
     const result = readFeatureMapCovers(readFileSync(join(root, file), "utf8"));
     if (result.ok) return { file, covers: result.covers };
     const findings = result.findings.map((f) => `\n  ${file}:${String(f.line)} ${f.message}`);
-    throw new DriftError(`cannot read covers of ${file}; run \`trellis map lint\`${findings.join("")}`);
+    throw new DriftError(
+      `cannot read covers of ${file}; run \`trellis map lint\`${findings.join("")}`,
+    );
   });
 }
 
@@ -52,7 +54,9 @@ export function driftMaps(base: string): number {
       for (const path of paths) console.error(`  ${path}`);
       console.error(`  ${FIX}`);
     }
-    console.error(`map drift: ${String(drift.length)} of ${String(maps.length)} map file(s) drifted`);
+    console.error(
+      `map drift: ${String(drift.length)} of ${String(maps.length)} map file(s) drifted`,
+    );
     return 1;
   } catch (error) {
     if (!(error instanceof DriftError)) throw error;

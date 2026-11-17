@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -34,16 +34,13 @@ function git(cwd: string, ...args: string[]): void {
 }
 
 /**
- * A throwaway repo from `fixtures/feature-map/repo` (map `greet.md` covers `src/greet/**`): a base
- * commit on `main` with one covered and one uncovered file, then branch `feature` checked out.
+ * A throwaway repo from `fixtures/feature-map/repo` (map `greet.md` covers `src/greet/**`, not
+ * `src/other.js`): everything committed on `main`, then branch `feature` checked out.
  */
 function tempRepo(): string {
   const dir = mkdtempSync(join(tmpdir(), "trellis-drift-"));
   repos.push(dir);
   cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), dir, { recursive: true });
-  mkdirSync(join(dir, "src/greet"), { recursive: true });
-  writeFileSync(join(dir, COVERED), "export const greet = (name) => `Hello, ${name}!`;\n");
-  writeFileSync(join(dir, UNCOVERED), "export const other = 1;\n");
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
