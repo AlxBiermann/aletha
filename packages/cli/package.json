@@ -1,0 +1,16 @@
+{
+  "name": "@trellis/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "trellis": "./src/bin.ts"
+  },
+  "dependencies": {
+    "@trellis/core": "workspace:*",
+    "commander": "^15.1.0"
+  }
+}

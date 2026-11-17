@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "board": {
+    "owner": "AlxBiermann",
+    "number": 1,
+    "repo": "AlxBiermann/trellis"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "AlxBiermann",
+      "grantedAt": "2026-11-17",
+      "reason": "Owner decision at bootstrap: auto-merge for PRs without protected paths from day 1; the PRD would unlock this at level 3."
+    }
+  }
+}
