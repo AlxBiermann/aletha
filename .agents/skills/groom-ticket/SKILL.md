@@ -10,7 +10,10 @@ description: Slice a requirement ticket labeled needs-grooming into Ready ticket
    Product logic first, promotion into the gate (`tools/`, human-merged) as its own ticket.
 3. Write each ticket as a file following `.github/ISSUE_TEMPLATE/ticket.md`. Proof criteria are
    observable behaviors, each provable by one command, with at least one rejecting case per
-   validator or gate. Name paths in Scope; list blockers by number.
+   validator or gate. Name paths in Scope; list blockers by number. Under `## Related`, add a
+   `pattern` line for merged or open work whose structure the ticket should copy, and a `touches`
+   line for every open ticket that changes the same files or config, so the agent expects to merge
+   `main`. Delete the section when neither applies.
 4. Create them: `node tools/ticket.mjs new <file> --status Ready --priority <parent> --size <XS-M>
 --milestone "<parent>" --label <module>`.
 5. On the parent: add a task list of the new tickets, replace label `needs-grooming` with `tracker`,

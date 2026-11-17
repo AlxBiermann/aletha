@@ -1,0 +1,5 @@
+ticket new: tools/fixtures/ticket-bad-related.md is not agent-ready:
+  - "## Related" line "- #2: the walking skeleton is the pattern to follow" does not match "- #<N> (<kind>): <why>"; kind is one of pattern, touches, follow-up-of
+next: fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog
+exit 1
+highest issue before 38, after 38

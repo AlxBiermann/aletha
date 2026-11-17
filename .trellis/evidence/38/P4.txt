@@ -1,0 +1,38 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+ ↓ tools/ticket.test.mjs > lintTicketBody > accepts a complete ticket
+ ↓ tools/ticket.test.mjs > lintTicketBody > accepts blocker refs and ignores template comments
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Goal" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Proof criteria" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Scope" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## PRD" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Blocked by" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Playbook" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a section that only holds a template comment as empty
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects a proof line without **P<n>**
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects a duplicate proof id
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects an invalid playbook
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects blockers that are not issue refs
+ ↓ tools/ticket.test.mjs > lintTicketBody > does not treat headings inside fenced code as sections
+ ↓ tools/ticket.test.mjs > ticket body parsing > parses blockers and proof ids
+ ↓ tools/ticket.test.mjs > ticket body parsing > splits a ticket file into title and body
+ ↓ tools/ticket.test.mjs > Related section > a body without the section is valid
+ ↓ tools/ticket.test.mjs > Related section > a valid section is accepted
+ ↓ tools/ticket.test.mjs > Related section > rejects a line without a kind
+ ↓ tools/ticket.test.mjs > Related section > rejects a line with an unknown kind
+ ↓ tools/ticket.test.mjs > Related section > rejects a line without a reason
+ ↓ tools/ticket.test.mjs > Related section > rejects an empty section
+ ✓ tools/ticket.test.mjs > related status > an open reference 1ms
+ ✓ tools/ticket.test.mjs > related status > a merged reference with its PR URL 0ms
+ ✓ tools/ticket.test.mjs > related status > warns for a touches reference that is In review 0ms
+ ✓ tools/ticket.test.mjs > related status > reports a failed lookup without refusing 0ms
+ ↓ tools/ticket.test.mjs > slug > builds a short ASCII branch slug
+ ↓ tools/ticket.test.mjs > parsePorcelainZ > lists both sides of a rename
+ ↓ tools/ticket.test.mjs > renderPrBody > closes the issue and lists protected paths
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 25 skipped (29)
+   Start at  22:49:48
+   Duration  71ms (import 51%, transform 31%, tests 9%, worker 9%)
+exit 0

@@ -19,8 +19,9 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    ticket is about that path.
 5. **Capture evidence** against the real artifact for every criterion:
    `node tools/evidence.mjs run P1 "<claim>" -- <command>`. Commands must run from a clean checkout;
-   CI executes them again. Prove that a check rejects bad input with `--expect-exit 1`. If a
-   `verify-*` skill exists, drive the feature through it.
+   CI executes them again, with colored output: prefix a command whose output you grep with
+   `NO_COLOR=1`. Prove that a check rejects bad input with `--expect-exit 1`. If a `verify-*`
+   skill exists, drive the feature through it.
 6. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again.
 7. **Reflect** (five minutes at most):
@@ -28,7 +29,8 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
      `correct` skill.
    - You needed a repo fact that was slow to find: put it where the next agent looks first (a
      clearer error message, a check, a skill reference), `AGENTS.md` last.
-   - Follow-up work: `node tools/ticket.mjs new <file.md>`. Do not widen this ticket.
+   - Follow-up work: `node tools/ticket.mjs new <file.md>` with a `## Related` line
+     `- #<this ticket> (follow-up-of): <why>`. Do not widen this ticket.
 
 Blocked on an irreversible or scope-changing decision:
 `node tools/ticket.mjs block <N> "<question, options, your recommendation>"`, then stop.
