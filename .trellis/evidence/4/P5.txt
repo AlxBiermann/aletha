@@ -1,0 +1,28 @@
+## valid feature map of a verify skill is accepted, README.md skipped
+$ trellis map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## missing section is named with the file
+$ trellis map lint .   (cwd: temp copy)
+no-gotchas.md:21 missing section "## Gotchas"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## placeholder is named with its line
+$ trellis map lint .   (cwd: temp copy)
+todo.md:13 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## invalid status is named by its key
+$ trellis map lint .   (cwd: temp copy)
+bad-status.md:5 status: Invalid option: expected one of "verified"|"draft"|"stale"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+drive map-lint: ok

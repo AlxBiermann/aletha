@@ -1,0 +1,3 @@
+fixtures/feature-map/bad-status/bad-status.md:5 status: Invalid option: expected one of "verified"|"draft"|"stale"
+map lint: 1 finding(s) in 1 file(s)
+exit 1

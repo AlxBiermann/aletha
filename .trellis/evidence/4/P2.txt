@@ -1,0 +1,3 @@
+fixtures/feature-map/missing-section/no-gotchas.md:21 missing section "## Gotchas"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
