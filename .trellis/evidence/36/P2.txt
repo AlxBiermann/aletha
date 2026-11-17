@@ -1,0 +1,4 @@
+
+  error cli-module-entry: packages/cli/src/program.ts → packages/cli/src/policy/extra.ts
+
+x 1 dependency violations (1 errors, 0 warnings). 16 modules, 19 dependencies cruised.

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "issue": 36,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "gate:boundaries is green on the branch with the cli-module-entry rule",
+      "command": "pnpm gate --only boundaries",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/36/P1.txt",
+      "sourceHash": "4d67350c655e49f78e53e62d220f91fc728456395be05d3a32b27bd8fdb3f2d4"
+    },
+    {
+      "id": "P2",
+      "claim": "In a temp repo copy, program.ts importing ./policy/extra.ts makes depcruise exit 1 naming cli-module-entry",
+      "command": "root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && cd \"$d\" && printf 'export const extra = 1;\\n' > packages/cli/src/policy/extra.ts && printf 'import { extra } from \"./policy/extra.ts\";\\nexport { extra };\\n' >> packages/cli/src/program.ts || exit 2; out=$(node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -q cli-module-entry || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/36/P2.txt",
+      "sourceHash": "4d67350c655e49f78e53e62d220f91fc728456395be05d3a32b27bd8fdb3f2d4"
+    },
+    {
+      "id": "P3",
+      "claim": "In a temp repo copy, policy/index.ts importing ./extra.ts is allowed: depcruise exits 0",
+      "command": "root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && cd \"$d\" && printf 'export const extra = 1;\\n' > packages/cli/src/policy/extra.ts && printf 'import { extra } from \"./extra.ts\";\\nexport { extra };\\n' >> packages/cli/src/policy/index.ts || exit 2; node_modules/.bin/depcruise --config .dependency-cruiser.cjs packages",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/36/P3.txt",
+      "sourceHash": "4d67350c655e49f78e53e62d220f91fc728456395be05d3a32b27bd8fdb3f2d4"
+    }
+  ]
+}

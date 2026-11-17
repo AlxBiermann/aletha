@@ -37,6 +37,14 @@ module.exports = {
       to: { path: "^packages/[^/]+/src/(?!index\\.ts$)", pathNot: "^packages/$1/" },
     },
     {
+      name: "cli-module-entry",
+      severity: "error",
+      comment:
+        "Inside packages/cli, a module is reached from outside only through src/<module>/index.ts.",
+      from: { path: "^packages/cli/src/([^/]+)" },
+      to: { path: "^packages/cli/src/[^/]+/(?!index\\.ts$)", pathNot: "^packages/cli/src/$1/" },
+    },
+    {
       name: "tools-standalone",
       severity: "error",
       comment: "Stage 0 tools never import product code (the gate never runs the code it checks).",
