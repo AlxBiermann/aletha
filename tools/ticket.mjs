@@ -330,49 +330,105 @@ function markerPath(n) {
   return join(ROOT, ".trellis", ".cache", `blocked-${n}`);
 }
 
-/** Value of a project field on an item from `gh project item-list --format json`. */
+/** Value of a project field on a board item (`status`, `priority`). */
 export function fieldValue(item, name) {
-  return item[name.toLowerCase()] ?? item[name] ?? null;
+  return item[name.toLowerCase()] ?? null;
 }
 
-/** GitHub project board, field and option ids resolved by name on every run. */
+const SINGLE_SELECT_NAME = "... on ProjectV2ItemFieldSingleSelectValue { name }";
+
+const PROJECT_QUERY = `query($owner: String!, $number: Int!) {
+  repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {
+    id
+    fields(first: 30) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } }
+  } } }
+}`;
+
+const BOARD_QUERY = `query($owner: String!, $number: Int!, $cursor: String) {
+  repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {
+    items(first: 100, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id
+        content { ... on Issue { number state title repository { nameWithOwner } } }
+        status: fieldValueByName(name: "Status") { ${SINGLE_SELECT_NAME} }
+        priority: fieldValueByName(name: "Priority") { ${SINGLE_SELECT_NAME} }
+      }
+    }
+  } } }
+}`;
+
+const ISSUE_ITEMS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) {
+    projectItems(first: 10) { nodes {
+      id
+      project { number }
+      status: fieldValueByName(name: "Status") { ${SINGLE_SELECT_NAME} }
+    } }
+  } }
+}`;
+
+/** `gh api graphql`; numbers are passed typed, null variables are omitted. Returns `data`. */
+function graphql(query, variables) {
+  const args = ["api", "graphql", "-f", `query=${query}`];
+  for (const [name, value] of Object.entries(variables)) {
+    if (value === null || value === undefined) continue;
+    args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
+  }
+  const result = gh(args);
+  let parsed;
+  try {
+    parsed = JSON.parse(result.out);
+  } catch {
+    parsed = null;
+  }
+  if (result.code !== 0 || !parsed?.data) {
+    throw new Refusal(
+      `GitHub GraphQL query failed (${JSON.stringify(variables)}):\n${tail(result.out, 20)}`,
+      "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again",
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * GitHub project board. Project id and single-select fields are read once per process; items are
+ * read with minimal GraphQL selections (one point per 100 items).
+ */
 class Board {
   constructor(policy) {
     this.owner = policy.board.owner;
-    this.number = String(policy.board.number);
+    this.number = Number(policy.board.number);
+    const [repoOwner, repoName] = policy.board.repo.split("/");
     this.repo = policy.board.repo;
+    this.repoOwner = repoOwner;
+    this.repoName = repoName;
   }
 
-  get fields() {
-    this.cachedFields ??= ghJson([
-      "project",
-      "field-list",
-      this.number,
-      "--owner",
-      this.owner,
-      "--format",
-      "json",
-      "--limit",
-      "100",
-    ]).fields;
-    return this.cachedFields;
+  get project() {
+    if (!this.cachedProject) {
+      const data = graphql(PROJECT_QUERY, { owner: this.owner, number: this.number });
+      const project = data.repositoryOwner?.projectV2;
+      if (!project) {
+        throw new Refusal(
+          `project ${this.owner}/${this.number} not found`,
+          "fix board.owner and board.number in .trellis/policy.json",
+        );
+      }
+      this.cachedProject = {
+        id: project.id,
+        fields: project.fields.nodes.filter((field) => field.name !== undefined),
+      };
+    }
+    return this.cachedProject;
   }
 
   get projectId() {
-    this.cachedProjectId ??= ghJson([
-      "project",
-      "view",
-      this.number,
-      "--owner",
-      this.owner,
-      "--format",
-      "json",
-    ]).id;
-    return this.cachedProjectId;
+    return this.project.id;
   }
 
   field(name) {
-    const field = this.fields.find((f) => f.name === name);
+    const field = this.project.fields.find((f) => f.name === name);
     if (!field || !Array.isArray(field.options)) {
       throw new Refusal(
         `project ${this.owner}/${this.number} has no single-select field "${name}"`,
@@ -401,39 +457,58 @@ class Board {
     return index === -1 ? Number.MAX_SAFE_INTEGER : index;
   }
 
-  /** Issue items of this repo on the board. */
+  /**
+   * Issue items of this repo on the board:
+   * `{ id, status, priority, content: { type, number, state, title, repository } }`.
+   */
   items() {
-    const { items } = ghJson([
-      "project",
-      "item-list",
-      this.number,
-      "--owner",
-      this.owner,
-      "--limit",
-      "500",
-      "--format",
-      "json",
-    ]);
-    return (items ?? []).filter((item) => {
-      const content = item.content;
-      if (content?.type !== "Issue" || typeof content.number !== "number") return false;
-      const repo =
-        typeof content.repository === "string"
-          ? content.repository
-          : content.repository?.nameWithOwner;
-      return repo === undefined || repo.toLowerCase() === this.repo.toLowerCase();
-    });
+    const items = [];
+    let cursor = null;
+    do {
+      const variables = { owner: this.owner, number: this.number, cursor };
+      const page = graphql(BOARD_QUERY, variables).repositoryOwner?.projectV2?.items;
+      if (!page) {
+        throw new Refusal(
+          `project ${this.owner}/${this.number} not found`,
+          "fix board.owner and board.number in .trellis/policy.json",
+        );
+      }
+      for (const node of page.nodes) {
+        const content = node.content;
+        if (typeof content?.number !== "number") continue;
+        const repo = content.repository.nameWithOwner;
+        if (repo.toLowerCase() !== this.repo.toLowerCase()) continue;
+        items.push({
+          id: node.id,
+          status: node.status?.name ?? null,
+          priority: node.priority?.name ?? null,
+          content: {
+            type: "Issue",
+            number: content.number,
+            state: content.state,
+            title: content.title,
+            repository: repo,
+          },
+        });
+      }
+      cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (cursor !== null);
+    return items;
   }
 
-  itemFor(n, items = this.items()) {
-    return items.find((item) => item.content.number === n) ?? null;
+  /** The board item of one issue as `{ id, status }`, or null when it is not on the board. */
+  item(n) {
+    const variables = { owner: this.repoOwner, name: this.repoName, number: n };
+    const nodes = graphql(ISSUE_ITEMS_QUERY, variables).repository?.issue?.projectItems.nodes;
+    const node = (nodes ?? []).find((candidate) => candidate.project?.number === this.number);
+    return node ? { id: node.id, status: node.status?.name ?? null } : null;
   }
 
   addItem(url) {
     return ghJson([
       "project",
       "item-add",
-      this.number,
+      String(this.number),
       "--owner",
       this.owner,
       "--url",
@@ -443,10 +518,10 @@ class Board {
     ]).id;
   }
 
-  /** Re-reads the item and sets the option only if the field differs (adds a missing item). */
-  ensure(n, url, option) {
-    const item = this.itemFor(n);
-    if (item && fieldValue(item, option.field) === option.name) return;
+  /** Re-reads the issue's Status and sets it only if it differs (adds a missing item). */
+  ensureStatus(n, url, option) {
+    const item = this.item(n);
+    if (item && item.status === option.name) return;
     this.set(item?.id ?? this.addItem(url), option);
   }
 
@@ -556,7 +631,7 @@ function cmdNew(args, ctx) {
   // Built-in project workflows may overwrite Status right after item-add: set it last, verify.
   board.set(itemId, statusOption);
   sleep(STATUS_SETTLE_MS);
-  board.ensure(Number(number), url, statusOption);
+  board.ensureStatus(Number(number), url, statusOption);
   say(`#${number}`);
 }
 
@@ -580,7 +655,7 @@ function cmdNext(args, ctx) {
   const cache = new Map();
 
   const ready = items
-    .filter((item) => fieldValue(item, "Status") === "Ready")
+    .filter((item) => item.content.state === "OPEN" && fieldValue(item, "Status") === "Ready")
     .map((item) => ({ number: item.content.number, priority: fieldValue(item, "Priority") }))
     .sort(byPriority);
   for (const candidate of ready) {
@@ -660,7 +735,7 @@ function cmdStart(args, ctx) {
   const mainRed = hasLabel(issue, "main-red");
   const board = new Board(policy);
   const items = board.items();
-  const item = board.itemFor(n, items);
+  const item = items.find((candidate) => candidate.content.number === n) ?? null;
   if (!item && !mainRed) {
     throw new Refusal(
       `#${n} is not on the project board`,
@@ -790,7 +865,9 @@ function failedCheckLogs(repo, pr) {
 function waitForChecks(repo, pr) {
   const started = Date.now();
   for (;;) {
-    const result = gh(["pr", "checks", String(pr), "-R", repo, "--watch", "--fail-fast"], {
+    // Each watch refresh is a GraphQL request; poll every 20 s instead of gh's default 10 s.
+    const watch = ["--watch", "--fail-fast", "--interval", "20"];
+    const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
       timeout: MERGE_TIMEOUT_MS,
     });
     if (result.code === 0) return;
@@ -855,7 +932,7 @@ function finishMerged(board, n, issueUrl, branch, prUrl, done) {
   gitOk(["checkout", "main"]);
   gitOk(["pull", "--ff-only", "origin", "main"]);
   git(["branch", "-D", branch]);
-  board.ensure(n, issueUrl, done);
+  board.ensureStatus(n, issueUrl, done);
   say(`merged: ${prUrl}`);
 }
 
@@ -1043,14 +1120,14 @@ function cmdShip(args, ctx) {
   const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits));
 
   // (7) In review
-  board.ensure(n, issue.url, inReview);
+  board.ensureStatus(n, issue.url, inReview);
 
   // (8) protected paths or auto-merge disabled: a human merges
   if (hits.length || !enabled) {
     gitOk(["checkout", "main"]);
     // Built-in project workflows may overwrite Status after PR linking: verify once more.
     sleep(STATUS_SETTLE_MS);
-    board.ensure(n, issue.url, inReview);
+    board.ensureStatus(n, issue.url, inReview);
     say(`awaiting human merge: ${pr.url}`);
     if (hits.length) {
       for (const hit of hits) say(`  ${hit.file} ← ${hit.pattern}`);
@@ -1099,7 +1176,7 @@ function cmdBlock(args, ctx) {
     ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
   );
   ghOk(["issue", "edit", String(n), "-R", repo, "--add-label", "needs-human"]);
-  board.ensure(n, issue.url, backlog);
+  board.ensureStatus(n, issue.url, backlog);
   mkdirSync(join(ROOT, ".trellis", ".cache"), { recursive: true });
   writeFileSync(markerPath(n), `${question}\n`);
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
