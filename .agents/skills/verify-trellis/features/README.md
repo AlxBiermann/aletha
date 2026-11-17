@@ -28,4 +28,5 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 
 | Feature                           | Command                | Status   |
 | --------------------------------- | ---------------------- | -------- |
+| [map-lint](./map-lint.md)         | `trellis map lint`     | verified |
 | [policy-check](./policy-check.md) | `trellis policy check` | verified |

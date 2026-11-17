@@ -58,8 +58,57 @@ export function expectRun({ label, args, cwd, exit, includes = [] }) {
   console.log("ok\n");
 }
 
+/** Fixture files the drivers below rely on; `doctor` checks that each exists. */
+const FIXTURE_FILES = [
+  "policy/valid/.trellis/policy.json",
+  "policy/invalid/.trellis/policy.json",
+  "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
+  "feature-map/missing-section/no-gotchas.md",
+  "feature-map/placeholder/todo.md",
+  "feature-map/bad-status/bad-status.md",
+];
+
 /** One driver per feature-map file in `features/` (file name without `.md`). */
 const FEATURES = {
+  "map-lint": () =>
+    withFixtures(
+      [
+        "feature-map/repo",
+        "feature-map/missing-section",
+        "feature-map/placeholder",
+        "feature-map/bad-status",
+      ],
+      (repo, missingSection, placeholder, badStatus) => {
+        expectRun({
+          label: "valid feature map of a verify skill is accepted, README.md skipped",
+          args: ["map", "lint"],
+          cwd: repo,
+          exit: 0,
+          includes: ["map lint ok: 1 file(s)"],
+        });
+        expectRun({
+          label: "missing section is named with the file",
+          args: ["map", "lint", "."],
+          cwd: missingSection,
+          exit: 1,
+          includes: ['no-gotchas.md:21 missing section "## Gotchas"'],
+        });
+        expectRun({
+          label: "placeholder is named with its line",
+          args: ["map", "lint", "."],
+          cwd: placeholder,
+          exit: 1,
+          includes: ['todo.md:13 placeholder "TODO"'],
+        });
+        expectRun({
+          label: "invalid status is named by its key",
+          args: ["map", "lint", "."],
+          cwd: badStatus,
+          exit: 1,
+          includes: ["bad-status.md:5 status: "],
+        });
+      },
+    ),
   "policy-check": () =>
     withFixtures(["policy/valid", "policy/invalid"], (valid, invalid) => {
       expectRun({
@@ -98,9 +147,9 @@ function doctor() {
     if (code === 0) console.log(`trellis --version: ${out.trim()}`);
     else problems.push(`\`trellis --version\` exited ${code}: ${out.trim()}`);
   }
-  for (const name of ["policy/valid", "policy/invalid"]) {
-    if (!existsSync(join(FIXTURES, name, ".trellis/policy.json"))) {
-      problems.push(`fixture missing: fixtures/${name}/.trellis/policy.json; restore it from git`);
+  for (const file of FIXTURE_FILES) {
+    if (!existsSync(join(FIXTURES, file))) {
+      problems.push(`fixture missing: fixtures/${file}; restore it from git`);
     }
   }
   if (problems.length > 0) {
