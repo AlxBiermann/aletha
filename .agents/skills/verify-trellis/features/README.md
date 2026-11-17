@@ -1,0 +1,31 @@
+# Trellis feature map
+
+The feature map lists what the `trellis` CLI does from a user's point of view, which source files
+implement each feature, and how to drive it with the `verify-trellis` skill. One file per feature;
+the file name (without `.md`) is the feature id and the `scripts/drive.mjs` subcommand.
+
+## File format
+
+Frontmatter:
+
+- `covers`: non-empty list of repo-relative globs of the source files that implement the feature.
+  A change to a covered file means the feature must be driven again and its map file updated.
+- `last_verified`: ISO date (`YYYY-MM-DD`) of the last successful drive.
+- `status`: `verified` (driven end to end on `last_verified`), `draft` (not yet driven), or
+  `stale` (covered files changed since).
+
+Body: exactly these H2 sections, in this order, none empty:
+
+1. `Sub-features`: the behaviors the feature has, one bullet each.
+2. `How to get to it (user POV)`: the command a user types and what they see.
+3. `Driving it with the CLI harness`: the `drive.mjs` command, the fixtures it uses, and what it
+   asserts.
+4. `Gotchas`: what surprised the last person who drove it.
+
+No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty sections.
+
+## Features
+
+| Feature                           | Command                | Status   |
+| --------------------------------- | ---------------------- | -------- |
+| [policy-check](./policy-check.md) | `trellis policy check` | verified |

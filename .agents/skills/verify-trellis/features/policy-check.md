@@ -1,0 +1,42 @@
+---
+covers:
+  - "packages/core/src/policy*"
+  - "packages/cli/src/policy/**"
+last_verified: 2026-11-17
+status: verified
+---
+
+# policy check
+
+## Sub-features
+
+- Validates `.trellis/policy.json` in the working directory against schema version 1.
+- Takes an optional path argument to validate another policy file.
+- Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
+- Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem
+  starting with the dotted key path (for example `protectedPaths: …`), and exits 1.
+- Missing file or malformed JSON: prints `policy invalid` with the read or parse error and exits 1.
+
+## How to get to it (user POV)
+
+From the root of a repo that has a `.trellis/policy.json`, run `trellis policy check`. During
+development the command is `node packages/cli/src/bin.ts policy check`, run inside the repo being
+checked. A user sees a single `policy ok` line, or `policy invalid` followed by the keys to fix.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-trellis/scripts/drive.mjs policy-check`. It copies
+`fixtures/policy/valid/` and `fixtures/policy/invalid/` (the second lacks `protectedPaths`) into
+`trellis-verify-*` temp directories, runs `policy check` in each, and asserts exit 0 with
+`policy ok` for the valid copy and exit 1 naming `protectedPaths` for the invalid one. Both
+transcripts are printed; the temp directories are removed afterwards.
+
+## Gotchas
+
+- The default path is relative to the working directory, not the repo root: run the command from
+  the repo you want to check.
+- Error lines come from zod, so the text after the key path (for example
+  `Invalid input: expected array, received undefined`) can change with a zod upgrade; assert on the
+  key path only.
+- The CLI resolves its dependencies relative to `packages/cli`, so `pnpm install` must have run in
+  this checkout even when the working directory is a temp copy.
