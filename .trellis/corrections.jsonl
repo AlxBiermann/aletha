@@ -1,0 +1,1 @@
+{"date":"2026-11-17","class":"guard-parses-shell-loosely","source":"https://github.com/AlxBiermann/trellis/issues/46","note":"The command guard read shell keywords, gh flags before subcommands, wrappers and GIT_CONFIG_* exports too loosely, so forbidden commands passed and unreadable hook input was allowed.","rule":"hook:command-guard"}
