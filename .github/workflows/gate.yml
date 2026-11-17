@@ -1,0 +1,91 @@
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gate
+      - name: Re-run evidence
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/evidence.mjs rerun --check
+      - name: Proof criteria coverage
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ticket.mjs coverage
+
+  main-red:
+    needs: gate
+    if: failure() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open a main-red issue unless one is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --label main-red --state open --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "A main-red issue is already open."
+            exit 0
+          fi
+          gh label create main-red --color B60205 --description "main is red; fix before anything else" --force
+          {
+            echo "## Goal"
+            echo
+            echo "The gate failed on main at $SHA: $RUN_URL. Make main green again."
+            echo
+            echo "## Proof criteria"
+            echo
+            echo "- [ ] **P1** \`pnpm gate\` exits 0."
+            echo
+            echo "## Scope"
+            echo
+            echo "Whatever the failing run names."
+            echo
+            echo "## PRD"
+            echo
+            echo "process"
+            echo
+            echo "## Blocked by"
+            echo
+            echo "none"
+            echo
+            echo "## Playbook"
+            echo
+            echo "bugfix"
+          } > "$RUNNER_TEMP/body.md"
+          gh issue create --title "main is red: ${SHA:0:7}" --label main-red --body-file "$RUNNER_TEMP/body.md"

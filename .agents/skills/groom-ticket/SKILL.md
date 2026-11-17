@@ -1,0 +1,21 @@
+---
+name: groom-ticket
+description: Slice a requirement ticket labeled needs-grooming into Ready tickets an agent can finish in one PR. Use when the board has nothing Ready, when asked to groom, refine, slice, or plan a ticket, or when ticket.mjs next names a ticket to groom.
+---
+
+# Groom a ticket
+
+1. Read the ticket, the rows for its requirement IDs in `docs/prd.md`, and `docs/architecture.md`.
+2. Slice it into tickets that each fit one PR: one behavior, size M at most, ordered by dependency.
+   Product logic first, promotion into the gate (`tools/`, human-merged) as its own ticket.
+3. Write each ticket as a file following `.github/ISSUE_TEMPLATE/ticket.md`. Proof criteria are
+   observable behaviors, each provable by one command, with at least one rejecting case per
+   validator or gate. Name paths in Scope; list blockers by number.
+4. Create them: `node tools/ticket.mjs new <file> --status Ready --priority <parent> --size <XS-M>
+--milestone "<parent>" --label <module>`.
+5. On the parent: add a task list of the new tickets, replace label `needs-grooming` with `tracker`,
+   leave it in Backlog.
+6. Close every `tracker` ticket whose listed tickets are all closed.
+
+A decision only the owner can make (pricing, naming, scope cuts): `node tools/ticket.mjs block`
+on the parent instead of guessing.

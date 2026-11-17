@@ -1,0 +1,285 @@
+# PRD: Trellis – agentische Entwicklung nach dem „Trust first, then parallel“-Prinzip
+
+Nov 17, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
+
+## Überblick
+
+Trellis macht ein bestehendes Repo in einem Tag zu einer Umgebung, in der Coding-Agenten ihre Arbeit selbst belegen. Mehr Autonomie wie Parallelität und Auto-Merge gibt es erst, wenn die Messwerte sie rechtfertigen.
+
+Viele Teams starten Agenten parallel, bevor deren Arbeit prüfbar ist. Die Folge sind mehr Review-Last, mehr Reverts und eine Codebasis, die mit jedem Workaround schlechter wird. Lauren Tan und das Grok-Bot-Team bei SpaceXAI gehen umgekehrt vor: erst Verifikation und deterministische Leitplanken, dann Parallelität. Laut ihrem Talk vom 11.11.2026 kamen so im Oktober rund 11.000 PRs bei etwa 0,5 % Revert-Rate zusammen. Die Zahlen sind selbst berichtet.
+
+Trellis verpackt diese Reihenfolge als Produkt. Dazu gehören ein Verifikations-Skill mit Feature Map, Guardrail-Presets, ein Korrektur-Loop und Gates in Harness und CI. Eine Factory für autonome Läufe wird stufenweise freigeschaltet. Ein Cockpit zeigt Stufe, Kennzahlen und Belege.
+
+**Zielgruppe:** Produktteams mit 3 bis 50 Entwicklerinnen und Entwicklern, die Claude Code, Cursor oder Codex schon nutzen. Den Anfang machen TypeScript/React-Web- und Electron-Apps.
+
+**Kernwette:** Knapp ist nicht die Rechenzeit der Agenten, sondern Vertrauen. Wer Vertrauen messbar macht, kann Automatisierung sicher freischalten.
+
+## Problem und Kontext
+
+Agenten schreiben heute schneller Code, als Teams ihn prüfen können. Ohne Verifikation wächst deshalb vor allem der Slop.
+
+- **Review ist der Engpass.** Menschen lesen Diffs, statt das Ergebnis zu sehen. Mit mehr Agenten wächst die Review-Last linear.
+- **Agenten kopieren, was sie vorfinden.** Ein Workaround in der Codebasis wird zur Vorlage für die nächsten zehn.
+- **Korrekturen landen als Prosa.** Teams schreiben Regeln in AGENTS.md oder Cursor Rules. Agenten befolgen sie unzuverlässig, und nichts setzt sie durch.
+- **Parallelität kommt vor Vertrauen.** Laut Tan ergeben 100 Cloud Agents ohne Vertrauen nur „a pile of garbage pull requests“.
+- **Die Bausteine liegen verstreut.** pstack, Playwright CLI, Chrome DevTools MCP, ESLint-Plugins, Claude-Code-Hooks und Cursor Automations gibt es einzeln. Niemand verdrahtet sie in der richtigen Reihenfolge, und niemand misst, wann mehr Autonomie sicher ist.
+
+Tan fasst es selbst zusammen: „if your inner coding loop produces slop, then automating that loop just produces more slop“. Ihr Setup hat rund sechs Monate gebraucht. Sie warnt, dass die Installation von pstack es nicht reproduziert.
+
+**Warum jetzt:** AGENTS.md und Agent Skills sind inzwischen harness-übergreifende Standards. Hooks, Cloud Agents und Automations sind allgemein verfügbar. Teams wechseln zwischen Claude Code, Cursor und Codex und brauchen deshalb eine neutrale Vertrauensschicht, die das Repo selbst mitbringt.
+
+## Ziele und Nicht-Ziele
+
+Trellis ist erfolgreich, wenn ein Team am ersten Tag einen belegten Agenten-PR merged. Danach darf die Autonomie nur wachsen, solange die Revert-Rate stabil bleibt.
+
+| Ziel | Messgröße | Zielwert (Vorschlag) |
+| --- | --- | --- |
+| Schneller Einstieg | Zeit von `trellis init` bis zum ersten gemergten PR mit Beleg | ≤ 1 Arbeitstag |
+| Belegte Arbeit | Anteil der UI-PRs mit Video- oder Screenshot-Beleg | ≥ 90 % ab Stufe 2 |
+| Korrekturen werden Struktur | Median-Zeit von der zweiten gleichen Korrektur bis zum Check in CI | ≤ 7 Tage |
+| Qualität hält bei mehr Autonomie | Revert-Rate gemergter PRs, rollierend über 30 Tage | ≤ 2 % ab Stufe 3 |
+| Review wird entlastet | Menschliche Review-Minuten je gemergtem PR | −50 % nach 8 Wochen |
+
+**Nicht-Ziele**
+
+- Kein eigener Coding-Agent und kein eigenes Modell. Trellis arbeitet mit den Harnesses, die das Team schon nutzt.
+- Kein App-Framework wie Dune. Trellis liefert Leitplanken und Migrationshilfe, über die Architektur entscheidet das Team.
+- PR-Volumen ist kein Ziel. Es wird angezeigt, aber nie als Erfolg ausgewiesen.
+- Kein eigener Cloud-Compute für Agenten in v1. Die Läufe nutzen Cursor Cloud Agents, GitHub Actions oder lokale Harnesses.
+- Kein Auto-Merge für Infrastruktur, Migrationen, Auth, Deploy und CI-Konfiguration, auch nicht auf der höchsten Stufe.
+
+## Zielgruppen und Personas
+
+Die Engineering-Leitung kauft Trellis. Die Tech Lead, die den „Garten“ der Codebasis pflegt, nutzt es täglich.
+
+| Persona | Rolle | Job-to-be-done | Größter Schmerz heute |
+| --- | --- | --- | --- |
+| Tech Lead „Gärtnerin“ (primär) | Pflegt Codebasis und Agenten-Setup | Wenn Agenten mehr übernehmen, soll die Codebasis nicht verfallen, ohne dass ich jeden Diff lese. | Sie korrigiert dieselben Fehler immer wieder per Review-Kommentar. |
+| Product Engineer | Gibt täglich Aufgaben an Agenten | Ich will „fertig“ sagen können und einen Beleg dafür haben. | Der Agent meldet Erfolg, aber die App ist kaputt. |
+| Engineering-Leitung (Käufer) | Verantwortet Durchsatz und Risiko | Bevor ich mehr Autonomie erlaube, will ich sehen, ob Agenten-Arbeit sicherer wird. | Es gibt keine Kennzahl zwischen Hype und Verbot. |
+| Drive-by-Contributor (PM, Design) | Macht kleine Änderungen mit wenig Kontext | Ich will eine Kleinigkeit ändern, ohne das Kernteam zu belasten. | Er weiß nicht, welche Regeln gelten und wie man prüft. |
+
+Sekundäres Segment sind Solo-Entwickler und kleine Agenturen. Sie nutzen den Open-Source-Kern im Self-Service und sind der Weg zu späteren Teamkunden.
+
+## Produktprinzipien
+
+Die Prinzipien folgen Tans umgekehrter Vertrauenspyramide: Korrekturen landen so weit unten wie möglich, also in Architektur, Typen und Lint, und Prosa sowie menschliches Review kommen zuletzt.
+
+1. **Struktur vor Prosa.** Jede Regel braucht eine Durchsetzung durch Typ, Lint, Test oder CI-Check. Trellis markiert AGENTS.md-Einträge ohne Durchsetzung und legt sie in die Korrektur-Queue.
+2. **Fertig heißt belegt.** Ein Agent ist erst fertig, wenn die Checks grün sind und ein Laufzeit-Beleg vorliegt.
+3. **Vertrauen wird verdient, nicht eingestellt.** Messwerte schalten Parallelität und Auto-Merge frei. Verschlechtern sich die Werte, entzieht Trellis die Freigabe wieder.
+4. **Das Repo ist die Quelle der Wahrheit.** Skills, Feature Map, Regeln und Merge-Politik liegen als Dateien im Repo und sind harness-neutral.
+5. **Bring your own agent.** Trellis ersetzt keinen Harness, sondern macht jeden vorhandenen verlässlicher.
+6. **Nur bei Irreversiblem fragen.** Agenten warten nicht auf Menschen. Ausnahmen sind Migrationen, Löschungen, Deploys und Geheimnisse.
+7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Trellis-Politik sind geschützte Pfade.
+8. **Weniger, aber besserer Code.** Trellis belohnt Löschen und Ursachen-Fixes, nicht Volumen.
+
+## Lösung: Produktaufbau
+
+Trellis besteht aus sechs Modulen. Drei liegen als Dateien im Repo, drei laufen in Harness, CI und Cockpit.
+
+&#91;embedded content: Architektur · 6 Module, Factory gesperrt bis Stufe 3\]
+
+Der Agent liest Skills und Regeln aus dem Repo, und die Gates prüfen jeden PR. Erst ab Stufe 3 schaltet das Cockpit die Factory frei. Korrekturen aus Review und Reverts fließen zurück in den Loop.
+
+| Modul | Lieferform | Inhalt |
+| --- | --- | --- |
+| Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
+| Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, Baseline-Ratchet und dependency-cruiser-Regeln |
+| Loop | Open Source und Cockpit | Korrektur-Queue, `trellis correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
+| Gates | Open-Source-Hooks und GitHub App | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
+| Cockpit | SaaS oder Self-Hosting | Stufen und Gate-Status, Kennzahlen, Artefakt-Review, Stichproben nach dem Merge |
+| Factory | GitHub App mit Cursor Automations oder GitHub Actions | Auto-Merge mit Allowlist, Auto-Revert, Signal-Automationen, Release-Fuzzing |
+
+Der Einstieg ist `npx trellis init`. Danach nutzen Teams `trellis verify`, `trellis correct`, `trellis level` und `trellis metrics`.
+
+## Kern-User-Journeys
+
+Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der Weg von der Korrektur zur Regel und, ab Stufe 4, der Weg vom Signal zum Fix.
+
+### J1 Einstieg: erster belegter PR an Tag 1
+
+1. Die Tech Lead führt `npx trellis init` im Repo aus. Trellis erkennt Stack, Paketmanager, Harness und CI.
+2. Trellis legt die Skills unter `.agents/skills/` ab, verlinkt sie für Claude Code und Cursor und schreibt eine kurze AGENTS.md.
+3. Der Verifikations-Generator befragt das Repo, nicht die Nutzerin. Er erzeugt `verify-<app>` mit Launch, Doctor, Drive, Evidence, Cleanup und drei bis fünf Feature-Map-Dateien.
+4. Trellis führt den Skill einmal Ende-zu-Ende aus. Scheitert der Lauf, gilt der Skill als Entwurf, und Trellis zeigt, was fehlt.
+5. Die Guardrail-Presets starten im Baseline-Modus. Neuer Code muss die Regeln erfüllen, der Altbestand steht auf einer Liste, die nur schrumpfen darf.
+6. Die erste Aufgabe geht an den Agenten. Das Stop-Gate erzwingt Checks und Beleg, und der PR enthält das Video. Damit ist Stufe 0 erreicht.
+
+### J2 Innerer Loop: eine Aufgabe
+
+1. Die Absicht wird mit Beweiskriterium formuliert, zum Beispiel „Theme bleibt nach Reload erhalten“.
+2. Der Agent wählt ein Playbook: Bugfix, Feature, Performance oder Prototyp.
+3. Bei jedem Edit laufen Format und Lint. Die Meldungen nennen die Ursachen-Lösung, nicht nur das Verbot.
+4. Der Agent öffnet die passende Feature-Map-Datei, fährt den echten Nutzerpfad und sammelt Belege.
+5. Das Gate lässt den Agenten erst enden, wenn Typen, Lint, Tests, Feature-Map-Drift und Beleg stimmen.
+6. Der PR enthält die Belege. Bis Stufe 2 merged ein Mensch nach Sichtung der Artefakte, ab Stufe 3 läuft Auto-Merge auf erlaubten Pfaden.
+
+### J3 Korrektur-Loop: aus Review wird Regel
+
+1. Trellis sammelt Korrektursignale: Review-Kommentare, Reverts, Workaround-Kommentare, abgelehnte Agenten-PRs und manuelle Einträge.
+2. Einmal pro Woche gruppiert `trellis correct` sie in Fehlerklassen. Eine Klasse zählt ab zwei Vorkommen.
+3. Für jede Klasse schlägt Trellis die höchste wirksame Ebene vor: Architektur, dann Typ, Lint, Test und zuletzt Doku.
+4. Der neue Check muss an einem echten früheren Fehler anschlagen. Ohne diesen Nachweis wird er nicht gemergt.
+5. Die Tech Lead nimmt den Vorschlag an oder verwirft ihn. Angenommene Regeln landen in der Durchsetzungstabelle, und Agenten bauen den Altbestand ab.
+
+### J4 Äußerer Loop: vom Signal zum Fix (ab Stufe 4)
+
+1. Ein Signal kommt aus einem kuratierten Slack-Kanal, aus Sentry, Linear oder dem Support.
+2. Ein Triage-Agent dedupliziert und prüft anhand von Git-Historie und Doku, ob ein Bug oder Absicht vorliegt.
+3. Der Agent reproduziert den Fehler mit Beleg. Ohne Repro gibt es keinen Fix, stattdessen fragt der Agent nach.
+4. Der Fix läuft durch den inneren Loop. Der PR enthält ein Vorher-/Nachher-Video.
+5. Auto-Merge greift nur auf erlaubten Pfaden. Alle anderen PRs landen in der Review-Queue im Cockpit.
+6. Bei jedem Release nutzt ein Fuzzing-Lauf die App wie ein Nutzer und öffnet Fix-PRs für jeden Fund.
+
+## Funktionale Anforderungen
+
+Das MVP braucht 14 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Korrektur-Loop und die Gates ab. Auto-Merge und die Factory folgen erst in Beta und GA.
+
+| ID | Anforderung | Priorität | Akzeptanzkriterium |
+| --- | --- | --- | --- |
+| V-1 | Ein Repo-Interview erzeugt den Verifikations-Skill mit Launch, Doctor, Drive, Evidence, Cleanup und Helpers | P0 · MVP | Läuft auf drei Referenz-Repos (Vite/React, Next.js, Electron) ohne Handarbeit Ende-zu-Ende |
+| V-2 | Treiber für Web (Playwright CLI) sowie für Electron und Performance (CDP, Chrome DevTools MCP) | P0 · MVP | Klicken, Tippen, Snapshot, Screenshot, Video, Konsole und Trace über eine CLI |
+| V-3 | Feature-Map-Schema mit vier Pflichtabschnitten und dem Frontmatter `covers`, `last_verified`, `status` | P0 · MVP | Der Validator meldet fehlende Abschnitte und Platzhalter in CI |
+| V-4 | Drift-Erkennung zwischen Code und Feature Map | P0 · MVP | Ändert ein PR Pfade aus `covers`, aber nicht die Map, wird der Check rot |
+| V-5 | Ein Beleg-Bundle aus Video mit Kapiteln, Screenshots und `evidence.json` hängt am PR | P0 · MVP | Der Beleg ist im PR mit höchstens zwei Klicks abspielbar |
+| V-6 | Tägliche Map-Pflege als geplanter Lauf | P1 · Beta | Der Lauf öffnet einen PR, sobald sich die UI geändert hat |
+| V-7 | Weitere Treiber: HTTP mit DB-Zustand, PTY für CLI und TUI, Mobile-Simulator | P2 · GA | Je ein Referenz-Repo läuft grün |
+| G-1 | Presets für React, Electron und Node: kein `useEffect` außerhalb der Framework-Schicht, keine imperativen Timer, keine Kommentare, Prozessgrenzen | P0 · MVP | Jede Regel liefert eine Meldung mit der Ursachen-Lösung |
+| G-2 | Baseline-Ratchet: Der Altbestand bleibt erlaubt, darf aber nur schrumpfen | P0 · MVP | CI wird rot bei einem neuen Verstoß oder einer wachsenden Baseline |
+| G-3 | Bereinigungsaufträge: Der Altbestand geht in Paketen an Agenten | P1 · Beta | Die Baseline sinkt jede Woche messbar |
+| G-4 | Presets für Python (ruff, import-linter) und Go (golangci-lint, depguard) | P2 · GA | Je ein Referenz-Repo mit aktivem Preset |
+| L-1 | Erfassung von Korrekturen aus Review-Kommentaren, Reverts, Workaround-Kommentaren und manuellen Einträgen | P0 · MVP | Jeder Eintrag in der Queue verlinkt seine Quelle |
+| L-2 | Klassenbildung ab zwei Vorkommen und Vorschlag der höchsten wirksamen Ebene | P0 · MVP | Der Vorschlag enthält den Check und den Nachweis an einem früheren Fehler |
+| L-3 | Die Durchsetzungstabelle in AGENTS.md wird automatisch gepflegt | P1 · Beta | Regeln ohne Durchsetzung sind markiert und liegen in der Queue |
+| L-4 | Transkript-Analyse für wiederkehrende Agentenfehler | P2 · GA | Opt-in, die Auswertung läuft lokal |
+| H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden, und Endlosschleifen sind abgefangen |
+| H-2 | GitHub App mit Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
+| H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Trellis-Konfiguration | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe |
+| F-1 | Auto-Merge mit Pfad-Allowlist, erst ab Stufe 3 | P1 · Beta | Freischaltung nur bei erfüllten Gates, jede Aktion steht im Audit-Log |
+| F-2 | Auto-Revert bei roter Hauptlinie oder Smoke-Fehler nach dem Merge | P1 · Beta | Revert in höchstens 10 Minuten, der PR geht zurück an den Autor-Agenten |
+| F-3 | Signal-Automationen: Slack, Sentry, Linear → Triage → Repro → Fix | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
+| F-4 | Release-Fuzzing: Ein Agent nutzt die App wie ein Nutzer | P2 · GA | Jeder Fund wird ein PR mit Beleg |
+| K-1 | Stufenanzeige mit Gate-Status, im MVP per CLI, ab Beta im Cockpit | P0 · MVP | Jede Stufe zeigt erfüllte und offene Kriterien mit Messwert |
+| K-2 | Kennzahlen: Revert-Rate, Beleg-Anteil, Flake-Rate, Durchlaufzeit, Kosten je PR | P0 · MVP | Tägliche Aktualisierung, CSV-Export |
+| K-3 | Artefakt-Review-Queue und Stichproben nach dem Merge | P1 · Beta | Ein PR lässt sich ohne Diff-Ansicht anhand der Belege freigeben |
+| K-4 | Automatische Rückstufung bei Verschlechterung | P1 · Beta | Benachrichtigung mit Ursache, Auto-Merge wird sofort abgeschaltet |
+
+Die Präfixe stehen für V Verify, G Guardrails, L Loop, H Gates, F Factory und K Cockpit.
+
+## Reifegradmodell und Freischaltlogik
+
+Trellis kennt fünf Stufen. Jede Stufe schaltet mehr Autonomie frei, aber nur, wenn die vorige ihre Kriterien erfüllt. Das Stufenmodell ist der eigentliche Kern des Produkts.
+
+&#91;embedded content: Reifegradmodell · 5 Stufen, 4 Gates, Rückstufung\]
+
+Die Stufen 0 bis 2 bauen Vertrauen auf, erst Stufe 3 parallelisiert. Steigt die Revert-Rate, fällt das Repo auf Stufe 2 zurück.
+
+- **Aufstieg:** Trellis schlägt den Aufstieg vor, sobald alle Kriterien über den genannten Zeitraum erfüllt sind. Die Tech Lead bestätigt ihn.
+- **Rückstufung:** Sie greift automatisch, wenn die Revert-Rate über 30 Tage die Schwelle überschreitet oder die Flake-Rate über 2 % steigt. Auto-Merge wird sofort abgeschaltet.
+- **Override:** Nur Admins dürfen eine Stufe überspringen. Jeder Override steht im Audit-Log und läuft nach 14 Tagen ab.
+- **Geltungsbereich:** Die Stufe gilt je Repo und nicht je Organisation. Geschützte Pfade bleiben auf jeder Stufe bei Menschen.
+- **Herkunft der Schwellen:** Die Werte sind Startannahmen. Tan nennt nur ihren eigenen Endwert von etwa 0,5 % Revert-Rate.
+
+## Nicht-funktionale Anforderungen
+
+Trellis schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Kostenkontrolle sind deshalb Teil des Kerns und kein Zusatz.
+
+| Bereich | Anforderung |
+| --- | --- |
+| Sicherheit | Tokens mit minimalen Rechten, keine Geheimnisse in Agenten-Umgebungen. Code-ändernde Automationen starten nur aus kuratierten Quellen, weil Texte aus Slack, Sentry oder Webhooks Prompt-Injection tragen können. |
+| Selbstschutz | Agenten dürfen Hooks, Workflows, Lint-Konfiguration und Trellis-Politik nicht ändern. Jeder Override einer Stufe braucht eine Admin-Freigabe und steht im Audit-Log. |
+| Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. |
+| Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
+| Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. |
+| Kompatibilität | Claude Code, Cursor und Codex über den Agent-Skills-Standard und AGENTS.md. GitHub ab MVP, GitLab ab GA. Node 20+ für die CLI. |
+| Performance | Stop-Gate auf geänderten Dateien lokal in höchstens 2 Minuten, CI-Gates in höchstens 10 Minuten, Doctor in höchstens 30 Sekunden. |
+| Zuverlässigkeit | Gate-Flakes werden gezählt. Eine Flake-Rate über 2 % sperrt den Aufstieg in die nächste Stufe. |
+| Kein Lock-in | Der Open-Source-Kern funktioniert ohne Cockpit. Skills, Map, Regeln und Kennzahlen liegen als Dateien im Repo und lassen sich exportieren. |
+| Barrierefreiheit | Das Cockpit erfüllt WCAG 2.1 AA. |
+
+## Erfolgsmessung
+
+North Star ist die **Vertrauensquote**. Sie misst den Anteil gemergter PRs, die ohne Diff-Review durchgingen und 14 Tage später nicht revertiert sind.
+
+```latex
+\text{Vertrauensquote} = \frac{\text{gemergte PRs ohne Diff-Review und ohne Revert binnen 14 Tagen}}{\text{alle gemergten PRs}}
+```
+
+Die Quote steigt nur, wenn Autonomie und Qualität zugleich wachsen. Mit mehr Volumen allein lässt sie sich nicht treiben. Die Zielwerte der Produktziele stehen im Abschnitt Ziele. Hier stehen die Aktivierungs- und Schutzmetriken.
+
+| Metrik | Definition | Zielwert (Vorschlag) | Rolle |
+| --- | --- | --- | --- |
+| Aktivierung Stufe 1 | Anteil der Teams auf Stufe 1 nach 7 Tagen | ≥ 80 % | Aktivierung |
+| Stufe 2 nach 30 Tagen | Anteil der Teams auf Stufe 2 nach 30 Tagen | ≥ 40 % | Aktivierung |
+| Aktive Repos in Woche 8 | Repos mit mindestens einem Gate-Lauf pro Woche, Anteil der aktivierten | ≥ 60 % | Bindung |
+| Baseline-Abbau | Verstöße im Altbestand gegenüber dem Start | −50 % nach 4 Wochen | Qualität |
+| Flake-Rate | Reruns, die ohne Codeänderung grün werden, geteilt durch alle Läufe | unter 2 % | Schutz |
+| Rückstufungen | Teams mit Rückstufung je Monat | Trend fallend | Schutz |
+| Kosten je gemergtem PR | Tokens plus Compute | wird in der Beta festgelegt | Schutz |
+
+PR-Volumen und Agenten-Anteil zeigt das Cockpit als Kontext an. Beides ist bewusst kein Ziel.
+
+## Positionierung und Abgrenzung
+
+Trellis ist die Vertrauensschicht zwischen Harness und Merge-Button. Die vorhandenen Angebote liefern jeweils Einzelteile, aber keines erzwingt die Reihenfolge oder misst, wann mehr Autonomie sicher ist.
+
+| Angebot | Was es liefert | Was für den Tan-Prozess fehlt | Verhältnis zu Trellis |
+| --- | --- | --- | --- |
+| [pstack](https://github.com/cursor/plugins/blob/main/pstack/README.md) (MIT) | Skills und Playbooks, `/create-verification-skill`, `/correct` | Keine Gates, keine Kennzahlen, keine Freischaltlogik. Tan selbst sagt, die Installation reproduziere ihr Setup nicht | Wird integriert: Trellis bündelt oder installiert pstack-Skills als Grundlage |
+| [Cursor Automations](https://cursor.com/docs/cloud-agent/automations) und Cloud Agents | Trigger aus Slack, Sentry, Linear, GitHub und Zeitplänen, Ausführung in der Cloud | Keine Vertrauensstufen, nur in Cursor nutzbar | Dient als Ausführungs-Backend der Factory |
+| Cursor Bugbot | KI-Review von PRs | Prüft auf Diff-Ebene, liefert keine Laufzeitbelege | Ergänzt Trellis, seine Funde fließen in die Korrektur-Queue |
+| Claude Code (Hooks, Subagents, GitHub Actions) | Stop-Hooks und Agentenläufe in CI | Keine Feature Map, keine Kennzahlen | Ist ein Harness, Trellis liefert die Hook-Skripte |
+| Grok Bot (SpaceXAI) | Always-on-Agenten mit Routinen und Konnektoren | Arbeitet auf Produktebene, ohne repo-eigene Verifikation | Möglicher Harness für den äußeren Loop, Integration offen |
+| [Playwright CLI](https://playwright.dev/docs/getting-started-cli) und Chrome DevTools MCP | Treiber für Klicks, Snapshots, Videos und Traces | Kein Skill-Format, keine Feature Map | Sind als Treiber eingebaut |
+
+**Geschäftsmodell (Hypothese):** Der Kern ist Open Source, also CLI, Skills, Presets und Hooks. Bezahlt wird für die GitHub App mit Cockpit, Stufenlogik, Auto-Merge, Auto-Revert und Factory, abgerechnet je aktivem Repo. Der Burggraben ist nicht ein einzelnes Tool, sondern Stufenmodell, Korrektur-Engine und Kennzahlen über alle Harnesses hinweg.
+
+## Release-Plan
+
+Trellis kommt in drei Phasen. Jede endet mit einem Gate, das an echten Teams gemessen wird und nicht an einem Datum. Die Termine legt das Team fest, sobald die Design-Partner ausgewählt sind.
+
+&#91;embedded content: Release-Plan · 3 Phasen, 2 Gates\]
+
+Das MVP deckt die Stufen 0 bis 2 ab. Auto-Merge kommt erst mit der Beta, die Factory erst mit GA. So durchläuft das Produkt selbst die Reihenfolge, die es verkauft.
+
+## Risiken, Annahmen, offene Fragen
+
+Das größte Risiko ist, dass Harness-Anbieter Stufen und Gates selbst einbauen. Das zweitgrößte ist falsche Sicherheit durch einen schwachen Verifikations-Skill.
+
+| Risiko | Wirkung | Gegenmaßnahme |
+| --- | --- | --- |
+| Cursor, SpaceXAI oder Anthropic bauen Stufen und Gates nativ ein | Die Kategorie wird zum Feature einer Plattform | Harness-Neutralität, Open-Source-Kern und Kennzahlen über alle Harnesses hinweg |
+| Der generierte Verifikations-Skill prüft zu wenig | Grüne Gates trotz kaputter App | Pflichtlauf Ende-zu-Ende, Drift-Erkennung, Stichproben nach dem Merge, Revert-Rate als Gegenprobe |
+| Teams wollen sofort Auto-Merge | Slop wird automatisiert | Harte Gates, Override nur durch Admins mit Audit-Log |
+| Prompt-Injection über Signale | Fremder Text steuert Code-Änderungen | Kuratierte Quellen, keine Geheimnisse, geschützte Pfade |
+| Verifikation treibt die Tokenkosten | Hohe Kosten je PR | Budgets je Automation, Kosten je PR im Cockpit |
+| Strenge Regeln wie Kommentar- und `useEffect`-Verbot stoßen auf Widerstand | Teams schalten Presets ab | Modulare Presets, Baseline-Modus, Begründung in jeder Meldung |
+| Fremdtools ändern sich schnell (pstack-Versionen driften) | Skills brechen | Versionen pinnen, Adapterschicht, Referenz-Repos in CI |
+
+**Annahmen**
+
+- Tans Zahlen sind selbst berichtet und nicht unabhängig geprüft. Übertragbar ist die Reihenfolge, nicht das Volumen.
+- Die Zielteams haben CI und eine App, die lokal mit einem Befehl startet.
+- AGENTS.md und Agent Skills bleiben harness-übergreifende Standards.
+- Alle Schwellenwerte in diesem PRD sind Startwerte. Tan nennt nur ihren eigenen Endwert von etwa 0,5 % Revert-Rate.
+
+**Offene Fragen**
+
+- [ ] Soll Trellis pstack bündeln oder nur als Abhängigkeit installieren? Die MIT-Lizenz erlaubt beides. Klären mit den Maintainern.
+- [ ] Welches Preismodell passt: je Repo, je Seat oder je gemergtem PR?
+- [ ] Welche Schwellen für Stufenwechsel sind richtig? In der Beta mit 10 oder mehr Teams kalibrieren.
+- [ ] Braucht das MVP schon Self-Hosting für regulierte Kunden?
+- [ ] Ist der Name „Trellis“ markenrechtlich frei?
+
+## Quellen
+
+- Recherche-Zusammenfassung zu Lauren Tan und dem Grok-Bot-Team (Anhang dieses Gesprächs) und der darauf aufbauende Recherche-Bericht „Werkzeugkasten Trust first, then parallel“
+- [Lauren Tan: All Code Is Slop (Except Mine), AI Engineer CODE, 11.11.2026](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine)
+- [pstack README (cursor/plugins)](https://github.com/cursor/plugins/blob/main/pstack/README.md)
+- [pstack: create-verification-skill](https://github.com/cursor/plugins/blob/main/pstack/skills/create-verification-skill/SKILL.md)
+- [pstack Guide: Make it yours (/correct)](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/09-make-it-yours.md)
+- [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example)
+- [Playwright CLI](https://playwright.dev/docs/getting-started-cli)
+- [Cursor Automations](https://cursor.com/docs/cloud-agent/automations)
+- [eslint-plugin-react-you-might-not-need-an-effect](https://www.npmjs.com/package/eslint-plugin-react-you-might-not-need-an-effect)

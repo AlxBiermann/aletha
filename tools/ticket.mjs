@@ -1,0 +1,1162 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { protectedFiles } from "./gate/checks/protected-paths.mjs";
+import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
+import { loadPolicy } from "./lib/policy.mjs";
+import { ROOT, run } from "./lib/sh.mjs";
+
+const USAGE = `usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N>
+  node tools/ticket.mjs coverage
+  node tools/ticket.mjs ship
+  node tools/ticket.mjs block <N> "<question>"`;
+
+const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
+const PLAYBOOKS = ["feature", "bugfix", "chore"];
+const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
+const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
+const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
+const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
+const NO_CHECKS_WAIT_MS = 60 * 1000;
+const FAILED_LOG_LINES = 80;
+const STATUS_SETTLE_MS = 3000;
+const ISSUE_FIELDS = "number,title,body,state,url,labels";
+
+// ---------------------------------------------------------------------------------------------
+// Pure helpers (exported for tests)
+
+/** Splits a markdown body into `## ` sections (fenced code is not scanned for headings). */
+export function parseSections(body) {
+  const sections = new Map();
+  const duplicates = [];
+  let current = null;
+  let fence = null;
+  for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === null && marker === undefined) {
+      const heading = /^## (?!#)(.+?)\s*$/.exec(line);
+      if (heading) {
+        const name = heading[1];
+        if (sections.has(name)) duplicates.push(name);
+        current = [];
+        sections.set(name, current);
+        continue;
+      }
+      if (/^# /.test(line)) {
+        current = null;
+        continue;
+      }
+    }
+    if (marker !== undefined) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+    }
+    current?.push(line);
+  }
+  const content = new Map();
+  for (const [name, lines] of sections) {
+    content.set(
+      name,
+      lines
+        .join("\n")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .trim(),
+    );
+  }
+  return { sections: content, duplicates };
+}
+
+/** Lint errors for an agent-workable ticket body; empty means valid. */
+export function lintTicketBody(body) {
+  const { sections, duplicates } = parseSections(body);
+  const errors = [];
+  for (const name of new Set(duplicates)) {
+    if (SECTIONS.includes(name)) errors.push(`section "## ${name}" appears more than once`);
+  }
+  for (const name of SECTIONS) {
+    const text = sections.get(name);
+    if (text === undefined) errors.push(`missing section "## ${name}"`);
+    else if (text === "") errors.push(`section "## ${name}" is empty`);
+  }
+
+  const proof = sections.get("Proof criteria");
+  if (proof) {
+    const ids = [];
+    for (const line of proof.split("\n")) {
+      if (!/^[-*] /.test(line)) continue;
+      const match = PROOF_LINE.exec(line);
+      if (!match) {
+        errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
+        continue;
+      }
+      if (ids.includes(match[1])) errors.push(`proof id ${match[1]} is used twice`);
+      ids.push(match[1]);
+    }
+    if (ids.length === 0) {
+      errors.push(`"## Proof criteria" needs at least one line like "- [ ] **P1** <behavior>"`);
+    }
+  }
+
+  const blocked = sections.get("Blocked by");
+  if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
+    errors.push(`"## Blocked by" must be "none" or one line like "#12, #13"; got "${blocked}"`);
+  }
+
+  const playbook = sections.get("Playbook");
+  if (playbook && !PLAYBOOKS.includes(playbook)) {
+    errors.push(`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`);
+  }
+  return errors;
+}
+
+/** Issue numbers listed under `## Blocked by` (empty for `none` or a missing section). */
+export function parseBlockers(body) {
+  const text = parseSections(body).sections.get("Blocked by") ?? "";
+  return [...new Set([...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
+}
+
+/** Proof criterion ids (`P1`, `P2`, …) in the order they appear. */
+export function proofIds(body) {
+  const text = parseSections(body).sections.get("Proof criteria") ?? "";
+  const ids = text
+    .split("\n")
+    .map((line) => PROOF_LINE.exec(line)?.[1])
+    .filter((id) => id !== undefined);
+  return [...new Set(ids)];
+}
+
+/** First non-empty line `# <title>` is the title; the rest is the body. */
+export function parseTicketFile(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const first = lines.findIndex((line) => line.trim() !== "");
+  const title = first === -1 ? undefined : /^# (.+)$/.exec(lines[first])?.[1]?.trim();
+  if (!title) return null;
+  return {
+    title,
+    body: `${lines
+      .slice(first + 1)
+      .join("\n")
+      .trim()}\n`,
+  };
+}
+
+/** Branch-name slug: lowercase ASCII words joined by `-`, at most `max` characters. */
+export function slug(title, max = 40) {
+  const words = title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return words.slice(0, max).replace(/-+$/, "") || "ticket";
+}
+
+/** Paths from `git status --porcelain=v1 -z` (both sides of renames and copies). */
+export function parsePorcelainZ(out) {
+  const parts = out.split("\0");
+  const paths = [];
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    paths.push(entry.slice(3));
+    if (entry[0] === "R" || entry[0] === "C") paths.push(parts[++i]);
+  }
+  return paths;
+}
+
+/** Pull request body: closing keyword, evidence summary, protected paths. */
+export function renderPrBody(issue, evidenceSummary, protectedHits) {
+  const protectedList = protectedHits.length
+    ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
+    : "none";
+  return [
+    `Closes #${issue}`,
+    "",
+    "## Evidence",
+    "",
+    evidenceSummary.trim(),
+    "",
+    "## Protected paths",
+    "",
+    protectedList,
+    "",
+  ].join("\n");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Process helpers
+
+class UsageError extends Error {}
+
+/** A refusal names its cause (message) and the next step. */
+class Refusal extends Error {
+  constructor(cause, next) {
+    super(cause);
+    this.next = next;
+  }
+}
+
+function say(text) {
+  process.stdout.write(`${text}\n`);
+}
+
+function tail(text, n) {
+  return text.trimEnd().split("\n").slice(-n).join("\n");
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function withTempFile(content, fn) {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-ticket-"));
+  try {
+    const file = join(dir, "body.md");
+    writeFileSync(file, content);
+    return fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function parseArgs(argv, valueFlags = []) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const name = arg.slice(2);
+    if (!valueFlags.includes(name)) throw new UsageError(`unknown flag ${arg}`);
+    const value = argv[++i];
+    if (value === undefined || value === "") throw new UsageError(`${arg} needs a value`);
+    flags[name] = value;
+  }
+  return { positional, flags };
+}
+
+function issueNumber(raw) {
+  const match = /^#?(\d+)$/.exec(raw ?? "");
+  if (!match) throw new UsageError(`expected an issue number, got "${raw ?? ""}"`);
+  return Number(match[1]);
+}
+
+function git(args) {
+  return run("git", args);
+}
+
+function gitOk(args, next = "fix the cause shown above, then run the command again") {
+  const result = git(args);
+  if (result.code !== 0) {
+    throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
+  }
+  return result.out;
+}
+
+const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
+
+function gh(args, opts = {}) {
+  return run("gh", args, { ...opts, env: GH_ENV });
+}
+
+function ghOk(args) {
+  const result = gh(args);
+  if (result.code !== 0) {
+    throw new Refusal(
+      `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
+      "check `gh auth status` and the message above, then run the command again",
+    );
+  }
+  return result.out;
+}
+
+function ghJson(args) {
+  const out = ghOk(args);
+  try {
+    return JSON.parse(out);
+  } catch {
+    throw new Refusal(
+      `gh ${args.join(" ")} returned output that is not JSON:\n${tail(out, 20)}`,
+      "check `gh --version` and the message above, then run the command again",
+    );
+  }
+}
+
+function fetchIssue(repo, n) {
+  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
+}
+
+function hasLabel(issue, name) {
+  return (issue.labels ?? []).some((label) => label.name === name);
+}
+
+function openIssues(repo, label, fields = "number,title") {
+  const list = ghJson([
+    "issue",
+    "list",
+    "-R",
+    repo,
+    "--label",
+    label,
+    "--state",
+    "open",
+    "--json",
+    fields,
+    "--limit",
+    "200",
+  ]);
+  return list.sort((a, b) => a.number - b.number);
+}
+
+/** Blockers that are neither closed nor merged. */
+function openBlockers(repo, numbers, cache = new Map()) {
+  return numbers.filter((n) => {
+    if (!cache.has(n)) {
+      cache.set(n, ghJson(["issue", "view", String(n), "-R", repo, "--json", "state"]).state);
+    }
+    const state = cache.get(n);
+    return state !== "CLOSED" && state !== "MERGED";
+  });
+}
+
+function markerPath(n) {
+  return join(ROOT, ".trellis", ".cache", `blocked-${n}`);
+}
+
+/** Value of a project field on an item from `gh project item-list --format json`. */
+export function fieldValue(item, name) {
+  return item[name.toLowerCase()] ?? item[name] ?? null;
+}
+
+/** GitHub project board, field and option ids resolved by name on every run. */
+class Board {
+  constructor(policy) {
+    this.owner = policy.board.owner;
+    this.number = String(policy.board.number);
+    this.repo = policy.board.repo;
+  }
+
+  get fields() {
+    this.cachedFields ??= ghJson([
+      "project",
+      "field-list",
+      this.number,
+      "--owner",
+      this.owner,
+      "--format",
+      "json",
+      "--limit",
+      "100",
+    ]).fields;
+    return this.cachedFields;
+  }
+
+  get projectId() {
+    this.cachedProjectId ??= ghJson([
+      "project",
+      "view",
+      this.number,
+      "--owner",
+      this.owner,
+      "--format",
+      "json",
+    ]).id;
+    return this.cachedProjectId;
+  }
+
+  field(name) {
+    const field = this.fields.find((f) => f.name === name);
+    if (!field || !Array.isArray(field.options)) {
+      throw new Refusal(
+        `project ${this.owner}/${this.number} has no single-select field "${name}"`,
+        `add the field to the project board, then run the command again`,
+      );
+    }
+    return field;
+  }
+
+  /** `{ fieldId, optionId, field, name }`; an unknown option name refuses with the options. */
+  option(fieldName, optionName) {
+    const field = this.field(fieldName);
+    const option = field.options.find((o) => o.name === optionName);
+    if (!option) {
+      throw new Refusal(
+        `unknown ${fieldName} "${optionName}"; existing: ${field.options.map((o) => o.name).join(", ")}`,
+        `use one of the existing ${fieldName} names`,
+      );
+    }
+    return { fieldId: field.id, optionId: option.id, field: fieldName, name: optionName };
+  }
+
+  /** Rank of an option in board order (unset or unknown sorts last). */
+  rank(fieldName, optionName) {
+    const index = this.field(fieldName).options.findIndex((o) => o.name === optionName);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  }
+
+  /** Issue items of this repo on the board. */
+  items() {
+    const { items } = ghJson([
+      "project",
+      "item-list",
+      this.number,
+      "--owner",
+      this.owner,
+      "--limit",
+      "500",
+      "--format",
+      "json",
+    ]);
+    return (items ?? []).filter((item) => {
+      const content = item.content;
+      if (content?.type !== "Issue" || typeof content.number !== "number") return false;
+      const repo =
+        typeof content.repository === "string"
+          ? content.repository
+          : content.repository?.nameWithOwner;
+      return repo === undefined || repo.toLowerCase() === this.repo.toLowerCase();
+    });
+  }
+
+  itemFor(n, items = this.items()) {
+    return items.find((item) => item.content.number === n) ?? null;
+  }
+
+  addItem(url) {
+    return ghJson([
+      "project",
+      "item-add",
+      this.number,
+      "--owner",
+      this.owner,
+      "--url",
+      url,
+      "--format",
+      "json",
+    ]).id;
+  }
+
+  /** Re-reads the item and sets the option only if the field differs (adds a missing item). */
+  ensure(n, url, option) {
+    const item = this.itemFor(n);
+    if (item && fieldValue(item, option.field) === option.name) return;
+    this.set(item?.id ?? this.addItem(url), option);
+  }
+
+  set(itemId, option) {
+    ghOk([
+      "project",
+      "item-edit",
+      "--id",
+      itemId,
+      "--project-id",
+      this.projectId,
+      "--field-id",
+      option.fieldId,
+      "--single-select-option-id",
+      option.optionId,
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Commands
+
+function cmdLint(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length !== 1) throw new UsageError("lint takes exactly one issue number");
+  const n = issueNumber(positional[0]);
+  const repo = ctx.policy.board.repo;
+  const errors = lintTicketBody(fetchIssue(repo, n).body ?? "");
+  if (errors.length) {
+    for (const error of errors) process.stderr.write(`#${n}: ${error}\n`);
+    throw new Refusal(
+      `#${n} is not agent-ready (${errors.length} problem(s))`,
+      `fix the body following .github/ISSUE_TEMPLATE/ticket.md: gh issue edit ${n} -R ${repo} --body-file <file>`,
+    );
+  }
+  say(`#${n}: ok`);
+}
+
+function cmdNew(args, ctx) {
+  const { positional, flags } = parseArgs(args, [
+    "status",
+    "priority",
+    "size",
+    "milestone",
+    "label",
+  ]);
+  if (positional.length !== 1) throw new UsageError("new takes exactly one ticket file");
+  const file = resolve(process.cwd(), positional[0]);
+  if (!existsSync(file)) throw new UsageError(`ticket file not found: ${positional[0]}`);
+  const ticket = parseTicketFile(readFileSync(file, "utf8"));
+  if (!ticket) {
+    throw new Refusal(
+      `${positional[0]} does not start with a "# <title>" line`,
+      "put the issue title on the first line as a level-1 heading",
+    );
+  }
+
+  const status = flags.status ?? "Backlog";
+  if (status === "Ready") {
+    const errors = lintTicketBody(ticket.body);
+    if (errors.length) {
+      throw new Refusal(
+        `${positional[0]} is not agent-ready:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
+        "fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog",
+      );
+    }
+  }
+
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  const board = new Board(policy);
+  const statusOption = board.option("Status", status);
+  if (status !== "Backlog" && status !== "Ready") {
+    throw new Refusal(
+      `new files tickets as Backlog or Ready, not "${status}"`,
+      "use --status Backlog or --status Ready",
+    );
+  }
+  const fieldOptions = [];
+  if (flags.priority !== undefined) fieldOptions.push(board.option("Priority", flags.priority));
+  if (flags.size !== undefined) fieldOptions.push(board.option("Size", flags.size));
+
+  const created = withTempFile(ticket.body, (bodyFile) =>
+    ghOk([
+      "issue",
+      "create",
+      "-R",
+      repo,
+      "--title",
+      ticket.title,
+      "--body-file",
+      bodyFile,
+      ...(flags.milestone === undefined ? [] : ["--milestone", flags.milestone]),
+      ...(flags.label === undefined ? [] : ["--label", flags.label]),
+    ]),
+  );
+  const match = /(https:\/\/\S+\/issues\/(\d+))/.exec(created);
+  if (!match) {
+    throw new Refusal(
+      `gh issue create printed no issue URL:\n${tail(created, 20)}`,
+      `find the issue with gh issue list -R ${repo}, then add it to the board`,
+    );
+  }
+  const [, url, number] = match;
+  const itemId = board.addItem(url);
+  for (const option of fieldOptions) board.set(itemId, option);
+  // Built-in project workflows may overwrite Status right after item-add: set it last, verify.
+  board.set(itemId, statusOption);
+  sleep(STATUS_SETTLE_MS);
+  board.ensure(Number(number), url, statusOption);
+  say(`#${number}`);
+}
+
+function cmdNext(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length) throw new UsageError("next takes no arguments");
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+
+  const red = openIssues(repo, "main-red");
+  if (red.length) {
+    say(`#${red[0].number} ${red[0].title}`);
+    say(`main is red; start: node tools/ticket.mjs start ${red[0].number}`);
+    return;
+  }
+
+  const board = new Board(policy);
+  const items = board.items();
+  const byPriority = (a, b) =>
+    board.rank("Priority", a.priority) - board.rank("Priority", b.priority) || a.number - b.number;
+  const cache = new Map();
+
+  const ready = items
+    .filter((item) => fieldValue(item, "Status") === "Ready")
+    .map((item) => ({ number: item.content.number, priority: fieldValue(item, "Priority") }))
+    .sort(byPriority);
+  for (const candidate of ready) {
+    const issue = fetchIssue(repo, candidate.number);
+    if (issue.state !== "OPEN") continue;
+    if (openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length) continue;
+    say(`#${issue.number} ${issue.title}`);
+    say(`start: node tools/ticket.mjs start ${issue.number}`);
+    return;
+  }
+
+  const priorities = new Map(
+    items.map((item) => [item.content.number, fieldValue(item, "Priority")]),
+  );
+  const grooming = openIssues(repo, "needs-grooming", "number,title,body,labels")
+    .filter((issue) => !hasLabel(issue, "needs-human"))
+    .map((issue) => ({ ...issue, priority: priorities.get(issue.number) ?? null }))
+    .sort(byPriority);
+  for (const issue of grooming) {
+    if (openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length) continue;
+    throw new Refusal(
+      "nothing Ready with closed blockers on the board",
+      `run the groom-ticket skill on #${issue.number} (${issue.title})`,
+    );
+  }
+  throw new Refusal(
+    "nothing Ready and nothing to groom with closed blockers",
+    "file new work with node tools/ticket.mjs new <file.md>, or ask the owner for priorities",
+  );
+}
+
+function checkoutBranch(policy, n, title) {
+  const prefix = `${policy.branchPrefix}${n}-`;
+  const refs = (pattern) =>
+    gitOk(["for-each-ref", "--format=%(refname:short)", pattern])
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  const local = refs(`refs/heads/${prefix}*`);
+  if (local.length) {
+    gitOk(["checkout", local[0]]);
+    return local[0];
+  }
+  const remote = refs(`refs/remotes/origin/${prefix}*`);
+  if (remote.length) {
+    const name = remote[0].replace(/^origin\//, "");
+    gitOk(["checkout", "-b", name, "--track", remote[0]]);
+    return name;
+  }
+  const name = `${prefix}${slug(title)}`;
+  gitOk(["checkout", "--no-track", "-b", name, "origin/main"]);
+  return name;
+}
+
+function cmdStart(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
+  const n = issueNumber(positional[0]);
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  const pickAnother = "pick another ticket: node tools/ticket.mjs next";
+
+  const issue = fetchIssue(repo, n);
+  if (issue.state !== "OPEN") {
+    throw new Refusal(`#${n} is ${issue.state.toLowerCase()}`, pickAnother);
+  }
+
+  const errors = lintTicketBody(issue.body ?? "");
+  if (errors.length) {
+    throw new Refusal(
+      `#${n} fails ticket lint:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
+      `fix the body (gh issue edit ${n} -R ${repo} --body-file <file>) or groom it with the groom-ticket skill`,
+    );
+  }
+
+  // main-red issues are filed by CI: they may lack a board item or a status.
+  const mainRed = hasLabel(issue, "main-red");
+  const board = new Board(policy);
+  const items = board.items();
+  const item = board.itemFor(n, items);
+  if (!item && !mainRed) {
+    throw new Refusal(
+      `#${n} is not on the project board`,
+      `add it as Ready (gh project item-add ${board.number} --owner ${board.owner} --url ${issue.url}), or ${pickAnother}`,
+    );
+  }
+  const status = item ? fieldValue(item, "Status") : null;
+  if (!mainRed && status !== "Ready" && status !== "In progress") {
+    throw new Refusal(
+      `#${n} has status "${status ?? "none"}", expected Ready`,
+      status === "Backlog"
+        ? `groom it with the groom-ticket skill, or ${pickAnother}`
+        : pickAnother,
+    );
+  }
+
+  const others = items.filter(
+    (other) => fieldValue(other, "Status") === "In progress" && other.content.number !== n,
+  );
+  if (others.length + 1 > policy.wip.maxInProgress) {
+    throw new Refusal(
+      `WIP limit ${policy.wip.maxInProgress} reached: ${others.map((o) => `#${o.content.number}`).join(", ")} in progress`,
+      'finish it on its branch with node tools/ticket.mjs ship, or park it with node tools/ticket.mjs block <N> "<question>"',
+    );
+  }
+
+  const red = openIssues(repo, "main-red").filter((r) => r.number !== n);
+  if (red.length) {
+    throw new Refusal(
+      `main is red (#${red[0].number} ${red[0].title})`,
+      `fix main first: node tools/ticket.mjs start ${red[0].number}`,
+    );
+  }
+
+  const blockers = openBlockers(repo, parseBlockers(issue.body ?? ""));
+  if (blockers.length) {
+    throw new Refusal(
+      `#${n} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
+      `finish the blockers first, or ${pickAnother}`,
+    );
+  }
+
+  if (gitOk(["status", "--porcelain"]).trim()) {
+    throw new Refusal(
+      "working tree is not clean",
+      "commit or stash your changes, then start again",
+    );
+  }
+
+  const inProgress = board.option("Status", "In progress");
+  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
+  const branch = checkoutBranch(policy, n, issue.title);
+  if (status !== "In progress") board.set(item?.id ?? board.addItem(issue.url), inProgress);
+  rmSync(markerPath(n), { force: true });
+
+  say(`branch: ${branch}`);
+  say("");
+  say(`# ${issue.title}`);
+  say("");
+  say((issue.body ?? "").trim());
+}
+
+function evidenceIds(n) {
+  const file = join(ROOT, ".trellis", "evidence", String(n), "evidence.json");
+  if (!existsSync(file)) return [];
+  const bundle = JSON.parse(readFileSync(file, "utf8"));
+  return Array.isArray(bundle.runs) ? bundle.runs.map((r) => r.id) : [];
+}
+
+function missingProofs(n, body) {
+  const ids = proofIds(body);
+  if (ids.length === 0) {
+    throw new Refusal(
+      `#${n} has no proof criteria`,
+      `add "- [ ] **P1** <behavior>" lines under "## Proof criteria" with gh issue edit ${n}`,
+    );
+  }
+  const captured = new Set(evidenceIds(n));
+  return { ids, missing: ids.filter((id) => !captured.has(id)) };
+}
+
+function requireCoverage(n, body) {
+  const { ids, missing } = missingProofs(n, body);
+  if (missing.length) {
+    throw new Refusal(
+      `no evidence for ${missing.join(", ")} of #${n}`,
+      'capture each: node tools/evidence.mjs run <P-id> "<claim>" -- <command>',
+    );
+  }
+  return ids;
+}
+
+function cmdCoverage(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length) throw new UsageError("coverage takes no arguments");
+  const n = issueFromBranch(currentBranch());
+  if (n === null) {
+    say("coverage: not an agent/<N>-… branch, nothing to check");
+    return;
+  }
+  const ids = requireCoverage(n, fetchIssue(ctx.policy.board.repo, n).body ?? "");
+  say(`coverage: ${ids.join(", ")} captured for #${n}`);
+}
+
+function failedCheckLogs(repo, pr) {
+  const result = gh(["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"]);
+  let checks;
+  try {
+    checks = JSON.parse(result.out);
+  } catch {
+    return `could not list checks:\n${tail(result.out, 20)}`;
+  }
+  const failed = checks.filter((c) => c.bucket === "fail");
+  const links = failed.map((c) => /\/actions\/runs\/(\d+)/.exec(c.link ?? "")?.[1]);
+  const runIds = [...new Set(links.filter(Boolean))];
+  const parts = [`failed checks: ${failed.map((c) => c.name).join(", ") || "(none listed)"}`];
+  for (const runId of runIds) {
+    const log = gh(["run", "view", runId, "-R", repo, "--log-failed"]);
+    parts.push(
+      `--- run ${runId} (last ${FAILED_LOG_LINES} lines) ---`,
+      tail(log.out, FAILED_LOG_LINES),
+    );
+  }
+  return parts.join("\n");
+}
+
+function waitForChecks(repo, pr) {
+  const started = Date.now();
+  for (;;) {
+    const result = gh(["pr", "checks", String(pr), "-R", repo, "--watch", "--fail-fast"], {
+      timeout: MERGE_TIMEOUT_MS,
+    });
+    if (result.code === 0) return;
+    if (result.code === 124) {
+      throw new Refusal(
+        "checks did not finish within 15 min",
+        `inspect gh pr checks ${pr} -R ${repo}, then ship again`,
+      );
+    }
+    if (/no checks reported/i.test(result.out)) {
+      if (Date.now() - started < NO_CHECKS_WAIT_MS) {
+        sleep(5000);
+        continue;
+      }
+      throw new Refusal(
+        "no checks reported on the PR after 60 s",
+        "check .github/workflows and the Actions tab, then ship again",
+      );
+    }
+    say(tail(result.out, 20));
+    say(failedCheckLogs(repo, pr));
+    throw new Refusal(
+      "a check failed (log above)",
+      "fix the cause on this branch, commit, then ship again",
+    );
+  }
+}
+
+function waitForMerge(repo, pr) {
+  const deadline = Date.now() + MERGE_TIMEOUT_MS;
+  const fields = "state,mergeStateStatus";
+  for (;;) {
+    const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", fields]);
+    if (view.state === "MERGED") return;
+    if (view.state === "CLOSED") {
+      throw new Refusal(`PR #${pr} was closed without merging`, "reopen it, then ship again");
+    }
+    if (view.mergeStateStatus === "BEHIND" || view.mergeStateStatus === "DIRTY") {
+      throw new Refusal(
+        "main moved: run `node tools/ticket.mjs ship` again",
+        `PR #${pr} merge state is ${view.mergeStateStatus}; ship merges origin/main and pushes again`,
+      );
+    }
+    if (Date.now() > deadline) {
+      throw new Refusal(
+        `PR #${pr} is not merged after 15 min`,
+        `inspect gh pr view ${pr} -R ${repo} (open review threads block the merge), then ship again`,
+      );
+    }
+    sleep(10_000);
+  }
+}
+
+/** Paths with uncommitted changes (tracked or untracked) outside `exceptDir`. */
+function dirtyOutside(exceptDir) {
+  const porcelain = gitOk(["status", "--porcelain=v1", "-z", "-uall"]);
+  return parsePorcelainZ(porcelain).filter((path) => !path.startsWith(exceptDir));
+}
+
+/** Step 10 of ship: back on an up-to-date main, ticket branch deleted, ticket Done. */
+function finishMerged(board, n, issueUrl, branch, prUrl, done) {
+  gitOk(["checkout", "main"]);
+  gitOk(["pull", "--ff-only", "origin", "main"]);
+  git(["branch", "-D", branch]);
+  board.ensure(n, issueUrl, done);
+  say(`merged: ${prUrl}`);
+}
+
+function upsertPr(repo, branch, title, body) {
+  const existing = ghJson([
+    "pr",
+    "list",
+    "-R",
+    repo,
+    "--head",
+    branch,
+    "--state",
+    "open",
+    "--json",
+    "number,url",
+    "--limit",
+    "1",
+  ]);
+  return withTempFile(body, (bodyFile) => {
+    if (existing.length) {
+      const pr = existing[0];
+      ghOk([
+        "pr",
+        "edit",
+        String(pr.number),
+        "-R",
+        repo,
+        "--title",
+        title,
+        "--body-file",
+        bodyFile,
+      ]);
+      return pr;
+    }
+    const out = ghOk([
+      "pr",
+      "create",
+      "-R",
+      repo,
+      "--base",
+      "main",
+      "--head",
+      branch,
+      "--title",
+      title,
+      "--body-file",
+      bodyFile,
+    ]);
+    const match = /(https:\/\/\S+\/pull\/(\d+))/.exec(out);
+    if (!match) {
+      throw new Refusal(
+        `gh pr create printed no PR URL:\n${tail(out, 20)}`,
+        `inspect gh pr list -R ${repo} --head ${branch}, then ship again`,
+      );
+    }
+    return { number: Number(match[2]), url: match[1] };
+  });
+}
+
+function cmdShip(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length) throw new UsageError("ship takes no arguments");
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  const { enabled, mode, method } = policy.autoMerge;
+  if (enabled && mode !== "native" && mode !== "poll") {
+    throw new Refusal(
+      `autoMerge.mode "${mode}" is neither native nor poll`,
+      "fix .trellis/policy.json",
+    );
+  }
+
+  // (1) agent branch, clean except this ticket's evidence
+  const branch = currentBranch();
+  const n = issueFromBranch(branch);
+  if (n === null) {
+    throw new Refusal(
+      `"${branch}" is not an ${policy.branchPrefix}<N>-… branch`,
+      "start a ticket first: node tools/ticket.mjs start <N>",
+    );
+  }
+  const evidenceDir = `.trellis/evidence/${n}/`;
+  const dirty = dirtyOutside(evidenceDir);
+  if (dirty.length) {
+    throw new Refusal(
+      `uncommitted changes outside ${evidenceDir}:\n${dirty.map((p) => `  ${p}`).join("\n")}`,
+      "commit them as small conventional commits (or stash them), then ship again",
+    );
+  }
+  const board = new Board(policy);
+  const inReview = board.option("Status", "In review");
+  const done = board.option("Status", "Done");
+  const issue = fetchIssue(repo, n);
+  if (issue.state !== "OPEN") {
+    // Resume after a merge whose follow-up (step 10) did not finish.
+    const merged = ghJson([
+      "pr",
+      "list",
+      "-R",
+      repo,
+      "--head",
+      branch,
+      "--state",
+      "merged",
+      "--json",
+      "number,url",
+      "--limit",
+      "1",
+    ]);
+    if (merged.length) {
+      finishMerged(board, n, issue.url, branch, merged[0].url, done);
+      return;
+    }
+    throw new Refusal(
+      `#${n} is ${issue.state.toLowerCase()}`,
+      "pick the next ticket: node tools/ticket.mjs next",
+    );
+  }
+
+  // (2) up to date with origin/main
+  gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
+  if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code !== 0) {
+    say("ship: merging origin/main");
+    const merge = git(["merge", "--no-edit", "origin/main"]);
+    if (merge.code !== 0) {
+      throw new Refusal(
+        `merging origin/main failed:\n${tail(merge.out, 20)}`,
+        "resolve the conflicts, commit the merge, then ship again",
+      );
+    }
+  }
+
+  // (3) evidence re-run and committed
+  say("ship: re-running evidence");
+  const rerun = run("node", ["tools/evidence.mjs", "rerun"]);
+  process.stdout.write(rerun.out);
+  if (rerun.code !== 0) {
+    throw new Refusal(
+      "evidence re-run failed",
+      'fix the cause, re-capture with node tools/evidence.mjs run <P-id> "<claim>" -- <command>, commit, then ship again',
+    );
+  }
+  if (gitOk(["status", "--porcelain", "-uall", "--", evidenceDir]).trim()) {
+    gitOk(["add", "-A", "--", evidenceDir]);
+    gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir]);
+  }
+  const leftovers = dirtyOutside(evidenceDir);
+  if (leftovers.length) {
+    throw new Refusal(
+      `proof commands left changes in the working tree:\n${leftovers.map((p) => `  ${p}`).join("\n")}`,
+      "proof commands must not modify the repo; run them against temp copies, restore these files, then ship again",
+    );
+  }
+
+  // (4) gate and coverage
+  say("ship: running the gate");
+  const gate = run("node", ["tools/gate/run.mjs"]);
+  process.stdout.write(gate.out);
+  if (gate.code !== 0) {
+    throw new Refusal(
+      "gate is red",
+      "fix each failing check at its cause (the report names the fix), commit, then ship again",
+    );
+  }
+  requireCoverage(n, issue.body ?? "");
+
+  // (5) push
+  const push = git(["push", "-u", "origin", "HEAD"]);
+  if (push.code !== 0) {
+    throw new Refusal(
+      `git push failed:\n${tail(push.out, 40)}`,
+      "fix the cause shown (the pre-push hook runs the gate), then ship again",
+    );
+  }
+
+  // (6) pull request
+  const hits = protectedFiles(changedFiles(), policy);
+  const summary = run("node", ["tools/evidence.mjs", "summary"]);
+  if (summary.code !== 0) {
+    throw new Refusal(
+      `evidence summary failed:\n${tail(summary.out, 20)}`,
+      "fix the evidence bundle, then ship again",
+    );
+  }
+  const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits));
+
+  // (7) In review
+  board.ensure(n, issue.url, inReview);
+
+  // (8) protected paths or auto-merge disabled: a human merges
+  if (hits.length || !enabled) {
+    gitOk(["checkout", "main"]);
+    // Built-in project workflows may overwrite Status after PR linking: verify once more.
+    sleep(STATUS_SETTLE_MS);
+    board.ensure(n, issue.url, inReview);
+    say(`awaiting human merge: ${pr.url}`);
+    if (hits.length) {
+      for (const hit of hits) say(`  ${hit.file} ← ${hit.pattern}`);
+    } else {
+      say("  autoMerge.enabled is false in .trellis/policy.json");
+    }
+    return;
+  }
+
+  // (9) merge when checks are green
+  const methodFlag = `--${method}`;
+  if (mode === "native") {
+    ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+  }
+  waitForChecks(repo, pr.number);
+  if (mode === "poll") {
+    ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
+  }
+  waitForMerge(repo, pr.number);
+
+  // (10) back on an up-to-date main, ticket Done
+  finishMerged(board, n, issue.url, branch, pr.url, done);
+}
+
+function cmdBlock(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length !== 2) throw new UsageError('block takes <N> and "<question>"');
+  const n = issueNumber(positional[0]);
+  const question = positional[1].trim();
+  if (!question) throw new UsageError("question must not be empty");
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+
+  const issue = fetchIssue(repo, n);
+  const board = new Board(policy);
+  const backlog = board.option("Status", "Backlog");
+  const comment = [
+    "**Blocked: needs a human decision.**",
+    "",
+    question,
+    "",
+    "Answer here, remove the `needs-human` label, and move the ticket back to Ready.",
+    "",
+  ].join("\n");
+  withTempFile(comment, (bodyFile) =>
+    ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
+  );
+  ghOk(["issue", "edit", String(n), "-R", repo, "--add-label", "needs-human"]);
+  board.ensure(n, issue.url, backlog);
+  mkdirSync(join(ROOT, ".trellis", ".cache"), { recursive: true });
+  writeFileSync(markerPath(n), `${question}\n`);
+  say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
+}
+
+function readPolicy() {
+  try {
+    return { policy: loadPolicy() };
+  } catch (error) {
+    return { error };
+  }
+}
+
+const COMMANDS = {
+  lint: cmdLint,
+  new: cmdNew,
+  next: cmdNext,
+  start: cmdStart,
+  coverage: cmdCoverage,
+  ship: cmdShip,
+  block: cmdBlock,
+};
+
+function main(argv) {
+  const [name, ...args] = argv;
+  const command = Object.hasOwn(COMMANDS, name ?? "") ? COMMANDS[name] : undefined;
+  if (!command) {
+    process.stderr.write(`${USAGE}\n`);
+    return 1;
+  }
+  let policy;
+  const ctx = {
+    get policy() {
+      if (policy === undefined) {
+        const loaded = readPolicy();
+        if (loaded.error) throw new Refusal(loaded.error.message, "fix .trellis/policy.json");
+        policy = loaded.policy;
+      }
+      return policy;
+    },
+  };
+  try {
+    command(args, ctx);
+    return 0;
+  } catch (error) {
+    if (error instanceof UsageError) {
+      process.stderr.write(`ticket ${name}: ${error.message}\n${USAGE}\n`);
+      return 1;
+    }
+    if (error instanceof Refusal) {
+      process.stderr.write(`ticket ${name}: ${error.message}\nnext: ${error.next}\n`);
+      return 1;
+    }
+    throw error;
+  }
+}
+
+if (import.meta.main) {
+  process.exitCode = main(process.argv.slice(2));
+}

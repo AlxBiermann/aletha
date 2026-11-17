@@ -1,0 +1,149 @@
+# Architecture
+
+How Trellis is built, and how this repo builds it. Requirement IDs (V-1, G-2, …) refer to the table
+in `docs/prd.md`.
+
+## Principles as architecture
+
+1. **Deterministic CLI, judgment in skills.** Trellis has no model of its own. Everything checkable
+   (schema, lint, drift, ratchet, gate, metrics) is CLI code. Everything that needs judgment (repo
+   interview, forming correction classes, slicing tickets) is a skill that the user's harness runs;
+   the CLI validates its result.
+2. **Repo files are the contracts.** `.trellis/policy.json`, `.trellis/corrections.jsonl`,
+   `.trellis/evidence/<issue>/evidence.json`, `.trellis/baseline.json`, the feature map under
+   `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.
+3. **The gate bootstraps like a compiler.** Stage 0 is dependency-free Node scripts under `tools/`
+   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`,
+   updated only by a human-merged promote PR. The gate never runs from the working-tree code it
+   checks.
+4. **One command everywhere.** `pnpm gate` is identical in the stop hook, pre-push, and CI.
+5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
+   only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
+   `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
+   `.ts` sources through Node type stripping (`erasableSyntaxOnly`, `.ts` import paths); there is no
+   build step.
+6. **Shared GitHub identity.** Agent and human act as the same GitHub account, so CODEOWNERS
+   approvals cannot be enforced. Protected paths are secured instead: the CI job `protected-paths`
+   (runs on `pull_request_target` with base-branch code) turns red and labels the PR;
+   `tools/ticket.mjs ship` never enables auto-merge for it; harness hooks forbid `gh pr merge`. A
+   human merges these PRs in the GitHub UI.
+7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
+   from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
+   required check `gate` with "branch up to date", CI re-runs every evidence command, a WIP limit of
+   1, unresolved review threads block the merge, and a red main line opens a `main-red` issue that is
+   worked before anything else.
+
+## Module map
+
+| PRD module | Code                                                                                                                                                                            | MVP (stages 0–2)                                                                                                                                 | Later               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Verify     | `cli/src/verify`, `cli/src/map`, `cli/src/evidence`, skill `create-verification-skill` (template shipped by `init`)                                                             | V-1…V-5: skill generator = skill + CLI validation; drivers wrap Playwright CLI and CDP behind `trellis drive`; map lint + drift; evidence bundle | V-6, V-7            |
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2                                                                                                                                         | G-3, G-4            |
+| Loop       | `cli/src/correct`, skill `correct`                                                                                                                                              | L-1, L-2                                                                                                                                         | L-3, L-4            |
+| Gates      | `cli/src/gate`, `cli/src/hook` (adapters: Claude Code, Cursor, Codex, omp), GitHub Action publishing check runs `trellis/guardrails`, `trellis/evidence`, `trellis/feature-map` | H-1, H-2, H-3                                                                                                                                    | GitHub App          |
+| Cockpit    | `cli/src/level`, `cli/src/metrics` (CSV)                                                                                                                                        | K-1, K-2 via CLI                                                                                                                                 | web app (K-3, K-4)  |
+| Factory    | –                                                                                                                                                                               | –                                                                                                                                                | GitHub App: F-1…F-4 |
+
+Code paths are relative to `packages/`.
+
+## Packages and dependency rules
+
+```text
+@trellis/core  <-  @trellis/cli
+@trellis/core  <-  @trellis/eslint-plugin
+```
+
+- `core` is pure: no Node builtins, no npm dependency except `zod`, no imports from sibling
+  packages. Schemas and logic live here; IO lives in the calling package.
+- Packages import each other only through their entry, `packages/<name>/src/index.ts`.
+- Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
+- `tools/` never imports from `packages/`; Stage 1 reaches the gate as the promoted bundle.
+- No circular dependencies.
+
+The rules live in `.dependency-cruiser.cjs` and run as `gate:boundaries`. Every new package or
+module boundary comes with its rule in the same PR.
+
+| Rule                 | Forbids                                                         |
+| -------------------- | --------------------------------------------------------------- |
+| `no-circular`        | any dependency cycle                                            |
+| `core-is-pure`       | `packages/core/src` importing Node builtins                     |
+| `core-only-zod`      | `packages/core/src` importing npm packages other than `zod`     |
+| `core-no-siblings`   | `packages/core/` importing other packages                       |
+| `package-entry-only` | importing another package's files other than its `src/index.ts` |
+| `tools-standalone`   | `tools/` importing from `packages/`                             |
+
+## Repo contracts
+
+Each contract file has one owning module and one zod schema in `core`. Until the owning module is
+promoted, a Stage 0 script under `tools/` validates the file.
+
+| File                                        | Owning module                  | Schema                    | Stage 0 check          |
+| ------------------------------------------- | ------------------------------ | ------------------------- | ---------------------- |
+| `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`      | `tools/lib/policy.mjs` |
+| `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`  | `gate:corrections`     |
+| `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`    | `gate:evidence`        |
+| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | –                      |
+| `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | –                      |
+| Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`       |
+
+JSON contracts carry a `schema` version; a breaking change raises it.
+
+## Gate architecture
+
+- **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
+  owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
+  `skills`, `agents-md`, `corrections`, `evidence`. Every check runs; each failure prints its tool
+  output and a `fix:` line.
+- **Stage 1.** `pnpm promote` bundles `packages/cli` into `tools/vendor/trellis.mjs`. Gate checks
+  backed by the product (feature-map lint and drift first) call only that bundle, never the
+  `packages/` sources of the checkout under test.
+- **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
+  human merge. An agent can change the product, but not the gate that judges its own PR.
+- **One command.** `pnpm gate` (`node tools/gate/run.mjs`) runs in the Claude Code and omp stop
+  hooks (`tools/hooks/stop.mjs`), in `.githooks/pre-push`, and in the CI job `gate`, which is the
+  required status check on `main`.
+- **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out
+  the base branch only. It reads the PR's file list from the API and matches it against
+  `protectedPaths` in `.trellis/policy.json`; PR code is never executed.
+- **Evidence re-runs in CI.** The `gate` job checks out the PR head commit (not the merge ref, so
+  the source hash matches the local one) and runs `node tools/evidence.mjs rerun --check` and
+  `node tools/ticket.mjs coverage`.
+- **Red main line.** A failing `gate` run on `main` opens a `main-red` issue;
+  `node tools/ticket.mjs next` returns it before any other ticket.
+- **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
+  `main`, ruleset and branch-protection changes, and `gh pr merge`.
+
+## Maturity levels
+
+Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is not in this repo.
+
+| Level | Name     | Criteria                                                                          | Unlocks                                         |
+| ----- | -------- | --------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 0     | Verified | the verify skill ran end to end; first PR with evidence merged                    | –                                               |
+| 1     | Guarded  | presets in baseline mode; stop gate and required checks active                    | –                                               |
+| 2     | Proven   | evidence share ≥ 90 %; ≥ 1 correction class enforced as a check; flake rate < 2 % | –                                               |
+| 3     | Parallel | revert rate ≤ 2 % over 30 days                                                    | auto-merge on a path allowlist, parallel agents |
+| 4     | Factory  | –                                                                                 | signal automations, release fuzzing             |
+
+- **Promotion:** Trellis proposes it once all criteria hold over the stated period; the tech lead
+  confirms.
+- **Demotion:** back to level 2 when the revert rate over 30 days exceeds the threshold or the flake
+  rate rises above 2 %. Auto-merge switches off immediately.
+- **Override:** admins only, recorded in the audit log, expires after 14 days.
+- **Scope:** the level applies per repo. Protected paths stay with humans at every level.
+
+## This repo vs. the product
+
+This repo runs Trellis on itself, with three deliberate differences.
+
+- **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
+  from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
+  Turn it off with `autoMerge.enabled: false`. Revisited by the ticket "K-1 `trellis level` with
+  criteria and measured values", which measures this repo's actual level.
+- **Shared identity.** Agent and owner share one GitHub account, so protected paths rely on the red
+  `protected-paths` check, the never-auto-merge rule in `tools/ticket.mjs`, and a human looking at
+  the PR. Superseded by the ticket "Separate agent identity and CODEOWNERS enforcement", after which
+  `protected-paths` becomes a required check with code-owner review.
+- **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
+  product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
+  which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.

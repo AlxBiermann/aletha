@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "board": { "owner": "AlxBiermann", "number": 1, "repo": "AlxBiermann/trellis" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": [
+    ".github/**",
+    ".githooks/**",
+    ".claude/**",
+    ".omp/**",
+    ".trellis/policy.json",
+    "tools/**",
+    "eslint.config.js",
+    ".prettierrc.json",
+    ".prettierignore",
+    ".dependency-cruiser.cjs",
+    "vitest.config.ts",
+    "**/tsconfig*.json",
+    "package.json",
+    "pnpm-workspace.yaml",
+    ".gitattributes"
+  ],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "AlxBiermann",
+      "grantedAt": "2026-11-17",
+      "reason": "Owner decision at bootstrap: auto-merge for PRs without protected paths from day 1; the PRD would unlock this at level 3."
+    }
+  }
+}

@@ -1,0 +1,34 @@
+import { spawnSync } from "node:child_process";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Absolute repo root, derived from this file's location (tools/lib/sh.mjs). */
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/**
+ * Runs a command synchronously and never throws.
+ * `out` is stdout followed by stderr; `code` is the exit status, 124 on timeout,
+ * 1 on spawn error or signal.
+ */
+export function run(cmd, args = [], opts = {}) {
+  const result = spawnSync(cmd, args, {
+    cwd: opts.cwd ?? ROOT,
+    input: opts.input,
+    timeout: opts.timeout,
+    env: opts.env ? { ...process.env, ...opts.env } : process.env,
+    shell: opts.shell ?? false,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const out = (result.stdout ?? "") + (result.stderr ?? "");
+  if (result.error) {
+    if (result.error.code === "ETIMEDOUT") {
+      return { code: 124, out: `${out}\n${cmd}: timed out after ${opts.timeout} ms` };
+    }
+    return { code: 1, out: `${out}${out ? "\n" : ""}${cmd}: ${result.error.message}` };
+  }
+  if (result.status === null) {
+    return { code: 1, out: `${out}${out ? "\n" : ""}${cmd}: killed by ${result.signal}` };
+  }
+  return { code: result.status, out };
+}

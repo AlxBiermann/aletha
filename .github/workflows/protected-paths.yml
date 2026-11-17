@@ -1,0 +1,57 @@
+# Runs with the base branch's code only (pull_request_target): the PR's code is never checked out
+# or executed, so a PR cannot weaken the check that judges it.
+name: protected-paths
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  protected-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/pr-files.txt"
+      - name: Check protected paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if node tools/gate/checks/protected-paths.mjs --files-from "$RUNNER_TEMP/pr-files.txt" > "$RUNNER_TEMP/hits.txt"; then
+            labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+            if printf '%s\n' "$labels" | grep -qx protected-paths; then
+              gh api -X DELETE "repos/$REPO/issues/$PR/labels/protected-paths" > /dev/null
+            fi
+            echo "No protected paths touched."
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/hits.txt"
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=protected-paths' > /dev/null
+          {
+            echo "## Protected paths touched"
+            echo
+            echo "This PR changes protected paths and waits for a human merge."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/hits.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

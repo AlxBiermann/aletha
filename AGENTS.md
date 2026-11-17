@@ -1,0 +1,65 @@
+# Trellis
+
+Trust layer between coding harness and merge button: verification and deterministic gates first,
+autonomy second. Product spec: `docs/prd.md`. Architecture: `docs/architecture.md`.
+This repo is built by agents under the process it ships.
+
+## Working a ticket
+
+Work arrives as GitHub issues on the project board. One ticket per session; one ticket in progress
+repo-wide.
+
+1. `node tools/ticket.mjs start <N>` (no number: `node tools/ticket.mjs next`).
+2. Follow the `work-ticket` skill.
+3. `node tools/ticket.mjs ship` opens the PR with evidence and merges it when checks are green.
+
+Done means `ship` printed `merged` or `awaiting human merge`. Never report done on your own judgment.
+Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
+
+## Ask only for the irreversible
+
+Proceed without asking. Stop with `node tools/ticket.mjs block <N> "<question>"` only for: deleting
+data or history, publishing packages, changing repo settings or secrets, or a conflict between ticket
+and PRD that changes scope.
+
+## Commands
+
+| Command                                             | Purpose                                                  |
+| --------------------------------------------------- | -------------------------------------------------------- |
+| `pnpm install`                                      | once per checkout; also installs the git hooks           |
+| `pnpm gate`                                         | every check; same command in stop hook, pre-push, and CI |
+| `pnpm gate --fix`                                   | autoformat and autofix, then all checks                  |
+| `pnpm gate --only lint,test`                        | selected checks                                          |
+| `node tools/evidence.mjs run P1 "<claim>" -- <cmd>` | capture a proof run for criterion P1                     |
+| `node tools/ticket.mjs new <file.md>`               | file follow-up work as a Backlog ticket                  |
+
+## Rules and what enforces them
+
+A rule without an enforcer is a defect: add the enforcer or delete the rule. Judgment calls live in
+skills, not here.
+
+| Rule                                                                | Enforced by                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------ |
+| Code is formatted, lint-clean, type-safe, tested                    | `gate:format` `gate:lint` `gate:typecheck` `gate:test` |
+| No inline lint suppressions; exceptions are config changes          | `eslint.config.js`                                     |
+| `core` is pure; packages import each other only through their entry | `gate:boundaries`                                      |
+| Every proof criterion has a captured, current, re-runnable proof    | `gate:evidence` `ci:gate`                              |
+| Skills follow the Agent Skills spec                                 | `gate:skills`                                          |
+| Rules here name a real enforcer; this file stays under 120 lines    | `gate:agents-md`                                       |
+| Corrections are recorded with a source                              | `gate:corrections`                                     |
+| A session on an `agent/*` branch cannot end on a red gate           | `hook:stop`                                            |
+| No push on a red gate; no direct push to main                       | `.githooks/pre-push` `ci:gate`                         |
+| No force-push, `--no-verify`, or manual `gh pr merge`               | `hook:command-guard`                                   |
+| PRs touching protected paths never auto-merge                       | `ci:protected-paths` `tools/ticket.mjs`                |
+| Only Ready tickets with closed blockers start; one in progress      | `tools/ticket.mjs`                                     |
+
+## Protected paths
+
+Listed in `.trellis/policy.json` (gates, hooks, workflows, lint and TS config, `tools/`). Change them
+only when the ticket is about them; such PRs wait for a human merge. If a gate is wrong, file a
+ticket; do not work around it.
+
+## Improving this file and the skills
+
+Put knowledge in the lowest layer that can hold it: architecture, then types, lint, test, skill, and
+this file last. When a human corrects you or the same failure hits you twice, use the `correct` skill.

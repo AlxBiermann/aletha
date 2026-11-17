@@ -1,0 +1,34 @@
+---
+name: work-ticket
+description: Take one Trellis board ticket from Ready to a merged PR with evidence. Use when asked to work on, implement, pick up, or continue an issue or ticket in this repo, or when given an issue number or URL.
+---
+
+# Work a ticket
+
+One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` prints `merged` or
+`awaiting human merge`, not before.
+
+1. **Start.** `node tools/ticket.mjs start <N>`. If it refuses, fix the cause it names.
+2. **Restate the proof.** For each criterion `P<n>`, write down the exact command whose exit code
+   proves it before you write code. A criterion you cannot turn into a command is a ticket defect:
+   tighten the ticket text with `gh issue edit`, keeping its intent.
+3. **Open the playbook** the ticket names: `references/feature.md`, `references/bugfix.md`,
+   `references/chore.md`.
+4. **Build in small verified steps.** Run `pnpm gate` after each. A gate message names its fix;
+   apply it at the cause. Never weaken a check or touch a protected path to get green unless the
+   ticket is about that path.
+5. **Capture evidence** against the real artifact for every criterion:
+   `node tools/evidence.mjs run P1 "<claim>" -- <command>`. Commands must run from a clean checkout;
+   CI executes them again. Prove that a check rejects bad input with `--expect-exit 1`. If a
+   `verify-*` skill exists, drive the feature through it.
+6. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
+   On a red check it prints the failing log; fix and ship again.
+7. **Reflect** (five minutes at most):
+   - A human corrected you, or the same gate or tool failure hit you twice: record it with the
+     `correct` skill.
+   - You needed a repo fact that was slow to find: put it where the next agent looks first (a
+     clearer error message, a check, a skill reference), `AGENTS.md` last.
+   - Follow-up work: `node tools/ticket.mjs new <file.md>`. Do not widen this ticket.
+
+Blocked on an irreversible or scope-changing decision:
+`node tools/ticket.mjs block <N> "<question, options, your recommendation>"`, then stop.
