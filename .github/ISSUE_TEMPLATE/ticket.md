@@ -25,6 +25,10 @@ about: Agent-workable ticket
 
 <!-- Exactly `none`, or one line of comma-separated issue refs such as `#12, #13`. -->
 
+## Related
+
+<!-- Optional; delete the section if unused (an empty one fails lint). Lines "- #<N> (<kind>): <why>"; kind: pattern (work whose structure to follow), touches (changes the same area; expect to merge main before ship), follow-up-of (the ticket this one was split from). -->
+
 ## Playbook
 
 <!-- One of `feature`, `bugfix`, `chore` (see .agents/skills/work-ticket/references/). -->

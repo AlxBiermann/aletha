@@ -28,7 +28,8 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
      `correct` skill.
    - You needed a repo fact that was slow to find: put it where the next agent looks first (a
      clearer error message, a check, a skill reference), `AGENTS.md` last.
-   - Follow-up work: `node tools/ticket.mjs new <file.md>`. Do not widen this ticket.
+   - Follow-up work: `node tools/ticket.mjs new <file.md>` with a `## Related` line
+     `- #<this ticket> (follow-up-of): <why>`. Do not widen this ticket.
 
 Blocked on an irreversible or scope-changing decision:
 `node tools/ticket.mjs block <N> "<question, options, your recommendation>"`, then stop.
