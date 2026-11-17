@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "issue": 5,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "map drift exits 1 and names the map file and the changed path when only a covered file changed (temp git repo)",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run packages/cli/src/map/drift.test.ts --reporter=verbose -t \"covered file changed without its map\" 2>&1); code=$?; printf \"%s\\n\" \"$out\"; [ $code -eq 0 ] && printf \"%s\" \"$out\" | grep -Eq \"Tests +1 passed\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/5/P1.txt",
+      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+    },
+    {
+      "id": "P2",
+      "claim": "map drift exits 0 when a covered file and its map file both changed (temp git repo)",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run packages/cli/src/map/drift.test.ts --reporter=verbose -t \"covered file and its map changed\" 2>&1); code=$?; printf \"%s\\n\" \"$out\"; [ $code -eq 0 ] && printf \"%s\" \"$out\" | grep -Eq \"Tests +1 passed\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/5/P2.txt",
+      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+    },
+    {
+      "id": "P3",
+      "claim": "map drift exits 0 when only a file outside every covers changed (temp git repo)",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run packages/cli/src/map/drift.test.ts --reporter=verbose -t \"only a file outside every covers changed\" 2>&1); code=$?; printf \"%s\\n\" \"$out\"; [ $code -eq 0 ] && printf \"%s\" \"$out\" | grep -Eq \"Tests +1 passed\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/5/P3.txt",
+      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+    },
+    {
+      "id": "P4",
+      "claim": "the verify-trellis drive of map-drift names the map and path for the drifting repo and accepts the other two",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs map-drift",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/5/P4.txt",
+      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+    }
+  ]
+}
