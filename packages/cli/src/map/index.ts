@@ -1,29 +1,8 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { lintFeatureMap } from "@trellis/core";
 import { Command } from "commander";
-
-const SKILLS_DIR = ".agents/skills";
-const DEFAULT_LOCATION = `${SKILLS_DIR}/verify-*/features`;
-
-/** Every `*.md` file in `dir` except `README.md`, sorted. */
-function featureFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".md") && e.name !== "README.md")
-    .map((e) => join(dir, e.name))
-    .sort();
-}
-
-/** Feature-map files of every `verify-*` skill under `.agents/skills/` in the cwd. */
-function defaultFeatureFiles(): string[] {
-  if (!existsSync(SKILLS_DIR)) return [];
-  return readdirSync(SKILLS_DIR)
-    .filter((name) => name.startsWith("verify-"))
-    .sort()
-    .map((name) => join(SKILLS_DIR, name, "features"))
-    .filter((dir) => existsSync(dir))
-    .flatMap(featureFiles);
-}
+import { driftMaps } from "./drift.ts";
+import { DEFAULT_LOCATION, defaultFeatureFiles, featureFiles } from "./files.ts";
 
 /** Lints the feature-map files in `dir` (default: every verify skill); returns the exit code. */
 function lintMaps(dir: string | undefined): number {
@@ -55,7 +34,7 @@ function lintMaps(dir: string | undefined): number {
   return 0;
 }
 
-/** `trellis map lint [dir]`. */
+/** `trellis map lint [dir]` and `trellis map drift --base <ref>`. */
 export function mapCommand(): Command {
   const map = new Command("map").description("inspect the feature map of the verify skills");
   map
@@ -66,6 +45,15 @@ export function mapCommand(): Command {
     .argument("[dir]", "directory whose *.md files (without README.md) are feature maps")
     .action((dir: string | undefined) => {
       process.exitCode = lintMaps(dir);
+    });
+  map
+    .command("drift")
+    .description(
+      "fail when files a feature map covers changed since a base ref but the map file did not",
+    )
+    .requiredOption("--base <ref>", "compare `git diff <ref>...HEAD` (for example origin/main)")
+    .action(({ base }: { base: string }) => {
+      process.exitCode = driftMaps(base);
     });
   return map;
 }
