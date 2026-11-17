@@ -1,0 +1,14 @@
+## valid policy is accepted
+$ trellis policy check   (cwd: temp copy)
+policy ok: .trellis/policy.json
+exit 0
+ok
+
+## policy without protectedPaths is rejected
+$ trellis policy check   (cwd: temp copy)
+policy invalid: .trellis/policy.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+drive policy-check: ok

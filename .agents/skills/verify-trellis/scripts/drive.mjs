@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+// Drives the Trellis CLI from sources against temp copies of fixture repos.
+// Usage: node .agents/skills/verify-trellis/scripts/drive.mjs doctor|cleanup|list|<feature>
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(ROOT, "packages/cli/src/bin.ts");
+const FIXTURES = join(ROOT, "fixtures");
+const TEMP_PREFIX = "trellis-verify-";
+const MIN_NODE_MAJOR = 24;
+
+class DriveFailure extends Error {}
+
+/** Copies `fixtures/<name>/` into a fresh `trellis-verify-*` temp dir and returns its path. */
+export function copyFixture(name) {
+  const source = join(FIXTURES, name);
+  if (!existsSync(source)) throw new DriveFailure(`fixture missing: fixtures/${name}/`);
+  const dir = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
+  cpSync(source, dir, { recursive: true });
+  return dir;
+}
+
+/** Runs a callback with temp copies of the named fixtures; removes them afterwards, always. */
+export function withFixtures(names, callback) {
+  const dirs = [];
+  try {
+    for (const name of names) dirs.push(copyFixture(name));
+    return callback(...dirs);
+  } finally {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Runs `trellis <args>` from sources in `cwd`; returns `{ code, out }` with stderr appended. */
+export function trellis(args, cwd) {
+  const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  if (result.error) throw result.error;
+  return { code: result.status ?? 1, out: result.stdout + result.stderr };
+}
+
+/** Runs `trellis <args>` in `cwd`, prints the transcript, and asserts exit code and output. */
+export function expectRun({ label, args, cwd, exit, includes = [] }) {
+  const { code, out } = trellis(args, cwd);
+  console.log(`## ${label}`);
+  console.log(`$ trellis ${args.join(" ")}   (cwd: temp copy)`);
+  process.stdout.write(out.endsWith("\n") || out === "" ? out : `${out}\n`);
+  console.log(`exit ${code}`);
+  const problems = [];
+  if (code !== exit) problems.push(`expected exit ${exit}, got ${code}`);
+  for (const text of includes) {
+    if (!out.includes(text)) problems.push(`expected output to contain "${text}"`);
+  }
+  if (problems.length > 0) throw new DriveFailure(`${label}: ${problems.join("; ")}`);
+  console.log("ok\n");
+}
+
+/** One driver per feature-map file in `features/` (file name without `.md`). */
+const FEATURES = {
+  "policy-check": () =>
+    withFixtures(["policy/valid", "policy/invalid"], (valid, invalid) => {
+      expectRun({
+        label: "valid policy is accepted",
+        args: ["policy", "check"],
+        cwd: valid,
+        exit: 0,
+        includes: ["policy ok: .trellis/policy.json"],
+      });
+      expectRun({
+        label: "policy without protectedPaths is rejected",
+        args: ["policy", "check"],
+        cwd: invalid,
+        exit: 1,
+        includes: ["policy invalid: .trellis/policy.json", "protectedPaths"],
+      });
+    }),
+};
+
+function doctor() {
+  const problems = [];
+  const major = Number(process.versions.node.split(".")[0]);
+  if (major < MIN_NODE_MAJOR) {
+    problems.push(`Node ${process.versions.node} is too old; install Node >= ${MIN_NODE_MAJOR}`);
+  }
+  const require = createRequire(join(ROOT, "packages/cli/package.json"));
+  for (const dep of ["commander", "@trellis/core"]) {
+    try {
+      require.resolve(dep);
+    } catch {
+      problems.push(`dependency "${dep}" is not installed; run \`pnpm install\``);
+    }
+  }
+  if (problems.length === 0) {
+    const { code, out } = trellis(["--version"], ROOT);
+    if (code === 0) console.log(`trellis --version: ${out.trim()}`);
+    else problems.push(`\`trellis --version\` exited ${code}: ${out.trim()}`);
+  }
+  for (const name of ["policy/valid", "policy/invalid"]) {
+    if (!existsSync(join(FIXTURES, name, ".trellis/policy.json"))) {
+      problems.push(`fixture missing: fixtures/${name}/.trellis/policy.json; restore it from git`);
+    }
+  }
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`✖ ${problem}`);
+    return 1;
+  }
+  console.log("doctor: ready");
+  return 0;
+}
+
+function cleanup() {
+  const leftovers = readdirSync(tmpdir()).filter((name) => name.startsWith(TEMP_PREFIX));
+  for (const name of leftovers) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  console.log(`cleanup: removed ${leftovers.length} temp dir(s)`);
+  return 0;
+}
+
+function main(argv) {
+  const [command] = argv;
+  if (command === "doctor") return doctor();
+  if (command === "cleanup") return cleanup();
+  if (command === "list") {
+    console.log(Object.keys(FEATURES).join("\n"));
+    return 0;
+  }
+  const feature = command === undefined ? undefined : FEATURES[command];
+  if (feature === undefined) {
+    console.error(
+      `usage: drive.mjs doctor|cleanup|list|<feature>; features: ${Object.keys(FEATURES).join(", ")}`,
+    );
+    return 1;
+  }
+  try {
+    feature();
+  } catch (error) {
+    if (!(error instanceof DriveFailure)) throw error;
+    console.error(`✖ ${error.message}`);
+    return 1;
+  }
+  console.log(`drive ${command}: ok`);
+  return 0;
+}
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));
