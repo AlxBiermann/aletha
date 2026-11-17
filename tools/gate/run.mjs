@@ -165,3 +165,4 @@ if (import.meta.main) {
   console.log(report);
   process.exitCode = green ? 0 : 1;
 }
+// smoke: protected-path probe
