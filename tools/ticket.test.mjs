@@ -3,8 +3,10 @@ import {
   lintTicketBody,
   parseBlockers,
   parsePorcelainZ,
+  parseRelated,
   parseTicketFile,
   proofIds,
+  relatedStatusLines,
   renderPrBody,
   slug,
 } from "./ticket.mjs";
@@ -90,6 +92,102 @@ describe("ticket body parsing", () => {
     const ticket = parseTicketFile("\n# Add README\n\n## Goal\n\nx\n");
     expect(ticket).toEqual({ title: "Add README", body: "## Goal\n\nx\n" });
     expect(parseTicketFile("Add README\n")).toBeNull();
+  });
+});
+
+describe("Related section", () => {
+  const valid = [
+    "- #2 (pattern): the new module follows `packages/cli/src/policy/`",
+    "- #36 (touches): adds the dependency rule for new modules",
+    "- #12 (follow-up-of): split from there",
+  ].join("\n");
+
+  it("a body without the section is valid", () => {
+    expect(lintTicketBody(body())).toEqual([]);
+    expect(parseRelated(body())).toEqual([]);
+  });
+
+  it("a valid section is accepted", () => {
+    const text = body({ Related: valid });
+    expect(lintTicketBody(text)).toEqual([]);
+    expect(parseRelated(text)).toEqual([
+      { number: 2, kind: "pattern", why: "the new module follows `packages/cli/src/policy/`" },
+      { number: 36, kind: "touches", why: "adds the dependency rule for new modules" },
+      { number: 12, kind: "follow-up-of", why: "split from there" },
+    ]);
+  });
+
+  for (const [name, line] of [
+    ["rejects a line without a kind", "- #2: the walking skeleton is the pattern to follow"],
+    ["rejects a line with an unknown kind", "- #2 (see-also): the walking skeleton"],
+    ["rejects a line without a reason", "- #2 (pattern):"],
+  ]) {
+    it(name, () => {
+      const errors = lintTicketBody(body({ Related: `${valid}\n${line}` }));
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain(`"${line}"`);
+      expect(errors[0]).toContain("pattern, touches, follow-up-of");
+    });
+  }
+
+  it("rejects an empty section", () => {
+    const errors = lintTicketBody(body({ Related: "<!-- kinds: pattern, touches -->" }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('"## Related" needs at least one line');
+  });
+});
+
+describe("related status", () => {
+  const open = {
+    number: 36,
+    kind: "touches",
+    why: "same area",
+    title: "Enforce cli module entries",
+    state: "OPEN",
+    status: "Ready",
+    mergedPrUrl: null,
+  };
+
+  it("an open reference", () => {
+    expect(relatedStatusLines([open])).toEqual([
+      "Related:",
+      "  #36 (touches) Enforce cli module entries: open, Ready",
+    ]);
+    expect(relatedStatusLines([])).toEqual([]);
+  });
+
+  it("a merged reference with its PR URL", () => {
+    const merged = {
+      number: 2,
+      kind: "pattern",
+      why: "module layout",
+      title: "Walking skeleton",
+      state: "CLOSED",
+      status: "Done",
+      mergedPrUrl: "https://github.com/AlxBiermann/trellis/pull/35",
+    };
+    expect(relatedStatusLines([merged])).toEqual([
+      "Related:",
+      "  #2 (pattern) Walking skeleton: closed, Done, merged in https://github.com/AlxBiermann/trellis/pull/35",
+    ]);
+  });
+
+  it("warns for a touches reference that is In review", () => {
+    const lines = relatedStatusLines([
+      { ...open, status: "In review" },
+      { ...open, number: 40, kind: "pattern", status: "In review" },
+    ]);
+    const warnings = lines.filter((line) => line.startsWith("warning:"));
+    expect(warnings).toEqual([
+      "warning: #36 touches the same area and is In review; expect to merge main (git merge origin/main) before ship",
+    ]);
+  });
+
+  it("reports a failed lookup without refusing", () => {
+    const lines = relatedStatusLines([
+      { number: 99, kind: "pattern", why: "x", error: "not found" },
+    ]);
+    expect(lines).toEqual(["Related:", "  #99 (pattern): lookup failed: not found"]);
   });
 });
 
