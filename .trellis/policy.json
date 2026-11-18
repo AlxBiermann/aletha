@@ -24,7 +24,11 @@
     ".pnpmfile.*",
     ".editorconfig",
     "**/CLAUDE.md",
-    ".mcp.json"
+    ".mcp.json",
+    "AGENTS.md",
+    "pnpm-lock.yaml",
+    ".agents/skills/*/SKILL.md",
+    "**/scripts/**"
   ],
   "autoMerge": {
     "enabled": true,

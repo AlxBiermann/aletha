@@ -56,9 +56,11 @@ skills, not here.
 
 ## Protected paths
 
-Listed in `.trellis/policy.json` (gates, hooks, workflows, lint and TS config, `tools/`). Change them
-only when the ticket is about them; such PRs wait for a human merge. If a gate is wrong, file a
-ticket; do not work around it.
+Listed in `.trellis/policy.json`: gates, hooks, workflows, lint and TS config, `tools/`; agent
+instructions (`AGENTS.md`); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
+`**/scripts/**`); and the lockfile (`pnpm-lock.yaml`), so every dependency change. Change them only
+when the ticket is about them; such tickets end with `awaiting human merge`. If a gate is wrong,
+file a ticket; do not work around it.
 
 ## Improving this file and the skills
 
