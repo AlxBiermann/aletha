@@ -5,6 +5,6 @@
 fix: line format: see the `correct` skill
 
 gate: RED (corrections)
-rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.MNg3EM8tAp/.git/info: Directory not empty
-rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.MNg3EM8tAp/.git: Directory not empty
-rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.MNg3EM8tAp: Directory not empty
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB/.git/info: Directory not empty
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB/.git: Directory not empty
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB: Directory not empty
