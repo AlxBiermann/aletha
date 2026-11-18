@@ -1,3 +1,4 @@
+import { loadPolicy } from "./policy.mjs";
 import { ROOT, run } from "./sh.mjs";
 
 function git(args, root) {
@@ -25,10 +26,34 @@ export function currentBranch(root = ROOT, env = process.env) {
   return parsed.code === 0 ? parsed.stdout.trim() : "HEAD";
 }
 
-/** Issue number from an `agent/<N>-<slug>` branch, otherwise null. */
-export function issueFromBranch(branch = currentBranch()) {
-  const match = /^agent\/(\d+)-/.exec(branch);
+/** `<prefix><N>-…`, the ticket branch pattern for messages. */
+export function branchPattern(prefix) {
+  return `${prefix}<N>-…`;
+}
+
+/**
+ * Issue number from a `<prefix><N>-<slug>` branch, otherwise null. `prefix` is
+ * `policy.branchPrefix`, matched literally.
+ */
+export function issueFromBranch(branch, prefix) {
+  if (typeof prefix !== "string" || prefix === "") {
+    throw new TypeError(`issueFromBranch needs policy.branchPrefix, got ${JSON.stringify(prefix)}`);
+  }
+  if (!branch.startsWith(prefix)) return null;
+  const match = /^(\d+)-/.exec(branch.slice(prefix.length));
   return match ? Number(match[1]) : null;
+}
+
+/**
+ * The ticket branch of the checkout at `root`: `{ branch, prefix, issue }`, `issue` null off a
+ * `<prefix><N>-…` branch. `prefix` is `branchPrefix` of the policy under `policyRoot`, by default
+ * this repo's, so in CI the judging tools' policy decides, not the judged tree's. Throws the policy
+ * error when the policy cannot be read.
+ */
+export function ticketBranch({ root = ROOT, env = process.env, policyRoot = ROOT } = {}) {
+  const prefix = loadPolicy(policyRoot).branchPrefix;
+  const branch = currentBranch(root, env);
+  return { branch, prefix, issue: issueFromBranch(branch, prefix) };
 }
 
 /**

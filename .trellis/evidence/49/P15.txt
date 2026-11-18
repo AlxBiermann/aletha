@@ -1,0 +1,2 @@
+ticket ship: "agent/999-probe" is not an bot/<N>-… branch
+next: start a ticket first: node tools/ticket.mjs start <N>

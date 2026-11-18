@@ -1,14 +1,14 @@
-// Stop gate for agent sessions: on an `agent/*` branch a session may only end on a green gate.
+// Stop gate for agent sessions: on a ticket branch (`<branchPrefix><N>-…`, prefix from
+// `.trellis/policy.json`) a session may only end on a green gate.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (optional hook JSON on stdin; exit always 0)
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { currentBranch, issueFromBranch } from "../lib/git.mjs";
+import { ticketBranch } from "../lib/git.mjs";
+import { POLICY_FILE } from "../lib/policy.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 
-const CACHE_DIR = path.join(ROOT, ".trellis", ".cache");
-const LAST_FILE = path.join(CACHE_DIR, "stop-last");
 const GATE_TIMEOUT_MS = 150_000;
 const MAX_REPORT_LINES = 60;
 
@@ -37,50 +37,59 @@ function reportHash(report) {
   return createHash("sha256").update(report.replace(VOLATILE, "<t>")).digest("hex");
 }
 
-function readLastHash() {
+function readLastHash(file) {
   try {
-    return fs.readFileSync(LAST_FILE, "utf8").trim();
+    return fs.readFileSync(file, "utf8").trim();
   } catch {
     return null;
   }
 }
 
-function clearLastHash() {
-  fs.rmSync(LAST_FILE, { force: true });
-}
-
-function decide(stopHookActive) {
-  const branch = currentBranch();
-  if (!branch.startsWith("agent/")) return { block: false };
-  const issue = issueFromBranch(branch);
-  if (issue !== null && fs.existsSync(path.join(CACHE_DIR, `blocked-${issue}`))) {
-    return { block: false };
+/**
+ * The stop verdict for the checkout at `root`: `{ block: false }`, or `{ block: true, reason }`.
+ * A policy that cannot be read blocks: without its branch prefix no branch is known to be safe.
+ */
+export function decide({ stopHookActive = false, root = ROOT, env = process.env } = {}) {
+  const cacheDir = path.join(root, ".trellis", ".cache");
+  const lastFile = path.join(cacheDir, "stop-last");
+  let report;
+  let next;
+  let target = null;
+  try {
+    target = ticketBranch({ root, env, policyRoot: root });
+  } catch (error) {
+    report = `stop: ${error.message}`;
+    // ship and block read the same policy, so they would refuse too.
+    next = `A policy that cannot be read keeps the stop gate closed; fix ${POLICY_FILE}.`;
+  }
+  if (target !== null) {
+    if (target.issue === null) return { block: false };
+    const n = target.issue;
+    if (fs.existsSync(path.join(cacheDir, `blocked-${n}`))) return { block: false };
+    const gate = run("node", ["tools/gate/run.mjs"], { cwd: root, timeout: GATE_TIMEOUT_MS });
+    if (gate.code === 0) {
+      fs.rmSync(lastFile, { force: true });
+      return { block: false };
+    }
+    const output = gate.code === 124 ? `${gate.out}\ngate: timed out after 150 s` : gate.out;
+    report = capLines(output, MAX_REPORT_LINES);
+    next =
+      "Fix the cause, then finish with `node tools/ticket.mjs ship`. " +
+      `Blocked on a human decision: \`node tools/ticket.mjs block ${n} "<question>"\`.`;
   }
 
-  const gate = run("node", ["tools/gate/run.mjs"], { timeout: GATE_TIMEOUT_MS });
-  if (gate.code === 0) {
-    clearLastHash();
-    return { block: false };
-  }
-
-  const output = gate.code === 124 ? `${gate.out}\ngate: timed out after 150 s` : gate.out;
-  const report = capLines(output, MAX_REPORT_LINES);
   const hash = reportHash(report);
   if (!stopHookActive) {
-    clearLastHash();
-  } else if (readLastHash() === hash) {
-    clearLastHash();
+    fs.rmSync(lastFile, { force: true });
+  } else if (readLastHash(lastFile) === hash) {
+    fs.rmSync(lastFile, { force: true });
     return { block: false };
   } else {
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(LAST_FILE, `${hash}\n`);
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(lastFile, `${hash}\n`);
   }
 
-  const n = issue ?? "<N>";
-  const reason =
-    `${report}\n\nFix the cause, then finish with \`node tools/ticket.mjs ship\`. ` +
-    `Blocked on a human decision: \`node tools/ticket.mjs block ${n} "<question>"\`.`;
-  return { block: true, reason };
+  return { block: true, reason: `${report}\n\n${next}` };
 }
 
 function main() {
@@ -91,7 +100,7 @@ function main() {
     return;
   }
   const input = readHookInput();
-  const verdict = decide(input.stop_hook_active === true);
+  const verdict = decide({ stopHookActive: input.stop_hook_active === true });
   if (harness === "omp") {
     process.stdout.write(`${JSON.stringify(verdict)}\n`);
   } else if (verdict.block) {

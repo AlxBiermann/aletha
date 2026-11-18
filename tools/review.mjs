@@ -3,7 +3,7 @@
 // `review` gate check, `ticket.mjs ship` and the CLI below all use it.
 //
 //   node tools/review.mjs hash    print the changedHash of the current diff against origin/main
-//   node tools/review.mjs check   validate review.json for the current agent/<N>-… branch
+//   node tools/review.mjs check   validate review.json for the current <branchPrefix><N>-… branch
 //
 // The check proves that a review took place on the current diff and that its blocker and major
 // findings were answered. It does not prove that the review was good.
@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_ROOT, reviewPath } from "./lib/evidence-bundle.mjs";
-import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
+import { branchPattern, changedFiles, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
 
 const SEVERITIES = ["blocker", "major", "minor", "nit"];
@@ -209,12 +209,20 @@ export function readReview(root, issue) {
 
 /**
  * Review state of the checkout at `root`: `{ status: "skip", reason }` off a ticket branch or when
- * only Markdown changed, otherwise `{ status: "pass" | "fail", output }`.
+ * only Markdown changed, otherwise `{ status: "pass" | "fail", output }`. The branch prefix comes
+ * from the policy under `policyRoot` (the judging tools' repo); a policy that cannot be read fails.
  */
-export function reviewCheck(env = process.env, root = ROOT) {
-  const branch = currentBranch(root, env);
-  const issue = issueFromBranch(branch);
-  if (issue === null) return { status: "skip", reason: `branch "${branch}" is not agent/<N>-…` };
+export function reviewCheck(env = process.env, root = ROOT, policyRoot = ROOT) {
+  let target;
+  try {
+    target = ticketBranch({ root, env, policyRoot });
+  } catch (error) {
+    return { status: "fail", output: error.message };
+  }
+  const { branch, prefix, issue } = target;
+  if (issue === null) {
+    return { status: "skip", reason: `branch "${branch}" is not ${branchPattern(prefix)}` };
+  }
   const files = reviewedFiles(changedFiles("origin/main", root));
   if (!reviewRequired(files)) {
     return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
@@ -285,10 +293,16 @@ function main(argv) {
     console.log(changedHash(files));
     return 0;
   }
-  const branch = currentBranch();
-  if (issueFromBranch(branch) === null) {
+  let target;
+  try {
+    target = ticketBranch();
+  } catch (error) {
+    console.error(`review: ${error.message}`);
+    return 1;
+  }
+  if (target.issue === null) {
     console.error(
-      `review: branch "${branch}" is not agent/<N>-…; start the ticket first: node tools/ticket.mjs start <N>`,
+      `review: branch "${target.branch}" is not ${branchPattern(target.prefix)}; start the ticket first: node tools/ticket.mjs start <N>`,
     );
     return 1;
   }

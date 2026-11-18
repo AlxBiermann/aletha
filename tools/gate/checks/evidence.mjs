@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { bundlePath, readBundle, runFailure } from "../../lib/evidence-bundle.mjs";
-import { currentBranch, issueFromBranch } from "../../lib/git.mjs";
+import { branchPattern, ticketBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { sourceHash } from "../../lib/source-hash.mjs";
 
@@ -23,12 +23,23 @@ export function checkRuns({ issue, bundle, currentHash, transcriptOf }) {
   return errors;
 }
 
-/** Gate check for the checkout at `root`; `env` decides the skip and the branch. */
-export function check(root = ROOT, env = process.env) {
+/**
+ * Gate check for the checkout at `root`; `env` decides the skip and the branch. The branch prefix
+ * comes from the policy under `policyRoot` (the judging tools' repo); a policy that cannot be read
+ * fails the check.
+ */
+export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   if (env[EVIDENCE_RUN_ENV]) return { status: "skip", reason: "inside an evidence run" };
-  const branch = currentBranch(root, env);
-  const issue = issueFromBranch(branch);
-  if (issue === null) return { status: "skip", reason: `branch "${branch}" is not agent/<N>-…` };
+  let target;
+  try {
+    target = ticketBranch({ root, env, policyRoot });
+  } catch (error) {
+    return { status: "fail", output: error.message };
+  }
+  const { branch, prefix, issue } = target;
+  if (issue === null) {
+    return { status: "skip", reason: `branch "${branch}" is not ${branchPattern(prefix)}` };
+  }
   const { bundle, errors } = readBundle(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
   if (bundle === null) {

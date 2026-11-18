@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "issue": 49,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "`issueFromBranch` honours the prefix and matches it literally",
+      "command": "pnpm exec vitest run tools/lib/git.test.mjs -t \"branch prefix\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P1.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P2",
+      "claim": "The evidence check runs on a `bot/` branch when the prefix is `bot/`",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json && git checkout -qb bot/999-probe || exit 2; node tools/gate/run.mjs --only evidence'",
+      "expectExit": 1,
+      "expectOutput": "^\\.trellis/evidence/999/evidence\\.json is missing",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P2.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P3",
+      "claim": "With prefix `bot/`, an `agent/` branch is no ticket branch and the skip names the prefix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/gate/run.mjs --only evidence'",
+      "expectExit": 0,
+      "expectOutput": "^– evidence \\(branch \"agent/999-probe\" is not bot/<N>-…\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P3.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P4",
+      "claim": "The stop hook blocks a red session on a `bot/` branch",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json && git checkout -qb bot/999-probe || exit 2; printf \"{\\\"stop_hook_active\\\":false}\" | node tools/hooks/stop.mjs --harness claude 2>&1 | sed -e \"s|$(pwd -P)|<copy>|g\" -e \"s|$PWD|<copy>|g\"; exit ${PIPESTATUS[0]}'",
+      "expectExit": 0,
+      "expectOutput": "\"decision\":\"block\",\"reason\":\".*\\\\n✖ evidence\\\\n",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P4.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P5",
+      "claim": "`evidence run` works on a `bot/` branch",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json && git checkout -qb bot/999-probe || exit 2; node tools/evidence.mjs run P1 \"true exits 0\" -- true && test -f .trellis/evidence/999/P1.txt'",
+      "expectExit": 0,
+      "expectOutput": "^✔ P1 exit 0 → \\.trellis/evidence/999/P1\\.txt$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P5.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P6",
+      "claim": "Lint rejects a hard-coded `agent/` in `tools/` and names the fix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"export const BRANCH = \\\"agent/\\\";\\n\" >> tools/lib/git.mjs || exit 2; node tools/gate/run.mjs --only lint 2>&1 | sed -e \"s|$(pwd -P)|<copy>|g\" -e \"s|$PWD|<copy>|g\"; exit ${PIPESTATUS[0]}'",
+      "expectExit": 1,
+      "expectOutput": "Hard-coded branch prefix: read policy\\.branchPrefix.*no-restricted-syntax",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P6.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P7",
+      "claim": "Format, lint, tests and corrections are green",
+      "command": "pnpm gate --only format,lint,test,corrections",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P7.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P8",
+      "claim": "`evidence run` off a `bot/` branch refuses and names the prefix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/evidence.mjs run P1 \"true exits 0\" -- true'",
+      "expectExit": 1,
+      "expectOutput": "^evidence run: not on an bot/<N>-… branch",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P8.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P9",
+      "claim": "A policy without `branchPrefix` keeps the stop gate closed, naming the key",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \"del(.branchPrefix)\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; printf \"{\\\"stop_hook_active\\\":false}\" | node tools/hooks/stop.mjs --harness claude'",
+      "expectExit": 0,
+      "expectOutput": "\"decision\":\"block\",\"reason\":\"stop: \\.trellis/policy\\.json: \\\\\"branchPrefix\\\\\" is missing",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P9.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P10",
+      "claim": "`evidence.mjs` exits 1 naming an unreadable policy",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \"del(.branchPrefix)\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/evidence.mjs run P1 \"true exits 0\" -- true'",
+      "expectExit": 1,
+      "expectOutput": "^evidence run: \\.trellis/policy\\.json: \"branchPrefix\" is missing$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P10.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P11",
+      "claim": "`ticket.mjs coverage` reads the prefix: with `bot/`, an `agent/` branch has nothing to check",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/ticket.mjs coverage'",
+      "expectExit": 0,
+      "expectOutput": "^coverage: not an bot/<N>-… branch, nothing to check$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P11.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P12",
+      "claim": "`ticket.mjs` exits 1 naming an unreadable policy",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \"del(.branchPrefix)\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/ticket.mjs coverage'",
+      "expectExit": 1,
+      "expectOutput": "^ticket coverage: \\.trellis/policy\\.json: \"branchPrefix\" is missing$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P12.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P13",
+      "claim": "Lint also rejects the original defect's form, a regular expression literal `/^agent\\/(\\d+)-/`",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"export const BRANCH = /^agent\\\\/(\\\\d+)-/;\\n\" >> tools/lib/git.mjs || exit 2; node tools/gate/run.mjs --only lint 2>&1 | sed -e \"s|$(pwd -P)|<copy>|g\" -e \"s|$PWD|<copy>|g\"; exit ${PIPESTATUS[0]}'",
+      "expectExit": 1,
+      "expectOutput": "Hard-coded branch prefix: read policy\\.branchPrefix.*no-restricted-syntax",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P13.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P14",
+      "claim": "The `tools/` tests hold for any prefix: they pass with `branchPrefix: \"bot/\"`",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node_modules/.bin/vitest run tools 2>&1 | sed -e \"s|$(pwd -P)|<copy>|g\" -e \"s|$PWD|<copy>|g\"; exit ${PIPESTATUS[0]}'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/49/P14.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    },
+    {
+      "id": "P15",
+      "claim": "`ship` reads the prefix: with `bot/` it refuses an `agent/` branch and names `bot/<N>-…`",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".branchPrefix = \\\"bot/\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json || exit 2; node tools/ticket.mjs ship'",
+      "expectExit": 1,
+      "expectOutput": "^ticket ship: \"agent/999-probe\" is not an bot/<N>-… branch$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/49/P15.txt",
+      "sourceHash": "bdc36507e5f3f262fccf6a9344ed93b666f66df69ccd5b18e485b5261570eeba"
+    }
+  ]
+}
