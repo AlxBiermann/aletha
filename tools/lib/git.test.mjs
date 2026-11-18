@@ -1,19 +1,89 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { changedFiles, currentBranch, issueFromBranch } from "./git.mjs";
+import { POLICY_FILE } from "./policy.mjs";
+import { ROOT } from "./sh.mjs";
+import {
+  branchPattern,
+  changedFiles,
+  currentBranch,
+  issueFromBranch,
+  ticketBranch,
+} from "./git.mjs";
 
 describe("issueFromBranch", () => {
   it("reads the issue number from agent/<N>-<slug>", () => {
-    expect(issueFromBranch("agent/42-add-readme")).toBe(42);
+    expect(issueFromBranch("agent/42-add-readme", "agent/")).toBe(42);
   });
 
   it("returns null for other branches", () => {
-    expect(issueFromBranch("main")).toBeNull();
-    expect(issueFromBranch("agent/readme")).toBeNull();
-    expect(issueFromBranch("feature/agent/42-x")).toBeNull();
+    expect(issueFromBranch("main", "agent/")).toBeNull();
+    expect(issueFromBranch("agent/readme", "agent/")).toBeNull();
+    expect(issueFromBranch("feature/agent/42-x", "agent/")).toBeNull();
+  });
+});
+
+describe("issueFromBranch with a branch prefix", () => {
+  it("reads N after the given prefix only", () => {
+    expect(issueFromBranch("bot/12-x", "bot/")).toBe(12);
+    expect(issueFromBranch("agent/12-x", "bot/")).toBeNull();
+  });
+
+  it("matches the prefix literally, not as a regular expression", () => {
+    expect(issueFromBranch("a.b/3-x", "a.b/")).toBe(3);
+    expect(issueFromBranch("axb/3-x", "a.b/")).toBeNull();
+    expect(issueFromBranch("(x)+/4-y", "(x)+/")).toBe(4);
+  });
+
+  it("refuses a missing or empty prefix instead of matching every branch", () => {
+    expect(() => issueFromBranch("agent/12-x")).toThrow(/branchPrefix/);
+    expect(() => issueFromBranch("12-x", "")).toThrow(/branchPrefix/);
+  });
+
+  it("builds the message pattern from the prefix", () => {
+    expect(branchPattern("bot/")).toBe("bot/<N>-…");
+  });
+});
+
+describe("ticketBranch with a branch prefix from the policy", () => {
+  let repo;
+  let policyRoot;
+  const writePolicy = (edit) => {
+    const policy = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
+    edit(policy);
+    writeFileSync(join(policyRoot, POLICY_FILE), JSON.stringify(policy));
+  };
+
+  beforeAll(() => {
+    repo = mkdtempSync(join(tmpdir(), "trellis-ticket-branch-"));
+    execFileSync("git", ["init", "-q", "-b", "bot/12-probe"], { cwd: repo });
+    policyRoot = mkdtempSync(join(tmpdir(), "trellis-ticket-policy-"));
+    mkdirSync(join(policyRoot, ".trellis"));
+  });
+
+  afterAll(() => {
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(policyRoot, { recursive: true, force: true });
+  });
+
+  it("reads the branch of root with the prefix of the policy under policyRoot", () => {
+    writePolicy((p) => (p.branchPrefix = "bot/"));
+    expect(ticketBranch({ root: repo, env: {}, policyRoot })).toEqual({
+      branch: "bot/12-probe",
+      prefix: "bot/",
+      issue: 12,
+    });
+    writePolicy((p) => (p.branchPrefix = "agent/"));
+    expect(ticketBranch({ root: repo, env: {}, policyRoot }).issue).toBeNull();
+  });
+
+  it("throws the policy error when the policy has no branch prefix", () => {
+    writePolicy((p) => delete p.branchPrefix);
+    expect(() => ticketBranch({ root: repo, env: {}, policyRoot })).toThrow(
+      '.trellis/policy.json: "branchPrefix" is missing',
+    );
   });
 });
 

@@ -9,7 +9,7 @@ import {
   sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
-import { issueFromBranch } from "./lib/git.mjs";
+import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
 
@@ -17,9 +17,6 @@ const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   node tools/evidence.mjs rerun [--check]
   node tools/evidence.mjs summary`;
-
-const NO_BRANCH =
-  "not on an agent/<N>-… branch; start the ticket first: node tools/ticket.mjs start <N>";
 
 export const SUMMARY_LINES = 60;
 const TAIL_LINES = 40;
@@ -172,6 +169,21 @@ function bundleFailure(errors) {
   );
 }
 
+/** The current ticket branch (`ticketBranch`); a policy that cannot be read is a Failure naming it. */
+function currentTicket() {
+  try {
+    return ticketBranch();
+  } catch (error) {
+    throw new Failure(error.message);
+  }
+}
+
+function noBranch(prefix) {
+  return new Failure(
+    `not on an ${branchPattern(prefix)} branch; start the ticket first: node tools/ticket.mjs start <N>`,
+  );
+}
+
 /** `<P-id> "<claim>" [flags] -- <command…>`: the argument after the id is always the claim. */
 function parseRunArgs(argv) {
   const [id, claim, ...rest] = argv;
@@ -211,8 +223,8 @@ function parseRunArgs(argv) {
 
 function cmdRun(argv) {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
-  const issue = issueFromBranch();
-  if (issue === null) throw new Failure(NO_BRANCH);
+  const { issue, prefix } = currentTicket();
+  if (issue === null) throw noBranch(prefix);
   const { bundle, errors } = readBundle(ROOT, issue);
   if (errors.length) throw bundleFailure(errors);
   const { exitCode, output } = execute(command);
@@ -247,13 +259,13 @@ function cmdRerun(argv) {
   const extra = argv.filter((a) => a !== "--check");
   if (extra.length) throw new UsageError(`unexpected argument ${extra[0]}`);
   const check = argv.includes("--check");
-  const issue = issueFromBranch();
+  const { issue, prefix } = currentTicket();
   if (issue === null) {
     if (check) {
-      console.log("evidence: not an agent/<N>-… branch, nothing to re-run");
+      console.log(`evidence: not an ${branchPattern(prefix)} branch, nothing to re-run`);
       return 0;
     }
-    throw new Failure(NO_BRANCH);
+    throw noBranch(prefix);
   }
   let failed = 0;
   const runs = loadRuns(issue).map((r) => {
@@ -273,8 +285,8 @@ function cmdRerun(argv) {
 
 function cmdSummary(argv) {
   if (argv.length) throw new UsageError(`unexpected argument ${argv[0]}`);
-  const issue = issueFromBranch();
-  if (issue === null) throw new Failure(NO_BRANCH);
+  const { issue, prefix } = currentTicket();
+  if (issue === null) throw noBranch(prefix);
   const runs = loadRuns(issue);
   const transcriptOf = (r) => {
     const file = join(ROOT, r.transcript);

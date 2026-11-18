@@ -1,0 +1,10 @@
+✖ lint
+
+✖ lint
+<copy>/tools/lib/git.mjs
+  72:23  error  Hard-coded branch prefix: read policy.branchPrefix (ticketBranch, issueFromBranch and branchPattern in tools/lib/git.mjs)  no-restricted-syntax
+
+✖ 1 problem (1 error, 0 warnings)
+fix: follow the rule message; exceptions only via a ticket that changes eslint.config.js
+
+gate: RED (lint)

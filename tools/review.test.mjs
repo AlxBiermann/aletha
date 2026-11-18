@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +12,8 @@ import {
   reviewRequired,
   validateReview,
 } from "./review.mjs";
+import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
+import { ROOT } from "./lib/sh.mjs";
 
 const HASH = "a".repeat(64);
 const PATH = ".trellis/evidence/7/review.json";
@@ -275,6 +277,8 @@ describe("review file", () => {
 describe("reviewCheck on another checkout", () => {
   let root;
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  // The judging policy is this repo's: these tests hold for any branchPrefix.
+  const PREFIX = loadPolicy().branchPrefix;
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "trellis-review-root-"));
@@ -302,12 +306,12 @@ describe("reviewCheck on another checkout", () => {
   it("skips off a ticket branch of root, whatever the cwd's branch", () => {
     expect(reviewCheck({}, root)).toEqual({
       status: "skip",
-      reason: 'branch "main" is not agent/<N>-…',
+      reason: `branch "main" is not ${PREFIX}<N>-…`,
     });
   });
 
   it("reads the diff and review.json of root", () => {
-    git("checkout", "-qb", "agent/7-probe");
+    git("checkout", "-qb", `${PREFIX}7-probe`);
     writeFileSync(join(root, "a.mjs"), "2\n");
     const missing = reviewCheck({}, root);
     expect(missing.status).toBe("fail");
@@ -320,5 +324,70 @@ describe("reviewCheck on another checkout", () => {
 
     writeFileSync(join(root, "a.mjs"), "3\n");
     expect(reviewCheck({}, root).output).toContain('"changedHash" is stale');
+  });
+});
+
+describe("reviewCheck with the branch prefix from the policy", () => {
+  let root;
+  let policyRoot;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  const writePolicy = (edit) => {
+    const policy = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
+    edit(policy);
+    writeFileSync(join(policyRoot, POLICY_FILE), JSON.stringify(policy));
+  };
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "trellis-review-prefix-"));
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(root, "a.mjs"), "1\n");
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "base",
+    );
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-qb", "bot/7-probe");
+    writeFileSync(join(root, "a.mjs"), "2\n");
+    policyRoot = mkdtempSync(join(tmpdir(), "trellis-review-policy-"));
+    mkdirSync(join(policyRoot, ".trellis"));
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(policyRoot, { recursive: true, force: true });
+  });
+
+  it("reviews a bot/<N>-… branch when the policy's prefix is bot/", () => {
+    writePolicy((p) => (p.branchPrefix = "bot/"));
+    const result = reviewCheck({}, root, policyRoot);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(`${PATH} is missing`);
+  });
+
+  it("skips it under the judging policy's other prefix, whatever the judged tree's policy says", () => {
+    writePolicy((p) => (p.branchPrefix = "agent/"));
+    mkdirSync(join(root, ".trellis"), { recursive: true });
+    const judged = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
+    writeFileSync(join(root, POLICY_FILE), JSON.stringify({ ...judged, branchPrefix: "bot/" }));
+    expect(reviewCheck({}, root, policyRoot)).toEqual({
+      status: "skip",
+      reason: 'branch "bot/7-probe" is not agent/<N>-…',
+    });
+  });
+
+  it("fails with the policy error when the policy cannot be read", () => {
+    writePolicy((p) => delete p.branchPrefix);
+    expect(reviewCheck({}, root, policyRoot)).toEqual({
+      status: "fail",
+      output: '.trellis/policy.json: "branchPrefix" is missing',
+    });
   });
 });

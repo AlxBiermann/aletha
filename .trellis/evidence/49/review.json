@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 49,
+  "reviewer": "omp reviewer Ticket49.ReviewT49",
+  "changedHash": "5ca57e24b34a46e34982060a17624209cde73f0df5148df1d81f629fcb55c48f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "eslint.config.js",
+      "line": 44,
+      "summary": "The no-restricted-syntax rule misses regex literals, so the original defect form `/^agent\\/(\\d+)-/` passes lint in tools/; add the selector `Literal[regex.pattern=/agent\\\\?\\//]` with the same message and a rejecting proof.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/evidence.test.mjs",
+      "line": 124,
+      "summary": "Tests pin the live repo policy to `agent/` (evidence.test.mjs:96,102,124; review.test.mjs:304,311; ticket.test.mjs:755,768), so setting branchPrefix to `bot/` fails 7 tests and turns gate:test red; pass an explicit judging policyRoot separate from the judged root or derive expectations from loadPolicy().branchPrefix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1552,
+      "summary": "No test or proof covers ship's branch check under a non-default prefix although 'ship refuses its own branch' is a named symptom; add a P11-style proof that `ticket.mjs ship` on agent/999-probe with prefix bot/ exits 1 naming `bot/<N>-…`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/49/evidence.json",
+      "line": null,
+      "summary": "The evidence bundle has no run for proof criterion P7, so coverage will refuse; capture `pnpm gate --only format,lint,test,corrections` with `--expect-output '^gate: GREEN$'` before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/stop.mjs",
+      "line": 60,
+      "summary": "The policy-failure message hard-codes `.trellis/policy.json` instead of POLICY_FILE and is followed by ship/block hints that refuse on the same broken policy; use the constant and drop those hints on the policy-failure path.",
+      "resolution": "fixed"
+    }
+  ]
+}

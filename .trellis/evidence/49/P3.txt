@@ -1,0 +1,3 @@
+– evidence (branch "agent/999-probe" is not bot/<N>-…)
+
+gate: GREEN
