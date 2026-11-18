@@ -1,3 +1,14 @@
+// Every way an npm package can be reached, listed in the package.json or not.
+const NPM_DEPENDENCY_TYPES = [
+  "npm",
+  "npm-dev",
+  "npm-optional",
+  "npm-peer",
+  "npm-bundled",
+  "npm-no-pkg",
+  "npm-unknown",
+];
+
 /** @type {import("dependency-cruiser").IConfiguration} */
 module.exports = {
   forbidden: [
@@ -18,9 +29,16 @@ module.exports = {
     {
       name: "core-only-zod",
       severity: "error",
-      comment: "packages/core may depend on zod only.",
-      from: { path: "^packages/core/src" },
-      to: { dependencyTypes: ["npm"], pathNot: "node_modules/zod" },
+      comment: "packages/core source may depend on zod only, whatever kind of npm dependency.",
+      from: { path: "^packages/core/src", pathNot: "\\.test\\.ts$" },
+      to: { dependencyTypes: NPM_DEPENDENCY_TYPES, pathNot: "(^|/)node_modules/zod/" },
+    },
+    {
+      name: "core-tests-only-vitest",
+      severity: "error",
+      comment: "packages/core tests may depend on zod and vitest only.",
+      from: { path: "^packages/core/src/.*\\.test\\.ts$" },
+      to: { dependencyTypes: NPM_DEPENDENCY_TYPES, pathNot: "(^|/)node_modules/(zod|vitest)/" },
     },
     {
       name: "core-no-siblings",

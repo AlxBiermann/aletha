@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "board": { "owner": "example", "number": 1, "repo": "example/app" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": ["tools/**", ".github/**"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2026-01-01",
+      "reason": "Fixture: a complete valid policy."
+    }
+  }
+}

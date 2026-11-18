@@ -1,0 +1,4 @@
+
+  error core-only-zod: packages/core/src/ts-version.ts → ../../../../../../../Users/alexanderbiermann/Develop/trellis/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/lib/typescript.js
+
+x 1 dependency violations (1 errors, 0 warnings). 26 modules, 50 dependencies cruised.

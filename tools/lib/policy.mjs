@@ -4,32 +4,9 @@ import { ROOT } from "./sh.mjs";
 
 export const POLICY_FILE = ".trellis/policy.json";
 
-/** Expected shape of `.trellis/policy.json`: key path → type. */
-const SHAPE = {
-  schema: "number",
-  board: {
-    owner: "string",
-    number: "number",
-    repo: "string",
-  },
-  branchPrefix: "string",
-  wip: {
-    maxInProgress: "number",
-  },
-  protectedPaths: "string[]",
-  autoMerge: {
-    enabled: "boolean",
-    mode: "string",
-    method: "string",
-    override: {
-      grantedBy: "string",
-      grantedAt: "string",
-      reason: "string",
-    },
-  },
-};
-
-const AUTO_MERGE_MODES = ["native", "poll"];
+// Mirrors `parsePolicy` in `packages/core/src/policy.ts` constraint for constraint; the shared
+// cases under `fixtures/policy/cases/` pin both (`tools/lib/policy.test.mjs`,
+// `packages/cli/src/policy/policy-cases.test.ts`).
 
 function typeOf(value) {
   if (value === null) return "null";
@@ -37,58 +14,103 @@ function typeOf(value) {
   return typeof value;
 }
 
-function checkShape(value, shape, path) {
-  if (typeof shape === "object") {
-    if (typeOf(value) !== "object") {
-      throw new Error(`${POLICY_FILE}: "${path}" must be an object, got ${typeOf(value)}`);
-    }
-    for (const [key, sub] of Object.entries(shape)) {
-      const keyPath = path ? `${path}.${key}` : key;
-      if (!Object.hasOwn(value, key)) throw new Error(`${POLICY_FILE}: missing key "${keyPath}"`);
-      checkShape(value[key], sub, keyPath);
-    }
-    return;
-  }
-  if (shape === "string[]") {
-    if (!Array.isArray(value)) {
-      throw new Error(
-        `${POLICY_FILE}: "${path}" must be an array of strings, got ${typeOf(value)}`,
-      );
-    }
-    value.forEach((item, i) => {
-      if (typeof item !== "string" || item === "") {
-        throw new Error(`${POLICY_FILE}: "${path}[${i}]" must be a non-empty string`);
-      }
-    });
-    return;
-  }
-  if (typeOf(value) !== shape) {
-    throw new Error(`${POLICY_FILE}: "${path}" must be a ${shape}, got ${typeOf(value)}`);
-  }
+function fail(path, problem) {
+  throw new Error(`${POLICY_FILE}: "${path || "(root)"}" ${problem}`);
 }
+
+/** A leaf check: `test(value)` decides, `expected` describes a passing value. */
+function leaf(expected, test) {
+  return (value, path) => {
+    if (!test(value)) fail(path, `must be ${expected}, got ${JSON.stringify(value)}`);
+  };
+}
+
+function oneOf(...values) {
+  return leaf(`one of ${values.map((v) => JSON.stringify(v)).join(", ")}`, (value) =>
+    values.includes(value),
+  );
+}
+
+const nonEmptyString = leaf(
+  "a non-empty string",
+  (value) => typeof value === "string" && value !== "",
+);
+const positiveInteger = leaf(
+  "a positive integer",
+  (value) => Number.isSafeInteger(value) && value > 0,
+);
+
+/** A real calendar date in `YYYY-MM-DD` form. */
+const isoDate = leaf("a valid YYYY-MM-DD date", (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+});
 
 // `tools/lib/glob.mjs` treats these literally, so a pattern using them silently matches nothing.
 const UNSUPPORTED_GLOB = /[{}[\]!]/;
 
-/** Validates a parsed policy object; throws an Error naming the key path. */
-export function validatePolicy(policy) {
-  checkShape(policy, SHAPE, "");
-  if (!AUTO_MERGE_MODES.includes(policy.autoMerge.mode)) {
-    throw new Error(
-      `${POLICY_FILE}: "autoMerge.mode" must be one of ${AUTO_MERGE_MODES.join(", ")}, got "${policy.autoMerge.mode}"`,
+function globPattern(value, path) {
+  nonEmptyString(value, path);
+  const char = UNSUPPORTED_GLOB.exec(value)?.[0];
+  if (char !== undefined) {
+    fail(
+      path,
+      `uses unsupported glob syntax "${char}" in "${value}"; only *, ? and ** are supported`,
     );
   }
-  if (policy.protectedPaths.length === 0) {
-    throw new Error(`${POLICY_FILE}: "protectedPaths" must list at least one pattern`);
+}
+
+function protectedPaths(value, path) {
+  if (!Array.isArray(value)) fail(path, `must be an array of strings, got ${typeOf(value)}`);
+  if (value.length === 0) fail(path, "must list at least one pattern");
+  value.forEach((item, i) => globPattern(item, `${path}.${i}`));
+}
+
+/** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
+const SHAPE = {
+  schema: oneOf(1),
+  board: {
+    owner: nonEmptyString,
+    number: positiveInteger,
+    repo: leaf(
+      "<owner>/<repo>",
+      (value) => typeof value === "string" && /^[^/\s]+\/[^/\s]+$/.test(value),
+    ),
+  },
+  branchPrefix: nonEmptyString,
+  wip: {
+    maxInProgress: positiveInteger,
+  },
+  protectedPaths,
+  autoMerge: {
+    enabled: leaf("a boolean", (value) => typeof value === "boolean"),
+    mode: oneOf("native", "poll"),
+    method: oneOf("merge", "squash", "rebase"),
+    override: {
+      grantedBy: nonEmptyString,
+      grantedAt: isoDate,
+      reason: nonEmptyString,
+    },
+  },
+};
+
+function checkShape(value, shape, path) {
+  if (typeof shape === "function") {
+    shape(value, path);
+    return;
   }
-  policy.protectedPaths.forEach((pattern, i) => {
-    const char = UNSUPPORTED_GLOB.exec(pattern)?.[0];
-    if (char !== undefined) {
-      throw new Error(
-        `${POLICY_FILE}: "protectedPaths[${i}]" uses unsupported glob syntax "${char}" in "${pattern}"; only *, ? and ** are supported`,
-      );
-    }
-  });
+  if (typeOf(value) !== "object") fail(path, `must be an object, got ${typeOf(value)}`);
+  for (const [key, sub] of Object.entries(shape)) {
+    const keyPath = path ? `${path}.${key}` : key;
+    if (!Object.hasOwn(value, key)) fail(keyPath, "is missing");
+    checkShape(value[key], sub, keyPath);
+  }
+}
+
+/** Validates a parsed policy object; throws an Error naming the dotted key path. */
+export function validatePolicy(policy) {
+  checkShape(policy, SHAPE, "");
   return policy;
 }
 
