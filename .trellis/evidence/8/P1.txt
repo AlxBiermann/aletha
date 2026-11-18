@@ -1,0 +1,3 @@
+protected paths touched; this change needs a human merge:
+.github/workflows/x.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**

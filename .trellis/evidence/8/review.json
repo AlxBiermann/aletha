@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 8,
+  "reviewer": "omp reviewer (Ticket8.ReviewT8)",
+  "changedHash": "cae373343ccc6591b53af89b996427087dedea04a97b420caa7583dc4a8ead1e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/features/gate-protected-paths.md",
+      "line": 31,
+      "summary": "The documented recipe `git diff --name-only origin/main...HEAD > files.txt` omits the old path of a rename and C-quotes non-ASCII names, so moving `tools/lib/x.mjs` out of `tools/` plus adding `tools/ä.mjs` yields `no protected paths touched`, exit 0 (reproduced); change it to `git -c core.quotePath=false diff --name-only --no-renames origin/main...HEAD` (or `-z` piped through `tr '\\0' '\\n'`) and note this in Gotchas.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/policy-paths.ts",
+      "line": 32,
+      "summary": "A trailing `**` compiles to `.*` without the `s` flag, so a path containing `\\r`, U+2028 or U+2029 under a protected directory (e.g. `.github/workflows/a\\rb.yml`, `tools/x\\u2028y.mjs`) is reported unprotected with exit 0 (reproduced); this is inherited from Stage 0 `tools/lib/glob.mjs`, which has the same hole in CI today, so fix both matchers together (`[^]*` or flag `s`) with a shared case in `fixtures/protected-paths/cases.json` via a follow-up ticket, since `tools/**` is out of scope here and a product-only fix would break parity.",
+      "resolution": "ticket:#84"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/gate-protected-paths.md",
+      "line": 50,
+      "summary": "The command reads `protectedPaths` from the working tree and the recipe runs it on the judged branch, so a change that edits `.trellis/policy.json` to drop a pattern is judged by its own policy; add a gotcha telling users to pass the base policy (`git show origin/main:.trellis/policy.json > base.json`, then `--policy base.json`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/protected-paths.ts",
+      "line": 21,
+      "summary": "For an unreadable list, stderr is `protected-paths: cannot read <file>` plus an indented message while Stage 0 prints the single line `protected-paths: <message>`; print Stage 0's line, or state in the feature map that only the two stdout result shapes are identical.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/8/evidence.json",
+      "line": null,
+      "summary": "P1 and P2 claim exact output but `expectOutput` runs with flag `m`, so `^…$` matches one line among others; anchor to the whole output with `(?<![\\s\\S])…\\n?(?![\\s\\S])` or drop `exactly` from the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/gate-protected-paths.md",
+      "line": 32,
+      "summary": "With `core.quotePath=false` git still C-quotes names containing `\"`, `\\` or a control character, so the recipe lists `.github/workflows/a\"b.yml` as `\".github/workflows/a\\\"b.yml\"` and the command prints `no protected paths touched`, exit 0 (reproduced); change the recipe to `git diff --name-only --no-renames -z origin/main...HEAD | tr '\\0' '\\n' > files.txt` and correct the gotcha at line 58 to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/8/evidence.json",
+      "line": null,
+      "summary": "P3–P6 carry the sourceHash from before commit dfdaf89 and `P5.txt` lacks the new `lists/missing.txt` comparison, so the `evidence` check will report them stale; re-run P3–P6 with `trellis evidence rerun` before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}

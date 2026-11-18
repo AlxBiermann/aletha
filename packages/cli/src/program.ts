@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Command } from "commander";
 import { evidenceCommand } from "./evidence/index.ts";
+import { gateCommand } from "./gate/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { policyCommand } from "./policy/index.ts";
 
@@ -14,6 +15,7 @@ export function createProgram(): Command {
     .version(version)
     .enablePositionalOptions()
     .addCommand(evidenceCommand())
+    .addCommand(gateCommand())
     .addCommand(mapCommand())
     .addCommand(policyCommand());
 }

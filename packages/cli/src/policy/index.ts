@@ -1,30 +1,34 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PolicyError, parsePolicy } from "@trellis/core";
+import type { Policy } from "@trellis/core";
 import { Command } from "commander";
 
-const DEFAULT_POLICY_PATH = ".trellis/policy.json";
+export const DEFAULT_POLICY_PATH = ".trellis/policy.json";
 
-/** Reads and validates the policy file at `path` (relative to the cwd); returns the exit code. */
-function checkPolicy(path: string): number {
+/**
+ * Reads and validates the policy file at `path` (relative to the cwd). On failure, `problems` holds
+ * the read or JSON error, or one `<key.path>: <message>` line per schema issue.
+ */
+export function readPolicyFile(path: string): { policy: Policy } | { problems: readonly string[] } {
   let input: unknown;
   try {
     input = JSON.parse(readFileSync(resolve(path), "utf8"));
   } catch (error) {
-    console.error(`policy invalid: ${path}`);
-    console.error(`  ${error instanceof Error ? error.message : String(error)}`);
-    return 1;
+    return { problems: [error instanceof Error ? error.message : String(error)] };
   }
   try {
-    parsePolicy(input);
+    return { policy: parsePolicy(input) };
   } catch (error) {
     if (!(error instanceof PolicyError)) throw error;
-    console.error(`policy invalid: ${path}`);
-    for (const issue of error.issues) console.error(`  ${issue}`);
-    return 1;
+    return { problems: error.issues };
   }
-  console.log(`policy ok: ${path}`);
-  return 0;
+}
+
+/** Prints `policy invalid: <path>` and each problem, indented, to stderr. */
+export function reportInvalidPolicy(path: string, problems: readonly string[]): void {
+  console.error(`policy invalid: ${path}`);
+  for (const problem of problems) console.error(`  ${problem}`);
 }
 
 /** `trellis policy check [path]`. */
@@ -35,7 +39,13 @@ export function policyCommand(): Command {
     .description("validate the policy file against the schema")
     .argument("[path]", "policy file", DEFAULT_POLICY_PATH)
     .action((path: string) => {
-      process.exitCode = checkPolicy(path);
+      const result = readPolicyFile(path);
+      if ("problems" in result) {
+        reportInvalidPolicy(path, result.problems);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`policy ok: ${path}`);
     });
   return policy;
 }
