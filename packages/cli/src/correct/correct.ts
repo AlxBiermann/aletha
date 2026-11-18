@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -19,11 +19,6 @@ import type { Correction } from "@trellis/core";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
-/**
- * Committer time zones lie within UTC−12…UTC+14: a commit dated D in its own zone is at most 14 h
- * before D 00:00 UTC.
- */
-const MAX_ZONE_AHEAD_S = 14 * 60 * 60;
 
 /** A refusal: its lines go to stderr and the command exits 1. */
 class CorrectFailure extends Error {
@@ -44,15 +39,24 @@ function git(args: readonly string[], cwd: string, allowFailure = false): string
   throw new CorrectFailure([`correct: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
 }
 
-/** Root of the git repository of the working directory. */
-function repoRoot(): string {
+/** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
+function repoRoot(hint: string): string {
   const root = git(["rev-parse", "--show-toplevel"], process.cwd(), true);
-  if (root === null) {
-    throw new CorrectFailure([
-      "correct: not inside a git repository; run it in one, or pass --file <path>",
-    ]);
-  }
+  if (root === null) throw new CorrectFailure([`correct: not inside a git repository; ${hint}`]);
   return root.trim();
+}
+
+/** `path` relative to the repository `root` with `/` separators, or `null` when outside it. */
+function repoRelative(root: string, path: string): string | null {
+  let real = path;
+  try {
+    // git reports `root` with symlinks resolved; resolve the queue's directory the same way.
+    real = join(realpathSync(dirname(path)), basename(path));
+  } catch {
+    // The directory is missing: compare the path as given.
+  }
+  const rel = relative(root, real);
+  return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? null : rel.split(sep).join("/");
 }
 
 /** The queue to work on: `--file` relative to the cwd, else the queue at the repo root. */
@@ -64,7 +68,8 @@ interface Queue {
 
 function queueAt(file: string | undefined, root?: string): Queue {
   if (file !== undefined) return { shown: file, path: resolve(file) };
-  return { shown: CORRECTIONS_PATH, path: join(root ?? repoRoot(), CORRECTIONS_PATH) };
+  const repo = root ?? repoRoot("run it in one, or pass --file <path>");
+  return { shown: CORRECTIONS_PATH, path: join(repo, CORRECTIONS_PATH) };
 }
 
 /** Reads and validates the queue; a missing file is an empty queue. */
@@ -97,8 +102,14 @@ function readQueue(queue: Queue): { text: string; entries: Correction[] } {
 /** Appends `entries` to the queue, creating it and its directory when missing. */
 function append(queue: Queue, existing: string, entries: readonly Correction[]): void {
   if (entries.length === 0) return;
-  mkdirSync(dirname(queue.path), { recursive: true });
-  appendFileSync(queue.path, queueAppendix(existing, entries));
+  try {
+    mkdirSync(dirname(queue.path), { recursive: true });
+    appendFileSync(queue.path, queueAppendix(existing, entries));
+  } catch (error) {
+    throw new CorrectFailure([
+      `correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
+    ]);
+  }
 }
 
 /** Today's date in the local time zone, `YYYY-MM-DD`. */
@@ -150,15 +161,15 @@ function collect({ since, file }: CollectOptions): void {
       `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}`,
     ]);
   }
-  const root = repoRoot();
+  const root = repoRoot("collect reads the history of a repository's main branch");
   const queue = queueAt(file, root);
   const { text, entries } = readQueue(queue);
   const ref = `refs/heads/${BRANCH}`;
   if (git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], root, true) === null) {
     throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
   }
-  // A coarse lower bound for git; the exact cut is on each commit's own committer date (`%cs`).
-  const after = Date.parse(`${since}T00:00:00Z`) / 1000 - MAX_ZONE_AHEAD_S;
+  // No `--since` for git: it stops at the first older commit (clock skew) and reads small values
+  // as no epoch. The cut is on each commit's own committer date (`%cs`) in `collectCorrections`.
   const log = git(
     [
       "-c",
@@ -167,7 +178,6 @@ function collect({ since, file }: CollectOptions): void {
       ref,
       "--no-merges",
       "--reverse",
-      `--since=@${String(Math.max(after, 0))}`,
       "-z",
       "--format=%H%x1f%cs%x1f%s%x1f%b",
       "--",
@@ -185,7 +195,7 @@ function collect({ since, file }: CollectOptions): void {
         "-U0",
         "--root",
         "--no-commit-id",
-        "--no-renames",
+        "--find-renames",
         "--no-color",
         "--no-ext-diff",
         "--no-textconv",
@@ -198,7 +208,13 @@ function collect({ since, file }: CollectOptions): void {
     ) ?? "";
   const remote = git(["remote", "get-url", "origin"], root, true);
   const github = remote === null ? null : githubRepo(remote);
-  const candidates = collectCorrections(parseCommitLog(log ?? ""), since, diffOf, github);
+  // The queue itself holds the text of collected comments: scanning it would collect them again.
+  const queuePaths = new Set([
+    CORRECTIONS_PATH,
+    repoRelative(root, queue.path) ?? CORRECTIONS_PATH,
+  ]);
+  const commits = parseCommitLog(log ?? "");
+  const candidates = collectCorrections(commits, since, diffOf, github, queuePaths);
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);

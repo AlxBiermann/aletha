@@ -24,13 +24,17 @@ status: verified
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
   `<key>: <message>` line per key. All three options are required.
-- `correct collect --since <YYYY-MM-DD>` reads the history of the local branch `main` (merge
+- `correct collect --since <YYYY-MM-DD>` reads the whole history of the local branch `main` (merge
   commits skipped, oldest first) and keeps the commits whose committer date, in the committer's
-  own time zone (`%cs`), is on or after the date. Per revert commit (subject starting
-  `Revert "`, or a body line starting `This reverts commit <sha>`) it adds a `revert` entry with
-  the subject as note. Per added line whose tag `HACK`, `WORKAROUND`, `XXX` or `FIXME` directly
-  follows a comment marker (`//`, `#`, `/*`, `*`, `<!--`, `--`, `;`) at the line start or after
-  whitespace, it adds a `workaround-comment` entry; the line number is the one in that commit.
+  own time zone (`%cs`), is on or after the date, whatever their order (clock skew) and however
+  early the date. Per revert commit (subject starting `Revert "`, or a body line starting
+  `This reverts commit <sha>`) it adds a `revert` entry with the subject as note. Per added line
+  whose tag `HACK`, `WORKAROUND`, `XXX` or `FIXME` directly follows a comment marker (`//`, `#`,
+  `/*`, `<!--`, `--`, `;`) at the line start or after whitespace, or a `*` and a space that start
+  the line, it adds a `workaround-comment` entry; the line number is the one in that commit, and
+  the note names tag, path, line and the remark after the tag, never the marker. Renames are
+  detected, so moving a file adds nothing; lines in `.trellis/corrections.jsonl` and in the
+  `--file` queue are never scanned.
 - `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>`, when the
   `origin` remote is on github.com (https, ssh or scp form); otherwise the SHA, or
   `<sha>:<path>:<line>`. A candidate whose `source` is already in the queue is skipped, so a
@@ -74,11 +78,13 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
   remote setup per queue.
 - `collect` reads the local `main`, not `origin/main`: fetch and fast-forward `main` first, or the
   newest reverts are missing. A repo without a `main` branch is refused.
-- `--since` is a calendar date compared with each commit's own committer date, not the git
-  approxidate `--since` (which would take the current time of day).
-- A tag word that does not directly follow a comment marker (prose, strings, regexes) is not
-  collected, so this file and the sources that implement the feature do not report themselves.
-  The tests and the driver build tagged lines at runtime for the same reason.
+- `--since` is a calendar date compared with each commit's own committer date; git's own
+  `--since` is not used: it stops at the first older commit and takes the current time of day.
+- A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
+  bold tags, products, strings, regexes) is not collected, so this file and the sources that
+  implement the feature do not report themselves. The tests and the driver build tagged lines at
+  runtime for the same reason, and notes leave out the marker so a committed queue in another
+  path is not collected either.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
 - Proofs never touch this repo's own `.trellis/corrections.jsonl`; tests use `--file` in temp

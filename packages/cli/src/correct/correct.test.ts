@@ -124,6 +124,17 @@ function localToday(): string {
   return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/**
+ * Runs `correct add`; returns its result and the date it must have written: today as sampled
+ * before or after the run, so a run across local midnight passes too.
+ */
+function add(cwd: string, ...args: string[]) {
+  const before = localToday();
+  const result = trellis(cwd, "add", ...args);
+  const after = localToday();
+  return { result, date: result.stdout.includes(`(${after})`) ? after : before };
+}
+
 const SOURCE = "https://github.com/AlxBiermann/trellis/issues/1";
 
 describe("trellis correct add", () => {
@@ -133,14 +144,14 @@ describe("trellis correct add", () => {
     // No final newline: add must not glue its line onto the last one.
     writeFileSync(join(dir, "queue.jsonl"), existing);
     const args = ["--file", "queue.jsonl", "--class", "probe-class", "--source", SOURCE];
-    const result = trellis(dir, "add", ...args, "--note", "probe");
+    const { result, date } = add(dir, ...args, "--note", "probe");
     expect(result).toEqual({
       code: 0,
-      stdout: `correct add: appended probe-class (${localToday()}) to queue.jsonl\n`,
+      stdout: `correct add: appended probe-class (${date}) to queue.jsonl\n`,
       stderr: "",
     });
     const added = JSON.stringify({
-      date: localToday(),
+      date,
       class: "probe-class",
       source: SOURCE,
       note: "probe",
@@ -177,9 +188,8 @@ describe("trellis correct add", () => {
   it("P1: without --file writes .trellis/corrections.jsonl at the repo root, also from a subdirectory", () => {
     const repo = tempRepo();
     mkdirSync(join(repo, "src/deep"), { recursive: true });
-    const result = trellis(
+    const { result, date } = add(
       join(repo, "src/deep"),
-      "add",
       "--class",
       "x",
       "--source",
@@ -188,9 +198,9 @@ describe("trellis correct add", () => {
       "n",
     );
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe(`correct add: appended x (${localToday()}) to ${QUEUE}\n`);
+    expect(result.stdout).toBe(`correct add: appended x (${date}) to ${QUEUE}\n`);
     expect(entries(join(repo, QUEUE))).toEqual([
-      { date: localToday(), class: "x", source: "s", note: "n", rule: null },
+      { date, class: "x", source: "s", note: "n", rule: null },
     ]);
   });
 });
@@ -269,6 +279,24 @@ describe("trellis correct collect: reverts", () => {
     expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.date])).toEqual([
       [early, "2026-01-01"],
     ]);
+  });
+
+  it("P2: collects past a child with an older committer date and from a date before 1973", () => {
+    const repo = tempRepo();
+    commit(repo, "base", "2020-01-01T10:00:00Z", { "a.txt": "a\n" });
+    const reverted = commit(repo, 'Revert "x"', "2020-06-01T10:00:00Z", {});
+    // Clock skew: the newest commit is dated before the revert and before --since.
+    commit(repo, "skewed", "2019-01-01T10:00:00Z", { "a.txt": "b\n" });
+    for (const [since, file] of [
+      ["2020-01-01", "skew.jsonl"],
+      ["1970-01-01", "all.jsonl"],
+    ] as const) {
+      expect(trellis(repo, "collect", "--since", since, "--file", file).code).toBe(0);
+      expect(
+        entries(join(repo, file)).map((e) => e.source),
+        since,
+      ).toEqual([reverted]);
+    }
   });
 });
 
@@ -354,22 +382,22 @@ describe("trellis correct collect: workaround comments", () => {
       [
         "workaround-comment",
         `${added}:docs/read me.md:2`,
-        `${XXX} comment added in docs/read me.md:2: <!-- ${XXX}: rewrite -->`,
+        `${XXX} comment added in docs/read me.md:2: rewrite`,
       ],
       [
         "workaround-comment",
         `${added}:run.sh:2`,
-        `${FIXME} comment added in run.sh:2: # ${FIXME} quote the path`,
+        `${FIXME} comment added in run.sh:2: quote the path`,
       ],
       [
         "workaround-comment",
         `${added}:src/app.js:2`,
-        `${HACK} comment added in src/app.js:2: run(); // ${HACK}: retry twice`,
+        `${HACK} comment added in src/app.js:2: retry twice`,
       ],
       [
         "workaround-comment",
         `${added}:src/app.js:3`,
-        `${WORKAROUND} comment added in src/app.js:3: /* ${WORKAROUND} for the old parser */`,
+        `${WORKAROUND} comment added in src/app.js:3: for the old parser`,
       ],
       ["revert", reverted, 'Revert "feat: other"'],
     ]);
@@ -394,6 +422,23 @@ describe("trellis correct collect: workaround comments", () => {
     expect(
       trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
     ).toContain("0 entries added");
+  });
+
+  it("P4: a committed queue and a moved file add nothing new", () => {
+    const { repo } = commentRepo();
+    expect(trellis(repo, "collect", "--since", "2026-01-01").stdout).toContain("5 entries added");
+    expect(
+      trellis(repo, "collect", "--since", "2026-01-01", "--file", "notes/q.jsonl").stdout,
+    ).toContain("5 entries added");
+    commit(repo, "chore: record corrections", "2026-11-04T10:00:00Z", {});
+    git(repo, ["mv", "src/app.js", "src/main.js"]);
+    commit(repo, "refactor: rename app", "2026-11-05T10:00:00Z", {});
+    for (const file of [QUEUE, "notes/q.jsonl"]) {
+      const before = read(join(repo, file));
+      const again = trellis(repo, "collect", "--since", "2026-01-01", "--file", file);
+      expect(again.stdout, file).toContain("0 entries added");
+      expect(read(join(repo, file)), file).toBe(before);
+    }
   });
 });
 
@@ -454,6 +499,17 @@ describe("trellis correct: rejected input", () => {
     expect(blank.code).toBe(1);
     expect(blank.stderr).toContain("  note: must be a non-empty string\n");
     expect(existsSync(join(dir, "q.jsonl"))).toBe(false);
+  });
+
+  it("P5: a queue that cannot be written is refused without a stack trace", () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, "locked"), { mode: 0o555 });
+    const args = ["--file", "locked/q.jsonl", "--class", "a", "--source", "s", "--note", "n"];
+    const result = trellis(dir, "add", ...args);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/^correct: cannot write locked\/q\.jsonl: EACCES\b.*\n$/);
+    expect(existsSync(join(dir, "locked/q.jsonl"))).toBe(false);
   });
 
   it("P5: collect refuses a malformed or impossible date", () => {

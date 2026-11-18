@@ -325,9 +325,11 @@ const FEATURES = {
       ["corrections/queue", "corrections/invalid", "corrections/repo"],
       (queue, invalid, repo) => {
         const tag = "HACK";
-        const today = new Date();
         const pad = (n) => String(n).padStart(2, "0");
-        const date = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+        const localToday = (d = new Date()) =>
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        // Sampled on both sides of the run, so a drive across local midnight passes too.
+        const dateBefore = localToday();
         for (const dir of [queue, invalid, repo]) initRepo(dir, [OWNER_MARKER]);
         expectExact({
           label:
@@ -353,18 +355,23 @@ const FEATURES = {
           exit: 0,
           includes: ["correct add: appended flaky-test (", ") to .trellis/corrections.jsonl\n"],
         });
+        const dates = new Set([dateBefore, localToday()]);
         const last = readFileSync(join(queue, ".trellis/corrections.jsonl"), "utf8")
           .trimEnd()
           .split("\n")
           .at(-1);
-        const expected = JSON.stringify({
-          date,
-          class: "flaky-test",
-          source: "https://github.com/acme/widgets/pull/8",
-          note: "A test raced its own temp directory.",
-          rule: null,
-        });
-        if (last !== expected) throw new DriveFailure(`add wrote ${last}, expected ${expected}`);
+        const expected = [...dates].map((date) =>
+          JSON.stringify({
+            date,
+            class: "flaky-test",
+            source: "https://github.com/acme/widgets/pull/8",
+            note: "A test raced its own temp directory.",
+            rule: null,
+          }),
+        );
+        if (!expected.includes(last)) {
+          throw new DriveFailure(`add wrote ${last}, expected ${expected.join(" or ")}`);
+        }
         expectStage0AcceptsQueue(queue, ".trellis/corrections.jsonl");
         expectExact({
           label: "report now lists both classes, by name at equal counts",

@@ -87,13 +87,18 @@ describe("addedWorkaroundComments", () => {
       "+++ /dev/null",
       "@@ -1 +0,0 @@",
       `-// ${HACK}`,
+      // A pure rename (`--find-renames`) has no hunks: its lines are not added.
+      "diff --git a/old.js b/new.js",
+      "similarity index 100%",
+      "rename from old.js",
+      "rename to new.js",
       "",
     ].join("\n");
     expect(addedWorkaroundComments(diff)).toEqual([
-      { path: "src/a.js", line: 2, tag: HACK, text: `run(); // ${HACK}: added` },
-      { path: "src/a.js", line: 11, tag: WORKAROUND, text: `++ b/fake // ${WORKAROUND}` },
-      { path: "b c.sh", line: 2, tag: FIXME, text: `# ${FIXME} quote` },
-      { path: "t\tx.py", line: 1, tag: XXX, text: `x = 1  # ${XXX}` },
+      { path: "src/a.js", line: 2, tag: HACK, remark: "added" },
+      { path: "src/a.js", line: 11, tag: WORKAROUND, remark: "" },
+      { path: "b c.sh", line: 2, tag: FIXME, remark: "quote" },
+      { path: "t\tx.py", line: 1, tag: XXX, remark: "" },
     ]);
   });
 
@@ -120,9 +125,21 @@ describe("addedWorkaroundComments", () => {
       `// ${HACK}S`,
       `# ${XXX}L size`,
       `"// ${HACK}"`,
+      `Search for **${FIXME}** markers`,
+      `- **${XXX}** placeholder`,
+      `**${FIXME}** at the start`,
+      `*${HACK}* in italics`,
+      `total = a * ${XXX}`,
     ];
-    expect(addedWorkaroundComments(hunk([...tagged, ...untagged])).map((c) => c.line)).toEqual([
-      1, 2, 3, 4, 5, 6,
+    expect(
+      addedWorkaroundComments(hunk([...tagged, ...untagged])).map((c) => [c.line, c.remark]),
+    ).toEqual([
+      [1, ""],
+      [2, "later"],
+      [3, "sql"],
+      [4, ""],
+      [5, ""],
+      [6, ""],
     ]);
   });
 });
@@ -172,7 +189,7 @@ describe("collectCorrections", () => {
       return ["+++ b/x/a b.js", "@@ -0,0 +1 @@", `+// ${HACK}: y`].join("\n");
     };
     const github = { owner: "o", repo: "r" };
-    expect(collectCorrections(commits, "2026-01-01", diffOf, github)).toEqual([
+    expect(collectCorrections(commits, "2026-01-01", diffOf, github, new Set())).toEqual([
       {
         date: "2026-01-01",
         class: "revert",
@@ -184,24 +201,36 @@ describe("collectCorrections", () => {
         date: "2026-01-01",
         class: "workaround-comment",
         source: `https://github.com/o/r/blob/${"b".repeat(40)}/x/a%20b.js#L1`,
-        note: `${HACK} comment added in x/a b.js:1: // ${HACK}: y`,
+        note: `${HACK} comment added in x/a b.js:1: y`,
         rule: null,
       },
     ]);
     expect(asked).toEqual(["b".repeat(40)]);
   });
 
-  it("uses the SHA without GitHub and clips long notes", () => {
+  it("uses the SHA without GitHub, clips long notes and skips the given paths", () => {
     const sha = "c".repeat(40);
     const long = `// ${FIXME} ${"x".repeat(300)}`;
-    const [entry] = collectCorrections(
-      [{ sha, date: "2026-01-02", subject: "feat", body: "" }],
+    const diff = [
+      "+++ b/f",
+      "@@ -0,0 +7 @@",
+      `+${long}`,
+      "+++ b/.trellis/q.jsonl",
+      "@@ -0,0 +1 @@",
+      `+{"note":"x(); // ${HACK}: y"}`,
+    ].join("\n");
+    const commit = { sha, date: "2026-01-02", subject: "feat", body: "" };
+    const entries = collectCorrections([commit], "2026-01-01", () => diff, null, new Set());
+    expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.trellis/q.jsonl:1`]);
+    expect(entries[0]?.note).toHaveLength(200);
+    expect(entries[0]?.note.endsWith("…")).toBe(true);
+    const skipping = collectCorrections(
+      [commit],
       "2026-01-01",
-      () => ["+++ b/f", "@@ -0,0 +7 @@", `+${long}`].join("\n"),
+      () => diff,
       null,
+      new Set([".trellis/q.jsonl"]),
     );
-    expect(entry?.source).toBe(`${sha}:f:7`);
-    expect(entry?.note).toHaveLength(200);
-    expect(entry?.note.endsWith("…")).toBe(true);
+    expect(skipping.map((e) => e.source)).toEqual([`${sha}:f:7`]);
   });
 });

@@ -20,7 +20,7 @@ export {
   serializeCorrection,
   unenforcedClasses,
 } from "./correction.ts";
-export type { ClassCount, Correction, CorrectionIssue } from "./correction.ts";
+export type { Correction } from "./correction.ts";
 export {
   WORKAROUND_TAGS,
   addedWorkaroundComments,
@@ -30,7 +30,6 @@ export {
   parseCommitLog,
   unquoteGitPath,
 } from "./correction-collect.ts";
-export type { AddedComment, CollectedCommit, GithubRepo } from "./correction-collect.ts";
 export {
   EVIDENCE_ROOT,
   EvidenceError,

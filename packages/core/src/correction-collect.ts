@@ -3,11 +3,12 @@ import type { Correction } from "./correction.ts";
 /** Tags that mark a workaround when they directly follow a comment marker. */
 export const WORKAROUND_TAGS = ["HACK", "WORKAROUND", "XXX", "FIXME"] as const;
 
-// A tag directly after a comment marker (`//`, `#`, `/*`, `*`, `<!--`, `--`, `;`) that starts the
-// line or follows whitespace, so trailing comments count too. A tag word elsewhere in a line
-// (prose, a string, a regex) is not a workaround comment.
+// A tag directly after a comment marker that starts the line or follows whitespace (`//`, `#`,
+// `/*`, `<!--`, `--`, `;`), so trailing comments count too, or after a `*` plus whitespace that
+// starts the line (a block comment's continuation). A tag word elsewhere in a line (prose,
+// Markdown emphasis, a product, a string, a regex) is not a workaround comment.
 const TAGGED_COMMENT = new RegExp(
-  `(?:^|\\s)(?://+|#+|/\\*+|\\*+|<!--|--|;+)\\s*(${WORKAROUND_TAGS.join("|")})\\b`,
+  `(?:^\\s*\\*\\s+|(?:^|\\s)(?://+|#+|/\\*+|<!--|--|;+)\\s*)(${WORKAROUND_TAGS.join("|")})\\b`,
 );
 const REVERT_BODY = /^This reverts commit [0-9a-f]{7,64}\b/m;
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -21,12 +22,16 @@ export interface CollectedCommit {
   readonly body: string;
 }
 
-/** A tagged comment line added by a commit: path, 1-based line in the new file, tag and text. */
+/**
+ * A tagged comment line added by a commit: path, 1-based line in the new file, tag, and the
+ * remark after the tag (without leading `:`, `-` and spaces, and without a trailing block or HTML
+ * comment end; empty when there is none).
+ */
 export interface AddedComment {
   readonly path: string;
   readonly line: number;
   readonly tag: string;
-  readonly text: string;
+  readonly remark: string;
 }
 
 /** A GitHub repository, from the `origin` remote URL. */
@@ -119,9 +124,15 @@ export function addedWorkaroundComments(diff: string): AddedComment[] {
       if (content.startsWith("-")) {
         oldLeft -= 1;
       } else if (content.startsWith("+")) {
-        const tag = TAGGED_COMMENT.exec(content.slice(1))?.[1];
-        if (path !== null && tag !== undefined) {
-          comments.push({ path, line, tag, text: content.slice(1).trim() });
+        const match = TAGGED_COMMENT.exec(content.slice(1));
+        const tag = match?.[1];
+        if (path !== null && match !== null && tag !== undefined) {
+          const remark = content
+            .slice(1 + match.index + match[0].length)
+            .replace(/\s*(?:\*\/|-->)\s*$/, "")
+            .replace(/^[\s:-]+/, "")
+            .trimEnd();
+          comments.push({ path, line, tag, remark });
         }
         line += 1;
         newLeft -= 1;
@@ -152,7 +163,7 @@ function clip(text: string): string {
 }
 
 /** The queue entry for a revert commit; `source` is its GitHub URL, or its SHA without GitHub. */
-export function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): Correction {
+function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): Correction {
   const source =
     github === null
       ? commit.sha
@@ -169,9 +180,10 @@ export function revertCorrection(commit: CollectedCommit, github: GithubRepo | n
 
 /**
  * The queue entry for a workaround comment a commit added; `source` is the GitHub blob URL of the
- * line at that commit, or `<sha>:<path>:<line>` without GitHub.
+ * line at that commit, or `<sha>:<path>:<line>` without GitHub. The note quotes only the remark
+ * after the tag, never the comment marker, so a committed queue holds no tagged comment itself.
  */
-export function workaroundCorrection(
+function workaroundCorrection(
   commit: CollectedCommit,
   comment: AddedComment,
   github: GithubRepo | null,
@@ -186,29 +198,32 @@ export function workaroundCorrection(
     date: commit.date,
     class: "workaround-comment",
     source,
-    note: clip(`${comment.tag} comment added in ${comment.path}:${line}: ${comment.text}`),
+    note: clip(
+      `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
+    ),
     rule: null,
   };
 }
 
 /**
  * Queue entries for `commits` (oldest first) whose committer date is `since` or later: per revert
- * commit one `revert` entry, then one `workaround-comment` entry per tagged comment line it added.
- * `diffOf(sha)` returns the commit's `git diff-tree -p -U0` output; it is called only for commits
- * in range.
+ * commit one `revert` entry, then one `workaround-comment` entry per tagged comment line it added
+ * outside `skipPaths` (the queue files, which quote collected comments). `diffOf(sha)` returns the
+ * commit's `git diff-tree -p -U0` output; it is called only for commits in range.
  */
 export function collectCorrections(
   commits: readonly CollectedCommit[],
   since: string,
   diffOf: (sha: string) => string,
   github: GithubRepo | null,
+  skipPaths: ReadonlySet<string>,
 ): Correction[] {
   return commits
     .filter(({ date }) => date >= since)
     .flatMap((commit) => [
       ...(isRevertCommit(commit) ? [revertCorrection(commit, github)] : []),
-      ...addedWorkaroundComments(diffOf(commit.sha)).map((comment) =>
-        workaroundCorrection(commit, comment, github),
-      ),
+      ...addedWorkaroundComments(diffOf(commit.sha))
+        .filter(({ path }) => !skipPaths.has(path))
+        .map((comment) => workaroundCorrection(commit, comment, github)),
     ]);
 }
