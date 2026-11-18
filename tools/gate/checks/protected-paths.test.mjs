@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { protectedFiles } from "./protected-paths.mjs";
 
@@ -141,7 +141,11 @@ describe("CLI --files-from", () => {
   const HEADER = "protected paths touched; this change needs a human merge:";
   const USAGE = "usage: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]\n";
   // A list file, not `input`: `/dev/stdin` of a spawned child is a socket on Linux (ENXIO).
-  const dir = mkdtempSync(join(tmpdir(), "trellis-stage0-protected-paths-"));
+  // Created in beforeAll, so a filtered run that skips every test here leaves nothing behind.
+  let dir;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "trellis-stage0-protected-paths-"));
+  });
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
   });
@@ -218,7 +222,20 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
   // change to it is exercised here before it merges.
   const ROOT = resolve(import.meta.dirname, "../../..");
   const yaml = readFileSync(join(ROOT, ".github", "workflows", "protected-paths.yml"), "utf8");
-  const dir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-job-"));
+  // Temp dir and stubs are created in beforeAll, so a filtered run that skips every test here
+  // leaves nothing behind.
+  let dir;
+  let bin;
+  let silentNode;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-job-"));
+    bin = join(dir, "bin");
+    silentNode = join(dir, "silent-node");
+    mkdirSync(bin);
+    mkdirSync(silentNode);
+    writeFileSync(join(bin, "gh"), GH, { mode: 0o755 });
+    writeFileSync(join(silentNode, "node"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  });
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
   });
@@ -235,12 +252,6 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     "esac",
     "",
   ].join("\n");
-  const bin = join(dir, "bin");
-  const silentNode = join(dir, "silent-node");
-  mkdirSync(bin);
-  mkdirSync(silentNode);
-  writeFileSync(join(bin, "gh"), GH, { mode: 0o755 });
-  writeFileSync(join(silentNode, "node"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   let cases = 0;
 
   /** The `run: |` block of the step named `name`, after asserting it is a `shell: bash` step. */
