@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "issue": 52,
+  "reviewer": "omp task subagent, agent type reviewer (Ticket52.Review52): round 1 at 654ee7d, round 2 at cc0190f",
+  "changedHash": "a6f6961e8eed7c10558270452e72513419209c0df24c3ea287110185425ac425",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/review.mjs",
+      "line": 63,
+      "summary": "`changedHash` throws when a changed path is now a directory (for example the `.claude/skills` symlink replaced by a real folder) or sits under a path that became a file (ENOTDIR), so the gate stays red and `hash`/`check` die with a stack trace; treat ENOTDIR and non-file entries as `deleted`, as `entryKind` in `tools/lib/source-hash.mjs` tolerates them. Reproduced both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/review-pr/references/checklist.md",
+      "line": null,
+      "summary": "The checklist is the standard for every review, yet it matches no `protectedPaths` pattern (only `.agents/skills/*/SKILL.md` does) and is exempt from `review` as Markdown, so a later PR can delete items and auto-merge unreviewed, and a branch that edits it is reviewed against its own copy; protect `.agents/skills/*/references/**` (policy is out of scope, so a follow-up ticket) or make `reviewRequired` count `.agents/**` Markdown.",
+      "resolution": "ticket:#70"
+    },
+    {
+      "severity": "major",
+      "file": "tools/review.test.mjs",
+      "line": 49,
+      "summary": "`validateReview` enforces constraints with no rejecting test (non-object record, non-object finding, unknown finding key, empty finding `file`, invalid `resolution` on a minor or nit finding); add one `it.each` row for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1316,
+      "summary": "A present but invalid or stale `review.json` on a Markdown-only diff is rejected only by untested inline code in `ship`, after `git push`, while the gate and `review.mjs check` report skip and exit 0 (reproduced with a non-JSON file); validate a present record in `reviewCheck`, or before the push, through a pure tested function.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 57,
+      "summary": "`changedHash` and `reviewCheck` hard-wire `ROOT`, so the `deleted` literal, the symlink oid and the skip/fail/pass wiring have no unit test; add a `root` parameter as `sourceHash(root)` and `evidence.check(root, env)` have, plus temp-repo tests.",
+      "resolution": "wontfix: changedHash now takes root and has temp-repo tests for deleted, ENOTDIR, directory, symlink and quoted paths; reviewCheck stays bound to ROOT because changedFiles in tools/lib/git.mjs (outside this ticket's scope) takes no root, and proofs P2-P7 drive its skip, fail and pass wiring end to end"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 79,
+      "summary": "`git hash-object --stdin-paths` unquotes lines that start with `\"`, so a file at `\"tools/review.mjs\"` (in a directory named `\"tools`) is hashed as `tools/review.mjs` and edits to it leave the hash unchanged (reproduced), and stderr is merged into the parsed output; pass paths as arguments after `--` or reject such paths, and check each oid against a hex pattern.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 161,
+      "summary": "A `changes-requested` verdict with zero findings is accepted (and asserted valid at `tools/review.test.mjs:40`), although that record can only come from dropped findings; require at least one finding for that verdict.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 26,
+      "summary": "Evidence (step 5) before review (step 6) cannot work for a ticket whose proof runs the full gate, such as the `main-red` template's `pnpm gate`, because the nested gate skips `evidence` but not `review`; say in the skill that such proofs are captured after the review, and do not add an env-keyed skip.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/52/evidence.json",
+      "line": null,
+      "summary": "P9 asserts `-le 15` with no output assertion, so an empty checklist passes although the Goal requires 15 items; change the ticket's command to `-eq 15` and capture again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 38,
+      "summary": "The hashing duplicates `tools/lib/source-hash.mjs`, and `EVIDENCE_ROOT` duplicates its `EXCLUDED_PREFIX`, and the copies already behave differently (finding 1); file a follow-up ticket to share one helper and one constant, since `source-hash.mjs` is out of scope.",
+      "resolution": "ticket:#71"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 17,
+      "summary": "`SEVERITIES` and `VERDICTS` here and `REVIEW_FILE` in `tools/lib/evidence-bundle.mjs:16` are exported without an importer; drop the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 195,
+      "summary": "`.trellis/evidence/` is hard-coded despite the imported `EVIDENCE_ROOT`, `agent/<N>-…` is hard-coded where the ticket says `<prefix>`, the skill hint is repeated in `tools/gate/run.mjs:107` and `tools/ticket.mjs:1324`, and `cell()` copies `tools/evidence.mjs:50`; export each once and reuse it.",
+      "resolution": "ticket:#71"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 219,
+      "summary": "`renderReview` writes `summary`, `resolution` and `reviewer` into the PR body as live Markdown (which could trigger @mentions or closing keywords such as `fixes #12`), and a backtick in `file` breaks the code span; reuse `codeSpan` from `tools/evidence.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 230,
+      "summary": "`main` has no error handling, so a missing `origin/main` gives a raw stack (and in the gate a misleading `fix:` line), and `hash` prints the empty-set digest `e3b0c442…` with exit 0 when nothing changed; catch the error, print one line with a next step, and fail on an empty file list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 235,
+      "summary": "The default `review = null` renders \"the diff changes only Markdown\" without checking it; have `ship` assert `!reviewRequired(reviewedFiles(changed))` before passing null.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 102,
+      "summary": "Hashing every directory as `deleted` also covers a submodule (gitlink), so a pointer bump after the review leaves `changedHash` unchanged (reproduced: `check` exits 0 after the bump); throw for a directory that is a gitlink or holds `.git`, or hash its commit id, and correct #71's \"a directory … as absent\" wording to match.",
+      "resolution": "ticket:#71"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 218,
+      "summary": "`reviewCheck` still lets a git failure escape, so without `origin/main` the gate prints a stack and the unrelated `fix:` line about a second agent; catch it and return `fail` with the same `next:` line the CLI prints.",
+      "resolution": "ticket:#71"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/review.mjs",
+      "line": 246,
+      "summary": "`codeSpan` replaces only `\\r?\\n`, so a lone `\\r` in a summary ends the table row and the text after it renders as live Markdown; replace `/[\\r\\n]+/g` (the `cell` helper in `tools/evidence.mjs` has the same pattern, so this fits #71).",
+      "resolution": "ticket:#71"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+.trellis/evidence/999/review.json: findings[0]: major finding has no "resolution"; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"

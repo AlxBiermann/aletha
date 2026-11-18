@@ -84,6 +84,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`      | `tools/lib/policy.mjs` |
 | `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`  | `gate:corrections`     |
 | `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`    | `gate:evidence`        |
+| `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`      | `gate:review`          |
 | `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | –                      |
 | `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | –                      |
 | Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`       |
@@ -94,8 +95,8 @@ JSON contracts carry a `schema` version; a breaking change raises it.
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `repo-files`, `skills`, `agents-md`, `corrections`, `evidence`. Every check runs; each failure
-  prints its tool output and a `fix:` line.
+  `repo-files`, `skills`, `agents-md`, `corrections`, `evidence`, `review`. Every check runs; each
+  failure prints its tool output and a `fix:` line.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -133,6 +134,17 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   bundle layout and its validation live only in `tools/lib/evidence-bundle.mjs`; the evidence tool,
   the gate check and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names
   the branch only when `GITHUB_ACTIONS=true`.
+- **Independent review.** On a ticket branch that changes a file outside `.trellis/evidence/` not
+  ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
+  (skill `review-pr`) reviewed the diff with `references/checklist.md`, and the author recorded its
+  verdict and findings and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or
+  `wontfix: <reason>`). `changedHash` covers only the branch's own changed files (sha256 over
+  `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them makes the review stale
+  while a merge of `main` that touched other files does not. `tools/review.mjs` is the one
+  implementation (`hash`, `check`, validation, PR-body section). **Limit:** the check proves that
+  a review took place on the current diff and that its findings were answered; it cannot prove
+  that the review was good, that the reviewer was really a different agent, or that the author
+  copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
 - **Red main line.** A failing `gate` run on `main` opens a `main-red` issue;
   `node tools/ticket.mjs next` returns it before any other ticket.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
