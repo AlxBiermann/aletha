@@ -1,0 +1,3 @@
+✖ P1 output does not match /^a$/ → .trellis/evidence/999/P1.txt
+b
+evidence: 1 run(s) no longer match their expected exit code or output

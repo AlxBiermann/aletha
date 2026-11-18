@@ -1,0 +1,2 @@
+✖ P1 output does not match /^yes$/ → .trellis/evidence/999/P1.txt
+no
