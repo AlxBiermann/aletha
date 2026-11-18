@@ -10,7 +10,7 @@
       "expectOutput": "^\\.trellis/evidence/999/P1\\.txt:1: GitHub token \\(ghp_…\\)$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P1.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P2.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "^\\.github/workflows/gate\\.yml:[0-9]+: actions/checkout@v7 ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P3.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P4.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "^✔ secrets\\n✔ actions-pinned$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P5.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P6",
@@ -59,7 +59,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P6.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P7",
@@ -68,7 +68,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P7.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P8",
@@ -78,7 +78,7 @@
       "expectOutput": "GHSA-xvch-5gv4-984h",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P8.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P9",
@@ -87,7 +87,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P9.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P10",
@@ -97,7 +97,7 @@
       "expectOutput": "^No findings to report",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P10.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     },
     {
       "id": "P11",
@@ -107,7 +107,7 @@
       "expectOutput": "unpinned-uses",
       "exitCode": 14,
       "transcript": ".trellis/evidence/53/P11.txt",
-      "sourceHash": "688ccc05d3d1651bdfdc7f381a6fa461b69e8f5ee96126e8d94bd4e244959eed"
+      "sourceHash": "46d820bc8c9a81159ea807e70813592b4ed27a68ac145ac218ef236b4c694ba5"
     }
   ]
 }
