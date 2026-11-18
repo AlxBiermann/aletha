@@ -9,8 +9,11 @@ import { join } from "node:path";
 import { ROOT, run } from "../../lib/sh.mjs";
 import { BUNDLE } from "../../promote.mjs";
 
-/** The branch the judged tree's commits are compared against, as in `review` and `ship`. */
-export const DRIFT_BASE = "origin/main";
+/**
+ * The branch the judged tree's commits are compared against, as in `review` and `ship`, spelled
+ * as a full ref: a tag named `origin/main` would win over the short name and empty the diff.
+ */
+export const DRIFT_BASE = "refs/remotes/origin/main";
 
 /**
  * Runs the bundle of the checkout at `toolsRoot` with `args` in `root`. Green only on exit 0 with
@@ -36,7 +39,8 @@ export function lint(root = ROOT, toolsRoot = ROOT) {
   return trellis(["map", "lint"], /^map lint ok: [1-9]\d* file\(s\)$/m, root, toolsRoot);
 }
 
-/** `trellis map drift --base origin/main` in the git checkout at `root`. */
+/** `trellis map drift --base refs/remotes/origin/main` in the git checkout at `root`. */
 export function drift(root = ROOT, toolsRoot = ROOT) {
-  return trellis(["map", "drift", "--base", DRIFT_BASE], /^map drift ok: /m, root, toolsRoot);
+  const ok = /^map drift ok: [1-9]\d* map file\(s\), /m;
+  return trellis(["map", "drift", "--base", DRIFT_BASE], ok, root, toolsRoot);
 }

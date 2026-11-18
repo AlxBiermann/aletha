@@ -8,10 +8,10 @@ gate: GREEN
 ✖ map-drift
 
 ✖ map-drift
-.agents/skills/verify-trellis/features/map-drift.md: covered files changed since origin/main, the map did not
+.agents/skills/verify-trellis/features/map-drift.md: covered files changed since refs/remotes/origin/main, the map did not
   packages/cli/src/map/drift.ts
   fix: update the map, drive the feature again, set `last_verified`
-.agents/skills/verify-trellis/features/map-lint.md: covered files changed since origin/main, the map did not
+.agents/skills/verify-trellis/features/map-lint.md: covered files changed since refs/remotes/origin/main, the map did not
   packages/cli/src/map/drift.ts
   fix: update the map, drive the feature again, set `last_verified`
 map drift: 2 of 5 map file(s) drifted

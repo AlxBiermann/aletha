@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CHECKS } from "../run.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE } from "../../promote.mjs";
-import { drift, lint } from "./feature-map.mjs";
+import { DRIFT_BASE, drift, lint } from "./feature-map.mjs";
 
 const MAP_DIR = ".agents/skills/verify-probe/features";
 // A real map of this repo, so the fixtures follow the format the CLI actually accepts.
@@ -41,10 +41,15 @@ function write(root, path, content) {
 }
 
 function git(root, ...args) {
-  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
-    cwd: root,
-    stdio: "pipe",
-  });
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+  execFileSync(
+    "git",
+    [...identity, "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args],
+    {
+      cwd: root,
+      stdio: "pipe",
+    },
+  );
 }
 
 /** A repo whose one map covers `src/**`, with `origin/main` at the first commit. */
@@ -111,8 +116,31 @@ describe("map-drift (Stage 1, promoted bundle)", () => {
     git(root, "commit", "-q", "-am", "change covered file");
     const result = check("map-drift").run({ root, env: {} });
     expect(result.status).toBe("fail");
-    expect(result.output).toContain(`${MAP_DIR}/probe.md: covered files changed since origin/main`);
+    expect(result.output).toContain(
+      `${MAP_DIR}/probe.md: covered files changed since ${DRIFT_BASE}`,
+    );
     expect(result.output).toContain("  src/a.ts");
+  });
+
+  it("is not fooled by a tag named origin/main at HEAD", () => {
+    const root = repoWithMap();
+    appendFileSync(join(root, "src/a.ts"), "export const b = 2;\n");
+    git(root, "commit", "-q", "-am", "change covered file");
+    git(root, "tag", "origin/main", "HEAD");
+    expect(DRIFT_BASE).toBe("refs/remotes/origin/main");
+    expect(drift(root).status).toBe("fail");
+  });
+
+  it("is red for a repo without feature maps, so it cannot pass by finding nothing", () => {
+    const root = tempDir();
+    git(root, "init", "-q", "-b", "agent/1-probe");
+    write(root, "src/a.ts", "export const a = 1;\n");
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "base");
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+    const result = drift(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(/map drift ok: 0 map file\(s\)[\s\S]*without its result line/);
   });
 
   it("is green again once the map changes with the covered file", () => {
