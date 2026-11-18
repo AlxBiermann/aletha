@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 88,
+  "reviewer": "omp reviewer (Ticket88.ReviewT88 on 8b33f675, Ticket88.ReReviewT88 on ce02d5e5, Ticket88.ReReview2T88 on 531839a7)",
+  "changedHash": "ca04dd2adb1899f0ab7647780cb55522678ac406e0b94e541d589ce5541249a9",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/protected-paths.mjs",
+      "line": 30,
+      "summary": "Line mode (no -z) silently accepts a NUL-separated list as one name and exits 0 with 'no protected paths touched (1 files checked)' (same twin code at packages/cli/src/gate/protected-paths.ts:17), so forgetting -z on the documented files.nul passes a change to protected paths; make both parseFileList twins fail with 'protected-paths: … pass -z' when a line-mode list contains a NUL byte and add a shared rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/protected-paths.mjs",
+      "line": 63,
+      "summary": "displayName quotes only on ' ← ' with both spaces, so 'tools/a ←' prints the ambiguous line 'tools/a ← ← tools/**' and gate-protected-paths.md:23 wrongly says any '←' is quoted; quote any name containing '←' in both twins (also packages/cli/src/gate/protected-paths.ts:50) with a names fixture case, or correct the doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 47,
+      "summary": "The new jq -j list building and NUL record count are covered only by the P5 grep and no test executes them; add a test that reads the real workflow in the style of tools/gate/run.test.mjs, or move the counting into a tested Stage 0 function.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/protected-paths.test.mjs",
+      "line": 221,
+      "summary": "The new describe creates its temp directory and the stub gh/node files in the describe body, so a filtered run that skips all its tests (e.g. -t \"policy floor\") never runs afterAll and leaves trellis-protected-paths-job-* in os.tmpdir(); create them in beforeAll.",
+      "resolution": "fixed"
+    }
+  ]
+}

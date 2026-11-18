@@ -1,0 +1,95 @@
+{
+  "comment": "Shared cases for the --files-from list and the hit-line display of both protected-paths commands: product (packages/cli/src/gate/protected-paths.ts) and Stage 0 (tools/gate/checks/protected-paths.mjs). lists: nul is -z, files the paths the list holds, or error the message the list is rejected with. names: shown is the file as printed before ' ← <pattern>'. The product tests also run both commands on every list with the repo policy and compare exit code, stdout and stderr byte for byte.",
+  "lists": [
+    {
+      "name": "NUL: a newline inside a name stays in the name",
+      "nul": true,
+      "list": ".agents/skills/a\nb/SKILL.md\u0000README.md\u0000",
+      "files": [".agents/skills/a\nb/SKILL.md", "README.md"]
+    },
+    {
+      "name": "NUL: leading and trailing spaces stay",
+      "nul": true,
+      "list": "README.md\u0000 docs/x.md \u0000",
+      "files": ["README.md", " docs/x.md "]
+    },
+    {
+      "name": "NUL: carriage returns and line separators at either end stay",
+      "nul": true,
+      "list": "tools/x\r\u0000\rsecret\u0000a\r\n\u0000\u2028tools/y\u2029\u0000",
+      "files": ["tools/x\r", "\rsecret", "a\r\n", "\u2028tools/y\u2029"]
+    },
+    {
+      "name": "NUL: a name starting with a quote, with ' ← ', with a tab",
+      "nul": true,
+      "list": "\"tools/q\"\u0000tools/a ← b\u0000tools/\tc\u0000tools/ä.mjs\u0000",
+      "files": ["\"tools/q\"", "tools/a ← b", "tools/\tc", "tools/ä.mjs"]
+    },
+    {
+      "name": "NUL: the last record needs no terminator",
+      "nul": true,
+      "list": "README.md\u0000tools/x.mjs",
+      "files": ["README.md", "tools/x.mjs"]
+    },
+    {
+      "name": "NUL: an empty record inside the list is a name, only an empty last one is dropped",
+      "nul": true,
+      "list": "README.md\u0000\u0000docs/x.md\u0000",
+      "files": ["README.md", "", "docs/x.md"]
+    },
+    {
+      "name": "NUL: empty list",
+      "nul": true,
+      "list": "",
+      "files": []
+    },
+    {
+      "name": "lines: a newline inside a name splits it",
+      "nul": false,
+      "list": ".agents/skills/a\nb/SKILL.md\n",
+      "files": [".agents/skills/a", "b/SKILL.md"]
+    },
+    {
+      "name": "lines: trimmed, blank lines and CRLF skipped",
+      "nul": false,
+      "list": "packages/core/src/a.ts\r\n\r\n  README.md  \n\n",
+      "files": ["packages/core/src/a.ts", "README.md"]
+    },
+    {
+      "name": "lines: a carriage return inside a name stays",
+      "nul": false,
+      "list": "tools/x\ry.mjs\n",
+      "files": ["tools/x\ry.mjs"]
+    },
+    {
+      "name": "lines: a NUL-separated list without -z is rejected, not read as one name",
+      "nul": false,
+      "list": "README.md\u0000tools/a.mjs\u0000.github/workflows/x.yml\u0000",
+      "error": "the list holds a NUL byte; pass -z to read it NUL-separated"
+    }
+  ],
+  "names": [
+    { "file": "tools/x.mjs", "shown": "tools/x.mjs" },
+    { "file": "tools/ä.mjs", "shown": "tools/ä.mjs" },
+    { "file": "tools/a b.mjs", "shown": "tools/a b.mjs" },
+    { "file": "tools/a\\b.mjs", "shown": "tools/a\\b.mjs" },
+    { "file": "tools/a\"b.mjs", "shown": "tools/a\"b.mjs" },
+    { "file": ".agents/skills/a\nb/SKILL.md", "shown": "\".agents/skills/a\\nb/SKILL.md\"" },
+    { "file": "tools/x\r", "shown": "\"tools/x\\r\"" },
+    { "file": "tools/\tc", "shown": "\"tools/\\tc\"" },
+    { "file": "tools/\u0000", "shown": "\"tools/\\u0000\"" },
+    { "file": "tools/\u001b[31m", "shown": "\"tools/\\u001b[31m\"" },
+    { "file": "tools/\u007f", "shown": "\"tools/\\u007f\"" },
+    { "file": "tools/\u0085", "shown": "\"tools/\\u0085\"" },
+    { "file": "tools/a\u2028b", "shown": "\"tools/a\\u2028b\"" },
+    { "file": "tools/a\u2029b", "shown": "\"tools/a\\u2029b\"" },
+    { "file": "tools/a\\\nb", "shown": "\"tools/a\\\\\\nb\"" },
+    { "file": "\"tools/q\"", "shown": "\"\\\"tools/q\\\"\"" },
+    { "file": "tools/a ← b", "shown": "\"tools/a ← b\"" },
+    { "file": "tools/a ←", "shown": "\"tools/a ←\"" },
+    { "file": "tools/a←b", "shown": "\"tools/a←b\"" },
+    { "file": " tools/x", "shown": "\" tools/x\"" },
+    { "file": "tools/x ", "shown": "\"tools/x \"" },
+    { "file": "", "shown": "\"\"" }
+  ]
+}

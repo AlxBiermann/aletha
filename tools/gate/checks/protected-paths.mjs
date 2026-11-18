@@ -1,9 +1,16 @@
 // Not a gate check: CI job `protected-paths` and `tools/ticket.mjs ship` use it to decide whether a
 // change needs a human merge.
-// CLI: node tools/gate/checks/protected-paths.mjs --files-from <file>  (one path per line)
+// CLI: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]
+//   default: one path per line, trimmed, blank lines skipped (for hand use)
+//   -z: NUL-separated, each name verbatim (what CI passes; git allows a newline in a name)
+// The product command `trellis gate protected-paths` (packages/cli/src/gate) must give the same
+// output and exit code on the same input; fixtures/protected-paths/lists.json pins both.
 import { readFileSync } from "node:fs";
 import { firstMatch } from "../../lib/glob.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
+
+const USAGE = "usage: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]";
+const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 
 /** Files that match `policy.protectedPaths`, each with the first matching pattern. */
 export function protectedFiles(files, policy) {
@@ -15,25 +22,86 @@ export function protectedFiles(files, policy) {
   return hits;
 }
 
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const index = args.indexOf("--files-from");
-  const listFile = index === -1 ? undefined : args[index + 1];
-  if (listFile === undefined || args.length !== 2) {
-    console.error("usage: node tools/gate/checks/protected-paths.mjs --files-from <file>");
-    process.exit(1);
-  }
-  try {
-    const files = readFileSync(listFile, "utf8")
+/**
+ * The paths in a `--files-from` list. Line mode: one per line, trimmed, blank lines skipped; a NUL
+ * byte throws, since such a list is NUL-separated and would be read as one name. NUL mode (`-z`):
+ * NUL-separated records taken verbatim; only an empty last record is dropped, so a list ending in
+ * NUL and one without the final NUL give the same paths.
+ */
+export function parseFileList(text, nul) {
+  if (!nul) {
+    if (text.includes("\0")) throw new Error(NUL_IN_LINES);
+    return text
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line !== "");
+  }
+  const records = text.split("\0");
+  if (records.at(-1) === "") records.pop();
+  return records;
+}
+
+/** C0 controls, DEL, C1 controls, and the Unicode line and paragraph separators. */
+function isControl(codePoint) {
+  return (
+    codePoint < 0x20 ||
+    (codePoint >= 0x7f && codePoint <= 0x9f) ||
+    codePoint === 0x2028 ||
+    codePoint === 0x2029
+  );
+}
+
+/**
+ * A file name as printed on a hit line, so each hit stays one unambiguous line: JSON-quoted (with
+ * DEL, C1 controls, U+2028 and U+2029 escaped too) when the name is empty, contains a control
+ * character or `←`, starts with `"`, or starts or ends with whitespace; otherwise as is.
+ */
+export function displayName(file) {
+  let hasControl = false;
+  for (const char of file) hasControl ||= isControl(char.codePointAt(0));
+  const plain =
+    file !== "" &&
+    !hasControl &&
+    !file.startsWith('"') &&
+    !file.includes("←") &&
+    file.trim() === file;
+  if (plain) return file;
+  let quoted = "";
+  for (const char of JSON.stringify(file)) {
+    const codePoint = char.codePointAt(0);
+    quoted += isControl(codePoint) ? `\\u${codePoint.toString(16).padStart(4, "0")}` : char;
+  }
+  return quoted;
+}
+
+/** Parses `--files-from <file>` and `-z` in any order; `null` on anything else. */
+function parseArgs(args) {
+  let listFile;
+  let nul = false;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "-z") nul = true;
+    else if (args[i] === "--files-from" && listFile === undefined && i + 1 < args.length) {
+      i += 1;
+      listFile = args[i];
+    } else return null;
+  }
+  return listFile === undefined ? null : { listFile, nul };
+}
+
+if (import.meta.main) {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed === null) {
+    console.error(USAGE);
+    process.exit(1);
+  }
+  try {
+    const files = parseFileList(readFileSync(parsed.listFile, "utf8"), parsed.nul);
     const hits = protectedFiles(files, loadPolicy());
     if (hits.length === 0) {
       console.log(`no protected paths touched (${files.length} files checked)`);
     } else {
       console.log("protected paths touched; this change needs a human merge:");
-      for (const { file, pattern } of hits) console.log(`${file} ← ${pattern}`);
+      for (const { file, pattern } of hits) console.log(`${displayName(file)} ← ${pattern}`);
       process.exitCode = 1;
     }
   } catch (error) {
