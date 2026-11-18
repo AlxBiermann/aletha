@@ -1,0 +1,6 @@
+    1375 tools/ticket.mjs
+     214 tools/ticket/board.mjs
+     286 tools/ticket/body.mjs
+     133 tools/ticket/criteria.mjs
+     290 tools/ticket/github.mjs
+    2298 total

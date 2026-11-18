@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 51,
+  "reviewer": "omp reviewer (task subagent Ticket51.Review51)",
+  "changedHash": "49cbde9041cc687ba7d51b983e6ec587912450fb96b7540895a20a782787d6e0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/criteria.mjs",
+      "line": 74,
+      "summary": "The move puts `criteriaRequired` (line 74) and the \"does not know\" text of `criteriaSection` (line 109) outside what follow-up #95 covers, since its Scope and P1 grep name only `tools/ticket.mjs` and `tools/ticket.test.mjs`, so #95 could pass P1 with the transition code still present; fix by adding `tools/ticket/criteria.mjs` to #95's Scope and P1 grep (a ticket edit, no change to this diff).",
+      "resolution": "ticket:#95"
+    }
+  ]
+}
