@@ -6,6 +6,15 @@ import { bundleDir, readBundle } from "./lib/evidence-bundle.mjs";
 import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
+import {
+  REVIEW_HINT,
+  changedHash,
+  prReview,
+  readReview,
+  renderReview,
+  reviewRequired,
+  reviewedFiles,
+} from "./review.mjs";
 
 const USAGE = `usage:
   node tools/ticket.mjs lint <N>
@@ -227,8 +236,11 @@ export function parsePorcelainZ(out) {
   return paths;
 }
 
-/** Pull request body: closing keyword, evidence summary, protected paths. */
-export function renderPrBody(issue, evidenceSummary, protectedHits) {
+/**
+ * Pull request body: closing keyword, evidence summary, review record (null: none recorded),
+ * protected paths.
+ */
+export function renderPrBody(issue, evidenceSummary, protectedHits, review = null) {
   const protectedList = protectedHits.length
     ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
     : "none";
@@ -238,6 +250,10 @@ export function renderPrBody(issue, evidenceSummary, protectedHits) {
     "## Evidence",
     "",
     evidenceSummary.trim(),
+    "",
+    "## Review",
+    "",
+    renderReview(review),
     "",
     "## Protected paths",
     "",
@@ -1283,6 +1299,22 @@ function cmdShip(args, ctx) {
     );
   }
   requireCoverage(n, issue.body ?? "");
+  // The review shown on the PR: required for code changes (the gate checked it), validated when
+  // present on a Markdown-only diff, and settled before anything leaves this machine.
+  const changed = changedFiles();
+  const reviewed = reviewedFiles(changed);
+  const { review, errors: reviewErrors } = prReview({
+    read: readReview(ROOT, n),
+    required: reviewRequired(reviewed),
+    issue: n,
+    currentHash: changedHash(reviewed),
+  });
+  if (reviewErrors.length) {
+    throw new Refusal(
+      `review record is invalid:\n${reviewErrors.join("\n")}`,
+      `${REVIEW_HINT}, commit, then ship again`,
+    );
+  }
 
   // (5) push
   const push = git(["push", "-u", "origin", "HEAD"]);
@@ -1294,7 +1326,7 @@ function cmdShip(args, ctx) {
   }
 
   // (6) pull request; protection comes from main's policy and this branch's, never this one alone
-  const hits = shipProtectedHits(changedFiles(), basePolicy(), policy);
+  const hits = shipProtectedHits(changed, basePolicy(), policy);
   const summary = run("node", ["tools/evidence.mjs", "summary"]);
   if (summary.code !== 0) {
     throw new Refusal(
@@ -1302,7 +1334,7 @@ function cmdShip(args, ctx) {
       "fix the evidence bundle, then ship again",
     );
   }
-  const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits));
+  const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits, review));
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
   board.ensureStatus(n, issue.url, inReview);

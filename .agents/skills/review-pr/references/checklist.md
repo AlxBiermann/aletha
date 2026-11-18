@@ -1,0 +1,56 @@
+# Review checklist
+
+Merged from the two reviews of `887fb27`. Each item is a question about the diff; a "yes" to a
+risk question is a finding. Cite file and line, and name the fix.
+
+## Trust boundary
+
+1. Does any decision (protected or not, auto-merge, policy) read policy or code from the PR head
+   where the base branch is required? In workflows: no `${{ }}` in `run:`, no PR checkout under
+   `pull_request_target`, minimal permissions, and a token only on the steps that need it.
+2. Does the diff add or change a file that a tool discovers or that defines the runtime
+   (`eslint.config.*`, `.prettierrc*`, `.editorconfig`, `.npmrc`, `.pnpmfile.*`, `.nvmrc`,
+   `CLAUDE.md`, `.mcp.json`, nested `AGENTS.md` or `.gitattributes`, `package.json` scripts,
+   `pnpm-lock.yaml`)? Does any path differ only by case from a protected one?
+3. Do changes to `AGENTS.md`, skills or `docs/` add instructions to run commands or fetch URLs, or
+   relax a rule?
+4. Do new `gh`/`git` call sites pass untrusted text only as argument values, never through a shell?
+   Do new guard rules also deny the wrapped, keyword-prefixed, variable-indirected and
+   flag-reordered forms?
+
+## State and idempotence
+
+5. Is every state set before a verdict (auto-merge, status, label, marker, comment) undone on every
+   later failure path, and is a rerun after a partial failure safe?
+6. Does a new skip condition key on an environment variable, a branch name or a file that the agent
+   can set?
+
+## Validators and tests
+
+7. Does every new check or CLI entry fail when it did nothing, and fail closed on input it does not
+   recognise?
+8. For a changed validator: is there one rejecting test per constraint, and is its twin
+   (`tools/lib` vs `packages/core`) updated against the shared fixtures? Do glob patterns use only
+   `*`, `?` and `**`?
+9. Is new decision logic a pure exported function with tests, not buried between spawns? Do the
+   tests read the real artifact rather than a private copy? Does a new `AGENTS.md` row with a path
+   enforcer name a test with a rejecting case?
+
+## Process output
+
+10. For a new parse of process output: is it stdout only, with a guarded `JSON.parse`, a refusal
+    with a next step, and a normalised environment (`NO_COLOR`, `CI`)?
+11. Does each proof command assert its claim (exit code and output) and include a rejecting case?
+    Is it free of colour, TTY, time and shared temp directories, and does it leave tracked files
+    untouched?
+12. Does the evidence folder hold only `evidence.json`, `P<n>.txt` and `review.json`, with no
+    secrets in transcripts?
+
+## Boundaries
+
+13. Is a policy value (`agent/`, `main`, `.trellis/evidence`) hard-coded elsewhere, or a new
+    constant already defined somewhere?
+14. Does every new export have an importer? Does a new spawn on a hot path (`gate`, stop hook,
+    `next`, `ship`) fetch data that is already in hand?
+15. Does a new package or module boundary ship with its dependency-cruiser rule and a proof that
+    the rule fails on a violating fixture, for all `npm*` dependency types?
