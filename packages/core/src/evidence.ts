@@ -1,16 +1,18 @@
 import { z } from "zod";
 
 // The evidence bundle of an issue: `.trellis/evidence/<N>/evidence.json`, one `P<n>.txt`
-// transcript per run, and the optional `review.json` of the `review-pr` skill. The reference is the
-// Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged,
-// with one deliberate difference: an unknown key is an error here (Stage 0 ignores it), so a
-// misspelt `expectOutput` fails closed instead of dropping its assertion.
+// transcript per run, the optional `review.json` of the `review-pr` skill, and the
+// `criteria.json` that `tools/ticket.mjs start` freezes (validated by Stage 0 only). The reference
+// is the Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here
+// unchanged, with one deliberate difference: an unknown key is an error here (Stage 0 ignores it),
+// so a misspelt `expectOutput` fails closed instead of dropping its assertion.
 
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
 export const EVIDENCE_ROOT = ".trellis/evidence/";
 
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
+const CRITERIA_FILE = "criteria.json";
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 const AGENT_BRANCH = /^agent\/(\d+)-/;
@@ -172,8 +174,8 @@ function crossFieldIssues(input: unknown, issue: number): { issues: string[]; id
 
 /**
  * Problems with the folder of `issue`'s bundle, given its entries and the proof ids of its runs:
- * it holds only `evidence.json`, `review.json` and the `P<n>.txt` transcripts of the runs, and
- * every run's transcript.
+ * it holds only `evidence.json`, `review.json`, `criteria.json` and the `P<n>.txt` transcripts of
+ * the runs, and every run's transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],
@@ -188,13 +190,14 @@ function folderIssues(
     const known =
       name === BUNDLE_FILE ||
       name === REVIEW_FILE ||
+      name === CRITERIA_FILE ||
       (transcriptId !== undefined && ids.has(transcriptId));
     if (isFile && known) {
       present.add(name);
       continue;
     }
     issues.push(
-      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only ${BUNDLE_FILE}, ${REVIEW_FILE} and the P<n>.txt transcripts of its runs`,
+      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only ${BUNDLE_FILE}, ${REVIEW_FILE}, ${CRITERIA_FILE} and the P<n>.txt transcripts of its runs`,
     );
   }
   for (const id of ids) {

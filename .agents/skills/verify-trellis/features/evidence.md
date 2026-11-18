@@ -57,8 +57,9 @@ exits 0.
   temp repo must drop it (and `GITHUB_ACTIONS`), or the CLI writes the bundle of the PR's issue.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
-- The bundle folder may hold only `evidence.json`, `review.json` and the run transcripts, also for
-  Stage 0; artifact files therefore live outside `.trellis/evidence/<N>/`.
+- The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
+  criteria `ticket.mjs start` froze; Stage 0 validates it, the CLI only allows it) and the run
+  transcripts, also for Stage 0; artifact files therefore live outside `.trellis/evidence/<N>/`.
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it. A misspelt
   `expectOutput` would otherwise drop its assertion silently.
 - `run` needs `--` before the command: options are positional throughout the CLI, so the command's

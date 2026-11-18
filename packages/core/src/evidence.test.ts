@@ -12,7 +12,8 @@ import { renderEvidenceSummary } from "./evidence-summary.ts";
 
 const HASH = "a".repeat(64);
 const FILE = ".trellis/evidence/7/evidence.json";
-const STRAY = "a bundle folder holds only evidence.json, review.json and the P<n>.txt transcripts";
+const STRAY =
+  "a bundle folder holds only evidence.json, review.json, criteria.json and the P<n>.txt transcripts";
 const plain = (text: string) => text;
 const file = (name: string) => ({ name, isFile: true });
 
@@ -70,7 +71,7 @@ describe("parseEvidenceBundle", () => {
         ],
       }),
     ]);
-    const entries = [...folder("P1", "P2", "P3"), file("review.json")];
+    const entries = [...folder("P1", "P2", "P3"), file("review.json"), file("criteria.json")];
     expect(parseEvidenceBundle(input, 7, entries)).toEqual(input);
   });
 
