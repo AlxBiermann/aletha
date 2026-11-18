@@ -15,7 +15,8 @@ status: verified
   trimmed and blank lines are skipped.
 - Matches each path against `protectedPaths` of `.trellis/policy.json` in the working directory, or
   of the file given with `--policy <path>`: `**` as a whole segment spans directories (dot-directories
-  too), `*` and `?` stay within one segment, case is ignored.
+  too), `*` and `?` stay within one segment, every wildcard matches line terminators (`\r`, U+2028,
+  U+2029) inside a name, case is ignored.
 - Protected files: prints `protected paths touched; this change needs a human merge:`, then one line
   `<file> ← <pattern>` per protected file with its first matching pattern, and exits 1.
 - No protected file: prints `no protected paths touched (<n> files checked)` and exits 0.
@@ -60,7 +61,8 @@ and on a list file that does not exist, and asserts identical exit code, stdout 
 - Build the list with `--no-renames -z`: plain `git diff --name-only` lists only the new path of a
   rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII bytes, `"`,
   `\` or control characters (`"tools/\303\244.mjs"` matches no pattern); `core.quotePath=false`
-  stops only the non-ASCII quoting. A name containing a newline still splits into two lines.
+  stops only the non-ASCII quoting. A name containing a newline still splits into two lines; a
+  NUL-separated list is #88. A `\r`, U+2028 or U+2029 inside a name stays on its line and matches.
 - The policy is read from the working tree. On the branch being judged, a change that drops a
   pattern from `.trellis/policy.json` would be judged by its own weakened policy; judge a change
   with the base branch's policy: `git show origin/main:.trellis/policy.json > base-policy.json`,

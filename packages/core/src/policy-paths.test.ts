@@ -23,6 +23,18 @@ describe("protectedFiles", () => {
     expect(firstMatch("P/.txt", ["P?.txt"])).toBeNull();
   });
 
+  it("lets every wildcard match line terminators, which Git allows in names", () => {
+    for (const terminator of ["\n", "\r", "\u2028", "\u2029"]) {
+      expect(firstMatch(`.github/workflows/a${terminator}b.yml`, [".github/**"])).toBe(
+        ".github/**",
+      );
+      expect(firstMatch(`a${terminator}/scripts/x.sh`, ["**/scripts/**"])).toBe("**/scripts/**");
+      expect(firstMatch(`a${terminator}b.md`, ["a*b.md"])).toBe("a*b.md");
+      expect(firstMatch(`P${terminator}.txt`, ["P?.txt"])).toBe("P?.txt");
+      expect(firstMatch(`tools${terminator}/x.mjs`, ["tools/**"])).toBeNull();
+    }
+  });
+
   it("treats ** inside a segment like *", () => {
     expect(firstMatch("tools/a.mjs", ["tools/a**"])).toBe("tools/a**");
     expect(firstMatch("tools/a/b.mjs", ["tools/a**"])).toBeNull();

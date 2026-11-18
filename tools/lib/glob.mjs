@@ -1,6 +1,7 @@
 // Glob matching for repo-relative POSIX paths. `path.matchesGlob` does not let `**` cross
 // dot-directories (`**/x` misses `a/.hidden/x`), so patterns are compiled here instead.
 // Supported: `**` as a whole segment (zero or more directories), `*` and `?` within a segment.
+// Wildcards match line terminators too (\n, \r, U+2028, U+2029): Git allows them in file names.
 // Every other character is literal; the policy validators reject `{`, `}`, `[`, `]` and `!`.
 // Matching ignores case: on a case-insensitive checkout `Tools/x` is the file `tools/x`.
 
@@ -23,7 +24,8 @@ function compile(pattern) {
         continue;
       }
       if (startsSegment && next === undefined) {
-        source += ".*";
+        // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
+        source += "[\\s\\S]*";
         i += 1;
         continue;
       }
