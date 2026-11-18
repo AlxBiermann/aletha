@@ -28,6 +28,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 
 | Feature                           | Command                                | Status   |
 | --------------------------------- | -------------------------------------- | -------- |
+| [evidence](./evidence.md)         | `trellis evidence run\|rerun\|summary` | verified |
 | [map-drift](./map-drift.md)       | `trellis map drift --base origin/main` | verified |
 | [map-lint](./map-lint.md)         | `trellis map lint`                     | verified |
 | [policy-check](./policy-check.md) | `trellis policy check`                 | verified |

@@ -17,6 +17,8 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { readBundle } from "../../../../tools/lib/evidence-bundle.mjs";
+import { sourceHash } from "../../../../tools/lib/source-hash.mjs";
 
 export const ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(ROOT, "packages/cli/src/bin.ts");
@@ -30,10 +32,16 @@ const MIN_NODE_MAJOR = 24;
 
 /**
  * Environment for git and the CLI: inherited without `GIT_*` (a calling hook's GIT_DIR or
- * GIT_INDEX_FILE would point git at this repo), with a fixed git identity.
+ * GIT_INDEX_FILE would point git at this repo) and without `GITHUB_ACTIONS`/`GITHUB_HEAD_REF` (in
+ * CI they name this repo's PR branch, which `trellis evidence` would take for the temp repo's),
+ * with a fixed git identity.
  */
 export const ENV = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_ACTIONS" && key !== "GITHUB_HEAD_REF",
+    ),
+  ),
   GIT_AUTHOR_NAME: "trellis-verify",
   GIT_AUTHOR_EMAIL: "trellis-verify@example.invalid",
   GIT_COMMITTER_NAME: "trellis-verify",
@@ -140,10 +148,119 @@ const FIXTURE_FILES = [
   "feature-map/missing-section/no-gotchas.md",
   "feature-map/placeholder/todo.md",
   "feature-map/bad-status/bad-status.md",
+  "evidence/repo/src/app.js",
 ];
+
+/**
+ * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
+ * wrote for `issue` in `dir`, and that every run's `sourceHash` equals Stage 0's `sourceHash`.
+ */
+function expectStage0Accepts(dir, issue) {
+  console.log(`## Stage 0 reads the bundle the CLI wrote`);
+  const { bundle, errors } = readBundle(dir, issue);
+  if (bundle === null) {
+    throw new DriveFailure(`Stage 0 rejects the bundle: ${errors.join("; ") || "missing"}`);
+  }
+  const hash = sourceHash(dir);
+  const differing = bundle.runs.filter((r) => r.sourceHash !== hash).map((r) => r.id);
+  if (differing.length > 0) {
+    throw new DriveFailure(`sourceHash differs from tools/lib/source-hash.mjs: ${differing}`);
+  }
+  console.log(`tools/lib/evidence-bundle.mjs: ${bundle.runs.length} run(s) valid`);
+  console.log(`tools/lib/source-hash.mjs: ${hash} = sourceHash of every run\nok\n`);
+}
 
 /** One driver per feature-map file in `features/` (file name without `.md`). */
 const FEATURES = {
+  evidence: () =>
+    withFixtures(["evidence/repo", "evidence/repo"], (repo, offBranch) => {
+      const transcript = (id) => `→ .trellis/evidence/1/${id}.txt`;
+      initGitRepo(repo);
+      git(["switch", "-q", "-c", "agent/1-probe"], repo);
+      expectRun({
+        label: "run records a passing run and its transcript",
+        args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
+        cwd: repo,
+        exit: 0,
+        includes: [`✔ P1 exit 0 ${transcript("P1")}`],
+      });
+      if (!existsSync(join(repo, ".trellis/evidence/1/P1.txt"))) {
+        throw new DriveFailure("run: transcript .trellis/evidence/1/P1.txt was not written");
+      }
+      expectRun({
+        label: "--expect-exit 1 on a failing command records a passing run",
+        args: ["evidence", "run", "P2", "false fails", "--expect-exit", "1", "--", "false"],
+        cwd: repo,
+        exit: 0,
+        includes: [`✔ P2 exit 1 ${transcript("P2")}`],
+      });
+      expectRun({
+        label: "an output assertion that does not match fails the run",
+        args: ["evidence", "run", "P3", "greets", "--expect-output", "^bye$", "--", "echo hello"],
+        cwd: repo,
+        exit: 1,
+        includes: ["✖ P3 output does not match /^bye$/", "hello"],
+      });
+      expectRun({
+        label: "capturing the same id again replaces the run",
+        args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
+        cwd: repo,
+        exit: 0,
+        includes: [`✔ P3 exit 0, output matches /^hello$/ ${transcript("P3")}`],
+      });
+      expectStage0Accepts(repo, 1);
+      expectRun({
+        label: "rerun --check passes on unchanged sources",
+        args: ["evidence", "rerun", "--check"],
+        cwd: repo,
+        exit: 0,
+        includes: ["✔ P1", "✔ P2", "✔ P3"],
+      });
+      expectRun({
+        label: "summary lists every run",
+        args: ["evidence", "summary"],
+        cwd: repo,
+        exit: 0,
+        includes: ["| P1 | true succeeds |", "| P2 | false fails |", "| P3 | greets |"],
+      });
+      commitChange(repo, ["src/app.js"]);
+      expectRun({
+        label: "rerun --check after a source change reports every run as stale",
+        args: ["evidence", "rerun", "--check"],
+        cwd: repo,
+        exit: 1,
+        includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
+      });
+      expectRun({
+        label: "rerun captures again on the current sources",
+        args: ["evidence", "rerun"],
+        cwd: repo,
+        exit: 0,
+        includes: ["✔ P1", "✔ P2", "✔ P3"],
+      });
+      expectRun({
+        label: "rerun --check passes again",
+        args: ["evidence", "rerun", "--check"],
+        cwd: repo,
+        exit: 0,
+      });
+      expectStage0Accepts(repo, 1);
+      initGitRepo(offBranch);
+      expectRun({
+        label: "run off an agent/<N>-… branch is refused with the next step",
+        args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
+        cwd: offBranch,
+        exit: 1,
+        includes: ["not on an agent/<N>-… branch", "node tools/ticket.mjs start <N>"],
+      });
+      expectRun({
+        label: "rerun --check off an agent/<N>-… branch has nothing to re-run",
+        args: ["evidence", "rerun", "--check"],
+        cwd: offBranch,
+        exit: 0,
+        includes: ["nothing to re-run"],
+      });
+    }),
   "map-drift": () => {
     const map = ".agents/skills/verify-demo/features/greet.md";
     const covered = "src/greet/index.js";

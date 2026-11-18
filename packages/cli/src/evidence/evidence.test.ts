@@ -1,0 +1,324 @@
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseEvidenceBundle } from "@trellis/core";
+import type { EvidenceRun } from "@trellis/core";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const BUNDLE = ".trellis/evidence/1/evidence.json";
+
+// Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
+// GitHub Actions GITHUB_HEAD_REF names this ticket's branch, not the temp repo's.
+const ENV = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
+    ),
+  ),
+  GIT_AUTHOR_NAME: "trellis-test",
+  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
+  GIT_COMMITTER_NAME: "trellis-test",
+  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+};
+
+const repos: string[] = [];
+afterEach(() => {
+  for (const dir of repos.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function git(cwd: string, ...args: string[]): void {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+/** A throwaway repo with one committed source file on `main`, then `branch` checked out. */
+function tempRepo(branch = "agent/1-probe"): string {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
+  repos.push(dir);
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  if (branch !== "main") git(dir, "switch", "-q", "-c", branch);
+  return dir;
+}
+
+function evidence(cwd: string, args: string[], env: NodeJS.ProcessEnv = ENV) {
+  const result = spawnSync(process.execPath, [BIN, "evidence", ...args], {
+    cwd,
+    encoding: "utf8",
+    env,
+  });
+  return { code: result.status, out: result.stdout + result.stderr };
+}
+
+/** The stored runs of issue 1, parsed with the `core` schema. */
+function runs(repo: string): EvidenceRun[] {
+  return parseEvidenceBundle(JSON.parse(readFileSync(join(repo, BUNDLE), "utf8")), 1).runs;
+}
+
+describe("trellis evidence run", () => {
+  it("P1: records a passing run whose transcript file exists", () => {
+    const repo = tempRepo();
+    const result = evidence(repo, ["run", "P1", "true succeeds", "--", "true"]);
+    expect(result).toEqual({ code: 0, out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n" });
+    const [run] = runs(repo);
+    expect(run).toMatchObject({
+      id: "P1",
+      claim: "true succeeds",
+      command: "true",
+      expectExit: 0,
+      exitCode: 0,
+      transcript: ".trellis/evidence/1/P1.txt",
+    });
+    expect(run?.sourceHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(existsSync(join(repo, ".trellis/evidence/1/P1.txt"))).toBe(true);
+  });
+
+  it("P2: --expect-exit 1 on a failing command records a passing run with exitCode 1", () => {
+    const repo = tempRepo();
+    const result = evidence(repo, [
+      "run",
+      "P2",
+      "false fails",
+      "--expect-exit",
+      "1",
+      "--",
+      "false",
+    ]);
+    expect(result).toEqual({ code: 0, out: "✔ P2 exit 1 → .trellis/evidence/1/P2.txt\n" });
+    expect(runs(repo)).toMatchObject([{ id: "P2", expectExit: 1, exitCode: 1 }]);
+  });
+
+  it("exits 1 when the exit code or the output assertion does not match", () => {
+    const repo = tempRepo();
+    const wrongExit = evidence(repo, ["run", "P1", "claim", "--", "echo out; exit 3"]);
+    expect(wrongExit.code).toBe(1);
+    expect(wrongExit.out).toBe("✖ P1 exit 3, expected 0 → .trellis/evidence/1/P1.txt\nout\n");
+    const noMatch = evidence(repo, [
+      "run",
+      "P2",
+      "claim",
+      "--expect-output",
+      "^bye$",
+      "--",
+      "echo hi",
+    ]);
+    expect(noMatch.code).toBe(1);
+    expect(noMatch.out).toContain("✖ P2 output does not match /^bye$/");
+    const match = evidence(repo, [
+      "run",
+      "P3",
+      "claim",
+      "--expect-output",
+      "^hi$",
+      "--",
+      "echo hi",
+    ]);
+    expect(match).toEqual({
+      code: 0,
+      out: "✔ P3 exit 0, output matches /^hi$/ → .trellis/evidence/1/P3.txt\n",
+    });
+    expect(runs(repo).map((r) => r.id)).toEqual(["P1", "P2", "P3"]);
+  });
+
+  it("replaces the run with the same id and keeps runs ordered by number", () => {
+    const repo = tempRepo();
+    for (const id of ["P10", "P2", "P1"]) evidence(repo, ["run", id, "claim", "--", "true"]);
+    evidence(repo, ["run", "P2", "claim", "--expect-exit", "1", "--", "false"]);
+    expect(runs(repo).map((r) => [r.id, r.exitCode])).toEqual([
+      ["P1", 0],
+      ["P2", 1],
+      ["P10", 0],
+    ]);
+  });
+
+  it("runs at the repo root from a subdirectory, in the normalised proof environment", () => {
+    const repo = tempRepo();
+    const command =
+      'pwd; echo "CI=$CI NO_COLOR=$NO_COLOR run=$TRELLIS_EVIDENCE_RUN token=${GH_TOKEN:-none}"';
+    const result = evidence(join(repo, "src"), ["run", "P1", "claim", "--", command], {
+      ...ENV,
+      GH_TOKEN: "secret",
+      CI: "",
+    });
+    expect(result.code).toBe(0);
+    const transcript = readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8");
+    expect(transcript.split("\n")[0]).toBe(readCwd(repo));
+    expect(transcript).toContain("CI=1 NO_COLOR=1 run=1 token=none");
+  });
+
+  it("quotes several command arguments and keeps one argument as a script", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "echo", "it's", "a b"]);
+    evidence(repo, ["run", "P2", "claim", "--", "echo a && echo b"]);
+    expect(runs(repo).map((r) => r.command)).toEqual(["echo 'it'\\''s' 'a b'", "echo a && echo b"]);
+    expect(readFileSync(join(repo, ".trellis/evidence/1/P2.txt"), "utf8")).toBe("a\nb\n");
+  });
+
+  it("rejects malformed arguments with the usage and records nothing", () => {
+    const repo = tempRepo();
+    const cases: [string[], string][] = [
+      [["run", "X1", "claim", "--", "true"], 'proof id must look like P1, got "X1"'],
+      [["run", "P1", "claim", "true"], "missing `--` before the command"],
+      [["run", "P1", " ", "--", "true"], "claim must not be empty"],
+      [
+        ["run", "P1", "claim", "--expect-exit", "256", "--", "true"],
+        "--expect-exit needs an exit code 0-255",
+      ],
+      [
+        ["run", "P1", "claim", "--expect-output", "(", "--", "true"],
+        "--expect-output needs a regular expression",
+      ],
+      [["run", "P1", "claim", "--nope", "--", "true"], "unknown flag --nope"],
+      [["run", "P1", "claim", "--"], "command after `--` must not be empty"],
+      [
+        ["run", "--expect-exit", "1", "P1", "claim", "--", "true"],
+        'proof id must look like P1, got "--expect-exit"',
+      ],
+    ];
+    for (const [args, message] of cases) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain(`evidence run: ${message}`);
+      expect(out).toContain("usage:");
+    }
+    expect(existsSync(join(repo, ".trellis"))).toBe(false);
+  });
+
+  it("refuses off an agent/<N>-… branch and names ticket.mjs start", () => {
+    const repo = tempRepo("main");
+    for (const args of [["run", "P1", "claim", "--", "true"], ["rerun"], ["summary"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain("not on an agent/<N>-… branch");
+      expect(out).toContain("node tools/ticket.mjs start <N>");
+    }
+    expect(existsSync(join(repo, ".trellis"))).toBe(false);
+  });
+
+  it("takes the branch from GITHUB_HEAD_REF only inside GitHub Actions", () => {
+    const repo = tempRepo("main");
+    const actions = { ...ENV, GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "agent/5-from-ci" };
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"], actions).code).toBe(0);
+    expect(existsSync(join(repo, ".trellis/evidence/5/evidence.json"))).toBe(true);
+    const local = { ...ENV, GITHUB_HEAD_REF: "agent/6-not-in-ci" };
+    expect(evidence(repo, ["run", "P1", "claim", "--", "true"], local).code).toBe(1);
+  });
+
+  it("refuses an invalid bundle and names every problem", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    const [run] = runs(repo);
+    writeFileSync(join(repo, ".trellis/evidence/1/notes.md"), "stray\n");
+    const write = (transcript: string) => {
+      const bundle = { schema: 1, issue: 1, runs: [{ ...run, transcript }] };
+      writeFileSync(join(repo, BUNDLE), JSON.stringify(bundle));
+    };
+    write("P1.txt");
+    for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["summary"]]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain("the evidence bundle is invalid:");
+      expect(out).toContain(`${BUNDLE}: runs.0.transcript: must be ".trellis/evidence/1/P1.txt"`);
+    }
+    write(".trellis/evidence/1/P1.txt");
+    const { code, out } = evidence(repo, ["summary"]);
+    expect(code).toBe(1);
+    expect(out).toContain(".trellis/evidence/1/notes.md: unexpected file");
+  });
+});
+
+describe("trellis evidence rerun", () => {
+  it("P3: --check exits 1 and reports a run as stale after a source file changes", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    expect(evidence(repo, ["rerun", "--check"])).toEqual({
+      code: 0,
+      out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n",
+    });
+    appendFileSync(join(repo, "src/app.js"), "// changed\n");
+    const { code, out } = evidence(repo, ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(/^stale: P1, /m);
+    expect(out).toContain("evidence: 1 run(s) stale; capture again: trellis evidence rerun");
+  });
+
+  it("--check writes nothing and fails on a run that no longer passes", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "test ! -e src/flag"]);
+    const before = readFileSync(join(repo, BUNDLE), "utf8");
+    writeFileSync(join(repo, "src/flag"), "");
+    git(repo, "add", "-A");
+    const { code, out } = evidence(repo, ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toContain("✖ P1 exit 1, expected 0");
+    expect(out).toContain("stale: P1");
+    expect(readFileSync(join(repo, BUNDLE), "utf8")).toBe(before);
+  });
+
+  it("updates exit code, transcript and source hash, and exits 1 on a failing run", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "cat src/app.js"]);
+    const [first] = runs(repo);
+    writeFileSync(join(repo, "src/app.js"), "changed\n");
+    expect(evidence(repo, ["rerun"]).code).toBe(0);
+    const [second] = runs(repo);
+    expect(second?.sourceHash).not.toBe(first?.sourceHash);
+    expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe("changed\n");
+    expect(evidence(repo, ["rerun", "--check"]).code).toBe(0);
+    rmSync(join(repo, "src/app.js"));
+    const failed = evidence(repo, ["rerun"]);
+    expect(failed.code).toBe(1);
+    expect(runs(repo)[0]?.exitCode).toBe(1);
+  });
+
+  it("--check exits 0 off an agent branch; rerun without a bundle exits 1", () => {
+    expect(evidence(tempRepo("main"), ["rerun", "--check"])).toEqual({
+      code: 0,
+      out: "evidence: not an agent/<N>-… branch, nothing to re-run\n",
+    });
+    const { code, out } = evidence(tempRepo(), ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toContain(`no evidence in ${BUNDLE}`);
+  });
+});
+
+describe("trellis evidence summary", () => {
+  it("P4: output contains every recorded run id", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "first", "--", "echo one"]);
+    evidence(repo, ["run", "P2", "second", "--expect-exit", "1", "--", "false"]);
+    evidence(repo, ["run", "P10", "third", "--expect-output", "x", "--", "echo x"]);
+    const { code, out } = evidence(repo, ["summary"]);
+    expect(code).toBe(0);
+    expect(out).toContain("| id | claim | command | result |");
+    expect(out).toContain("| P1 | first | `echo one` | ✔ exit 0 |");
+    expect(out).toContain("| P2 | second | `false` | ✔ exit 1 |");
+    expect(out).toContain("| P10 | third | `echo x` | ✔ exit 0, output matches `/x/` |");
+    for (const id of ["P1", "P2", "P10"]) {
+      expect(out).toContain(`<details><summary><code>${id}</code> transcript</summary>`);
+    }
+  });
+});
+
+/** The physical path of `dir`, as `pwd` prints it inside bash (macOS links /var to /private/var). */
+function readCwd(dir: string): string {
+  return spawnSync("bash", ["-c", "pwd -P"], { cwd: dir, encoding: "utf8" }).stdout.trim();
+}
