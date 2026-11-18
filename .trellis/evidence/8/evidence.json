@@ -10,7 +10,7 @@
       "expectOutput": "(?<![\\s\\S])protected paths touched; this change needs a human merge:\\n\\.github/workflows/x\\.yml ← \\.github/\\*\\*\\nTools/hooks/stop\\.mjs ← tools/\\*\\*\\n?(?![\\s\\S])",
       "exitCode": 1,
       "transcript": ".trellis/evidence/8/P1.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "(?<![\\s\\S])no protected paths touched \\(2 files checked\\)\\n?(?![\\s\\S])",
       "exitCode": 0,
       "transcript": ".trellis/evidence/8/P2.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "^policy invalid: packages/cli/fixtures/policy-no-protected-paths\\.json\\n  protectedPaths: ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/8/P3.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "^  protectedPaths\\.1: unsupported glob syntax",
       "exitCode": 1,
       "transcript": ".trellis/evidence/8/P4.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "^drive gate-protected-paths: ok$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/8/P5.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     },
     {
       "id": "P6",
@@ -60,7 +60,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/8/P6.txt",
-      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+      "sourceHash": "5473c243f4814bca1624eb13320503087feda7f3e541b98840c852c16eb6e76c"
     }
   ]
 }
