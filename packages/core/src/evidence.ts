@@ -136,7 +136,7 @@ const crossFieldShape = z
     runs: z
       .array(
         z
-          .object({ id: z.string().regex(PROOF_ID), transcript: z.unknown() })
+          .object({ id: z.string().regex(PROOF_ID), transcript: z.unknown().optional() })
           .nullable()
           .catch(null),
       )

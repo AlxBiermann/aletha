@@ -167,6 +167,18 @@ describe("parseEvidenceBundle", () => {
       `${FILE}: P2: transcript .trellis/evidence/7/P2.txt is missing`,
     ]);
   });
+
+  it("still reads the id of a run without a transcript key for the cross-field and folder rules", () => {
+    const noTranscript = Object.fromEntries(
+      Object.entries(run("P1")).filter(([key]) => key !== "transcript"),
+    );
+    const issues = issuesOf(bundle([noTranscript, noTranscript]), folder("P1"));
+    expect(issues).toContain(`${FILE}: runs.1.id: duplicate P1; each proof criterion has one run`);
+    expect(issues.filter((line) => line.startsWith(`${FILE}: runs.0.transcript: `))).toHaveLength(
+      1,
+    );
+    expect(issues.some((line) => line.includes("unexpected"))).toBe(false);
+  });
 });
 
 describe("runs", () => {
