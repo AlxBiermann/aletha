@@ -49,9 +49,9 @@ status: verified
   that introduces the baseline). Exit 1 for a ref that is no commit or starts with `-`, for a base
   file that fails the schema (`base baseline invalid: <ref>:<repo path>` and the key paths), is no
   regular file, or cannot be read (only a clean listing without the entry means "no baseline"),
-  for a baseline path outside the repo, through a symlink, or not spelled as on disk (a
-  case-insensitive disk would read one file and look up another), and for a working directory
-  outside a git repo; a refusal keeps the count report in front. Only `--base` calls git.
+  for a baseline path outside the repo, through a symlink below the git top level, or not spelled
+  as on disk (a case-insensitive disk would read one file and look up another), and for a working
+  directory outside a git repo; a refusal keeps the count report in front. Only `--base` calls git.
 
 ## How to get to it (user POV)
 

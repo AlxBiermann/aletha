@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { join, parse, relative, resolve, sep } from "node:path";
 import { compareCounts } from "@trellis/core";
 import type { ViolationCounts } from "@trellis/core";
 import { RatchetFailure, parseBaselineText } from "./failure.ts";
@@ -24,9 +24,11 @@ function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: st
  * below it stays lexical and is checked by the caller.
  */
 function belowRoot(baselinePath: string, root: string): string[] | null {
-  const parts = resolve(baselinePath).split(sep);
-  for (let i = 1; i < parts.length; i++) {
-    const prefix = parts.slice(0, i).join(sep) || sep;
+  const full = resolve(baselinePath);
+  const top = parse(full).root;
+  const parts = full.slice(top.length).split(sep);
+  for (let i = 0; i < parts.length; i++) {
+    const prefix = join(top, ...parts.slice(0, i));
     if (existsSync(prefix) && realpathSync(prefix) === root) return parts.slice(i);
   }
   return null;
