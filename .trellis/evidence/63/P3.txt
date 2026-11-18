@@ -1,0 +1,35 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.jHPgqLNJEB
+
+ ❯ tools/gate/checks/protected-paths.test.mjs (8 tests | 1 failed | 6 skipped) 5ms
+   ❯ policy floor (2)
+     × the real .trellis/policy.json keeps the floor patterns 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/gate/checks/protected-paths.test.mjs > policy floor > the real .trellis/policy.json keeps the floor patterns
+AssertionError: patterns missing from .trellis/policy.json protectedPaths: expected [ 'AGENTS.md' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "AGENTS.md",
++ ]
+
+ ❯ tools/gate/checks/protected-paths.test.mjs:72:82
+     70|     const { protectedPaths } = loadPolicy();
+     71|     const missing = [...FLOOR, ".trellis/policy.json"].filter((p) => !…
+     72|     expect(missing, "patterns missing from .trellis/policy.json protec…
+       |                                                                                  ^
+     73|   });
+     74|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 6 skipped (8)
+   Start at  09:03:17
+   Duration  81ms (transform 53%, import 22%, tests 19%, worker 5%)
