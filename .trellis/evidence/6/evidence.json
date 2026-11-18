@@ -91,6 +91,16 @@
       "exitCode": 0,
       "transcript": ".trellis/evidence/6/P9.txt",
       "sourceHash": "a688d43e4671d03d3cfc025402568db7d9d7d18206f0bc682b1756feeaaca040"
+    },
+    {
+      "id": "P10",
+      "claim": "pnpm gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/6/P10.txt",
+      "sourceHash": "a688d43e4671d03d3cfc025402568db7d9d7d18206f0bc682b1756feeaaca040"
     }
   ]
 }
