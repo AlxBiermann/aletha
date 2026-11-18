@@ -130,7 +130,7 @@ function readLine(line) {
   const key = KEY.exec(rest);
   if (!key && dashes === "") {
     return {
-      problem: /^["']/.test(rest)
+      problem: /^(?:'(?:[^']|'')*'|"[^"\\]*") *:/.test(rest)
         ? "a quoted key; write the key unquoted"
         : 'a line that is neither "key: value" nor "- value"; write it in one of those forms',
     };
@@ -172,14 +172,16 @@ export function workflowProblems(path, text) {
         block.content ??= indent;
         if (indent < block.content) {
           problems.push(
-            `${where}: a block scalar line indented less than its first line; indent it like the first line`,
+            `${where}: a block scalar line indented less than its first line; indent it like the first line, or outdent a comment to the key's column`,
           );
         }
         continue;
       }
       block = null;
     }
-    if (scalar !== null && !/^ *(?:#|$)/.test(line) && indent > scalar) {
+    // A blank or comment line does not end the value: a deeper line after it still continues it.
+    if (scalar !== null && /^ *(?:#|$)/.test(line)) continue;
+    if (scalar !== null && indent > scalar) {
       problems.push(
         `${where}: a line indented under a scalar value continues that value; move the value into a block scalar (|)`,
       );

@@ -105,6 +105,13 @@ describe("actions-pinned: workflowProblems", () => {
       ]);
     }
     expect(workflowProblems("w.yml", "steps:\n  - name: x\n    # c\n    run: y\n")).toEqual([]);
+    for (const gap of ["", "   ", "    # c"]) {
+      const text = `steps:\n  - uses: ${digest}\n${gap}\n      - evil\n`;
+      expect(workflowProblems("w.yml", text), JSON.stringify(gap)).toEqual([
+        expect.stringMatching(/^w\.yml:4: a line indented under a scalar value continues/),
+      ]);
+    }
+    expect(firstProblem('name:\n  "CI gate"')).toContain('neither "key: value" nor "- value"');
   });
 
   it("reports a block scalar line indented less than the first one", () => {
