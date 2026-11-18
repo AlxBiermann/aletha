@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 56,
+  "reviewer": "omp reviewer task (Ticket56.Review56, Ticket56.Rereview56, Ticket56.Rereview56b)",
+  "changedHash": "72a41d7110cfc6a99f749ffe805dd322097a6436e6126894319c2018db09aed0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 89,
+      "summary": "Arguments after `--` are joined with plain spaces, so quoting is lost and the command changes (`with-copy.mjs -- test -n ''` exits 0 where the real command exits 1; `-- printf '%s\\n' 'c;echo INJECTED'` runs the injected text); quote them as `shellJoin` in `tools/evidence.mjs` does (one argument as written, several quoted and joined) or reject more than one argument.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 66,
+      "summary": "Linking each `packages/*/node_modules` directory as a whole makes pnpm's relative workspace links leave the copy, so `@trellis/core` resolves to the real repo's `packages/core` (with the copy's `packages/core/src/index.ts` replaced by a `throw`, `policy check` in the copy still prints `policy ok`, exit 0) and writes through that link reach tracked files; create a real `node_modules` directory per package and recreate each entry with its relative link target, or document the limit in SKILL.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 114,
+      "summary": "A throw from `rmSync` in the `finally` (for example ENOTEMPTY while a background process of the command still writes, the case commit b7ff965 fixed for git only) escapes `main`, so Node exits 1 with a stack trace, the command's exit code is lost and an `--expect-exit 1` proof passes for the wrong reason (from reading, not reproduced), and setup errors share exit 2 with the command; remove with `maxRetries`, catch and warn while keeping the command's code, and use a reserved code such as 125 for helper failures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 283,
+      "summary": "The deletion decision `isLeftover` is unexported, reads the file system itself and has no test, and no proof covers its unmarked branches (young directory kept, older than one hour removed, invalid marker), because P7/P8 only cover marked directories; export a pure function over `{ markerText, mtimeMs, now, isRunning }` with one rejecting test per rule, or add proofs using `touch -t`.",
+      "resolution": "ticket:#74"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/SKILL.md",
+      "line": 70,
+      "summary": "The example rejecting proof asserts only `--expect-exit 1`, which a failing `rm` or a missing pnpm also produces; add `--expect-output 'AGENTS.md is missing'` so the example asserts its claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 22,
+      "summary": "No proof asserts that `TRELLIS_EVIDENCE_RUN` is dropped (P6 checks only the two GitHub variables; a manual probe shows it is removed); add `test -z \"${TRELLIS_EVIDENCE_RUN:-}\"` to P6, which is meaningful because `evidence.mjs` always sets it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 287,
+      "summary": "A marked directory whose PID was recycled by an unrelated live process is never removed, because the age rule applies only without a valid marker (macOS PIDs wrap at 99999); store the owner's start time beside the PID or state the limit in the Cleanup section.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 293,
+      "summary": "P7 and P8 run the real `cleanup` in the shared `${TMPDIR:-/tmp}`, so a proof run deletes other dead runs' directories, and P8 assumes PID 999999 is free (Linux `pid_max` can be 4194304); run them with a private `TMPDIR=$(mktemp -d)` and the PID of an exited child.",
+      "resolution": "wontfix: removing dead runs' leftovers is what cleanup is for, and PID 999999 is outside macOS's range and passed on CI's Linux runner"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 103,
+      "summary": "The helper passes its argument to `bash -c`, but `checkCommand` allows `with-copy.mjs -- 'gh pr merge 12'` while denying `bash -c 'gh pr merge 12'` (same as the existing `evidence.mjs run … --` form and within the guard's documented limit); inspect the text after `--` for both wrappers in `tools/hooks/command-guard.mjs`, as a follow-up.",
+      "resolution": "ticket:#75"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 120,
+      "summary": "Resolution 3 is incomplete: `makeTempDir()` runs outside the `try`, so a setup failure there (probed with `TMPDIR=/nonexistent-trellis-probe`) exits 1 with a stack trace instead of the 125 that SKILL.md promises, and 1 is the code `--expect-exit 1` proofs expect; move the call inside the `try` (`let dir` before it, `if (dir) removeCopy(dir)` in `finally`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 25,
+      "summary": "`DROPPED_VARS` hard-codes `\"TRELLIS_EVIDENCE_RUN\"` although the file now imports from `tools/evidence.mjs`, which exports that name as `EVIDENCE_RUN_ENV` (checklist 13); import and use the constant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 90,
+      "summary": "`mirrorLinks` links every real non-`@scope` directory (such as a package `.bin`) back to the repo, so a future workspace bin shim would run the repo's sources; nothing is affected today (no package has a `.bin`), so either mirror `.bin` as well or narrow the SKILL.md claim to package imports.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/56/evidence.json",
+      "line": null,
+      "summary": "The committed bundle at HEAD is stale (9 runs, old sourceHash `15288b54…`); the current 11-run bundle with `P10.txt` and `P11.txt` is only in the working tree, so commit it before ship or `gate:evidence` is red in CI.",
+      "resolution": "wontfix: `ticket.mjs ship` reruns the evidence and commits the folder before it pushes"
+    }
+  ]
+}

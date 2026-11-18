@@ -9,7 +9,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P1.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P2",
@@ -18,7 +18,7 @@
       "expectExit": 7,
       "exitCode": 7,
       "transcript": ".trellis/evidence/56/P2.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P3",
@@ -27,7 +27,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P3.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P4",
@@ -36,7 +36,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P4.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P5",
@@ -45,16 +45,16 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P5.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P6",
-      "claim": "GITHUB_HEAD_REF and GITHUB_ACTIONS do not leak into the copy",
-      "command": "GITHUB_HEAD_REF=agent/1-x GITHUB_ACTIONS=true node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'test -z \"${GITHUB_HEAD_REF:-}\" && test -z \"${GITHUB_ACTIONS:-}\"'",
+      "claim": "CI branch variables and the evidence marker do not leak into the copy",
+      "command": "GITHUB_HEAD_REF=agent/1-x GITHUB_ACTIONS=true TRELLIS_EVIDENCE_RUN=1 node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'test -z \"${GITHUB_HEAD_REF:-}\" && test -z \"${GITHUB_ACTIONS:-}\" && test -z \"${TRELLIS_EVIDENCE_RUN:-}\"'",
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P6.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P7",
@@ -63,7 +63,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P7.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P8",
@@ -72,7 +72,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P8.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     },
     {
       "id": "P9",
@@ -81,7 +81,26 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/56/P9.txt",
-      "sourceHash": "15288b541ac7768704095114c3c5ec0fce9af61cbc2e8d94bed61de75963d819"
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
+    },
+    {
+      "id": "P10",
+      "claim": "several arguments after -- keep their quoting",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- printf '%s\\n' 'a;echo INJECTED'",
+      "expectExit": 0,
+      "expectOutput": "^a;echo INJECTED$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/56/P10.txt",
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
+    },
+    {
+      "id": "P11",
+      "claim": "workspace packages resolve to the copy's sources",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'test \"$(cd packages/cli/node_modules/@trellis/core && pwd -P)\" = \"$(cd packages/core && pwd -P)\"'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/56/P11.txt",
+      "sourceHash": "25074db29cff2826682014cbadd15e1071d2f7ada1245e366de9df1334ceca3d"
     }
   ]
 }
