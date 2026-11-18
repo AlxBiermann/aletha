@@ -218,6 +218,20 @@ describe("criteria record", () => {
     expect(validateCriteria(record({ changes: {} }), 7)).toEqual([
       `${criteriaPath(7)}: "changes" must be an array`,
     ]);
+    expect(validateCriteria(record({ changes: ["r"] }), 7)).toEqual([
+      `${criteriaPath(7)}: changes[0] must be an object`,
+    ]);
+  });
+
+  it("rejects a record that is not an object and a missing or empty criteria text", () => {
+    for (const value of [null, [], "x"]) {
+      expect(validateCriteria(value, 7)).toEqual([`${criteriaPath(7)}: must be a JSON object`]);
+    }
+    for (const criteria of [undefined, "", " ", 3]) {
+      expect(validateCriteria(record({ criteria }), 7)).toEqual([
+        `${criteriaPath(7)}: "criteria" must be the non-empty normalised criteria text`,
+      ]);
+    }
   });
 
   it("reads a missing file as none, and invalid JSON or a non-file as errors", () => {

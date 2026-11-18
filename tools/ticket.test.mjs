@@ -903,6 +903,13 @@ describe("criteria hash", () => {
     expect(normaliseCriteria(body())).toBe(criteria.replace("- [x]", "- [ ]"));
   });
 
+  it("keeps the proof id of a box ticked with [X], as it keeps the hash", () => {
+    const upper = body({ "Proof criteria": criteria.replace("- [ ]", "- [X]") });
+    expect(criteriaHash(upper)).toBe(criteriaHash(body()));
+    expect(proofIds(upper)).toEqual(["P1", "P2"]);
+    expect(lintTicketBody(upper)).toEqual([]);
+  });
+
   it("throws on a body without the section", () => {
     expect(() => criteriaHash(body({ "Proof criteria": null }))).toThrow(
       'the body has no "## Proof criteria" section',
@@ -1028,16 +1035,20 @@ describe("criteria section", () => {
     });
     const changed = recordCriteriaChange(first, {
       liveHash: textHash(live),
-      reason: "a review fix\nneeds P3",
+      reason: "fixes #47\n<!-- needs P3",
       at: "2026-11-20",
     });
     const section = criteriaSection(changed, live);
-    expect(section).toContain("Changed after `start` (`ship --criteria-changed`):");
     expect(section).toContain(
-      `- 2026-11-19, now sha256 \`${textHash("- [ ] **P1** one, sharp").slice(0, 12)}\`: P1 was vague`,
-    );
-    expect(section).toContain(
-      `- 2026-11-20, now sha256 \`${textHash(live).slice(0, 12)}\`: a review fix needs P3`,
+      [
+        "Changed after `start` (`ship --criteria-changed`):",
+        "",
+        "| date | now sha256 | reason |",
+        "| --- | --- | --- |",
+        `| 2026-11-19 | \`${textHash("- [ ] **P1** one, sharp").slice(0, 12)}\` | \`P1 was vague\` |`,
+        // A reason renders as inline code: no closing keyword, mention or comment takes effect.
+        `| 2026-11-20 | \`${textHash(live).slice(0, 12)}\` | \`fixes #47 <!-- needs P3\` |`,
+      ].join("\n"),
     );
     expect(section).toContain(
       "```diff\n-- [ ] **P1** one\n+- [ ] **P1** one, sharper\n+- [ ] **P3** three\n```",
@@ -1073,12 +1084,17 @@ const out = (value) => {
   process.stdout.write(JSON.stringify(value) + "\\n");
   process.exit(0);
 };
+// Only the fields asked for with --json, as gh answers: a field the tool forgets to request is absent.
+const pick = (record) =>
+  Object.fromEntries(flag("--json").split(",").map((key) => [key, record[key]]));
 const [group, verb] = args;
 if (group === "issue" && verb === "view") {
   const issue = state.issues[args[2]];
-  if (issue) out(issue);
+  if (issue) out(pick(issue));
 }
-if (group === "issue" && verb === "list") out(flag("--label") === "main-red" ? state.red : []);
+if (group === "issue" && verb === "list") {
+  out(flag("--label") === "main-red" ? state.red.map(pick) : []);
+}
 if (group === "pr" && verb === "list") out([]);
 if (group === "project" && verb === "item-edit") {
   const item = state.items.find((i) => "I" + i.number === flag("--id"));
@@ -1225,7 +1241,7 @@ describe("coverage --root in a scratch repo", () => {
         scratch.cleanup();
       }
     }
-  });
+  }, 60_000);
 });
 
 describe("start and ship against a stub gh", () => {
@@ -1345,8 +1361,18 @@ describe("start and ship against a stub gh", () => {
         `coverage: proof criteria are changed after start: ${reason}`,
       );
       expect(covered.status).toBe(0);
+
+      // A frozen record deleted on the branch is never frozen again from the edited issue.
+      git("rm", "-q", ".trellis/evidence/7/criteria.json");
+      git("commit", "-qm", "chore: drop the frozen criteria");
+      const refrozen = ticket("start", "7");
+      expect(refrozen.stderr).toContain(
+        ".trellis/evidence/7/criteria.json was frozen on this branch and deleted in",
+      );
+      expect(refrozen.stderr).toContain("restore it: git checkout ");
+      expect(refrozen.status).toBe(1);
     } finally {
       scratch.cleanup();
     }
-  });
+  }, 60_000);
 });

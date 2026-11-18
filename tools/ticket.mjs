@@ -26,6 +26,7 @@ import { ROOT, run } from "./lib/sh.mjs";
 import {
   REVIEW_HINT,
   changedHash,
+  codeSpan,
   prReview,
   readReview,
   renderReview,
@@ -51,7 +52,9 @@ const PR_TYPES = new Map([
   ["chore", "chore"],
 ]);
 const PLAYBOOKS = [...PR_TYPES.keys()];
-const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
+// `[X]` counts as ticked, as on GitHub and in `normaliseCriteria`: a criterion whose box changes
+// case keeps both its id and the frozen hash.
+const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
 const RELATED_KINDS = ["pattern", "touches", "follow-up-of"];
@@ -346,9 +349,10 @@ function fenceFor(text) {
 }
 
 /**
- * Body of the PR's `## Proof criteria` section: the frozen hash and date, every change recorded
- * with `ship --criteria-changed` (date, hash, reason), and the lines removed from and added to the
- * frozen text in the live, normalised `liveCriteria`. `frozen` null: not frozen (transition).
+ * Body of the PR's `## Proof criteria` section: the frozen hash and date, a table of every change
+ * recorded with `ship --criteria-changed` (date, hash, reason as inline code, so no Markdown,
+ * mention or closing keyword in it renders), and the lines removed from and added to the frozen
+ * text in the live, normalised `liveCriteria`. `frozen` null: not frozen (transition).
  */
 export function criteriaSection(frozen, liveCriteria) {
   if (frozen === null) {
@@ -359,9 +363,10 @@ export function criteriaSection(frozen, liveCriteria) {
   ];
   if (frozen.changes.length > 0) {
     lines.push("", "Changed after `start` (`ship --criteria-changed`):", "");
+    lines.push("| date | now sha256 | reason |", "| --- | --- | --- |");
     for (const change of frozen.changes) {
-      const reason = change.reason.replace(/\s*\n\s*/g, " ").trim();
-      lines.push(`- ${change.at}, now sha256 \`${change.hash.slice(0, 12)}\`: ${reason}`);
+      const hash = codeSpan(change.hash.slice(0, 12));
+      lines.push(`| ${change.at} | ${hash} | ${codeSpan(change.reason.trim())} |`);
     }
   }
   const { removed, added } = lineDiff(frozen.criteria, liveCriteria);
@@ -1294,7 +1299,8 @@ function frozenCriteria(n, root = ROOT) {
 
 /**
  * `start`'s freeze: writes and commits `criteria.json` when the branch has none (and the judge on
- * origin/main knows the file); never overwrites one. Returns the line `start` prints.
+ * origin/main knows the file); never overwrites one, and never writes one again after a commit of
+ * this branch deleted it. Returns the line `start` prints.
  */
 function freezeOnStart(n, body) {
   const file = criteriaPath(n);
@@ -1307,6 +1313,20 @@ function freezeOnStart(n, body) {
     const line = `criteria frozen ${frozen.frozenAt}: ${frozen.hash.slice(0, 12)} (${file})`;
     const verdict = criteriaVerdict({ frozen, liveHash: live.hash, issue: n });
     return verdict.ok ? line : `${line}\nwarning: ${verdict.cause}\nnext: ${verdict.next}`;
+  }
+  const deletedIn = gitOk([
+    "log",
+    "-1",
+    "--format=%h",
+    "refs/remotes/origin/main..HEAD",
+    "--",
+    file,
+  ]).trim();
+  if (deletedIn !== "") {
+    throw new Refusal(
+      `${file} was frozen on this branch and deleted in ${deletedIn}; start does not freeze #${n} again`,
+      `restore it: git checkout ${deletedIn}^ -- ${file} && git commit -m "chore(evidence): #${n} restore frozen criteria" -- ${file}; record changed criteria with ship --criteria-changed "<reason>"`,
+    );
   }
   if (!criteriaRequired(judgeBundleSource())) {
     return `criteria not frozen: the judge on origin/main does not know ${CRITERIA_FILE} yet`;

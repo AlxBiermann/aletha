@@ -250,7 +250,7 @@ export function prReview({ read, required, issue, currentHash }) {
 }
 
 /** Inline code for a table cell: no Markdown, mention or closing keyword is rendered inside. */
-function codeSpan(text) {
+export function codeSpan(text) {
   const t = String(text).replace(/\r?\n/g, " ").replaceAll("|", "\\|");
   const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((m) => m.length));
   const fence = "`".repeat(longest + 1);
