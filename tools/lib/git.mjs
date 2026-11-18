@@ -5,7 +5,7 @@ function git(args, root) {
   if (result.code !== 0) {
     throw new Error(`git ${args.join(" ")} failed (exit ${result.code}): ${result.out.trim()}`);
   }
-  return result.out;
+  return result.stdout;
 }
 
 function splitZ(out) {
@@ -20,9 +20,9 @@ function splitZ(out) {
 export function currentBranch(root = ROOT, env = process.env) {
   if (env.GITHUB_ACTIONS === "true" && env.GITHUB_HEAD_REF) return env.GITHUB_HEAD_REF;
   const symbolic = run("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd: root });
-  if (symbolic.code === 0) return symbolic.out.trim();
+  if (symbolic.code === 0) return symbolic.stdout.trim();
   const parsed = run("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root });
-  return parsed.code === 0 ? parsed.out.trim() : "HEAD";
+  return parsed.code === 0 ? parsed.stdout.trim() : "HEAD";
 }
 
 /** Issue number from an `agent/<N>-<slug>` branch, otherwise null. */
