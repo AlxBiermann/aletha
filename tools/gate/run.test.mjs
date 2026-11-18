@@ -85,5 +85,6 @@ describe("the required gate job in .github/workflows/gate.yml", () => {
   it("restores no dependency cache, which a PR-scope run could have written", () => {
     expect(job).toContain("node-version-file: base/.nvmrc");
     expect(job).not.toMatch(/^\s+(cache|cache-dependency-path):/m);
+    expect(job).not.toMatch(/uses:\s*actions\/cache/);
   });
 });
