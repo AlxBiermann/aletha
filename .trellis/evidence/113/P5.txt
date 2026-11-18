@@ -1,0 +1,4 @@
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .trellis/baseline.json above refs/remotes/origin/main:fixtures/ratchet/.trellis/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision

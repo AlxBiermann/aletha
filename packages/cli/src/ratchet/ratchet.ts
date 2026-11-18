@@ -5,30 +5,17 @@ import {
   compareCounts,
   countViolations,
   isRepoPath,
-  parseBaseline,
   parseEslintResults,
   serializeBaseline,
 } from "@trellis/core";
 import type { CountChange, RuleLessMessage, ViolationCounts } from "@trellis/core";
+import { compareWithBase } from "./base.ts";
+import { RatchetFailure, errorText, parseBaselineText } from "./failure.ts";
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const FIX_RULE_LESS =
   "fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the " +
   "unused disable directive, or stop passing ignored files";
-
-/** A refusal: its lines go to stderr and the command exits 1. */
-class RatchetFailure extends Error {
-  readonly lines: readonly string[];
-
-  constructor(lines: readonly string[]) {
-    super(lines.join("\n"));
-    this.lines = lines;
-  }
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * `filePath` (absolute, or relative to `root`) as a repo-relative POSIX path, or `null` when it is
@@ -86,12 +73,7 @@ function readBaseline(path: string): { text: string; counts: ViolationCounts } {
     }
     throw new RatchetFailure([`baseline invalid: ${path}`, `  ${errorText(error)}`]);
   }
-  try {
-    return { text, counts: parseBaseline(JSON.parse(text) as unknown).counts };
-  } catch (error) {
-    const issues = error instanceof RatchetInputError ? error.issues : [errorText(error)];
-    throw new RatchetFailure([`baseline invalid: ${path}`, ...issues.map((line) => `  ${line}`)]);
-  }
+  return { text, counts: parseBaselineText(text, `baseline invalid: ${path}`) };
 }
 
 function total(counts: ViolationCounts): number {
@@ -121,11 +103,35 @@ function offenderReport(
   ];
 }
 
-function check(eslintJson: string, baselinePath: string): void {
+/**
+ * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
+ * keeps the `counted` report in front, so neither report is lost.
+ */
+function compareBase(
+  base: string | undefined,
+  baselinePath: string,
+  counts: ViolationCounts,
+  counted: readonly string[],
+) {
+  if (base === undefined) return null;
+  try {
+    return compareWithBase(baselinePath, counts, base);
+  } catch (error) {
+    if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
+    throw error;
+  }
+}
+
+/** With `base`, the baseline is also compared with the same file at that ref (`compareWithBase`). */
+function check(eslintJson: string, baselinePath: string, base: string | undefined): void {
   const linted = readLinted(eslintJson);
-  const { grown, shrunk } = compareCounts(linted.counts, readBaseline(baselinePath).counts);
-  if (grown.length > 0 || linted.ruleLess.length > 0) {
-    throw new RatchetFailure(offenderReport(grown, linted.ruleLess, "ratchet check failed"));
+  const baseline = readBaseline(baselinePath);
+  const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
+  const failed = grown.length > 0 || linted.ruleLess.length > 0;
+  const counted = failed ? offenderReport(grown, linted.ruleLess, "ratchet check failed") : [];
+  const based = compareBase(base, baselinePath, baseline.counts, counted);
+  if (failed || based?.failed === true) {
+    throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
   }
   const below =
     shrunk.length === 0
@@ -134,6 +140,7 @@ function check(eslintJson: string, baselinePath: string): void {
   console.log(
     `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${baselinePath}${below}`,
   );
+  for (const line of based?.lines ?? []) console.log(line);
 }
 
 function update(eslintJson: string, baselinePath: string): void {
@@ -194,9 +201,10 @@ export function runRatchet(
   action: "check" | "update" | "init",
   eslintJson: string,
   baselinePath: string,
+  base?: string,
 ): number {
   try {
-    if (action === "check") check(eslintJson, baselinePath);
+    if (action === "check") check(eslintJson, baselinePath, base);
     else if (action === "update") update(eslintJson, baselinePath);
     else init(eslintJson, baselinePath);
     return 0;
