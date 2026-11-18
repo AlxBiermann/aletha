@@ -72,8 +72,9 @@ copy:
 
 - The copy holds every file of `git ls-files -co --exclude-standard` as it is in the working tree
   (uncommitted changes included, no `.git`) and the owner marker. The root `node_modules` is a
-  link to this repo's; each `packages/*/node_modules` is a directory of links with the original
-  targets, so workspace packages such as `@trellis/core` resolve to the copy's sources.
+  link to this repo's; each `packages/*/node_modules` is a directory whose links keep their
+  original targets, so imports of workspace packages such as `@trellis/core` resolve to the copy's
+  sources (other entries, such as a `.bin`, link back to this repo).
 - The command runs there with `bash -c`, without `GITHUB_HEAD_REF`, `GITHUB_ACTIONS`,
   `TRELLIS_EVIDENCE_RUN` and inherited `GIT_*` variables, so it behaves the same locally and in
   CI's evidence re-run. pnpm's install-before-run is off: it would write through the links. One

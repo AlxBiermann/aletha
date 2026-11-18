@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { constants } from "node:os";
 import { dirname, join } from "node:path";
-import { shellJoin } from "../../../../tools/evidence.mjs";
+import { EVIDENCE_RUN_ENV, shellJoin } from "../../../../tools/evidence.mjs";
 import { ENV, OWNER_MARKER, ROOT, git, initRepo, makeTempDir } from "./drive.mjs";
 
 const USAGE = "usage: with-copy.mjs [--git] -- <command…>";
@@ -22,7 +22,7 @@ const USAGE = "usage: with-copy.mjs [--git] -- <command…>";
 const HELPER_FAILURE = 125;
 const PROBE_BRANCH = "agent/999-probe";
 /** CI and evidence variables that make repo tools act on the caller's branch instead of the copy. */
-const DROPPED_VARS = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", "TRELLIS_EVIDENCE_RUN"];
+const DROPPED_VARS = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", EVIDENCE_RUN_ENV];
 /**
  * pnpm keys its install state by absolute project path, so in the copy every `pnpm <script>` would
  * first run `pnpm install`, writing through the `node_modules` links into this repo.
@@ -117,8 +117,9 @@ function main(argv) {
     console.error(USAGE);
     return HELPER_FAILURE;
   }
-  const dir = makeTempDir();
+  let dir;
   try {
+    dir = makeTempDir();
     copyFiles(listFiles(), dir);
     const linked = linkDependencies(dir);
     if (flags.includes("--git")) makeRepo(dir, [...linked, OWNER_MARKER]);
@@ -136,7 +137,7 @@ function main(argv) {
     console.error(`with-copy: ${error.message}`);
     return HELPER_FAILURE;
   } finally {
-    removeCopy(dir);
+    if (dir !== undefined) removeCopy(dir);
   }
 }
 
