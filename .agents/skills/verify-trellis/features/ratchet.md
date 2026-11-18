@@ -44,11 +44,12 @@ status: verified
 
 ## How to get to it (user POV)
 
-From the repo root, lint with the same config the gate uses and write the output outside the tree:
-`pnpm exec eslint --config eslint.config.js . -f json -o "${TMPDIR:-/tmp}/eslint.json"`. Then
-`trellis ratchet update --init --eslint-json "${TMPDIR:-/tmp}/eslint.json"` once, and
-`trellis ratchet check --eslint-json …` with the same file on every change; after fixing
-violations, `trellis ratchet update --eslint-json …` lowers the baseline. During development the
+From the repo root, lint with the same config the gate uses and write the output to a fresh
+directory outside the tree: `out="$(mktemp -d)/eslint.json"`, then
+`pnpm exec eslint --config eslint.config.js . -f json -o "$out"`. Then
+`trellis ratchet update --init --eslint-json "$out"` once, and
+`trellis ratchet check --eslint-json "$out"` on every change; after fixing violations,
+`trellis ratchet update --eslint-json "$out"` lowers the baseline. During development the
 command is `node packages/cli/src/bin.ts ratchet …`. A user sees one `ratchet ok` line, or each
 offending file and rule with its counts and the `fix:` line.
 
