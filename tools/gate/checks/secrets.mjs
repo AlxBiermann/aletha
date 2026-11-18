@@ -55,20 +55,31 @@ export function formatFinding(path, { line, family, prefix }) {
 
 /**
  * Content of a regular file, or null for symlinks, directories (submodules) and tracked files
- * deleted from the working tree. Any other path that cannot be read is an error: git names a file
- * whose name is not valid UTF-8 with replacement characters, so that name does not exist on disk.
+ * deleted from the working tree. Any other path that cannot be read is an error naming it.
  */
 function readRegularFile(root, path, deleted) {
   const file = join(root, path);
   try {
-    if (!lstatSync(file).isFile()) return null;
+    return lstatSync(file).isFile() ? readFileSync(file) : null;
   } catch (error) {
     if (error.code === "ENOENT" && deleted.has(path)) return null;
-    throw new Error(`${path}: cannot read it (${error.code}); is its name valid UTF-8?`, {
-      cause: error,
-    });
+    throw new Error(`${path}: cannot read it (${error.code})`, { cause: error });
   }
-  return readFileSync(file);
+}
+
+/**
+ * Findings in a file's bytes, read as latin1. Text with NUL bytes (UTF-16, binary) is scanned
+ * again without them, so a token stored as UTF-16 is found too; duplicates are dropped.
+ */
+export function findSecretsInBytes(buffer) {
+  const text = buffer.toString("latin1");
+  const findings = findSecrets(text);
+  if (!text.includes("\0")) return findings;
+  const seen = new Set(findings.map((f) => `${f.line}\0${f.family}`));
+  for (const finding of findSecrets(text.replaceAll("\0", ""))) {
+    if (!seen.has(`${finding.line}\0${finding.family}`)) findings.push(finding);
+  }
+  return findings.sort((a, b) => a.line - b.line);
 }
 
 export function check(root = ROOT) {
@@ -86,7 +97,7 @@ export function check(root = ROOT) {
     }
     if (content === null) continue;
     scanned++;
-    for (const finding of findSecrets(content.toString("latin1"))) {
+    for (const finding of findSecretsInBytes(content)) {
       problems.push(formatFinding(path, finding));
     }
   }

@@ -63,18 +63,73 @@ describe("actions-pinned: workflowProblems", () => {
       '      - "uses": actions/checkout@v7',
       "      - 'uses': actions/checkout@v7",
       "      - uses : actions/checkout@v7",
+      "      - Uses: actions/checkout@v7",
+      "    steps: [uses: actions/checkout@v7]",
     ]) {
       expect(workflowProblems("w.yml", `steps:\n${line}\n`), line).toEqual([
-        expect.stringMatching(/^w\.yml:2: a "uses" key this check cannot read/),
+        expect.stringMatching(/^w\.yml:2: a "uses" the check cannot read as a block key/),
       ]);
     }
   });
 
-  it("counts a lone CR as a line end", () => {
-    const text = `steps:\r  - run: echo\r  - uses: actions/checkout@v7\r`;
+  it("fails closed on YAML it cannot follow line by line", () => {
+    const cases = [
+      ["escape", '      - "u\\x73es": actions/checkout@v7', "backslash escape"],
+      ["complex key", "      - ? uses\n        : actions/checkout@v7", "complex key"],
+      ["alias key", "x: &k uses\nsteps:\n      - *k : actions/checkout@v7", "tag, anchor or alias"],
+      ["tag", "      - !!str uses: actions/checkout@v7", "tag, anchor or alias"],
+      [
+        "flow mapping",
+        "      - { name: x,\n          uses: actions/checkout@v7 }",
+        "flow collection",
+      ],
+      ["quoted scalar", '      - { name: "a\n# b", uses: actions/checkout@v7 }', "quoted scalar"],
+    ];
+    for (const [name, yaml, problem] of cases) {
+      const problems = workflowProblems("w.yml", `steps:\n${yaml}\n`);
+      expect(problems.length, name).toBeGreaterThan(0);
+      expect(problems[0], name).toContain(problem);
+    }
+  });
+
+  it("reads block scalars as text and checks the keys after them", () => {
+    const text = [
+      "steps:",
+      "  - run: |",
+      '      echo "uses: actions/checkout@v7 \\" [ { & *"',
+      "      # uses: in a script comment",
+      "    uses: actions/checkout@v7",
+      "  - name: >-",
+      "      folded uses text",
+      "  - uses: actions/setup-node@v7",
+    ].join("\n");
     expect(workflowProblems("w.yml", text)).toEqual([
-      expect.stringMatching(/^w\.yml:3: actions\/checkout@v7 is not pinned/),
+      expect.stringMatching(/^w\.yml:5: actions\/checkout@v7 is not pinned/),
+      expect.stringMatching(/^w\.yml:8: actions\/setup-node@v7 is not pinned/),
     ]);
+  });
+
+  it("counts CR, U+0085, U+2028 and U+2029 as line ends", () => {
+    for (const end of ["\r", "\u0085", "\u2028", "\u2029"]) {
+      const text = `steps:${end}  # c${end}  - uses: actions/checkout@v7${end}`;
+      expect(workflowProblems("w.yml", text), JSON.stringify(end)).toEqual([
+        expect.stringMatching(/^w\.yml:3: actions\/checkout@v7 is not pinned/),
+      ]);
+    }
+  });
+
+  it("passes expressions, quoted globs and words that contain uses", () => {
+    const text = [
+      "on:",
+      "  push:",
+      "    paths: ['**/*.md', \"x\"]",
+      "jobs:",
+      "  a:",
+      "    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}",
+      "    name: reuses causes # uses: in a comment",
+      `    steps: [{ run: echo }]`,
+    ].join("\n");
+    expect(workflowProblems("w.yml", text)).toEqual([]);
   });
 });
 

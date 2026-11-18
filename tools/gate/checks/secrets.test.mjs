@@ -1,9 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../lib/sh.mjs";
-import { SECRET_PATTERNS, check, findSecrets, formatFinding } from "./secrets.mjs";
+import {
+  SECRET_PATTERNS,
+  check,
+  findSecrets,
+  findSecretsInBytes,
+  formatFinding,
+} from "./secrets.mjs";
 
 // Secret-shaped strings are built at run time, so this file holds none the scan would find.
 const rep = (chars, n) => chars.repeat(Math.ceil(n / chars.length)).slice(0, n);
@@ -121,5 +127,38 @@ describe("secrets: check", () => {
     const result = check(repo({}));
     expect(result.status).toBe("fail");
     expect(result.output).toContain("no file to scan");
+  });
+
+  it("secrets: is red on a listed file it cannot read", { skip: process.getuid?.() === 0 }, () => {
+    const root = repo({ "a.txt": "hello\n", "locked.txt": "x\n" });
+    chmodSync(join(root, "locked.txt"), 0o000);
+    const result = check(root);
+    chmodSync(join(root, "locked.txt"), 0o600);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("locked.txt: cannot read it (EACCES)");
+  });
+
+  it("secrets: refuses a file name that is not valid UTF-8", () => {
+    const root = repo({ "a.txt": "hello\n" });
+    const blob = run("git", ["hash-object", "-w", "a.txt"], { cwd: root }).stdout.trim();
+    const entry = Buffer.concat([
+      Buffer.from(`100644 ${blob}\tbad`),
+      Buffer.from([0xff]),
+      Buffer.from(".txt\n"),
+    ]);
+    expect(run("git", ["update-index", "--index-info"], { cwd: root, input: entry }).code).toBe(0);
+    expect(() => check(root)).toThrow(/not valid UTF-8/);
+  });
+});
+
+describe("secrets: findSecretsInBytes", () => {
+  it("secrets: finds a token stored as UTF-16", () => {
+    const token = SAMPLES["npm token"][0];
+    for (const encoding of ["utf16le", "ucs2"]) {
+      const findings = findSecretsInBytes(Buffer.from(`x\n${token}\n`, encoding));
+      expect(findings.map((f) => [f.line, f.family])).toEqual([[2, "npm token"]]);
+    }
+    const twice = findSecretsInBytes(Buffer.from(`\0${token}`));
+    expect(twice).toHaveLength(1);
   });
 });

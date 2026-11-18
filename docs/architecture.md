@@ -125,18 +125,21 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     (`git ls-files -co --exclude-standard`; tracked files even when ignored), evidence transcripts
     included, for GitHub (including the `ghs_<app id>_<JWT>` installation tokens GitHub issues
     since 2026-04, also as the Actions `GITHUB_TOKEN`), AWS, Slack and npm tokens and private-key
-    headers. Bytes are read as latin1, so a NUL or invalid UTF-8 next to a token cannot hide it;
-    symlinks are skipped. A listed path it cannot read (a name that is not valid UTF-8) and an
-    empty file list are red. A finding shows file, line, family and the family's prefix (`ghp_…`),
-    never the secret. There is no allowlist: tests and proofs build secret-shaped strings at run
-    time. It scans the tree, not history: a secret committed and removed in an earlier commit is
-    not found and must be revoked.
+    headers. Bytes are read as latin1, so a NUL or invalid UTF-8 next to a token cannot hide it,
+    and text with NUL bytes is scanned again without them (UTF-16); symlinks are skipped. A file
+    name that is not valid UTF-8, a listed file it cannot read, and an empty file list are red. A
+    finding shows file, line, family and the family's prefix (`ghp_…`), never the secret. There is
+    no allowlist: tests and proofs build secret-shaped strings at run time. It scans the tree, not
+    history: a secret committed and removed in an earlier commit is not found and must be revoked.
   - `gate:actions-pinned` (phase `static`) requires every `uses:` line in
     `.github/workflows/*.yml|yaml` and in committed `action.yml|yaml` files to name
     `<owner>/<repo>[/<path>]@<40-hex commit sha>` with the tag in a trailing `# <tag>` comment;
-    local `./` actions and `docker://…@sha256:` digests pass. It reads lines, not YAML, and fails
-    closed: a `uses` key it cannot read as one block line (flow mapping, quoted key, space before
-    the colon) is a finding, and a lone CR ends a line as in YAML.
+    local `./` actions and `docker://…@sha256:` digests pass. It reads lines, not YAML, so it
+    accepts only a YAML subset it can follow and fails closed on the rest: outside block scalars
+    (`run: |`, read as text), a line that mentions `uses` other than as one block `uses: <ref>`
+    line, opens a quoted scalar or flow collection it does not close, holds a backslash escape in
+    a double-quoted scalar, or starts a node with a tag, anchor, alias or complex key is a
+    finding. CR, U+0085, U+2028 and U+2029 end lines, as in YAML 1.1 parsers.
   - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow; Python with
     `-I`, so no file of the PR checkout is importable) on the PR head's `.github/` with `--offline`
     (no token, no API lookups) and `--no-config` (a PR could add a config file). Exceptions are
