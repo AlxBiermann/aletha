@@ -140,8 +140,9 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     Offline, its online audits (`impostor-commit`, `ref-confusion`, `known-vulnerable-actions`)
     do not run.
   - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
-    token). Ignored advisories live in `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`), each
-    with its reason, so a local `pnpm audit` gives the same verdict.
+    token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
+    (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
+    line, so a local `pnpm audit --audit-level high` gives the same verdict.
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
   - **Required checks (proposal, owner decision).** `workflow-lint` should become a required
     check bound to the GitHub Actions app (`integration_id` 15368), next to `gate` and
