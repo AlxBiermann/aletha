@@ -1,9 +1,9 @@
 
- RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.MHTEg7YmjV
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.0L7sNt9By9
 
  ❯ tools/hooks/command-guard.test.mjs (120 tests | 46 failed) 134ms
    ❯ checkCommand (115)
-     × forbids if pnpm gate; then git push --force; fi 3ms
+     × forbids if pnpm gate; then git push --force; fi 2ms
      × forbids for i in 1 2 3; do gh pr merge 12 --auto --squash && break; sleep 5; done 0ms
      × forbids while ! gh pr merge 12 --squash; do sleep 10; done 0ms
      × forbids until gh pr merge 12; do sleep 10; done 0ms
@@ -47,7 +47,7 @@
    ❯ hook CLI (5)
      × denies a forbidden command 24ms
      × prints nothing for an allowed command 25ms
-     × fails closed on unreadable input "not json" 24ms
+     × fails closed on unreadable input "not json" 23ms
      × fails closed on unreadable input "" 25ms
      × fails closed on unreadable input "{" 24ms
 
@@ -204,5 +204,5 @@ SyntaxError: Unexpected end of JSON input
 
  Test Files  1 failed (1)
       Tests  46 failed | 74 passed (120)
-   Start at  23:37:03
-   Duration  265ms (tests 87%, transform 8%, import 4%, worker 1%)
+   Start at  08:09:05
+   Duration  269ms (tests 86%, transform 9%, import 4%, worker 1%)
