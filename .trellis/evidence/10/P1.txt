@@ -1,0 +1,13 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+
+ Test Files  1 passed | 1 skipped (2)
+      Tests  3 passed | 54 skipped (57)
+   Start at  20:54:58
+   Duration  570ms (tests 87%, import 10%, transform 3%, worker 1%)
+
+$ node tools/gate/run.mjs --only corrections
+✔ corrections
+
+gate: GREEN

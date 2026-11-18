@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 10,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "correct add appends a line Stage 0 accepts (today's date, rule null, existing lines kept, missing queue created, default path at the repo root); this repo's queue still passes Stage 0",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P1:\" && pnpm gate --only corrections",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+3 passed[\\s\\S]*^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P1.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P2",
+      "claim": "collect adds exactly the revert since the date (subject or body, cut at each commit's own date, past clock skew, from 1970); a second run adds none and leaves the queue byte-identical",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P2:\"",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+4 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P2.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P3",
+      "claim": "report prints exactly the class with two unenforced entries, most first then by name, nothing otherwise",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P3:\"",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+2 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P3.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P4",
+      "claim": "collect adds one workaround-comment entry per added tagged comment line (sha:path:line, or GitHub blob/commit URLs with a GitHub origin), none for removed or mentioning lines, none on a second run, after committing the queues or moving a file; the queue being collected is never scanned",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P4:\"",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+4 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P4.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P5",
+      "claim": "invalid queue lines, invalid add values, an unwritable queue, bad --since dates, no git repository and no main are rejected with exit 1, writing nothing",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P5:\"",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+5 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P5.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P6",
+      "claim": "product schema and Stage 0 lintCorrections agree on every shared case and accept every line of this repo's queue",
+      "command": "pnpm exec vitest run packages/cli/src/correct -t \"P6:\"",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+39 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P6.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P7",
+      "claim": "verify-trellis drives add, collect (twice, later --since, GitHub origin, bad date), report and an invalid queue",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "^drive correct: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P7.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    },
+    {
+      "id": "P8",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/10/P8.txt",
+      "sourceHash": "7fdf6065d05015157b422c60c339979377b35d5ab3f59203fa1b1275aa06f1f0"
+    }
+  ]
+}

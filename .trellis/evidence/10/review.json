@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "issue": 10,
+  "reviewer": "omp reviewer (Ticket10.Review10; re-reviews Ticket10.Rereview10, Rereview10b, Rereview10c, Rereview10d)",
+  "changedHash": "0353bea6904d8e62a26907af9364edd5666d3dee0a142c56ce981a6ec73cd3e7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 201,
+      "summary": "`collect` scans the queue file's own diffs, so once collected `workaround-comment` entries are committed to `main` the next run queues each one again as a bogus entry with source `<sha>:.trellis/corrections.jsonl:<n>` (the note embeds the original ` // TAG` text); exclude the queue path from the scan (a `:(exclude)` pathspec on `diff-tree`, or drop comments whose path is the queue) and add a test that commits the queue and collects again.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 170,
+      "summary": "`--since=@<n>` with n < 100000000 is not read by git as an epoch, so any valid `--since` before 1973-03-03 (for example `1970-01-01` to collect everything) prints `0 entries added` and exits 0 with reverts in range; drop the git-side `--since` pre-filter (the `%cs >= since` filter in `collectCorrections` is already the exact cut) and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 170,
+      "summary": "git's `--since` stops the walk at the first commit older than the bound, so an in-range revert behind a child with an earlier committer date is silently missed; dropping the pre-filter (or `--since-as-filter`) fixes it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 188,
+      "summary": "`--no-renames` makes a pure `git mv` look like delete plus add, so every existing tagged comment in a moved file is queued as newly added; use `-M` (the `+++ b/<new path>` header still gives the path) and add a rename case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 9,
+      "summary": "`TAGGED_COMMENT` accepts `\\*+` and `#+` after any whitespace, so prose such as `Search for **FIXME** markers`, `- **XXX** placeholder` or `total = a * XXX` is collected although P4 and the feature file say a mere mention is not; allow `*` only as the first non-blank of the line (block-comment continuation) and add these as untagged cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 101,
+      "summary": "A failing `mkdirSync`/`appendFileSync` (for example `--file` in a read-only directory) escapes as a raw Node stack trace while read errors become a `CorrectFailure`; wrap the write in the same `correct: cannot write <file>: …` refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 52,
+      "summary": "`collect` outside a git repository says `… or pass --file <path>`, which does not help because `collect` always needs the repository; give `collect` its own message without that hint.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 139,
+      "summary": "The P1 tests (and `drive.mjs` line 330) compute today's date separately from the child process, so a run across local midnight fails; sample the date before and after the CLI call and accept either.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 23,
+      "summary": "Some new exports have no importer: the types `ClassCount`, `CorrectionIssue`, `AddedComment`, `CollectedCommit` and `GithubRepo`, and `revertCorrection`/`workaroundCorrection` (exported in `correction-collect.ts` lines 155 and 174, used only in that file); drop the `export` or the re-export.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 130,
+      "summary": "The remark is quoted up to the line end, so a second tagged marker inside it (`x(); // HACK: drop once # FIXME below is fixed`) lands in the note, and a queue committed under a path the current run does not skip (collect `--file a.jsonl`, commit it, then collect the default queue) is collected again as a bogus entry `<sha>:a.jsonl:1`; cut the remark at the first further `TAGGED_COMMENT` match, add that case to the core test, and correct the claim in `features/correct.md` line 86.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 427,
+      "summary": "`P4: a committed queue and a moved file add nothing new` does not exercise the CLI's queue skip (`queuePaths`/`repoRelative`, `correct.ts` line 212), because collected notes hold no marker: with `queuePaths` replaced by `new Set()` all 56 CLI tests still pass; put an entry whose note holds a tagged marker (`correct add --note \"x(); // <TAG>: y\"`) only in the queue under test, commit it, and assert that collect on that queue adds 0, for the default queue and for `--file` from a subdirectory.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 506,
+      "summary": "The unwritable-queue test relies on a `0o555` directory and fails when run as root, where the write succeeds; guard it with `it.skipIf(process.getuid?.() === 0)` like the other permission tests (`tools/lib/git.test.mjs` line 154, `tools/lib/source-hash.test.mjs` line 66).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 531,
+      "summary": "The outside-a-repository test asserts only the prefix `correct: not inside a git repository`, so it still passes with the old `--file` hint restored for `collect`; assert the whole stderr line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 133,
+      "summary": "The cut for a further tagged marker runs on `rest` before the leading `[\\s:-]+` is stripped, so `x(); // HACK:// FIXME x` (also `:#`, `-//`) still yields the note `HACK comment added in f:2: // FIXME x`, which a later collect of another queue picks up as a bogus `<sha>:a.jsonl:1` entry; strip the leading characters first and then cut at the first `TAGGED_COMMENT` match, and add that line to the core test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 180,
+      "summary": "The new invariant \"the note must never hold one\" is not applied to revert notes, which quote the commit subject verbatim, so `Revert \"docs: explain // HACK tags\"` committed in `a.jsonl` is collected into the default queue as `<sha>:a.jsonl:2`; cut the subject at the first `TAGGED_COMMENT` match as well (one shared helper for both note builders), with a core case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/correct.md",
+      "line": 87,
+      "summary": "The claim that collected notes \"hold none\" is false for the two cases above (and for a note clipped right after a tag, e.g. `// FIXMEs` cut to `// FIXME…`, or a path that holds a marker); once the notes are fixed, limit the sentence to what the code guarantees.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 27,
+      "summary": "The `AddedComment.remark` JSDoc still describes the remark as everything after the tag; add that it ends before a further tagged marker.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 163,
+      "summary": "The `safeNote` JSDoc claims a committed queue \"yields no entries of its own\", but without a GitHub origin the `source` `<sha>:<path>:<line>` carries the path verbatim, so a file named `notes #FIXME.txt` puts a tagged marker in the queue line and a later collect of another queue adds a bogus `<sha>:a.jsonl:1` entry; limit the claim (here and in `features/correct.md` line 87) to the note, since the ticket fixes the `source` format.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-collect.test.ts",
+      "line": 282,
+      "summary": "The invariant test builds the queue line with its own `JSON.stringify(entry)` instead of the real serializer (checklist item 9); use `serializeCorrection(entry).trimEnd()` so a change of the line format is covered.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/correct.md",
+      "line": 31,
+      "summary": "The sub-feature still says a `revert` entry has \"the subject as note\", but the note is now the subject cut before its first tagged marker, or `revert commit <sha>` when nothing remains; say so, or point to the gotcha.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 208,
+      "summary": "The fallback `${comment.tag} comment added` can never be used, because the note text always starts with the tag word, so a match at index 0 is impossible; make `fallback` optional or drop this argument.",
+      "resolution": "wontfix: safeNote stays total with one required fallback for both builders; an optional parameter would only move the unreachable branch"
+    }
+  ]
+}

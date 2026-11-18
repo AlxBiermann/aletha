@@ -9,6 +9,28 @@ export {
 } from "./baseline.ts";
 export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
 export {
+  CORRECTIONS_PATH,
+  CorrectionError,
+  formatCorrectionIssue,
+  isIsoDate,
+  newCorrections,
+  parseCorrection,
+  parseCorrectionQueue,
+  queueAppendix,
+  serializeCorrection,
+  unenforcedClasses,
+} from "./correction.ts";
+export type { Correction } from "./correction.ts";
+export {
+  WORKAROUND_TAGS,
+  addedWorkaroundComments,
+  collectCorrections,
+  githubRepo,
+  isRevertCommit,
+  parseCommitLog,
+  unquoteGitPath,
+} from "./correction-collect.ts";
+export {
   EVIDENCE_ROOT,
   EvidenceError,
   evidenceBundlePath,
