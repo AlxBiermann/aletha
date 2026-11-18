@@ -6,7 +6,15 @@ import { bundleDir, readBundle } from "./lib/evidence-bundle.mjs";
 import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
-import { changedHash, readReview, renderReview, reviewedFiles, validateReview } from "./review.mjs";
+import {
+  REVIEW_HINT,
+  changedHash,
+  prReview,
+  readReview,
+  renderReview,
+  reviewRequired,
+  reviewedFiles,
+} from "./review.mjs";
 
 const USAGE = `usage:
   node tools/ticket.mjs lint <N>
@@ -1291,6 +1299,22 @@ function cmdShip(args, ctx) {
     );
   }
   requireCoverage(n, issue.body ?? "");
+  // The review shown on the PR: required for code changes (the gate checked it), validated when
+  // present on a Markdown-only diff, and settled before anything leaves this machine.
+  const changed = changedFiles();
+  const reviewed = reviewedFiles(changed);
+  const { review, errors: reviewErrors } = prReview({
+    read: readReview(ROOT, n),
+    required: reviewRequired(reviewed),
+    issue: n,
+    currentHash: changedHash(reviewed),
+  });
+  if (reviewErrors.length) {
+    throw new Refusal(
+      `review record is invalid:\n${reviewErrors.join("\n")}`,
+      `${REVIEW_HINT}, commit, then ship again`,
+    );
+  }
 
   // (5) push
   const push = git(["push", "-u", "origin", "HEAD"]);
@@ -1302,26 +1326,12 @@ function cmdShip(args, ctx) {
   }
 
   // (6) pull request; protection comes from main's policy and this branch's, never this one alone
-  const changed = changedFiles();
   const hits = shipProtectedHits(changed, basePolicy(), policy);
   const summary = run("node", ["tools/evidence.mjs", "summary"]);
   if (summary.code !== 0) {
     throw new Refusal(
       `evidence summary failed:\n${tail(summary.out, 20)}`,
       "fix the evidence bundle, then ship again",
-    );
-  }
-  // The gate required a current review for code changes; a record on a Markdown-only diff must
-  // still be valid before it is shown.
-  const { review, errors: reviewErrors } = readReview(ROOT, n);
-  if (review !== null) {
-    const currentHash = changedHash(reviewedFiles(changed));
-    reviewErrors.push(...validateReview(review, { issue: n, currentHash }));
-  }
-  if (reviewErrors.length) {
-    throw new Refusal(
-      `review record is invalid:\n${reviewErrors.join("\n")}`,
-      "follow the review-pr skill (.agents/skills/review-pr/SKILL.md), commit, then ship again",
     );
   }
   const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits, review));

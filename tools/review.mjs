@@ -7,22 +7,28 @@
 //
 // The check proves that a review took place on the current diff and that its blocker and major
 // findings were answered. It does not prove that the review was good.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_ROOT, reviewPath } from "./lib/evidence-bundle.mjs";
 import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
-import { ROOT, run } from "./lib/sh.mjs";
+import { ROOT } from "./lib/sh.mjs";
 
-export const SEVERITIES = ["blocker", "major", "minor", "nit"];
-export const VERDICTS = ["approve", "changes-requested"];
+const SEVERITIES = ["blocker", "major", "minor", "nit"];
+const VERDICTS = ["approve", "changes-requested"];
 /** Severities whose findings need a resolution before ship. */
 const MUST_RESOLVE = new Set(["blocker", "major"]);
 const RESOLUTION = /^(fixed|ticket:#[1-9]\d*|wontfix: \S.*)$/;
 const HASH = /^[0-9a-f]{64}$/;
+const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const KEYS = ["schema", "issue", "reviewer", "changedHash", "verdict", "findings"];
 const FINDING_KEYS = ["severity", "file", "line", "summary", "resolution"];
-const SKILL_HINT = "follow the review-pr skill (.agents/skills/review-pr/SKILL.md)";
+/** Paths per `git hash-object` call, well below any argument-length limit. */
+const HASH_BATCH = 200;
+
+/** Next step for every review problem: gate `fix:` line, `check` and `ship` refusals. */
+export const REVIEW_HINT = "follow the review-pr skill (.agents/skills/review-pr/SKILL.md)";
 
 /** Changed files that a review covers: everything outside `.trellis/evidence/`. Pure. */
 export function reviewedFiles(files) {
@@ -42,48 +48,62 @@ export function hashEntries(entries) {
   return hash.digest("hex");
 }
 
-function git(args, input) {
-  const result = run("git", args, { input });
-  if (result.code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed (exit ${result.code}): ${result.out.trim()}`);
+/** Runs git in `root`; returns stdout only, so warnings on stderr never mix into parsed output. */
+function git(root, args, input) {
+  const result = spawnSync("git", args, {
+    cwd: root,
+    input,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    const detail = result.error?.message ?? result.stderr.trim();
+    throw new Error(`git ${args.join(" ")} failed (exit ${result.status}): ${detail}`);
   }
-  return result.out;
+  return result.stdout;
+}
+
+/** Blob ids of regular files, passed as arguments (never `--stdin-paths`, which unquotes `"…"`). */
+function hashFiles(root, paths) {
+  const oids = [];
+  for (let i = 0; i < paths.length; i += HASH_BATCH) {
+    const batch = paths.slice(i, i + HASH_BATCH);
+    const out = git(root, ["hash-object", "--", ...batch]).split("\n");
+    if (out.at(-1) === "") out.pop();
+    if (out.length !== batch.length || !out.every((oid) => OID.test(oid))) {
+      throw new Error(`git hash-object returned ${out.length} ids for ${batch.length} files`);
+    }
+    oids.push(...out);
+  }
+  return oids;
 }
 
 /**
- * `changedHash` of `files` (repo-relative, under ROOT): each file's oid is the `git hash-object`
- * of its working-tree content, a symlink's the blob id of its target, a missing file's `deleted`.
+ * `changedHash` of `files` (repo-relative, under `root`): a regular file's oid is the
+ * `git hash-object` of its working-tree content, a symlink's the blob id of its target; a path that
+ * no longer holds a file or symlink (missing, under a file, now a directory) is `deleted`.
  */
-export function changedHash(files = reviewedFiles(changedFiles())) {
+export function changedHash(files = reviewedFiles(changedFiles()), root = ROOT) {
   const entries = [];
   const regular = [];
   for (const path of files) {
-    let stat;
+    let stat = null;
     try {
-      stat = lstatSync(join(ROOT, path));
+      stat = lstatSync(join(root, path));
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      entries.push({ path, oid: "deleted" });
-      continue;
+      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
     }
-    if (stat.isSymbolicLink()) {
-      const oid = git(["hash-object", "--stdin"], readlinkSync(join(ROOT, path))).trim();
+    if (stat?.isSymbolicLink()) {
+      const oid = git(root, ["hash-object", "--stdin"], readlinkSync(join(root, path))).trim();
       entries.push({ path, oid });
-    } else if (stat.isFile()) {
+    } else if (stat?.isFile()) {
       regular.push(path);
     } else {
-      throw new Error(`${path}: neither a file nor a symlink; cannot hash it for the review`);
+      entries.push({ path, oid: "deleted" });
     }
   }
-  if (regular.length > 0) {
-    const oids = git(["hash-object", "--stdin-paths"], regular.join("\n") + "\n")
-      .split("\n")
-      .filter((line) => line !== "");
-    if (oids.length !== regular.length) {
-      throw new Error(`git hash-object returned ${oids.length} ids for ${regular.length} files`);
-    }
-    regular.forEach((path, i) => entries.push({ path, oid: oids[i] }));
-  }
+  const oids = hashFiles(root, regular);
+  regular.forEach((path, i) => entries.push({ path, oid: oids[i] }));
   return hashEntries(entries);
 }
 
@@ -136,7 +156,9 @@ function validateFinding(finding, i, file) {
 export function validateReview(review, { issue, currentHash }) {
   const file = reviewPath(issue);
   if (review === null) {
-    return [`${file} is missing; have a second agent review the diff and record it: ${SKILL_HINT}`];
+    return [
+      `${file} is missing; have a second agent review the diff and record it: ${REVIEW_HINT}`,
+    ];
   }
   if (!isObject(review)) return [`${file}: must be a JSON object`];
   const errors = unknownKeys(review, KEYS, file);
@@ -167,6 +189,9 @@ export function validateReview(review, { issue, currentHash }) {
     errors.push(`${file}: "findings" must be an array (empty when the reviewer found nothing)`);
   } else {
     review.findings.forEach((finding, i) => errors.push(...validateFinding(finding, i, file)));
+    if (review.verdict === "changes-requested" && review.findings.length === 0) {
+      errors.push(`${file}: verdict "changes-requested" without findings; copy every finding`);
+    }
   }
   return errors;
 }
@@ -192,7 +217,7 @@ export function reviewCheck(env = process.env) {
   if (issue === null) return { status: "skip", reason: `branch "${branch}" is not agent/<N>-…` };
   const files = reviewedFiles(changedFiles());
   if (!reviewRequired(files)) {
-    return { status: "skip", reason: "no changed file outside .trellis/evidence/ except *.md" };
+    return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
   }
   const { review, errors } = readReview(ROOT, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
@@ -205,18 +230,34 @@ export function reviewCheck(env = process.env) {
   };
 }
 
-function cell(text) {
-  return String(text).replace(/\r?\n/g, " ").replaceAll("|", "\\|");
+/**
+ * The record `ship` shows on the PR, from `readReview`'s result `read`: `{ review, errors }`.
+ * A record is required when `required`; one that exists is validated even when it is not. Pure.
+ */
+export function prReview({ read, required, issue, currentHash }) {
+  if (read.errors.length) return { review: null, errors: read.errors };
+  if (read.review === null && !required) return { review: null, errors: [] };
+  const errors = validateReview(read.review, { issue, currentHash });
+  return { review: errors.length ? null : read.review, errors };
 }
 
-/** Markdown for the `## Review` section of a PR body; `review` is a valid record or null. Pure. */
+/** Inline code for a table cell: no Markdown, mention or closing keyword is rendered inside. */
+function codeSpan(text) {
+  const t = String(text).replace(/\r?\n/g, " ").replaceAll("|", "\\|");
+  const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((m) => m.length));
+  const fence = "`".repeat(longest + 1);
+  return longest ? `${fence} ${t} ${fence}` : `${fence}${t}${fence}`;
+}
+
+/** Markdown for the `## Review` section of a PR body; `review` comes from `prReview`. Pure. */
 export function renderReview(review) {
   if (review === null) return "No review recorded: the diff changes only Markdown.";
-  const head = `Reviewer: ${cell(review.reviewer)}. Verdict: **${review.verdict}**.`;
+  const head = `Reviewer: ${codeSpan(review.reviewer)}. Verdict: **${review.verdict}**.`;
   if (review.findings.length === 0) return `${head}\n\nNo findings.`;
   const rows = review.findings.map((f) => {
     const where = f.line === null ? f.file : `${f.file}:${f.line}`;
-    return `| ${f.severity} | \`${cell(where)}\` | ${cell(f.summary)} | ${cell(f.resolution ?? "–")} |`;
+    const resolution = f.resolution === undefined ? "–" : codeSpan(f.resolution);
+    return `| ${f.severity} | ${codeSpan(where)} | ${codeSpan(f.summary)} | ${resolution} |`;
   });
   return [
     head,
@@ -234,7 +275,14 @@ function main(argv) {
     return 1;
   }
   if (command === "hash") {
-    console.log(changedHash());
+    const files = reviewedFiles(changedFiles());
+    if (files.length === 0) {
+      console.error(
+        `review: no changed file outside ${EVIDENCE_ROOT} against origin/main; nothing to review`,
+      );
+      return 1;
+    }
+    console.log(changedHash(files));
     return 0;
   }
   const branch = currentBranch();
@@ -257,4 +305,14 @@ function main(argv) {
   return 1;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    // Git failures (no origin/main, not a repository) end in the error and the next step.
+    console.error(
+      `review: ${error.message}\nnext: run git fetch origin in the repo root, then retry`,
+    );
+    process.exitCode = 1;
+  }
+}

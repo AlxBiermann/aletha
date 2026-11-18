@@ -228,6 +228,13 @@ describe("renderPrBody", () => {
       verdict: "approve",
       findings: [
         { severity: "major", file: "tools/x.mjs", line: 4, summary: "a|b", resolution: "fixed" },
+        {
+          severity: "minor",
+          file: "a`b.mjs",
+          line: 1,
+          summary: "fixes #12",
+          resolution: "ticket:#9",
+        },
         { severity: "nit", file: "docs/a.md", line: null, summary: "typo" },
       ],
     };
@@ -236,12 +243,13 @@ describe("renderPrBody", () => {
       [
         "## Review",
         "",
-        "Reviewer: omp task/reviewer. Verdict: **approve**.",
+        "Reviewer: `omp task/reviewer`. Verdict: **approve**.",
         "",
         "| severity | where | finding | resolution |",
         "| --- | --- | --- | --- |",
-        "| major | `tools/x.mjs:4` | a\\|b | fixed |",
-        "| nit | `docs/a.md` | typo | – |",
+        "| major | `tools/x.mjs:4` | `a\\|b` | `fixed` |",
+        "| minor | `` a`b.mjs:1 `` | `fixes #12` | `ticket:#9` |",
+        "| nit | `docs/a.md` | `typo` | – |",
         "",
         "## Protected paths",
       ].join("\n"),

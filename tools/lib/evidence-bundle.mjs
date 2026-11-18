@@ -13,7 +13,7 @@ const SOURCE_HASH = /^[0-9a-fA-F]{64}$/;
 export const EVIDENCE_ROOT = ".trellis/evidence/";
 
 /** File name of the review record inside a bundle folder. */
-export const REVIEW_FILE = "review.json";
+const REVIEW_FILE = "review.json";
 
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {

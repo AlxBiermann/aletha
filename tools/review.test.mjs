@@ -1,8 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { hashEntries, readReview, reviewRequired, validateReview } from "./review.mjs";
+import {
+  changedHash,
+  hashEntries,
+  prReview,
+  readReview,
+  reviewRequired,
+  validateReview,
+} from "./review.mjs";
 
 const HASH = "a".repeat(64);
 const PATH = ".trellis/evidence/7/review.json";
@@ -37,7 +45,8 @@ const validate = (r, issue = 7) => validateReview(r, { issue, currentHash: HASH 
 describe("review validation", () => {
   it("accepts one complete, current file", () => {
     expect(validate(review())).toEqual([]);
-    expect(validate(review({ verdict: "changes-requested", findings: [] }))).toEqual([]);
+    expect(validate(review({ findings: [] }))).toEqual([]);
+    expect(validate(review({ verdict: "changes-requested" }))).toEqual([]);
   });
 
   it("accepts every resolution form", () => {
@@ -57,6 +66,28 @@ describe("review validation", () => {
     ["an empty reviewer", review({ reviewer: " " }), '"reviewer" must name'],
     ["missing findings", review({ findings: undefined }), '"findings" must be an array'],
     ["an unknown key", review({ approved: true }), 'unknown key "approved"'],
+    ["a non-object record", [], "must be a JSON object"],
+    ["a non-object finding", review({ findings: ["x"] }), "findings[0]: must be an object"],
+    [
+      "an unknown finding key",
+      review({ findings: [finding({ resolution: "fixed", fix: "x" })] }),
+      'findings[0]: unknown key "fix"',
+    ],
+    [
+      "an empty finding file",
+      review({ findings: [finding({ file: "", resolution: "fixed" })] }),
+      'findings[0]: "file" must be a non-empty string',
+    ],
+    [
+      "an invalid resolution on a nit",
+      review({ findings: [finding({ severity: "nit", resolution: "later" })] }),
+      '"resolution" "later" must be',
+    ],
+    [
+      "changes-requested without findings",
+      review({ verdict: "changes-requested", findings: [] }),
+      'verdict "changes-requested" without findings',
+    ],
     [
       "a major finding without a resolution",
       review({ findings: [finding({})] }),
@@ -123,6 +154,86 @@ describe("review changedHash", () => {
     expect(hashEntries([a, b])).toBe(hashEntries([b, a]));
     expect(hashEntries([a, b])).not.toBe(hashEntries([a, { ...b, oid: "2" }]));
     expect(hashEntries([a, b])).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  describe("on a working tree", () => {
+    let root;
+
+    afterEach(() => {
+      if (root) rmSync(root, { recursive: true, force: true });
+      root = undefined;
+    });
+
+    const blob = (content) =>
+      execFileSync("git", ["hash-object", "--stdin"], { input: content, encoding: "utf8" }).trim();
+
+    function tree(files) {
+      root = mkdtempSync(join(tmpdir(), "trellis-review-hash-"));
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      for (const [path, content] of Object.entries(files)) writeFileSync(join(root, path), content);
+      return root;
+    }
+
+    it("hashes regular files by content and paths literally, even when quoted", () => {
+      tree({ a: "plain\n", '"a"': "quoted\n" });
+      expect(changedHash(['"a"', "a"], root)).toBe(
+        hashEntries([
+          { path: "a", oid: blob("plain\n") },
+          { path: '"a"', oid: blob("quoted\n") },
+        ]),
+      );
+    });
+
+    it("hashes a symlink by its target", () => {
+      tree({});
+      symlinkSync("../target", join(root, "link"));
+      expect(changedHash(["link"], root)).toBe(
+        hashEntries([{ path: "link", oid: blob("../target") }]),
+      );
+    });
+
+    it("marks missing paths, paths under a file and directories as deleted", () => {
+      tree({ file: "x\n" });
+      mkdirSync(join(root, "dir"));
+      const paths = ["gone.mjs", "file/sub.mjs", "dir"];
+      expect(changedHash(paths, root)).toBe(
+        hashEntries(paths.map((path) => ({ path, oid: "deleted" }))),
+      );
+    });
+  });
+});
+
+describe("review on the PR", () => {
+  const read = (record) => ({ review: record, errors: [] });
+  const args = { issue: 7, currentHash: HASH };
+
+  it("shows a valid record and no record on a Markdown-only diff", () => {
+    expect(prReview({ read: read(review()), required: true, ...args })).toEqual({
+      review: review(),
+      errors: [],
+    });
+    expect(prReview({ read: read(null), required: false, ...args })).toEqual({
+      review: null,
+      errors: [],
+    });
+  });
+
+  it("rejects a missing record on a code change", () => {
+    const { review: shown, errors } = prReview({ read: read(null), required: true, ...args });
+    expect(shown).toBeNull();
+    expect(errors).toEqual([expect.stringContaining(`${PATH} is missing`)]);
+  });
+
+  it("rejects an unreadable or stale record even when no review is required", () => {
+    const unreadable = { review: null, errors: [`${PATH}: invalid JSON`] };
+    expect(prReview({ read: unreadable, required: false, ...args }).errors).toEqual([
+      `${PATH}: invalid JSON`,
+    ]);
+    const stale = read(review({ changedHash: "b".repeat(64) }));
+    expect(prReview({ read: stale, required: false, ...args })).toEqual({
+      review: null,
+      errors: [expect.stringContaining('"changedHash" is stale')],
+    });
   });
 });
 

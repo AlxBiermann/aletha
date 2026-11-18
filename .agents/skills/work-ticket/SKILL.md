@@ -26,6 +26,7 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
 6. **Get an independent review** when the branch changes more than Markdown: commit, then follow
    the `review-pr` skill. A second agent reviews the diff; you record `review.json`, resolve every
    blocker and major finding, and send changed files back until the gate check `review` is green.
+   A proof that runs the whole `pnpm gate` passes only after this step: capture it last.
 7. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again.
 8. **Reflect** (five minutes at most):
