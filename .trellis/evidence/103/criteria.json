@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 103,
+  "hash": "505d84758403dfedcaf0c9fc40bed8b307fb4de07a299b60ae69e70c8fcced61",
+  "criteria": "- [ ] **P1** `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- \"$(cat <script>)\"` exits 0 and prints `merged without conflict: 2 new lines` and `gate: GREEN`, where the script creates two branches from the snapshot that each append a different valid line to `.trellis/corrections.jsonl`, merges one into the other, counts the new lines and runs `node tools/gate/run.mjs --only corrections` on the merged queue.\n- [ ] **P2** `pnpm exec vitest run tools/gate/checks/corrections -t \"P2:\"` exits 0 and reports at least one passed test: a file with two identical lines is rejected and the message names both line numbers.\n- [ ] **P3** `pnpm gate --only format,lint,typecheck,test,corrections` exits 0 and its last line is `gate: GREEN`.\n- [ ] **P4** The P1 script with `.trellis/corrections.jsonl merge=text` in the copy's `.git/info/attributes` (overrides `.gitattributes`) exits 1 and prints `CONFLICT (content): Merge conflict in .trellis/corrections.jsonl`: the union attribute is what removes the conflict.\n- [ ] **P5** `pnpm exec vitest run packages/core/src/correction.test.ts packages/cli/src/correct/correction-cases.test.ts -t \"P5:\"` exits 0 and reports the passed count: the product parser rejects a duplicate line with the same line numbers and message as Stage 0 on every duplicate case of `fixtures/corrections/cases.json`.\n- [ ] **P6** `node .agents/skills/verify-trellis/scripts/drive.mjs correct` exits 0 and prints `drive correct: ok`: `report`, `add` and `collect` still behave as the feature map says.",
+  "frozenAt": "2026-11-18",
+  "changes": []
+}
