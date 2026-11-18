@@ -8,10 +8,18 @@ description: Take one Trellis board ticket from Ready to a merged PR with eviden
 One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` prints `merged` or
 `awaiting human merge`, not before.
 
-1. **Start.** `node tools/ticket.mjs start <N>`. If it refuses, fix the cause it names.
+1. **Start.** Read the ticket first (`gh issue view <N> --json body --jq .body`): `start` freezes
+   its `## Proof criteria`. A criterion you cannot turn into a command is a ticket defect: tighten
+   it now with `gh issue edit`, keeping its intent. Then `node tools/ticket.mjs start <N>`. If it
+   refuses, fix the cause it names.
 2. **Restate the proof.** For each criterion `P<n>`, write down the exact command whose exit code
-   proves it before you write code. A criterion you cannot turn into a command is a ticket defect:
-   tighten the ticket text with `gh issue edit`, keeping its intent.
+   proves it before you write code. The criteria are frozen in `.trellis/evidence/<N>/criteria.json`.
+   Change them after `start` only in the open: a criterion that still cannot become a command, a
+   command that needs tightening, or a review fix that needs its own proof. Edit the issue (keep
+   the intent; never weaken a criterion to get green), then finish with
+   `node tools/ticket.mjs ship --criteria-changed "<what changed and why>"`; the reason and the
+   changed lines appear in the PR body. Without the flag, `coverage` and `ship` refuse. Ticking
+   boxes is no change.
 3. **Open the playbook** the ticket names: `references/feature.md`, `references/bugfix.md`,
    `references/chore.md`.
 4. **Build in small verified steps.** Run `pnpm gate` after each. A gate message names its fix;

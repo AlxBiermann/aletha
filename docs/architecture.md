@@ -238,6 +238,19 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   without ANSI codes. The bundle layout and its validation live only in
   `tools/lib/evidence-bundle.mjs`; the evidence tool, the gate check and `ticket.mjs coverage` all
   read bundles through it. `GITHUB_HEAD_REF` names the branch only when `GITHUB_ACTIONS=true`.
+- **Frozen proof criteria.** The agent that must meet the criteria may not change them silently.
+  `ticket.mjs start` writes `.trellis/evidence/<N>/criteria.json` (`schema`, `issue`, `criteria`:
+  the `## Proof criteria` section with LF endings, trailing spaces trimmed and boxes unticked;
+  `hash`: its sha256; `frozenAt`; `changes`) and commits it; it never overwrites one. `coverage`
+  (local, in `ship`, and in `gate` with the base's tools) refuses unless the live issue hashes to
+  `hash` or to the last change; `ship --criteria-changed "<reason>"` appends
+  `{ at, hash, reason }`, and the PR body's `## Proof criteria` section shows the frozen hash, each
+  reason, and the lines removed and added since the freeze. The gate's `evidence` check validates
+  the file. **Limit:** with the shared identity the file can be rewritten by hand; the aim is that
+  a change is visible in the PR, not that it is impossible. **Transition:** while the evidence
+  module on origin/main does not name `criteria.json` (its allowlist would reject the file), `start`
+  freezes nothing and `coverage` accepts a missing file; a branch started before then freezes on
+  its next `start`.
 - **Independent review.** On a ticket branch that changes a file outside `.trellis/evidence/` not
   ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
   (skill `review-pr`) reviewed the diff with `references/checklist.md`, and the author recorded its
@@ -250,7 +263,8 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
 - **Red main line.** A failing `gate` or `gate-exec` run on `main` opens a `main-red` issue;
-  `node tools/ticket.mjs next` returns it before any other ticket.
+  `node tools/ticket.mjs next` returns it before any other ticket. Only an issue the Actions bot
+  filed counts (`trustedMainRed`): a `main-red` label set by anyone else lifts no `start` rule.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes, `gh auth token`, and merges through `gh pr merge` or the API,
