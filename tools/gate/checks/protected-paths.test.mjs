@@ -53,7 +53,18 @@ describe("protectedFiles", () => {
 describe("policy floor", () => {
   // The inline copy above keeps the matcher tests stable; this test reads the real file so a PR
   // that drops a pattern guarding the gate itself goes red.
-  const FLOOR = ["tools/**", ".github/**", ".githooks/**", ".claude/**", ".omp/**"];
+  const FLOOR = [
+    "tools/**",
+    ".github/**",
+    ".githooks/**",
+    ".claude/**",
+    ".omp/**",
+    // Agent instructions, skill entry files and scripts, and the lockfile (#55).
+    "AGENTS.md",
+    "pnpm-lock.yaml",
+    ".agents/skills/*/SKILL.md",
+    "**/scripts/**",
+  ];
 
   it("the real .trellis/policy.json keeps the floor patterns", () => {
     const { protectedPaths } = loadPolicy();
@@ -86,5 +97,34 @@ describe("policy floor", () => {
       "files not protected",
     ).toEqual([]);
     expect(protectedFiles(["packages/core/src/policy.ts"], policy)).toEqual([]);
+  });
+});
+
+describe("instruction surface", () => {
+  // Reads the real policy: agent instructions, skill entry files and scripts, and the lockfile need
+  // a human merge; the rest of the skill tree and package manifests do not yet (#55, #29).
+  it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
+    const mustHit = [
+      "AGENTS.md",
+      "pnpm-lock.yaml",
+      ".agents/skills/work-ticket/SKILL.md",
+      ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "packages/cli/scripts/build.mjs",
+    ];
+    const hit = new Set(protectedFiles(mustHit, loadPolicy()).map((h) => h.file));
+    expect(
+      mustHit.filter((file) => !hit.has(file)),
+      "files not protected",
+    ).toEqual([]);
+  });
+
+  it("the real .trellis/policy.json leaves skill references, feature maps, manifests, docs", () => {
+    const mustMiss = [
+      ".agents/skills/verify-trellis/features/x.md",
+      ".agents/skills/work-ticket/references/feature.md",
+      "packages/cli/package.json",
+      "docs/architecture.md",
+    ];
+    expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);
   });
 });

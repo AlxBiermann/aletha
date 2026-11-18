@@ -156,7 +156,7 @@ Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is n
 
 ## This repo vs. the product
 
-This repo runs Trellis on itself, with three deliberate differences.
+This repo runs Trellis on itself, with five deliberate differences.
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
   from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
@@ -169,3 +169,13 @@ This repo runs Trellis on itself, with three deliberate differences.
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
   which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.
+- **Protected instruction surface.** On the owner's decision of 2026-11-18 (#55), the files that
+  instruct every later agent session and the lockfile that decides what the gate's tools are need a
+  human merge: `AGENTS.md`, `.agents/skills/*/SKILL.md`, every `**/scripts/**` folder (skill
+  helpers, package scripts), and `pnpm-lock.yaml`, so every dependency change. Skill references and
+  feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
+  the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
+  changes the protected lockfile, and CI no longer runs their scripts (#45).
+- **`gate` bound to GitHub Actions.** The `main` ruleset binds the required check `gate` to the
+  GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision of
+  2026-11-18 (#55). A commit status named `gate` from any other source no longer satisfies it.
