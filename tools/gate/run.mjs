@@ -1,6 +1,10 @@
-// Stage 0 gate: `pnpm gate [--only a,b] [--fix]`. Same command in stop hook, pre-push, and CI.
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+// Stage 0 gate: `pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix]`.
+// Without flags it runs every check: the same command in the stop hook, pre-push, and locally.
+// CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the default
+// branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
+// `--phase exec` in the PR checkout.
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
@@ -9,10 +13,19 @@ import * as skills from "./checks/skills.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
+/**
+ * `static` checks read the judged tree as data; the only code of it they may load is protected
+ * config (`eslint.config.js`, `.dependency-cruiser.cjs`). `exec` checks run the judged tree's code
+ * (tests, `vitest.config.ts`). A new check that executes anything else from the tree is `exec`.
+ */
+export const PHASES = ["static", "exec"];
+
+const USAGE = "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix]";
 const MAX_OUTPUT_LINES = 40;
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
 // Every tool gets its config path: a tool that searches for its own config would also pick up an
 // unprotected nested one (`packages/x/eslint.config.js`, `packages/x/.prettierrc`, `.editorconfig`).
+// The paths are relative to the judged tree, which is the tool's working directory.
 const PRETTIER_CONFIG = [
   "--config",
   ".prettierrc.json",
@@ -23,89 +36,111 @@ const PRETTIER_CONFIG = [
 const ESLINT_CONFIG = ["--config", "eslint.config.js"];
 const VITEST_CONFIG = ["--config", "vitest.config.ts"];
 
-/** Runs `node_modules/.bin/<name>` in ROOT; a missing binary is a red check. */
-function tool(name, args) {
-  const bin = join(ROOT, "node_modules", ".bin", name);
+/** Runs `<root>/node_modules/.bin/<name>` in `root`; a missing binary is a red check. */
+function tool(name, args, root) {
+  const bin = join(root, "node_modules", ".bin", name);
   if (!existsSync(bin)) {
-    return { status: "fail", output: `node_modules/.bin/${name} not found; run \`pnpm install\`` };
+    return { status: "fail", output: `${bin} not found; run \`pnpm install\` in ${root}` };
   }
-  const result = run(bin, args, { env: TOOL_ENV });
+  const result = run(bin, args, { cwd: root, env: TOOL_ENV });
   return { status: result.code === 0 ? "pass" : "fail", output: result.out };
 }
 
-function packageTsconfigs() {
-  const packagesDir = join(ROOT, "packages");
+function packageTsconfigs(root) {
+  const packagesDir = join(root, "packages");
   if (!existsSync(packagesDir)) return [];
   return readdirSync(packagesDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => `packages/${entry.name}/tsconfig.json`)
-    .filter((file) => existsSync(join(ROOT, file)))
+    .filter((file) => existsSync(join(root, file)))
     .sort();
 }
 
-function typecheck() {
-  const configs = packageTsconfigs();
+function typecheck(root) {
+  const configs = packageTsconfigs(root);
   if (configs.length === 0) return { status: "skip", reason: "no packages/*/tsconfig.json" };
-  const results = configs.map((config) => ({ config, ...tool("tsc", ["--noEmit", "-p", config]) }));
+  const results = configs.map((config) => ({
+    config,
+    ...tool("tsc", ["--noEmit", "-p", config], root),
+  }));
   const failed = results.filter((result) => result.status === "fail");
   return failed.length === 0
     ? { status: "pass" }
     : { status: "fail", output: failed.map((r) => `${r.config}:\n${r.output}`).join("\n") };
 }
 
-function boundaries() {
-  const roots = ["packages", "tools"].filter((dir) => existsSync(join(ROOT, dir)));
+function boundaries(root) {
+  const roots = ["packages", "tools"].filter((dir) => existsSync(join(root, dir)));
   if (roots.length === 0) return { status: "skip", reason: "neither packages/ nor tools/ exists" };
-  return tool("depcruise", ["--config", ".dependency-cruiser.cjs", ...roots]);
+  return tool("depcruise", ["--config", ".dependency-cruiser.cjs", ...roots], root);
 }
 
+/** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
   {
     id: "format",
+    phase: "static",
     fix: "pnpm gate --fix",
-    run: () => tool("prettier", [...PRETTIER_CONFIG, "--check", "."]),
+    run: ({ root }) => tool("prettier", [...PRETTIER_CONFIG, "--check", "."], root),
   },
   {
     id: "lint",
+    phase: "static",
     fix: "follow the rule message; exceptions only via a ticket that changes eslint.config.js",
-    run: () => tool("eslint", [...ESLINT_CONFIG, ".", "--max-warnings", "0"]),
+    run: ({ root }) => tool("eslint", [...ESLINT_CONFIG, ".", "--max-warnings", "0"], root),
   },
-  { id: "typecheck", fix: null, run: typecheck },
+  { id: "typecheck", phase: "static", fix: null, run: ({ root }) => typecheck(root) },
   {
     id: "test",
+    phase: "exec",
     fix: null,
-    run: () => tool("vitest", ["run", ...VITEST_CONFIG, "--reporter=dot"]),
+    run: ({ root }) => tool("vitest", ["run", ...VITEST_CONFIG, "--reporter=dot"], root),
   },
   {
     id: "boundaries",
+    phase: "static",
     fix: "keep the dependency direction described in docs/architecture.md",
-    run: boundaries,
+    run: ({ root }) => boundaries(root),
   },
   {
     id: "repo-files",
-    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one",
-    run: () => repoFiles.check(),
+    phase: "static",
+    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths",
+    run: ({ root }) => repoFiles.check(root),
   },
-  { id: "skills", fix: "correct the SKILL.md frontmatter", run: () => skills.check() },
+  {
+    id: "skills",
+    phase: "static",
+    fix: "correct the SKILL.md frontmatter",
+    run: ({ root }) => skills.check(root),
+  },
   {
     id: "agents-md",
+    phase: "static",
     fix: "add the enforcer or delete the rule",
-    run: () => agentsMd.check(CHECKS.map((c) => c.id)),
+    run: ({ root }) =>
+      agentsMd.check(
+        CHECKS.map((c) => c.id),
+        root,
+      ),
   },
   {
     id: "corrections",
+    phase: "static",
     fix: "line format: see the `correct` skill",
-    run: () => corrections.check(),
+    run: ({ root }) => corrections.check(root),
   },
   {
     id: "evidence",
+    phase: "static",
     fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun',
-    run: () => evidence.check(),
+    run: ({ root, env }) => evidence.check(root, env),
   },
   {
     id: "review",
+    phase: "static",
     fix: `have a second agent review the diff and record review.json: ${REVIEW_HINT}`,
-    run: () => reviewCheck(),
+    run: ({ root, env }) => reviewCheck(env, root),
   },
 ];
 
@@ -121,15 +156,32 @@ function outputExcerpt(output) {
   ];
 }
 
-function parseArgs(argv) {
+function flagValue(argv, i, name) {
+  const arg = argv[i];
+  return arg === name
+    ? { value: argv[i + 1], next: i + 1 }
+    : { value: arg.slice(name.length + 1), next: i };
+}
+
+function isFlag(arg, name) {
+  return arg === name || arg.startsWith(`${name}=`);
+}
+
+/**
+ * Parses the gate's arguments: `{ only, phase, root, fix }` or `{ error }`. `--root` is resolved
+ * against `cwd` and must be a directory.
+ */
+export function parseArgs(argv, cwd = process.cwd()) {
   const ids = CHECKS.map((c) => c.id);
-  const options = { only: null, fix: false };
+  const options = { only: null, phase: null, root: ROOT, fix: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--") continue;
-    if (arg === "--fix") options.fix = true;
-    else if (arg === "--only" || arg.startsWith("--only=")) {
-      const value = arg === "--only" ? argv[++i] : arg.slice("--only=".length);
+    if (arg === "--fix") {
+      options.fix = true;
+    } else if (isFlag(arg, "--only")) {
+      const { value, next } = flagValue(argv, i, "--only");
+      i = next;
       const selected = (value ?? "")
         .split(",")
         .map((id) => id.trim())
@@ -141,26 +193,54 @@ function parseArgs(argv) {
         };
       }
       options.only = selected;
+    } else if (isFlag(arg, "--phase")) {
+      const { value, next } = flagValue(argv, i, "--phase");
+      i = next;
+      if (!PHASES.includes(value)) {
+        return { error: `unknown phase "${value ?? ""}"; valid: ${PHASES.join(", ")}` };
+      }
+      options.phase = value;
+    } else if (isFlag(arg, "--root")) {
+      const { value, next } = flagValue(argv, i, "--root");
+      i = next;
+      if (!value) return { error: `--root needs a directory; ${USAGE}` };
+      const root = resolve(cwd, value);
+      if (!existsSync(root) || !statSync(root).isDirectory()) {
+        return { error: `--root ${value}: ${root} is not a directory` };
+      }
+      options.root = root;
     } else {
-      return { error: `unknown argument "${arg}"; usage: pnpm gate [--only a,b] [--fix]` };
+      return { error: `unknown argument "${arg}"; ${USAGE}` };
     }
   }
   return options;
 }
 
-/** Runs the selected checks and returns `{ report, green }`. */
-export function runGate({ only = null, fix = false } = {}) {
+/**
+ * The checks `--only` and `--phase` select, in registry order: `{ checks }`, or `{ error }` when
+ * the two exclude each other. Pure.
+ */
+export function selectChecks({ only = null, phase = null } = {}) {
+  const checks = CHECKS.filter(
+    (c) => (only === null || only.includes(c.id)) && (phase === null || c.phase === phase),
+  );
+  if (checks.length > 0) return { checks };
+  const phases = (only ?? []).map((id) => `${id} is ${CHECKS.find((c) => c.id === id)?.phase}`);
+  return { error: `--phase ${phase} with --only selects no check (${phases.join(", ")})` };
+}
+
+/** Runs `checks` against the tree at `root` and returns `{ report, green }`. */
+export function runGate({ checks = CHECKS, fix = false, root = ROOT, env = process.env } = {}) {
   const lines = [];
   if (fix) {
     // Missing binaries surface again as red format/lint checks below.
-    tool("prettier", [...PRETTIER_CONFIG, "--write", "."]);
-    tool("eslint", [...ESLINT_CONFIG, ".", "--fix"]);
+    tool("prettier", [...PRETTIER_CONFIG, "--write", "."], root);
+    tool("eslint", [...ESLINT_CONFIG, ".", "--fix"], root);
   }
-  const selected = only ? CHECKS.filter((c) => only.includes(c.id)) : CHECKS;
-  const results = selected.map((check) => {
+  const results = checks.map((check) => {
     let result;
     try {
-      result = check.run();
+      result = check.run({ root, env });
     } catch (error) {
       result = { status: "fail", output: error.stack ?? String(error) };
     }
@@ -184,11 +264,12 @@ export function runGate({ only = null, fix = false } = {}) {
 
 if (import.meta.main) {
   const options = parseArgs(process.argv.slice(2));
-  if (options.error) {
-    console.error(options.error);
+  const selection = options.error ? options : selectChecks(options);
+  if (selection.error) {
+    console.error(selection.error);
     process.exit(1);
   }
-  const { report, green } = runGate(options);
+  const { report, green } = runGate({ ...options, checks: selection.checks });
   console.log(report);
   process.exitCode = green ? 0 : 1;
 }

@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "issue": 64,
+  "reviewer": "omp task/reviewer (Ticket64.Review64, re-reviews Ticket64.Rereview64, Ticket64.Rereview64b, Ticket64.Rereview64c)",
+  "changedHash": "a829a358a5d0649a2d7d7d8e3355ccf38716738def69807532c83e4f9b7c30e3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": ".github/workflows/gate.yml",
+      "line": 55,
+      "summary": "A non-protected PR can run its own code in the required `gate` job by force-adding files under `node_modules/` (e.g. `node_modules/coffeescript/{package.json,index.js}`): no `protectedPaths` pattern matches them, they survive `pnpm install --frozen-lockfile --ignore-scripts`, and dependency-cruiser imports its optional transpilers at startup, so `boundaries` executes the file and still reports GREEN; fail the job before the install when `git -C pr ls-files` lists any path with a `node_modules` segment (including a symlink named `node_modules`), and correct the claim in `docs/architecture.md:133` that dependency-cruiser only reads PR files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": ".github/workflows/gate.yml",
+      "line": 49,
+      "summary": "The required `gate` job restores the pnpm store cache (`cache: pnpm`) under the same key and PR cache scope that `gate-exec`, which runs PR tests, can write, and a PR-scope entry is restored before main's, so a deliberate PR can poison the store (or any path the cache archive names, such as `base/tools`) in one run and execute its code in `gate` on the next; remove `cache` and `cache-dependency-path` from the `gate` job's setup-node step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".github/workflows/gate.yml",
+      "line": 36,
+      "summary": "`github.event.pull_request.base.sha` is the base tip from when the PR was opened or last force-pushed, not current `main`, so a PR that later merges `main` is still judged by the old gate (a hardened static check never applies to already-open PRs, and a changed validator turns them permanently red); check out the default branch's current tip (`github.event.repository.default_branch`) for pull requests instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".github/workflows/gate.yml",
+      "line": 36,
+      "summary": "The judge is whatever branch the PR targets and `gate` does not re-run on a base change (`pull_request` has no `edited` type, unlike `protected-paths.yml`), so a PR opened against a pushed branch with weakened `tools/` gets a green `gate` on its head SHA and keeps it after retargeting to `main` with no protected path in its diff; always judge with the default branch's tools and add `types: [opened, synchronize, reopened, edited]`, and list the equivalent workflow-file route (a base branch with a modified `gate.yml`) under \"Still exposed\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket.mjs",
+      "line": 1391,
+      "summary": "`ship` arms native auto-merge before `waitForChecks`, so with `gate-exec` advisory GitHub merges as soon as the fast static `gate` is green, and a later red `gate-exec` makes `gh pr checks --watch --fail-fast` fail on an already merged PR: ship refuses, sets the ticket back to In progress and tells the agent to fix a deleted branch; wait for all checks before `gh pr merge --auto` (or treat a MERGED PR as merged).",
+      "resolution": "ticket:#76"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 34,
+      "summary": "Decision 7 lists \"CI (`gate-exec`) re-runs every evidence command\" as an auto-merge safeguard without the transition caveat, although until the owner makes `gate-exec` required neither tests nor the evidence re-run block an auto-merge; add the caveat there, not only under \"Gate architecture\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1005,
+      "summary": "`coverage --root` takes `board.repo`, the repo whose issue defines the proof ids, from the judged tree's `.trellis/policy.json` (checklist 1: a decision reads policy from the PR head); it is reachable only through a protected file, but the judge should take the repo from `GITHUB_REPOSITORY` or a base policy by adding `/.trellis/policy.json` to the sparse checkout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 993,
+      "summary": "No test or proof criterion covers `coverage --root` (bundle, branch and policy read from the root; rejection of a non-directory), `reviewCheck(env, root)` or `changedFiles(base, root)`, although the required job now depends on all three; add tests with a rejecting case each, in the style of `evidence.test.mjs` and `git.test.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 64,
+      "summary": "The bootstrap fallback stays in the required job permanently, and the docs' \"that happened once, on #64's own PR\" is wrong because every PR opened before the merge keeps a pre-split `base.sha` and takes it too; it is safe (a non-protected PR's `pr/tools` is byte-identical to a `main` version or fails on the unknown flags), but correct the sentence and file a ticket to delete the step once the base is the default-branch tip.",
+      "resolution": "ticket:#77"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md.mjs",
+      "line": 149,
+      "summary": "`declaredCheckIds` accepts any line that starts with `id: \"x\"`, including lines inside a block comment, a template literal or an object outside `CHECKS`, so an `AGENTS.md` row can name a check that does not exist (reachable only through a human-merged `tools/` change); restrict the scan to the text between `export const CHECKS = [` and its closing `];` and add that rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md.mjs",
+      "line": 13,
+      "summary": "`GATE_RUNNER` is exported but has no importer (checklist 14); drop the `export` or use it in `agents-md.test.mjs` instead of the hand-built path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 164,
+      "summary": "The reflow split the inline code span `no protected paths touched (<n> files checked)` across two lines with the continuation at column 0 inside the list item; reword the sentence so the span stays on one line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 77,
+      "summary": "The fix for blocker 1 depends on the `repo-files` step running before `Install pr/` and on the `gate` job having no dependency cache, but no test or proof pins either (P7 greps neither), so a later reorder silently reopens it; add a test that reads the real `gate.yml` and asserts `--only repo-files` precedes `pnpm install` in the `gate` job and that the job has no `cache:` key.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/repo-files.mjs",
+      "line": 19,
+      "summary": "The check lists untracked paths too and `.gitignore`'s `node_modules/` ignores directories only, so an untracked `node_modules` symlink (a worktree or temp copy with linked dependencies) turns the gate red with a hint that cannot work (`git rm -r --cached`); reword the hint to \"remove it or untrack it\" or ignore `node_modules` without the trailing slash.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 992,
+      "summary": "The `cmdCoverage` doc comment (and the header of `tools/gate/run.mjs`, lines 3-4) still says the base branch's tools judge the PR, while the judge is now the default branch's tip whatever the target; say \"default branch\" as `gate.yml` and `docs/architecture.md` do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.test.mjs",
+      "line": 370,
+      "summary": "The test \"reads the branch of the root, not of the cwd\" only rejects when the cwd is on an `agent/<N>-…` branch (on `main` or CI's detached HEAD it passes even if `--root` were ignored), and the bundle read `evidenceIds(n, root)` stays untested; put a stub `gh` on the test's `PATH` and assert that a root on an `agent/<N>-…` branch reads that root's bundle.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.test.mjs",
+      "line": 87,
+      "summary": "The test \"restores no dependency cache\" only rejects `cache:`/`cache-dependency-path:` keys, so a `uses: actions/cache` step added to the `gate` job still passes; also assert `expect(job).not.toMatch(/uses:\\s*actions\\/cache/)`.",
+      "resolution": "fixed"
+    }
+  ]
+}

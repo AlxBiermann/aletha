@@ -1,8 +1,13 @@
 // Paths a harness or the filesystem treats differently from what the repo shows: Claude Code reads
-// a `CLAUDE.md` instead of `AGENTS.md`, and on a case-insensitive checkout (macOS) one of two
-// paths that differ only by case overwrites the other, for example a protected file.
+// a `CLAUDE.md` instead of `AGENTS.md`; on a case-insensitive checkout (macOS) one of two paths
+// that differ only by case overwrites the other, for example a protected file; and Node resolves
+// packages from any `node_modules` directory, so a committed one (no `protectedPaths` pattern
+// matches it, and `pnpm install` leaves unknown entries in place) would put PR code into the gate's
+// tools, for example a transpiler dependency-cruiser loads at startup.
 import { posix } from "node:path";
 import { ROOT, run } from "../../lib/sh.mjs";
+
+const NODE_MODULES_FIX = "delete it, or untrack it with git rm -r --cached";
 
 /** Problems with a list of repo-relative paths; empty when the list is clean. */
 export function repoFileProblems(paths) {
@@ -11,6 +16,9 @@ export function repoFileProblems(paths) {
   for (const path of unique) {
     if (posix.basename(path).toLowerCase() === "claude.md") {
       problems.push(`${path}: agent instructions file read instead of AGENTS.md`);
+    }
+    if (path.split("/").some((segment) => segment.toLowerCase() === "node_modules")) {
+      problems.push(`${path}: a node_modules path git lists; ${NODE_MODULES_FIX}`);
     }
   }
   const byFolded = new Map();

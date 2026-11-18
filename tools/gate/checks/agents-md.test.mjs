@@ -1,5 +1,15 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lintAgentsMd, workflowJobIds } from "./agents-md.mjs";
+import { CHECKS } from "../run.mjs";
+import {
+  GATE_RUNNER,
+  check,
+  declaredCheckIds,
+  lintAgentsMd,
+  workflowJobIds,
+} from "./agents-md.mjs";
 
 const context = {
   checkIds: ["format", "lint", "evidence"],
@@ -101,5 +111,53 @@ describe("workflowJobIds", () => {
       "    needs: gate",
     ].join("\n");
     expect(workflowJobIds(yaml)).toEqual(["gate", "main-red"]);
+  });
+});
+
+describe("declaredCheckIds", () => {
+  it("reads exactly the CHECKS ids from the gate runner's source", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "..", GATE_RUNNER), "utf8");
+    expect(declaredCheckIds(source)).toEqual(CHECKS.map((c) => c.id));
+  });
+
+  it("reads only entry lines inside the CHECKS block", () => {
+    const source = [
+      'const OTHER = [\n  { id: "before" },\n];',
+      "export const CHECKS = [",
+      '  { id: "one", phase: "static" },',
+      "  {",
+      '    id: "two-words",',
+      "  },",
+      '  // id: "commented"',
+      '  { other: 1, id: "inline" },',
+      '    id: "Upper",',
+      "];",
+      'const AFTER = [\n  { id: "after" },\n];',
+    ].join("\n");
+    expect(declaredCheckIds(source)).toEqual(["one", "two-words"]);
+  });
+
+  it("declares nothing without a CHECKS block", () => {
+    expect(declaredCheckIds('const X = [\n  { id: "loose" },\n];\n')).toEqual([]);
+  });
+});
+
+describe("check", () => {
+  it("accepts gate ids declared by the judged tree's runner, read as text", () => {
+    const root = mkdtempSync(join(tmpdir(), "agents-md-"));
+    try {
+      writeFileSync(join(root, "AGENTS.md"), agentsMd(["| New check | `gate:fresh` |"]));
+      expect(check(["format"], root)).toMatchObject({ status: "fail" });
+      expect(check(["format"], root).output).toContain('unknown gate check "gate:fresh"');
+      mkdirSync(join(root, "tools", "gate"), { recursive: true });
+      // Importing this file would exit; the check must only read it.
+      writeFileSync(
+        join(root, GATE_RUNNER),
+        'process.exit(3);\nexport const CHECKS = [\n  { id: "fresh", phase: "static" },\n];\n',
+      );
+      expect(check(["format"], root)).toEqual({ status: "pass", output: "AGENTS.md ok" });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -38,22 +38,22 @@ and PRD that changes scope.
 A rule without an enforcer is a defect: add the enforcer or delete the rule. Judgment calls live in
 skills, not here.
 
-| Rule                                                                | Enforced by                                            |
-| ------------------------------------------------------------------- | ------------------------------------------------------ |
-| Code is formatted, lint-clean, type-safe, tested                    | `gate:format` `gate:lint` `gate:typecheck` `gate:test` |
-| No inline lint suppressions; exceptions are config changes          | `eslint.config.js`                                     |
-| `core` is pure; packages import each other only through their entry | `gate:boundaries`                                      |
-| Every proof criterion has a captured, current, re-runnable proof    | `gate:evidence` `ci:gate`                              |
-| Code changes are reviewed by a second agent before ship             | `gate:review`                                          |
-| Skills follow the Agent Skills spec                                 | `gate:skills`                                          |
-| Rules here name a real enforcer; this file stays under 120 lines    | `gate:agents-md`                                       |
-| Corrections are recorded with a source                              | `gate:corrections`                                     |
-| No `CLAUDE.md`; no paths that differ only by case                   | `gate:repo-files`                                      |
-| A session on an `agent/*` branch cannot end on a red gate           | `hook:stop`                                            |
-| No push on a red gate; no direct push to main                       | `.githooks/pre-push` `ci:gate`                         |
-| No force-push, `--no-verify`, or manual `gh pr merge`               | `hook:command-guard`                                   |
-| PRs touching protected paths never auto-merge                       | `ci:protected-paths` `tools/ticket.mjs`                |
-| Only Ready tickets with closed blockers start; one in progress      | `tools/ticket.mjs`                                     |
+| Rule                                                                         | Enforced by                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Code is formatted, lint-clean, type-safe, tested                             | `gate:format` `gate:lint` `gate:typecheck` `gate:test` |
+| No inline lint suppressions; exceptions are config changes                   | `eslint.config.js`                                     |
+| `core` is pure; packages import each other only through their entry          | `gate:boundaries`                                      |
+| Every proof criterion has a captured, current, re-runnable proof             | `gate:evidence` `ci:gate-exec`                         |
+| Code changes are reviewed by a second agent before ship                      | `gate:review`                                          |
+| Skills follow the Agent Skills spec                                          | `gate:skills`                                          |
+| Rules here name a real enforcer; this file stays under 120 lines             | `gate:agents-md`                                       |
+| Corrections are recorded with a source                                       | `gate:corrections`                                     |
+| No `CLAUDE.md`; no paths that differ only by case; no tracked `node_modules` | `gate:repo-files`                                      |
+| A session on an `agent/*` branch cannot end on a red gate                    | `hook:stop`                                            |
+| No push on a red gate; no direct push to main                                | `.githooks/pre-push` `ci:gate`                         |
+| No force-push, `--no-verify`, or manual `gh pr merge`                        | `hook:command-guard`                                   |
+| PRs touching protected paths never auto-merge                                | `ci:protected-paths` `tools/ticket.mjs`                |
+| Only Ready tickets with closed blockers start; one in progress               | `tools/ticket.mjs`                                     |
 
 ## Protected paths
 

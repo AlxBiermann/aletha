@@ -1,7 +1,7 @@
 import { ROOT, run } from "./sh.mjs";
 
-function git(args) {
-  const result = run("git", args);
+function git(args, root) {
+  const result = run("git", args, { cwd: root });
   if (result.code !== 0) {
     throw new Error(`git ${args.join(" ")} failed (exit ${result.code}): ${result.out.trim()}`);
   }
@@ -32,14 +32,15 @@ export function issueFromBranch(branch = currentBranch()) {
 }
 
 /**
- * Files changed since the merge base with `base`, plus uncommitted and untracked files.
- * Renames count as delete + add, so both paths are listed. Repo-relative POSIX paths, sorted.
+ * Files changed since the merge base with `base`, plus uncommitted and untracked files, in the
+ * checkout at `root`. Renames count as delete + add, so both paths are listed. Repo-relative POSIX
+ * paths, sorted.
  */
-export function changedFiles(base = "origin/main") {
-  const mergeBase = git(["merge-base", base, "HEAD"]).trim();
+export function changedFiles(base = "origin/main", root = ROOT) {
+  const mergeBase = git(["merge-base", base, "HEAD"], root).trim();
   const files = new Set([
-    ...splitZ(git(["diff", "--name-only", "--no-renames", "-z", mergeBase])),
-    ...splitZ(git(["ls-files", "--others", "--exclude-standard", "-z"])),
+    ...splitZ(git(["diff", "--name-only", "--no-renames", "-z", mergeBase], root)),
+    ...splitZ(git(["ls-files", "--others", "--exclude-standard", "-z"], root)),
   ]);
   return [...files].sort();
 }

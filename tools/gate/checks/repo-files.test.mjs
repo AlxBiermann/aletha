@@ -24,4 +24,20 @@ describe("repoFileProblems", () => {
   it("does not report a path listed twice as a collision", () => {
     expect(repoFileProblems(["a.md", "a.md"])).toEqual([]);
   });
+
+  it("rejects a tracked node_modules path at any depth, in any case, and a node_modules link", () => {
+    expect(
+      repoFileProblems([
+        "node_modules/coffeescript/index.js",
+        "packages/cli/Node_Modules/x/package.json",
+        "packages/core/node_modules",
+        "docs/node_modules.md",
+        "tools/my_node_modules/a.mjs",
+      ]),
+    ).toEqual([
+      "node_modules/coffeescript/index.js: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
+      "packages/cli/Node_Modules/x/package.json: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
+      "packages/core/node_modules: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
+    ]);
+  });
 });

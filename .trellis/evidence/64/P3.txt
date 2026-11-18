@@ -1,0 +1,10 @@
+✖ corrections
+
+✖ corrections
+.trellis/corrections.jsonl:9: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+gate: RED (corrections)
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB/.git/info: Directory not empty
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB/.git: Directory not empty
+rm: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pXsvhaqMMB: Directory not empty
