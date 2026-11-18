@@ -1,6 +1,6 @@
 // Stage 0 gate: `pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix]`.
 // Without flags it runs every check: the same command in the stop hook, pre-push, and locally.
-// CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the base
+// CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the default
 // branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
 // `--phase exec` in the PR checkout.
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -105,7 +105,7 @@ export const CHECKS = [
   {
     id: "repo-files",
     phase: "static",
-    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Untrack node_modules",
+    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths",
     run: ({ root }) => repoFiles.check(root),
   },
   {

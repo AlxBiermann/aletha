@@ -989,7 +989,7 @@ function requireCoverage(n, body, root = ROOT) {
  * `coverage [--root <dir>]`: every proof id of the branch's issue has a run in the evidence bundle
  * of the checkout at `--root` (default: this one). Branch and bundle come from that tree, read as
  * data; the policy (which repo's issue defines the proof ids) comes from this checkout, so in CI
- * the base branch's tools and policy judge the PR.
+ * the default branch's tools and policy judge the PR.
  */
 function cmdCoverage(args, ctx) {
   const { positional, flags } = parseArgs(args, ["root"]);

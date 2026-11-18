@@ -35,9 +35,9 @@ describe("repoFileProblems", () => {
         "tools/my_node_modules/a.mjs",
       ]),
     ).toEqual([
-      "node_modules/coffeescript/index.js: a node_modules path in the repo; untrack it (git rm -r --cached)",
-      "packages/cli/Node_Modules/x/package.json: a node_modules path in the repo; untrack it (git rm -r --cached)",
-      "packages/core/node_modules: a node_modules path in the repo; untrack it (git rm -r --cached)",
+      "node_modules/coffeescript/index.js: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
+      "packages/cli/Node_Modules/x/package.json: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
+      "packages/core/node_modules: a node_modules path git lists; delete it, or untrack it with git rm -r --cached",
     ]);
   });
 });

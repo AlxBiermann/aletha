@@ -7,6 +7,8 @@
 import { posix } from "node:path";
 import { ROOT, run } from "../../lib/sh.mjs";
 
+const NODE_MODULES_FIX = "delete it, or untrack it with git rm -r --cached";
+
 /** Problems with a list of repo-relative paths; empty when the list is clean. */
 export function repoFileProblems(paths) {
   const unique = [...new Set(paths)].sort();
@@ -16,7 +18,7 @@ export function repoFileProblems(paths) {
       problems.push(`${path}: agent instructions file read instead of AGENTS.md`);
     }
     if (path.split("/").some((segment) => segment.toLowerCase() === "node_modules")) {
-      problems.push(`${path}: a node_modules path in the repo; untrack it (git rm -r --cached)`);
+      problems.push(`${path}: a node_modules path git lists; ${NODE_MODULES_FIX}`);
     }
   }
   const byFolded = new Map();

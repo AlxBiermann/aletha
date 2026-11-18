@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -68,5 +68,22 @@ describe("--root", () => {
     writeFileSync(join(dir, "file"), "");
     expect(parseArgs(["--root"]).error).toMatch(/--root needs a directory/);
     expect(parseArgs(["--root", join(dir, "file")]).error).toMatch(/is not a directory/);
+  });
+});
+
+describe("the required gate job in .github/workflows/gate.yml", () => {
+  const yaml = readFileSync(join(ROOT, ".github", "workflows", "gate.yml"), "utf8");
+  const job = /^ {2}gate:\n([\s\S]*?)(?=^ {2}\S)/m.exec(yaml)?.[1] ?? "";
+
+  it("checks repo files before it installs pr/, so no tracked node_modules is ever loaded", () => {
+    const repoFiles = job.indexOf("--only repo-files --root pr");
+    const install = job.indexOf("pnpm install");
+    expect(repoFiles).toBeGreaterThan(-1);
+    expect(install).toBeGreaterThan(repoFiles);
+  });
+
+  it("restores no dependency cache, which a PR-scope run could have written", () => {
+    expect(job).toContain("node-version-file: base/.nvmrc");
+    expect(job).not.toMatch(/^\s+(cache|cache-dependency-path):/m);
   });
 });
