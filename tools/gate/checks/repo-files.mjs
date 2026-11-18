@@ -5,7 +5,8 @@
 // matches it, and `pnpm install` leaves unknown entries in place) would put PR code into the gate's
 // tools, for example a transpiler dependency-cruiser loads at startup.
 import { posix } from "node:path";
-import { ROOT, run } from "../../lib/sh.mjs";
+import { committablePaths } from "../../lib/git.mjs";
+import { ROOT } from "../../lib/sh.mjs";
 
 const NODE_MODULES_FIX = "delete it, or untrack it with git rm -r --cached";
 
@@ -32,15 +33,8 @@ export function repoFileProblems(paths) {
   return problems;
 }
 
-/** Tracked and untracked, non-ignored paths under `root`. */
-function repoPaths(root) {
-  const result = run("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: root });
-  if (result.code !== 0) throw new Error(`git ls-files failed:\n${result.out}`);
-  return result.stdout.split("\0").filter((path) => path !== "");
-}
-
 export function check(root = ROOT) {
-  const paths = repoPaths(root);
+  const paths = committablePaths(root);
   const problems = repoFileProblems(paths);
   return problems.length === 0
     ? { status: "pass", output: `${paths.length} paths ok` }

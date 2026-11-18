@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "issue": 53,
+  "reviewer": "omp reviewer subagents (Ticket53.Review53, then re-reviews Rereview53, Rereview53c, Rereview53d, Rereview53e, Rereview53f)",
+  "changedHash": "0605ae04a9332e9d10ff89177e6794ea33f25617563397ea60ce40687b0f256e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 9,
+      "summary": "`actions-pinned` only sees block-style `uses:` at line start, so a flow mapping (`- { uses: actions/checkout@v7 }`), a quoted key (`\"uses\":` / `'uses':`), `uses :` with a space, and a workflow with lone-CR line endings all pass green (zizmor flags each); fail closed on any other `uses` key form and on lone CR, with one rejecting test per form.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 18,
+      "summary": "The GitHub pattern demands exactly 36 alphanumerics, so the stateless installation-token format `ghs_<appid>_<JWT>` (about 520 chars, with `_`, `.`, `-`), which GitHub began issuing for the Actions `GITHUB_TOKEN` in April 2026, is not found (`findSecrets` returned `[]`); add `ghs_[A-Za-z0-9._-]{36,}` as GitHub recommends, with a run-time-built detecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".github/workflows/gate.yml",
+      "line": 170,
+      "summary": "`python3 -m venv` runs with the PR checkout as cwd, which Python puts first on `sys.path`, so a root `venv.py` (unprotected) executes in `workflow-lint` and can plant a fake `zizmor` that prints the green line; use `python3 -I -m venv` or install before the checkout, since the job is documented as data-only and proposed as a required check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 81,
+      "summary": "A file with a NUL in its first 8000 bytes is skipped whole, and transcripts are written raw (`tools/evidence.mjs:142`), so a `P<n>.txt` holding one NUL plus a token passes, as does a UTF-16 file; scan NUL-containing files as latin1 (the patterns are ASCII) or at least never skip evidence transcripts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 69,
+      "summary": "ENOENT is treated as 'deleted' and skipped, but `run()` decodes `git ls-files` output as UTF-8, so a tracked file whose name has a non-UTF-8 byte (legal on the Linux runner) becomes a U+FFFD path and is never scanned; take deleted paths from `git ls-files -d -z` and fail on any other unreadable path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 214,
+      "summary": "`main-red` now also fires on `audit` and `workflow-lint`, but its issue body still says 'The gate failed' with the sole criterion '`pnpm gate` exits 0', which is already true for an advisory, a zizmor finding or a registry outage while the issue blocks every `start`; name the failed job in the body and add the matching criterion (`pnpm audit --audit-level high` exits 0).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 57,
+      "summary": "`repoPaths` copies `repo-files.mjs:36-40` and spawns the same `git ls-files -co --exclude-standard -z` a second time in every gate run (checklist 14); export one helper and share it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 25,
+      "summary": "A `./` reference passes and only `.github/workflows` is read, so a local composite action whose `action.yml` holds `uses: actions/setup-node@v7` is green in `gate:actions-pinned`; apply `workflowProblems` to the `action.yml`/`action.yaml` files too, or document the gap as flow-style is.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": null,
+      "summary": "P6 proves `workflow-lint` only by grepping `gate.yml` for strings, and no PR exists yet so the job has never run; nothing recorded shows zizmor passes on the two workflows, that the inline ignore is honoured, or a rejecting case (checklist 11), so add a proof or name the first PR run as the evidence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 88,
+      "summary": "The check passes with '0 text files scanned' (reproduced with `--root` inside an ignored directory of an enclosing repo), so it is green when it did nothing (checklist 7); fail when `scanned === 0`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 17,
+      "summary": "`SECRET_PATTERNS` is exported but nothing imports it (checklist 14); drop the `export` or have the test assert one detecting sample per family against it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 8,
+      "summary": "`WORKFLOWS_DIR = \".github/workflows\"` is already defined in `agents-md.mjs:10` (checklist 13); share one constant.",
+      "resolution": "wontfix: actions-pinned now selects workflows with a path regex and has no such constant; the path is fixed by GitHub, not a repo choice"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/gate.yml",
+      "line": 178,
+      "summary": "The two new result-line greps read `2>&1` output with no `NO_COLOR` (checklist 10); they fail closed and zizmor emitted no colour when piped with `CI=true`, but set `NO_COLOR: \"1\"` on both steps so the `^` anchors cannot break.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 14,
+      "summary": "USES_ANY misses valid `uses` key forms, so `steps: [uses: actions/checkout@v7]`, `? uses` / `: ref`, `\"u\\x73es\": ref`, an alias key (`X: &k uses` … `- *k : ref`) and a flow mapping with `uses` and `:` on separate lines all leave the gate GREEN; fail closed on every key form the line reader cannot follow (add `[`, a `uses` token with no colon on its line, `?` keys, alias keys, double-quoted keys with `\\` escapes) or read the files with a real YAML tokenizer, with one rejecting test per form.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 45,
+      "summary": "The new skip of lines starting with `#` also skips the continuation of a multi-line quoted scalar, so `- { name: \"a` / `# b\", uses: actions/checkout@v7 }` is GREEN while zizmor reads it as a checkout step; do not skip `#` lines (a `uses:` in a comment then counts as a finding), or track open quotes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 42,
+      "summary": "Lines are split on CRLF/CR/LF only, but YamlDotNet's `IsBreak` also accepts U+0085, U+2028 and U+2029, so `# c<U+2028>  - uses: actions/checkout@v7` hides a step behind a comment exactly as the lone CR did; split on `/\\r\\n|[\\r\\n\\u0085\\u2028\\u2029]/` and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/git.mjs",
+      "line": 21,
+      "summary": "`committablePaths` decodes names lossily (invalid UTF-8 becomes U+FFFD) and dedupes, so a same-named U+FFFD decoy file is read in place of the real one in `secrets`, and `actions-pinned` (line 63, `existsSync` filter) silently skips such a workflow and reports `skip`; throw in the helper when a listed name contains U+FFFD, and skip only `deletedPaths` in `actions-pinned`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/secrets.mjs",
+      "line": 89,
+      "summary": "A UTF-16 file still hides a token because latin1 decoding leaves a NUL between every character (a UTF-16LE file holding a `ghp_` token returns `pass`, `1 files scanned`); also scan the text with NUL bytes removed and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/secrets.test.mjs",
+      "line": null,
+      "summary": "No rejecting test covers the new rule that a listed path that cannot be read is red (only the accepting deleted-file case and the empty tree are tested); add one, e.g. a `chmod 000` file or a Linux-only file with a byte name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 63,
+      "summary": "`actions-pinned` now spawns its own `git ls-files -co`, the third identical listing per gate run after `repo-files` and `secrets` (checklist 14); list once in `run.mjs` and pass the paths to the three checks.",
+      "resolution": "wontfix: about 10 ms per spawn against a 2-minute budget; passing the list through run.mjs or a cache couples the check signatures or adds stale state for no measurable gain"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 79,
+      "summary": "scanLine opens a quote at any ' or \" even inside a plain scalar (it's), so its quote state falls out of step with YAML and a real double-quoted scalar can hide a comment start, a # line, brackets or an escaped key (`- {env: {A: it's}, name: \"o'}} # \", uses: evil/action@v1}` passes); open a quote only where a scalar can start, make any other quote character a finding, and add a rejecting test per variant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 95,
+      "summary": "blockParent returns -1 for a block scalar header alone on its line (`name:` / `  |` / `  CI`), so every later line is skipped as scalar text and an unpinned `uses` below passes; make a `|` or `>` header that does not follow `key:` or `- ` on the same line a finding, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 75,
+      "summary": "`\\s`, `\\S`, `trim()` and `trimStart()` (lines 34, 75, 108, 111) count NBSP, U+3000 and U+FEFF as whitespace while YAML knows only space and tab, so `uses: evil/action@<40 hex><NBSP>#v1` passes as pinned although YAML yields the mutable ref `<40 hex><NBSP>#v1`, and a line starting with NBSP `#` is skipped as a comment although it is a key; use `[ \\t]` throughout or make other whitespace a finding, and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 19,
+      "summary": "Splitting on lone CR, U+0085, U+2028 and U+2029 is right only for parsers that treat them as line breaks; for one that does not, `    # note<U+2028>x: |` is one comment but gives the check a column-0 `x: |` that hides the rest of the file, so the unpinned `uses` below passes; make these four characters a finding instead of a line end.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 26,
+      "summary": "NODE_PROPERTY misses an alias, anchor or tag directly after the colon of a quoted flow key (`{\"steps\":*s}`), which the header comment and docs/architecture.md say is a finding; add the colon-without-space case to the pattern and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 136,
+      "summary": "A workflow stored as UTF-16 is read as UTF-8, contains no `uses` word and passes (`check` returns pass on a UTF-16LE file with `uses: evil/action@v1`); fail on a NUL or U+FFFD in the decoded text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 113,
+      "summary": "The fail-closed messages misname the construct and give no usable fix (`name: Don't skip` reports a quoted scalar continuing on the next line, `run: printf \"%s\\n\" x` reports a double-quoted escape, prose containing `uses` says to write `uses: <ref> # <tag>`, all ending in `rewrite the line`); say what to do: quote the whole value or move the text into a block scalar.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/secrets.test.mjs",
+      "line": 157,
+      "summary": "`utf16le` and `ucs2` are the same Node encoding, so the loop tests one case twice and big-endian is untested; replace `ucs2` with a byte-swapped buffer.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 116,
+      "summary": "A `- <value>`, bare `-`, or indented `---`/`...` line that is deeper than a preceding `key: <plain>` line is accepted as a new entry, but every parser folds it into the plain scalar, so `uses: docker://alpine@sha256:<64 hex>` followed by `    - evil` passes while the parser's value is `docker://…@sha256:<hex> - evil` (same for `./x`); report a non-comment line indented deeper than a preceding line whose value was a non-empty scalar, and accept `---`/`...` only at column 0.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 152,
+      "summary": "Block scalar extent is `indent > parent`, not the scalar's content indentation, so `- run: |` / 12-space `echo` / 9-space `:` / 10-space `uses: evil/a@v1` passes while `yaml` 2.9.1 parses it without errors as `{run, \"\": {uses: evil/a@v1}}` (libyaml parsers and js-yaml reject it); record the content indentation (first non-blank line, or parent plus the explicit indicator) and report a non-blank line indented between parent and content.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 113,
+      "summary": "Some messages name no fix or one that does not work: the tab/non-ASCII message says \"quote the whole value\" but `name: \"Prüfung\"` fails with the same message, the two unclosed-quote messages and the flow-sequence message name no fix, and a quoted key (`\"on\": push`) or trailing spaces after `|` or `'x'` are told to \"quote the whole value\"; either allow non-ASCII inside a complete quoted scalar or name only the block scalar, and give each of the other cases its own fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.test.mjs",
+      "line": 61,
+      "summary": "Several grammar constraints have no rejecting test (removing each one in a scratch copy left the suite green): content after a document marker (`--- {uses: a/b@v1}`, `--- |`), an unclosed single-quoted scalar, text after a block header (`run: | x`, `|0`), a plain value ending in `:`, the indicators `*`, `%`, `@`, backtick, `-`, `,`, `]`, `}`, `:`, a nested `- - |` block parent, control characters, and the block reset after a refused character; add one case each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 42,
+      "summary": "`parseValue` is exported but nothing imports it (checklist item 14); drop the `export` or test it directly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 141,
+      "summary": "Docs and code differ in three small places: \"a quoted scalar without escapes\" although `''` is accepted in single quotes, \"outside comments only printable ASCII\" although `name: 'x #ü'` passes, and \"Each finding says what to rewrite\" (line 145) although three messages do not; align the text or the code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 182,
+      "summary": "A blank or spaces-only line resets `scalar` (lines 190-191), so `uses: docker://…@sha256:<digest>` + blank line + `      - evil` is green while yaml, js-yaml, PyYAML, libyaml and ruamel all read the value as `<digest>\\n- evil`; keep `scalar` across blank lines (`if (scalar !== null && /^ *$/.test(line)) continue;` before the continuation test) and add the blank-line case to the continuation test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 133,
+      "summary": "Any line that starts with a quote and is not `key: value` is reported as \"a quoted key; write the key unquoted\", including a quoted value on its own line (`name:` / `  \"CI gate\"`) and `- [a]: b`; use that message only when the closed quoted token is followed by ` *:` and fall back to the \"neither key: value nor - value\" message otherwise.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/actions-pinned.mjs",
+      "line": 173,
+      "summary": "The block-content rule also rejects two forms all five parsers accept, a trailing comment indented between the key and the content, and `|2`-style headers whose first line is deeper than later ones, and \"indent it like the first line\" turns that comment into scalar text; either let the message also offer \"or outdent a comment to the key's column\" or state both restrictions in the header comment and `docs/architecture.md`.",
+      "resolution": "fixed"
+    }
+  ]
+}

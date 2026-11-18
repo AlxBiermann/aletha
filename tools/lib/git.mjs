@@ -14,6 +14,30 @@ function splitZ(out) {
 }
 
 /**
+ * Paths git would commit from the working tree at `root`: tracked plus untracked, minus ignored
+ * (a tracked file counts even when ignored). Repo-relative POSIX paths, sorted, unique. Throws on
+ * a name that is not valid UTF-8: decoded, it would become another name (U+FFFD), so checks would
+ * read a different file or none.
+ */
+export function committablePaths(root = ROOT) {
+  const paths = [
+    ...new Set(splitZ(git(["ls-files", "-co", "--exclude-standard", "-z"], root))),
+  ].sort();
+  const lossy = paths.filter((path) => path.includes("\uFFFD"));
+  if (lossy.length > 0) {
+    throw new Error(
+      `file names that are not valid UTF-8 (shown with U+FFFD): ${lossy.join(", ")}; rename them`,
+    );
+  }
+  return paths;
+}
+
+/** Tracked paths that are deleted from the working tree at `root`. */
+export function deletedPaths(root = ROOT) {
+  return splitZ(git(["ls-files", "-d", "-z"], root));
+}
+
+/**
  * Current branch name of the checkout at `root`. `GITHUB_HEAD_REF` names the PR branch only inside
  * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is
  * ignored. `HEAD` when detached.

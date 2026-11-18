@@ -5,11 +5,13 @@
 // `--phase exec` in the PR checkout.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as featureMap from "./checks/feature-map.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
+import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 import { REVIEW_HINT, reviewCheck } from "../review.mjs";
@@ -108,6 +110,18 @@ export const CHECKS = [
     phase: "static",
     fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths",
     run: ({ root }) => repoFiles.check(root),
+  },
+  {
+    id: "secrets",
+    phase: "static",
+    fix: "remove the secret (and revoke it if real); tests and proofs build secret-shaped strings at run time",
+    run: ({ root }) => secrets.check(root),
+  },
+  {
+    id: "actions-pinned",
+    phase: "static",
+    fix: "pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha",
+    run: ({ root }) => actionsPinned.check(root),
   },
   {
     id: "skills",

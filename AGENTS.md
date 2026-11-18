@@ -50,6 +50,9 @@ skills, not here.
 | Rules here name a real enforcer; this file stays under 120 lines                 | `gate:agents-md`                                       |
 | Corrections are recorded with a source                                           | `gate:corrections`                                     |
 | No `CLAUDE.md`; no paths that differ only by case; no tracked `node_modules`     | `gate:repo-files`                                      |
+| No secrets in files git would commit, evidence transcripts included              | `gate:secrets`                                         |
+| Workflows pin actions by commit SHA and pass zizmor                              | `gate:actions-pinned` `ci:workflow-lint`               |
+| No high or critical advisory in the dependencies                                 | `ci:audit`                                             |
 | `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal    | `gate:lint`                                            |
 | A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate | `hook:stop`                                            |
 | No push on a red gate; no direct push to main                                    | `.githooks/pre-push` `ci:gate`                         |
