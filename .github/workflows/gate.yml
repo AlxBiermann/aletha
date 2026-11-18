@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out the PR head into pr/
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: pr
@@ -37,7 +37,7 @@ jobs:
       # PR was opened or last pushed, so a PR that merged main later would keep an old gate) and not
       # the PR's target branch (any pushed branch, with any tools/).
       - name: Check out the judging gate into base/
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.sha }}
           path: base
@@ -47,12 +47,12 @@ jobs:
             /tools/
             /.nvmrc
             /.trellis/policy.json
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: pr/package.json
       # No dependency cache: a cache entry a `gate-exec` run (PR code) saved in the PR's scope is
       # restored first, so it could plant code in the store this job installs from.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: base/.nvmrc
       # Bootstrap: a judging commit from before the phase split (#64) has no `--phase`/`--root` in
@@ -122,14 +122,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           # Proof commands re-run below; they must not find a GitHub token in .git/config.
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -149,8 +149,69 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node tools/evidence.mjs rerun --check
 
+  # Workflow lint. zizmor reads the PR head's .github/ as data: offline (no API lookups, so no
+  # token), with no config file (a PR could add one), honouring only inline `zizmor: ignore[…]`
+  # comments in the protected workflow files. A job and not a gate check: it needs Python and a
+  # download, and the gate must run offline and dependency-free in the stop hook and pre-push.
+  workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Exact version and wheel hash (manylinux x86_64): pip installs no other file.
+      - name: Install zizmor
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          echo 'zizmor==1.32.0 --hash=sha256:84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071' > "$RUNNER_TEMP/zizmor-requirements.txt"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor-requirements.txt"
+      # Fail closed: green only on exit 0 with zizmor's no-findings line.
+      - name: zizmor
+        shell: bash
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-config .github 2>&1 | tee "$RUNNER_TEMP/zizmor.txt"
+          if ! grep -q '^No findings to report' "$RUNNER_TEMP/zizmor.txt"; then
+            echo "::error::zizmor exited 0 without its 'No findings to report' line"
+            exit 1
+          fi
+
+  # Dependency audit of the PR head's lockfile against the npm advisory database: no install, no
+  # token. A job and not a gate check: it needs the network. Not a required check: its verdict
+  # changes with the advisory database, not only with the PR (see docs/architecture.md); on main it
+  # opens a main-red issue through the job below.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Fail closed: green only on exit 0 with one of pnpm's two summary lines.
+      - name: pnpm audit
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt"
+          if ! grep -Eq '^(No known vulnerabilities found|Severity: )' "$RUNNER_TEMP/audit.txt"; then
+            echo "::error::pnpm audit exited 0 without its summary line"
+            exit 1
+          fi
+
   main-red:
-    needs: [gate, gate-exec]
+    needs: [gate, gate-exec, audit, workflow-lint]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

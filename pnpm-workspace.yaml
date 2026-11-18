@@ -1,2 +1,8 @@
 packages:
   - "packages/*"
+# `pnpm audit` (job `audit` in .github/workflows/gate.yml). Each ignore names why it is safe; keep
+# auditConfig the last key (the ticket #53 proof deletes it to show the audit rejects the advisory).
+auditConfig:
+  ignoreGhsas:
+    # picomatch ReDoS: GitHub withdrew this advisory, but the npm audit endpoint still serves it.
+    - GHSA-fc5q-39xc-vjpf
