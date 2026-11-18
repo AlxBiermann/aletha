@@ -152,10 +152,12 @@ describe("secrets: check", () => {
 });
 
 describe("secrets: findSecretsInBytes", () => {
-  it("secrets: finds a token stored as UTF-16", () => {
+  it("secrets: finds a token stored as UTF-16 LE or BE", () => {
     const token = SAMPLES["npm token"][0];
-    for (const encoding of ["utf16le", "ucs2"]) {
-      const findings = findSecretsInBytes(Buffer.from(`x\n${token}\n`, encoding));
+    const littleEndian = Buffer.from(`x\n${token}\n`, "utf16le");
+    const bigEndian = Buffer.from(littleEndian).swap16();
+    for (const bytes of [littleEndian, bigEndian]) {
+      const findings = findSecretsInBytes(bytes);
       expect(findings.map((f) => [f.line, f.family])).toEqual([[2, "npm token"]]);
     }
     const twice = findSecretsInBytes(Buffer.from(`\0${token}`));

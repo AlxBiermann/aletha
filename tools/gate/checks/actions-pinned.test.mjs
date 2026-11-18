@@ -38,6 +38,8 @@ describe("actions-pinned: usesProblem", () => {
 });
 
 describe("actions-pinned: workflowProblems", () => {
+  const firstProblem = (yaml) => workflowProblems("w.yml", `steps:\n${yaml}\n`)[0] ?? "";
+
   it("names file and line of every unpinned uses", () => {
     const text = [
       "jobs:",
@@ -48,7 +50,7 @@ describe("actions-pinned: workflowProblems", () => {
       "        uses: actions/setup-node@v7",
       "      # uses: actions/checkout@v7 in a comment is not a step",
       "  b:",
-      "    uses: org/repo/.github/workflows/x.yml@main\r",
+      "    uses: org/repo/.github/workflows/x.yml@main\r\n",
     ].join("\n");
     expect(workflowProblems(".github/workflows/x.yml", text)).toEqual([
       expect.stringMatching(/^\.github\/workflows\/x\.yml:6: actions\/setup-node@v7 is not pinned/),
@@ -56,40 +58,40 @@ describe("actions-pinned: workflowProblems", () => {
     ]);
   });
 
-  it("fails closed on uses keys it cannot read as one block line", () => {
-    for (const line of [
-      "      - { uses: actions/checkout@v7 }",
-      `      - { name: x, uses: actions/checkout@${SHA} }`,
-      '      - "uses": actions/checkout@v7',
-      "      - 'uses': actions/checkout@v7",
-      "      - uses : actions/checkout@v7",
-      "      - Uses: actions/checkout@v7",
-      "    steps: [uses: actions/checkout@v7]",
-    ]) {
-      expect(workflowProblems("w.yml", `steps:\n${line}\n`), line).toEqual([
-        expect.stringMatching(/^w\.yml:2: a "uses" the check cannot read as a block key/),
-      ]);
-    }
+  it("reports every line outside its grammar, with what to rewrite", () => {
+    const cases = [
+      ["      - { uses: actions/checkout@v7 }", "a flow mapping"],
+      [`      - { name: x, uses: actions/checkout@${SHA} }`, "a flow mapping"],
+      ["      - {env: {A: it's}, name: \"o'}} # \", uses: evil/action@v1}", "a flow mapping"],
+      ['{"steps":*s}', "a line that is neither"],
+      ["      - { name: x,\n          uses: actions/checkout@v7 }", "a flow mapping"],
+      ['      - "uses": actions/checkout@v7', "text after the value"],
+      ["      - 'uses': actions/checkout@v7", "text after the value"],
+      ["      - uses : actions/checkout@v7", 'contains ": "'],
+      ["      - Uses: actions/checkout@v7", 'a "Uses" key'],
+      ["    steps: [uses: actions/checkout@v7]", "a flow sequence other than"],
+      ['      - "u\\x73es": actions/checkout@v7', "a backslash escape"],
+      ["      - ? uses\n        : actions/checkout@v7", 'YAML indicator "?"'],
+      ["x: &k uses\n      - *k : actions/checkout@v7", 'YAML indicator "&"'],
+      ["      - !!str uses: actions/checkout@v7", 'YAML indicator "!"'],
+      ['      - name: "a\n# b", uses: actions/checkout@v7', "does not close on its line"],
+      ["  name:\n    |\n    CI\n  uses: actions/checkout@v7", "a line that is neither"],
+      [`      - uses: actions/checkout@${SHA}\u00a0#v1`, "non-ASCII character"],
+      ["\u00a0# not a comment to YAML\n  - uses: actions/checkout@v7", "non-ASCII character"],
+      ["\t- uses: actions/checkout@v7", "a tab"],
+    ];
+    for (const [yaml, problem] of cases) expect(firstProblem(yaml), yaml).toContain(problem);
   });
 
-  it("fails closed on YAML it cannot follow line by line", () => {
-    const cases = [
-      ["escape", '      - "u\\x73es": actions/checkout@v7', "backslash escape"],
-      ["complex key", "      - ? uses\n        : actions/checkout@v7", "complex key"],
-      ["alias key", "x: &k uses\nsteps:\n      - *k : actions/checkout@v7", "tag, anchor or alias"],
-      ["tag", "      - !!str uses: actions/checkout@v7", "tag, anchor or alias"],
-      [
-        "flow mapping",
-        "      - { name: x,\n          uses: actions/checkout@v7 }",
-        "flow collection",
-      ],
-      ["quoted scalar", '      - { name: "a\n# b", uses: actions/checkout@v7 }', "quoted scalar"],
-    ];
-    for (const [name, yaml, problem] of cases) {
-      const problems = workflowProblems("w.yml", `steps:\n${yaml}\n`);
-      expect(problems.length, name).toBeGreaterThan(0);
-      expect(problems[0], name).toContain(problem);
+  it("refuses characters YAML parsers disagree on, inside block scalars too", () => {
+    for (const char of ["\r", "\u0085", "\u2028", "\u2029", "\0", "\uFFFD", "\uFEFF"]) {
+      const text = `steps:\n  - run: |\n      # c${char}  x: |\n  - uses: actions/checkout@v7\n`;
+      expect(workflowProblems("w.yml", text), JSON.stringify(char)).toEqual([
+        expect.stringMatching(/^w\.yml:3: .*YAML parsers disagree on it/),
+        expect.stringMatching(/^w\.yml:4: actions\/checkout@v7 is not pinned/),
+      ]);
     }
+    expect(workflowProblems("w.yml", "\uFEFFsteps:\n")).toEqual([]);
   });
 
   it("reads block scalars as text and checks the keys after them", () => {
@@ -101,33 +103,36 @@ describe("actions-pinned: workflowProblems", () => {
       "    uses: actions/checkout@v7",
       "  - name: >-",
       "      folded uses text",
+      "  - |",
+      "    - uses: in a sequence block scalar",
       "  - uses: actions/setup-node@v7",
     ].join("\n");
     expect(workflowProblems("w.yml", text)).toEqual([
       expect.stringMatching(/^w\.yml:5: actions\/checkout@v7 is not pinned/),
-      expect.stringMatching(/^w\.yml:8: actions\/setup-node@v7 is not pinned/),
+      expect.stringMatching(/^w\.yml:10: actions\/setup-node@v7 is not pinned/),
     ]);
   });
 
-  it("counts CR, U+0085, U+2028 and U+2029 as line ends", () => {
-    for (const end of ["\r", "\u0085", "\u2028", "\u2029"]) {
-      const text = `steps:${end}  # c${end}  - uses: actions/checkout@v7${end}`;
-      expect(workflowProblems("w.yml", text), JSON.stringify(end)).toEqual([
-        expect.stringMatching(/^w\.yml:3: actions\/checkout@v7 is not pinned/),
-      ]);
-    }
-  });
-
-  it("passes expressions, quoted globs and words that contain uses", () => {
+  it("passes the YAML the workflows use", () => {
     const text = [
+      "---",
       "on:",
       "  push:",
+      "    branches: [main]",
       "    paths: ['**/*.md', \"x\"]",
       "jobs:",
       "  a:",
       "    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}",
-      "    name: reuses causes # uses: in a comment",
-      `    steps: [{ run: echo }]`,
+      "    name: Don't skip, reuses causes # it's a comment with uses: in it",
+      "    env:",
+      '      RESULTS: "gate: # not a comment"',
+      "    steps:",
+      "      -",
+      "        run: |+2",
+      "            echo",
+      "      - with:",
+      "          ref: ${{ github.event.pull_request.head.sha || github.sha }}",
+      "      - main",
     ].join("\n");
     expect(workflowProblems("w.yml", text)).toEqual([]);
   });

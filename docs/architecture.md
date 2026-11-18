@@ -135,11 +135,14 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     `.github/workflows/*.yml|yaml` and in committed `action.yml|yaml` files to name
     `<owner>/<repo>[/<path>]@<40-hex commit sha>` with the tag in a trailing `# <tag>` comment;
     local `./` actions and `docker://…@sha256:` digests pass. It reads lines, not YAML, so it
-    accepts only a YAML subset it can follow and fails closed on the rest: outside block scalars
-    (`run: |`, read as text), a line that mentions `uses` other than as one block `uses: <ref>`
-    line, opens a quoted scalar or flow collection it does not close, holds a backslash escape in
-    a double-quoted scalar, or starts a node with a tag, anchor, alias or complex key is a
-    finding. CR, U+0085, U+2028 and U+2029 end lines, as in YAML 1.1 parsers.
+    accepts a positive grammar and reports every other line: outside block scalars (`run: |`,
+    read as text) a line is blank, a comment, a document marker, a bare `-`, `<plain key>: <value>`
+    or `- <value>` (after any `- ` prefixes), and a value is a block scalar header, a quoted scalar
+    without escapes, a one-line flow sequence of words or quoted scalars, or a plain scalar that
+    starts with no YAML indicator and holds no `: ` or ` #`. Separators are ASCII spaces; outside
+    comments only printable ASCII is allowed; NUL, U+FFFD, a lone CR, U+0085, U+2028, U+2029 and a
+    BOM after the start are refused anywhere, since YAML parsers disagree on them. Each finding
+    says what to rewrite (quote the value, or move text into a block scalar).
   - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow; Python with
     `-I`, so no file of the PR checkout is importable) on the PR head's `.github/` with `--offline`
     (no token, no API lookups) and `--no-config` (a PR could add a config file). Exceptions are
