@@ -14,9 +14,12 @@ import {
 } from "node:fs";
 import { constants } from "node:os";
 import { dirname, join } from "node:path";
+import { shellJoin } from "../../../../tools/evidence.mjs";
 import { ENV, OWNER_MARKER, ROOT, git, initRepo, makeTempDir } from "./drive.mjs";
 
 const USAGE = "usage: with-copy.mjs [--git] -- <command…>";
+/** Exit code of the helper's own failures (usage, setup), as `env` and `timeout` use it. */
+const HELPER_FAILURE = 125;
 const PROBE_BRANCH = "agent/999-probe";
 /** CI and evidence variables that make repo tools act on the caller's branch instead of the copy. */
 const DROPPED_VARS = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", "TRELLIS_EVIDENCE_RUN"];
@@ -56,17 +59,36 @@ function copyFiles(files, dir) {
   }
 }
 
-/** Links the root and every `packages/*` `node_modules` into `dir`; returns the linked paths. */
+/**
+ * Gives the copy dependencies: the root `node_modules` as a link to this repo's; each
+ * `packages/*` one as a real directory mirrored by `mirrorLinks`, so that workspace links such as
+ * `@trellis/core -> ../../../core` resolve inside the copy. Returns the created paths.
+ */
 function linkDependencies(dir) {
-  const packages = existsSync(join(ROOT, "packages")) ? readdirSync(join(ROOT, "packages")) : [];
   const linked = [];
-  for (const path of ["node_modules", ...packages.map((name) => `packages/${name}/node_modules`)]) {
+  if (existsSync(join(ROOT, "node_modules"))) {
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+    linked.push("node_modules");
+  }
+  const packages = existsSync(join(ROOT, "packages")) ? readdirSync(join(ROOT, "packages")) : [];
+  for (const path of packages.map((name) => `packages/${name}/node_modules`)) {
     if (!existsSync(join(ROOT, path))) continue;
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    symlinkSync(join(ROOT, path), join(dir, path));
+    mirrorLinks(join(ROOT, path), join(dir, path));
     linked.push(path);
   }
   return linked;
+}
+
+/** Mirrors `from` into `to`: links keep their target text, `@scope` dirs recurse, rest link back. */
+function mirrorLinks(from, to) {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const source = join(from, entry.name);
+    const target = join(to, entry.name);
+    if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+    else if (entry.isDirectory() && entry.name.startsWith("@")) mirrorLinks(source, target);
+    else symlinkSync(source, target);
+  }
 }
 
 /** One commit of everything but `excluded`, `origin/main` at it, `agent/999-probe` checked out. */
@@ -78,19 +100,22 @@ function makeRepo(dir, excluded) {
   git(["switch", "-q", "-c", PROBE_BRANCH], dir);
 }
 
+/** Removes the copy; a failure is reported but never replaces the command's exit code. */
+function removeCopy(dir) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    console.error(`with-copy: could not remove ${dir} (${error.message}); drive.mjs cleanup will`);
+  }
+}
+
 function main(argv) {
   const sep = argv.indexOf("--");
   const flags = sep === -1 ? argv : argv.slice(0, sep);
-  const command =
-    sep === -1
-      ? ""
-      : argv
-          .slice(sep + 1)
-          .join(" ")
-          .trim();
+  const command = sep === -1 ? "" : shellJoin(argv.slice(sep + 1)).trim();
   if (command === "" || flags.some((flag) => flag !== "--git")) {
     console.error(USAGE);
-    return 2;
+    return HELPER_FAILURE;
   }
   const dir = makeTempDir();
   try {
@@ -109,9 +134,9 @@ function main(argv) {
     return result.status ?? 128 + (constants.signals[result.signal] ?? 0);
   } catch (error) {
     console.error(`with-copy: ${error.message}`);
-    return 2;
+    return HELPER_FAILURE;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeCopy(dir);
   }
 }
 

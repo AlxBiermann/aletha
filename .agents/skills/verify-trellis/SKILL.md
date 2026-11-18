@@ -56,8 +56,9 @@ removed in a `finally`, also when a case fails. Leftovers from a killed run:
     node .agents/skills/verify-trellis/scripts/drive.mjs cleanup
 
 `cleanup` removes a `trellis-verify-*` directory only when the PID in its marker no longer runs, or
-when it has no marker and is older than one hour. Directories of a concurrent run stay. Check that
-nothing is left once no other run is active:
+when it has no marker and is older than one hour. Directories of a concurrent run stay; so does a
+leftover whose PID the system has since given to an unrelated process (remove that one by hand).
+Check that nothing is left once no other run is active:
 
     test -z "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'trellis-verify-*')"
 
@@ -67,16 +68,20 @@ nothing is left once no other run is active:
 for proofs that write files or need a branch of their own. Use it instead of a hand-built `mktemp`
 copy:
 
-    node tools/evidence.mjs run P2 "agents-md rejects a missing AGENTS.md" --expect-exit 1 -- node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm AGENTS.md && pnpm gate --only agents-md'
+    node tools/evidence.mjs run P2 "agents-md rejects a missing AGENTS.md" --expect-exit 1 --expect-output 'AGENTS.md is missing' -- node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm AGENTS.md && pnpm gate --only agents-md'
 
 - The copy holds every file of `git ls-files -co --exclude-standard` as it is in the working tree
-  (uncommitted changes included, no `.git`), links to the root and every `packages/*`
-  `node_modules`, and the owner marker.
+  (uncommitted changes included, no `.git`) and the owner marker. The root `node_modules` is a
+  link to this repo's; each `packages/*/node_modules` is a directory of links with the original
+  targets, so workspace packages such as `@trellis/core` resolve to the copy's sources.
 - The command runs there with `bash -c`, without `GITHUB_HEAD_REF`, `GITHUB_ACTIONS`,
   `TRELLIS_EVIDENCE_RUN` and inherited `GIT_*` variables, so it behaves the same locally and in
-  CI's evidence re-run. pnpm's install-before-run is off: it would write through the links.
-- Its exit code is the command's; a usage or setup error exits 2 with a message on stderr. The copy
-  is removed afterwards, also when the command fails.
+  CI's evidence re-run. pnpm's install-before-run is off: it would write through the links. One
+  argument after `--` is the script as written; several are quoted and joined, as in
+  `evidence.mjs run`.
+- Its exit code is the command's; a usage or setup error exits 125 with a message on stderr. The
+  copy is removed afterwards, also when the command fails; a failed removal is reported on stderr
+  and left to `cleanup`.
 - `--git` makes the copy a repository: one commit, `refs/remotes/origin/main` at it, branch
   `agent/999-probe` checked out. Links and marker are in `.git/info/exclude`; the tree is clean.
 
