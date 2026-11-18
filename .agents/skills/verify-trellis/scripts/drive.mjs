@@ -391,6 +391,7 @@ const FEATURES = {
       });
       expectSameAsStage0(repo, "lists/hits.txt", 1);
       expectSameAsStage0(repo, "lists/clean.txt", 0);
+      expectSameAsStage0(repo, "lists/missing.txt", 1);
     }),
   "map-drift": () => {
     const map = ".agents/skills/verify-demo/features/greet.md";

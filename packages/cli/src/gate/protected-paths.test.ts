@@ -71,7 +71,9 @@ describe("trellis gate protected-paths", () => {
   it("rejects an unreadable file list", () => {
     const { code, stdout, stderr } = protectedPaths(["--files-from", "does-not-exist.txt"]);
     expect({ code, stdout }).toEqual({ code: 1, stdout: "" });
-    expect(stderr).toContain("protected-paths: cannot read does-not-exist.txt");
+    expect(stderr).toBe(
+      "protected-paths: ENOENT: no such file or directory, open 'does-not-exist.txt'\n",
+    );
   });
 
   it("requires --files-from", () => {

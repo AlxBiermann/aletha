@@ -21,14 +21,16 @@ status: verified
 - No protected file: prints `no protected paths touched (<n> files checked)` and exits 0.
 - Invalid policy (missing `protectedPaths`, unsupported glob syntax, unreadable file): prints
   `policy invalid: <path>` and one indented line per problem starting with the key path, exits 1.
-- Missing `--files-from` or an unreadable list: an error on stderr, exit 1.
+- Missing `--files-from`: commander's error on stderr, exit 1. Unreadable list:
+  `protected-paths: <error>` on stderr, exit 1.
 - Same verdict and output as the Stage 0 check `tools/gate/checks/protected-paths.mjs` that CI's
-  `protected-paths` job runs.
+  `protected-paths` job runs, given the same policy (Stage 0 has no `--policy` option).
 
 ## How to get to it (user POV)
 
 List the files a change touches and pass the list, from the root of the repo whose policy applies:
-`git diff --name-only origin/main...HEAD > files.txt && trellis gate protected-paths --files-from files.txt`.
+`git -c core.quotePath=false diff --name-only --no-renames origin/main...HEAD > files.txt`, then
+`trellis gate protected-paths --files-from files.txt`.
 During development the command is `node packages/cli/src/bin.ts gate protected-paths`. A user sees
 either the single `no protected paths touched` line or the header followed by each protected file
 and the pattern that protects it.
@@ -43,7 +45,7 @@ their patterns (one under a dot-directory, one in other case); `lists/clean.txt`
 `2 files checked`; a policy without `protectedPaths` and one with `!` in a pattern exit 1 naming the
 key path; a missing `--files-from` exits 1. Then it runs Stage 0's
 `tools/gate/checks/protected-paths.mjs` and the CLI with a copy of this repo's policy on both lists
-and asserts identical exit code, stdout and stderr.
+and on a list file that does not exist, and asserts identical exit code, stdout and stderr.
 
 ## Gotchas
 
@@ -53,3 +55,11 @@ and asserts identical exit code, stdout and stderr.
 - `--files-from /dev/stdin` works with a pipe; with no stdin attached the read can fail with
   `EACCES`. Use `/dev/null` for an empty list.
 - Error lines for an invalid policy come from zod; assert on the key path only.
+- Build the list with `--no-renames` and `core.quotePath=false`: plain `git diff --name-only` lists
+  only the new path of a rename (moving a file out of `tools/` would pass) and writes non-ASCII names
+  C-quoted (`"tools/\303\244.mjs"` matches no pattern).
+- The policy is read from the working tree. On the branch being judged, a change that drops a
+  pattern from `.trellis/policy.json` would be judged by its own weakened policy; judge a change
+  with the base branch's policy: `git show origin/main:.trellis/policy.json > base-policy.json`,
+  then `--policy base-policy.json` (CI's `protected-paths` job checks out the base branch for this
+  reason).

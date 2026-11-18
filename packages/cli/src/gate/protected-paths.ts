@@ -18,8 +18,7 @@ export function checkProtectedPaths(filesFrom: string, policyPath: string): numb
       .map((line) => line.trim())
       .filter((line) => line !== "");
   } catch (error) {
-    console.error(`protected-paths: cannot read ${filesFrom}`);
-    console.error(`  ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`protected-paths: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
   const result = readPolicyFile(policyPath);
