@@ -1,0 +1,4 @@
+ INFO zizmor: 🌈 zizmor v1.32.0
+ INFO audit: zizmor: 🌈 completed .github/workflows/gate.yml
+ INFO audit: zizmor: 🌈 completed .github/workflows/protected-paths.yml
+No findings to report. Good job! (1 ignored, 11 suppressed)

@@ -2,7 +2,7 @@
 
 ✖ secrets
 .trellis/evidence/999/P1.txt:1: GitHub token (ghp_…)
-1 secret(s) found in 410 text files (matches redacted)
+1 problem(s) in 412 files (matches redacted)
 fix: remove the secret (and revoke it if real); tests and proofs build secret-shaped strings at run time
 
 gate: RED (secrets)

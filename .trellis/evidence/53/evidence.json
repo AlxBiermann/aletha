@@ -10,7 +10,7 @@
       "expectOutput": "^\\.trellis/evidence/999/P1\\.txt:1: GitHub token \\(ghp_…\\)$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P1.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P2",
@@ -20,17 +20,17 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P2.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P3",
       "claim": "an unpinned action is rejected",
-      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak -E \"s#uses: actions/checkout@[0-9a-f]{40}.*#uses: actions/checkout@v7#\" .github/workflows/gate.yml && node tools/gate/run.mjs --only actions-pinned'",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'sed -i.bak -E \"s#uses: actions/checkout@[0-9a-f]{40}.*#uses: actions/checkout@v7#\" .github/workflows/gate.yml && node tools/gate/run.mjs --only actions-pinned'",
       "expectExit": 1,
       "expectOutput": "^\\.github/workflows/gate\\.yml:[0-9]+: actions/checkout@v7 ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P3.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P4.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "^✔ secrets\\n✔ actions-pinned$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P5.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P6",
@@ -59,7 +59,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P6.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P7",
@@ -68,7 +68,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P7.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P8",
@@ -78,7 +78,7 @@
       "expectOutput": "GHSA-xvch-5gv4-984h",
       "exitCode": 1,
       "transcript": ".trellis/evidence/53/P8.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     },
     {
       "id": "P9",
@@ -87,7 +87,27 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/53/P9.txt",
-      "sourceHash": "2df4ac15aa6665d21c78ce3ba7c2ae2d791a78314cd6b3910c81aaf6bfa3641c"
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
+    },
+    {
+      "id": "P10",
+      "claim": "zizmor 1.32.0 finds nothing in .github (network check)",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'python3 -I -m venv .zizmor-venv && printf \"%s\\n\" \"zizmor==1.32.0 --hash=sha256:84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071 --hash=sha256:0a999c98015becd9f69919ce01febadfb1c2be9b8ec2ce9ef7eb13ff23ba8eba\" > .zizmor-requirements.txt && .zizmor-venv/bin/python -I -m pip install --quiet --require-hashes --only-binary :all: -r .zizmor-requirements.txt && .zizmor-venv/bin/zizmor --offline --no-config .github'",
+      "expectExit": 0,
+      "expectOutput": "^No findings to report",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/53/P10.txt",
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
+    },
+    {
+      "id": "P11",
+      "claim": "zizmor rejects an unpinned action (network check)",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'python3 -I -m venv .zizmor-venv && printf \"%s\\n\" \"zizmor==1.32.0 --hash=sha256:84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071 --hash=sha256:0a999c98015becd9f69919ce01febadfb1c2be9b8ec2ce9ef7eb13ff23ba8eba\" > .zizmor-requirements.txt && .zizmor-venv/bin/python -I -m pip install --quiet --require-hashes --only-binary :all: -r .zizmor-requirements.txt && sed -i.bak -E \"s#uses: actions/checkout@[0-9a-f]{40}.*#uses: actions/checkout@v7#\" .github/workflows/gate.yml && .zizmor-venv/bin/zizmor --offline --no-config .github'",
+      "expectExit": 14,
+      "expectOutput": "unpinned-uses",
+      "exitCode": 14,
+      "transcript": ".trellis/evidence/53/P11.txt",
+      "sourceHash": "d43a645f408cc3f7738a20012f2c5b59002cb210100be33592d3f4af91911ef9"
     }
   ]
 }
