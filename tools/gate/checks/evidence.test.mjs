@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
-import { check, checkEvidence } from "./evidence.mjs";
+import { check, checkRuns } from "./evidence.mjs";
 
 const HASH = "a".repeat(64);
 
@@ -23,62 +27,69 @@ function bundle(runOverrides = {}) {
   };
 }
 
-const transcriptExists = (path) => path === ".trellis/evidence/7/P1.txt";
+const transcriptOf = () => "ok\n";
 
-describe("checkEvidence", () => {
+describe("checkRuns", () => {
   it("accepts a current bundle", () => {
-    const input = { issue: 7, bundle: bundle(), currentHash: HASH, transcriptExists };
-    expect(checkEvidence(input)).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: bundle(), currentHash: HASH, transcriptOf })).toEqual([]);
   });
 
   it("reports a stale sourceHash", () => {
-    const errors = checkEvidence({
+    const errors = checkRuns({
       issue: 7,
       bundle: bundle(),
       currentHash: "b".repeat(64),
-      transcriptExists,
+      transcriptOf,
     });
     expect(errors).toEqual([expect.stringContaining("P1: stale")]);
   });
 
-  it("reports a missing bundle, empty runs, wrong exit codes, and missing transcripts", () => {
-    const missing = checkEvidence({ issue: 7, bundle: null, currentHash: HASH, transcriptExists });
-    expect(missing[0]).toContain(".trellis/evidence/7/evidence.json is missing");
-
-    const empty = checkEvidence({
+  it("reports a wrong exit code and accepts an expected failure", () => {
+    const wrong = checkRuns({
       issue: 7,
-      bundle: { ...bundle(), runs: [] },
+      bundle: bundle({ exitCode: 1 }),
       currentHash: HASH,
-      transcriptExists,
+      transcriptOf,
     });
-    expect(empty[0]).toContain('"runs" must be a non-empty array');
-
-    const broken = checkEvidence({
-      issue: 7,
-      bundle: bundle({ exitCode: 1, transcript: ".trellis/evidence/7/gone.txt" }),
-      currentHash: HASH,
-      transcriptExists,
-    });
-    expect(broken).toEqual([
-      expect.stringContaining("P1: exit code 1, expected 0"),
-      expect.stringContaining("does not exist"),
-    ]);
+    expect(wrong).toEqual([expect.stringContaining("P1: exit 1, expected 0")]);
+    const expected = bundle({ expectExit: 1, exitCode: 1 });
+    expect(checkRuns({ issue: 7, bundle: expected, currentHash: HASH, transcriptOf })).toEqual([]);
   });
 
-  it("accepts an expected failure", () => {
-    const errors = checkEvidence({
-      issue: 7,
-      bundle: bundle({ expectExit: 1, exitCode: 1 }),
-      currentHash: HASH,
-      transcriptExists,
-    });
-    expect(errors).toEqual([]);
+  it("re-checks the output assertion against the transcript", () => {
+    const asserted = bundle({ expectOutput: "^yes$" });
+    const errors = checkRuns({ issue: 7, bundle: asserted, currentHash: HASH, transcriptOf });
+    expect(errors).toEqual([expect.stringContaining("P1: output does not match /^yes$/")]);
   });
 });
 
 describe("check", () => {
+  let root;
+
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  function probeRepo() {
+    root = mkdtempSync(join(tmpdir(), "trellis-evidence-check-"));
+    execFileSync("git", ["init", "-q", "-b", "agent/999-probe"], { cwd: root });
+    return root;
+  }
+
   it("skips inside an evidence run, so a proof may run the gate", () => {
     const result = check(undefined, { [EVIDENCE_RUN_ENV]: "1" });
     expect(result).toEqual({ status: "skip", reason: "inside an evidence run" });
+  });
+
+  it("reads the branch of the given root and ignores GITHUB_HEAD_REF outside Actions", () => {
+    const result = check(probeRepo(), { GITHUB_HEAD_REF: "main" });
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
+  });
+
+  it("honours GITHUB_HEAD_REF inside GitHub Actions", () => {
+    const result = check(probeRepo(), { GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "main" });
+    expect(result).toEqual({ status: "skip", reason: 'branch "main" is not agent/<N>-…' });
   });
 });

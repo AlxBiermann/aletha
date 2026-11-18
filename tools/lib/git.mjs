@@ -1,4 +1,4 @@
-import { run } from "./sh.mjs";
+import { ROOT, run } from "./sh.mjs";
 
 function git(args) {
   const result = run("git", args);
@@ -12,12 +12,16 @@ function splitZ(out) {
   return out.split("\0").filter((entry) => entry !== "");
 }
 
-/** Current branch name; `GITHUB_HEAD_REF` wins in CI, `HEAD` when detached. */
-export function currentBranch() {
-  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
-  const symbolic = run("git", ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+/**
+ * Current branch name of the checkout at `root`. `GITHUB_HEAD_REF` names the PR branch only inside
+ * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is
+ * ignored. `HEAD` when detached.
+ */
+export function currentBranch(root = ROOT, env = process.env) {
+  if (env.GITHUB_ACTIONS === "true" && env.GITHUB_HEAD_REF) return env.GITHUB_HEAD_REF;
+  const symbolic = run("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd: root });
   if (symbolic.code === 0) return symbolic.out.trim();
-  const parsed = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const parsed = run("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root });
   return parsed.code === 0 ? parsed.out.trim() : "HEAD";
 }
 

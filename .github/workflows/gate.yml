@@ -23,6 +23,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          # Proof commands re-run below; they must not find a GitHub token in .git/config.
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -44,10 +46,10 @@ jobs:
             echo "::error::pnpm gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
             exit 1
           fi
+      # No token in this step: proof commands get no credentials (tools/evidence.mjs also strips
+      # them from their environment). Coverage below keeps its token because it reads the issue.
       - name: Re-run evidence
         if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: node tools/evidence.mjs rerun --check
       - name: Proof criteria coverage
         if: github.event_name == 'pull_request'

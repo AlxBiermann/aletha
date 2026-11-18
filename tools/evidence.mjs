@@ -1,11 +1,20 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  bundlePath,
+  isProofId,
+  patternError,
+  readBundle,
+  runFailure,
+  sortRuns,
+  transcriptPath,
+} from "./lib/evidence-bundle.mjs";
 import { issueFromBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
 
 const USAGE = `usage:
-  node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] -- <command…>
+  node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   node tools/evidence.mjs rerun [--check]
   node tools/evidence.mjs summary`;
 
@@ -15,16 +24,6 @@ const NO_BRANCH =
 export const SUMMARY_LINES = 60;
 const TAIL_LINES = 40;
 
-/** Repo-relative POSIX path of the evidence bundle for an issue. */
-export function bundlePath(issue) {
-  return `.trellis/evidence/${issue}/evidence.json`;
-}
-
-/** Repo-relative POSIX path of a run's transcript. */
-export function transcriptPath(issue, id) {
-  return `.trellis/evidence/${issue}/${id}.txt`;
-}
-
 /** One argument is a shell script as written; several are quoted where needed and joined. */
 export function shellJoin(args) {
   if (args.length === 1) return args[0];
@@ -33,10 +32,9 @@ export function shellJoin(args) {
     .join(" ");
 }
 
-/** Replaces the run with the same id in place, or appends it. */
+/** Replaces the run with the same id, or adds it; runs come back ordered by id number. */
 export function upsertRun(runs, entry) {
-  const i = runs.findIndex((r) => r.id === entry.id);
-  return i === -1 ? [...runs, entry] : runs.with(i, entry);
+  return sortRuns([...runs.filter((r) => r.id !== entry.id), entry]);
 }
 
 function lines(text) {
@@ -47,16 +45,6 @@ function lines(text) {
 
 function tail(text, n) {
   return lines(text).slice(-n).join("\n");
-}
-
-function outcome(r) {
-  return r.exitCode === r.expectExit
-    ? `exit ${r.exitCode}`
-    : `exit ${r.exitCode}, expected ${r.expectExit}`;
-}
-
-function resultText(r) {
-  return `${r.exitCode === r.expectExit ? "✔" : "✖"} ${outcome(r)}`;
 }
 
 function cell(text) {
@@ -73,6 +61,18 @@ function fence(text) {
   return "`".repeat(Math.max(3, longest + 1));
 }
 
+/** Summary result cell: mark, exit code, and the output regex when the run asserts one. */
+function resultText(r, transcript) {
+  const failure = transcript === null ? "transcript missing" : runFailure(r, transcript);
+  const exit =
+    r.exitCode === r.expectExit
+      ? `exit ${r.exitCode}`
+      : `exit ${r.exitCode}, expected ${r.expectExit}`;
+  if (r.expectOutput === undefined) return `${failure ? "✖" : "✔"} ${exit}`;
+  const verb = failure && r.exitCode === r.expectExit ? "does not match" : "matches";
+  return `${failure ? "✖" : "✔"} ${exit}, output ${verb} ${codeSpan(`/${r.expectOutput}/`)}`;
+}
+
 /**
  * Markdown for a PR body: one table row per run, then the first SUMMARY_LINES transcript lines
  * per run. `transcriptOf(run)` returns the transcript text or null when the file is missing.
@@ -80,7 +80,8 @@ function fence(text) {
 export function renderSummary(runs, transcriptOf) {
   const out = ["| id | claim | command | result |", "| --- | --- | --- | --- |"];
   for (const r of runs) {
-    out.push(`| ${cell(r.id)} | ${cell(r.claim)} | ${codeSpan(r.command)} | ${resultText(r)} |`);
+    const result = resultText(r, transcriptOf(r));
+    out.push(`| ${cell(r.id)} | ${cell(r.claim)} | ${codeSpan(r.command)} | ${result} |`);
   }
   for (const r of runs) {
     const text = transcriptOf(r);
@@ -107,25 +108,38 @@ export function renderSummary(runs, transcriptOf) {
 /** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
 export const EVIDENCE_RUN_ENV = "TRELLIS_EVIDENCE_RUN";
 
-/** Runs a command with bash in the repo root, stderr interleaved into stdout. */
+/** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
+const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
+
+/**
+ * The exact environment of a proof command: `parentEnv` without credentials, with colour off and
+ * `CI=1`, so a proof prints the same locally and in CI. Pure.
+ */
+export function proofEnv(parentEnv) {
+  const kept = Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name));
+  return {
+    ...Object.fromEntries(kept),
+    NO_COLOR: "1",
+    FORCE_COLOR: "0",
+    CI: "1",
+    [EVIDENCE_RUN_ENV]: "1",
+  };
+}
+
+/** Runs a command with bash in the repo root, stderr interleaved into stdout, in `proofEnv`. */
 function execute(command) {
   const { code, out } = run("bash", ["-c", `exec 2>&1\n${command}`], {
     cwd: ROOT,
-    env: { [EVIDENCE_RUN_ENV]: "1" },
+    env: proofEnv(process.env),
+    replaceEnv: true,
   });
   return { exitCode: code, output: out };
 }
 
-function readBundle(issue) {
+function writeBundle(issue, runs) {
   const file = join(ROOT, bundlePath(issue));
-  if (!existsSync(file)) return null;
-  return JSON.parse(readFileSync(file, "utf8"));
-}
-
-function writeBundle(bundle) {
-  const file = join(ROOT, bundlePath(bundle.issue));
   mkdirSync(join(file, ".."), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(bundle, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ schema: 1, issue, runs: sortRuns(runs) }, null, 2)}\n`);
 }
 
 function writeTranscript(path, output) {
@@ -134,77 +148,99 @@ function writeTranscript(path, output) {
   writeFileSync(file, output);
 }
 
+function passText(r) {
+  const exit = `exit ${r.exitCode}`;
+  return r.expectOutput === undefined ? exit : `${exit}, output matches /${r.expectOutput}/`;
+}
+
 function report(r, output) {
-  const ok = r.exitCode === r.expectExit;
-  console.log(`${ok ? "✔" : "✖"} ${r.id} ${outcome(r)} → ${r.transcript}`);
-  if (!ok && output.trim()) {
+  const failure = runFailure(r, output);
+  console.log(`${failure ? "✖" : "✔"} ${r.id} ${failure ?? passText(r)} → ${r.transcript}`);
+  if (failure && output.trim()) {
     console.log(tail(output, TAIL_LINES));
   }
-  return ok;
+  return failure === null;
 }
 
 class UsageError extends Error {}
 
 class Failure extends Error {}
 
+function bundleFailure(errors) {
+  return new Failure(
+    `the evidence bundle is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}\nfix or remove the named entries, then capture again`,
+  );
+}
+
+/** `<P-id> "<claim>" [flags] -- <command…>`: the argument after the id is always the claim. */
 function parseRunArgs(argv) {
-  const sep = argv.indexOf("--");
+  const [id, claim, ...rest] = argv;
+  if (id === undefined || claim === undefined || claim === "--") {
+    throw new UsageError('expected <P-id> and "<claim>" before `--`');
+  }
+  if (!isProofId(id)) throw new UsageError(`proof id must look like P1, got "${id}"`);
+  if (!claim.trim()) throw new UsageError("claim must not be empty");
+  const sep = rest.indexOf("--");
   if (sep === -1) throw new UsageError("missing `--` before the command");
-  const head = argv.slice(0, sep);
-  const command = shellJoin(argv.slice(sep + 1)).trim();
-  const positional = [];
+  const flags = rest.slice(0, sep);
+  const command = shellJoin(rest.slice(sep + 1)).trim();
   let expectExit = 0;
-  for (let i = 0; i < head.length; i++) {
-    const a = head[i];
+  let expectOutput;
+  for (let i = 0; i < flags.length; i++) {
+    const a = flags[i];
     if (a === "--expect-exit") {
-      const v = head[++i];
+      const v = flags[++i];
       if (v === undefined || !/^\d+$/.test(v) || Number(v) > 255) {
         throw new UsageError("--expect-exit needs an exit code 0-255");
       }
       expectExit = Number(v);
+    } else if (a === "--expect-output") {
+      const v = flags[++i];
+      const error = patternError(v);
+      if (error) throw new UsageError(`--expect-output needs a regular expression: ${error}`);
+      expectOutput = v;
     } else if (a.startsWith("--")) {
       throw new UsageError(`unknown flag ${a}`);
     } else {
-      positional.push(a);
+      throw new UsageError(`unexpected argument "${a}"; the command goes after \`--\``);
     }
   }
-  const [id, claim] = positional;
-  if (positional.length !== 2) throw new UsageError('expected <P-id> and "<claim>"');
-  if (!/^P\d+$/.test(id)) throw new UsageError(`proof id must look like P1, got "${id}"`);
-  if (!claim.trim()) throw new UsageError("claim must not be empty");
   if (!command) throw new UsageError("command after `--` must not be empty");
-  return { id, claim: claim.trim(), command, expectExit };
+  return { id, claim: claim.trim(), command, expectExit, expectOutput };
 }
 
 function cmdRun(argv) {
-  const { id, claim, command, expectExit } = parseRunArgs(argv);
+  const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
   const issue = issueFromBranch();
   if (issue === null) throw new Failure(NO_BRANCH);
+  const { bundle, errors } = readBundle(ROOT, issue);
+  if (errors.length) throw bundleFailure(errors);
   const { exitCode, output } = execute(command);
   const transcript = transcriptPath(issue, id);
-  writeTranscript(transcript, output);
   const entry = {
     id,
     claim,
     command,
     expectExit,
+    ...(expectOutput === undefined ? {} : { expectOutput }),
     exitCode,
     transcript,
     sourceHash: sourceHash(),
   };
-  const bundle = readBundle(issue) ?? { schema: 1, issue, runs: [] };
-  writeBundle({ schema: 1, issue, runs: upsertRun(bundle.runs, entry) });
+  writeTranscript(transcript, output);
+  writeBundle(issue, upsertRun(bundle?.runs ?? [], entry));
   return report(entry, output) ? 0 : 1;
 }
 
 function loadRuns(issue) {
-  const bundle = readBundle(issue);
-  if (bundle === null || !Array.isArray(bundle.runs) || bundle.runs.length === 0) {
+  const { bundle, errors } = readBundle(ROOT, issue);
+  if (errors.length) throw bundleFailure(errors);
+  if (bundle === null) {
     throw new Failure(
       `no evidence in ${bundlePath(issue)}; capture it: node tools/evidence.mjs run P1 "<claim>" -- <command>`,
     );
   }
-  return bundle;
+  return bundle.runs;
 }
 
 function cmdRerun(argv) {
@@ -219,20 +255,17 @@ function cmdRerun(argv) {
     }
     throw new Failure(NO_BRANCH);
   }
-  const bundle = loadRuns(issue);
   let failed = 0;
-  const runs = bundle.runs.map((r) => {
+  const runs = loadRuns(issue).map((r) => {
     const { exitCode, output } = execute(r.command);
-    const updated = check
-      ? { ...r, exitCode }
-      : { ...r, exitCode, transcript: transcriptPath(issue, r.id), sourceHash: sourceHash() };
+    const updated = check ? { ...r, exitCode } : { ...r, exitCode, sourceHash: sourceHash() };
     if (!check) writeTranscript(updated.transcript, output);
     if (!report(updated, output)) failed++;
     return updated;
   });
-  if (!check) writeBundle({ schema: 1, issue, runs });
+  if (!check) writeBundle(issue, runs);
   if (failed) {
-    console.log(`evidence: ${failed} run(s) no longer match their expected exit code`);
+    console.log(`evidence: ${failed} run(s) no longer match their expected exit code or output`);
     return 1;
   }
   return 0;
@@ -242,12 +275,12 @@ function cmdSummary(argv) {
   if (argv.length) throw new UsageError(`unexpected argument ${argv[0]}`);
   const issue = issueFromBranch();
   if (issue === null) throw new Failure(NO_BRANCH);
-  const bundle = loadRuns(issue);
+  const runs = loadRuns(issue);
   const transcriptOf = (r) => {
     const file = join(ROOT, r.transcript);
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
-  process.stdout.write(renderSummary(bundle.runs, transcriptOf));
+  process.stdout.write(renderSummary(runs, transcriptOf));
   return 0;
 }
 
@@ -255,13 +288,12 @@ const COMMANDS = { run: cmdRun, rerun: cmdRerun, summary: cmdSummary };
 
 function main(argv) {
   const [name, ...args] = argv;
-  const command = COMMANDS[name];
-  if (!command) {
+  if (!Object.hasOwn(COMMANDS, name)) {
     console.error(USAGE);
     return 1;
   }
   try {
-    return command(args);
+    return COMMANDS[name](args);
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(`evidence ${name}: ${error.message}\n${USAGE}`);

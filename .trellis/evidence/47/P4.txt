@@ -1,0 +1,7 @@
+✖ evidence
+
+✖ evidence
+.trellis/evidence/999/evidence.json: P1: transcript "AGENTS.md" must be ".trellis/evidence/999/P1.txt"
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun
+
+gate: RED (evidence)

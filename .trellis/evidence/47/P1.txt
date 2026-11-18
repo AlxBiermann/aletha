@@ -1,0 +1,8 @@
+
+ RUN  v5.1.0 /private/tmp/trellis-47
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 8 skipped (11)
+   Start at  09:11:30
+   Duration  85ms (transform 62%, import 27%, tests 6%, worker 5%)
