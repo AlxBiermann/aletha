@@ -420,6 +420,15 @@ const FEATURES = {
         exit: 0,
         includes: ["no protected paths touched (3 files checked)\n"],
       });
+      expectRun({
+        label: "a NUL-separated list without -z is rejected, not read as one name",
+        args: ["gate", "protected-paths", "--files-from", "lists/hits.nul"],
+        cwd: repo,
+        exit: 1,
+        includes: [
+          "protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated\n",
+        ],
+      });
       expectSameAsStage0(repo, "lists/hits.txt", 1);
       expectSameAsStage0(repo, "lists/clean.txt", 0);
       expectSameAsStage0(repo, "lists/missing.txt", 1);

@@ -10,6 +10,7 @@ import { firstMatch } from "../../lib/glob.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
 
 const USAGE = "usage: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]";
+const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 
 /** Files that match `policy.protectedPaths`, each with the first matching pattern. */
 export function protectedFiles(files, policy) {
@@ -22,12 +23,14 @@ export function protectedFiles(files, policy) {
 }
 
 /**
- * The paths in a `--files-from` list. Line mode: one per line, trimmed, blank lines skipped. NUL
- * mode (`-z`): NUL-separated records taken verbatim; only an empty last record is dropped, so a
- * list ending in NUL and one without the final NUL give the same paths.
+ * The paths in a `--files-from` list. Line mode: one per line, trimmed, blank lines skipped; a NUL
+ * byte throws, since such a list is NUL-separated and would be read as one name. NUL mode (`-z`):
+ * NUL-separated records taken verbatim; only an empty last record is dropped, so a list ending in
+ * NUL and one without the final NUL give the same paths.
  */
 export function parseFileList(text, nul) {
   if (!nul) {
+    if (text.includes("\0")) throw new Error(NUL_IN_LINES);
     return text
       .split("\n")
       .map((line) => line.trim())
@@ -51,7 +54,7 @@ function isControl(codePoint) {
 /**
  * A file name as printed on a hit line, so each hit stays one unambiguous line: JSON-quoted (with
  * DEL, C1 controls, U+2028 and U+2029 escaped too) when the name is empty, contains a control
- * character or ` ← `, starts with `"`, or starts or ends with whitespace; otherwise as is.
+ * character or `←`, starts with `"`, or starts or ends with whitespace; otherwise as is.
  */
 export function displayName(file) {
   let hasControl = false;
@@ -60,7 +63,7 @@ export function displayName(file) {
     file !== "" &&
     !hasControl &&
     !file.startsWith('"') &&
-    !file.includes(" ← ") &&
+    !file.includes("←") &&
     file.trim() === file;
   if (plain) return file;
   let quoted = "";

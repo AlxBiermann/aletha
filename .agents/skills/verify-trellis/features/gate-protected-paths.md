@@ -12,8 +12,10 @@ status: verified
 ## Sub-features
 
 - Reads a list of repo-relative paths from `--files-from <file>`: by default one per line, each
-  line trimmed and blank lines skipped (for hand use); with `-z` NUL-separated, each name taken
-  verbatim (no trimming, a newline stays in the name), only an empty last record dropped.
+  line trimmed and blank lines skipped (for hand use), and a list holding a NUL byte is rejected
+  (`protected-paths: the list holds a NUL byte; pass -z …`, exit 1) instead of being read as one
+  name; with `-z` NUL-separated, each name taken verbatim (no trimming, a newline stays in the
+  name), only an empty last record dropped.
 - Matches each path against `protectedPaths` of `.trellis/policy.json` in the working directory, or
   of the file given with `--policy <path>`: `**` as a whole segment spans directories (dot-directories
   too), `*` and `?` stay within one segment, every wildcard matches line terminators (`\r`, U+2028,
@@ -51,8 +53,9 @@ Run `node .agents/skills/verify-trellis/scripts/drive.mjs gate-protected-paths`.
 their patterns (one under a dot-directory, one in other case); `lists/clean.txt` exits 0 with
 `2 files checked`; a policy without `protectedPaths` and one with `!` in a pattern exit 1 naming the
 key path; a missing `--files-from` exits 1. It writes two NUL-separated lists into the copy:
-`lists/hits.nul` (`tools/x\r`, `.github/a\nb.yml`, `README.md`) exits 1 with both protected
-names JSON-quoted; `lists/clean.nul` exits 0 with `3 files checked`. Then it runs Stage 0's
+`lists/hits.nul` (`tools/x\r`, `.github/a\nb.yml`, and `README.md` with a leading and a trailing
+space) exits 1 with both protected names JSON-quoted, and without `-z` exits 1 asking for `-z`;
+`lists/clean.nul` exits 0 with `3 files checked`. Then it runs Stage 0's
 `tools/gate/checks/protected-paths.mjs` and the CLI with a copy of this repo's policy on the line
 lists, the NUL lists (with `-z`), a list file that does not exist (with and without `-z`) and every
 list in `fixtures/protected-paths/lists.json`, and asserts identical exit code, stdout and stderr.

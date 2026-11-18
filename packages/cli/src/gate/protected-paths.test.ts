@@ -135,6 +135,14 @@ describe("trellis gate protected-paths -z", () => {
     });
   });
 
+  it("without -z rejects a NUL-separated list instead of reading it as one name", () => {
+    expect(check("README.md\0tools/a.mjs\0.github/workflows/x.yml\0")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated\n",
+    });
+  });
+
   it("reads a line list without -z as before, splitting a name with a newline", () => {
     expect(check(".agents/skills/a\nb/SKILL.md\n")).toEqual({
       code: 0,

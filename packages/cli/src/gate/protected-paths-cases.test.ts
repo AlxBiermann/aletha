@@ -25,7 +25,7 @@ const { groups } = JSON.parse(
 const { lists, names } = JSON.parse(
   readFileSync(join(REPO_ROOT, "fixtures/protected-paths/lists.json"), "utf8"),
 ) as {
-  lists: { name: string; nul: boolean; list: string; files: string[] }[];
+  lists: { name: string; nul: boolean; list: string; files?: string[]; error?: string }[];
   names: { file: string; shown: string }[];
 };
 
@@ -72,13 +72,17 @@ describe("repo policy", () => {
   });
 });
 
-describe.each(lists)("shared list: $name", ({ nul, list, files }) => {
-  it("product parses the expected paths", () => {
-    expect(parseFileList(list, nul)).toEqual(files);
+describe.each(lists)("shared list: $name", ({ nul, list, files, error }) => {
+  it("product parses the expected paths or rejects the list", () => {
+    const parse = () => parseFileList(list, nul);
+    if (error === undefined) expect(parse()).toEqual(files);
+    else expect(parse).toThrow(error);
   });
 
-  it("Stage 0 parses the expected paths", () => {
-    expect(stage0.parseFileList(list, nul)).toEqual(files);
+  it("Stage 0 parses the expected paths or rejects the list", () => {
+    const parse = () => stage0.parseFileList(list, nul);
+    if (error === undefined) expect(parse()).toEqual(files);
+    else expect(parse).toThrow(error);
   });
 });
 

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -185,6 +185,14 @@ describe("CLI --files-from", () => {
     });
   });
 
+  it("without -z rejects a NUL-separated list instead of reading it as one name", () => {
+    expect(check("README.md\0tools/a.mjs\0.github/workflows/x.yml\0")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated\n",
+    });
+  });
+
   it("without -z reads one trimmed path per line, so a newline splits a name", () => {
     expect(check(".agents/skills/a\nb/SKILL.md\n  tools/x.mjs  \n\n")).toEqual({
       code: 1,
@@ -201,5 +209,147 @@ describe("CLI --files-from", () => {
     ["--files-from twice", ["--files-from", "x", "--files-from", "y"]],
   ])("rejects %s with the usage line", (_name, args) => {
     expect(stage0(args)).toEqual({ code: 1, stdout: "", stderr: USAGE });
+  });
+});
+
+describe("the protected-paths job in .github/workflows/protected-paths.yml", () => {
+  // Runs the job's two `run:` blocks as GitHub runs a `shell: bash` step (bash -eo pipefail) with a
+  // stub `gh`, real jq, and this tree's Stage 0. In CI the job runs the base branch's copy, so a
+  // change to it is exercised here before it merges.
+  const ROOT = resolve(import.meta.dirname, "../../..");
+  const yaml = readFileSync(join(ROOT, ".github", "workflows", "protected-paths.yml"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-job-"));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const GH = [
+    "#!/usr/bin/env bash",
+    'printf "%s\\n" "$*" >> "$GH_LOG"',
+    'case "$*" in',
+    '  "api repos/o/r/pulls/7 --jq .changed_files") echo "$CHANGED" ;;',
+    '  "api --paginate repos/o/r/pulls/7/files") [ -z "$GH_FAIL" ] || exit 1; cat "$PAGES" ;;',
+    '  "api repos/o/r/issues/7/labels --jq .[].name") printf "%s\\n" $LABELS ;;',
+    '  "api -X DELETE repos/o/r/issues/7/labels/protected-paths") ;;',
+    '  "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths") ;;',
+    '  *) echo "unexpected gh call: $*" >&2; exit 99 ;;',
+    "esac",
+    "",
+  ].join("\n");
+  const bin = join(dir, "bin");
+  const silentNode = join(dir, "silent-node");
+  mkdirSync(bin);
+  mkdirSync(silentNode);
+  writeFileSync(join(bin, "gh"), GH, { mode: 0o755 });
+  writeFileSync(join(silentNode, "node"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  let cases = 0;
+
+  /** The `run: |` block of the step named `name`, after asserting it is a `shell: bash` step. */
+  function runBlock(name) {
+    const start = yaml.indexOf(`      - name: ${name}\n`);
+    const run = yaml.indexOf("        run: |\n", start);
+    expect(start, `step "${name}"`).toBeGreaterThan(-1);
+    expect(yaml.slice(start, run)).toContain("        shell: bash\n");
+    const body = [];
+    for (const line of yaml.slice(run + "        run: |\n".length).split("\n")) {
+      if (line !== "" && !line.startsWith("          ")) break;
+      body.push(line.slice(10));
+    }
+    return body.join("\n");
+  }
+
+  /** Runs both steps on the API pages `pages` (arrays of `{ filename, previous_filename? }`). */
+  function job(pages, { labels = "", ghFail = "", pathPrefix = "" } = {}) {
+    const temp = join(dir, `case-${++cases}`);
+    mkdirSync(temp);
+    writeFileSync(join(temp, "pages.json"), pages.map((page) => JSON.stringify(page)).join("\n"));
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      RUNNER_TEMP: temp,
+      GITHUB_STEP_SUMMARY: join(temp, "summary.md"),
+      GH_LOG: join(temp, "gh.log"),
+      GH_TOKEN: "stub",
+      REPO: "o/r",
+      PR: "7",
+      CHANGED: String(pages.flat().length),
+      PAGES: join(temp, "pages.json"),
+      LABELS: labels,
+      GH_FAIL: ghFail,
+    };
+    const step = (name, path = env.PATH) => {
+      const result = spawnSync(
+        "bash",
+        ["--noprofile", "--norc", "-eo", "pipefail", "-c", runBlock(name)],
+        {
+          cwd: ROOT,
+          encoding: "utf8",
+          env: { ...env, PATH: path },
+        },
+      );
+      return { code: result.status, out: result.stdout + result.stderr };
+    };
+    const list = step("List changed files");
+    if (list.code !== 0) return { list, check: null, gh: [], summary: "" };
+    const check = step("Check protected paths", `${pathPrefix}${env.PATH}`);
+    const read = (file) => {
+      try {
+        return readFileSync(join(temp, file), "utf8");
+      } catch {
+        return "";
+      }
+    };
+    const gh = read("gh.log")
+      .split("\n")
+      .filter((call) => call.startsWith("api -X"));
+    return { list, check, gh, summary: read("summary.md") };
+  }
+
+  it("keeps a newline in a name across pages and renames, labels the PR, exits 1", () => {
+    const result = job([
+      [{ filename: ".agents/skills/a\nb/SKILL.md" }, { filename: "README.md" }],
+      [{ filename: "docs/new.md", previous_filename: "tools/old\r" }],
+    ]);
+    expect(result.list.code).toBe(0);
+    expect(result.check).toEqual({
+      code: 1,
+      out:
+        "protected paths touched; this change needs a human merge:\n" +
+        '".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md\n' +
+        '"tools/old\\r" ← tools/**\n',
+    });
+    expect(result.gh).toEqual([
+      "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths",
+    ]);
+    expect(result.summary).toContain('".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md');
+  });
+
+  it("counts NUL records, not lines, and removes a stale label when nothing is protected", () => {
+    const result = job(
+      [
+        [{ filename: "README.md" }, { filename: " docs/x.md " }],
+        [{ filename: "a\nb.md", previous_filename: "docs/old.md" }],
+      ],
+      { labels: "bug protected-paths" },
+    );
+    expect(result.check).toEqual({
+      code: 0,
+      out: "no protected paths touched (4 files checked)\n",
+    });
+    expect(result.gh).toEqual(["api -X DELETE repos/o/r/issues/7/labels/protected-paths"]);
+  });
+
+  it("fails closed when Stage 0 exits 0 without its result line", () => {
+    const result = job([[{ filename: "README.md" }]], { pathPrefix: `${silentNode}:` });
+    expect(result.check.code).toBe(1);
+    expect(result.check.out).toContain(
+      "::error::unexpected result from protected-paths.mjs (exit 0)",
+    );
+    expect(result.gh).toEqual([]);
+  });
+
+  it("fails the list step when the files API fails", () => {
+    const result = job([[{ filename: "README.md" }]], { ghFail: "1" });
+    expect(result.list.code).not.toBe(0);
+    expect(result.check).toBeNull();
   });
 });

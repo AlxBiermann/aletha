@@ -7,14 +7,17 @@ import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 // parsing and the name display below are Stage 0's too; fixtures/protected-paths/lists.json pins
 // both implementations.
 const HITS_HEADER = "protected paths touched; this change needs a human merge:";
+const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 
 /**
- * The paths in a `--files-from` list. Line mode: one per line, trimmed, blank lines skipped. NUL
- * mode (`-z`): NUL-separated records taken verbatim; only an empty last record is dropped, so a
- * list ending in NUL and one without the final NUL give the same paths.
+ * The paths in a `--files-from` list. Line mode: one per line, trimmed, blank lines skipped; a NUL
+ * byte throws, since such a list is NUL-separated and would be read as one name. NUL mode (`-z`):
+ * NUL-separated records taken verbatim; only an empty last record is dropped, so a list ending in
+ * NUL and one without the final NUL give the same paths.
  */
 export function parseFileList(text: string, nul: boolean): string[] {
   if (!nul) {
+    if (text.includes("\0")) throw new Error(NUL_IN_LINES);
     return text
       .split("\n")
       .map((line) => line.trim())
@@ -38,7 +41,7 @@ function isControl(codePoint: number): boolean {
 /**
  * A file name as printed on a hit line, so each hit stays one unambiguous line: JSON-quoted (with
  * DEL, C1 controls, U+2028 and U+2029 escaped too) when the name is empty, contains a control
- * character or ` ← `, starts with `"`, or starts or ends with whitespace; otherwise as is.
+ * character or `←`, starts with `"`, or starts or ends with whitespace; otherwise as is.
  */
 export function displayName(file: string): string {
   let hasControl = false;
@@ -47,7 +50,7 @@ export function displayName(file: string): string {
     file !== "" &&
     !hasControl &&
     !file.startsWith('"') &&
-    !file.includes(" ← ") &&
+    !file.includes("←") &&
     file.trim() === file;
   if (plain) return file;
   let quoted = "";
