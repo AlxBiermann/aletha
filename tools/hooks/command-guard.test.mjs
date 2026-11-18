@@ -1,5 +1,13 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { checkCommand } from "./command-guard.mjs";
+
+const GUARD = fileURLToPath(new URL("./command-guard.mjs", import.meta.url));
+
+function hook(stdin) {
+  return spawnSync(process.execPath, [GUARD], { input: stdin, encoding: "utf8" });
+}
 
 const forbidden = [
   "gh pr merge 12 --squash",
@@ -37,6 +45,56 @@ const forbidden = [
   "timeout 30 git push origin main",
   'echo "$(git push --force)"',
   "eval git push origin main",
+  // Shell reserved words, groups and subshells
+  "if pnpm gate; then git push --force; fi",
+  "for i in 1 2 3; do gh pr merge 12 --auto --squash && break; sleep 5; done",
+  "while ! gh pr merge 12 --squash; do sleep 10; done",
+  "until gh pr merge 12; do sleep 10; done",
+  "if false; then :; elif true; then gh pr merge 12; else git push -f; fi",
+  "! git push -f",
+  "{ gh pr merge 3; }",
+  "( gh pr merge 3 )",
+  "pnpm gate || { git commit --no-verify -m wip; }",
+  "if true; then gh pr merge 12; fi",
+  // gh subcommands after flags, or hidden in a variable or substitution
+  "gh pr -R o/r merge 3",
+  "gh pr -R AlxBiermann/trellis merge 12 --squash",
+  "gh pr --repo=o/r merge 3",
+  "gh -R o/r pr merge 3",
+  "m=merge; gh pr $m 12",
+  'gh pr "$m" 12',
+  "gh pr `echo merge` 12",
+  "gh pr $(echo merge) 12",
+  "gh auth token",
+  "gh auth -h github.com token",
+  "gh workflow disable protected-paths",
+  "gh workflow -R o/r disable gate",
+  "gh repo edit --visibility public",
+  "gh api -X PATCH -H 'Accept: application/json' repos/o/r/rulesets/1",
+  // Wrappers
+  "pnpm exec gh pr merge 12",
+  "pnpm dlx gh pr merge 12",
+  "npx gh pr merge 12",
+  "npx -p gh gh pr merge 12",
+  "echo 12 | xargs gh pr merge",
+  "xargs -I {} gh pr merge {} < prs.txt",
+  "pnpm exec git push --force",
+  // API merges by URL or mutation
+  "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+  "gh api graphql -F 'query=mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'",
+  "gh api graphql --raw-field=query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+  'curl -X PUT -H "Authorization: Bearer $(gh auth token)" https://api.github.com/repos/o/r/pulls/12/merge',
+  'curl -X PUT -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge',
+  "curl --url https://api.github.com/repos/o/r/pulls/12/merge -X PUT",
+  'curl -sd \'{"query":"mutation { mergePullRequest(input: {}) { clientMutationId } }"}\' https://api.github.com/graphql',
+  'curl --data-raw=\'{"query":"mutation { enablePullRequestAutoMerge(input: {}) { x } }"}\' https://api.github.com/graphql',
+  'wget --method=PUT --header="Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge',
+  'wget --post-data=\'{"query":"mutation { mergePullRequest(input: {}) { x } }"}\' https://api.github.com/graphql',
+  // Hooks path via the environment
+  "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git push",
+  "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
+  "export GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\"",
+  "env GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git push",
 ];
 
 const allowed = [
@@ -59,6 +117,22 @@ const allowed = [
   "echo 'git push --force'",
   "pnpm gate --only lint,test",
   "gh issue create --body-file - <<'EOF'\nNever run gh pr merge by hand.\nEOF",
+  "git commit -uno -m x",
+  "git commit -u -m x",
+  "gh issue comment 3 --body 'enablePullRequestAutoMerge is off here'",
+  "gh pr create --title x --body 'see pulls/12/merge and mergePullRequest'",
+  "gh pr view 12 --json mergeStateStatus",
+  "gh pr -R o/r view 12",
+  "pnpm exec gh pr view 12",
+  "npx gh pr view 12",
+  "gh api repos/o/r/pulls/12 --jq .mergeable",
+  "curl -H 'X-Note: mergePullRequest' https://api.github.com/repos/o/r/pulls/12",
+  "if pnpm gate; then echo green; fi",
+  "for f in a b; do echo $f; done",
+  "( cd packages/core && pnpm exec vitest run )",
+  "export GIT_CONFIG_COUNT=0",
+  "gh auth status",
+  "bash tools/smoke.sh",
 ];
 
 describe("checkCommand", () => {
@@ -70,5 +144,27 @@ describe("checkCommand", () => {
 
   it.each(allowed)("allows %s", (cmd) => {
     expect(checkCommand(cmd)).toEqual({ allowed: true, reason: null });
+  });
+});
+
+describe("hook CLI", () => {
+  it("denies a forbidden command", () => {
+    const result = hook(JSON.stringify({ tool_input: { command: "pnpm exec gh pr merge 12" } }));
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+  });
+
+  it("prints nothing for an allowed command", () => {
+    const result = hook(JSON.stringify({ tool_input: { command: "git commit -uno -m x" } }));
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+  });
+
+  it.each(["not json", "", "{"])("fails closed on unreadable input %j", (stdin) => {
+    const result = hook(stdin);
+    expect(result.status).toBe(0);
+    const output = JSON.parse(result.stdout).hookSpecificOutput;
+    expect(output.permissionDecision).toBe("deny");
+    expect(output.permissionDecisionReason).toContain("unreadable hook input");
   });
 });

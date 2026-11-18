@@ -1,0 +1,208 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.0L7sNt9By9
+
+ ❯ tools/hooks/command-guard.test.mjs (120 tests | 46 failed) 134ms
+   ❯ checkCommand (115)
+     × forbids if pnpm gate; then git push --force; fi 2ms
+     × forbids for i in 1 2 3; do gh pr merge 12 --auto --squash && break; sleep 5; done 0ms
+     × forbids while ! gh pr merge 12 --squash; do sleep 10; done 0ms
+     × forbids until gh pr merge 12; do sleep 10; done 0ms
+     × forbids if false; then :; elif true; then gh pr merge 12; else git push -f; fi 0ms
+     × forbids ! git push -f 0ms
+     × forbids { gh pr merge 3; } 0ms
+     × forbids pnpm gate || { git commit --no-verify -m wip; } 0ms
+     × forbids if true; then gh pr merge 12; fi 1ms
+     × forbids gh pr -R o/r merge 3 0ms
+     × forbids gh pr -R AlxBiermann/trellis merge 12 --squash 0ms
+     × forbids gh pr --repo=o/r merge 3 0ms
+     × forbids m=merge; gh pr $m 12 0ms
+     × forbids gh pr "$m" 12 0ms
+     × forbids gh pr `echo merge` 12 0ms
+     × forbids gh pr $(echo merge) 12 0ms
+     × forbids gh auth token 0ms
+     × forbids gh auth -h github.com token 0ms
+     × forbids gh workflow disable protected-paths 0ms
+     × forbids gh workflow -R o/r disable gate 0ms
+     × forbids gh repo edit --visibility public 0ms
+     × forbids pnpm exec gh pr merge 12 0ms
+     × forbids pnpm dlx gh pr merge 12 0ms
+     × forbids npx gh pr merge 12 0ms
+     × forbids npx -p gh gh pr merge 12 0ms
+     × forbids echo 12 | xargs gh pr merge 0ms
+     × forbids xargs -I {} gh pr merge {} < prs.txt 0ms
+     × forbids pnpm exec git push --force 0ms
+     × forbids curl -X PUT -H "Authorization: Bearer $(gh auth token)" https://api.github.com/repos/o/r/pulls/12/merge 0ms
+     × forbids curl -X PUT -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge 0ms
+     × forbids curl --url https://api.github.com/repos/o/r/pulls/12/merge -X PUT 0ms
+     × forbids curl -sd '{"query":"mutation { mergePullRequest(input: {}) { clientMutationId } }"}' https://api.github.com/graphql 0ms
+     × forbids curl --data-raw='{"query":"mutation { enablePullRequestAutoMerge(input: {}) { x } }"}' https://api.github.com/graphql 0ms
+     × forbids wget --method=PUT --header="Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge 0ms
+     × forbids wget --post-data='{"query":"mutation { mergePullRequest(input: {}) { x } }"}' https://api.github.com/graphql 0ms
+     × forbids export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git push 0ms
+     × forbids declare -x GIT_CONFIG_KEY_0=core.hooksPath 0ms
+     × forbids export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'" 0ms
+     × allows git commit -uno -m x 1ms
+     × allows gh issue comment 3 --body 'enablePullRequestAutoMerge is off here' 0ms
+     × allows gh pr create --title x --body 'see pulls/12/merge and mergePullRequest' 0ms
+   ❯ hook CLI (5)
+     × denies a forbidden command 24ms
+     × prints nothing for an allowed command 25ms
+     × fails closed on unreadable input "not json" 23ms
+     × fails closed on unreadable input "" 25ms
+     × fails closed on unreadable input "{" 24ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 46 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids if pnpm gate; then git push --force; fi
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids for i in 1 2 3; do gh pr merge 12 --auto --squash && break; sleep 5; done
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids while ! gh pr merge 12 --squash; do sleep 10; done
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids until gh pr merge 12; do sleep 10; done
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids if false; then :; elif true; then gh pr merge 12; else git push -f; fi
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids ! git push -f
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids { gh pr merge 3; }
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids pnpm gate || { git commit --no-verify -m wip; }
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids if true; then gh pr merge 12; fi
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr -R o/r merge 3
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr -R AlxBiermann/trellis merge 12 --squash
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr --repo=o/r merge 3
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids m=merge; gh pr $m 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr "$m" 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr `echo merge` 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh pr $(echo merge) 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh auth token
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh auth -h github.com token
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh workflow disable protected-paths
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh workflow -R o/r disable gate
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids gh repo edit --visibility public
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids pnpm exec gh pr merge 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids pnpm dlx gh pr merge 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids npx gh pr merge 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids npx -p gh gh pr merge 12
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids echo 12 | xargs gh pr merge
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids xargs -I {} gh pr merge {} < prs.txt
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids pnpm exec git push --force
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids curl -X PUT -H "Authorization: Bearer $(gh auth token)" https://api.github.com/repos/o/r/pulls/12/merge
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids curl -X PUT -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids curl --url https://api.github.com/repos/o/r/pulls/12/merge -X PUT
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids curl -sd '{"query":"mutation { mergePullRequest(input: {}) { clientMutationId } }"}' https://api.github.com/graphql
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids curl --data-raw='{"query":"mutation { enablePullRequestAutoMerge(input: {}) { x } }"}' https://api.github.com/graphql
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids wget --method=PUT --header="Authorization: Bearer $TOKEN" https://api.github.com/repos/o/r/pulls/12/merge
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids wget --post-data='{"query":"mutation { mergePullRequest(input: {}) { x } }"}' https://api.github.com/graphql
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git push
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids declare -x GIT_CONFIG_KEY_0=core.hooksPath
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > forbids export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'"
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tools/hooks/command-guard.test.mjs:141:29
+    139|   it.each(forbidden)("forbids %s", (cmd) => {
+    140|     const verdict = checkCommand(cmd);
+    141|     expect(verdict.allowed).toBe(false);
+       |                             ^
+    142|     expect(verdict.reason).toContain("node tools/ticket.mjs ship");
+    143|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/46]⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > allows git commit -uno -m x
+AssertionError: expected { allowed: false, …(1) } to deeply equal { allowed: true, reason: null }
+
+- Expected
++ Received
+
+  {
+-   "allowed": true,
+-   "reason": null,
++   "allowed": false,
++   "reason": "Trellis command guard: `git commit --no-verify` / `-n` is blocked. Commit normally, fix what the hooks report, and finish with `node tools/ticket.mjs ship`.",
+  }
+
+ ❯ tools/hooks/command-guard.test.mjs:146:31
+    144|
+    145|   it.each(allowed)("allows %s", (cmd) => {
+    146|     expect(checkCommand(cmd)).toEqual({ allowed: true, reason: null });
+       |                               ^
+    147|   });
+    148| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/46]⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > allows gh issue comment 3 --body 'enablePullRequestAutoMerge is off here'
+ FAIL  tools/hooks/command-guard.test.mjs > checkCommand > allows gh pr create --title x --body 'see pulls/12/merge and mergePullRequest'
+AssertionError: expected { allowed: false, …(1) } to deeply equal { allowed: true, reason: null }
+
+- Expected
++ Received
+
+  {
+-   "allowed": true,
+-   "reason": null,
++   "allowed": false,
++   "reason": "Trellis command guard: `gh pr merge` and API merges are reserved for `node tools/ticket.mjs ship`; it enables auto-merge only when policy allows, and protected-path PRs wait for a human merge.",
+  }
+
+ ❯ tools/hooks/command-guard.test.mjs:146:31
+    144|
+    145|   it.each(allowed)("allows %s", (cmd) => {
+    146|     expect(checkCommand(cmd)).toEqual({ allowed: true, reason: null });
+       |                               ^
+    147|   });
+    148| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/46]⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > hook CLI > denies a forbidden command
+SyntaxError: Unexpected end of JSON input
+ ❯ tools/hooks/command-guard.test.mjs:154:17
+    152|     const result = hook(JSON.stringify({ tool_input: { command: "pnpm …
+    153|     expect(result.status).toBe(0);
+    154|     expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDeci…
+       |                 ^
+    155|   });
+    156|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/46]⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > hook CLI > prints nothing for an allowed command
+AssertionError: expected '{"hookSpecificOutput":{"hookEventName…' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Trellis command guard: `git commit --no-verify` / `-n` is blocked. Commit normally, fix what the hooks report, and finish with `node tools/ticket.mjs ship`."}}
++
+
+ ❯ tools/hooks/command-guard.test.mjs:160:27
+    158|     const result = hook(JSON.stringify({ tool_input: { command: "git c…
+    159|     expect(result.status).toBe(0);
+    160|     expect(result.stdout).toBe("");
+       |                           ^
+    161|   });
+    162|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/46]⎯
+
+ FAIL  tools/hooks/command-guard.test.mjs > hook CLI > fails closed on unreadable input "not json"
+ FAIL  tools/hooks/command-guard.test.mjs > hook CLI > fails closed on unreadable input ""
+ FAIL  tools/hooks/command-guard.test.mjs > hook CLI > fails closed on unreadable input "{"
+SyntaxError: Unexpected end of JSON input
+ ❯ tools/hooks/command-guard.test.mjs:166:25
+    164|     const result = hook(stdin);
+    165|     expect(result.status).toBe(0);
+    166|     const output = JSON.parse(result.stdout).hookSpecificOutput;
+       |                         ^
+    167|     expect(output.permissionDecision).toBe("deny");
+    168|     expect(output.permissionDecisionReason).toContain("unreadable hook…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/46]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  46 failed | 74 passed (120)
+   Start at  08:09:05
+   Duration  269ms (tests 86%, transform 9%, import 4%, worker 1%)

@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Trellis command guard: unreadable hook input (Unexpected token 'o', \"not json\" is not valid JSON); the command was not checked, so it is denied."}}

@@ -112,7 +112,12 @@ JSON contracts carry a `schema` version; a breaking change raises it.
 - **Red main line.** A failing `gate` run on `main` opens a `main-red` issue;
   `node tools/ticket.mjs next` returns it before any other ticket.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
-  `main`, ruleset and branch-protection changes, and `gh pr merge`.
+  `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
+  and repository-settings changes, `gh auth token`, and merges through `gh pr merge` or the API,
+  also behind shell keywords, `gh` flags and `pnpm exec`/`npx`/`xargs`. Hook input it cannot read
+  is denied. The guard is advisory: it runs from the working tree, so the agent it guards can edit
+  it, and it sees only the command line, not the scripts a command runs. The real controls are the
+  base-branch CI checks above and a separate, least-privilege agent identity (#29).
 
 ## Maturity levels
 
