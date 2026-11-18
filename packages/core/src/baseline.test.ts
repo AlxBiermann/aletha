@@ -68,6 +68,13 @@ describe("parseBaseline", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0]).toContain(prefix);
   });
+
+  it.each([
+    ["file", '{"schema":1,"counts":{"__proto__":{"r":1}}}', "counts.__proto__: unsupported key"],
+    ["rule", '{"schema":1,"counts":{"a.ts":{"__proto__":1}}}', 'counts."a.ts".__proto__: unsup'],
+  ])("rejects a __proto__ %s key instead of dropping it", (_name, text, prefix) => {
+    expect(issuesOf(parseBaseline, JSON.parse(text))).toEqual([expect.stringContaining(prefix)]);
+  });
 });
 
 describe("serializeBaseline", () => {
@@ -92,6 +99,13 @@ describe("serializeBaseline", () => {
   it("writes an empty baseline", () => {
     expect(serializeBaseline(new Map())).toBe('{\n  "schema": 1,\n  "counts": {}\n}\n');
   });
+
+  it("orders integer-like keys by code unit too", () => {
+    const text = serializeBaseline(counts({ "9": { "2": 1, "10": 1 }, "10": { r: 1 } }));
+    expect(text.indexOf('"10": {')).toBeLessThan(text.indexOf('"9": {'));
+    expect(text.indexOf('"10": 1')).toBeLessThan(text.indexOf('"2": 1'));
+    expect(parseBaseline(JSON.parse(text)).counts.get("9")?.get("10")).toBe(1);
+  });
 });
 
 describe("parseEslintResults", () => {
@@ -113,8 +127,25 @@ describe("parseEslintResults", () => {
     ["a result without messages", [{ filePath: "a" }], "0.messages: "],
     ["a message without ruleId", [{ filePath: "a", messages: [{ message: "m" }] }], "ruleId"],
     ["an empty ruleId", [{ filePath: "a", messages: [{ ...message, ruleId: "" }] }], "ruleId"],
+    ["an empty filePath", [{ filePath: "", messages: [] }], "0.filePath: "],
+    [
+      "a non-string message",
+      [{ filePath: "a", messages: [{ ...message, message: 1 }] }],
+      "message",
+    ],
+    ["a fractional line", [{ filePath: "a", messages: [{ ...message, line: 1.5 }] }], "line"],
+    ["a string column", [{ filePath: "a", messages: [{ ...message, column: "2" }] }], "column"],
   ])("rejects %s", (_name, input, text) => {
     expect(issuesOf(parseEslintResults, input).join("\n")).toContain(text);
+  });
+
+  it("leaves suppressed messages out, so they are never counted", () => {
+    const [result] = parseEslintResults([
+      { filePath: "a.ts", messages: [], suppressedMessages: [{ ...message, suppressions: [] }] },
+    ]);
+    expect(countViolations([{ file: "a.ts", messages: result?.messages ?? [] }]).counts.size).toBe(
+      0,
+    );
   });
 });
 

@@ -177,12 +177,16 @@ describe("trellis ratchet", () => {
       expect(read(dir)).toBe(text);
     });
 
-    it("P5: check rejects a baseline whose schema is not 1", () => {
+    it("P5: check and update reject a baseline whose schema is not 1", () => {
       const dir = workspace();
-      writeFileSync(join(dir, BASELINE), JSON.stringify({ schema: 2, counts: {} }));
-      const { code, out } = ratchet(dir, "check", TWO);
-      expect(code).toBe(1);
-      expect(out).toContain(`baseline invalid: ${BASELINE}\n  schema: `);
+      const text = JSON.stringify({ schema: 2, counts: {} });
+      writeFileSync(join(dir, BASELINE), text);
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, TWO);
+        expect(code).toBe(1);
+        expect(out).toContain(`baseline invalid: ${BASELINE}\n  schema: `);
+      }
+      expect(read(dir)).toBe(text);
     });
 
     it("P5: check and update reject a missing baseline", () => {
@@ -200,12 +204,16 @@ describe("trellis ratchet", () => {
       ["not an array of results", '{"filePath":"src/a.ts","messages":[]}', "  (root): "],
       ["an empty array", "[]", "  (root): lists no linted file"],
       ["not JSON", "src/a.ts: 1 problem", "  "],
-    ])("P5: check rejects ESLint JSON that is %s", (_name, text, issue) => {
+    ])("P5: check and update reject ESLint JSON that is %s", (_name, text, issue) => {
       const dir = initialised();
+      const before = read(dir);
       writeFileSync(join(dir, "bad.json"), text);
-      const { code, out } = ratchet(dir, "check", "bad.json");
-      expect(code).toBe(1);
-      expect(out).toContain(`eslint json invalid: bad.json\n${issue}`);
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, "bad.json");
+        expect(code).toBe(1);
+        expect(out).toContain(`eslint json invalid: bad.json\n${issue}`);
+      }
+      expect(read(dir)).toBe(before);
     });
 
     it("P5: a filePath outside the working directory is rejected and named", () => {
@@ -228,28 +236,49 @@ describe("trellis ratchet", () => {
   });
 
   describe("real ESLint output", () => {
-    /** Lints `src/a.js` with two rules in `cwd`, writing `eslint.json`; returns ESLint's exit code. */
+    /**
+     * Lints `src/a.js` in `cwd` with two error rules and one warning rule, writing `eslint.json`;
+     * returns ESLint's exit code.
+     */
     function lint(cwd: string): number | null {
-      const args = ["--no-config-lookup", "--rule", "no-unused-vars: error", "--rule"];
-      const out = ["eqeqeq: error", "-f", "json", "-o", "eslint.json", "src/a.js"];
-      return run(cwd, ESLINT, [...args, ...out]).code;
+      const rules = ["no-unused-vars: error", "eqeqeq: error", "no-console: warn"];
+      const args = ["--no-config-lookup", ...rules.flatMap((rule) => ["--rule", rule])];
+      return run(cwd, ESLINT, [...args, "-f", "json", "-o", "eslint.json", "src/a.js"]).code;
     }
 
     function project(): string {
       const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-eslint-"));
       temps.push(dir);
       mkdirSync(join(dir, "src"));
-      writeFileSync(join(dir, "src/a.js"), "const unused = 1;\nlet x = 2;\nif (x == 3) x = 4;\n");
+      const source = [
+        "const unused = 1;",
+        "let x = 2;",
+        "if (x == 3) x = 4;",
+        "console.log(x);",
+        "// eslint-disable-next-line eqeqeq",
+        "if (x == 5) x = 6;",
+      ];
+      writeFileSync(join(dir, "src/a.js"), `${source.join("\n")}\n`);
       return dir;
     }
 
-    const expected = { schema: 1, counts: { "src/a.js": { eqeqeq: 1, "no-unused-vars": 1 } } };
+    // The warning counts; the eqeqeq violation under eslint-disable is suppressed and does not.
+    const expected = {
+      schema: 1,
+      counts: { "src/a.js": { eqeqeq: 1, "no-console": 1, "no-unused-vars": 1 } },
+    };
 
     it("P6: absolute filePaths become repo-relative POSIX keys", () => {
       const dir = project();
       expect(lint(dir)).toBe(1);
-      const [result] = JSON.parse(read(dir, "eslint.json")) as { filePath: string }[];
+      const [result] = JSON.parse(read(dir, "eslint.json")) as {
+        filePath: string;
+        messages: { severity: number }[];
+        suppressedMessages: { ruleId: string }[];
+      }[];
       expect(isAbsolute(result?.filePath ?? "")).toBe(true);
+      expect(result?.messages.map(({ severity }) => severity).sort()).toEqual([1, 2, 2]);
+      expect(result?.suppressedMessages.map(({ ruleId }) => ruleId)).toEqual(["eqeqeq"]);
       expect(ratchet(dir, "update", "eslint.json", "--init").code).toBe(0);
       expect(JSON.parse(read(dir))).toEqual(expected);
       expect(ratchet(dir, "check", "eslint.json").code).toBe(0);

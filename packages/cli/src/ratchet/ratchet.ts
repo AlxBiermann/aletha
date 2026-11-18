@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import {
   RatchetInputError,
@@ -13,7 +13,8 @@ import type { CountChange, RuleLessMessage, ViolationCounts } from "@trellis/cor
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const FIX_RULE_LESS =
-  "fix: a message without a rule id is a parse error; fix the file so ESLint can parse it";
+  "fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the " +
+  "unused disable directive, or stop passing ignored files";
 
 /** A refusal: its lines go to stderr and the command exits 1. */
 class RatchetFailure extends Error {
@@ -83,7 +84,7 @@ function readBaseline(path: string): { text: string; counts: ViolationCounts } {
         `ratchet: no baseline at ${path}; create it with \`trellis ratchet update --init --eslint-json <file>\``,
       ]);
     }
-    throw error;
+    throw new RatchetFailure([`baseline invalid: ${path}`, `  ${errorText(error)}`]);
   }
   try {
     return { text, counts: parseBaseline(JSON.parse(text) as unknown).counts };
@@ -152,8 +153,12 @@ function update(eslintJson: string, baselinePath: string): void {
   }
   // Through a temp file and a rename, so no reader sees half a baseline.
   const temp = `${baselinePath}.${String(process.pid)}.tmp`;
-  writeFileSync(temp, text);
-  renameSync(temp, baselinePath);
+  try {
+    writeFileSync(temp, text);
+    renameSync(temp, baselinePath);
+  } finally {
+    rmSync(temp, { force: true });
+  }
   for (const { file, rule, current, allowed } of shrunk) {
     console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
   }
