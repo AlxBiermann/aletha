@@ -1,0 +1,8 @@
+$ node tools/gate/run.mjs --only boundaries,typecheck,lint,test,corrections
+✔ lint
+✔ typecheck
+✔ test
+✔ boundaries
+✔ corrections
+
+gate: GREEN
