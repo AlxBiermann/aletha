@@ -25,7 +25,7 @@ export interface CollectedCommit {
 /**
  * A tagged comment line added by a commit: path, 1-based line in the new file, tag, and the
  * remark after the tag (without leading `:`, `-` and spaces, and without a trailing block or HTML
- * comment end; empty when there is none).
+ * comment end; empty when there is none). The remark may hold a further tagged marker.
  */
 export interface AddedComment {
   readonly path: string;
@@ -127,12 +127,8 @@ export function addedWorkaroundComments(diff: string): AddedComment[] {
         const match = TAGGED_COMMENT.exec(content.slice(1));
         const tag = match?.[1];
         if (path !== null && match !== null && tag !== undefined) {
-          const rest = content.slice(1 + match.index + match[0].length);
-          // Up to a second tagged marker: the note must never hold one, or a committed queue in
-          // a path this run does not skip would be collected again.
-          const further = TAGGED_COMMENT.exec(rest);
-          const remark = rest
-            .slice(0, further === null ? undefined : further.index)
+          const remark = content
+            .slice(1 + match.index + match[0].length)
             .replace(/\s*(?:\*\/|-->)\s*$/, "")
             .replace(/^[\s:-]+/, "")
             .trimEnd();
@@ -161,9 +157,16 @@ export function githubRepo(remoteUrl: string): GithubRepo | null {
   return { owner, repo };
 }
 
-/** `text`, cut to `NOTE_MAX` characters with an ellipsis. */
-function clip(text: string): string {
-  return text.length <= NOTE_MAX ? text : `${text.slice(0, NOTE_MAX - 1)}…`;
+/**
+ * `text` cut to `NOTE_MAX` characters (with an ellipsis), then before its first tagged marker and
+ * trailing `:` and spaces; `fallback` when nothing remains. A note thus never holds a workaround
+ * comment, so a queue committed in a path a run does not skip yields no entries of its own.
+ */
+function safeNote(text: string, fallback: string): string {
+  const clipped = text.length <= NOTE_MAX ? text : `${text.slice(0, NOTE_MAX - 1)}…`;
+  const tagged = TAGGED_COMMENT.exec(clipped);
+  const note = clipped.slice(0, tagged?.index).replace(/[\s:]+$/, "");
+  return note === "" ? fallback : note;
 }
 
 /** The queue entry for a revert commit; `source` is its GitHub URL, or its SHA without GitHub. */
@@ -172,20 +175,18 @@ function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): C
     github === null
       ? commit.sha
       : `https://github.com/${github.owner}/${github.repo}/commit/${commit.sha}`;
-  const subject = commit.subject.trim();
   return {
     date: commit.date,
     class: "revert",
     source,
-    note: clip(subject === "" ? `revert commit ${commit.sha}` : subject),
+    note: safeNote(commit.subject.trim(), `revert commit ${commit.sha}`),
     rule: null,
   };
 }
 
 /**
  * The queue entry for a workaround comment a commit added; `source` is the GitHub blob URL of the
- * line at that commit, or `<sha>:<path>:<line>` without GitHub. The note quotes only the remark
- * after the tag, never the comment marker, so a committed queue holds no tagged comment itself.
+ * line at that commit, or `<sha>:<path>:<line>` without GitHub.
  */
 function workaroundCorrection(
   commit: CollectedCommit,
@@ -202,8 +203,9 @@ function workaroundCorrection(
     date: commit.date,
     class: "workaround-comment",
     source,
-    note: clip(
+    note: safeNote(
       `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
+      `${comment.tag} comment added`,
     ),
     rule: null,
   };

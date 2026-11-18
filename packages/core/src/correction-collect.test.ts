@@ -141,7 +141,7 @@ describe("addedWorkaroundComments", () => {
       [4, ""],
       [5, ""],
       [6, ""],
-      [7, "drop once"],
+      [7, `drop once # ${FIXME} below is fixed`],
     ]);
   });
 });
@@ -234,5 +234,53 @@ describe("collectCorrections", () => {
       new Set([".trellis/q.jsonl"]),
     );
     expect(skipping.map((e) => e.source)).toEqual([`${sha}:f:7`]);
+  });
+
+  it("writes notes that hold no tagged marker, so a committed queue line yields no entry", () => {
+    const prefix = `${HACK} comment added in f:1: `;
+    // Clipping at 200 characters would turn a trailing `// FIXMEs` into a tagged `// FIXME…`.
+    const clippedIntoTag = `: ${"a".repeat(199 - prefix.length - ` // ${FIXME}`.length)} // ${FIXME}s tail`;
+    const remarks = [`:// ${FIXME} x`, `-# ${XXX}`, `: drop once # ${FIXME} below`, clippedIntoTag];
+    const commits = [
+      ...remarks.map((_, i) => ({
+        sha: String(i).repeat(40),
+        date: "2026-01-02",
+        subject: "feat",
+        body: "",
+      })),
+      {
+        sha: "r".repeat(40),
+        date: "2026-01-02",
+        subject: `Revert "docs: explain // ${HACK} tags"`,
+        body: "",
+      },
+      { sha: "s".repeat(40), date: "2026-01-02", subject: `Revert "x" // ${FIXME}`, body: "" },
+      {
+        sha: "t".repeat(40),
+        date: "2026-01-02",
+        subject: `// ${FIXME} first`,
+        body: `This reverts commit ${SHA}.`,
+      },
+    ];
+    const diffOf = (sha: string) => {
+      const remark = remarks[Number(sha[0])];
+      return remark === undefined
+        ? ""
+        : ["+++ b/f", "@@ -0,0 +1 @@", `+x(); // ${HACK}${remark}`].join("\n");
+    };
+    const entries = collectCorrections(commits, "2026-01-01", diffOf, null, new Set());
+    expect(entries.map((e) => e.note)).toEqual([
+      `${HACK} comment added in f:1`,
+      `${HACK} comment added in f:1`,
+      `${HACK} comment added in f:1: drop once`,
+      expect.stringMatching(/^HACK comment added in f:1: a+$/),
+      'Revert "docs: explain',
+      'Revert "x"',
+      `revert commit ${"t".repeat(40)}`,
+    ]);
+    for (const entry of entries) {
+      const queueLine = ["+++ b/q.jsonl", "@@ -0,0 +1 @@", `+${JSON.stringify(entry)}`].join("\n");
+      expect(addedWorkaroundComments(queueLine), entry.note).toEqual([]);
+    }
   });
 });
