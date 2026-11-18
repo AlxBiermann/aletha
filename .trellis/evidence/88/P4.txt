@@ -1,0 +1,378 @@
+Scope: all 3 workspace projects
+✓ Lockfile passes supply-chain policies (verified 57m ago)
+Lockfile is up to date, resolution step is skipped
+Already up to date
+
+devDependencies:
++ rolldown 1.2.19
+
+. prepare$ git config core.hooksPath .githooks
+. prepare: Done
+Done in 282ms using pnpm v11.25.0
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: bootstrap policy > product matcher gives the expected first match 1ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: bootstrap policy > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: case is ignored > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: case is ignored > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: single-segment wildcards > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: single-segment wildcards > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: regex characters are literal > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: regex characters are literal > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: line terminators in names > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: line terminators in names > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > repo policy > product and Stage 0 agree on every shared case file 1ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: a newline inside a name stays in t… > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: a newline inside a name stays in t… > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: leading and trailing spaces stay > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: leading and trailing spaces stay > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: carriage returns and line separato… > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: carriage returns and line separato… > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: a name starting with a quote, with… > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: a name starting with a quote, with… > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: the last record needs no terminator > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: the last record needs no terminator > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: an empty record inside the list is… > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: an empty record inside the list is… > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: empty list > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: NUL: empty list > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a newline inside a name splits it > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a newline inside a name splits it > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: trimmed, blank lines and CRLF sk… > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: trimmed, blank lines and CRLF sk… > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a carriage return inside a name … > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a carriage return inside a name … > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a NUL-separated list without -z … > product parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared list: lines: a NUL-separated list without -z … > Stage 0 parses the expected paths or rejects the list 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows tools/x.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows tools/ä.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows tools/a b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows tools/a\b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows tools/a"b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows ".agents/skills/a\nb/SKILL.md" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/x\r" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/\tc" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/\u0000" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/\u001b[31m" 1ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/\u007f" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/\u0085" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a\u2028b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a\u2029b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a\\\nb" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "\"tools/q\"" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a ← b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a ←" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/a←b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows " tools/x" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "tools/x " 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > product shows "" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows tools/x.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows tools/ä.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows tools/a b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows tools/a\b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows tools/a"b.mjs 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows ".agents/skills/a\nb/SKILL.md" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/x\r" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/\tc" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/\u0000" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/\u001b[31m" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/\u007f" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/\u0085" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a\u2028b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a\u2029b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a\\\nb" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "\"tools/q\"" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a ← b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a ←" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/a←b" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows " tools/x" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "tools/x " 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > Stage 0 shows "" 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared names: hit-line display > a shown name is one line, and a quoted one parses back to the name 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > protectedFiles > flags workflow files under a dot-directory 1ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > protectedFiles > flags tsconfig files at the root and nested 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > protectedFiles > does not flag package sources 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > protectedFiles > flags exact files but not lookalikes 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > policy floor > the real .trellis/policy.json keeps the floor patterns 2ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > policy floor > the real .trellis/policy.json protects runtime and discovered config, ignoring case 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > instruction surface > the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > instruction surface > the real .trellis/policy.json leaves skill references, feature maps, manifests, docs 0ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > -z keeps a newline inside a name and prints it JSON-quoted on one line 32ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > -z before --files-from, names verbatim, records counted 32ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > -z does not trim: a trailing \r stays in the name and in the output 29ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > without -z rejects a NUL-separated list instead of reading it as one name 27ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > lists each protected file with its first matching pattern and exits 1 99ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > counts the checked files when none is protected, ignoring blank lines and CRLF 94ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > without -z reads one trimmed path per line, so a newline splits a name 30ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > rejects no arguments with the usage line 26ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > rejects only -z with the usage line 26ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > rejects --files-from without a file with the usage line 27ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > accepts an empty list 94ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a policy without protectedPaths and names the key 92ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > rejects an unknown argument with the usage line 25ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > CLI --files-from > rejects --files-from twice with the usage line 25ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > the protected-paths job in .github/workflows/protected-paths.yml > keeps a newline in a name across pages and renames, labels the PR, exits 1 122ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a policy with unsupported glob syntax and names the item 93ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a missing policy file 90ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > the protected-paths job in .github/workflows/protected-paths.yml > counts NUL records, not lines, and removes a stale label when nothing is protected 68ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > the protected-paths job in .github/workflows/protected-paths.yml > fails closed when Stage 0 exits 0 without its result line 85ms
+ ✓ tools/gate/checks/protected-paths.test.mjs > the protected-paths job in .github/workflows/protected-paths.yml > fails the list step when the files API fails 15ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects an unreadable file list 89ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > requires --files-from 88ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths -z > keeps a newline inside a name and prints the name JSON-quoted on one line 89ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths -z > takes names verbatim: a trailing \r is not trimmed, so `P?`-style patterns see it 89ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths -z > counts records, not lines, when none is protected 88ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths -z > without -z rejects a NUL-separated list instead of reading it as one name 86ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths -z > reads a line list without -z as before, splitting a name with a newline 89ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: a newline inside a name stays in t… > identical exit code, stdout and stderr 116ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: leading and trailing spaces stay > identical exit code, stdout and stderr 117ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: carriage returns and line separato… > identical exit code, stdout and stderr 117ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: a name starting with a quote, with… > identical exit code, stdout and stderr 116ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: the last record needs no terminator > identical exit code, stdout and stderr 115ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: an empty record inside the list is… > identical exit code, stdout and stderr 118ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: NUL: empty list > identical exit code, stdout and stderr 116ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: lines: a newline inside a name splits it > identical exit code, stdout and stderr 115ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: lines: trimmed, blank lines and CRLF sk… > identical exit code, stdout and stderr 118ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: lines: a carriage return inside a name … > identical exit code, stdout and stderr 119ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0: lines: a NUL-separated list without -z … > identical exit code, stdout and stderr 114ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > same as Stage 0 on errors > an unreadable list, with and without -z 223ms
+
+ Test Files  3 passed (3)
+      Tests  125 passed (125)
+   Start at  16:35:27
+   Duration  2.77s (tests 96%, transform 3%, import 1%)
+
+## protected files are listed with their first matching pattern, ignoring case
+$ trellis gate protected-paths --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## no protected file: the checked files are counted, blank lines skipped
+$ trellis gate protected-paths --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## policy without protectedPaths is rejected with its key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/no-protected-paths.json   (cwd: temp copy)
+policy invalid: policies/no-protected-paths.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with unsupported glob syntax is rejected with the item's key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/unsupported-glob.json   (cwd: temp copy)
+policy invalid: policies/unsupported-glob.json
+  protectedPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported
+exit 1
+ok
+
+## missing --files-from is rejected
+$ trellis gate protected-paths   (cwd: temp copy)
+error: required option '--files-from <file>' not specified
+exit 1
+ok
+
+## -z: names are verbatim; one with a control character is printed JSON-quoted
+$ trellis gate protected-paths --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+ok
+
+## -z: no protected file, records are counted, not lines
+$ trellis gate protected-paths --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## a NUL-separated list without -z is rejected, not read as one name
+$ trellis gate protected-paths --files-from lists/hits.nul   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt -z   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-1 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-1 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-1 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-2 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-2 -z   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-2 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-3 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-3 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-3 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-4 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-4 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-4 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-5 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-5 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-5 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-6 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-6 -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-6 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-7 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-7 -z   (cwd: temp copy)
+no protected paths touched (0 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-7 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (0 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-8 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-8   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-8 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-9 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-9   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-9 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-10 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-10   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-10 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-11 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-11   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-11 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+drive gate-protected-paths: ok

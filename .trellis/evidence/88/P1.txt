@@ -1,0 +1,2 @@
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md

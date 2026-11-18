@@ -1,0 +1,3 @@
+65:          node tools/gate/checks/protected-paths.mjs --files-from "$files" -z > "$out" 2>&1 || code=$?
+jq -j lines: 1
+48:            | jq -j '.[] | (.filename, (.previous_filename // empty)) + "\u0000"' \
