@@ -105,7 +105,7 @@ export const CHECKS = [
   {
     id: "repo-files",
     phase: "static",
-    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one",
+    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Untrack node_modules",
     run: ({ root }) => repoFiles.check(root),
   },
   {

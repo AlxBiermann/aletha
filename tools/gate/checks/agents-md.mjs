@@ -142,12 +142,15 @@ function listFiles(dir, suffix) {
 }
 
 /**
- * Check ids a gate runner's source declares: every line that opens a `CHECKS` entry with
- * `id: "<kebab-id>"`. The source is only read as text, so a judged tree's runner adds ids to
- * the rule table's vocabulary without its code running. Pure.
+ * Check ids a gate runner's source declares: inside the `export const CHECKS = [` … `];` block
+ * (the closing `];` at the start of a line), every line that opens an entry with
+ * `id: "<kebab-id>"`. The source is only read as text, so a judged tree's runner adds ids to the
+ * rule table's vocabulary without its code running. No such block: no ids. Pure.
  */
 export function declaredCheckIds(source) {
-  const ids = [...source.matchAll(/^\s*(?:\{\s*)?id: "([a-z0-9]+(?:-[a-z0-9]+)*)"/gm)];
+  const block = /^export const CHECKS = \[\n([\s\S]*?)^\];/m.exec(source.replace(/\r\n/g, "\n"));
+  if (!block) return [];
+  const ids = [...block[1].matchAll(/^\s*(?:\{\s*)?id: "([a-z0-9]+(?:-[a-z0-9]+)*)"/gm)];
   return [...new Set(ids.map((match) => match[1]))];
 }
 

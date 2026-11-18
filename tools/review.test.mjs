@@ -2,12 +2,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   changedHash,
   hashEntries,
   prReview,
   readReview,
+  reviewCheck,
   reviewRequired,
   validateReview,
 } from "./review.mjs";
@@ -268,5 +269,56 @@ describe("review file", () => {
       review: review(),
       errors: [],
     });
+  });
+});
+
+describe("reviewCheck on another checkout", () => {
+  let root;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "trellis-review-root-"));
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(root, "a.mjs"), "1\n");
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "base",
+    );
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("skips off a ticket branch of root, whatever the cwd's branch", () => {
+    expect(reviewCheck({}, root)).toEqual({
+      status: "skip",
+      reason: 'branch "main" is not agent/<N>-…',
+    });
+  });
+
+  it("reads the diff and review.json of root", () => {
+    git("checkout", "-qb", "agent/7-probe");
+    writeFileSync(join(root, "a.mjs"), "2\n");
+    const missing = reviewCheck({}, root);
+    expect(missing.status).toBe("fail");
+    expect(missing.output).toContain(`${PATH} is missing`);
+
+    mkdirSync(join(root, ".trellis", "evidence", "7"), { recursive: true });
+    const record = review({ changedHash: changedHash(["a.mjs"], root), findings: [] });
+    writeFileSync(join(root, PATH), JSON.stringify(record));
+    expect(reviewCheck({}, root)).toMatchObject({ status: "pass" });
+
+    writeFileSync(join(root, "a.mjs"), "3\n");
+    expect(reviewCheck({}, root).output).toContain('"changedHash" is stale');
   });
 });

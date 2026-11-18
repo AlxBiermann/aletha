@@ -2,6 +2,9 @@ name: gate
 
 on:
   pull_request:
+    # `edited` covers a retargeted base branch: the check must not keep a verdict that a run against
+    # another base (and its workflow file) produced.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -15,9 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The required check. It judges the PR head (pr/) with the base commit's Stage 0 gate (base/) and
-  # runs only the static phase: no PR test file, no proof command, no PR script. What it does load
-  # from pr/ is protected: the tool packages pnpm-lock.yaml pins, eslint.config.js,
+  # The required check. It judges the PR head (pr/) with the default branch's Stage 0 gate (base/)
+  # and runs only the static phase: no PR test file, no proof command, no PR script. What it does
+  # load from pr/ is protected: the tool packages pnpm-lock.yaml pins, eslint.config.js,
   # .dependency-cruiser.cjs, and pnpm's version from package.json.
   gate:
     runs-on: ubuntu-latest
@@ -30,33 +33,33 @@ jobs:
           path: pr
           fetch-depth: 0
           persist-credentials: false
-      - name: Check out the base gate into base/
+      # The judge is the default branch's current tip, not `pull_request.base.sha` (fixed when the
+      # PR was opened or last pushed, so a PR that merged main later would keep an old gate) and not
+      # the PR's target branch (any pushed branch, with any tools/).
+      - name: Check out the judging gate into base/
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.sha }}
           path: base
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/
             /.nvmrc
+            /.trellis/policy.json
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: pr/package.json
+      # No dependency cache: a cache entry a `gate-exec` run (PR code) saved in the PR's scope is
+      # restored first, so it could plant code in the store this job installs from.
       - uses: actions/setup-node@v7
         with:
           node-version-file: base/.nvmrc
-          cache: pnpm
-          cache-dependency-path: pr/pnpm-lock.yaml
-      # Tool binaries for the static checks. No lifecycle scripts: a `preinstall` in an unprotected
-      # packages/*/package.json must not run in the job that decides the merge.
-      - name: Install pr/
-        working-directory: pr
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      # Bootstrap: a base commit from before the phase split (#64) has no `--phase`/`--root` in its
-      # gate, so it cannot judge another tree. Only then the PR's own Stage 0 gate judges, still
-      # static phase only. That PR changes tools/ (protected), so it waits for a human merge; on a PR
-      # that does not change tools/, pr/tools equals the base's and fails on the unknown flags.
+      # Bootstrap: a judging commit from before the phase split (#64) has no `--phase`/`--root` in
+      # its gate, so it cannot judge another tree. Only then the PR's own Stage 0 gate judges, still
+      # static phase only; this happens only in runs that start before #64 is on the default
+      # branch. #64 changes tools/ (protected), so it waits for a human merge; a PR that does not
+      # change tools/ has pre-split tools in pr/ too and fails on the unknown flags.
       - name: Choose the judging gate
         id: judge
         shell: bash
@@ -69,6 +72,25 @@ jobs:
             echo "::warning::base $(git -C base rev-parse HEAD) predates the phase split; the PR's own tools/ judge it (bootstrap)"
           fi
           echo "judged: pr/ at $(git -C pr rev-parse HEAD)"
+      # Before anything is installed into pr/: a tracked node_modules path would put PR code into
+      # the tools below (Node resolves packages from it, and no protected path matches it).
+      - name: Repo files, before install
+        shell: bash
+        env:
+          JUDGE: ${{ steps.judge.outputs.dir }}
+        run: |
+          set -o pipefail
+          node "$JUDGE/tools/gate/run.mjs" --phase static --only repo-files --root pr 2>&1 | tee "$RUNNER_TEMP/repo-files.txt"
+          last=$(tail -n 1 "$RUNNER_TEMP/repo-files.txt")
+          if [ "$last" != "gate: GREEN" ]; then
+            echo "::error::the repo-files check exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
+            exit 1
+          fi
+      # Tool binaries for the static checks. No lifecycle scripts: a `preinstall` in an unprotected
+      # packages/*/package.json must not run in the job that decides the merge.
+      - name: Install pr/
+        working-directory: pr
+        run: pnpm install --frozen-lockfile --ignore-scripts
       # Fail closed: a gate that exits 0 without printing its verdict (for example an entry point
       # that never ran) is red.
       - name: Gate, static phase

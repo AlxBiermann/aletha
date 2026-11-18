@@ -1,3 +1,7 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   lintTicketBody,
@@ -339,5 +343,40 @@ describe("ship protected hits from base policy and head policy", () => {
     expect(shipProtectedHits(["docs/a.md"], base, head)).toEqual([
       { file: "docs/a.md", pattern: "docs/**" },
     ]);
+  });
+});
+
+describe("coverage --root", () => {
+  const ticket = join(import.meta.dirname, "ticket.mjs");
+  // Outside GitHub Actions, so the branch comes from the checkout, never GITHUB_HEAD_REF.
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, NO_COLOR: "1" };
+  const coverage = (...args) =>
+    spawnSync(process.execPath, [ticket, "coverage", ...args], { encoding: "utf8", env });
+
+  it("rejects a root that is not a directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
+    try {
+      writeFileSync(join(dir, "file"), "");
+      for (const root of [join(dir, "missing"), join(dir, "file")]) {
+        const result = coverage("--root", root);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(`${root} is not a directory`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the branch of the root, not of the cwd", () => {
+    const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+      const result = coverage("--root", dir);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).toBe("coverage: not an agent/<N>-… branch, nothing to check\n");
+      expect(result.status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

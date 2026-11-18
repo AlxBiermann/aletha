@@ -987,8 +987,9 @@ function requireCoverage(n, body, root = ROOT) {
 
 /**
  * `coverage [--root <dir>]`: every proof id of the branch's issue has a run in the evidence bundle
- * of the checkout at `--root` (default: this one). Reads the policy, branch and bundle of that
- * tree as data and executes nothing from it, so CI runs it from the base branch's tools.
+ * of the checkout at `--root` (default: this one). Branch and bundle come from that tree, read as
+ * data; the policy (which repo's issue defines the proof ids) comes from this checkout, so in CI
+ * the base branch's tools and policy judge the PR.
  */
 function cmdCoverage(args, ctx) {
   const { positional, flags } = parseArgs(args, ["root"]);
@@ -1002,8 +1003,7 @@ function cmdCoverage(args, ctx) {
     say("coverage: not an agent/<N>-… branch, nothing to check");
     return;
   }
-  const policy = flags.root === undefined ? ctx.policy : policyAt(root);
-  const ids = requireCoverage(n, fetchIssue(policy.board.repo, n).body ?? "", root);
+  const ids = requireCoverage(n, fetchIssue(ctx.policy.board.repo, n).body ?? "", root);
   say(`coverage: ${ids.join(", ")} captured for #${n}`);
 }
 
@@ -1447,12 +1447,11 @@ function cmdBlock(args, ctx) {
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
 }
 
-/** The validated policy of the checkout at `root`; an invalid or missing one is a refusal. */
-function policyAt(root) {
+function readPolicy() {
   try {
-    return loadPolicy(root);
+    return { policy: loadPolicy() };
   } catch (error) {
-    throw new Refusal(error.message, `fix ${POLICY_FILE}`);
+    return { error };
   }
 }
 
@@ -1476,7 +1475,11 @@ function main(argv) {
   let policy;
   const ctx = {
     get policy() {
-      policy ??= policyAt(ROOT);
+      if (policy === undefined) {
+        const loaded = readPolicy();
+        if (loaded.error) throw new Refusal(loaded.error.message, "fix .trellis/policy.json");
+        policy = loaded.policy;
+      }
       return policy;
     },
   };

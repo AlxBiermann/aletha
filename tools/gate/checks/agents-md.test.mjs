@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CHECKS } from "../run.mjs";
-import { check, declaredCheckIds, lintAgentsMd, workflowJobIds } from "./agents-md.mjs";
+import {
+  GATE_RUNNER,
+  check,
+  declaredCheckIds,
+  lintAgentsMd,
+  workflowJobIds,
+} from "./agents-md.mjs";
 
 const context = {
   checkIds: ["format", "lint", "evidence"],
@@ -110,21 +116,29 @@ describe("workflowJobIds", () => {
 
 describe("declaredCheckIds", () => {
   it("reads exactly the CHECKS ids from the gate runner's source", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "run.mjs"), "utf8");
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "..", GATE_RUNNER), "utf8");
     expect(declaredCheckIds(source)).toEqual(CHECKS.map((c) => c.id));
   });
 
-  it("ignores comments and ids that do not open an entry", () => {
+  it("reads only entry lines inside the CHECKS block", () => {
     const source = [
+      'const OTHER = [\n  { id: "before" },\n];',
+      "export const CHECKS = [",
       '  { id: "one", phase: "static" },',
       "  {",
       '    id: "two-words",',
       "  },",
-      '// id: "commented"',
-      'const x = { other: 1, id: "inline" };',
+      '  // id: "commented"',
+      '  { other: 1, id: "inline" },',
       '    id: "Upper",',
+      "];",
+      'const AFTER = [\n  { id: "after" },\n];',
     ].join("\n");
     expect(declaredCheckIds(source)).toEqual(["one", "two-words"]);
+  });
+
+  it("declares nothing without a CHECKS block", () => {
+    expect(declaredCheckIds('const X = [\n  { id: "loose" },\n];\n')).toEqual([]);
   });
 });
 
@@ -138,7 +152,7 @@ describe("check", () => {
       mkdirSync(join(root, "tools", "gate"), { recursive: true });
       // Importing this file would exit; the check must only read it.
       writeFileSync(
-        join(root, "tools", "gate", "run.mjs"),
+        join(root, GATE_RUNNER),
         'process.exit(3);\nexport const CHECKS = [\n  { id: "fresh", phase: "static" },\n];\n',
       );
       expect(check(["format"], root)).toEqual({ status: "pass", output: "AGENTS.md ok" });
