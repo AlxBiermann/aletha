@@ -1,0 +1,6 @@
+$ node tools/gate/run.mjs --only format,lint,skills
+✔ format
+✔ lint
+✔ skills
+
+gate: GREEN
