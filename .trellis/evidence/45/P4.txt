@@ -1,0 +1,1 @@
+protected-paths: .trellis/policy.json: "protectedPaths" must list at least one pattern

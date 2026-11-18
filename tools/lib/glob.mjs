@@ -1,7 +1,8 @@
 // Glob matching for repo-relative POSIX paths. `path.matchesGlob` does not let `**` cross
 // dot-directories (`**/x` misses `a/.hidden/x`), so patterns are compiled here instead.
 // Supported: `**` as a whole segment (zero or more directories), `*` and `?` within a segment.
-// Every other character is literal.
+// Every other character is literal; the policy validators reject `{`, `}`, `[`, `]` and `!`.
+// Matching ignores case: on a case-insensitive checkout `Tools/x` is the file `tools/x`.
 
 const compiled = new Map();
 
@@ -31,7 +32,7 @@ function compile(pattern) {
     else if (char === "?") source += "[^/]";
     else source += escape(char);
   }
-  return new RegExp(`^${source}$`);
+  return new RegExp(`^${source}$`, "i");
 }
 
 function matches(file, pattern) {

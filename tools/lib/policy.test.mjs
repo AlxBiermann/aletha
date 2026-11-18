@@ -50,6 +50,24 @@ describe("policy", () => {
     expect(() => validatePolicy(policy)).toThrow('"autoMerge.mode"');
   });
 
+  it("rejects empty protectedPaths and names the key path", () => {
+    const policy = validPolicy();
+    policy.protectedPaths = [];
+    expect(() => validatePolicy(policy)).toThrow('"protectedPaths" must list at least one pattern');
+  });
+
+  it.each(["{", "}", "[", "]", "!"])(
+    "rejects protectedPaths with unsupported glob syntax %s and names the key path",
+    (char) => {
+      const policy = validPolicy();
+      policy.protectedPaths = ["tools/**", `.github/**/x${char}.yml`];
+      expect(() => validatePolicy(policy)).toThrow(
+        `"protectedPaths[1]" uses unsupported glob syntax "${char}"`,
+      );
+      expect(() => validatePolicy(policy)).toThrow("only *, ? and ** are supported");
+    },
+  );
+
   it("loads and validates the file under a root", () => {
     const root = mkdtempSync(join(tmpdir(), "trellis-policy-"));
     tempDirs.push(root);

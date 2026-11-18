@@ -1,0 +1,9 @@
+$ node tools/gate/run.mjs --only format,lint,test,repo-files,agents-md,corrections
+✔ format
+✔ lint
+✔ test
+✔ repo-files
+✔ agents-md
+✔ corrections
+
+gate: GREEN

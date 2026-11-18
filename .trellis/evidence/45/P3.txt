@@ -1,0 +1,2 @@
+policy invalid: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.oMre5DPHGW/p.json
+  protectedPaths.21: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported

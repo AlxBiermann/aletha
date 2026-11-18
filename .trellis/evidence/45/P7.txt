@@ -1,0 +1,7 @@
+✖ repo-files
+
+✖ repo-files
+CLAUDE.md: agent instructions file read instead of AGENTS.md
+fix: agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one
+
+gate: RED (repo-files)

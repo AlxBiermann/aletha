@@ -4,7 +4,8 @@ name: protected-paths
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    # `edited` covers a retargeted base branch.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -22,36 +23,64 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: List changed files
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          # The files API lists at most 3000 files; beyond that the list is silently incomplete.
+          changed=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
+          case "$changed" in
+            '' | *[!0-9]*)
+              echo "::error::cannot read changed_files of PR #$PR (got '$changed')"
+              exit 1
+              ;;
+          esac
+          if [ "$changed" -ge 3000 ]; then
+            echo "::error::PR #$PR changes $changed files; the files API lists at most 3000, so protected paths cannot be checked. Split the PR."
+            exit 1
+          fi
           gh api --paginate "repos/$REPO/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/pr-files.txt"
+          echo "PR #$PR changes $changed files"
       - name: Check protected paths
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if node tools/gate/checks/protected-paths.mjs --files-from "$RUNNER_TEMP/pr-files.txt" > "$RUNNER_TEMP/hits.txt"; then
+          # Fail closed: only the two result lines protected-paths.mjs prints count. Exit 0 with any
+          # other output (for example an entry point that never ran) fails the job.
+          files="$RUNNER_TEMP/pr-files.txt"
+          out="$RUNNER_TEMP/hits.txt"
+          listed=$(grep -c . "$files" || true)
+          code=0
+          node tools/gate/checks/protected-paths.mjs --files-from "$files" > "$out" 2>&1 || code=$?
+          cat "$out"
+          if [ "$code" -eq 0 ] && [ "$(cat "$out")" = "no protected paths touched ($listed files checked)" ]; then
             labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
             if printf '%s\n' "$labels" | grep -qx protected-paths; then
               gh api -X DELETE "repos/$REPO/issues/$PR/labels/protected-paths" > /dev/null
             fi
-            echo "No protected paths touched."
             exit 0
           fi
-          cat "$RUNNER_TEMP/hits.txt"
-          gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=protected-paths' > /dev/null
-          {
-            echo "## Protected paths touched"
-            echo
-            echo "This PR changes protected paths and waits for a human merge."
-            echo
-            echo '```'
-            cat "$RUNNER_TEMP/hits.txt"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          hits=$(tail -n +2 "$out")
+          if [ "$code" -eq 1 ] \
+            && [ "$(head -n 1 "$out")" = "protected paths touched; this change needs a human merge:" ] \
+            && [ -n "$hits" ] && ! printf '%s\n' "$hits" | grep -qv ' ← '; then
+            gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=protected-paths' > /dev/null
+            {
+              echo "## Protected paths touched"
+              echo
+              echo "This PR changes protected paths and waits for a human merge."
+              echo
+              echo '```'
+              cat "$out"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "::error::unexpected result from protected-paths.mjs (exit $code); expected exactly 'no protected paths touched ($listed files checked)' or 'protected paths touched; …' followed by '<file> ← <pattern>' lines"
           exit 1
