@@ -83,10 +83,11 @@ copy:
   in the copy, `pnpm install` included, writes into the copy, never into this repo's install. It
   does reach pnpm's own state: the store and cache (a `pnpm add` there fetches into the store),
   a `<store>/projects/` link that dangles once the copy is gone, and a line in the cache's
-  `lockfile-verified.jsonl`. When the offline install fails (the store or cache lacks a package,
-  for example after `pnpm store prune`), the helper exits 125 and names the repair:
-  `pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false` in this repo
-  (a plain `pnpm install` reports "Already up to date" and refetches nothing).
+  `lockfile-verified.jsonl`. When the offline install fails, the helper exits 125 and names the
+  repair. The store or cache lacks a package (for example after `pnpm store prune`):
+  `pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false` in this repo (a
+  plain `pnpm install` reports "Already up to date" and refetches nothing; `--force` also installs
+  optional dependencies of every platform). A manifest is ahead of `pnpm-lock.yaml`: `pnpm install`.
 - The command runs there with `bash -c`, without `GITHUB_HEAD_REF`, `GITHUB_ACTIONS`,
   `TRELLIS_EVIDENCE_RUN` and inherited `GIT_*` variables, so it behaves the same locally and in
   CI's evidence re-run. `pnpm_config_store_dir` names the store the copy was installed from, and

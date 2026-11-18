@@ -65,6 +65,14 @@ test("P3: a workspace link that resolves into the repo is no problem", () => {
   expect(workspaceLinkProblems(layout(() => "../../../core"))).toEqual([]);
 });
 
+test("P3: a file in packages/ or in place of a package's node_modules is no problem", () => {
+  const root = layout(() => "../../../core");
+  writeFileSync(join(root, "packages/.DS_Store"), "");
+  mkdirSync(join(root, "packages/docs"));
+  writeFileSync(join(root, "packages/docs/node_modules"), "");
+  expect(workspaceLinkProblems(root)).toEqual([]);
+});
+
 test("P3: doctor exits 1 on a link into a deleted copy and prints the repair, not `pnpm install`", () => {
   const root = deletedCopyLayout();
   const script = join(root, ".agents/skills/verify-trellis/scripts/drive.mjs");

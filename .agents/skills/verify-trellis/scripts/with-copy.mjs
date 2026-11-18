@@ -77,6 +77,7 @@ function pnpm(args, cwd) {
 /**
  * Refills the pnpm store and cache from the lockfile. A plain `pnpm install` trusts the intact
  * `node_modules` ("Already up to date") and refetches nothing, for example after `pnpm store prune`.
+ * `--force` also installs optional dependencies of every platform into this repo's `node_modules`.
  */
 const STORE_REPAIR =
   "pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false";
@@ -115,7 +116,8 @@ function installDependencies(dir, store) {
     dir,
   );
   if (install.code !== 0) {
-    const tail = (install.stdout + install.stderr)
+    const output = install.stdout + install.stderr;
+    const tail = output
       .replaceAll(realpathSync(dir), "<copy>")
       .replaceAll(dir, "<copy>")
       .replaceAll(store, "<store>")
@@ -123,10 +125,15 @@ function installDependencies(dir, store) {
       .split("\n")
       .slice(-PNPM_TAIL_LINES)
       .join("\n");
+    const cause = output.includes("ERR_PNPM_OUTDATED_LOCKFILE")
+      ? "pnpm-lock.yaml does not match the manifests in the working tree. Run `pnpm install` in " +
+        "this repo first, so that it does"
+      : "the pnpm store or cache lacks a package of pnpm-lock.yaml. Run " +
+        `\`${STORE_REPAIR}\` in this repo first (a plain \`pnpm install\` reports "Already up ` +
+        `to date" and refetches nothing; \`--force\` also installs optional dependencies of ` +
+        "every platform)";
     throw new Error(
-      `offline \`pnpm install\` in the copy exited ${install.code}; the pnpm store or cache lacks ` +
-        `a package of pnpm-lock.yaml. Run \`${STORE_REPAIR}\` in this repo first (a plain ` +
-        `\`pnpm install\` reports "Already up to date" and refetches nothing):\n${tail}`,
+      `offline \`pnpm install\` in the copy exited ${install.code}; ${cause}:\n${tail}`,
     );
   }
   const packages = existsSync(join(dir, "packages")) ? readdirSync(join(dir, "packages")) : [];

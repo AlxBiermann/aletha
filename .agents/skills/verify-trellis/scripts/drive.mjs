@@ -880,7 +880,11 @@ function workspaceNames(root, packages) {
  */
 export function workspaceLinkProblems(root) {
   const real = realpathSync(root);
-  const packages = existsSync(join(root, "packages")) ? readdirSync(join(root, "packages")) : [];
+  const packages = existsSync(join(root, "packages"))
+    ? readdirSync(join(root, "packages"), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    : [];
   const names = workspaceNames(root, packages);
   const bad = [];
   const problems = [];
@@ -888,8 +892,14 @@ export function workspaceLinkProblems(root) {
     for (const name of names) {
       const path = `packages/${dir}/node_modules/${name}`;
       const link = join(root, path);
-      const stat = lstatSync(link, { throwIfNoEntry: false });
-      if (stat === undefined) continue;
+      let stat;
+      try {
+        stat = lstatSync(link);
+      } catch (error) {
+        // No such entry, or a file where a directory on the path was expected: no link here.
+        if (error.code === "ENOENT" || error.code === "ENOTDIR") continue;
+        throw error;
+      }
       const shown = stat.isSymbolicLink() ? `${path} -> ${readlinkSync(link)}` : path;
       let target;
       try {
