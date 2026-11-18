@@ -1,0 +1,5 @@
+true
+$ node tools/gate/run.mjs --only lint
+✔ lint
+
+gate: GREEN

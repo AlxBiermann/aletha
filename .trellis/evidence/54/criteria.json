@@ -4,5 +4,11 @@
   "hash": "6b77dd586987843165fb97095ad4bc2aa56602c5f857f0d643e9f4cc8d4cef01",
   "criteria": "- [ ] **P1** A new over-complex function turns `ratchet` red: in `with-copy.mjs --git`, a new `tools/lib/probe.mjs` with a 12-branch function, then `pnpm gate --only ratchet` exits 1 and the output contains `tools/lib/probe.mjs: complexity 1 > 0 allowed`.\n- [ ] **P2** A PR cannot raise its own baseline: in `with-copy.mjs --git`, the same probe plus an entry `{\"tools/lib/probe.mjs\": {\"complexity\": 1}}` in the working-tree baseline; `pnpm gate --only ratchet` exits 1 and the output contains `tools/lib/probe.mjs: complexity 1 > 0 allowed on refs/remotes/origin/main`.\n- [ ] **P3** An inline suppression does not hide a violation: in `with-copy.mjs --git`, the probe with `// eslint-disable-next-line complexity` above the function; `pnpm gate --only ratchet` exits 1 and the output contains `no rule id`.\n- [ ] **P4** Lowering after a fix: in `with-copy.mjs --git`, the probe and its baseline entry committed as `origin/main`, then the probe simplified; `node tools/gate/checks/ratchet.mjs update && pnpm gate --only ratchet` exits 0 and the output contains `lowered: tools/lib/probe.mjs: complexity 1 → 0`.\n- [ ] **P5** A tree without the baseline is red and says to merge: in `with-copy.mjs --git`, `rm .trellis/baseline.json && pnpm gate --only ratchet` exits 1 and the output contains `git merge origin/main`.\n- [ ] **P6** The baseline is real and the regular lint is unaffected: `jq -e '.schema == 1 and (.counts | length) > 0' .trellis/baseline.json && pnpm gate --only lint` exits 0.\n- [ ] **P7** The bundle is the build of the sources and has the base comparison: `pnpm promote --check && node tools/vendor/trellis.mjs ratchet check --help` exits 0 and the output contains `--base <ref>`.\n- [ ] **P8** `pnpm exec vitest run tools/gate/checks/ratchet.test.mjs tools/gate/run.test.mjs tools/gate/checks/feature-map.test.mjs` passes every test (ESLint crash, missing ESLint, bundle without result line, phase `static`).\n- [ ] **P9** `pnpm gate` exits 0.",
   "frozenAt": "2026-11-18",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-11-18",
+      "hash": "6a682b58e1c847ee4852b3080b37348f9230e8eecd568b2226c05769ff594c58",
+      "reason": "Review of #54: P8 now lists the rejecting cases added for the review findings (a case per threshold rule, every JS/TS extension under packages/ and tools/ judged, only vitest's test files and tools/vendor/ skipped, a baseline above the tree's counts red until update)"
+    }
+  ]
 }

@@ -1,0 +1,13 @@
+$ node tools/gate/run.mjs --only ratchet
+✖ ratchet
+
+✖ ratchet
+tools/lib/probe.mjs:1:1 no rule id: '// eslint-disable-next-line complexity' has no effect because you have 'noInlineConfig' setting in your config.
+tools/lib/probe.mjs: complexity 1 > 0 allowed
+ratchet check failed: 1 count(s) above the baseline, 1 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the unused disable directive, or stop passing ignored files
+fix: split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.
