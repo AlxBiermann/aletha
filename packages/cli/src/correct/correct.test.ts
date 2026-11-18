@@ -1,0 +1,486 @@
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { WORKAROUND_TAGS } from "@trellis/core";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const QUEUE = ".trellis/corrections.jsonl";
+const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
+
+// Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
+const stage0 = (await import(
+  pathToFileURL(join(REPO_ROOT, "tools/gate/checks/corrections.mjs")).href
+)) as { lintCorrections: (content: string) => string[] };
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fresh temp dir (symlinks resolved, so git's `--show-toplevel` equals it). */
+function tempDir(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-correct-")));
+  temps.push(dir);
+  return dir;
+}
+
+/**
+ * Environment for git and the CLI: no inherited `GIT_*` (a calling hook's GIT_DIR would point git
+ * at this repo), no GitHub Actions variables, no user or system git config, a fixed identity, and
+ * no repository discovery above the temp dirs.
+ */
+const ENV: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_ACTIONS" && key !== "GITHUB_HEAD_REF",
+    ),
+  ),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
+  GIT_AUTHOR_NAME: "trellis-test",
+  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
+  GIT_COMMITTER_NAME: "trellis-test",
+  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+};
+
+/** Runs git in `cwd`, committer and author date `date` when given; returns trimmed stdout. */
+function git(cwd: string, args: readonly string[], date?: string): string {
+  const env =
+    date === undefined ? ENV : { ...ENV, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    env,
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+/** A temp git repo on `branch` with auto-maintenance off. */
+function tempRepo(branch = "main"): string {
+  const dir = tempDir();
+  git(dir, ["init", "-q", "-b", branch]);
+  git(dir, ["config", "gc.auto", "0"]);
+  git(dir, ["config", "maintenance.auto", "false"]);
+  return dir;
+}
+
+/** Writes `files` (path → content) in `dir`, commits them all at `date`, returns the SHA. */
+function commit(dir: string, message: string, date: string, files: Record<string, string>) {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  }
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "--allow-empty", "-m", message], date);
+  return git(dir, ["rev-parse", "HEAD"]);
+}
+
+/** Reverts `sha` with git's own message at `date`, returns the revert's SHA. */
+function revert(dir: string, sha: string, date: string): string {
+  git(dir, ["revert", "--no-edit", sha], date);
+  return git(dir, ["rev-parse", "HEAD"]);
+}
+
+function trellis(cwd: string, ...args: string[]) {
+  const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.error) throw result.error;
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+const read = (path: string) => readFileSync(path, "utf8");
+const lines = (text: string) => text.split("\n").filter((line) => line !== "");
+const entries = (path: string) =>
+  lines(read(path)).map(
+    (line) =>
+      JSON.parse(line) as { date: string; class: string; source: string; note: string; rule: null },
+  );
+
+function entry(cls: string, source: string, rule: string | null = null): string {
+  return JSON.stringify({ date: "2026-11-01", class: cls, source, note: "n", rule });
+}
+
+/** Today in the local time zone, as `correct add` writes it. */
+function localToday(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+const SOURCE = "https://github.com/AlxBiermann/trellis/issues/1";
+
+describe("trellis correct add", () => {
+  it("P1: appends a line Stage 0 accepts, after the existing ones, with today's date and rule null", () => {
+    const dir = tempDir();
+    const existing = entry("missing-evidence", "https://github.com/o/r/pull/1");
+    // No final newline: add must not glue its line onto the last one.
+    writeFileSync(join(dir, "queue.jsonl"), existing);
+    const args = ["--file", "queue.jsonl", "--class", "probe-class", "--source", SOURCE];
+    const result = trellis(dir, "add", ...args, "--note", "probe");
+    expect(result).toEqual({
+      code: 0,
+      stdout: `correct add: appended probe-class (${localToday()}) to queue.jsonl\n`,
+      stderr: "",
+    });
+    const added = JSON.stringify({
+      date: localToday(),
+      class: "probe-class",
+      source: SOURCE,
+      note: "probe",
+      rule: null,
+    });
+    const queue = read(join(dir, "queue.jsonl"));
+    expect(queue).toBe(`${existing}\n${added}\n`);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+  });
+
+  it("P1: creates a missing queue and its directory", () => {
+    const dir = tempDir();
+    const result = trellis(dir, "add", "--file", "a/b/q.jsonl", "--class", "x", "--source", "s");
+    expect(result.code).toBe(1); // --note is required
+    expect(existsSync(join(dir, "a"))).toBe(false);
+    const ok = trellis(
+      dir,
+      "add",
+      "--file",
+      "a/b/q.jsonl",
+      "--class",
+      "x",
+      "--source",
+      "s",
+      "--note",
+      "n",
+    );
+    expect(ok.code).toBe(0);
+    const queue = read(join(dir, "a/b/q.jsonl"));
+    expect(lines(queue)).toHaveLength(1);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+  });
+
+  it("P1: without --file writes .trellis/corrections.jsonl at the repo root, also from a subdirectory", () => {
+    const repo = tempRepo();
+    mkdirSync(join(repo, "src/deep"), { recursive: true });
+    const result = trellis(
+      join(repo, "src/deep"),
+      "add",
+      "--class",
+      "x",
+      "--source",
+      "s",
+      "--note",
+      "n",
+    );
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(`correct add: appended x (${localToday()}) to ${QUEUE}\n`);
+    expect(entries(join(repo, QUEUE))).toEqual([
+      { date: localToday(), class: "x", source: "s", note: "n", rule: null },
+    ]);
+  });
+});
+
+describe("trellis correct collect: reverts", () => {
+  /** base and change in 2020, their revert in 2020; change and its revert in 2026. */
+  function revertRepo() {
+    const repo = tempRepo();
+    commit(repo, "base", "2020-01-01T10:00:00Z", { "src/app.js": "a\n" });
+    const old = commit(repo, "old change", "2020-01-02T10:00:00Z", { "src/app.js": "a\nb\n" });
+    const oldRevert = revert(repo, old, "2020-01-03T10:00:00Z");
+    const change = commit(repo, "feat: change", "2026-11-01T10:00:00Z", { "src/app.js": "a\nc\n" });
+    const newRevert = revert(repo, change, "2026-11-02T10:00:00Z");
+    return { repo, oldRevert, newRevert };
+  }
+
+  it("P2: adds exactly one entry for the revert since the date, and none on a second run", () => {
+    const { repo, oldRevert, newRevert } = revertRepo();
+    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(first).toEqual({
+      code: 0,
+      stdout: [
+        `+ revert ${newRevert}`,
+        `correct collect: 1 entry added to ${QUEUE} (1 revert, 0 workaround-comment), 0 already queued; main since 2026-01-01`,
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+    const queue = read(join(repo, QUEUE));
+    expect(entries(join(repo, QUEUE))).toEqual([
+      {
+        date: "2026-11-02",
+        class: "revert",
+        source: newRevert,
+        note: 'Revert "feat: change"',
+        rule: null,
+      },
+    ]);
+    expect(queue).not.toContain(oldRevert);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+
+    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(second.code).toBe(0);
+    expect(second.stdout).toBe(
+      `correct collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround-comment), 1 already queued; main since 2026-01-01\n`,
+    );
+    expect(read(join(repo, QUEUE))).toBe(queue);
+  });
+
+  it("P2: recognises a revert by its subject alone and by its body alone", () => {
+    const repo = tempRepo();
+    commit(repo, "base", "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
+    const bySubject = commit(repo, 'Revert "feat: x (#12)" (#13)', "2026-11-02T10:00:00Z", {});
+    const byBody = commit(
+      repo,
+      "undo the cache\n\nThis reverts commit 0123456789abcdef0123456789abcdef01234567.",
+      "2026-11-03T10:00:00Z",
+      {},
+    );
+    commit(repo, 'docs: how to Revert "x"', "2026-11-04T10:00:00Z", {});
+    expect(trellis(repo, "collect", "--since", "2026-11-01").code).toBe(0);
+    expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.note])).toEqual([
+      [bySubject, 'Revert "feat: x (#12)" (#13)'],
+      [byBody, "undo the cache"],
+    ]);
+  });
+
+  it("P2: the cut is each commit's own committer date", () => {
+    const repo = tempRepo();
+    commit(repo, "base", "2025-12-01T10:00:00Z", { "a.txt": "a\n" });
+    // 2026-01-01 in UTC+14, i.e. 2025-12-31 in UTC: on the date.
+    const early = commit(repo, 'Revert "a"', "2026-01-01T00:30:00+14:00", {});
+    // 2025-12-31 in UTC−12, i.e. 2026-01-01 in UTC: before the date.
+    commit(repo, 'Revert "b"', "2025-12-31T23:30:00-12:00", {});
+    expect(trellis(repo, "collect", "--since", "2026-01-01").code).toBe(0);
+    expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.date])).toEqual([
+      [early, "2026-01-01"],
+    ]);
+  });
+});
+
+describe("trellis correct report", () => {
+  it("P3: lists the class with two unenforced entries, not enforced, mixed, or single classes", () => {
+    const dir = tempDir();
+    const queue = [
+      entry("a", "s1"),
+      entry("b", "s2", "gate:lint"),
+      entry("c", "s3"),
+      entry("a", "s4"),
+      entry("b", "s5", "gate:test"),
+      entry("c", "s6", "gate:lint"),
+      entry("d", "s7"),
+    ];
+    writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
+    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+      code: 0,
+      stdout: "a 2\n",
+      stderr: "",
+    });
+  });
+
+  it("P3: lists most entries first, then by name; prints nothing without such a class", () => {
+    const dir = tempDir();
+    const queue = ["z", "z", "z", "b", "b", "a", "a"].map((cls, i) => entry(cls, `s${String(i)}`));
+    writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
+    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+      code: 0,
+      stdout: "z 3\na 2\nb 2\n",
+      stderr: "",
+    });
+    writeFileSync(join(dir, "single.jsonl"), `${entry("a", "s")}\n`);
+    expect(trellis(dir, "report", "--file", "single.jsonl")).toEqual({
+      code: 0,
+      stdout: "",
+      stderr: "",
+    });
+    expect(trellis(dir, "report", "--file", "missing.jsonl")).toEqual({
+      code: 0,
+      stdout: "",
+      stderr: "",
+    });
+  });
+});
+
+describe("trellis correct collect: workaround comments", () => {
+  /**
+   * base (2020) holds a tagged line; the 2026 commit removes it and adds four tagged comment lines
+   * (one trailing code) and a line that only mentions a tag; then a reverted unrelated change.
+   */
+  function commentRepo() {
+    const repo = tempRepo();
+    commit(repo, "base", "2020-01-01T10:00:00Z", {
+      "src/app.js": `const a = 1;\n// ${FIXME}: old\n`,
+      "docs/read me.md": "# Title\n",
+    });
+    const added = commit(repo, "feat: add workarounds", "2026-11-01T10:00:00Z", {
+      "src/app.js": [
+        "const a = 1;",
+        `  run(); // ${HACK}: retry twice`,
+        `/* ${WORKAROUND} for the old parser */`,
+        `const label = "${XXX} is a mentioned word";`,
+        "",
+      ].join("\n"),
+      "docs/read me.md": `# Title\n<!-- ${XXX}: rewrite -->\n`,
+      "run.sh": `#!/bin/sh\n# ${FIXME} quote the path\n`,
+    });
+    const other = commit(repo, "feat: other", "2026-11-02T10:00:00Z", { "other.txt": "x\n" });
+    const reverted = revert(repo, other, "2026-11-03T10:00:00Z");
+    return { repo, added, reverted };
+  }
+
+  it("P4: adds one entry per added tagged comment line, sources <sha>:<path>:<line>, and none on a second run", () => {
+    const { repo, added, reverted } = commentRepo();
+    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(first.code).toBe(0);
+    expect(first.stdout).toContain(
+      `5 entries added to ${QUEUE} (1 revert, 4 workaround-comment), 0 already queued`,
+    );
+    // diff-tree orders files by path, lines by number; the removed and the mentioning line are absent.
+    expect(entries(join(repo, QUEUE)).map((e) => [e.class, e.source, e.note])).toEqual([
+      [
+        "workaround-comment",
+        `${added}:docs/read me.md:2`,
+        `${XXX} comment added in docs/read me.md:2: <!-- ${XXX}: rewrite -->`,
+      ],
+      [
+        "workaround-comment",
+        `${added}:run.sh:2`,
+        `${FIXME} comment added in run.sh:2: # ${FIXME} quote the path`,
+      ],
+      [
+        "workaround-comment",
+        `${added}:src/app.js:2`,
+        `${HACK} comment added in src/app.js:2: run(); // ${HACK}: retry twice`,
+      ],
+      [
+        "workaround-comment",
+        `${added}:src/app.js:3`,
+        `${WORKAROUND} comment added in src/app.js:3: /* ${WORKAROUND} for the old parser */`,
+      ],
+      ["revert", reverted, 'Revert "feat: other"'],
+    ]);
+    const queue = read(join(repo, QUEUE));
+    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(second.stdout).toContain("0 entries added");
+    expect(read(join(repo, QUEUE))).toBe(queue);
+  });
+
+  it("P4: with a GitHub origin the sources are commit and blob URLs", () => {
+    const { repo, added, reverted } = commentRepo();
+    git(repo, ["remote", "add", "origin", "git@github.com:acme/widgets.git"]);
+    expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
+    const blob = `https://github.com/acme/widgets/blob/${added}`;
+    expect(entries(join(repo, "gh.jsonl")).map((e) => e.source)).toEqual([
+      `${blob}/docs/read%20me.md#L2`,
+      `${blob}/run.sh#L2`,
+      `${blob}/src/app.js#L2`,
+      `${blob}/src/app.js#L3`,
+      `https://github.com/acme/widgets/commit/${reverted}`,
+    ]);
+    expect(
+      trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
+    ).toContain("0 entries added");
+  });
+});
+
+describe("trellis correct: rejected input", () => {
+  const invalidQueue = `${entry("a", "s1")}\n${JSON.stringify({ date: "2026-11-01", class: "Bad Class", source: "s", note: "n", rule: null })}\n`;
+
+  it("P5: every command refuses an invalid existing line, naming line and key, and writes nothing", () => {
+    const repo = tempRepo();
+    commit(repo, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
+    writeFileSync(join(repo, "q.jsonl"), invalidQueue);
+    const named = "q.jsonl:2: class: must be kebab-case (a-z, 0-9, -)";
+    for (const args of [
+      ["add", "--class", "x", "--source", "s", "--note", "n"],
+      ["collect", "--since", "2026-01-01"],
+      ["report"],
+    ]) {
+      const result = trellis(repo, ...args, "--file", "q.jsonl");
+      expect(result.code, args[0]).toBe(1);
+      expect(result.stdout, args[0]).toBe("");
+      expect(result.stderr, args[0]).toContain("correct: q.jsonl is invalid; nothing written\n");
+      expect(result.stderr, args[0]).toContain(`  ${named}\n`);
+      expect(read(join(repo, "q.jsonl"))).toBe(invalidQueue);
+    }
+  });
+
+  it("P5: add refuses a non-kebab-case class and a blank note, naming the key", () => {
+    const dir = tempDir();
+    const bad = trellis(
+      dir,
+      "add",
+      "--file",
+      "q.jsonl",
+      "--class",
+      "Bad_Class",
+      "--source",
+      "s",
+      "--note",
+      "n",
+    );
+    expect(bad).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "correct add: invalid entry; nothing written\n  class: must be kebab-case (a-z, 0-9, -)\n",
+    });
+    const blank = trellis(
+      dir,
+      "add",
+      "--file",
+      "q.jsonl",
+      "--class",
+      "a",
+      "--source",
+      "s",
+      "--note",
+      "  ",
+    );
+    expect(blank.code).toBe(1);
+    expect(blank.stderr).toContain("  note: must be a non-empty string\n");
+    expect(existsSync(join(dir, "q.jsonl"))).toBe(false);
+  });
+
+  it("P5: collect refuses a malformed or impossible date", () => {
+    const repo = tempRepo();
+    commit(repo, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
+    for (const since of ["2026-02-30", "yesterday", "2026-1-1"]) {
+      const result = trellis(repo, "collect", "--since", since);
+      expect(result.code, since).toBe(1);
+      expect(result.stderr, since).toBe(
+        `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}\n`,
+      );
+    }
+    expect(existsSync(join(repo, QUEUE))).toBe(false);
+  });
+
+  it("P5: collect refuses a directory outside a git repository and a repository without main", () => {
+    const outside = trellis(tempDir(), "collect", "--since", "2026-01-01");
+    expect(outside.code).toBe(1);
+    expect(outside.stderr).toContain("correct: not inside a git repository");
+    const trunk = tempRepo("trunk");
+    commit(trunk, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
+    const noMain = trellis(trunk, "collect", "--since", "2026-01-01");
+    expect(noMain).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "correct collect: no branch main in this repository\n",
+    });
+    expect(existsSync(join(trunk, QUEUE))).toBe(false);
+  });
+});

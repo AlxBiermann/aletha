@@ -1,0 +1,196 @@
+{
+  "comment": "Shared cases for the correction-queue validators: product (packages/core/src/correction.ts) and Stage 0 (tools/gate/checks/corrections.mjs). A case is one queue line, given as `entry` (any JSON value, written with JSON.stringify) or as raw `line` text; `keys` lists the keys each validator must name, in order, `(line)` for the line as a whole; empty means accepted. A file case gives the whole queue text and the lines that must be named.",
+  "lines": [
+    {
+      "name": "rule null",
+      "entry": {
+        "date": "2026-11-17",
+        "class": "missing-evidence",
+        "source": "https://github.com/AlxBiermann/trellis/pull/1",
+        "note": "Shipped without a proof run.",
+        "rule": null
+      },
+      "keys": []
+    },
+    {
+      "name": "rule set",
+      "entry": {
+        "date": "2026-11-17",
+        "class": "a1-b2",
+        "source": "x",
+        "note": "n",
+        "rule": "gate:lint"
+      },
+      "keys": []
+    },
+    {
+      "name": "empty rule string",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "note": "n", "rule": "" },
+      "keys": []
+    },
+    {
+      "name": "extra key",
+      "entry": {
+        "date": "2024-02-29",
+        "class": "a",
+        "source": "x",
+        "note": "n",
+        "rule": null,
+        "extra": [1]
+      },
+      "keys": []
+    },
+    {
+      "name": "keys in another order",
+      "entry": { "rule": null, "note": "n", "source": "x", "class": "a", "date": "2026-01-01" },
+      "keys": []
+    },
+    {
+      "name": "impossible date",
+      "entry": { "date": "2026-02-30", "class": "a", "source": "x", "note": "n", "rule": null },
+      "keys": ["date"]
+    },
+    {
+      "name": "non-leap February 29",
+      "entry": { "date": "2025-02-29", "class": "a", "source": "x", "note": "n", "rule": null },
+      "keys": ["date"]
+    },
+    {
+      "name": "date with time",
+      "entry": {
+        "date": "2026-11-17T10:00:00Z",
+        "class": "a",
+        "source": "x",
+        "note": "n",
+        "rule": null
+      },
+      "keys": ["date"]
+    },
+    {
+      "name": "short date",
+      "entry": { "date": "2026-1-17", "class": "a", "source": "x", "note": "n", "rule": null },
+      "keys": ["date"]
+    },
+    {
+      "name": "date as number",
+      "entry": { "date": 20261117, "class": "a", "source": "x", "note": "n", "rule": null },
+      "keys": ["date"]
+    },
+    {
+      "name": "class with spaces and capitals",
+      "entry": {
+        "date": "2026-11-17",
+        "class": "Missing Evidence",
+        "source": "x",
+        "note": "n",
+        "rule": null
+      },
+      "keys": ["class"]
+    },
+    {
+      "name": "class with a trailing dash",
+      "entry": { "date": "2026-11-17", "class": "a-", "source": "x", "note": "n", "rule": null },
+      "keys": ["class"]
+    },
+    {
+      "name": "class with a double dash",
+      "entry": { "date": "2026-11-17", "class": "a--b", "source": "x", "note": "n", "rule": null },
+      "keys": ["class"]
+    },
+    {
+      "name": "class with an underscore",
+      "entry": { "date": "2026-11-17", "class": "a_b", "source": "x", "note": "n", "rule": null },
+      "keys": ["class"]
+    },
+    {
+      "name": "empty class",
+      "entry": { "date": "2026-11-17", "class": "", "source": "x", "note": "n", "rule": null },
+      "keys": ["class"]
+    },
+    {
+      "name": "missing source",
+      "entry": { "date": "2026-11-17", "class": "a", "note": "n", "rule": null },
+      "keys": ["source"]
+    },
+    {
+      "name": "blank source",
+      "entry": { "date": "2026-11-17", "class": "a", "source": " \t", "note": "n", "rule": null },
+      "keys": ["source"]
+    },
+    {
+      "name": "source as array",
+      "entry": { "date": "2026-11-17", "class": "a", "source": ["x"], "note": "n", "rule": null },
+      "keys": ["source"]
+    },
+    {
+      "name": "blank note",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "note": " ", "rule": null },
+      "keys": ["note"]
+    },
+    {
+      "name": "missing note",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "rule": null },
+      "keys": ["note"]
+    },
+    {
+      "name": "missing rule",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "note": "n" },
+      "keys": ["rule"]
+    },
+    {
+      "name": "rule as number",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "note": "n", "rule": 3 },
+      "keys": ["rule"]
+    },
+    {
+      "name": "rule as false",
+      "entry": { "date": "2026-11-17", "class": "a", "source": "x", "note": "n", "rule": false },
+      "keys": ["rule"]
+    },
+    {
+      "name": "every key wrong",
+      "entry": { "date": "", "class": 1, "source": "", "note": null },
+      "keys": ["date", "class", "source", "note", "rule"]
+    },
+    { "name": "empty object", "entry": {}, "keys": ["date", "class", "source", "note", "rule"] },
+    { "name": "array", "entry": [], "keys": ["(line)"] },
+    { "name": "null", "entry": null, "keys": ["(line)"] },
+    { "name": "string", "entry": "x", "keys": ["(line)"] },
+    { "name": "invalid JSON", "line": "{nope", "keys": ["(line)"] },
+    { "name": "blank line", "line": "   ", "keys": ["(line)"] }
+  ],
+  "files": [
+    { "name": "empty file", "content": "", "invalidLines": [] },
+    {
+      "name": "two lines, final newline",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-18\",\"class\":\"a\",\"source\":\"y\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": []
+    },
+    {
+      "name": "no final newline",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}",
+      "invalidLines": []
+    },
+    {
+      "name": "CRLF line ends",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\r\n{\"date\":\"2026-11-18\",\"class\":\"a\",\"source\":\"y\",\"note\":\"n\",\"rule\":null}\r\n",
+      "invalidLines": []
+    },
+    {
+      "name": "empty line between entries",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n\n{\"date\":\"2026-11-18\",\"class\":\"a\",\"source\":\"y\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": [2]
+    },
+    {
+      "name": "two final newlines",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n\n",
+      "invalidLines": [2]
+    },
+    { "name": "only a newline", "content": "\n", "invalidLines": [1] },
+    {
+      "name": "invalid lines 1 and 3",
+      "content": "{nope\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\"}\n",
+      "invalidLines": [1, 3]
+    }
+  ]
+}

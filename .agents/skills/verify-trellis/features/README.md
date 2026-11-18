@@ -28,6 +28,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 
 | Feature                                           | Command                                              | Status   |
 | ------------------------------------------------- | ---------------------------------------------------- | -------- |
+| [correct](./correct.md)                           | `trellis correct add\|collect\|report`               | verified |
 | [evidence](./evidence.md)                         | `trellis evidence run\|rerun\|summary`               | verified |
 | [gate-protected-paths](./gate-protected-paths.md) | `trellis gate protected-paths --files-from <file>`   | verified |
 | [map-drift](./map-drift.md)                       | `trellis map drift --base origin/main`               | verified |

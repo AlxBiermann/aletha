@@ -2,6 +2,7 @@ import { Command } from "commander";
 // A JSON import, not a runtime read: `pnpm promote` inlines it, so the bundle in tools/vendor/
 // reports this version without a package.json next to it.
 import packageJson from "../package.json" with { type: "json" };
+import { correctCommand } from "./correct/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { mapCommand } from "./map/index.ts";
@@ -15,6 +16,7 @@ export function createProgram(): Command {
     .description("Trust layer between coding harness and merge button")
     .version(version)
     .enablePositionalOptions()
+    .addCommand(correctCommand())
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())
     .addCommand(mapCommand())
