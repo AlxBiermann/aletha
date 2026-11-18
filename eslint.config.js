@@ -33,4 +33,22 @@ export default tseslint.config(
     files: ["*.ts"],
     extends: [...tseslint.configs.recommended],
   },
+  // A branch prefix written into code drifts from `.trellis/policy.json` (#49). Tests may name
+  // branches. `packages/**` and `.agents/skills/*/scripts/**` follow in their own ticket.
+  {
+    files: ["tools/**/*.mjs"],
+    ignores: ["**/*.test.*"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...["Literal[value=/agent\\//]", "TemplateElement[value.raw=/agent\\//]"].map(
+          (selector) => ({
+            selector,
+            message:
+              "Hard-coded branch prefix: read policy.branchPrefix (ticketBranch, issueFromBranch and branchPattern in tools/lib/git.mjs).",
+          }),
+        ),
+      ],
+    },
+  },
 );
