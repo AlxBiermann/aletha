@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "issue": 51,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The four modules exist, each at most 400 lines; the moved definitions are gone from tools/ticket.mjs, which is at most 1500 lines",
+      "command": "for f in tools/ticket/body.mjs tools/ticket/criteria.mjs tools/ticket/github.mjs tools/ticket/board.mjs; do test -f \"$f\" && test \"$(wc -l < \"$f\")\" -le 400 || { echo \"missing or over 400 lines: $f\"; exit 1; }; done; if grep -nE '^(export )?(function|class) (markdownLines|parseSections|lintTicketBody|parseRelated|parseBlockers|proofIds|normaliseCriteria|criteriaVerdict|criteriaSection|renderPrBody|prTitle|gitOk|ghOk|ghJson|fetchIssue|openBlockers|trustedMainRed|upsertPr|graphql|Board|fieldValue)\\b' tools/ticket.mjs; then exit 1; fi; test \"$(wc -l < tools/ticket.mjs)\" -le 1500 && wc -l tools/ticket.mjs tools/ticket/*.mjs",
+      "expectExit": 0,
+      "expectOutput": "tools/ticket/board\\.mjs",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/51/P1.txt",
+      "sourceHash": "d25578f92b8c5211e586f029794f429f043a795cb3ed5d909b3dce8d064a6c32"
+    },
+    {
+      "id": "P2",
+      "claim": "tools/ticket.mjs export list and 34 invalid-argument/local-refusal CLI invocations are byte-identical to start commit d9065ed",
+      "command": "git archive d9065ed826d9cb176e4e956ba0a14f26ecc420cc tools .trellis/policy.json | node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '\nset -u\nmkdir before && tar -x -C before || exit 2\ngit switch -q -c probe-branch || exit 2\ncases=(\n  \"\"\n  \"help\"\n  \"--help\"\n  \"lint\"\n  \"lint abc\"\n  \"lint 1 2\"\n  \"lint --x 1\"\n  \"new\"\n  \"new a.md b.md\"\n  \"new missing.md\"\n  \"new /dev/null\"\n  \"new x.md --status\"\n  \"new x.md --bogus y\"\n  \"new tools/fixtures/ticket-bad-related.md --status Ready\"\n  \"next extra\"\n  \"next --x 1\"\n  \"start\"\n  \"start abc\"\n  \"start 1 2\"\n  \"start --x 1\"\n  \"coverage extra\"\n  \"coverage --root\"\n  \"coverage --root /nonexistent-trellis-probe\"\n  \"coverage\"\n  \"ship extra\"\n  \"ship --nope x\"\n  \"ship --criteria-changed\"\n  \"ship --criteria-changed \\\"  \\\"\"\n  \"ship\"\n  \"block\"\n  \"block 1\"\n  \"block x question\"\n  \"block 1 \\\"   \\\"\"\n  \"block 1 q extra\"\n)\ntranscript() {\n  printf \"== exports of tools/ticket.mjs\\n\"\n  (cd \"$1\" && node --input-type=module -e \"const m = await import(process.cwd() + \\\"/tools/ticket.mjs\\\"); console.log(Object.keys(m).sort().join(\\\" \\\"))\" 2>&1)\n  printf \"exit %d\\n\" \"$?\"\n  for c in \"${cases[@]}\"; do\n    printf \"== ticket.mjs %s\\n\" \"$c\"\n    (cd \"$1\" && eval \"node tools/ticket.mjs $c\" 2>&1)\n    printf \"exit %d\\n\" \"$?\"\n  done\n}\ntranscript before > before.txt\ntranscript . > after.txt\ncat after.txt\nif diff -u before.txt after.txt; then\n  echo \"identical: export list and ${#cases[@]} cases\"\nelse\n  echo \"outputs differ\"\n  exit 1\nfi\n'",
+      "expectExit": 0,
+      "expectOutput": "identical: export list and 34 cases",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/51/P2.txt",
+      "sourceHash": "d25578f92b8c5211e586f029794f429f043a795cb3ed5d909b3dce8d064a6c32"
+    },
+    {
+      "id": "P3",
+      "claim": "tools/ticket.test.mjs is unchanged outside its imports and its 95 tests pass",
+      "command": "strip() { sed -e '/^import {$/,/^} from /d' -e '/^import .* from /d'; }\ndiff <(git show d9065ed826d9cb176e4e956ba0a14f26ecc420cc:tools/ticket.test.mjs | strip) <(strip < tools/ticket.test.mjs) || exit 1\necho \"tools/ticket.test.mjs: identical to d9065ed outside its import statements\"\nNO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs 2>&1",
+      "expectExit": 0,
+      "expectOutput": "identical to d9065ed outside its import statements[\\s\\S]*Tests +95 passed \\(95\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/51/P3.txt",
+      "sourceHash": "d25578f92b8c5211e586f029794f429f043a795cb3ed5d909b3dce8d064a6c32"
+    },
+    {
+      "id": "P4",
+      "claim": "format, lint, test and boundaries (tools-standalone, no-circular) are green",
+      "command": "pnpm gate --only format,lint,test,boundaries",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/51/P4.txt",
+      "sourceHash": "d25578f92b8c5211e586f029794f429f043a795cb3ed5d909b3dce8d064a6c32"
+    }
+  ]
+}
