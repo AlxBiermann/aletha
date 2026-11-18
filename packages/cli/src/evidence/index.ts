@@ -1,0 +1,195 @@
+import { stripVTControlCharacters } from "node:util";
+import {
+  evidenceBundlePath,
+  evidenceTranscriptPath,
+  issueFromBranch,
+  renderEvidenceSummary,
+  runFailure,
+  upsertRun,
+} from "@trellis/core";
+import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
+import { Command } from "commander";
+import { UsageError, parseRunArgs } from "./args.ts";
+import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
+import { executeProof } from "./proof.ts";
+import { EvidenceFailure, currentBranch, repoRoot, sourceHash } from "./repo.ts";
+
+const USAGE = `usage:
+  trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  trellis evidence rerun [--check]
+  trellis evidence summary`;
+
+const NO_BRANCH =
+  "not on an agent/<N>-… branch; start the ticket first: node tools/ticket.mjs start <N>";
+
+/** Output lines of a failing run shown after its report line. */
+const TAIL_LINES = 40;
+
+/** The issue of the current branch and the repo root, or an `EvidenceFailure` off a ticket branch. */
+function ticketRepo(): { issue: number; root: string } {
+  const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
+  if (issue === null) throw new EvidenceFailure(NO_BRANCH);
+  return { issue, root: repoRoot(process.cwd()) };
+}
+
+function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
+  const bundle = readBundle(root, issue);
+  if (bundle === null) {
+    throw new EvidenceFailure(
+      `no evidence in ${evidenceBundlePath(issue)}; capture it: trellis evidence run P1 "<claim>" -- <command>`,
+    );
+  }
+  return bundle.runs;
+}
+
+/** Prints the result line of a run (and the tail of its output when it failed); true if it passed. */
+function report(run: EvidenceRun, output: string): boolean {
+  const failure = runFailure(run, output, stripVTControlCharacters);
+  if (failure === null) {
+    const exit = `exit ${String(run.exitCode)}`;
+    const pass =
+      run.expectOutput === undefined ? exit : `${exit}, output matches /${run.expectOutput}/`;
+    console.log(`✔ ${run.id} ${pass} → ${run.transcript}`);
+    return true;
+  }
+  console.log(`✖ ${run.id} ${failure} → ${run.transcript}`);
+  const lines = output.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  if (output.trim()) console.log(lines.slice(-TAIL_LINES).join("\n"));
+  return false;
+}
+
+function runEvidence(argv: readonly string[]): number {
+  const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
+  const { issue, root } = ticketRepo();
+  const runs = readBundle(root, issue)?.runs ?? [];
+  const { exitCode, output } = executeProof(root, command);
+  const entry: EvidenceRun = {
+    id,
+    claim,
+    command,
+    expectExit,
+    ...(expectOutput === undefined ? {} : { expectOutput }),
+    exitCode,
+    transcript: evidenceTranscriptPath(issue, id),
+    sourceHash: sourceHash(root),
+  };
+  writeTranscript(root, entry.transcript, output);
+  writeBundle(root, issue, upsertRun(runs, entry));
+  return report(entry, output) ? 0 : 1;
+}
+
+function rerunEvidence(check: boolean): number {
+  const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
+  if (issue === null) {
+    if (!check) throw new EvidenceFailure(NO_BRANCH);
+    console.log("evidence: not an agent/<N>-… branch, nothing to re-run");
+    return 0;
+  }
+  const root = repoRoot(process.cwd());
+  const stored = loadRuns(root, issue);
+  if (check) {
+    const current = sourceHash(root);
+    const stale = stored.filter((r) => r.sourceHash !== current);
+    for (const r of stale) {
+      console.log(`stale: ${r.id}, sources changed since it ran (sourceHash differs)`);
+    }
+    let failed = 0;
+    for (const r of stored) {
+      const { exitCode, output } = executeProof(root, r.command);
+      if (!report({ ...r, exitCode }, output)) failed++;
+    }
+    if (failed > 0) {
+      console.log(
+        `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
+      );
+    }
+    if (stale.length > 0) {
+      console.log(
+        `evidence: ${String(stale.length)} run(s) stale; capture again: trellis evidence rerun`,
+      );
+    }
+    return failed > 0 || stale.length > 0 ? 1 : 0;
+  }
+  let failed = 0;
+  const runs = stored.map((r) => {
+    const { exitCode, output } = executeProof(root, r.command);
+    const updated = { ...r, exitCode, sourceHash: sourceHash(root) };
+    writeTranscript(root, updated.transcript, output);
+    if (!report(updated, output)) failed++;
+    return updated;
+  });
+  writeBundle(root, issue, runs);
+  if (failed > 0) {
+    console.log(
+      `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
+    );
+    return 1;
+  }
+  return 0;
+}
+
+function summarizeEvidence(): number {
+  const { issue, root } = ticketRepo();
+  const runs = loadRuns(root, issue);
+  process.stdout.write(
+    renderEvidenceSummary(
+      runs,
+      (r) => readTranscript(root, r.transcript),
+      stripVTControlCharacters,
+    ),
+  );
+  return 0;
+}
+
+/** Runs one subcommand; refusals and usage errors are printed and exit 1. */
+function exitCodeOf(name: string, action: () => number): number {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(`evidence ${name}: ${error.message}\n${USAGE}`);
+      return 1;
+    }
+    if (error instanceof EvidenceFailure) {
+      console.error(`evidence ${name}: ${error.message}`);
+      return 1;
+    }
+    throw error;
+  }
+}
+
+/**
+ * `trellis evidence run|rerun|summary`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
+ * ancestor command.
+ */
+export function evidenceCommand(): Command {
+  const evidence = new Command("evidence")
+    .description("capture and re-run proof runs in .trellis/evidence/<N>/ of an agent/<N>-… branch")
+    .enablePositionalOptions();
+  evidence
+    .command("run")
+    .description("run a proof command and record it as the run of a proof criterion")
+    .usage('<P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>')
+    .argument("[args...]", "proof id, claim, flags, `--`, and the command")
+    .passThroughOptions()
+    .allowUnknownOption()
+    .action((args: string[]) => {
+      process.exitCode = exitCodeOf("run", () => runEvidence(args));
+    });
+  evidence
+    .command("rerun")
+    .description("re-run every stored proof command and update the bundle")
+    .option("--check", "write nothing; also fail on runs whose sources changed (stale)")
+    .action(({ check }: { check?: boolean }) => {
+      process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true));
+    });
+  evidence
+    .command("summary")
+    .description("print the bundle as Markdown for a PR body")
+    .action(() => {
+      process.exitCode = exitCodeOf("summary", summarizeEvidence);
+    });
+  return evidence;
+}

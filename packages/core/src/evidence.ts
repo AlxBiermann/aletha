@@ -1,0 +1,286 @@
+import { z } from "zod";
+
+// The evidence bundle of an issue: `.trellis/evidence/<N>/evidence.json`, one `P<n>.txt`
+// transcript per run, and the optional `review.json` of the `review-pr` skill. The reference is the
+// Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged,
+// with one deliberate difference: an unknown key is an error here (Stage 0 ignores it), so a
+// misspelt `expectOutput` fails closed instead of dropping its assertion.
+
+/** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
+export const EVIDENCE_ROOT = ".trellis/evidence/";
+
+const BUNDLE_FILE = "evidence.json";
+const REVIEW_FILE = "review.json";
+const PROOF_ID = /^P\d+$/;
+const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
+const AGENT_BRANCH = /^agent\/(\d+)-/;
+
+/** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
+export function evidenceDir(issue: number): string {
+  return `${EVIDENCE_ROOT}${String(issue)}/`;
+}
+
+/** Repo-relative POSIX path of an issue's `evidence.json`. */
+export function evidenceBundlePath(issue: number): string {
+  return `${evidenceDir(issue)}${BUNDLE_FILE}`;
+}
+
+/** Repo-relative POSIX path of a run's transcript. */
+export function evidenceTranscriptPath(issue: number, id: string): string {
+  return `${evidenceDir(issue)}${id}.txt`;
+}
+
+/** Whether `id` is a proof id (`P1`, `P12`). */
+export function isProofId(id: string): boolean {
+  return PROOF_ID.test(id);
+}
+
+/** Issue number of an `agent/<N>-<slug>` branch (`N` a positive safe integer), otherwise null. */
+export function issueFromBranch(branch: string): number | null {
+  const issue = Number(AGENT_BRANCH.exec(branch)?.[1]);
+  return Number.isSafeInteger(issue) && issue > 0 ? issue : null;
+}
+
+/** The compile error of an `expectOutput` pattern, or null when it is a valid regex (flag `m`). */
+export function outputPatternError(pattern: string): string | null {
+  if (pattern === "") return "must be a non-empty string";
+  try {
+    new RegExp(pattern, "m");
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
+ * A repo-relative POSIX path: no leading `/`, `~` or drive letter, no backslash or control
+ * character, no blank, `.` or `..` segment.
+ */
+function isRelativePosixPath(path: string): boolean {
+  return (
+    !/^(?:\/|~|[A-Za-z]:)/.test(path) &&
+    !path.includes("\\") &&
+    !Array.from({ length: path.length }, (_, i) => path.charCodeAt(i)).some(
+      (c) => c < 0x20 || c === 0x7f,
+    ) &&
+    path.split("/").every((s) => s.trim() !== "" && s !== "." && s !== "..")
+  );
+}
+
+/** A string with a non-whitespace character; the value itself stays as written. */
+const nonBlank = z.string().refine((s) => s.trim() !== "", "must be a non-empty string");
+
+const artifactSchema = z.strictObject({
+  kind: z.enum(["screenshot", "video", "trace"]),
+  path: z
+    .string()
+    .refine(
+      isRelativePosixPath,
+      "must be a relative POSIX path: no leading /, ~ or drive letter, no backslash or control character, no blank, . or .. segment",
+    ),
+  chapter: nonBlank.optional(),
+});
+
+const runSchema = z.strictObject({
+  id: z.string().regex(PROOF_ID, "must look like P1"),
+  claim: nonBlank,
+  command: nonBlank,
+  expectExit: z.int().min(0).max(255),
+  expectOutput: z
+    .string()
+    .superRefine((pattern, ctx) => {
+      const error = outputPatternError(pattern);
+      if (error !== null)
+        ctx.addIssue({ code: "custom", message: `not a regular expression: ${error}` });
+    })
+    .optional(),
+  exitCode: z.int(),
+  transcript: z.string(),
+  sourceHash: z.string().regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters"),
+  artifacts: z.array(artifactSchema).optional(),
+});
+
+const bundleSchema = z.strictObject({
+  schema: z.literal(1),
+  issue: z.int().positive(),
+  runs: z.array(runSchema).min(1, "must list at least one run; capture proofs with `evidence run`"),
+});
+
+export type EvidenceRun = z.infer<typeof runSchema>;
+export type EvidenceBundle = z.infer<typeof bundleSchema>;
+
+/** Invalid bundle; `issues` holds one line per problem, each starting with the path it is about. */
+export class EvidenceError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super(issues.join("\n"));
+    this.name = "EvidenceError";
+    this.issues = issues;
+  }
+}
+
+/** One entry of a bundle folder, as a directory listing reports it. */
+interface EvidenceFolderEntry {
+  name: string;
+  isFile: boolean;
+}
+
+/**
+ * The facts the cross-field rules need, read leniently from unvalidated input: a value the schema
+ * rejects becomes `undefined` (issue), `null` (a run without a proof id) or `[]` (runs).
+ */
+const crossFieldShape = z
+  .object({
+    issue: z.int().positive().optional().catch(undefined),
+    runs: z
+      .array(
+        z
+          .object({ id: z.string().regex(PROOF_ID), transcript: z.unknown().optional() })
+          .nullable()
+          .catch(null),
+      )
+      .catch([]),
+  })
+  .catch({ issue: undefined, runs: [] });
+
+/**
+ * Rules across fields, read from the unvalidated input so that they are reported together with
+ * the schema's findings: the bundle belongs to `issue`, ids are unique, transcripts sit in place.
+ * Returns the problems (`<key.path>: <message>`) and the proof ids of the runs.
+ */
+function crossFieldIssues(input: unknown, issue: number): { issues: string[]; ids: Set<string> } {
+  const issues: string[] = [];
+  const ids = new Set<string>();
+  const facts = crossFieldShape.parse(input);
+  if (facts.issue !== undefined && facts.issue !== issue) {
+    issues.push(`issue: is ${String(facts.issue)}, expected ${String(issue)} (from the branch)`);
+  }
+  facts.runs.forEach((run, i) => {
+    if (run === null) return;
+    if (ids.has(run.id)) {
+      issues.push(`runs.${String(i)}.id: duplicate ${run.id}; each proof criterion has one run`);
+    }
+    ids.add(run.id);
+    const expected = evidenceTranscriptPath(issue, run.id);
+    if (typeof run.transcript === "string" && run.transcript !== expected) {
+      issues.push(`runs.${String(i)}.transcript: must be ${JSON.stringify(expected)}`);
+    }
+  });
+  return { issues, ids };
+}
+
+/**
+ * Problems with the folder of `issue`'s bundle, given its entries and the proof ids of its runs:
+ * it holds only `evidence.json`, `review.json` and the `P<n>.txt` transcripts of the runs, and
+ * every run's transcript.
+ */
+function folderIssues(
+  entries: readonly EvidenceFolderEntry[],
+  ids: ReadonlySet<string>,
+  issue: number,
+): string[] {
+  const dir = evidenceDir(issue);
+  const present = new Set<string>();
+  const issues: string[] = [];
+  for (const { name, isFile } of entries) {
+    const transcriptId = TRANSCRIPT_FILE.exec(name)?.[1];
+    const known =
+      name === BUNDLE_FILE ||
+      name === REVIEW_FILE ||
+      (transcriptId !== undefined && ids.has(transcriptId));
+    if (isFile && known) {
+      present.add(name);
+      continue;
+    }
+    issues.push(
+      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only ${BUNDLE_FILE}, ${REVIEW_FILE} and the P<n>.txt transcripts of its runs`,
+    );
+  }
+  for (const id of ids) {
+    if (!present.has(`${id}.txt`)) {
+      issues.push(
+        `${evidenceBundlePath(issue)}: ${id}: transcript ${evidenceTranscriptPath(issue, id)} is missing`,
+      );
+    }
+  }
+  return issues;
+}
+
+/**
+ * Validates parsed JSON as the evidence bundle of `issue`, together with the `entries` of its
+ * folder; throws an `EvidenceError` naming every problem at once: each key path of
+ * `evidence.json`, each stray entry and each missing transcript.
+ */
+export function parseEvidenceBundle(
+  input: unknown,
+  issue: number,
+  entries: readonly EvidenceFolderEntry[],
+): EvidenceBundle {
+  const file = evidenceBundlePath(issue);
+  const result = bundleSchema.safeParse(input);
+  const schemaIssues = result.success
+    ? []
+    : result.error.issues.map(
+        (i) => `${i.path.length === 0 ? "(root)" : i.path.map(String).join(".")}: ${i.message}`,
+      );
+  const cross = crossFieldIssues(input, issue);
+  const issues = [
+    ...[...schemaIssues, ...cross.issues].map((line) => `${file}: ${line}`),
+    ...folderIssues(entries, cross.ids, issue),
+  ];
+  if (result.success && issues.length === 0) return result.data;
+  throw new EvidenceError(issues);
+}
+
+/** Runs ordered by the number in their id (`P2` before `P10`). */
+function sortRuns(runs: readonly EvidenceRun[]): EvidenceRun[] {
+  return [...runs].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+}
+
+/** Replaces the run with the same id, or adds it; runs come back ordered by id number. */
+export function upsertRun(runs: readonly EvidenceRun[], run: EvidenceRun): EvidenceRun[] {
+  return sortRuns([...runs.filter((r) => r.id !== run.id), run]);
+}
+
+/** Removes terminal control sequences (ANSI colours); injected so `core` needs no Node builtins. */
+export type ControlStripper = (text: string) => string;
+
+/**
+ * Why a run did not pass, or null when it did: the exit code must equal `expectExit` and, when
+ * `expectOutput` is set, the regex (flag `m`) must match `output` with control sequences stripped.
+ */
+export function runFailure(
+  run: EvidenceRun,
+  output: string,
+  strip: ControlStripper,
+): string | null {
+  if (run.exitCode !== run.expectExit) {
+    return `exit ${String(run.exitCode)}, expected ${String(run.expectExit)}`;
+  }
+  if (run.expectOutput !== undefined && !new RegExp(run.expectOutput, "m").test(strip(output))) {
+    return `output does not match /${run.expectOutput}/`;
+  }
+  return null;
+}
+
+/** A run with its keys in the order `tools/evidence.mjs` writes them. */
+function orderedRun(run: EvidenceRun): EvidenceRun {
+  return {
+    id: run.id,
+    claim: run.claim,
+    command: run.command,
+    expectExit: run.expectExit,
+    ...(run.expectOutput === undefined ? {} : { expectOutput: run.expectOutput }),
+    exitCode: run.exitCode,
+    transcript: run.transcript,
+    sourceHash: run.sourceHash,
+    ...(run.artifacts === undefined ? {} : { artifacts: run.artifacts }),
+  };
+}
+
+/** The `evidence.json` text of `issue` with `runs`: sorted by id, two-space JSON, final newline. */
+export function serializeEvidenceBundle(issue: number, runs: readonly EvidenceRun[]): string {
+  const bundle = { schema: 1, issue, runs: sortRuns(runs).map(orderedRun) };
+  return `${JSON.stringify(bundle, null, 2)}\n`;
+}
