@@ -169,8 +169,8 @@ export function checksState(buckets) {
 /**
  * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
  * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
- * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms waited in total and
- * since a cancelled check was first seen.
+ * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms since the first check
+ * was reported and since a cancelled check was first seen.
  */
 export function watchVerdict(state, { sinceStart, sinceCancel }) {
   if (state === "pass") return "green";
