@@ -29,7 +29,7 @@ status: verified
 ## How to get to it (user POV)
 
 List the files a change touches and pass the list, from the root of the repo whose policy applies:
-`git -c core.quotePath=false diff --name-only --no-renames origin/main...HEAD > files.txt`, then
+`git diff --name-only --no-renames -z origin/main...HEAD | tr '\0' '\n' > files.txt`, then
 `trellis gate protected-paths --files-from files.txt`.
 During development the command is `node packages/cli/src/bin.ts gate protected-paths`. A user sees
 either the single `no protected paths touched` line or the header followed by each protected file
@@ -55,9 +55,10 @@ and on a list file that does not exist, and asserts identical exit code, stdout 
 - `--files-from /dev/stdin` works with a pipe; with no stdin attached the read can fail with
   `EACCES`. Use `/dev/null` for an empty list.
 - Error lines for an invalid policy come from zod; assert on the key path only.
-- Build the list with `--no-renames` and `core.quotePath=false`: plain `git diff --name-only` lists
-  only the new path of a rename (moving a file out of `tools/` would pass) and writes non-ASCII names
-  C-quoted (`"tools/\303\244.mjs"` matches no pattern).
+- Build the list with `--no-renames -z`: plain `git diff --name-only` lists only the new path of a
+  rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII bytes, `"`,
+  `\` or control characters (`"tools/\303\244.mjs"` matches no pattern); `core.quotePath=false`
+  stops only the non-ASCII quoting. A name containing a newline still splits into two lines.
 - The policy is read from the working tree. On the branch being judged, a change that drops a
   pattern from `.trellis/policy.json` would be judged by its own weakened policy; judge a change
   with the base branch's policy: `git show origin/main:.trellis/policy.json > base-policy.json`,
