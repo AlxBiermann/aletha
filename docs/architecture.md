@@ -213,7 +213,11 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     - **Limits.** The counts do not measure size: a function or file already over a threshold
       can grow further while its count stays the same (#116). Code outside `packages/` and
       `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
-      judged.
+      judged, nor is a file without a JS or TS extension (Node can import one; under the
+      protected `tools/` it waits for a human merge anyway). Untracked or ignored files under
+      `packages/` and `tools/` are judged locally (ESLint walks the directories): delete build
+      output such as a `dist/` there before running the gate. The config does not ignore
+      `dist/`, since a force-added one would then escape the check.
     - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
       made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
       override), not in the baseline.

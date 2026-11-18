@@ -20,7 +20,8 @@ export default [
   // which `trellis ratchet check` refuses.
   { linterOptions: { noInlineConfig: true } },
   {
-    // Every extension Node or TypeScript can load, so code cannot move out of reach by renaming.
+    // Every JS and TS extension, so code cannot move out of reach by renaming. Files without an
+    // extension (which Node can still import) are not judged; see docs/architecture.md.
     files: ["{packages,tools}/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"],
     languageOptions: { parser: tseslint.parser },
     rules: THRESHOLDS,
