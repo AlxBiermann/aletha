@@ -1,0 +1,20 @@
+== judge base/tools, judged pr/ at its base
+✔ feature-map
+✔ map-drift
+
+gate: GREEN
+== judge base/tools, judged pr/ after a covered change without its map
+✔ feature-map
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-trellis/features/map-drift.md: covered files changed since origin/main, the map did not
+  packages/cli/src/map/drift.ts
+  fix: update the map, drive the feature again, set `last_verified`
+.agents/skills/verify-trellis/features/map-lint.md: covered files changed since origin/main, the map did not
+  packages/cli/src/map/drift.ts
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 2 of 5 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)

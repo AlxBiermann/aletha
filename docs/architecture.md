@@ -82,15 +82,15 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                        | Owning module                  | Schema                    | Stage 0 check          |
-| ------------------------------------------- | ------------------------------ | ------------------------- | ---------------------- |
-| `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`      | `tools/lib/policy.mjs` |
-| `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`  | `gate:corrections`     |
-| `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`    | `gate:evidence`        |
-| `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`      | `gate:review`          |
-| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | –                      |
-| `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | –                      |
-| Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`       |
+| File                                        | Owning module                  | Schema                    | Stage 0 check                                 |
+| ------------------------------------------- | ------------------------------ | ------------------------- | --------------------------------------------- |
+| `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`      | `tools/lib/policy.mjs`                        |
+| `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`  | `gate:corrections`                            |
+| `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`    | `gate:evidence`                               |
+| `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`      | `gate:review`                                 |
+| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | –                                             |
+| `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | Stage 1: `gate:feature-map`, `gate:map-drift` |
+| Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`                              |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -98,7 +98,8 @@ JSON contracts carry a `schema` version; a breaking change raises it.
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `repo-files`, `skills`, `agents-md`, `corrections`, `evidence`, `review`. Every check runs; each
+  `repo-files`, `skills`, `agents-md`, `corrections`, `feature-map`, `map-drift`, `evidence`,
+  `review`. Every check runs; each
   failure prints its tool output and a `fix:` line.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
   of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
@@ -106,7 +107,8 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   `--phase static|exec` selects a phase and intersects with `--only` (an empty selection is
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
-  script lives in.
+  script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
+  scripts and its Stage 1 bundle.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -114,11 +116,42 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   switch a check off from an unprotected file. `gate:repo-files` rejects a `CLAUDE.md`, which
   Claude Code reads instead of `AGENTS.md`, paths that differ only by case, and tracked
   `node_modules` paths, from which Node would load packages into the gate's tools.
-- **Stage 1.** `pnpm promote` bundles `packages/cli` into `tools/vendor/trellis.mjs`. Gate checks
-  backed by the product (feature-map lint and drift first) call only that bundle, never the
-  `packages/` sources of the checkout under test.
+- **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
+  `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
+  through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that imports only Node
+  builtins. The bundler is rolldown, a root devDependency pinned to the exact version vite already
+  pulls in (so the lockfile gains no package and no install script), run through its binary with
+  every option on the command line, so no config file is discovered. Gate checks backed by the
+  product call only the bundle of the checkout that holds the running `tools/gate/run.mjs`: never
+  the `packages/` sources of the tree under test, never the judged tree's bundle. Today these are
+  `feature-map` (`trellis map lint`) and `map-drift` (`trellis map drift --base origin/main`), in
+  `tools/gate/checks/feature-map.mjs`. Both are phase `static`: the only code that runs is the
+  judge's bundle and `git`, with the judged tree as working directory, reading its map files and
+  history as data; they need nothing from its `node_modules`. A check passes only on exit 0 with
+  the bundle's result line (`map lint ok: <n> file(s)` with `n ≥ 1`, `map drift ok: …`).
+  - In CI they run in the job `gate`, inside `node base/tools/gate/run.mjs --phase static --root
+pr`: the bundle from `base/tools/vendor/` (the default branch's tip), working directory `pr/`.
+    `gate-exec` does not run them. `map drift` needs history and a base ref: `pr/` is checked out
+    with `fetch-depth: 0`, which also creates `refs/remotes/origin/main` at the default branch's
+    tip, and the drift is `git diff origin/main...HEAD` (from the merge base, so a PR behind `main`
+    is not blamed for `main`'s changes). A missing base ref is red, never a skip. Locally the base
+    is `origin/main` as of the last `git fetch`; committed changes count, uncommitted ones do not.
 - **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
-  human merge. An agent can change the product, but not the gate that judges its own PR.
+  human merge. An agent can change the product, but not the gate that judges its own PR. By design
+  the bundle on `main` can lag the sources: a change to `packages/` without a promote leaves the
+  gate on the promoted version, and no check forces a CLI change to re-promote. A fix to a command
+  the gate uses takes effect when its promote PR merges.
+- **Reproducible bundle.** Same sources and lockfile give the same bytes, on macOS and Linux.
+  `pnpm promote --check` builds into a temp directory, writes nothing, and exits 1 with both sizes
+  and sha256 sums when the committed bundle differs from that build. `promote` also fails on any
+  rolldown warning (an unresolved import is one; rolldown would keep it as an external import) and
+  on any import of a non-builtin module left in the output. A reviewer of a promote PR reads the
+  source diff since the last promote (`git log -1 --format=%h origin/main -- tools/vendor/` names
+  it; then `git diff <that>..HEAD -- packages pnpm-lock.yaml`), not the bundle text, and confirms
+  that the bundle is that source's build: `pnpm promote --check` on the PR head after
+  `pnpm install --frozen-lockfile`, or the PR's re-run of that proof in `gate-exec`, which counts
+  only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code. The
+  bundle keeps rolldown's `// <source path>` comments, so every hunk maps to a source file.
 - **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
   phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
   `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
@@ -153,7 +186,9 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   `AGENTS.md` row ship in the same PR. **Bootstrap:** a judging commit from before the phase split
   has no `--phase`/`--root`; only then the `gate` job lets the PR's own `tools/` judge (static
   phase only, with a warning annotation). That happens only in runs that start before #64 is on
-  the default branch; #64 changes `tools/` and so waits for a human merge.
+  the default branch; #64 changes `tools/` and so waits for a human merge. Stage 1 starts the same
+  way: the PR that adds `feature-map` and `map-drift` (#6) is judged by a `main` without them, so
+  in CI only its own proofs exercise them (in `gate-exec`); `gate` runs them from the PR after it.
 - **Still exposed.**
   - `gate-exec` executes the PR's test files, `vitest.config.ts` and every proof command. A test
     can print `gate: GREEN` and exit 0. Its verdict guards against honest mistakes, not against a

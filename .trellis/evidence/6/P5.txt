@@ -1,0 +1,10 @@
+$ node tools/promote.mjs
+promote: rolldown warned:
+packages/cli/src/map/index.ts (60:7) [33m[UNRESOLVED_IMPORT] [0mCould not resolve 'trellis-no-such-package' in packages/cli/src/map/index.ts
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m packages/cli/src/map/index.ts:60:8 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m60 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m"trellis-no-such-package"[38;5;249m;[0m
+ [38;5;240m   │[0m        ────────────┬────────────  
+ [38;5;240m   │[0m                    ╰────────────── Module not found, treating it as an external dependency
+[38;5;246m────╯[0m
+[ELIFECYCLE] Command failed with exit code 1.

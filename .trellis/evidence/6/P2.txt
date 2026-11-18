@@ -1,0 +1,2 @@
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (316523 bytes, sha256 41a6e0303b149be8c97496a33fb7c1fee821e86c9fc54ddfe82b6df21db1a6b9; rolldown 1.2.19)

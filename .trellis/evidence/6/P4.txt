@@ -1,0 +1,5 @@
+$ node tools/promote.mjs
+promote: wrote tools/vendor/trellis.mjs (318048 bytes, sha256 662904292e3f624ae95e3279428eedd9721f5c2736aa288292ca6d7e145f696a; rolldown 1.2.19)
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (318048 bytes, sha256 662904292e3f624ae95e3279428eedd9721f5c2736aa288292ca6d7e145f696a; rolldown 1.2.19)
+9.9.9
