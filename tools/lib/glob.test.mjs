@@ -1,5 +1,21 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { firstMatch, matchesAny } from "./glob.mjs";
+
+// The cases shared with the product matcher (`packages/core/src/policy-paths.ts`), which
+// `packages/cli/src/gate/protected-paths-cases.test.ts` runs against both matchers.
+const { groups } = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../fixtures/protected-paths/cases.json"), "utf8"),
+);
+
+describe.each(groups)("shared cases: $name", ({ patterns, cases }) => {
+  it("gives the expected first match", () => {
+    expect(cases.map(({ file }) => firstMatch(file, patterns))).toEqual(
+      cases.map(({ match }) => match),
+    );
+  });
+});
 
 describe("glob", () => {
   it("lets ** span zero or more directories, including dot-directories", () => {

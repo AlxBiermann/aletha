@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 84,
+  "reviewer": "omp reviewer (Ticket84.ReviewT84 on 1535b236, Ticket84.ReReviewT84 on d791a347)",
+  "changedHash": "3f9d971151c26c11fda3a30b73efec9634b631d2f9e16bab540de854effcf790",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/protected-paths/cases.json",
+      "line": 103,
+      "summary": "The new shared group pins all four terminators only for a trailing `**`; `*` has only `\\n`, `?` only `\\r` and U+2028, leading `**/` only `\\r` and U+2029, and `**` inside a segment (`tools/a**`) has none, so Stage 0's `*` with `\\r`/U+2028/U+2029 is pinned by no test (the four-terminator loop in `policy-paths.test.ts` runs the product only); add the missing wildcard × terminator cases to the group.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/gate-protected-paths.md",
+      "line": 65,
+      "summary": "The new gotcha \"A `\\r`, U+2028 or U+2029 inside a name stays on its line and matches\" is wrong for a name that starts or ends with one, because both CLIs `trim()` each line (`tools/\\r` is reported as `tools/`, and `secret\\r` against `secret?` exits 0 although the matcher says protected); reword it to say a leading or trailing terminator is stripped by the trim and hand that residual hole to #88.",
+      "resolution": "fixed"
+    }
+  ]
+}

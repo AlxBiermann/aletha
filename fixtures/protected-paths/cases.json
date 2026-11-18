@@ -87,6 +87,56 @@
         { "file": "^z.md", "match": "^z.md" },
         { "file": "z.md", "match": null }
       ]
+    },
+    {
+      "name": "line terminators in names",
+      "patterns": [
+        ".github/**",
+        "tools/**",
+        "**/scripts/**",
+        "**/tsconfig*.json",
+        ".agents/skills/*/SKILL.md",
+        "P?.txt",
+        "lib/a**",
+        "lit\u2028eral.md"
+      ],
+      "cases": [
+        { "file": ".github/workflows/a\rb.yml", "match": ".github/**" },
+        { "file": ".github/workflows/a\nb.yml", "match": ".github/**" },
+        { "file": ".github/workflows/a\u2028b.yml", "match": ".github/**" },
+        { "file": ".github/workflows/a\u2029b.yml", "match": ".github/**" },
+        { "file": "tools/x\ry.mjs", "match": "tools/**" },
+        { "file": "tools/x\ny.mjs", "match": "tools/**" },
+        { "file": "tools/x\u2028y.mjs", "match": "tools/**" },
+        { "file": "tools/x\u2029y.mjs", "match": "tools/**" },
+        { "file": "tools/\r", "match": "tools/**" },
+        { "file": "tools/a\u2029/b.mjs", "match": "tools/**" },
+        { "file": "a\rb/scripts/c\u2028d.sh", "match": "**/scripts/**" },
+        { "file": "a\nb/scripts/x.sh", "match": "**/scripts/**" },
+        { "file": "a\u2028b/scripts/x.sh", "match": "**/scripts/**" },
+        { "file": "a\u2029b/scripts/x.sh", "match": "**/scripts/**" },
+        { "file": "x\u2029/tsconfig\n.json", "match": "**/tsconfig*.json" },
+        { "file": ".agents/skills/a\nb/SKILL.md", "match": ".agents/skills/*/SKILL.md" },
+        { "file": ".agents/skills/a\rb/SKILL.md", "match": ".agents/skills/*/SKILL.md" },
+        { "file": ".agents/skills/a\u2028b/SKILL.md", "match": ".agents/skills/*/SKILL.md" },
+        { "file": ".agents/skills/a\u2029b/SKILL.md", "match": ".agents/skills/*/SKILL.md" },
+        { "file": ".agents/skills/a\r/b/SKILL.md", "match": null },
+        { "file": "P\r.txt", "match": "P?.txt" },
+        { "file": "P\n.txt", "match": "P?.txt" },
+        { "file": "P\u2028.txt", "match": "P?.txt" },
+        { "file": "P\u2029.txt", "match": "P?.txt" },
+        { "file": "P\r\n.txt", "match": null },
+        { "file": "lib/a\rb.mjs", "match": "lib/a**" },
+        { "file": "lib/a\nb.mjs", "match": "lib/a**" },
+        { "file": "lib/a\u2028b.mjs", "match": "lib/a**" },
+        { "file": "lib/a\u2029b.mjs", "match": "lib/a**" },
+        { "file": "lib/a\n/b.mjs", "match": null },
+        { "file": "tools\r/x.mjs", "match": null },
+        { "file": ".github\u2028/x.yml", "match": null },
+        { "file": "\rtools/x.mjs", "match": null },
+        { "file": "lit\u2028eral.md", "match": "lit\u2028eral.md" },
+        { "file": "lit\neral.md", "match": null }
+      ]
     }
   ]
 }

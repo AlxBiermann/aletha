@@ -2,7 +2,8 @@
 // matcher `tools/lib/glob.mjs`; the shared cases in `fixtures/protected-paths/cases.json` pin both.
 // `**` as a whole segment spans zero or more directories (dot-directories included), `*` and `?`
 // stay within one segment, every other character is literal (`parsePolicy` rejects `{`, `}`, `[`,
-// `]` and `!`). Matching ignores case: on a case-insensitive checkout `Tools/x` is the file `tools/x`.
+// `]` and `!`). Wildcards match line terminators too (\n, \r, U+2028, U+2029): Git allows them in
+// file names. Matching ignores case: on a case-insensitive checkout `Tools/x` is the file `tools/x`.
 
 /** A file that matches `protectedPaths`, with the first pattern it matches. */
 export interface ProtectedFile {
@@ -29,7 +30,8 @@ function compile(pattern: string): RegExp {
         continue;
       }
       if (startsSegment && endsPattern) {
-        source += ".*";
+        // Any character: `.` stops at the line terminators \n, \r, U+2028 and U+2029.
+        source += "[\\s\\S]*";
         i += 1;
         continue;
       }
