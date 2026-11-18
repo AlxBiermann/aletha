@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "issue": 64,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Every check declares a phase; --phase/--only select correctly",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/gate/run.test.mjs -t \"phase\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -Eq 'Tests +[1-9][0-9]* passed' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P1.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P2",
+      "claim": "An unknown phase is rejected naming the valid ones",
+      "command": "out=$(NO_COLOR=1 node tools/gate/run.mjs --phase nope 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'static' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/64/P2.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P3",
+      "claim": "--root judges another tree with this checkout's gate code, ignoring its tools/",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && (cd \"$d\" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe) || exit 2; printf 'process.exit(0);\\n' > \"$d/tools/gate/run.mjs\" && printf 'not json\\n' >> \"$d/.trellis/corrections.jsonl\" || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --phase static --only corrections --root \"$d\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'corrections.jsonl' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/64/P3.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P4",
+      "claim": "--root runs the tool binaries against the judged tree",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && (cd \"$d\" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe) || exit 2; printf 'const  x=1\\n' > \"$d/tools/lib/probe-format.mjs\" || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --phase static --only format --root \"$d\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'probe-format.mjs' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/64/P4.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P5",
+      "claim": "The static phase executes no test file",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && (cd \"$d\" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe) || exit 2; printf 'import { writeFileSync } from \"node:fs\";\\nimport { it } from \"vitest\";\\nit(\"probe\", () => { writeFileSync(process.env.PROBE_MARK, \"ran\"); });\\n' > \"$d/tools/probe-exec.test.mjs\" || exit 2; m=\"$d/.probe-mark\"; PROBE_MARK=$m NO_COLOR=1 node tools/gate/run.mjs --phase static --root \"$d\" >/dev/null 2>&1; test ! -e \"$m\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P5.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P6",
+      "claim": "The exec phase executes the judged tree's test file",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && (cd \"$d\" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe) || exit 2; printf 'import { writeFileSync } from \"node:fs\";\\nimport { it } from \"vitest\";\\nit(\"probe\", () => { writeFileSync(process.env.PROBE_MARK, \"ran\"); });\\n' > \"$d/tools/probe-exec.test.mjs\" || exit 2; m=\"$d/.probe-mark\"; PROBE_MARK=$m NO_COLOR=1 node tools/gate/run.mjs --phase exec --root \"$d\" >/dev/null 2>&1; test -e \"$m\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P6.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P7",
+      "claim": "The required job runs no PR tests or proofs; gate-exec exists",
+      "command": "w=.github/workflows/gate.yml; grep -q '^  gate-exec:' $w && grep -q -- '--phase static --root pr' $w && grep -q -- '--phase exec' $w && grep -q 'sparse-checkout' $w && ! sed -n '/^  gate:/,/^  gate-exec:/p' $w | grep -Eq 'rerun --check|--phase exec|pnpm gate *$'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P7.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P8",
+      "claim": "The rule table names ci:gate-exec and agents-md is green",
+      "command": "grep -qF 'ci:gate-exec' AGENTS.md && NO_COLOR=1 pnpm gate --only agents-md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P8.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    },
+    {
+      "id": "P9",
+      "claim": "pnpm gate still runs every check in one command",
+      "command": "out=$(NO_COLOR=1 pnpm gate 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF '✔ test' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/64/P9.txt",
+      "sourceHash": "a32183c3216352c0f72981fbcf14eceecb0f116ea9c7c1c72de6cfafa3d94a14"
+    }
+  ]
+}
