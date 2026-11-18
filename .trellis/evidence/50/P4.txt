@@ -1,7 +1,7 @@
 
- RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.ufLQQLncWz
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.N4VUUavGQH
 
- ❯ tools/lib/policy.test.mjs (31 tests | 21 failed | 3 skipped) 10ms
+ ❯ tools/lib/policy.test.mjs (31 tests | 21 failed | 3 skipped) 9ms
    ❯ policy cases (28)
      × rejects autoMerge.method--admin.json and names its key path 2ms
      × rejects autoMerge.override.grantedAt--impossible-day.json and names its key path 0ms
@@ -84,5 +84,5 @@ Received: ".trellis/policy.json: "protectedPaths[1]" must be a non-empty string"
 
  Test Files  1 failed (1)
       Tests  21 failed | 7 passed | 3 skipped (31)
-   Start at  09:11:43
-   Duration  153ms (transform 41%, tests 31%, import 22%, worker 6%)
+   Start at  09:14:48
+   Duration  139ms (transform 39%, tests 34%, import 22%, worker 5%)
