@@ -8792,7 +8792,7 @@ function compile(pattern) {
 				continue;
 			}
 			if (startsSegment && endsPattern) {
-				source += ".*";
+				source += "[\\s\\S]*";
 				i += 1;
 				continue;
 			}
