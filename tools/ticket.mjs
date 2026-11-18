@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
 import { bundleDir, readBundle } from "./lib/evidence-bundle.mjs";
-import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
+import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import {
@@ -1259,9 +1259,10 @@ function cmdCoverage(args, ctx) {
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     throw new Refusal(`--root ${flags.root}: ${root} is not a directory`, "pass a checkout");
   }
-  const n = issueFromBranch(currentBranch(root));
+  const prefix = ctx.policy.branchPrefix;
+  const n = issueFromBranch(currentBranch(root), prefix);
   if (n === null) {
-    say("coverage: not an agent/<N>-… branch, nothing to check");
+    say(`coverage: not an ${branchPattern(prefix)} branch, nothing to check`);
     return;
   }
   const ids = requireCoverage(n, fetchIssue(ctx.policy.board.repo, n).body ?? "", root);
@@ -1548,10 +1549,10 @@ function cmdShip(args, ctx) {
 
   // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();
-  const n = issueFromBranch(branch);
+  const n = issueFromBranch(branch, policy.branchPrefix);
   if (n === null) {
     throw new Refusal(
-      `"${branch}" is not an ${policy.branchPrefix}<N>-… branch`,
+      `"${branch}" is not an ${branchPattern(policy.branchPrefix)} branch`,
       "start a ticket first: node tools/ticket.mjs start <N>",
     );
   }
