@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 65,
+  "reviewer": "omp task/reviewer Ticket65.Review65, re-reviews Ticket65.ReReview65 and Ticket65.ReReview65b",
+  "changedHash": "1113581ad15d002269fac5aa258fd8000cbf7cc24139658a0ed728d9e50f1f0a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/ticket.mjs",
+      "line": 266,
+      "summary": "`normaliseCriteria` unticks `[X]`, but `PROOF_LINE` (line 54) only matches `[ x]` and neither `coverage`, `ship` nor CI lint the body, so rewriting `- [ ] **P6** …` to `- [X] **P6** …` after `start` keeps the hash while dropping P6 from `proofIds`, and coverage passes without that proof as \"the ones frozen at start\"; fix by accepting `[xX]` in `PROOF_LINE` (or deriving ids from the normalised text) and adding a test that an `[X]` line keeps its id.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/lib/evidence-bundle.mjs",
+      "line": 176,
+      "summary": "`criteria.json` joins only the Stage 0 allowlist, while the twin `folderIssues` in `packages/core/src/evidence.ts` still rejects it and `packages/cli/src/evidence/bundles.test.ts` parses every real `.trellis/evidence/<N>/`, so after merge the first ticket holding both `criteria.json` and `evidence.json` turns the `test` check red (stop hook, pre-push and `ship` gate, `gate-exec`); fix by allowing `criteria.json` in the core twin with a test, updating `.agents/skills/verify-trellis/features/evidence.md` and re-promoting in this PR.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket.mjs",
+      "line": 363,
+      "summary": "`criteriaSection` puts the free-text `reason` into the PR body as raw Markdown, so a closing keyword such as \"fixes #47\" closes another issue on merge and an unterminated `<!--` hides the frozen→live diff and the Evidence, Review and Protected paths sections; fix by rendering it through the `codeSpan` helper that `tools/review.mjs` uses for free text, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 397,
+      "summary": "The author rule is applied only by the consumers: `.github/workflows/gate.yml:168` still skips filing when any open issue carries `main-red`, so a human- or agent-labelled issue now suppresses the CI issue and is itself ignored by `next` and `start`, leaving a red main unreported; fix by counting only Actions-bot issues in that `gh issue list`, or file a follow-up for the human since workflows are protected.",
+      "resolution": "ticket:#96"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1299,
+      "summary": "`freezeOnStart` cannot tell a pre-change branch from one whose `criteria.json` was deleted, so `gh issue edit`, `git rm` and `start <N>` re-freeze weakened criteria as \"criteria frozen now\" with an empty `changes` and a PR body saying live equals frozen, without forging the file by hand; fix by refusing on a resumed branch when `git log origin/main..HEAD -- <file>` shows the file existed, naming the restore command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.test.mjs",
+      "line": 1077,
+      "summary": "The stub `gh` returns the whole stored issue whatever `--json` asks for, so P11 still passes if `author` is dropped from `ISSUE_FIELDS` or `RED_FIELDS`, in which case no real `main-red` issue would be trusted; fix by projecting the stub's answers onto the requested fields.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.test.mjs",
+      "line": 1232,
+      "summary": "The start-and-ship scratch test (and the two-repo coverage test at line 1202) spawns over a hundred git and node processes under vitest's default 5 s timeout and already takes 2.25 s alone on the dev Mac, so it is likely to time out on a loaded Linux runner, where I did not run it; fix by giving both tests an explicit timeout such as 60 s.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-bundle.test.mjs",
+      "line": 203,
+      "summary": "Three `validateCriteria` constraints have no rejecting test: a non-object record, an empty or non-string `criteria`, and a `changes` entry that is not an object; add one case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/review-pr/references/checklist.md",
+      "line": 46,
+      "summary": "Checklist item 12 and `.agents/skills/verify-trellis/features/evidence.md:60` still say the evidence folder holds only `evidence.json`, `P<n>.txt` and `review.json`, so the next reviewer following the checklist reports every `criteria.json` as a finding; add `criteria.json` to both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-bundle.mjs",
+      "line": 15,
+      "summary": "`DATE` accepts impossible dates such as `2026-99-99` for `frozenAt` and `changes[].at`, although `tools/gate/checks/corrections.mjs:11` already has a real calendar-date check; share that check instead of the regex.",
+      "resolution": "wontfix: the dates are display-only (no verdict reads them), and sharing the corrections helper means moving it out of tools/gate/checks into tools/lib, outside this ticket"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.test.mjs",
+      "line": 1319,
+      "summary": "The resolution of earlier finding 6 is only half right: the stub now projects onto `--json`, but the only `start 9` runs while #9 has a human author, so P11 still passes when `author` is dropped from `ISSUE_FIELDS` (`tools/ticket.mjs:68`) and a real CI-filed `main-red` issue would then be refused as Backlog or off-board; fix by running `start 9` after the author becomes `app/github-actions` and expecting no `status is \"Backlog\"` refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 253,
+      "summary": "`codeSpan`, now used for the `--criteria-changed` reason, replaces only `\\r?\\n`, so a lone `\\r` still ends the table row: GitHub's renderer (`gh api markdown`) shows `x\\r\\r<!-- ` hiding everything after the table and `y\\rfixes #47` rendering as a linked closing keyword, although `markdownLines` in `tools/ticket.mjs` already treats a lone CR as a line ending; fix by replacing `/\\r\\n?|\\n/g` with a space and adding a lone-CR case to the `criteria section` test.",
+      "resolution": "fixed"
+    }
+  ]
+}

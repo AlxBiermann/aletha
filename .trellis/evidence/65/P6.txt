@@ -1,0 +1,8 @@
+✖ evidence
+
+✖ evidence
+.trellis/evidence/999/criteria.json: "hash" is not the sha256 of "criteria"; the frozen record was edited
+.trellis/evidence/999/evidence.json is missing; capture each proof criterion with node tools/evidence.mjs run <P-id> "<claim>" -- <command>
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun
+
+gate: RED (evidence)
