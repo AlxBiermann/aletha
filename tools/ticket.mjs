@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
@@ -22,7 +30,7 @@ const USAGE = `usage:
                                       [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
   node tools/ticket.mjs next
   node tools/ticket.mjs start <N>
-  node tools/ticket.mjs coverage
+  node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship
   node tools/ticket.mjs block <N> "<question>"`;
 
@@ -943,8 +951,8 @@ function cmdStart(args, ctx) {
   }
 }
 
-function evidenceIds(n) {
-  const { bundle, errors } = readBundle(ROOT, n);
+function evidenceIds(n, root = ROOT) {
+  const { bundle, errors } = readBundle(root, n);
   if (errors.length) {
     throw new Refusal(
       `the evidence bundle of #${n} is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}`,
@@ -954,7 +962,7 @@ function evidenceIds(n) {
   return bundle === null ? [] : bundle.runs.map((r) => r.id);
 }
 
-function missingProofs(n, body) {
+function missingProofs(n, body, root = ROOT) {
   const ids = proofIds(body);
   if (ids.length === 0) {
     throw new Refusal(
@@ -962,12 +970,12 @@ function missingProofs(n, body) {
       `add "- [ ] **P1** <behavior>" lines under "## Proof criteria" with gh issue edit ${n}`,
     );
   }
-  const captured = new Set(evidenceIds(n));
+  const captured = new Set(evidenceIds(n, root));
   return { ids, missing: ids.filter((id) => !captured.has(id)) };
 }
 
-function requireCoverage(n, body) {
-  const { ids, missing } = missingProofs(n, body);
+function requireCoverage(n, body, root = ROOT) {
+  const { ids, missing } = missingProofs(n, body, root);
   if (missing.length) {
     throw new Refusal(
       `no evidence for ${missing.join(", ")} of #${n}`,
@@ -977,15 +985,25 @@ function requireCoverage(n, body) {
   return ids;
 }
 
+/**
+ * `coverage [--root <dir>]`: every proof id of the branch's issue has a run in the evidence bundle
+ * of the checkout at `--root` (default: this one). Reads the policy, branch and bundle of that
+ * tree as data and executes nothing from it, so CI runs it from the base branch's tools.
+ */
 function cmdCoverage(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length) throw new UsageError("coverage takes no arguments");
-  const n = issueFromBranch(currentBranch());
+  const { positional, flags } = parseArgs(args, ["root"]);
+  if (positional.length) throw new UsageError("coverage takes no arguments besides --root <dir>");
+  const root = flags.root === undefined ? ROOT : resolve(process.cwd(), flags.root);
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    throw new Refusal(`--root ${flags.root}: ${root} is not a directory`, "pass a checkout");
+  }
+  const n = issueFromBranch(currentBranch(root));
   if (n === null) {
     say("coverage: not an agent/<N>-… branch, nothing to check");
     return;
   }
-  const ids = requireCoverage(n, fetchIssue(ctx.policy.board.repo, n).body ?? "");
+  const policy = flags.root === undefined ? ctx.policy : policyAt(root);
+  const ids = requireCoverage(n, fetchIssue(policy.board.repo, n).body ?? "", root);
   say(`coverage: ${ids.join(", ")} captured for #${n}`);
 }
 
@@ -1429,11 +1447,12 @@ function cmdBlock(args, ctx) {
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
 }
 
-function readPolicy() {
+/** The validated policy of the checkout at `root`; an invalid or missing one is a refusal. */
+function policyAt(root) {
   try {
-    return { policy: loadPolicy() };
+    return loadPolicy(root);
   } catch (error) {
-    return { error };
+    throw new Refusal(error.message, `fix ${POLICY_FILE}`);
   }
 }
 
@@ -1457,11 +1476,7 @@ function main(argv) {
   let policy;
   const ctx = {
     get policy() {
-      if (policy === undefined) {
-        const loaded = readPolicy();
-        if (loaded.error) throw new Refusal(loaded.error.message, "fix .trellis/policy.json");
-        policy = loaded.policy;
-      }
+      policy ??= policyAt(ROOT);
       return policy;
     },
   };

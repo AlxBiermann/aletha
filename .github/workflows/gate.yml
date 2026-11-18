@@ -15,9 +15,90 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The required check. It judges the PR head (pr/) with the base commit's Stage 0 gate (base/) and
+  # runs only the static phase: no PR test file, no proof command, no PR script. What it does load
+  # from pr/ is protected: the tool packages pnpm-lock.yaml pins, eslint.config.js,
+  # .dependency-cruiser.cjs, and pnpm's version from package.json.
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - name: Check out the PR head into pr/
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the base gate into base/
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /.nvmrc
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: pr/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: base/.nvmrc
+          cache: pnpm
+          cache-dependency-path: pr/pnpm-lock.yaml
+      # Tool binaries for the static checks. No lifecycle scripts: a `preinstall` in an unprotected
+      # packages/*/package.json must not run in the job that decides the merge.
+      - name: Install pr/
+        working-directory: pr
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Bootstrap: a base commit from before the phase split (#64) has no `--phase`/`--root` in its
+      # gate, so it cannot judge another tree. Only then the PR's own Stage 0 gate judges, still
+      # static phase only. That PR changes tools/ (protected), so it waits for a human merge; on a PR
+      # that does not change tools/, pr/tools equals the base's and fails on the unknown flags.
+      - name: Choose the judging gate
+        id: judge
+        shell: bash
+        run: |
+          if grep -q '^export const PHASES' base/tools/gate/run.mjs; then
+            echo "dir=base" >> "$GITHUB_OUTPUT"
+            echo "judge: base/tools at $(git -C base rev-parse HEAD)"
+          else
+            echo "dir=pr" >> "$GITHUB_OUTPUT"
+            echo "::warning::base $(git -C base rev-parse HEAD) predates the phase split; the PR's own tools/ judge it (bootstrap)"
+          fi
+          echo "judged: pr/ at $(git -C pr rev-parse HEAD)"
+      # Fail closed: a gate that exits 0 without printing its verdict (for example an entry point
+      # that never ran) is red.
+      - name: Gate, static phase
+        shell: bash
+        env:
+          JUDGE: ${{ steps.judge.outputs.dir }}
+        run: |
+          set -o pipefail
+          node "$JUDGE/tools/gate/run.mjs" --phase static --root pr 2>&1 | tee "$RUNNER_TEMP/gate.txt"
+          last=$(tail -n 1 "$RUNNER_TEMP/gate.txt")
+          if [ "$last" != "gate: GREEN" ]; then
+            echo "::error::the static gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
+            exit 1
+          fi
+      # Reads the issue and the evidence ids of pr/ and executes nothing from it; the token is the
+      # workflow's read-only one.
+      - name: Proof criteria coverage
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JUDGE: ${{ steps.judge.outputs.dir }}
+        run: node "$JUDGE/tools/ticket.mjs" coverage --root pr
+
+  # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
+  # print anything: it guards against honest mistakes, not a deliberate PR. No step gets a token.
+  gate-exec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,35 +111,24 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # No lifecycle scripts: a `preinstall` in an unprotected packages/*/package.json must not run
-      # before the gate. The root `prepare` only sets core.hooksPath, which CI does not use.
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      # Fail closed: a gate that exits 0 without printing its verdict (for example an entry point
-      # that never ran) is red. The transcript stays outside the checkout, so the evidence source
-      # hash in the following steps is unaffected.
-      - name: Gate
+      - name: Gate, exec phase
         shell: bash
         run: |
           set -o pipefail
-          pnpm gate 2>&1 | tee "$RUNNER_TEMP/gate.txt"
+          pnpm gate --phase exec 2>&1 | tee "$RUNNER_TEMP/gate.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/gate.txt")
           if [ "$last" != "gate: GREEN" ]; then
-            echo "::error::pnpm gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
+            echo "::error::the exec gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
             exit 1
           fi
-      # No token in this step: proof commands get no credentials (tools/evidence.mjs also strips
-      # them from their environment). Coverage below keeps its token because it reads the issue.
+      # tools/evidence.mjs also strips tokens from the proof environment.
       - name: Re-run evidence
         if: github.event_name == 'pull_request'
         run: node tools/evidence.mjs rerun --check
-      - name: Proof criteria coverage
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/ticket.mjs coverage
 
   main-red:
-    needs: gate
+    needs: [gate, gate-exec]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

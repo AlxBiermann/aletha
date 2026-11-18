@@ -208,20 +208,20 @@ export function readReview(root, issue) {
 }
 
 /**
- * Review state of the checkout at ROOT: `{ status: "skip", reason }` off a ticket branch or when
+ * Review state of the checkout at `root`: `{ status: "skip", reason }` off a ticket branch or when
  * only Markdown changed, otherwise `{ status: "pass" | "fail", output }`.
  */
-export function reviewCheck(env = process.env) {
-  const branch = currentBranch(ROOT, env);
+export function reviewCheck(env = process.env, root = ROOT) {
+  const branch = currentBranch(root, env);
   const issue = issueFromBranch(branch);
   if (issue === null) return { status: "skip", reason: `branch "${branch}" is not agent/<N>-…` };
-  const files = reviewedFiles(changedFiles());
+  const files = reviewedFiles(changedFiles("origin/main", root));
   if (!reviewRequired(files)) {
     return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
   }
-  const { review, errors } = readReview(ROOT, issue);
+  const { review, errors } = readReview(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
-  const problems = validateReview(review, { issue, currentHash: changedHash(files) });
+  const problems = validateReview(review, { issue, currentHash: changedHash(files, root) });
   if (problems.length) return { status: "fail", output: problems.join("\n") };
   const n = review.findings.length;
   return {

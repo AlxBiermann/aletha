@@ -9,6 +9,8 @@ export const CLAUDE_SETTINGS = ".claude/settings.json";
 export const OMP_HOOK = ".omp/hooks/pre/trellis.ts";
 const WORKFLOWS_DIR = ".github/workflows";
 const HOOKS_DIR = "tools/hooks";
+// The judged tree's gate registry: read as text, never imported (see `declaredCheckIds`).
+export const GATE_RUNNER = "tools/gate/run.mjs";
 
 function contentLines(content) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
@@ -139,6 +141,21 @@ function listFiles(dir, suffix) {
     .map((entry) => entry.name);
 }
 
+/**
+ * Check ids a gate runner's source declares: every line that opens a `CHECKS` entry with
+ * `id: "<kebab-id>"`. The source is only read as text, so a judged tree's runner adds ids to
+ * the rule table's vocabulary without its code running. Pure.
+ */
+export function declaredCheckIds(source) {
+  const ids = [...source.matchAll(/^\s*(?:\{\s*)?id: "([a-z0-9]+(?:-[a-z0-9]+)*)"/gm)];
+  return [...new Set(ids.map((match) => match[1]))];
+}
+
+/**
+ * Lints `AGENTS.md` of the tree at `root`. `checkIds` are the ids of the gate that judges; ids the
+ * judged tree's own `tools/gate/run.mjs` declares are accepted too, so a PR that adds a check can
+ * add its rule row in the same PR while an older gate judges it.
+ */
 export function check(checkIds, root = ROOT) {
   const agentsFile = join(root, AGENTS_FILE);
   if (!existsSync(agentsFile)) return { status: "fail", output: `${AGENTS_FILE} is missing` };
@@ -154,9 +171,10 @@ export function check(checkIds, root = ROOT) {
     const absolute = resolve(root, path);
     return (absolute === root || absolute.startsWith(root + sep)) && existsSync(absolute);
   };
+  const declared = declaredCheckIds(readOrEmpty(join(root, GATE_RUNNER)));
   const errors = lintAgentsMd({
     content: readFileSync(agentsFile, "utf8"),
-    checkIds,
+    checkIds: [...new Set([...checkIds, ...declared])],
     workflowJobs,
     hooks,
     pathExists,

@@ -16,7 +16,9 @@ in `docs/prd.md`.
    (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`,
    updated only by a human-merged promote PR. The gate never runs from the working-tree code it
    checks.
-4. **One command everywhere.** `pnpm gate` is identical in the stop hook, pre-push, and CI.
+4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
+   locally. CI runs the same checks split by phase, so the required job executes no PR code beyond
+   protected config (see "Gate architecture").
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
    only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
@@ -29,9 +31,9 @@ in `docs/prd.md`.
    human merges these PRs in the GitHub UI.
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
-   required check `gate` with "branch up to date", CI re-runs every evidence command, a WIP limit of
-   1, unresolved review threads block the merge, and a red main line opens a `main-red` issue that is
-   worked before anything else.
+   required check `gate` with "branch up to date", CI (`gate-exec`) re-runs every evidence command,
+   a WIP limit of 1, unresolved review threads block the merge, and a red main line opens a
+   `main-red` issue that is worked before anything else.
 
 ## Module map
 
@@ -97,6 +99,13 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
   `repo-files`, `skills`, `agents-md`, `corrections`, `evidence`, `review`. Every check runs; each
   failure prints its tool output and a `fix:` line.
+- **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
+  of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
+  only `exec` check; a new check that executes repo code other than protected config is `exec`.
+  `--phase static|exec` selects a phase and intersects with `--only` (an empty selection is
+  rejected). `--root <dir>` judges another tree: every check, tool binary
+  (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
+  script lives in.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -108,9 +117,42 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   `packages/` sources of the checkout under test.
 - **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR.
-- **One command.** `pnpm gate` (`node tools/gate/run.mjs`) runs in the Claude Code and omp stop
-  hooks (`tools/hooks/stop.mjs`), in `.githooks/pre-push`, and in the CI job `gate`, which is the
-  required status check on `main`.
+- **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
+  phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
+  `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
+  - **`gate`**, the required status check on `main`, checks out the PR head into `pr/` and the
+    base commit's `tools/` and `.nvmrc` (sparse) into `base/`, installs `pr/` with
+    `--frozen-lockfile --ignore-scripts`, and runs
+    `node base/tools/gate/run.mjs --phase static --root pr` and
+    `node base/tools/ticket.mjs coverage --root pr` (read-only token). It executes the base's
+    Stage 0 code (dependency-free, so `base/` needs no install), the tool packages from
+    `pr/node_modules` (pinned by the protected `pnpm-lock.yaml` and root `package.json`, so they
+    differ from `main` only in a human-merged PR), pnpm in the version the protected root
+    `package.json` names, and the PR's protected config that loads code: `eslint.config.js` and
+    `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier, dependency-cruiser and the Stage 0 checks
+    only read PR files.
+  - **`gate-exec`** checks out the PR head, installs it the same way, runs
+    `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`. No
+    step gets a token. **Transition:** `gate-exec` is advisory until the owner makes it a required
+    check, a repo setting changed after #64 merged; until then only `gate` decides a merge.
+- **Base judges PR.** In `gate`, a PR that changes a static check is judged by the base version of
+  that check: land a check change before content that relies on it. One exception: `agents-md`
+  also accepts `gate:<id>` tokens for ids declared in the judged tree's `tools/gate/run.mjs`, read
+  as text and never imported, so a new check and its `AGENTS.md` row ship in the same PR.
+  **Bootstrap:** a base commit from before the phase split has no `--phase`/`--root`; only then the
+  `gate` job lets the PR's own `tools/` judge (static phase only, with a warning annotation). That
+  happened once, on #64's own PR, which changes `tools/` and so waited for a human merge.
+- **Still exposed.**
+  - `gate-exec` executes the PR's test files, `vitest.config.ts` and every proof command. A test
+    can print `gate: GREEN` and exit 0. Its verdict guards against honest mistakes, not against a
+    deliberate PR, which is why it is a separate check with no token and why it decides nothing
+    about protection.
+  - A PR that edits a protected file executed by `gate` (`eslint.config.js`,
+    `.dependency-cruiser.cjs`, the lockfile, or the workflow itself, since `pull_request`
+    workflows run from the PR) can make its own `gate` green. Those PRs wait for a human merge;
+    #29 removes the shared token.
+  - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
+    hash. The exit codes are re-verified in `gate-exec`.
 - **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out
   the base branch only. It reads the PR's file list from the API and matches it against
   `protectedPaths` in `.trellis/policy.json`; PR code is never executed. Matching ignores case,
@@ -118,22 +160,22 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`.
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
-  script) turns the step red: the `gate` step requires `gate: GREEN` as its last line, the
-  `protected-paths` job requires `no protected paths touched (<n> files checked)` with `<n>` equal
-  to the listed paths, or `protected paths touched; …`. The evidence re-run and coverage steps
-  below still trust the exit code alone until #61. CI installs with `--ignore-scripts`, so no
-  lifecycle script from an unprotected `package.json` runs before the gate.
-- **Evidence re-runs in CI.** The `gate` job checks out the PR head commit (not the merge ref, so
-  the source hash matches the local one) and runs `node tools/evidence.mjs rerun --check` and
-  `node tools/ticket.mjs coverage`. Every proof command, local or in CI, runs in one normalised
-  environment (`proofEnv` in `tools/evidence.mjs`): the caller's environment plus `NO_COLOR=1`,
-  `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`, minus `GH_TOKEN`, `GITHUB_TOKEN`,
-  `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout keeps no credentials
-  (`persist-credentials: false`) and the re-run step gets no token. A run passes when its exit code
-  matches and, if it has `expectOutput`, the regex matches its transcript without ANSI codes. The
-  bundle layout and its validation live only in `tools/lib/evidence-bundle.mjs`; the evidence tool,
-  the gate check and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names
-  the branch only when `GITHUB_ACTIONS=true`.
+  script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
+  their last line, the `protected-paths` job requires `no protected paths touched (<n> files
+checked)` with `<n>` equal to the listed paths, or `protected paths touched; …`. The evidence
+  re-run and coverage steps below still trust the exit code alone until #61. CI installs with
+  `--ignore-scripts`, so no lifecycle script from an unprotected `package.json` runs.
+- **Evidence re-runs in CI.** Both jobs check out the PR head commit (not the merge ref, so the
+  source hash matches the local one). `gate-exec` runs `node tools/evidence.mjs rerun --check`;
+  `gate` runs `ticket.mjs coverage --root pr` from the base's tools. Every proof command, local or
+  in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
+  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`, minus
+  `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout
+  keeps no credentials (`persist-credentials: false`) and the re-run step gets no token. A run
+  passes when its exit code matches and, if it has `expectOutput`, the regex matches its transcript
+  without ANSI codes. The bundle layout and its validation live only in
+  `tools/lib/evidence-bundle.mjs`; the evidence tool, the gate check and `ticket.mjs coverage` all
+  read bundles through it. `GITHUB_HEAD_REF` names the branch only when `GITHUB_ACTIONS=true`.
 - **Independent review.** On a ticket branch that changes a file outside `.trellis/evidence/` not
   ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
   (skill `review-pr`) reviewed the diff with `references/checklist.md`, and the author recorded its
@@ -145,7 +187,7 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   a review took place on the current diff and that its findings were answered; it cannot prove
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
-- **Red main line.** A failing `gate` run on `main` opens a `main-red` issue;
+- **Red main line.** A failing `gate` or `gate-exec` run on `main` opens a `main-red` issue;
   `node tools/ticket.mjs next` returns it before any other ticket.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
