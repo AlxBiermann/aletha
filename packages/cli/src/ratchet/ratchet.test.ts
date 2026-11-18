@@ -453,5 +453,96 @@ describe("trellis ratchet", () => {
       expect(code).toBe(1);
       expect(out).toMatch(/^ratchet: --base needs a git repository: /);
     });
+
+    it("P4: rejects a baseline that is a symlink to a raised file", () => {
+      const dir = based();
+      editBaseline(dir, (counts) => (counts["src/c.ts"] = { "prefer-const": 1 }));
+      writeFileSync(join(dir, "raised.json"), read(dir));
+      rmSync(join(dir, BASELINE));
+      symlinkSync("raised.json", join(dir, BASELINE));
+      expect(check(dir, THREE)).toEqual({
+        code: 1,
+        out: `ratchet: baseline ${BASELINE} passes through a symlink (${BASELINE}); --base compares regular files only\n`,
+      });
+    });
+
+    it("P4: rejects a baseline in a symlinked directory", () => {
+      const dir = workspace();
+      mkdirSync(join(dir, "real"));
+      symlinkSync("real", join(dir, "linked"), "dir");
+      const baseline = "linked/baseline.json";
+      const init = ["ratchet", "update", "--init", "--eslint-json", TWO, "--baseline", baseline];
+      expect(run(dir, BIN, init).code).toBe(0);
+      commitBase(dir);
+      const args = ["ratchet", "check", "--eslint-json", TWO, "--baseline", baseline];
+      const { code, out } = run(dir, BIN, [...args, "--base", BASE]);
+      expect(code).toBe(1);
+      expect(out).toContain(
+        `passes through a symlink (linked); --base compares regular files only`,
+      );
+    });
+
+    it("P4: rejects a baseline outside the repository", () => {
+      const dir = based();
+      const elsewhere = mkdtempSync(join(tmpdir(), "trellis-ratchet-outside-"));
+      temps.push(elsewhere);
+      const outside = join(elsewhere, BASELINE);
+      writeFileSync(outside, read(dir));
+      const args = ["ratchet", "check", "--eslint-json", TWO, "--baseline", outside];
+      expect(run(dir, BIN, [...args, "--base", BASE])).toEqual({
+        code: 1,
+        out: `ratchet: baseline ${outside} lies outside the git repository\n`,
+      });
+    });
+
+    it("P4: rejects a baseline path not spelled as on disk", () => {
+      const dir = based();
+      const upper = BASELINE.toUpperCase();
+      const args = ["ratchet", "check", "--eslint-json", TWO, "--baseline", upper];
+      const { code, out } = run(dir, BIN, [...args, "--base", BASE]);
+      expect(code).toBe(1);
+      // A case-sensitive file system has no such file; a case-insensitive one reads baseline.json.
+      expect(out).toContain(
+        existsSync(join(dir, upper))
+          ? `ratchet: baseline ${upper}: no entry named exactly "${upper}" on disk`
+          : `ratchet: no baseline at ${upper}`,
+      );
+    });
+
+    it("P4: rejects a base entry that is not a regular file", () => {
+      const dir = workspace();
+      symlinkSync(TWO, join(dir, BASELINE));
+      commitBase(dir);
+      rmSync(join(dir, BASELINE));
+      expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
+      expect(check(dir, TWO)).toEqual({
+        code: 1,
+        out: `base baseline invalid: ${BASE}:${BASELINE}\n  not a regular file (mode 120000)\n`,
+      });
+    });
+
+    it("P4: rejects a base whose baseline object git cannot read", () => {
+      const dir = based();
+      const oid = spawnSync("git", ["rev-parse", `${BASE}:${BASELINE}`], {
+        cwd: dir,
+        encoding: "utf8",
+        env: ENV,
+      }).stdout.trim();
+      rmSync(join(dir, ".git/objects", oid.slice(0, 2), oid.slice(2)));
+      const { code, out } = check(dir, TWO);
+      expect(code).toBe(1);
+      expect(out).toContain(`ratchet: cannot read ${BASE}:${BASELINE}: `);
+    });
+
+    it("P4: a refusal keeps the count report in front", () => {
+      const { code, out } = check(based(), THREE, "nope");
+      expect(code).toBe(1);
+      expect(out).toBe(
+        "src/c.ts: prefer-const 1 > 0 allowed\n" +
+          "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          "ratchet: base ref nope is not a commit\n",
+      );
+    });
   });
 });

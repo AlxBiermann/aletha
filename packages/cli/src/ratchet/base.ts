@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { compareCounts } from "@trellis/core";
 import type { ViolationCounts } from "@trellis/core";
 import { RatchetFailure, parseBaselineText } from "./failure.ts";
@@ -8,23 +8,45 @@ import { RatchetFailure, parseBaselineText } from "./failure.ts";
 const FIX_BASE =
   "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
   "instead; raising the baseline is an owner decision";
+const REGULAR_FILE = ["100644", "100755"];
 
 /** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
 function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: string } {
-  const result = spawnSync("git", args, { encoding: "utf8" });
+  const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (result.error) throw new RatchetFailure([`ratchet: cannot run git: ${result.error.message}`]);
   return { ok: result.status === 0, stdout: result.stdout, stderr: result.stderr.trim() };
 }
 
-/** `baselinePath` (an existing file) relative to the top level of the git repo, POSIX. */
+/**
+ * `baselinePath` relative to the top level of the git repo, POSIX. Derived lexically from the
+ * working directory and checked entry by entry on disk: every component must exist under exactly
+ * that name (a case-insensitive file system would otherwise read one file and look up another at
+ * the base) and none may be a symlink (which would point the comparison at a different file).
+ */
 function repoRelative(baselinePath: string): string {
   const top = git(["rev-parse", "--show-toplevel"]);
   if (!top.ok) throw new RatchetFailure([`ratchet: --base needs a git repository: ${top.stderr}`]);
-  const rel = relative(realpathSync(top.stdout.trim()), realpathSync(baselinePath));
+  const root = realpathSync(top.stdout.trim());
+  const rel = relative(root, resolve(baselinePath));
   if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new RatchetFailure([`ratchet: baseline ${baselinePath} lies outside the git repository`]);
   }
-  return sep === "/" ? rel : rel.split(sep).join("/");
+  const parts = rel.split(sep);
+  let dir = root;
+  for (const part of parts) {
+    if (!readdirSync(dir).includes(part)) {
+      throw new RatchetFailure([
+        `ratchet: baseline ${baselinePath}: no entry named exactly "${part}" on disk; spell the path as on disk`,
+      ]);
+    }
+    dir = join(dir, part);
+    if (lstatSync(dir).isSymbolicLink()) {
+      throw new RatchetFailure([
+        `ratchet: baseline ${baselinePath} passes through a symlink (${relative(root, dir)}); --base compares regular files only`,
+      ]);
+    }
+  }
+  return parts.join("/");
 }
 
 /** The commit `ref` names; a refusal when it names none. */
@@ -35,6 +57,25 @@ function resolveCommit(ref: string): string {
     : git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
   if (sha?.ok !== true) throw new RatchetFailure([`ratchet: base ref ${ref} is not a commit`]);
   return sha.stdout.trim();
+}
+
+/**
+ * The blob id of `path` (from the top level) in `commit`, or `null` when the commit has no entry
+ * there. Any git failure, and an entry that is not a regular file, is a refusal: only a clean
+ * listing without the entry means the base has no baseline.
+ */
+function baseBlob(commit: string, path: string, spec: string): string | null {
+  const tree = git(["--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", path]);
+  if (!tree.ok) throw new RatchetFailure([`ratchet: cannot list ${spec}: ${tree.stderr}`]);
+  if (tree.stdout === "") return null;
+  const [mode = "", type, oid = ""] = (tree.stdout.split("\t")[0] ?? "").split(" ");
+  if (type !== "blob" || !REGULAR_FILE.includes(mode)) {
+    throw new RatchetFailure([
+      `base baseline invalid: ${spec}`,
+      `  not a regular file (mode ${mode})`,
+    ]);
+  }
+  return oid;
 }
 
 /** The outcome of comparing a baseline with the one at a base ref: `failed` and the lines to print. */
@@ -56,11 +97,12 @@ export function compareWithBase(
   const path = repoRelative(baselinePath);
   const commit = resolveCommit(ref);
   const spec = `${ref}:${path}`;
-  if (!git(["cat-file", "-e", `${commit}:${path}`]).ok) {
+  const oid = baseBlob(commit, path, spec);
+  if (oid === null) {
     return { failed: false, lines: [`ratchet base: no baseline at ${spec}, nothing to compare`] };
   }
-  const blob = git(["cat-file", "blob", `${commit}:${path}`]);
-  if (!blob.ok) throw new RatchetFailure([`base baseline invalid: ${spec}`, `  ${blob.stderr}`]);
+  const blob = git(["cat-file", "blob", oid]);
+  if (!blob.ok) throw new RatchetFailure([`ratchet: cannot read ${spec}: ${blob.stderr}`]);
   const allowed = parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`);
   const { grown } = compareCounts(counts, allowed);
   if (grown.length === 0) {

@@ -28,7 +28,7 @@ export function ratchetCommand(): Command {
       .description("fail when a rule/file count exceeds the baseline or ESLint could not parse")
       .option(
         "--base <ref>",
-        "also fail when the baseline holds a count above the same file at <ref> (for example origin/main)",
+        "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)",
       ),
   ).action(({ eslintJson, baseline, base }: RatchetOptions) => {
     process.exitCode = runRatchet("check", eslintJson, baseline, base);

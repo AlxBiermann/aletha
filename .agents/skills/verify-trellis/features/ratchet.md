@@ -47,8 +47,11 @@ status: verified
   it adds `ratchet base ok: <path> is within <ref>`. A base without the file adds the line
   `ratchet base: no baseline at <ref>:<repo path>, nothing to compare` and passes (the change
   that introduces the baseline). Exit 1 for a ref that is no commit or starts with `-`, for a base
-  file that fails the schema (`base baseline invalid: <ref>:<repo path>` and the key paths), and
-  for a working directory outside a git repo. Only `--base` makes the CLI call git.
+  file that fails the schema (`base baseline invalid: <ref>:<repo path>` and the key paths), is no
+  regular file, or cannot be read (only a clean listing without the entry means "no baseline"),
+  for a baseline path outside the repo, through a symlink, or not spelled as on disk (a
+  case-insensitive disk would read one file and look up another), and for a working directory
+  outside a git repo; a refusal keeps the count report in front. Only `--base` calls git.
 
 ## How to get to it (user POV)
 
@@ -60,7 +63,8 @@ directory outside the tree: `out="$(mktemp -d)/eslint.json"`, then
 `trellis ratchet update --eslint-json "$out"` lowers the baseline. During development the
 command is `node packages/cli/src/bin.ts ratchet …`. A user sees one `ratchet ok` line, or each
 offending file and rule with its counts and the `fix:` line. On a branch, CI adds
-`--base origin/main`, so the branch cannot also raise its own baseline; the extra line says
+`--base refs/remotes/origin/main` (a full ref: a tag or local branch named `origin/main` would
+shadow the short name), so the branch cannot also raise its own baseline; the extra line says
 whether the baseline is within the base's.
 
 ## Driving it with the CLI harness

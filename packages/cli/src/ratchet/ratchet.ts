@@ -103,6 +103,25 @@ function offenderReport(
   ];
 }
 
+/**
+ * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
+ * keeps the `counted` report in front, so neither report is lost.
+ */
+function compareBase(
+  base: string | undefined,
+  baselinePath: string,
+  counts: ViolationCounts,
+  counted: readonly string[],
+) {
+  if (base === undefined) return null;
+  try {
+    return compareWithBase(baselinePath, counts, base);
+  } catch (error) {
+    if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
+    throw error;
+  }
+}
+
 /** With `base`, the baseline is also compared with the same file at that ref (`compareWithBase`). */
 function check(eslintJson: string, baselinePath: string, base: string | undefined): void {
   const linted = readLinted(eslintJson);
@@ -110,7 +129,7 @@ function check(eslintJson: string, baselinePath: string, base: string | undefine
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const failed = grown.length > 0 || linted.ruleLess.length > 0;
   const counted = failed ? offenderReport(grown, linted.ruleLess, "ratchet check failed") : [];
-  const based = base === undefined ? null : compareWithBase(baselinePath, baseline.counts, base);
+  const based = compareBase(base, baselinePath, baseline.counts, counted);
   if (failed || based?.failed === true) {
     throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
   }
