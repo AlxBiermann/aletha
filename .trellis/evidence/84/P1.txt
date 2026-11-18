@@ -1,0 +1,46 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+ ✓ tools/lib/glob.test.mjs > shared cases: bootstrap policy > gives the expected first match 1ms
+ ✓ tools/lib/glob.test.mjs > shared cases: case is ignored > gives the expected first match 0ms
+ ✓ tools/lib/glob.test.mjs > shared cases: single-segment wildcards > gives the expected first match 0ms
+ ✓ tools/lib/glob.test.mjs > shared cases: regex characters are literal > gives the expected first match 0ms
+ ✓ tools/lib/glob.test.mjs > shared cases: line terminators in names > gives the expected first match 0ms
+ ✓ tools/lib/glob.test.mjs > glob > lets ** span zero or more directories, including dot-directories 0ms
+ ✓ tools/lib/glob.test.mjs > glob > keeps * and ? within one path segment 0ms
+ ✓ tools/lib/glob.test.mjs > glob > treats regex characters literally 0ms
+ ✓ tools/lib/glob.test.mjs > glob > ignores case, because a case-insensitive checkout maps both spellings to one file 0ms
+ ✓ tools/lib/glob.test.mjs > glob > returns the first matching pattern 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > lets ** span zero or more directories, including dot-directories 1ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > keeps * and ? within one path segment 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > lets every wildcard match line terminators, which Git allows in names 1ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > treats ** inside a segment like * 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > treats regex characters literally 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > ignores case, because a case-insensitive checkout maps both spellings to one file 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > returns hits in input order with the first matching pattern 0ms
+ ✓ packages/core/src/policy-paths.test.ts > protectedFiles > returns no hits for no files or no patterns 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: bootstrap policy > product matcher gives the expected first match 1ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: bootstrap policy > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: case is ignored > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: case is ignored > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: single-segment wildcards > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: single-segment wildcards > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: regex characters are literal > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: regex characters are literal > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: line terminators in names > product matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > shared cases: line terminators in names > Stage 0 matcher gives the expected first match 0ms
+ ✓ packages/cli/src/gate/protected-paths-cases.test.ts > repo policy > product and Stage 0 agree on every shared case file 1ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > lists each protected file with its first matching pattern and exits 1 91ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > counts the checked files when none is protected, ignoring blank lines and CRLF 84ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > accepts an empty list 84ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a policy without protectedPaths and names the key 85ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a policy with unsupported glob syntax and names the item 85ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects a missing policy file 84ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > rejects an unreadable file list 81ms
+ ✓ packages/cli/src/gate/protected-paths.test.ts > trellis gate protected-paths > requires --files-from 84ms
+
+ Test Files  4 passed (4)
+      Tests  37 passed (37)
+   Start at  15:24:43
+   Duration  743ms (tests 88%, import 9%, transform 2%, worker 1%)
+
