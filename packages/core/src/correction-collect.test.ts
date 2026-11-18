@@ -6,6 +6,7 @@ import {
   githubRepo,
   isRevertCommit,
   parseCommitLog,
+  serializeCorrection,
   unquoteGitPath,
 } from "./index.ts";
 
@@ -279,7 +280,11 @@ describe("collectCorrections", () => {
       `revert commit ${"t".repeat(40)}`,
     ]);
     for (const entry of entries) {
-      const queueLine = ["+++ b/q.jsonl", "@@ -0,0 +1 @@", `+${JSON.stringify(entry)}`].join("\n");
+      const queueLine = [
+        "+++ b/q.jsonl",
+        "@@ -0,0 +1 @@",
+        `+${serializeCorrection(entry).trimEnd()}`,
+      ].join("\n");
       expect(addedWorkaroundComments(queueLine), entry.note).toEqual([]);
     }
   });

@@ -159,8 +159,8 @@ export function githubRepo(remoteUrl: string): GithubRepo | null {
 
 /**
  * `text` cut to `NOTE_MAX` characters (with an ellipsis), then before its first tagged marker and
- * trailing `:` and spaces; `fallback` when nothing remains. A note thus never holds a workaround
- * comment, so a queue committed in a path a run does not skip yields no entries of its own.
+ * trailing `:` and spaces; `fallback` when nothing remains. The note thus never holds a workaround
+ * comment (the `source` keeps the path as it is: a path that holds one still does).
  */
 function safeNote(text: string, fallback: string): string {
   const clipped = text.length <= NOTE_MAX ? text : `${text.slice(0, NOTE_MAX - 1)}…`;

@@ -28,7 +28,8 @@ status: verified
   commits skipped, oldest first) and keeps the commits whose committer date, in the committer's
   own time zone (`%cs`), is on or after the date, whatever their order (clock skew) and however
   early the date. Per revert commit (subject starting `Revert "`, or a body line starting
-  `This reverts commit <sha>`) it adds a `revert` entry with the subject as note. Per added line
+  `This reverts commit <sha>`) it adds a `revert` entry whose note is the subject (cut as the
+  gotcha on tag words says, or `revert commit <sha>` when nothing remains). Per added line
   whose tag `HACK`, `WORKAROUND`, `XXX` or `FIXME` directly follows a comment marker (`//`, `#`,
   `/*`, `<!--`, `--`, `;`) at the line start or after whitespace, or a `*` and a space that start
   the line, it adds a `workaround-comment` entry; the line number is the one in that commit, and
@@ -84,9 +85,10 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
   runtime for the same reason. A collected note (comment remark or revert subject) is clipped to
-  200 characters and then cut before its first tagged marker, so it holds none; a hand-written
-  note that quotes one, in a committed queue other than the one being collected, is collected like
-  any other file's line.
+  200 characters and then cut before its first tagged marker, so the note holds none; the
+  `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds one
+  (without a GitHub origin), in a committed queue other than the one being collected, is collected
+  like any other file's line.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
 - Proofs never touch this repo's own `.trellis/corrections.jsonl`; tests use `--file` in temp
