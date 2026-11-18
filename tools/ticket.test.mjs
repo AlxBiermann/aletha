@@ -1035,7 +1035,7 @@ describe("criteria section", () => {
     });
     const changed = recordCriteriaChange(first, {
       liveHash: textHash(live),
-      reason: "fixes #47\n<!-- needs P3",
+      reason: "fixes #47\n<!-- needs\rP3",
       at: "2026-11-20",
     });
     const section = criteriaSection(changed, live);
@@ -1322,6 +1322,10 @@ describe("start and ship against a stub gh", () => {
         s.issues[9].author = ci;
         s.red[0].author = ci;
       });
+      // The CI-filed label lifts the Ready rule for #9 itself (WIP refuses it here, not its status).
+      const lifted = ticket("start", "9");
+      expect(lifted.stderr).not.toContain('status is "Backlog"');
+      expect(lifted.stderr).toContain("WIP limit 1 reached: #7 in progress");
       const blocked = ticket("start", "7");
       expect(blocked.stderr).toContain("main is red (#9");
       expect(blocked.status).toBe(1);
