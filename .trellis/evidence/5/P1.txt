@@ -1,7 +1,7 @@
 
  RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
 
- ✓ packages/cli/src/map/drift.test.ts > trellis map drift > exits 1 naming the map and the path when a covered file changed without its map 190ms
+ ✓ packages/cli/src/map/drift.test.ts > trellis map drift > exits 1 naming the map and the path when a covered file changed without its map 203ms
  ↓ packages/cli/src/map/drift.test.ts > trellis map drift > exits 0 when a covered file and its map changed
  ↓ packages/cli/src/map/drift.test.ts > trellis map drift > exits 0 when only a file outside every covers changed
  ↓ packages/cli/src/map/drift.test.ts > trellis map drift > works from a subdirectory and compares against the merge base
@@ -10,5 +10,5 @@
 
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
-   Start at  23:06:34
-   Duration  250ms (tests 96%, import 2%, transform 1%, worker 1%)
+   Start at  08:12:54
+   Duration  267ms (tests 96%, import 2%, transform 1%, worker 1%)

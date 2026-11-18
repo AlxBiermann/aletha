@@ -9,7 +9,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/5/P1.txt",
-      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+      "sourceHash": "89db8beb025fb4f4aaa5485dac377d3258cfde764b64c24f46060e9102e403cc"
     },
     {
       "id": "P2",
@@ -18,7 +18,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/5/P2.txt",
-      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+      "sourceHash": "89db8beb025fb4f4aaa5485dac377d3258cfde764b64c24f46060e9102e403cc"
     },
     {
       "id": "P3",
@@ -27,7 +27,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/5/P3.txt",
-      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+      "sourceHash": "89db8beb025fb4f4aaa5485dac377d3258cfde764b64c24f46060e9102e403cc"
     },
     {
       "id": "P4",
@@ -36,7 +36,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/5/P4.txt",
-      "sourceHash": "6be1347ad80567c22c393a956de6f19e35a66bdf9f6fd210bcb5b4a14de7857e"
+      "sourceHash": "89db8beb025fb4f4aaa5485dac377d3258cfde764b64c24f46060e9102e403cc"
     }
   ]
 }
