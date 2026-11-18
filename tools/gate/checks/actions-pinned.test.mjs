@@ -65,22 +65,69 @@ describe("actions-pinned: workflowProblems", () => {
       ["      - {env: {A: it's}, name: \"o'}} # \", uses: evil/action@v1}", "a flow mapping"],
       ['{"steps":*s}', "a line that is neither"],
       ["      - { name: x,\n          uses: actions/checkout@v7 }", "a flow mapping"],
-      ['      - "uses": actions/checkout@v7', "text after the value"],
-      ["      - 'uses': actions/checkout@v7", "text after the value"],
+      ['      - "uses": actions/checkout@v7', "a quoted key; write the key unquoted"],
+      ["      - 'uses': actions/checkout@v7", "a quoted key; write the key unquoted"],
+      ['"on": push', "a quoted key; write the key unquoted"],
       ["      - uses : actions/checkout@v7", 'contains ": "'],
       ["      - Uses: actions/checkout@v7", 'a "Uses" key'],
-      ["    steps: [uses: actions/checkout@v7]", "a flow sequence other than"],
+      ["    steps: [uses: actions/checkout@v7]", 'write one "- item" line each'],
       ['      - "u\\x73es": actions/checkout@v7', "a backslash escape"],
       ["      - ? uses\n        : actions/checkout@v7", 'YAML indicator "?"'],
       ["x: &k uses\n      - *k : actions/checkout@v7", 'YAML indicator "&"'],
+      ["      - *k", 'YAML indicator "*"'],
       ["      - !!str uses: actions/checkout@v7", 'YAML indicator "!"'],
-      ['      - name: "a\n# b", uses: actions/checkout@v7', "does not close on its line"],
+      ['      - name: "a\n# b", uses: actions/checkout@v7', "does not close; close it"],
+      ["      - name: 'a\n# b', uses: actions/checkout@v7", "does not close; close it"],
       ["  name:\n    |\n    CI\n  uses: actions/checkout@v7", "a line that is neither"],
       [`      - uses: actions/checkout@${SHA}\u00a0#v1`, "non-ASCII character"],
       ["\u00a0# not a comment to YAML\n  - uses: actions/checkout@v7", "non-ASCII character"],
       ["\t- uses: actions/checkout@v7", "a tab"],
+      ["  name: a\u0007b", "control or non-ASCII character"],
+      ["--- {uses: a/b@v1}", "a line that is neither"],
+      ["--- |", "a line that is neither"],
+      ["  ---", "a line that is neither"],
+      ["  run: | x", "text after the value"],
+      ["  run: |0", "text after the value"],
+      ["  name: a:", 'ends in ":"'],
+      ...["%", "@", "`", "-x", ",", "]", "}", ":x"].map((v) => [
+        `  name: ${v}`,
+        `YAML indicator "${v[0]}"`,
+      ]),
     ];
     for (const [yaml, problem] of cases) expect(firstProblem(yaml), yaml).toContain(problem);
+  });
+
+  it("reports a line that continues the scalar value above it", () => {
+    const digest = `docker://alpine@sha256:${"a1".repeat(32)}`;
+    for (const next of ["      - evil", "     more", "      -", "      ---"]) {
+      expect(workflowProblems("w.yml", `steps:\n  - uses: ${digest}\n${next}\n`), next).toEqual([
+        expect.stringMatching(/^w\.yml:3: a line indented under a scalar value continues/),
+      ]);
+    }
+    expect(workflowProblems("w.yml", "steps:\n  - name: x\n    # c\n    run: y\n")).toEqual([]);
+  });
+
+  it("reports a block scalar line indented less than the first one", () => {
+    const text = "steps:\n  - run: |\n            echo\n         :\n          uses: evil/a@v1\n";
+    expect(workflowProblems("w.yml", text)).toEqual([
+      expect.stringMatching(/^w\.yml:4: a block scalar line indented less than its first line/),
+      expect.stringMatching(/^w\.yml:5: a block scalar line indented less than its first line/),
+    ]);
+  });
+
+  it("reads the lines after a refused character as structure", () => {
+    const text = "steps:\n  - run: |\n      echo\u2028\n      uses: actions/checkout@v7\n";
+    expect(workflowProblems("w.yml", text)).toEqual([
+      expect.stringMatching(/^w\.yml:3: .*YAML parsers disagree on it/),
+      expect.stringMatching(/^w\.yml:4: actions\/checkout@v7 is not pinned/),
+    ]);
+  });
+
+  it("ends a block scalar opened in a nested sequence at its dash column", () => {
+    const text = "steps:\n  - - |\n      text\n    - uses: actions/checkout@v7\n";
+    expect(workflowProblems("w.yml", text)).toEqual([
+      expect.stringMatching(/^w\.yml:4: actions\/checkout@v7 is not pinned/),
+    ]);
   });
 
   it("refuses characters YAML parsers disagree on, inside block scalars too", () => {

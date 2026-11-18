@@ -4,14 +4,16 @@
 //
 // The check reads lines, not YAML. So that every `uses` key a YAML parser sees is one it reads, it
 // accepts a positive grammar and reports every other line. Outside block scalars (`run: |`, whose
-// lines are text) a line is blank, a comment, a document marker, a bare `-`, a block mapping entry
-// `<plain key>: <value>` or a sequence entry `- <value>`, both after any `- ` prefixes. A value is
-// a block scalar header, a single-quoted scalar, a double-quoted scalar without escapes, a
-// one-line flow sequence of plain words or quoted scalars, or a plain scalar that does not start
-// with a YAML indicator and holds no `: ` or ` #`, followed only by an optional comment.
-// Separators are ASCII spaces; outside comments only printable ASCII is allowed. NUL, U+FFFD, a
-// lone CR, U+0085, U+2028, U+2029 and a BOM after the start are refused anywhere: YAML parsers
-// differ on which of them end a line.
+// lines are text) a line is blank, a comment, a column-0 document marker, a bare `-`, a block
+// mapping entry `<plain key>: <value>` or a sequence entry `- <value>`, both after any `- `
+// prefixes. A value is a block scalar header, a single-quoted scalar, a double-quoted scalar
+// without backslash escapes, a one-line flow sequence of plain words or quoted scalars, or a plain
+// scalar that does not start with a YAML indicator and holds no `: ` or ` #`, followed only by an
+// optional comment. A line indented under a scalar value (YAML folds it into the value) and a
+// block scalar line indented less than the scalar's first line are reported too. Separators are
+// ASCII spaces; before a comment (` #`) only printable ASCII is allowed. NUL, U+FFFD, a lone CR,
+// U+0085, U+2028, U+2029 and a BOM after the start are refused anywhere: YAML parsers differ on
+// which of them end a line.
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { committablePaths, deletedPaths } from "../../lib/git.mjs";
@@ -23,10 +25,11 @@ const PINNED = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[^@ ]+)?@[0-9a-f]{40}$/;
 const DOCKER_DIGEST = /^docker:\/\/[^@ ]+@sha256:[0-9a-f]{64}$/;
 const FIX = "pin <owner>/<repo>@<40-hex commit sha> # <tag>";
 const REWRITE = "quote the whole value or move the text into a block scalar (|)";
+const CLOSE_QUOTE = "close it on the same line or move the text into a block scalar (|)";
 const AMBIGUOUS_CHARS = /[\0\r\u0085\u2028\u2029\uFEFF\uFFFD]/;
 const LINE = /^( *)((?:- +)*)(.*)$/;
 const KEY = /^([A-Za-z0-9_][A-Za-z0-9_.-]*):(?= |$)(.*)$/;
-const COMMENT = /^(?: +#.*)?$/;
+const COMMENT = /^(?: *| +#.*)$/;
 const SINGLE_QUOTED = /^'(?:[^']|'')*'/;
 const DOUBLE_QUOTED = /^"[^"\\]*"/;
 const FLOW_ITEM = String.raw`(?:'(?:[^']|'')*'|"[^"\\]*"|[A-Za-z0-9_][A-Za-z0-9_./-]*)`;
@@ -39,7 +42,7 @@ const PRINTABLE_ASCII = /^[\x20-\x7E]*$/;
  * Parses a value (the text after `key:` or `- `, leading spaces included): `{ value, comment,
  * block }` with `value` null when empty, or `{ error }` naming what to rewrite. Pure.
  */
-export function parseValue(rest) {
+function parseValue(rest) {
   const text = rest.replace(/^ +/, "");
   if (text === "" || text.startsWith("#")) {
     return { value: null, comment: commentText(text), block: false };
@@ -47,20 +50,23 @@ export function parseValue(rest) {
   let token;
   if (text.startsWith("'")) {
     token = SINGLE_QUOTED.exec(text)?.[0];
-    if (!token) return { error: "a single-quoted scalar that does not close on its line" };
+    if (!token) return { error: `a single-quoted scalar that does not close; ${CLOSE_QUOTE}` };
   } else if (text.startsWith('"')) {
     token = DOUBLE_QUOTED.exec(text)?.[0];
     if (!token) {
       return {
         error: /^"[^"]*\\/.test(text)
           ? "a backslash escape in a double-quoted scalar; use single quotes or a block scalar (|)"
-          : "a double-quoted scalar that does not close on its line",
+          : `a double-quoted scalar that does not close; ${CLOSE_QUOTE}`,
       };
     }
   } else if (text.startsWith("[")) {
     token = FLOW_SEQUENCE.exec(text)?.[0];
     if (!token) {
-      return { error: "a flow sequence other than one line of plain words or quoted scalars" };
+      return {
+        error:
+          'a flow sequence other than one line of plain words or quoted scalars; write one "- item" line each',
+      };
     }
   } else if (text.startsWith("{")) {
     return { error: "a flow mapping; write it as a block mapping" };
@@ -72,11 +78,12 @@ export function parseValue(rest) {
     const end = text.indexOf(" #");
     const value = (end === -1 ? text : text.slice(0, end)).replace(/ +$/, "");
     if (/: /.test(value) || value.endsWith(":")) {
-      return { error: `a plain value that contains ": "; ${REWRITE}` };
+      return { error: `a plain value that contains ": " or ends in ":"; ${REWRITE}` };
     }
     return { value, comment: commentText(text.slice(value.length)), block: false };
   }
   const after = text.slice(token.length);
+  if (/^ *:/.test(after)) return { error: "a quoted key; write the key unquoted" };
   if (!COMMENT.test(after)) return { error: `text after the value; ${REWRITE}` };
   return { value: token, comment: commentText(after), block: /^[|>]/.test(token) };
 }
@@ -102,42 +109,51 @@ export function usesProblem(rest) {
 }
 
 /**
- * One line outside block scalars: `{ problem, blockParent }`. `blockParent` is the column whose
- * deeper-indented lines belong to the block scalar the line opens, or null.
+ * One line outside block scalars: `{ problem, opens, parent }`. `opens` is `block` when the line
+ * opens a block scalar and `scalar` when its value is a non-empty scalar, null otherwise; `parent`
+ * is the column of the node that holds the value (the key, or the `-` of a sequence entry). In
+ * YAML a later line indented deeper than `parent` belongs to that value.
  */
 function readLine(line) {
   const [, indent, dashes, rest] = LINE.exec(line);
   const commentAt = rest.search(/(?:^| )#/);
   const code = commentAt === -1 ? rest : rest.slice(0, commentAt);
   if (!PRINTABLE_ASCII.test(indent + dashes + code)) {
-    return { problem: `a tab, control or non-ASCII character outside a comment; ${REWRITE}` };
+    return {
+      problem:
+        "a tab, control or non-ASCII character outside a comment; use ASCII, or move the text into a block scalar (|)",
+    };
   }
-  if (rest === "" || rest.startsWith("#")) return { problem: null, blockParent: null };
-  if (dashes === "" && /^(?:---|\.\.\.|-)(?: +#.*)?$/.test(rest)) {
-    return { problem: null, blockParent: null };
-  }
+  if (rest === "" || rest.startsWith("#")) return { problem: null };
+  const marker = indent === "" ? /^(?:---|\.\.\.|-)(?: +#.*)?$/ : /^-(?: +#.*)?$/;
+  if (dashes === "" && marker.test(rest)) return { problem: null };
   const key = KEY.exec(rest);
-  const parsed = parseValue(key ? key[2] : rest);
   if (!key && dashes === "") {
-    return { problem: `a line that is neither "key: value" nor "- value"; ${REWRITE}` };
+    return {
+      problem: /^["']/.test(rest)
+        ? "a quoted key; write the key unquoted"
+        : 'a line that is neither "key: value" nor "- value"; write it in one of those forms',
+    };
   }
+  const parent = key ? indent.length + dashes.length : indent.length + dashes.trimEnd().length - 1;
+  const parsed = parseValue(key ? key[2] : rest);
+  const opens = parsed.block ? "block" : parsed.value ? "scalar" : null;
   if (key && key[1].toLowerCase() === "uses") {
     if (key[1] !== "uses") return { problem: `a "${key[1]}" key; write it as uses` };
-    return { problem: usesProblem(key[2].replace(/^ /, "")), blockParent: null };
+    return { problem: usesProblem(key[2].replace(/^ /, "")), opens, parent };
   }
   if (parsed.error) return { problem: parsed.error };
-  if (!parsed.block) return { problem: null, blockParent: null };
-  return {
-    problem: null,
-    blockParent: key ? indent.length + dashes.length : indent.length + dashes.trimEnd().length - 1,
-  };
+  return { problem: null, opens, parent };
 }
 
 /** Problems in one workflow or action file's text, as `<path>:<line>: <problem>`. Pure. */
 export function workflowProblems(path, text) {
   const problems = [];
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  // The open block scalar `{ parent, content }` (content: indentation of its first line), or the
+  // column of the node whose scalar value the next deeper line would continue.
   let block = null;
+  let scalar = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const where = `${path}:${i + 1}`;
@@ -146,13 +162,33 @@ export function workflowProblems(path, text) {
         `${where}: a NUL, U+FFFD, lone CR, U+0085, U+2028, U+2029 or BOM; YAML parsers disagree on it, remove it`,
       );
       block = null;
+      scalar = null;
       continue;
     }
     const indent = /^ */.exec(line)[0].length;
-    if (block !== null && (/^ *$/.test(line) || indent > block)) continue;
-    const { problem, blockParent } = readLine(line);
+    if (block !== null) {
+      if (/^ *$/.test(line)) continue;
+      if (indent > block.parent) {
+        block.content ??= indent;
+        if (indent < block.content) {
+          problems.push(
+            `${where}: a block scalar line indented less than its first line; indent it like the first line`,
+          );
+        }
+        continue;
+      }
+      block = null;
+    }
+    if (scalar !== null && !/^ *(?:#|$)/.test(line) && indent > scalar) {
+      problems.push(
+        `${where}: a line indented under a scalar value continues that value; move the value into a block scalar (|)`,
+      );
+      continue;
+    }
+    const { problem, opens, parent } = readLine(line);
     if (problem) problems.push(`${where}: ${problem}`);
-    block = blockParent ?? null;
+    block = opens === "block" ? { parent, content: null } : null;
+    scalar = opens === "scalar" ? parent : null;
   }
   return problems;
 }

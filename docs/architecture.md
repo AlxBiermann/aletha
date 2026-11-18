@@ -136,13 +136,15 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     `<owner>/<repo>[/<path>]@<40-hex commit sha>` with the tag in a trailing `# <tag>` comment;
     local `./` actions and `docker://…@sha256:` digests pass. It reads lines, not YAML, so it
     accepts a positive grammar and reports every other line: outside block scalars (`run: |`,
-    read as text) a line is blank, a comment, a document marker, a bare `-`, `<plain key>: <value>`
-    or `- <value>` (after any `- ` prefixes), and a value is a block scalar header, a quoted scalar
-    without escapes, a one-line flow sequence of words or quoted scalars, or a plain scalar that
-    starts with no YAML indicator and holds no `: ` or ` #`. Separators are ASCII spaces; outside
-    comments only printable ASCII is allowed; NUL, U+FFFD, a lone CR, U+0085, U+2028, U+2029 and a
-    BOM after the start are refused anywhere, since YAML parsers disagree on them. Each finding
-    says what to rewrite (quote the value, or move text into a block scalar).
+    read as text) a line is blank, a comment, a column-0 document marker, a bare `-`,
+    `<plain key>: <value>` or `- <value>` (after any `- ` prefixes), and a value is a block scalar
+    header, a single-quoted scalar, a double-quoted scalar without backslash escapes, a one-line
+    flow sequence of words or quoted scalars, or a plain scalar that starts with no YAML indicator
+    and holds no `: ` or ` #`. A line indented under a scalar value (which YAML folds into that
+    value) and a block scalar line indented less than the scalar's first line are findings too.
+    Separators are ASCII spaces; before a comment (` #`) only printable ASCII is allowed; NUL,
+    U+FFFD, a lone CR, U+0085, U+2028, U+2029 and a BOM after the start are refused anywhere,
+    since YAML parsers disagree on them. Each finding names the construct and how to rewrite it.
   - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow; Python with
     `-I`, so no file of the PR checkout is importable) on the PR head's `.github/` with `--offline`
     (no token, no API lookups) and `--no-config` (a PR could add a config file). Exceptions are
