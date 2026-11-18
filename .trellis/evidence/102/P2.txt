@@ -1,0 +1,6 @@
+Version 6.0.3
+$ node tools/gate/run.mjs --only format
+✔ format
+
+gate: GREEN
+link unchanged: ../../../core

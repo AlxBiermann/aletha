@@ -22,9 +22,14 @@ the copying for you; launch by hand only to explore, and then from a temp copy t
 
     node .agents/skills/verify-trellis/scripts/drive.mjs doctor
 
-Checks Node >= 24, that the CLI's dependencies are installed, that `trellis --version` exits 0, and
-that the fixtures exist. Exit 0 means ready; otherwise each missing piece is printed with its fix
-(usually `pnpm install`).
+Checks Node >= 24, that every workspace link (a workspace package's name under
+`packages/*/node_modules/`, such as `@trellis/core`) resolves into this repo, that the CLI's
+dependencies are installed, that `trellis --version` exits 0, and that the fixtures exist. Exit 0
+means ready; otherwise each missing piece is printed with its fix (usually
+`pnpm install`). A workspace link that points out of the repo (left by a pnpm install in a copy
+that linked this repo's `node_modules`) is not repaired by `pnpm install`, which reports "Already up
+to date"; doctor prints the repair: remove the link, then
+`pnpm install --frozen-lockfile --config.optimistic-repeat-install=false`.
 
 ## Drive
 
@@ -71,20 +76,33 @@ copy:
     node tools/evidence.mjs run P2 "agents-md rejects a missing AGENTS.md" --expect-exit 1 --expect-output 'AGENTS.md is missing' -- node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm AGENTS.md && pnpm gate --only agents-md'
 
 - The copy holds every file of `git ls-files -co --exclude-standard` as it is in the working tree
-  (uncommitted changes included, no `.git`) and the owner marker. The root `node_modules` is a
-  link to this repo's; each `packages/*/node_modules` is a directory whose links keep their
-  original targets, so imports of workspace packages such as `@trellis/core` resolve to the copy's
-  sources (other entries, such as a `.bin`, link back to this repo).
+  (uncommitted changes included, no `.git`) and the owner marker. Its `node_modules` are its own:
+  `pnpm install --frozen-lockfile --offline --ignore-scripts` from the store this repo installed
+  from, each package a clone or a copy, never a hard link or a link into this repo. Imports of
+  workspace packages such as `@trellis/core` resolve to the copy's sources, and any `pnpm` command
+  in the copy, `pnpm install` included, writes into the copy, never into this repo's install. It
+  does reach pnpm's own state: the store and cache (a `pnpm add` there fetches into the store),
+  a `<store>/projects/` link that dangles once the copy is gone, and a line in the cache's
+  `lockfile-verified.jsonl`. When the offline install fails, the helper exits 125 and names the
+  repair. The store or cache lacks a package (for example after `pnpm store prune`):
+  `pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false` in this repo (a
+  plain `pnpm install` reports "Already up to date" and refetches nothing; `--force` also installs
+  optional dependencies of every platform). A manifest is ahead of `pnpm-lock.yaml`: `pnpm install`.
 - The command runs there with `bash -c`, without `GITHUB_HEAD_REF`, `GITHUB_ACTIONS`,
   `TRELLIS_EVIDENCE_RUN` and inherited `GIT_*` variables, so it behaves the same locally and in
-  CI's evidence re-run. pnpm's install-before-run is off: it would write through the links. One
-  argument after `--` is the script as written; several are quoted and joined, as in
+  CI's evidence re-run. `pnpm_config_store_dir` names the store the copy was installed from, and
+  pnpm's install-before-run is off, so a proof that edits a manifest does not start an online
+  install. One argument after `--` is the script as written; several are quoted and joined, as in
   `evidence.mjs run`.
+- Never run code in a copy you built by hand with links to this repo's `node_modules`: pnpm keys
+  its install state by absolute path, so any `pnpm` command there installs first and writes through
+  the links, re-pointing `@trellis/core` into the copy (#102). `drive.mjs doctor` detects that.
 - Its exit code is the command's; a usage or setup error exits 125 with a message on stderr. The
   copy is removed afterwards, also when the command fails; a failed removal is reported on stderr
   and left to `cleanup`.
 - `--git` makes the copy a repository: one commit, `refs/remotes/origin/main` at it, branch
-  `agent/999-probe` checked out. Links and marker are in `.git/info/exclude`; the tree is clean.
+  `agent/999-probe` checked out. `node_modules` dirs and marker are in `.git/info/exclude`; the
+  tree is clean.
 
 `scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports:
 
@@ -102,4 +120,5 @@ copy:
 - `expectRun({ label, args, cwd, exit, includes })`: runs, prints the transcript, and fails the
   drive unless the exit code matches and the output contains every `includes` string.
 
-Subcommands: `doctor`, `cleanup`, `list`, and one per feature.
+Subcommands: `doctor`, `cleanup`, `list`, and one per feature. `scripts/doctor.test.mjs` tests
+`doctor` on scratch layouts: `pnpm exec vitest run --root .agents/skills/verify-trellis/scripts`.
