@@ -67,6 +67,11 @@ offending file and rule with its counts and the `fix:` line. On a branch, CI add
 shadow the short name), so the branch cannot also raise its own baseline; the extra line says
 whether the baseline is within the base's.
 
+In this repo the gate check `ratchet` (`tools/gate/checks/ratchet.mjs`) does all of this through
+the promoted bundle: ESLint with `eslint.config.ratchet.js` (size and complexity thresholds) over
+`packages tools`, then `check --base refs/remotes/origin/main`. After fixing violations,
+`node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`.
+
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs ratchet`. It copies `fixtures/ratchet/`

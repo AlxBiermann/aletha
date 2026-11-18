@@ -1,0 +1,207 @@
+import { execFileSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CHECKS } from "../run.mjs";
+import { BASE_REF } from "../../lib/bundle.mjs";
+import { ROOT } from "../../lib/sh.mjs";
+import { BUNDLE } from "../../promote.mjs";
+import { BASELINE, RATCHET_CONFIG, check, main } from "./ratchet.mjs";
+
+const EMPTY = '{ "schema": 1, "counts": {} }\n';
+const SIMPLE = "export function f(a) {\n  return a;\n}\n";
+/** A function with complexity 13, above the threshold of 10. */
+const COMPLEX = [
+  "export function f(a) {",
+  ...Array.from({ length: 12 }, (_, i) => `  if (a === ${String(i)}) return ${String(i)};`),
+  "  return 0;",
+  "}",
+  "",
+].join("\n");
+const ratchetCheck = CHECKS.find((c) => c.id === "ratchet");
+
+let dirs = [];
+afterEach(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  dirs = [];
+  vi.restoreAllMocks();
+});
+
+function tempDir() {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-check-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function write(root, path, content) {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), content);
+}
+
+function git(root, ...args) {
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+  execFileSync("git", [...identity, "-c", "commit.gpgsign=false", ...args], {
+    cwd: root,
+    stdio: "pipe",
+  });
+}
+
+/**
+ * A judged tree: this repo's threshold config, its `node_modules` linked in (ESLint and
+ * typescript-eslint; no pnpm command runs there), `files`, and `baseline` (none when `null`), all
+ * committed with `refs/remotes/origin/main` at that commit.
+ */
+function judged({ files = { "tools/a.mjs": SIMPLE }, baseline = EMPTY } = {}) {
+  const root = tempDir();
+  copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
+  symlinkSync(join(ROOT, "node_modules"), join(root, "node_modules"), "dir");
+  for (const [path, content] of Object.entries(files)) write(root, path, content);
+  if (baseline !== null) write(root, BASELINE, baseline);
+  git(root, "init", "-q", "-b", "agent/1-probe");
+  write(root, ".git/info/exclude", "/node_modules\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "base");
+  git(root, "update-ref", BASE_REF, "HEAD");
+  return root;
+}
+
+const baselineWith = (counts) => `${JSON.stringify({ schema: 1, counts })}\n`;
+
+describe("ratchet (Stage 1, promoted bundle)", () => {
+  it("is a static check whose fix names the update command, and this repo passes it", () => {
+    expect(ratchetCheck.phase).toBe("static");
+    expect(ratchetCheck.fix).toContain("node tools/gate/checks/ratchet.mjs update");
+    expect(ratchetCheck.run({ root: ROOT, env: {} })).toEqual({ status: "pass" });
+  });
+
+  it("is green on a tree within its baseline that equals the base's", () => {
+    expect(check(judged())).toEqual({ status: "pass" });
+  });
+
+  it("is red on a new over-complex function and names file, rule and counts", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", COMPLEX);
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("tools/a.mjs: complexity 1 > 0 allowed\n");
+  });
+
+  it("lints packages/**/*.ts with the TypeScript parser, but not test files", () => {
+    const typed = COMPLEX.replace("f(a)", "f(a: number): number");
+    const files = { "tools/a.mjs": SIMPLE, "tools/a.test.mjs": COMPLEX };
+    const root = judged({ files: { ...files, "packages/x/src/a.ts": typed } });
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("packages/x/src/a.ts: complexity 1 > 0 allowed\n");
+    expect(result.output).not.toContain("tools/a.test.mjs");
+  });
+
+  it("is red when the branch raises its own baseline above origin/main's", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", COMPLEX);
+    write(root, BASELINE, baselineWith({ "tools/a.mjs": { complexity: 1 } }));
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(`tools/a.mjs: complexity 1 > 0 allowed on ${BASE_REF}\n`);
+  });
+
+  it("is red when an eslint-disable comment tries to hide a violation", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", `// eslint-disable-next-line complexity\n${COMPLEX}`);
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("no rule id");
+  });
+
+  it("is green on the PR that introduces the baseline: the base has none", () => {
+    const root = judged({ baseline: null });
+    write(root, BASELINE, EMPTY);
+    expect(check(root)).toEqual({ status: "pass" });
+  });
+
+  it("is red without a baseline and says to merge when origin/main has one", () => {
+    const root = judged();
+    rmSync(join(root, BASELINE));
+    expect(check(root)).toEqual({
+      status: "fail",
+      output: `${BASELINE} is missing; ${BASE_REF} has one: merge it (git merge origin/main)`,
+    });
+  });
+
+  it("is red without a baseline and names --init when origin/main has none", () => {
+    expect(check(judged({ baseline: null }))).toEqual({
+      status: "fail",
+      output: `${BASELINE} is missing; create it: node tools/gate/checks/ratchet.mjs update --init`,
+    });
+  });
+
+  it("is red when ESLint fails to run, with ESLint's output", () => {
+    const root = judged();
+    write(root, RATCHET_CONFIG, 'throw new Error("config exploded");\n');
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(/^eslint --config eslint\.config\.ratchet\.js exited 2:\n/);
+    expect(result.output).toContain("config exploded");
+  });
+
+  it("is red when the judged tree has no ESLint", () => {
+    const root = judged();
+    rmSync(join(root, "node_modules"));
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("node_modules/.bin/eslint not found; run `pnpm install`");
+  });
+
+  it("is red when the judging bundle exits 0 without its result lines", () => {
+    const tools = tempDir();
+    write(tools, BUNDLE, "process.exit(0);\n");
+    const result = check(judged(), tools);
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(/exited 0 without its result line/);
+  });
+});
+
+describe("ratchet.mjs update", () => {
+  it("lowers the baseline after a fix, and the check stays green", () => {
+    const root = judged({
+      files: { "tools/a.mjs": COMPLEX },
+      baseline: baselineWith({ "tools/a.mjs": { complexity: 1 } }),
+    });
+    write(root, "tools/a.mjs", SIMPLE);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(0);
+    expect(log.mock.calls.join("\n")).toContain("lowered: tools/a.mjs: complexity 1 → 0");
+    expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8"))).toEqual({
+      schema: 1,
+      counts: {},
+    });
+    expect(check(root)).toEqual({ status: "pass" });
+  });
+
+  it("refuses to write a baseline that grew", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", COMPLEX);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(1);
+    expect(readFileSync(join(root, BASELINE), "utf8")).toBe(EMPTY);
+  });
+
+  it("rejects anything but update [--init] with the usage", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(main(["check"])).toBe(1);
+    expect(main(["update", "--force"])).toBe(1);
+    expect(error.mock.calls.flat()).toEqual([
+      "usage: node tools/gate/checks/ratchet.mjs update [--init]",
+      "usage: node tools/gate/checks/ratchet.mjs update [--init]",
+    ]);
+  });
+});
