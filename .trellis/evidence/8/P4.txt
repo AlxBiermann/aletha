@@ -1,0 +1,2 @@
+policy invalid: fixtures/policy/cases/invalid/protectedPaths.1--negation.json
+  protectedPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported

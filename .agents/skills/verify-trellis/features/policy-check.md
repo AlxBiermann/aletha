@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-17
+last_verified: 2026-11-18
 status: verified
 ---
 
@@ -40,3 +40,6 @@ transcripts are printed; the temp directories are removed afterwards.
   key path only.
 - The CLI resolves its dependencies relative to `packages/cli`, so `pnpm install` must have run in
   this checkout even when the working directory is a temp copy.
+- `trellis gate protected-paths` reads the policy through the same `readPolicyFile` and prints the
+  same `policy invalid` lines: a change to the reading or the report shows in both features, so
+  drive both.
