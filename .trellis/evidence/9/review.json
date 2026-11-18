@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 9,
+  "reviewer": "omp reviewer subagent Ticket9.Review9",
+  "changedHash": "104de159d31df09f3d4a255bd5052b4f2f2fe82ca007058df33ad27be691293c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 15,
+      "summary": "FIX_RULE_LESS calls every ruleId:null message a parse error, but real ESLint 10 also emits ruleId:null for unused eslint-disable directives and ignored-file warnings (reproduced), so the refusal names the wrong next step; word the fix line for all rule-less messages (remove the stale directive / pass --no-warn-ignored / fix the syntax).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 44,
+      "summary": "The skill doc tells the reader to run `npx eslint . -f json -o eslint.json` from the repo root (npx can fetch from the registry, config lookup instead of the gate's explicit --config, and an untracked eslint.json left in the tree); use `pnpm exec eslint --config eslint.config.js` and write the output outside the tree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 72,
+      "summary": "The gotcha 'or start over with a fresh --init in a reviewed change' offers deleting and re-creating the baseline (raising it) as a route around 'the baseline only shrinks' while nothing enforces the review (baseline.json is unprotected, #54 not landed); drop the alternative or state that it needs a human decision.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/baseline.test.ts",
+      "line": 107,
+      "summary": "Three ESLint-schema constraints have no rejecting test (empty filePath, non-string message, non-integer line/column), and the CLI tests cover the schema-other-than-1 baseline and invalid ESLint JSON for `check` only; add one rejecting case each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/baseline.test.ts",
+      "line": 121,
+      "summary": "No test pins 'any severity' or 'suppressed messages are not counted': every fixture and test has suppressedMessages [] and no severity-1 message; add a case (ideally in the real-ESLint P6 test) with a warning and an eslint-disable'd violation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/baseline.ts",
+      "line": 37,
+      "summary": "A `__proto__` file or rule key is silently dropped by the z.record parse instead of rejected, so `update --init` on a file named `__proto__` writes a baseline that `check` then refuses, and Object.fromEntries orders integer-like keys numerically rather than by code unit; reject `__proto__` keys.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/baseline.ts",
+      "line": 7,
+      "summary": "`Baseline`, `EslintMessage`, `EslintResult` and `CountedViolations` are exported without an importer and not re-exported from index.ts; re-export them or drop `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 154,
+      "summary": "A failed renameSync leaves `<baseline>.<pid>.tmp` behind, a directory at the baseline path prints `ratchet: EISDIR…` without naming the file (line 86), and ratchet.md:35 claims 'Anything else is baseline invalid' although unsorted or minified baselines are accepted; remove the temp file in a finally, name the path, and correct the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/baseline.ts",
+      "line": 41,
+      "summary": "The `__proto__` fix is one-sided: `update --init` still writes a baseline with a `__proto__` file or rule key (reproduced with filePath `__proto__` and with ruleId `__proto__`, exit 0), which `check`/`update` then refuse as `baseline invalid` and `--init` refuses as existing; reject the key on the ESLint side too (ruleId schema and the repo path in readLinted), or parse counts into Maps by hand so the key is supported end to end.",
+      "resolution": "wontfix: it fails closed (every later command refuses the baseline naming the key path), and a root file or rule named __proto__ is not a real input"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 48,
+      "summary": "The recipe writes to the fixed name `${TMPDIR:-/tmp}/eslint.json` in a shared temp directory, so two checkouts or agents on one machine overwrite each other's lint output (trellis then rejects the foreign paths as outside the working directory); use a fresh directory, e.g. `out=$(mktemp -d)/eslint.json`.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+import { z } from "zod";
+
+/** Violation counts: repo-relative POSIX file path → ESLint rule id → count (≥ 1). */
+export type ViolationCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+/** `.trellis/baseline.json`, schema version 1: the violations that may remain, per file and rule. */
+interface Baseline {
+  readonly schema: 1;
+  readonly counts: ViolationCounts;
+}
+
+/** Invalid baseline or ESLint results; `issues` holds one `<key path>: <message>` line per problem. */
+export class RatchetInputError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super(issues.join("\n"));
+    this.name = "RatchetInputError";
+    this.issues = issues;
+  }
+}
+
+/**
+ * A repo-relative POSIX path in canonical form: not empty, no leading `/`, and no empty, `.` or
+ * `..` segment (so no trailing `/` and no `//`).
+ */
+export function isRepoPath(path: string): boolean {
+  if (path === "" || path.startsWith("/")) return false;
+  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+const REPO_PATH_MESSAGE =
+  "expected a repo-relative POSIX path (no leading /, no empty, . or .. segment)";
+const PROTO = "__proto__";
+
+const baselineSchema = z.strictObject({
+  schema: z.literal(1),
+  counts: z
+    .unknown()
+    // A record parse skips a `__proto__` key without an issue; reject it instead of dropping it.
+    .superRefine((counts, ctx) => {
+      if (typeof counts !== "object" || counts === null) return;
+      for (const [file, rules] of Object.entries(counts as Record<string, unknown>)) {
+        const inRules = typeof rules === "object" && rules !== null && Object.hasOwn(rules, PROTO);
+        if (file === PROTO || inRules) {
+          const path = file === PROTO ? [file] : [file, PROTO];
+          ctx.addIssue({ code: "custom", path, message: `unsupported key ${PROTO}` });
+        }
+      }
+    })
+    .pipe(
+      z.record(
+        z.string().refine(isRepoPath, REPO_PATH_MESSAGE),
+        z
+          .record(
+            z.string().min(1, "expected a non-empty rule id"),
+            z.number().int().positive("expected a positive integer; zero counts are omitted"),
+          )
+          .refine(
+            (rules) => Object.keys(rules).length > 0,
+            "expected at least one rule; omit the file",
+          ),
+      ),
+    ),
+});
+
+const eslintMessageSchema = z.object({
+  ruleId: z.string().min(1, "expected a non-empty rule id or null").nullable(),
+  message: z.string(),
+  line: z.number().int().optional(),
+  column: z.number().int().optional(),
+});
+
+const eslintResultsSchema = z
+  .array(
+    z.object({
+      filePath: z.string().min(1),
+      messages: z.array(eslintMessageSchema),
+    }),
+  )
+  .min(1, "lists no linted file; run eslint with -f json over the files the baseline covers");
+
+/** One message of an ESLint result (`eslint -f json`); other fields are ignored. */
+type EslintMessage = z.infer<typeof eslintMessageSchema>;
+/** One linted file of `eslint -f json` output; `filePath` as ESLint wrote it (usually absolute). */
+type EslintResult = z.infer<typeof eslintResultsSchema>[number];
+
+/** `counts."src/a.ts".eqeqeq`: identifier-like segments bare, others JSON-quoted. */
+function keyPath(path: readonly PropertyKey[]): string {
+  if (path.length === 0) return "(root)";
+  return path
+    .map((segment) =>
+      typeof segment === "number" || /^[A-Za-z_$][\w$]*$/.test(String(segment))
+        ? String(segment)
+        : JSON.stringify(String(segment)),
+    )
+    .join(".");
+}
+
+function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+  throw new RatchetInputError(
+    result.error.issues.map((issue) => {
+      const message =
+        issue.code === "invalid_key"
+          ? `invalid key: ${issue.issues.map((inner) => inner.message).join("; ")}`
+          : issue.message;
+      return `${keyPath(issue.path)}: ${message}`;
+    }),
+  );
+}
+
+/** Validates parsed JSON against the baseline schema; throws a `RatchetInputError` per key path. */
+export function parseBaseline(input: unknown): Baseline {
+  const { counts } = parseWith(baselineSchema, input);
+  return {
+    schema: 1,
+    counts: new Map(
+      Object.entries(counts).map(([file, rules]) => [file, new Map(Object.entries(rules))]),
+    ),
+  };
+}
+
+/**
+ * The canonical text of a baseline holding `counts`: files and rules sorted by code unit, zero
+ * counts and files without counts left out, 2-space JSON with a trailing newline. Equal counts give
+ * equal bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
+ */
+export function serializeBaseline(counts: ViolationCounts): string {
+  const files = [...counts.keys()].sort().flatMap((file) => {
+    const rules = counts.get(file) ?? new Map<string, number>();
+    const entries = [...rules.keys()].sort().flatMap((rule) => {
+      const count = rules.get(rule) ?? 0;
+      return count > 0 ? [`      ${JSON.stringify(rule)}: ${String(count)}`] : [];
+    });
+    return entries.length === 0
+      ? []
+      : [`    ${JSON.stringify(file)}: {\n${entries.join(",\n")}\n    }`];
+  });
+  const body = files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`;
+  return `{\n  "schema": 1,\n  "counts": ${body}\n}\n`;
+}
+
+/** Validates parsed `eslint -f json` output; throws a `RatchetInputError` per problem. */
+export function parseEslintResults(input: unknown): EslintResult[] {
+  return parseWith(eslintResultsSchema, input);
+}
+
+/**
+ * A message without a rule id, reported by ESLint itself (a parse error, an unused disable
+ * directive, an ignored file); no baseline can allow it.
+ */
+export interface RuleLessMessage {
+  readonly file: string;
+  readonly line: number | undefined;
+  readonly column: number | undefined;
+  readonly message: string;
+}
+
+/** Counts of the messages with a rule id, and the messages without one. */
+interface CountedViolations {
+  readonly counts: ViolationCounts;
+  readonly ruleLess: readonly RuleLessMessage[];
+}
+
+/**
+ * Counts every message with a `ruleId` per file and rule, whatever its severity; a file listed twice
+ * adds up. `file` is the repo-relative path the caller derived from `filePath`.
+ */
+export function countViolations(
+  results: readonly { readonly file: string; readonly messages: readonly EslintMessage[] }[],
+): CountedViolations {
+  const counts = new Map<string, Map<string, number>>();
+  const ruleLess: RuleLessMessage[] = [];
+  for (const { file, messages } of results) {
+    for (const { ruleId, message, line, column } of messages) {
+      if (ruleId === null) {
+        ruleLess.push({ file, line, column, message });
+        continue;
+      }
+      const rules = counts.get(file) ?? new Map<string, number>();
+      rules.set(ruleId, (rules.get(ruleId) ?? 0) + 1);
+      counts.set(file, rules);
+    }
+  }
+  return { counts, ruleLess };
+}
+
+/** One file/rule entry whose count differs between `current` and `allowed`. */
+export interface CountChange {
+  readonly file: string;
+  readonly rule: string;
+  readonly current: number;
+  readonly allowed: number;
+}
+
+/**
+ * Compares `current` against `allowed`; a missing entry counts as 0. `grown` holds the entries above
+ * `allowed`, `shrunk` those below it, each sorted by file, then rule (code unit order). Works on
+ * any two count maps: ESLint counts against a baseline, or one baseline against another.
+ */
+export function compareCounts(
+  current: ViolationCounts,
+  allowed: ViolationCounts,
+): { readonly grown: readonly CountChange[]; readonly shrunk: readonly CountChange[] } {
+  const grown: CountChange[] = [];
+  const shrunk: CountChange[] = [];
+  const files = [...new Set([...current.keys(), ...allowed.keys()])].sort();
+  for (const file of files) {
+    const now = current.get(file);
+    const before = allowed.get(file);
+    const rules = [...new Set([...(now?.keys() ?? []), ...(before?.keys() ?? [])])].sort();
+    for (const rule of rules) {
+      const change = { file, rule, current: now?.get(rule) ?? 0, allowed: before?.get(rule) ?? 0 };
+      if (change.current > change.allowed) grown.push(change);
+      else if (change.current < change.allowed) shrunk.push(change);
+    }
+  }
+  return { grown, shrunk };
+}

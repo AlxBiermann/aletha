@@ -6,6 +6,7 @@ import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { policyCommand } from "./policy/index.ts";
+import { ratchetCommand } from "./ratchet/index.ts";
 
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
 export function createProgram(): Command {
@@ -17,5 +18,6 @@ export function createProgram(): Command {
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())
     .addCommand(mapCommand())
-    .addCommand(policyCommand());
+    .addCommand(policyCommand())
+    .addCommand(ratchetCommand());
 }

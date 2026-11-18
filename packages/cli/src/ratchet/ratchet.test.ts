@@ -1,0 +1,298 @@
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const ESLINT = join(REPO_ROOT, "node_modules/eslint/bin/eslint.js");
+const FIXTURES = join(REPO_ROOT, "fixtures/ratchet");
+const BASELINE = "baseline.json";
+const TWO = "two-violations.json";
+const THREE = "three-violations.json";
+const ONE = "one-violation.json";
+const PARSE_ERROR = "parse-error.json";
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fresh temp dir holding a copy of every `fixtures/ratchet/` file. */
+function workspace(): string {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-"));
+  temps.push(dir);
+  for (const name of readdirSync(FIXTURES)) copyFileSync(join(FIXTURES, name), join(dir, name));
+  return dir;
+}
+
+function run(cwd: string, file: string, args: readonly string[]) {
+  const result = spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8" });
+  if (result.error) throw result.error;
+  return { code: result.status, out: result.stdout + result.stderr };
+}
+
+function ratchet(cwd: string, action: string, eslintJson: string, ...extra: string[]) {
+  const args = ["ratchet", action, "--eslint-json", eslintJson, "--baseline", BASELINE];
+  return run(cwd, BIN, [...args, ...extra]);
+}
+
+const read = (dir: string, name = BASELINE) => readFileSync(join(dir, name), "utf8");
+
+/** A temp dir with a baseline initialised from the two-violation fixture. */
+function initialised(): string {
+  const dir = workspace();
+  expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
+  return dir;
+}
+
+describe("trellis ratchet", () => {
+  it("P1: update --init writes the baseline of the two-violation fixture, which check accepts", () => {
+    const dir = workspace();
+    const init = ratchet(dir, "update", TWO, "--init");
+    expect(init).toEqual({
+      code: 0,
+      out: `ratchet update --init: wrote ${BASELINE}, 2 violation(s) in 2 file(s)\n`,
+    });
+    expect(JSON.parse(read(dir))).toEqual({
+      schema: 1,
+      counts: { "src/a.ts": { "no-unused-vars": 1 }, "src/b.ts": { eqeqeq: 1 } },
+    });
+    expect(ratchet(dir, "check", TWO)).toEqual({
+      code: 0,
+      out: `ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline ${BASELINE}\n`,
+    });
+  });
+
+  it("P2: check rejects the three-violation fixture and names the new violation's file and rule", () => {
+    const dir = initialised();
+    const { code, out } = ratchet(dir, "check", THREE);
+    expect(code).toBe(1);
+    expect(out).toBe(
+      "src/c.ts: prefer-const 1 > 0 allowed\n" +
+        "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+        "fix: fix the new violation at its cause; the baseline only shrinks\n",
+    );
+  });
+
+  it("P2: check names a count above a non-zero baseline entry with both counts", () => {
+    const dir = initialised();
+    const doubled = JSON.parse(read(dir, TWO)) as { messages: unknown[] }[];
+    const [first] = doubled;
+    if (first === undefined) throw new Error("fixture has no results");
+    first.messages.push(...first.messages);
+    writeFileSync(join(dir, "doubled.json"), JSON.stringify(doubled));
+    const { code, out } = ratchet(dir, "check", "doubled.json");
+    expect(code).toBe(1);
+    expect(out).toContain("src/a.ts: no-unused-vars 2 > 1 allowed\n");
+  });
+
+  it("P3: check accepts the one-violation fixture and update drops the fixed entry", () => {
+    const dir = initialised();
+    expect(ratchet(dir, "check", ONE)).toEqual({
+      code: 0,
+      out:
+        `ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline ${BASELINE}; ` +
+        "1 count(s) below it, run `trellis ratchet update` to lower it\n",
+    });
+    expect(ratchet(dir, "update", ONE)).toEqual({
+      code: 0,
+      out:
+        "lowered: src/a.ts: no-unused-vars 1 → 0\n" +
+        `ratchet update: wrote ${BASELINE}, 1 count(s) lowered, 1 violation(s) remain\n`,
+    });
+    expect(JSON.parse(read(dir))).toEqual({ schema: 1, counts: { "src/b.ts": { eqeqeq: 1 } } });
+    expect(ratchet(dir, "update", ONE)).toEqual({
+      code: 0,
+      out: `ratchet update: ${BASELINE} unchanged\n`,
+    });
+  });
+
+  it("P4: update refuses the three-violation fixture and leaves the baseline byte-identical", () => {
+    const dir = initialised();
+    const before = read(dir);
+    const { code, out } = ratchet(dir, "update", THREE);
+    expect(code).toBe(1);
+    expect(out).toContain("src/c.ts: prefer-const 1 > 0 allowed\n");
+    expect(out).toContain(`ratchet update: nothing written to ${BASELINE}\n`);
+    expect(read(dir)).toBe(before);
+    expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+
+  describe("rejecting inputs", () => {
+    it.each(["check", "update"])("P5: %s fails on a parse error (ruleId null)", (action) => {
+      const dir = initialised();
+      const before = read(dir);
+      const { code, out } = ratchet(dir, action, PARSE_ERROR);
+      expect(code).toBe(1);
+      expect(out).toContain("src/c.ts:4:12 no rule id: Parsing error: Unexpected token )\n");
+      expect(out).toContain("1 message(s) without a rule id");
+      expect(read(dir)).toBe(before);
+    });
+
+    it("P5: update --init fails on a parse error and writes nothing", () => {
+      const dir = workspace();
+      const { code, out } = ratchet(dir, "update", PARSE_ERROR, "--init");
+      expect(code).toBe(1);
+      expect(out).toContain("src/c.ts:4:12 no rule id: ");
+      expect(out).toContain(`ratchet update --init: nothing written to ${BASELINE}`);
+      expect(existsSync(join(dir, BASELINE))).toBe(false);
+    });
+
+    it("P5: update --init refuses an existing baseline and leaves it unchanged", () => {
+      const dir = initialised();
+      const before = read(dir);
+      expect(ratchet(dir, "update", ONE, "--init")).toEqual({
+        code: 1,
+        out: `ratchet update --init: ${BASELINE} exists; run \`trellis ratchet update\` to lower it\n`,
+      });
+      expect(read(dir)).toBe(before);
+    });
+
+    it.each([
+      ["a zero count", { "src/a.ts": { eqeqeq: 0 } }, '  counts."src/a.ts".eqeqeq: '],
+      ["a path key with ..", { "../x.ts": { eqeqeq: 1 } }, '  counts."../x.ts": invalid key'],
+      ["an absolute path key", { "/x.ts": { eqeqeq: 1 } }, '  counts."/x.ts": invalid key'],
+      ["a path key with ./", { "./x.ts": { eqeqeq: 1 } }, '  counts."./x.ts": invalid key'],
+    ])("P5: check and update reject a baseline with %s, naming the key path", (_n, c, issue) => {
+      const dir = workspace();
+      const text = JSON.stringify({ schema: 1, counts: c });
+      writeFileSync(join(dir, BASELINE), text);
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, TWO);
+        expect(code).toBe(1);
+        expect(out).toContain(`baseline invalid: ${BASELINE}\n${issue}`);
+      }
+      expect(read(dir)).toBe(text);
+    });
+
+    it("P5: check and update reject a baseline whose schema is not 1", () => {
+      const dir = workspace();
+      const text = JSON.stringify({ schema: 2, counts: {} });
+      writeFileSync(join(dir, BASELINE), text);
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, TWO);
+        expect(code).toBe(1);
+        expect(out).toContain(`baseline invalid: ${BASELINE}\n  schema: `);
+      }
+      expect(read(dir)).toBe(text);
+    });
+
+    it("P5: check and update reject a missing baseline", () => {
+      const dir = workspace();
+      for (const action of ["check", "update"]) {
+        expect(ratchet(dir, action, TWO)).toEqual({
+          code: 1,
+          out: `ratchet: no baseline at ${BASELINE}; create it with \`trellis ratchet update --init --eslint-json <file>\`\n`,
+        });
+      }
+      expect(existsSync(join(dir, BASELINE))).toBe(false);
+    });
+
+    it.each([
+      ["not an array of results", '{"filePath":"src/a.ts","messages":[]}', "  (root): "],
+      ["an empty array", "[]", "  (root): lists no linted file"],
+      ["not JSON", "src/a.ts: 1 problem", "  "],
+    ])("P5: check and update reject ESLint JSON that is %s", (_name, text, issue) => {
+      const dir = initialised();
+      const before = read(dir);
+      writeFileSync(join(dir, "bad.json"), text);
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, "bad.json");
+        expect(code).toBe(1);
+        expect(out).toContain(`eslint json invalid: bad.json\n${issue}`);
+      }
+      expect(read(dir)).toBe(before);
+    });
+
+    it("P5: a filePath outside the working directory is rejected and named", () => {
+      const dir = initialised();
+      const before = read(dir);
+      const results = JSON.parse(read(dir, TWO)) as { filePath: string }[];
+      results.push({ ...results[0], filePath: "/elsewhere/src/x.ts" });
+      results.push({ ...results[0], filePath: "../sibling/y.ts" });
+      writeFileSync(join(dir, "outside.json"), JSON.stringify(results));
+      for (const action of ["check", "update"]) {
+        const { code, out } = ratchet(dir, action, "outside.json");
+        expect(code).toBe(1);
+        expect(out).toBe(
+          "eslint json invalid: outside.json: file(s) outside the working directory; run trellis " +
+            'from the directory ESLint ran in\n  "/elsewhere/src/x.ts"\n  "../sibling/y.ts"\n',
+        );
+      }
+      expect(read(dir)).toBe(before);
+    });
+  });
+
+  describe("real ESLint output", () => {
+    /**
+     * Lints `src/a.js` in `cwd` with two error rules and one warning rule, writing `eslint.json`;
+     * returns ESLint's exit code.
+     */
+    function lint(cwd: string): number | null {
+      const rules = ["no-unused-vars: error", "eqeqeq: error", "no-console: warn"];
+      const args = ["--no-config-lookup", ...rules.flatMap((rule) => ["--rule", rule])];
+      return run(cwd, ESLINT, [...args, "-f", "json", "-o", "eslint.json", "src/a.js"]).code;
+    }
+
+    function project(): string {
+      const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-eslint-"));
+      temps.push(dir);
+      mkdirSync(join(dir, "src"));
+      const source = [
+        "const unused = 1;",
+        "let x = 2;",
+        "if (x == 3) x = 4;",
+        "console.log(x);",
+        "// eslint-disable-next-line eqeqeq",
+        "if (x == 5) x = 6;",
+      ];
+      writeFileSync(join(dir, "src/a.js"), `${source.join("\n")}\n`);
+      return dir;
+    }
+
+    // The warning counts; the eqeqeq violation under eslint-disable is suppressed and does not.
+    const expected = {
+      schema: 1,
+      counts: { "src/a.js": { eqeqeq: 1, "no-console": 1, "no-unused-vars": 1 } },
+    };
+
+    it("P6: absolute filePaths become repo-relative POSIX keys", () => {
+      const dir = project();
+      expect(lint(dir)).toBe(1);
+      const [result] = JSON.parse(read(dir, "eslint.json")) as {
+        filePath: string;
+        messages: { severity: number }[];
+        suppressedMessages: { ruleId: string }[];
+      }[];
+      expect(isAbsolute(result?.filePath ?? "")).toBe(true);
+      expect(result?.messages.map(({ severity }) => severity).sort()).toEqual([1, 2, 2]);
+      expect(result?.suppressedMessages.map(({ ruleId }) => ruleId)).toEqual(["eqeqeq"]);
+      expect(ratchet(dir, "update", "eslint.json", "--init").code).toBe(0);
+      expect(JSON.parse(read(dir))).toEqual(expected);
+      expect(ratchet(dir, "check", "eslint.json").code).toBe(0);
+    });
+
+    it("P6: the same holds when the directory is reached through a symlink", () => {
+      const dir = project();
+      const links = mkdtempSync(join(tmpdir(), "trellis-ratchet-link-"));
+      temps.push(links);
+      const link = join(links, "repo");
+      symlinkSync(dir, link, "dir");
+      expect(lint(link)).toBe(1);
+      expect(ratchet(link, "update", "eslint.json", "--init").code).toBe(0);
+      expect(JSON.parse(read(dir))).toEqual(expected);
+    });
+  });
+});
