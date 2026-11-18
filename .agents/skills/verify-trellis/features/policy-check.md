@@ -1,6 +1,6 @@
 ---
 covers:
-  - "packages/core/src/policy*"
+  - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
 last_verified: 2026-11-18
 status: verified
