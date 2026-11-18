@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "issue": 8,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "protected files are listed with their first matching pattern (case ignored) and exit 1",
+      "command": "printf '.github/workflows/x.yml\\nTools/hooks/stop.mjs\\n' | node packages/cli/src/bin.ts gate protected-paths --files-from /dev/stdin",
+      "expectExit": 1,
+      "expectOutput": "(?<![\\s\\S])protected paths touched; this change needs a human merge:\\n\\.github/workflows/x\\.yml ← \\.github/\\*\\*\\nTools/hooks/stop\\.mjs ← tools/\\*\\*\\n?(?![\\s\\S])",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/8/P1.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    },
+    {
+      "id": "P2",
+      "claim": "no protected file: exit 0 and exactly the counted result line",
+      "command": "printf 'packages/core/src/a.ts\\n\\nREADME.md\\n' | node packages/cli/src/bin.ts gate protected-paths --files-from /dev/stdin",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])no protected paths touched \\(2 files checked\\)\\n?(?![\\s\\S])",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/8/P2.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    },
+    {
+      "id": "P3",
+      "claim": "a policy without protectedPaths is rejected naming the key path",
+      "command": "node packages/cli/src/bin.ts gate protected-paths --files-from /dev/null --policy packages/cli/fixtures/policy-no-protected-paths.json",
+      "expectExit": 1,
+      "expectOutput": "^policy invalid: packages/cli/fixtures/policy-no-protected-paths\\.json\\n  protectedPaths: ",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/8/P3.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    },
+    {
+      "id": "P4",
+      "claim": "a policy with unsupported glob syntax is rejected naming protectedPaths.1",
+      "command": "node packages/cli/src/bin.ts gate protected-paths --files-from /dev/null --policy fixtures/policy/cases/invalid/protectedPaths.1--negation.json",
+      "expectExit": 1,
+      "expectOutput": "^  protectedPaths\\.1: unsupported glob syntax",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/8/P4.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    },
+    {
+      "id": "P5",
+      "claim": "drive gate-protected-paths: hits, no hits, invalid policies, missing option, and identical output to Stage 0",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-protected-paths",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-protected-paths: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/8/P5.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    },
+    {
+      "id": "P6",
+      "claim": "shared cases give the same first match for product and Stage 0 matchers",
+      "command": "pnpm vitest run packages/cli/src/gate packages/core/src/policy-paths",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/8/P6.txt",
+      "sourceHash": "974ae8a0778277799c6d00f2b1c1a2626a113e86c6e45cb370bd40a8c35afe0c"
+    }
+  ]
+}
