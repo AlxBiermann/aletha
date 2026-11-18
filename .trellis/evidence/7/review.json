@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 7,
+  "reviewer": "omp reviewer Ticket7.Review7",
+  "changedHash": "e793b1094fbe42b065ee760d0e317fb382d3b6d0b954068b72ae0f8088a2bf33",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/evidence/bundle.ts",
+      "line": 40,
+      "summary": "An invalid bundle does not name every problem: readBundle throws on schema issues before the folder check (line 45), and parseEvidenceBundle (packages/core/src/evidence.ts:137) runs the duplicate-id and transcript-path checks only when the zod parse succeeds, so a bundle with a bad sourceHash, a duplicate id, a wrong transcript and a stray file reports one line where tools/lib/evidence-bundle.mjs reports all of them; collect schema, cross-field and folder issues in one pass, and make the test at evidence.test.ts:225 assert them together instead of in two rounds.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 40,
+      "summary": "currentBranch turns every git failure (not a repository, git not on PATH) into \"HEAD\", so `evidence rerun --check` exits 0 with \"nothing to re-run\" outside a repo or without git, and run/summary print the misleading ticket-start hint; return \"HEAD\" only when `git symbolic-ref --quiet` exits 1 (detached) and let other failures surface as an EvidenceFailure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/proof.ts",
+      "line": 34,
+      "summary": "On a spawn error (bash missing) stdout and stderr are null, so the transcript reads \"NaN\\nbash: spawnSync bash ENOENT\" where the reference writes only the reason; use `(result.stdout ?? \"\") + (result.stderr ?? \"\")` as tools/lib/sh.mjs does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 164,
+      "summary": "expectStage0Accepts calls the Stage 0 sourceHash in-process with the unfiltered process.env, so under an inherited GIT_DIR `drive.mjs evidence` fails with \"sourceHash differs … P1,P2,P3\" (reproduced with GIT_DIR pointing at this repo) although the driver's ENV exists to prevent exactly that; run the Stage 0 check in a child node process with ENV, which also keeps drive.mjs \"dependency-free\" as SKILL.md:89 states.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence.test.ts",
+      "line": 68,
+      "summary": "Not every constraint has a rejecting test (unknown key at bundle root and in an artifact, expectExit below 0 or fractional, empty expectOutput, non-positive issue, absolute/backslash/empty-segment artifact path), and the rejecting cases are inline rather than shared with the Stage 0 twin as fixtures/policy/cases is; add the missing cases, ideally as fixtures/evidence/cases, and file a follow-up to wire them into tools/lib/evidence-bundle.test.mjs (tools/** is out of scope here).",
+      "resolution": "ticket:#79"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 72,
+      "summary": "The header comment (line 5) says every bundle Stage 0 accepts parses unchanged, but `.trim()` rewrites padded claim/command/chapter and strictObject rejects unknown keys that Stage 0 accepts; validate with a refine instead of a transform and correct the comment or document the stricter rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 54,
+      "summary": "isRelativePosixPath accepts \"C:/x\", \"~/x\", a whitespace-only path and a path containing a newline; reject drive prefixes, control characters and blank paths if artifacts must be repo-relative.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 91,
+      "summary": "The stale decision of `rerun --check` sits inline between the sourceHash and proof spawns and is tested only through the spawned CLI, and proofEnv is unexported with a test that covers GH_TOKEN only (evidence.test.ts:155); extract a pure `staleRuns(runs, hash)` and export proofEnv, each with a unit test covering all four token names and FORCE_COLOR.",
+      "resolution": "wontfix: proofEnv is now exported and unit-tested with all four token names and FORCE_COLOR; the stale decision is a one-line filter on stored hashes that P3 and the drive test through the CLI, so a separate export would add no behaviour"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 83,
+      "summary": "`rerun --check` resolves the branch twice (here and in ticketRepo at line 30), a second `git symbolic-ref` spawn for data already in hand; resolve it once and pass the issue down.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 14,
+      "summary": "The branch prefix `agent/` is hard-coded although `.trellis/policy.json` carries `branchPrefix`; the ticket and tools/lib/git.mjs specify it this way, so note the duplication or file a follow-up to derive it from the policy.",
+      "resolution": "wontfix: the ticket and Stage 0 (tools/lib/git.mjs, ticket.mjs) both key on `agent/<N>-`; reading branchPrefix from the policy changes both tools at once and belongs to the self-host ticket that replaces Stage 0 with the CLI"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 146,
+      "summary": "`EvidenceFolderEntry` here and `RunArgs` (packages/cli/src/evidence/args.ts:7) are exported without an importer; drop the `export` or re-export them where they are used.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/bundles.test.ts",
+      "line": 48,
+      "summary": "The P6 corpus test passes when every folder lacks evidence.json, because it asserts only that folders exist and skips null bundles; count the parsed bundles and assert the count is above zero.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence.ts",
+      "line": 91,
+      "summary": "The CLI can write a bundle it then rejects: on `agent/0-…` (or an issue number beyond the safe-integer range) serializeEvidenceBundle writes `issue: 0`, which `z.int().positive()` refuses on the next read while Stage 0 accepts it; refuse such a branch in issueFromBranch or validate before writing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence.ts",
+      "line": 139,
+      "summary": "crossFieldShape requires the `transcript` key (zod 4's `z.unknown()` is not key-optional), so a run with a valid id but no `transcript` key is dropped from the cross-field facts: its duplicate id is not named, and its existing `P<n>.txt` is reported as an \"unexpected file\" (or its missing transcript is not named) where Stage 0 reports correctly; use `transcript: z.unknown().optional()` and add a rejecting test for a run without the key.",
+      "resolution": "fixed"
+    }
+  ]
+}
