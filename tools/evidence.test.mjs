@@ -1,13 +1,19 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   EVIDENCE_RUN_ENV,
   SUMMARY_LINES,
   proofEnv,
   renderSummary,
+  rewriteReason,
   shellJoin,
   upsertRun,
 } from "./evidence.mjs";
 import { transcriptPath } from "./lib/evidence-bundle.mjs";
+import { loadPolicy } from "./lib/policy.mjs";
 
 describe("shellJoin", () => {
   it("keeps a single argument as a shell script", () => {
@@ -101,5 +107,177 @@ describe("renderSummary", () => {
 
   it("marks a missing transcript", () => {
     expect(renderSummary([run], () => null)).toContain("(transcript missing)");
+  });
+});
+
+// A proof with a volatile line: a counter outside the repo, like vitest's `Duration` or a temp path.
+// PROBE_OUT and PROBE_EXIT change its verdict and exit code without touching the repo.
+const VOLATILE = `n=$(cat "$COUNTER"); echo $((n + 1)) > "$COUNTER"; echo "Duration $n ms"; echo "\${PROBE_OUT:-ok}"; exit "\${PROBE_EXIT:-0}"`;
+
+/**
+ * A scratch git repo with this repo's `tools/` and policy on a ticket branch of #7, holding a
+ * committed bundle: P1 asserts its output (`^ok$`), P2 only its exit code. Git reads no global
+ * config; the environment is minimal, so CI's GITHUB_HEAD_REF never names the branch.
+ */
+function scratchBundle() {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-rerun-"));
+  const repo = join(dir, "repo");
+  const source = join(import.meta.dirname, "..");
+  const skip = /[\\/](vendor|fixtures)$|\.test\.mjs$/;
+  cpSync(join(source, "tools"), join(repo, "tools"), {
+    recursive: true,
+    filter: (path) => !skip.test(path),
+  });
+  cpSync(join(source, ".trellis", "policy.json"), join(repo, ".trellis", "policy.json"));
+  const counter = join(dir, "counter");
+  writeFileSync(counter, "0");
+  const env = {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    COUNTER: counter,
+  };
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "probe");
+  git("config", "user.email", "probe@example.invalid");
+  git("add", "-A");
+  git("commit", "-qm", "main");
+  git("checkout", "-qb", `${loadPolicy(repo).branchPrefix}7-probe`);
+  const evidence = (args, extra = {}) =>
+    spawnSync(process.execPath, [join(repo, "tools", "evidence.mjs"), ...args], {
+      cwd: repo,
+      encoding: "utf8",
+      env: { ...env, ...extra },
+    });
+  const file = (name) => readFileSync(join(repo, ".trellis", "evidence", "7", name), "utf8");
+  const files = () => ({ bundle: file("evidence.json"), P1: file("P1.txt"), P2: file("P2.txt") });
+  const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+  expect(evidence(asserted).status).toBe(0);
+  expect(evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
+  git("add", "-A");
+  git("commit", "-qm", "chore(evidence): #7");
+  return {
+    repo,
+    git,
+    evidence,
+    files,
+    counter: () => readFileSync(counter, "utf8"),
+    runs: () => JSON.parse(file("evidence.json")).runs,
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+describe("rerun keeps unchanged runs", () => {
+  it("P2: a second rerun with only a volatile line changed leaves the bundle byte-identical", () => {
+    const scratch = scratchBundle();
+    try {
+      const captured = scratch.files();
+      expect(captured.P1).toBe("Duration 0 ms\nok\n");
+      for (const round of [1, 2]) {
+        const rerun = scratch.evidence(["rerun"]);
+        expect(rerun.stderr).toBe("");
+        expect(rerun.status).toBe(0);
+        expect(rerun.stdout).toContain("✔ P1 exit 0, output matches /^ok$/ → ");
+        expect(rerun.stdout).toContain("P1.txt (transcript kept)");
+        expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+        // Both proofs ran and printed a new Duration line; nothing on disk changed.
+        expect(scratch.counter()).toBe(`${2 + 2 * round}\n`);
+        expect(scratch.files()).toEqual(captured);
+        expect(scratch.git("status", "--porcelain")).toBe("");
+      }
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+});
+
+describe("rerun rewrites changed runs", () => {
+  it("P3: rewrites every transcript and the source hash when the source changed", () => {
+    const scratch = scratchBundle();
+    try {
+      const before = scratch.runs();
+      writeFileSync(join(scratch.repo, "tools", "new.mjs"), "export {};\n");
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.status).toBe(0);
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: source changed)");
+      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: source changed)");
+      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
+      expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
+      const after = scratch.runs();
+      expect(after[0].sourceHash).not.toBe(before[0].sourceHash);
+      expect(after[1].sourceHash).toBe(after[0].sourceHash);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: rewrites a run whose exit code changed", () => {
+    const scratch = scratchBundle();
+    try {
+      const rerun = scratch.evidence(["rerun"], { PROBE_EXIT: "3" });
+      expect(rerun.status).toBe(1);
+      expect(rerun.stdout).toContain("✖ P1 exit 3, expected 0 → ");
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: exit code 0 → 3)");
+      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: exit code 0 → 3)");
+      expect(scratch.runs().map((r) => r.exitCode)).toEqual([3, 3]);
+      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: rewrites a run whose --expect-output verdict changed; a run without one is kept", () => {
+    const scratch = scratchBundle();
+    try {
+      const before = scratch.files();
+      const rerun = scratch.evidence(["rerun"], { PROBE_OUT: "changed" });
+      expect(rerun.status).toBe(1);
+      expect(rerun.stdout).toContain(
+        "P1.txt (transcript rewritten: output no longer matches /^ok$/)",
+      );
+      expect(scratch.files().P1).toBe("Duration 2 ms\nchanged\n");
+      // Same source, same exit code, no regex: the earlier transcript stays (the accepted limit).
+      expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+      expect(scratch.files().P2).toBe(before.P2);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: --refresh rewrites every transcript; --check --refresh is refused", () => {
+    const scratch = scratchBundle();
+    try {
+      const before = scratch.files();
+      const refused = scratch.evidence(["rerun", "--check", "--refresh"]);
+      expect(refused.stderr).toContain("--refresh rewrites transcripts and --check writes nothing");
+      expect(refused.status).toBe(1);
+      expect(scratch.files()).toEqual(before);
+      const rerun = scratch.evidence(["rerun", "--refresh"]);
+      expect(rerun.status).toBe(0);
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: --refresh)");
+      expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
+      expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
+      expect(scratch.runs().map((r) => r.sourceHash)).toEqual(
+        JSON.parse(before.bundle).runs.map((r) => r.sourceHash),
+      );
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: rewriteReason names the first change, or null to keep", () => {
+    const stored = { exitCode: 0, sourceHash: "a".repeat(64), expectOutput: "^ok$" };
+    const same = { stored, storedTranscript: "x\nok\n", exitCode: 0, output: "y\nok\n" };
+    const keep = { ...same, currentHash: stored.sourceHash, refresh: false };
+    expect(rewriteReason(keep)).toBeNull();
+    expect(rewriteReason({ ...keep, refresh: true })).toBe("--refresh");
+    expect(rewriteReason({ ...keep, currentHash: "b".repeat(64) })).toBe("source changed");
+    expect(rewriteReason({ ...keep, exitCode: 1 })).toBe("exit code 0 → 1");
+    expect(rewriteReason({ ...keep, output: "no\n" })).toBe("output no longer matches /^ok$/");
+    expect(rewriteReason({ ...keep, storedTranscript: "no\n" })).toBe("output matches /^ok$/ now");
+    const bare = { ...keep, stored: { ...stored, expectOutput: undefined }, output: "other\n" };
+    expect(rewriteReason(bare)).toBeNull();
   });
 });

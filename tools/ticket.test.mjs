@@ -12,8 +12,10 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  CHECK_START_LIMIT_MS,
   Refusal,
   blockTicket,
+  checkStartDecision,
   checksState,
   criteriaHash,
   criteriaRequired,
@@ -28,6 +30,7 @@ import {
   parsePorcelainZ,
   parseRelated,
   parseTicketFile,
+  prNeedsEdit,
   prTitle,
   proofIds,
   recordCriteriaChange,
@@ -544,6 +547,104 @@ describe("start status", () => {
     expect(
       startStatusDecision({ status: "In review", pr: pr(["pass"]), mainRed: true }).start,
     ).toBe(false);
+  });
+});
+
+describe("check start wait", () => {
+  const pr = 12;
+  const minute = 60 * 1000;
+
+  it("P1: waits up to 10 min while no required check has appeared", () => {
+    expect(CHECK_START_LIMIT_MS).toBe(10 * minute);
+    for (const elapsedMs of [0, 85 * 1000, 4 * minute, CHECK_START_LIMIT_MS - 1]) {
+      const printed = Math.floor(elapsedMs / minute);
+      const decision = checkStartDecision({ elapsedMs, seen: false, printed, pr, required: true });
+      expect(decision).toEqual({ action: "wait", progress: null, printed });
+    }
+  });
+
+  it("P1: prints one progress line per started minute while it waits", () => {
+    const lines = [];
+    let printed = 0;
+    for (let elapsedMs = 0; elapsedMs < CHECK_START_LIMIT_MS; elapsedMs += 5000) {
+      const decision = checkStartDecision({ elapsedMs, seen: false, printed, pr, required: true });
+      expect(decision.action).toBe("wait");
+      if (decision.progress !== null) lines.push(decision.progress);
+      printed = decision.printed;
+    }
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toBe(
+      "ship: no required checks on PR #12 yet after 1 min; waiting up to 10 min",
+    );
+    expect(lines[8]).toBe(
+      "ship: no required checks on PR #12 yet after 9 min; waiting up to 10 min",
+    );
+    // A poll that skipped a minute boundary still prints one line, for the current minute.
+    const late = checkStartDecision({ elapsedMs: 3.5 * minute, seen: false, printed: 1, pr });
+    expect(late).toEqual({
+      action: "wait",
+      progress: "ship: no checks on PR #12 yet after 3 min; waiting up to 10 min",
+      printed: 3,
+    });
+  });
+
+  it("P1: watches as soon as a check appeared, also after the limit", () => {
+    for (const elapsedMs of [0, CHECK_START_LIMIT_MS, 2 * CHECK_START_LIMIT_MS]) {
+      const decision = checkStartDecision({
+        elapsedMs,
+        seen: true,
+        printed: 0,
+        pr,
+        required: true,
+      });
+      expect(decision).toEqual({ action: "watch" });
+    }
+  });
+
+  it("P1: refuses after the limit, naming the PR and the limit", () => {
+    for (const elapsedMs of [CHECK_START_LIMIT_MS, CHECK_START_LIMIT_MS + 5000]) {
+      const decision = checkStartDecision({
+        elapsedMs,
+        seen: false,
+        printed: 9,
+        pr,
+        required: true,
+      });
+      expect(decision).toEqual({
+        action: "refuse",
+        cause: "no required checks reported on PR #12 after 10 min",
+        next: "check .github/workflows and the Actions tab of the PR, then ship again",
+      });
+    }
+    const all = checkStartDecision({
+      elapsedMs: CHECK_START_LIMIT_MS,
+      seen: false,
+      printed: 9,
+      pr,
+    });
+    expect(all.cause).toBe("no checks reported on PR #12 after 10 min");
+  });
+});
+
+describe("pr edit", () => {
+  const pr = {
+    number: 3,
+    url: "https://x/pull/3",
+    title: "fix: t",
+    body: "Closes #3\n\n## Notes\n",
+  };
+
+  it("P4: an open PR with the same title and body needs no edit", () => {
+    expect(prNeedsEdit(pr, "fix: t", "Closes #3\n\n## Notes\n")).toBe(false);
+    // GitHub keeps CRLF from the web editor and may drop the final newline.
+    const fromWeb = { ...pr, body: "Closes #3\r\n\r\n## Notes" };
+    expect(prNeedsEdit(fromWeb, "fix: t", "Closes #3\n\n## Notes\n")).toBe(false);
+  });
+
+  it("P4: a changed title or body needs an edit", () => {
+    expect(prNeedsEdit(pr, "fix: other", pr.body)).toBe(true);
+    expect(prNeedsEdit(pr, pr.title, "Closes #3\n\n## Evidence\n")).toBe(true);
+    expect(prNeedsEdit({ ...pr, body: null }, pr.title, pr.body)).toBe(true);
   });
 });
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   bundlePath,
   isProofId,
+  outputMatches,
   patternError,
   readBundle,
   runFailure,
@@ -15,7 +16,7 @@ import { sourceHash } from "./lib/source-hash.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
-  node tools/evidence.mjs rerun [--check]
+  node tools/evidence.mjs rerun [--check | --refresh]
   node tools/evidence.mjs summary`;
 
 export const SUMMARY_LINES = 60;
@@ -32,6 +33,39 @@ export function shellJoin(args) {
 /** Replaces the run with the same id, or adds it; runs come back ordered by id number. */
 export function upsertRun(runs, entry) {
   return sortRuns([...runs.filter((r) => r.id !== entry.id), entry]);
+}
+
+/** The `--expect-output` verdict of `output`: "none" without a regex, else whether it matches. */
+function outputVerdict(pattern, output) {
+  if (pattern === undefined) return "none";
+  return outputMatches(pattern, output) ? "match" : "no match";
+}
+
+/**
+ * Why `rerun` rewrites a stored run (its transcript, `exitCode` and `sourceHash`), or null to keep
+ * it byte-identical. A run is unchanged when the stored `sourceHash` equals `currentHash`, the
+ * fresh `exitCode` equals the stored one, and the `--expect-output` verdict of the fresh `output`
+ * equals that of `storedTranscript`. So a line that changes on every run (a duration, a temp path)
+ * no longer makes a new evidence commit. Accepted limit: a run without `--expect-output` whose
+ * output changed while source and exit code did not keeps its earlier transcript; that transcript
+ * was captured on the same source, and its content was never asserted. `refresh` rewrites. Pure.
+ */
+export function rewriteReason({
+  stored,
+  storedTranscript,
+  exitCode,
+  output,
+  currentHash,
+  refresh,
+}) {
+  if (refresh) return "--refresh";
+  if (stored.sourceHash !== currentHash) return "source changed";
+  if (exitCode !== stored.exitCode) return `exit code ${stored.exitCode} → ${exitCode}`;
+  const before = outputVerdict(stored.expectOutput, storedTranscript);
+  const after = outputVerdict(stored.expectOutput, output);
+  if (before === after) return null;
+  const regex = `/${stored.expectOutput}/`;
+  return after === "match" ? `output matches ${regex} now` : `output no longer matches ${regex}`;
 }
 
 function lines(text) {
@@ -150,9 +184,11 @@ function passText(r) {
   return r.expectOutput === undefined ? exit : `${exit}, output matches /${r.expectOutput}/`;
 }
 
-function report(r, output) {
+/** Prints a run's verdict (with `note` after the transcript path) and, on failure, its output. */
+function report(r, output, note = "") {
   const failure = runFailure(r, output);
-  console.log(`${failure ? "✖" : "✔"} ${r.id} ${failure ?? passText(r)} → ${r.transcript}`);
+  const line = `${failure ? "✖" : "✔"} ${r.id} ${failure ?? passText(r)} → ${r.transcript}`;
+  console.log(note ? `${line} (${note})` : line);
   if (failure && output.trim()) {
     console.log(tail(output, TAIL_LINES));
   }
@@ -255,10 +291,19 @@ function loadRuns(issue) {
   return bundle.runs;
 }
 
+/**
+ * `rerun`: re-executes every proof and rewrites only the runs `rewriteReason` names; the bundle
+ * file is written only when one was rewritten. `--refresh` rewrites all. `--check` writes nothing
+ * and fails when a run no longer matches its expected exit code or output.
+ */
 function cmdRerun(argv) {
-  const extra = argv.filter((a) => a !== "--check");
+  const extra = argv.filter((a) => a !== "--check" && a !== "--refresh");
   if (extra.length) throw new UsageError(`unexpected argument ${extra[0]}`);
   const check = argv.includes("--check");
+  const refresh = argv.includes("--refresh");
+  if (check && refresh) {
+    throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
+  }
   const { issue, prefix } = currentTicket();
   if (issue === null) {
     if (check) {
@@ -268,14 +313,28 @@ function cmdRerun(argv) {
     throw noBranch(prefix);
   }
   let failed = 0;
+  let rewritten = 0;
   const runs = loadRuns(issue).map((r) => {
     const { exitCode, output } = execute(r.command);
-    const updated = check ? { ...r, exitCode } : { ...r, exitCode, sourceHash: sourceHash() };
-    if (!check) writeTranscript(updated.transcript, output);
-    if (!report(updated, output)) failed++;
+    if (check) {
+      if (!report({ ...r, exitCode }, output)) failed++;
+      return r;
+    }
+    const currentHash = sourceHash();
+    const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
+    const args = { stored: r, storedTranscript, exitCode, output, currentHash, refresh };
+    const reason = rewriteReason(args);
+    if (reason === null) {
+      if (!report(r, output, "transcript kept")) failed++;
+      return r;
+    }
+    const updated = { ...r, exitCode, sourceHash: currentHash };
+    writeTranscript(updated.transcript, output);
+    rewritten++;
+    if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;
     return updated;
   });
-  if (!check) writeBundle(issue, runs);
+  if (rewritten) writeBundle(issue, runs);
   if (failed) {
     console.log(`evidence: ${failed} run(s) no longer match their expected exit code or output`);
     return 1;

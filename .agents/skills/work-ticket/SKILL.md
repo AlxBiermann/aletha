@@ -38,7 +38,10 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    blocker and major finding, and send changed files back until the gate check `review` is green.
    A proof that runs the whole `pnpm gate` passes only after this step: capture it last.
 7. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
-   On a red check it prints the failing log; fix and ship again.
+   On a red check it prints the failing log; fix and ship again. `ship` re-runs every proof but
+   rewrites a transcript only when the source, the exit code or the `--expect-output` verdict
+   changed (`node tools/evidence.mjs rerun --refresh` rewrites all), so a re-ship of an unchanged
+   branch pushes nothing; it waits up to 10 min for CI to start, printing a line per minute.
 8. **Reflect** (five minutes at most):
    - A human corrected you, or the same gate or tool failure hit you twice: record it with the
      `correct` skill.
