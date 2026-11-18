@@ -1,10 +1,10 @@
 // `drive.mjs doctor` on scratch layouts: a workspace link must resolve into the repo (#102).
 // Run: pnpm exec vitest run --root .agents/skills/verify-trellis/scripts
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { makeTempDir } from "./drive.mjs";
+import { makeTempDir, workspaceLinkProblems } from "./drive.mjs";
 
 const LINK = "packages/cli/node_modules/@trellis/core";
 const REPAIR = `rm ${LINK} && pnpm install --frozen-lockfile --config.optimistic-repeat-install=false`;
@@ -14,11 +14,12 @@ afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A temp dir with `packages/core/` in it, removed after the test. */
+/** A temp dir holding the workspace package `packages/core` (`@trellis/core`), removed after. */
 function tempTree() {
   const dir = makeTempDir();
   scratch.push(dir);
   mkdirSync(join(dir, "packages/core"), { recursive: true });
+  writeFileSync(join(dir, "packages/core/package.json"), '{ "name": "@trellis/core" }\n');
   return dir;
 }
 
@@ -34,37 +35,42 @@ function layout(target) {
   return root;
 }
 
-/** Runs the scratch repo's `drive.mjs doctor`; returns `{ code, out }` with stderr appended. */
-function doctor(root) {
-  const script = join(root, ".agents/skills/verify-trellis/scripts/drive.mjs");
-  const result = spawnSync(process.execPath, [script, "doctor"], { cwd: root, encoding: "utf8" });
-  return { code: result.status, out: result.stdout + result.stderr };
-}
-
-test("P3: doctor rejects a workspace link that resolves outside the repo and prints the repair", () => {
-  const elsewhere = tempTree();
-  const { code, out } = doctor(layout(() => join(elsewhere, "packages/core")));
-  expect(code).toBe(1);
-  expect(out).toContain(`workspace link ${LINK} -> ${join(elsewhere, "packages/core")}`);
-  expect(out).toContain("outside this repo");
-  expect(out).toContain(REPAIR);
-  expect(out).not.toContain("run `pnpm install`");
-});
-
-test("P3: doctor rejects a workspace link into a deleted copy and prints the repair", () => {
+/** A layout whose link points into a copy that has since been deleted, as #56 and #10 left it. */
+function deletedCopyLayout() {
   const copy = tempTree();
   const root = layout((linkDir) => relative(linkDir, join(copy, "packages/core")));
   rmSync(copy, { recursive: true, force: true });
-  const { code, out } = doctor(root);
-  expect(code).toBe(1);
-  expect(out).toContain("its target does not exist");
-  expect(out).toContain(REPAIR);
+  return root;
+}
+
+test("P3: a workspace link that resolves outside the repo is a problem with its repair", () => {
+  const elsewhere = tempTree();
+  const problems = workspaceLinkProblems(layout(() => join(elsewhere, "packages/core")));
+  expect(problems).toEqual([
+    expect.stringContaining(`workspace link ${LINK} -> ${join(elsewhere, "packages/core")}`),
+    `repair from the repo root: ${REPAIR}`,
+  ]);
+  expect(problems[0]).toContain("outside this repo");
 });
 
-test("P3: doctor reports no link problem when the link resolves into the repo", () => {
-  const { code, out } = doctor(layout(() => "../../../core"));
-  expect(out).toContain("fixture missing"); // doctor ran its checks
-  expect(code).toBe(1);
-  expect(out).not.toContain("workspace link");
-  expect(out).not.toContain("repair from the repo root");
+test("P3: a workspace link into a deleted copy is a problem with its repair", () => {
+  const problems = workspaceLinkProblems(deletedCopyLayout());
+  expect(problems).toEqual([
+    expect.stringContaining("its target does not exist"),
+    `repair from the repo root: ${REPAIR}`,
+  ]);
+});
+
+test("P3: a workspace link that resolves into the repo is no problem", () => {
+  expect(workspaceLinkProblems(layout(() => "../../../core"))).toEqual([]);
+});
+
+test("P3: doctor exits 1 on a link into a deleted copy and prints the repair, not `pnpm install`", () => {
+  const root = deletedCopyLayout();
+  const script = join(root, ".agents/skills/verify-trellis/scripts/drive.mjs");
+  const result = spawnSync(process.execPath, [script, "doctor"], { cwd: root, encoding: "utf8" });
+  const out = result.stdout + result.stderr;
+  expect(result.status).toBe(1);
+  expect(out).toContain(`✖ repair from the repo root: ${REPAIR}`);
+  expect(out).not.toContain("run `pnpm install`");
 });

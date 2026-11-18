@@ -3,9 +3,10 @@
 Merged from the two reviews of `887fb27`. Each item is a question about the diff; a "yes" to a
 risk question is a finding. Cite file and line, and name the fix.
 
-Run code only through `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<cmd>'`,
-never in the working tree or in a copy you build by hand that links `node_modules`: a `pnpm`
-command in such a copy re-points this repo's workspace links into it (#102).
+Run code that writes files (a proof, a repro, a changed command) only through
+`node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<cmd>'`; read-only checks
+such as `drive.mjs doctor` may run in the working tree. Never build a copy by hand that links
+`node_modules`: a `pnpm` command in it re-points this repo's workspace links into it (#102).
 
 ## Trust boundary
 

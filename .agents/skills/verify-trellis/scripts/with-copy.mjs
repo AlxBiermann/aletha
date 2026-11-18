@@ -75,26 +75,41 @@ function pnpm(args, cwd) {
 }
 
 /**
- * Gives the copy its own `node_modules`: installed offline from the store this repo's install
- * came from, without lifecycle scripts, each package a clone or a copy (a hard link would share
- * its inode with this repo's install). Nothing in the copy links into this repo's `node_modules`,
- * so a pnpm command run there, also an install or the install pnpm starts before a script, writes
- * only into the copy (#102: such an install re-pointed `@trellis/core` through linked
- * directories). Returns the created `node_modules` directories, relative to `dir`.
+ * Refills the pnpm store and cache from the lockfile. A plain `pnpm install` trusts the intact
+ * `node_modules` ("Already up to date") and refetches nothing, for example after `pnpm store prune`.
  */
-function installDependencies(dir) {
+const STORE_REPAIR =
+  "pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false";
+
+/** The pnpm store this repo installs from, as `pnpm store path` reports it there. */
+function storeDir() {
   const store = pnpm(["store", "path"], ROOT);
-  const storeDir = store.stdout.trim();
-  if (store.code !== 0 || !isAbsolute(storeDir)) {
-    throw new Error(`\`pnpm store path\` exited ${store.code}: ${store.stderr.trim() || storeDir}`);
+  const path = store.stdout.trim();
+  if (store.code !== 0 || !isAbsolute(path)) {
+    throw new Error(
+      `\`pnpm store path\` in this repo exited ${store.code} with ${JSON.stringify(path)}, not an ` +
+        `absolute path: ${store.stderr.trim() || "no message"}; check pnpm's store-dir setting`,
+    );
   }
+  return path;
+}
+
+/**
+ * Gives the copy its own `node_modules`: installed offline from `store`, without lifecycle
+ * scripts, each package a clone or a copy (a hard link would share its inode with this repo's
+ * install). Nothing in the copy links into this repo's `node_modules`, so a pnpm command run
+ * there, also an install or the install pnpm starts before a script, writes only into the copy
+ * (#102: such an install re-pointed `@trellis/core` through linked directories). Returns the
+ * created `node_modules` directories, relative to `dir`.
+ */
+function installDependencies(dir, store) {
   const install = pnpm(
     [
       "install",
       "--frozen-lockfile",
       "--offline",
       "--ignore-scripts",
-      `--store-dir=${storeDir}`,
+      `--store-dir=${store}`,
       "--config.package-import-method=clone-or-copy",
     ],
     dir,
@@ -103,14 +118,15 @@ function installDependencies(dir) {
     const tail = (install.stdout + install.stderr)
       .replaceAll(realpathSync(dir), "<copy>")
       .replaceAll(dir, "<copy>")
-      .replaceAll(storeDir, "<store>")
+      .replaceAll(store, "<store>")
       .trimEnd()
       .split("\n")
       .slice(-PNPM_TAIL_LINES)
       .join("\n");
     throw new Error(
-      `offline \`pnpm install\` in the copy exited ${install.code}; run \`pnpm install\` in this ` +
-        `repo first, so that the pnpm store holds every package of pnpm-lock.yaml:\n${tail}`,
+      `offline \`pnpm install\` in the copy exited ${install.code}; the pnpm store or cache lacks ` +
+        `a package of pnpm-lock.yaml. Run \`${STORE_REPAIR}\` in this repo first (a plain ` +
+        `\`pnpm install\` reports "Already up to date" and refetches nothing):\n${tail}`,
     );
   }
   const packages = existsSync(join(dir, "packages")) ? readdirSync(join(dir, "packages")) : [];
@@ -149,14 +165,17 @@ function main(argv) {
   try {
     dir = makeTempDir();
     copyFiles(listFiles(), dir);
-    const installed = installDependencies(dir);
+    const store = storeDir();
+    const installed = installDependencies(dir, store);
     if (flags.includes("--git")) makeRepo(dir, [...installed, OWNER_MARKER]);
     const env = Object.fromEntries(
       Object.entries(ENV).filter(([name]) => !DROPPED_VARS.includes(name)),
     );
     const result = spawnSync("bash", ["-c", command], {
       cwd: dir,
-      env: { ...env, ...NO_INSTALL, PWD: dir },
+      // The store the copy was installed from, also for pnpm calls in it: pnpm would otherwise
+      // pick a store by the copy's filesystem, which may differ from this repo's.
+      env: { ...env, ...NO_INSTALL, pnpm_config_store_dir: store, PWD: dir },
       stdio: "inherit",
     });
     if (result.error) throw result.error;

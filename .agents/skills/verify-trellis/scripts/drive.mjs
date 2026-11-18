@@ -856,23 +856,41 @@ const FEATURES = {
  */
 const LINK_REPAIR = "pnpm install --frozen-lockfile --config.optimistic-repeat-install=false";
 
+/** Names of the workspace packages under `root/packages/*`, read from their `package.json`. */
+function workspaceNames(root, packages) {
+  const names = [];
+  for (const dir of packages) {
+    const manifest = join(root, "packages", dir, "package.json");
+    if (!existsSync(manifest)) continue;
+    try {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+      if (typeof name === "string" && name !== "") names.push(name);
+    } catch {
+      // An unreadable manifest names no workspace package; pnpm install reports it.
+    }
+  }
+  return names;
+}
+
 /**
- * Problems with the workspace links in each package's `node_modules/@trellis/`: each must resolve into
- * this repo. A pnpm install in a copy whose `node_modules` linked here re-points them into the
- * copy, which is then deleted (#102). Returns one message per bad link, then the repair.
+ * Problems with the workspace links in `root`: every `packages/<dir>/node_modules/<name>` whose
+ * `<name>` is a workspace package must resolve into `root`. A pnpm install in a copy whose
+ * `node_modules` linked here re-points them into the copy, which is then deleted (#102). Returns
+ * one message per bad link, then the repair; none when every link resolves into `root`.
  */
-function workspaceLinkProblems() {
-  const root = realpathSync(ROOT);
-  const packages = existsSync(join(ROOT, "packages")) ? readdirSync(join(ROOT, "packages")) : [];
+export function workspaceLinkProblems(root) {
+  const real = realpathSync(root);
+  const packages = existsSync(join(root, "packages")) ? readdirSync(join(root, "packages")) : [];
+  const names = workspaceNames(root, packages);
   const bad = [];
   const problems = [];
-  for (const name of packages) {
-    const scope = join(ROOT, "packages", name, "node_modules", "@trellis");
-    if (!existsSync(scope)) continue;
-    for (const entry of readdirSync(scope)) {
-      const path = `packages/${name}/node_modules/@trellis/${entry}`;
-      const link = join(ROOT, path);
-      const shown = lstatSync(link).isSymbolicLink() ? `${path} -> ${readlinkSync(link)}` : path;
+  for (const dir of packages) {
+    for (const name of names) {
+      const path = `packages/${dir}/node_modules/${name}`;
+      const link = join(root, path);
+      const stat = lstatSync(link, { throwIfNoEntry: false });
+      if (stat === undefined) continue;
+      const shown = stat.isSymbolicLink() ? `${path} -> ${readlinkSync(link)}` : path;
       let target;
       try {
         target = realpathSync(link);
@@ -881,7 +899,7 @@ function workspaceLinkProblems() {
         bad.push(path);
         continue;
       }
-      if (target !== root && !target.startsWith(root + sep)) {
+      if (target !== real && !target.startsWith(real + sep)) {
         problems.push(`workspace link ${shown}: resolves to ${target}, outside this repo`);
         bad.push(path);
       }
@@ -898,7 +916,7 @@ function doctor() {
   if (major < MIN_NODE_MAJOR) {
     problems.push(`Node ${process.versions.node} is too old; install Node >= ${MIN_NODE_MAJOR}`);
   }
-  const linkProblems = workspaceLinkProblems();
+  const linkProblems = workspaceLinkProblems(ROOT);
   problems.push(...linkProblems);
   const require = createRequire(join(ROOT, "packages/cli/package.json"));
   // A bad link also fails to resolve; `pnpm install` would not repair it, so skip that advice.
