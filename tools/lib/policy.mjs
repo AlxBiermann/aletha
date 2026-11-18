@@ -67,6 +67,9 @@ function checkShape(value, shape, path) {
   }
 }
 
+// `tools/lib/glob.mjs` treats these literally, so a pattern using them silently matches nothing.
+const UNSUPPORTED_GLOB = /[{}[\]!]/;
+
 /** Validates a parsed policy object; throws an Error naming the key path. */
 export function validatePolicy(policy) {
   checkShape(policy, SHAPE, "");
@@ -75,6 +78,17 @@ export function validatePolicy(policy) {
       `${POLICY_FILE}: "autoMerge.mode" must be one of ${AUTO_MERGE_MODES.join(", ")}, got "${policy.autoMerge.mode}"`,
     );
   }
+  if (policy.protectedPaths.length === 0) {
+    throw new Error(`${POLICY_FILE}: "protectedPaths" must list at least one pattern`);
+  }
+  policy.protectedPaths.forEach((pattern, i) => {
+    const char = UNSUPPORTED_GLOB.exec(pattern)?.[0];
+    if (char !== undefined) {
+      throw new Error(
+        `${POLICY_FILE}: "protectedPaths[${i}]" uses unsupported glob syntax "${char}" in "${pattern}"; only *, ? and ** are supported`,
+      );
+    }
+  });
   return policy;
 }
 

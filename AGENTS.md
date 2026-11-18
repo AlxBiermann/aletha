@@ -47,6 +47,7 @@ skills, not here.
 | Skills follow the Agent Skills spec                                 | `gate:skills`                                          |
 | Rules here name a real enforcer; this file stays under 120 lines    | `gate:agents-md`                                       |
 | Corrections are recorded with a source                              | `gate:corrections`                                     |
+| No `CLAUDE.md`; no paths that differ only by case                   | `gate:repo-files`                                      |
 | A session on an `agent/*` branch cannot end on a red gate           | `hook:stop`                                            |
 | No push on a red gate; no direct push to main                       | `.githooks/pre-push` `ci:gate`                         |
 | No force-push, `--no-verify`, or manual `gh pr merge`               | `hook:command-guard`                                   |

@@ -93,8 +93,14 @@ JSON contracts carry a `schema` version; a breaking change raises it.
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `skills`, `agents-md`, `corrections`, `evidence`. Every check runs; each failure prints its tool
-  output and a `fix:` line.
+  `repo-files`, `skills`, `agents-md`, `corrections`, `evidence`. Every check runs; each failure
+  prints its tool output and a `fix:` line.
+- **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
+  `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
+  Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
+  (a nested `eslint.config.js`, a `.prettierrc` in a package) is outside `protectedPaths` and could
+  switch a check off from an unprotected file. `gate:repo-files` rejects a `CLAUDE.md`, which
+  Claude Code reads instead of `AGENTS.md`, and paths that differ only by case.
 - **Stage 1.** `pnpm promote` bundles `packages/cli` into `tools/vendor/trellis.mjs`. Gate checks
   backed by the product (feature-map lint and drift first) call only that bundle, never the
   `packages/` sources of the checkout under test.
@@ -105,7 +111,15 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   required status check on `main`.
 - **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out
   the base branch only. It reads the PR's file list from the API and matches it against
-  `protectedPaths` in `.trellis/policy.json`; PR code is never executed.
+  `protectedPaths` in `.trellis/policy.json`; PR code is never executed. Matching ignores case,
+  because a case-insensitive checkout maps `Tools/x` onto `tools/x`. Patterns support only `*`,
+  `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`.
+- **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
+  check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
+  script) turns the step red: the `gate` step requires `gate: GREEN` as its last line, the
+  `protected-paths` job requires `no protected paths touched (<n> files checked)` with `<n>` equal
+  to the listed paths, or `protected paths touched; …`. CI installs with `--ignore-scripts`, so no
+  lifecycle script from an unprotected `package.json` runs before the gate.
 - **Evidence re-runs in CI.** The `gate` job checks out the PR head commit (not the merge ref, so
   the source hash matches the local one) and runs `node tools/evidence.mjs rerun --check` and
   `node tools/ticket.mjs coverage`.

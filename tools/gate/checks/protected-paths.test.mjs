@@ -60,4 +60,31 @@ describe("policy floor", () => {
     const missing = [...FLOOR, ".trellis/policy.json"].filter((p) => !protectedPaths.includes(p));
     expect(missing, "patterns missing from .trellis/policy.json protectedPaths").toEqual([]);
   });
+
+  it("the real .trellis/policy.json protects runtime and discovered config, ignoring case", () => {
+    const policy = loadPolicy();
+    const mustHit = [
+      ".nvmrc",
+      ".npmrc",
+      "packages/cli/.npmrc",
+      ".pnpmfile.cjs",
+      "packages/cli/eslint.config.js",
+      "eslint.config.mjs",
+      ".prettierrc",
+      ".prettierrc.yaml",
+      ".editorconfig",
+      "packages/core/.gitattributes",
+      "CLAUDE.md",
+      "docs/CLAUDE.md",
+      ".mcp.json",
+      "Tools/hooks/stop.mjs",
+      "TOOLS/gate/run.mjs",
+    ];
+    const hit = new Set(protectedFiles(mustHit, policy).map((h) => h.file));
+    expect(
+      mustHit.filter((file) => !hit.has(file)),
+      "files not protected",
+    ).toEqual([]);
+    expect(protectedFiles(["packages/core/src/policy.ts"], policy)).toEqual([]);
+  });
 });

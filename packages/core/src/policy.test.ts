@@ -51,6 +51,22 @@ describe("parsePolicy", () => {
     expect(issuesOf(emptyPattern)[0]).toMatch(/^protectedPaths\.1: /);
   });
 
+  it("rejects empty protectedPaths and names the key path", () => {
+    expect(issuesOf({ ...repoPolicy, protectedPaths: [] })).toEqual([
+      "protectedPaths: must list at least one pattern",
+    ]);
+  });
+
+  it.each(["{", "}", "[", "]", "!"])(
+    "rejects protectedPaths with unsupported glob syntax %s and names the key path",
+    (char) => {
+      const issues = issuesOf({ ...repoPolicy, protectedPaths: ["tools/**", `a${char}.yml`] });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatch(/^protectedPaths\.1: unsupported glob syntax/);
+      expect(issues[0]).toContain("only *, ? and ** are supported");
+    },
+  );
+
   it("rejects a non-object at the root", () => {
     expect(issuesOf(null)[0]).toMatch(/^\(root\): /);
   });

@@ -4,11 +4,23 @@ import { join } from "node:path";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
+import * as repoFiles from "./checks/repo-files.mjs";
 import * as skills from "./checks/skills.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 
 const MAX_OUTPUT_LINES = 40;
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
+// Every tool gets its config path: a tool that searches for its own config would also pick up an
+// unprotected nested one (`packages/x/eslint.config.js`, `packages/x/.prettierrc`, `.editorconfig`).
+const PRETTIER_CONFIG = [
+  "--config",
+  ".prettierrc.json",
+  "--ignore-path",
+  ".prettierignore",
+  "--no-editorconfig",
+];
+const ESLINT_CONFIG = ["--config", "eslint.config.js"];
+const VITEST_CONFIG = ["--config", "vitest.config.ts"];
 
 /** Runs `node_modules/.bin/<name>` in ROOT; a missing binary is a red check. */
 function tool(name, args) {
@@ -50,19 +62,28 @@ export const CHECKS = [
   {
     id: "format",
     fix: "pnpm gate --fix",
-    run: () => tool("prettier", ["--check", "."]),
+    run: () => tool("prettier", [...PRETTIER_CONFIG, "--check", "."]),
   },
   {
     id: "lint",
     fix: "follow the rule message; exceptions only via a ticket that changes eslint.config.js",
-    run: () => tool("eslint", [".", "--max-warnings", "0"]),
+    run: () => tool("eslint", [...ESLINT_CONFIG, ".", "--max-warnings", "0"]),
   },
   { id: "typecheck", fix: null, run: typecheck },
-  { id: "test", fix: null, run: () => tool("vitest", ["run", "--reporter=dot"]) },
+  {
+    id: "test",
+    fix: null,
+    run: () => tool("vitest", ["run", ...VITEST_CONFIG, "--reporter=dot"]),
+  },
   {
     id: "boundaries",
     fix: "keep the dependency direction described in docs/architecture.md",
     run: boundaries,
+  },
+  {
+    id: "repo-files",
+    fix: "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one",
+    run: () => repoFiles.check(),
   },
   { id: "skills", fix: "correct the SKILL.md frontmatter", run: () => skills.check() },
   {
@@ -126,8 +147,8 @@ export function runGate({ only = null, fix = false } = {}) {
   const lines = [];
   if (fix) {
     // Missing binaries surface again as red format/lint checks below.
-    tool("prettier", ["--write", "."]);
-    tool("eslint", [".", "--fix"]);
+    tool("prettier", [...PRETTIER_CONFIG, "--write", "."]);
+    tool("eslint", [...ESLINT_CONFIG, ".", "--fix"]);
   }
   const selected = only ? CHECKS.filter((c) => only.includes(c.id)) : CHECKS;
   const results = selected.map((check) => {

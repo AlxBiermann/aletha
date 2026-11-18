@@ -12,7 +12,18 @@ const policySchema = z.object({
   wip: z.object({
     maxInProgress: z.number().int().positive(),
   }),
-  protectedPaths: z.array(z.string().min(1)),
+  // The Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally.
+  protectedPaths: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .regex(
+          /^[^{}[\]!]*$/,
+          "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+        ),
+    )
+    .min(1, "must list at least one pattern"),
   autoMerge: z.object({
     enabled: z.boolean(),
     mode: z.enum(["native", "poll"]),

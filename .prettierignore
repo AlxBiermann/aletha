@@ -3,3 +3,5 @@ dist
 .trellis/evidence
 docs/prd.md
 tools/vendor
+coverage
+.trellis/.cache

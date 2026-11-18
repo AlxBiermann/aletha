@@ -20,6 +20,13 @@ describe("glob", () => {
     expect(matchesAny("eslintXconfigXjs", ["eslint.config.js"])).toBe(false);
   });
 
+  it("ignores case, because a case-insensitive checkout maps both spellings to one file", () => {
+    expect(matchesAny("Tools/hooks/stop.mjs", ["tools/**"])).toBe(true);
+    expect(matchesAny("TOOLS/gate/run.mjs", ["tools/**"])).toBe(true);
+    expect(matchesAny("docs/claude.md", ["**/CLAUDE.md"])).toBe(true);
+    expect(matchesAny("tools2/x.mjs", ["tools/**"])).toBe(false);
+  });
+
   it("returns the first matching pattern", () => {
     expect(firstMatch("tools/tsconfig.json", ["tools/**", "**/tsconfig*.json"])).toBe("tools/**");
     expect(firstMatch("README.md", ["tools/**"])).toBeNull();
