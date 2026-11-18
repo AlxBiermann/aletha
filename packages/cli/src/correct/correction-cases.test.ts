@@ -91,13 +91,13 @@ describe("correction queue cases", () => {
     expect(lineNumbers(stage0Issues(c.content))).toEqual(c.invalidLines);
   });
 
-  it.each(files.filter((c) => c.messages !== undefined))(
-    "P5: product and Stage 0 report the same whole-line messages: $name",
-    (c) => {
-      expect(productLineMessages(c.content)).toEqual(c.messages);
-      expect(stage0LineMessages(c.content)).toEqual(c.messages);
-    },
-  );
+  // Every file case: both report the same whole-line messages (a duplicate of an invalid line too);
+  // a case with `messages` also pins them.
+  it.each(files)("P5: product and Stage 0 report the same whole-line messages: $name", (c) => {
+    const product = productLineMessages(c.content);
+    expect(stage0LineMessages(c.content)).toEqual(product);
+    expect(product).toEqual(c.messages ?? product);
+  });
 
   it("P6: product and Stage 0 accept every line of this repo's queue", () => {
     const queue = readFileSync(join(REPO_ROOT, ".trellis/corrections.jsonl"), "utf8");

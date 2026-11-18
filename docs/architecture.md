@@ -97,15 +97,19 @@ JSON contracts carry a `schema` version; a breaking change raises it.
 **Merging the correction queue.** Parallel PRs append to the end of `.trellis/corrections.jsonl`,
 so without help every pair of them conflicted (#58, #67, #69). `.gitattributes` marks the file
 `merge=union`: a local merge or rebase (such as the `git merge origin/main` that `ship` runs when
-`main` moved) keeps the lines of both sides instead of stopping on a conflict. A union merge takes
-both sides' lines of a conflicting hunk in no guaranteed order and repeats a line that both sides
-added. `gate:corrections` and the product parser (`core/src/correction.ts`, same rule and message,
-pinned by `fixtures/corrections/cases.json`) therefore reject a line identical to an earlier one
+`main` moved) keeps the lines of both sides instead of stopping on a conflict. Git reads the
+attribute from the checked-out side, so only branches that already contain it benefit; a branch
+opened before it reached `main` conflicts once more. A union merge takes both sides' lines of a
+conflicting hunk in no guaranteed order and can repeat a line that both sides added.
+`gate:corrections` and the product parser (`core/src/correction.ts`, same rule and message, pinned
+by `fixtures/corrections/cases.json`) therefore reject a line identical to an earlier one
 (`duplicate of line <n>; delete one of them`), and still reject a line a merge broke or glued to
-its neighbour (invalid JSON). They cannot see two versions of one entry (both sides changed the
-same line, for example one set its `rule`: union keeps both), a deletion on one side that an edit
-of the same line on the other side undoes, or the same `source` with different text. Line order
-carries no meaning.
+its neighbour (invalid JSON). They cannot see two versions of one entry: when one side changes a
+line (for example sets its `rule`, as the `correct` skill does) and the other side changes the
+lines next to it, which includes appending after the last line, union keeps the old and the new
+version; a deleted line comes back the same way. Nor do they see the same `source` with different
+text. After a merge that touched existing lines, check the queue by eye. Line order carries no
+meaning.
 
 GitHub's own merges (the mergeability check, "Update branch", the squash merge) do not honour
 `merge=union` according to every source found; this is unverified in this repo. GitHub documents
@@ -122,8 +126,8 @@ and without a worktree git reads `.gitattributes` from a tree only when `attr.tr
 `--attr-source` names one ([git-config](https://git-scm.com/docs/git-config#Documentation/git-config.txt-attrtree);
 [Git 2.46](https://github.com/git/git/blob/master/Documentation/RelNotes/2.46.0.adoc) reverted
 reading them from `HEAD` in a bare repository by default); whether GitHub sets one is
-undocumented. So the first pair of correction-appending PRs after this
-change should show: the second PR turns `DIRTY` ("This branch has conflicts") once the first
+undocumented. So the first pair of correction-appending PRs that both branch off a `main` with the
+attribute should show: the second PR turns `DIRTY` ("This branch has conflicts") once the first
 merges, a waiting `ship` stops with `main moved`, and the next `ship` merges `origin/main` locally
 through the union driver without a conflict. The gain is the manual resolution, not the extra
 `ship` and CI run. If that PR stays mergeable on GitHub instead, GitHub honours the attribute:
