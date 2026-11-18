@@ -46,6 +46,7 @@ skills, not here.
 | Every proof criterion has a captured, current, re-runnable proof                 | `gate:evidence` `ci:gate-exec`                         |
 | Code changes are reviewed by a second agent before ship                          | `gate:review`                                          |
 | Skills follow the Agent Skills spec                                              | `gate:skills`                                          |
+| Feature maps follow their format and change with the files they cover            | `gate:feature-map` `gate:map-drift`                    |
 | Rules here name a real enforcer; this file stays under 120 lines                 | `gate:agents-md`                                       |
 | Corrections are recorded with a source                                           | `gate:corrections`                                     |
 | No `CLAUDE.md`; no paths that differ only by case; no tracked `node_modules`     | `gate:repo-files`                                      |

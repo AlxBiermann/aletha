@@ -1,0 +1,5 @@
+$ node tools/gate/run.mjs --only feature-map,map-drift
+✔ feature-map
+✔ map-drift
+
+gate: GREEN

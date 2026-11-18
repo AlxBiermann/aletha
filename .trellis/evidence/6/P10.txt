@@ -1,0 +1,16 @@
+$ node tools/gate/run.mjs
+✔ format
+✔ lint
+✔ typecheck
+✔ test
+✔ boundaries
+✔ repo-files
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+– evidence (inside an evidence run)
+✔ review
+
+gate: GREEN

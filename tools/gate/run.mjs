@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
+import * as featureMap from "./checks/feature-map.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as skills from "./checks/skills.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
@@ -129,6 +130,19 @@ export const CHECKS = [
     phase: "static",
     fix: "line format: see the `correct` skill",
     run: ({ root }) => corrections.check(root),
+  },
+  // Stage 1: the promoted bundle of this checkout judges the tree at `root` (checks/feature-map.mjs).
+  {
+    id: "feature-map",
+    phase: "static",
+    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md",
+    run: ({ root }) => featureMap.lint(root),
+  },
+  {
+    id: "map-drift",
+    phase: "static",
+    fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
+    run: ({ root }) => featureMap.drift(root),
   },
   {
     id: "evidence",
