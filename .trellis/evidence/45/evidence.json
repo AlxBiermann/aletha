@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "issue": 45,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The no-regret patterns hit, matching ignores case",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/gate/checks/protected-paths.test.mjs -t \"runtime and discovered config\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -Eq 'Tests +[1-9][0-9]* passed' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/45/P1.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P2",
+      "claim": "Both validators reject an empty list and unsupported glob syntax",
+      "command": "out=$(NO_COLOR=1 pnpm exec vitest run tools/lib/policy.test.mjs packages/core/src/policy.test.ts -t \"protectedPaths\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -Eq 'Tests +[1-9][0-9]* passed' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/45/P2.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P3",
+      "claim": "The product CLI rejects a brace pattern",
+      "command": "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; jq '.protectedPaths += [\".github/**/*.{yml,yaml}\"]' .trellis/policy.json > \"$d/p.json\" || exit 2; out=$(NO_COLOR=1 node packages/cli/src/bin.ts policy check \"$d/p.json\" 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'protectedPaths' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/45/P3.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P4",
+      "claim": "Stage 0 refuses an empty `protectedPaths`",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; jq '.protectedPaths = []' .trellis/policy.json > p.json && mv p.json .trellis/policy.json && printf 'tools/gate/run.mjs\\n' > files.txt || exit 2; out=$(NO_COLOR=1 node tools/gate/checks/protected-paths.mjs --files-from files.txt 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'protectedPaths' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/45/P4.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P5",
+      "claim": "A nested ESLint config no longer switches lint off",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; printf 'export default [{ ignores: [\"**\"] }];\\n' > packages/cli/eslint.config.js && printf 'export const loose: any = 1;\\n' > packages/cli/src/loose.ts || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --only lint 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'no-explicit-any' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/45/P5.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P6",
+      "claim": "A nested Prettier config is ignored",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; printf '{ \"printWidth\": 20 }\\n' > packages/cli/.prettierrc || exit 2; NO_COLOR=1 node tools/gate/run.mjs --only format",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/45/P6.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P7",
+      "claim": "`repo-files` rejects a `CLAUDE.md`",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; touch CLAUDE.md || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --only repo-files 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'CLAUDE.md' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/45/P7.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P8",
+      "claim": "`repo-files` rejects a path that differs from another only by case",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && for m in packages/*/node_modules; do ln -s \"$root/$m\" \"$d/$m\"; done && cd \"$d\" || exit 2; git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git update-ref refs/remotes/origin/main HEAD && git checkout -qb agent/999-probe || exit 2; oid=$(git hash-object -w tools/hooks/stop.mjs) && git update-index --add --cacheinfo \"100644,$oid,TOOLS/hooks/stop.mjs\" || exit 2; out=$(NO_COLOR=1 node tools/gate/run.mjs --only repo-files 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'TOOLS/hooks/stop.mjs' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/45/P8.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P9",
+      "claim": "The workflows install without scripts, assert sentinels, and guard the file list",
+      "command": "grep -q -- '--frozen-lockfile --ignore-scripts' .github/workflows/gate.yml && grep -q 'gate: GREEN' .github/workflows/gate.yml && grep -Eq 'types: \\[[^]]*edited' .github/workflows/protected-paths.yml && grep -q 'changed_files' .github/workflows/protected-paths.yml && grep -q 'files checked' .github/workflows/protected-paths.yml",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/45/P9.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    },
+    {
+      "id": "P10",
+      "claim": "The selected gate checks pass: format, lint, test, repo-files, agents-md, corrections",
+      "command": "pnpm gate --only format,lint,test,repo-files,agents-md,corrections",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/45/P10.txt",
+      "sourceHash": "b3aa99d9b209256436cbf04f85f8031c743ecdad5c3eec6493c687cce58da65a"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+✖ repo-files
+
+✖ repo-files
+paths differ only by case: TOOLS/hooks/stop.mjs, tools/hooks/stop.mjs
+fix: agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one
+
+gate: RED (repo-files)
