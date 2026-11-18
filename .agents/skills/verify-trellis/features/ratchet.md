@@ -42,13 +42,13 @@ status: verified
 - `ratchet check --base <ref>` also compares the baseline with the same file at `<ref>` (path taken
   relative to the git top level, so it works from a subdirectory) through `compareCounts` in
   `core`. Each count above the base is one line `<file>: <rule> <n> > <m> allowed on <ref>`,
-  then `ratchet check failed: <k> count(s) of <path> above <ref>:<repo path>` and a `fix:` line
-  (the baseline only shrinks; raising it is an owner decision); exit 1, also printed after the
-  count report when both fail. Within the base it adds `ratchet base ok: <path> is within <ref>`;
-  a base without the file adds `ratchet base: no baseline at <ref>:<repo path>, nothing to
-  compare` (the change that introduces the baseline) and passes. A ref that is no commit (or
-  starts with `-`), a base file that fails the schema (`base baseline invalid: <ref>:<repo
-  path>`) and a working directory outside a git repo exit 1. Only `--base` makes the CLI call git.
+  then a summary naming both files and a `fix:` line (the baseline only shrinks; raising it is an
+  owner decision); exit 1, also printed after the count report when both fail. Within the base
+  it adds `ratchet base ok: <path> is within <ref>`. A base without the file adds the line
+  `ratchet base: no baseline at <ref>:<repo path>, nothing to compare` and passes (the change
+  that introduces the baseline). Exit 1 for a ref that is no commit or starts with `-`, for a base
+  file that fails the schema (`base baseline invalid: <ref>:<repo path>` and the key paths), and
+  for a working directory outside a git repo. Only `--base` makes the CLI call git.
 
 ## How to get to it (user POV)
 
