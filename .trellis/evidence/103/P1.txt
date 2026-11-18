@@ -1,0 +1,8 @@
+Auto-merging .trellis/corrections.jsonl
+Merge made by the 'ort' strategy.
+ .trellis/corrections.jsonl | 1 +
+ 1 file changed, 1 insertion(+)
+merged without conflict: 2 new lines
+✔ corrections
+
+gate: GREEN
