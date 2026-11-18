@@ -30,7 +30,10 @@ and `git rev-parse HEAD` now: they identify what the reviewer saw. Then give the
 3. The checklist: `.agents/skills/review-pr/references/checklist.md`.
 
 Ask it to check every checklist item against the diff and the ticket's Goal, read surrounding code
-where the diff is not enough, and change nothing.
+where the diff is not enough, and change nothing. Code it runs that changes files in the repo (a
+proof, a repro) runs only through `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`,
+never in a copy it builds by hand that links this repo's `node_modules`: a `pnpm` command there
+rewrites this repo's install (#102).
 
 ## What it returns
 

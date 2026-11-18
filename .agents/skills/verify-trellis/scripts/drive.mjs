@@ -6,10 +6,12 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -17,7 +19,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const ROOT = resolve(import.meta.dirname, "../../../..");
@@ -848,14 +850,87 @@ const FEATURES = {
     }),
 };
 
+/**
+ * Repairs a workspace link that points out of this repo once the link is removed; a plain
+ * `pnpm install` trusts its install state ("Already up to date") and keeps the link.
+ */
+const LINK_REPAIR = "pnpm install --frozen-lockfile --config.optimistic-repeat-install=false";
+
+/** Names of the workspace packages under `root/packages/*`, read from their `package.json`. */
+function workspaceNames(root, packages) {
+  const names = [];
+  for (const dir of packages) {
+    const manifest = join(root, "packages", dir, "package.json");
+    if (!existsSync(manifest)) continue;
+    try {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+      if (typeof name === "string" && name !== "") names.push(name);
+    } catch {
+      // An unreadable manifest names no workspace package; pnpm install reports it.
+    }
+  }
+  return names;
+}
+
+/**
+ * Problems with the workspace links in `root`: every `packages/<dir>/node_modules/<name>` whose
+ * `<name>` is a workspace package must resolve into `root`. A pnpm install in a copy whose
+ * `node_modules` linked here re-points them into the copy, which is then deleted (#102). Returns
+ * one message per bad link, then the repair; none when every link resolves into `root`.
+ */
+export function workspaceLinkProblems(root) {
+  const real = realpathSync(root);
+  const packages = existsSync(join(root, "packages"))
+    ? readdirSync(join(root, "packages"), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    : [];
+  const names = workspaceNames(root, packages);
+  const bad = [];
+  const problems = [];
+  for (const dir of packages) {
+    for (const name of names) {
+      const path = `packages/${dir}/node_modules/${name}`;
+      const link = join(root, path);
+      let stat;
+      try {
+        stat = lstatSync(link);
+      } catch (error) {
+        // No such entry, or a file where a directory on the path was expected: no link here.
+        if (error.code === "ENOENT" || error.code === "ENOTDIR") continue;
+        throw error;
+      }
+      const shown = stat.isSymbolicLink() ? `${path} -> ${readlinkSync(link)}` : path;
+      let target;
+      try {
+        target = realpathSync(link);
+      } catch {
+        problems.push(`workspace link ${shown}: its target does not exist`);
+        bad.push(path);
+        continue;
+      }
+      if (target !== real && !target.startsWith(real + sep)) {
+        problems.push(`workspace link ${shown}: resolves to ${target}, outside this repo`);
+        bad.push(path);
+      }
+    }
+  }
+  if (bad.length > 0)
+    problems.push(`repair from the repo root: rm ${bad.join(" ")} && ${LINK_REPAIR}`);
+  return problems;
+}
+
 function doctor() {
   const problems = [];
   const major = Number(process.versions.node.split(".")[0]);
   if (major < MIN_NODE_MAJOR) {
     problems.push(`Node ${process.versions.node} is too old; install Node >= ${MIN_NODE_MAJOR}`);
   }
+  const linkProblems = workspaceLinkProblems(ROOT);
+  problems.push(...linkProblems);
   const require = createRequire(join(ROOT, "packages/cli/package.json"));
-  for (const dep of ["commander", "@trellis/core"]) {
+  // A bad link also fails to resolve; `pnpm install` would not repair it, so skip that advice.
+  for (const dep of linkProblems.length > 0 ? [] : ["commander", "@trellis/core"]) {
     try {
       require.resolve(dep);
     } catch {

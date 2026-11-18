@@ -1,0 +1,8 @@
+with-copy: offline `pnpm install` in the copy exited 1; the pnpm store or cache lacks a package of pnpm-lock.yaml. Run `pnpm install --frozen-lockfile --force --config.optimistic-repeat-install=false` in this repo first (a plain `pnpm install` reports "Already up to date" and refetches nothing; `--force` also installs optional dependencies of every platform):
+Scope: all 3 workspace projects
+✓ Lockfile passes supply-chain policies (verified 7h ago)
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +173
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+[ERR_PNPM_NO_OFFLINE_TARBALL] A package is missing from the store but cannot download it in offline mode. The missing package may be downloaded from https://registry.npmjs.org/typescript-eslint/-/typescript-eslint-8.73.0.tgz.
