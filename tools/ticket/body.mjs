@@ -1,0 +1,286 @@
+// Ticket markdown: sections, ticket lint, `## Related`, blockers, proof ids, the ticket file of
+// `new`, the branch slug, and the PR title and body `ship` writes. Pure; no IO.
+import { renderReview } from "../review.mjs";
+
+const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
+/** Playbook → conventional commit type of the PR title. */
+const PR_TYPES = new Map([
+  ["feature", "feat"],
+  ["bugfix", "fix"],
+  ["chore", "chore"],
+]);
+export const PLAYBOOKS = [...PR_TYPES.keys()];
+// `[X]` counts as ticked, as on GitHub and in `normaliseCriteria`: a criterion whose box changes
+// case keeps both its id and the frozen hash.
+const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
+const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
+const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
+const RELATED_KINDS = ["pattern", "touches", "follow-up-of"];
+const RELATED_LINE = new RegExp(`^- #(\\d+) \\((${RELATED_KINDS.join("|")})\\): (\\S.*)$`);
+const RELATED_FORMAT = '"- #<N> (<kind>): <why>"';
+const RELATED_ACTIVE = ["In progress", "In review"];
+const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
+const CONVENTIONAL_TITLE = /^[a-z]+(\([a-z0-9-]+\))?!?: /;
+
+/**
+ * Lines of a markdown body as `{ line, h2, h1 }`: `h2` is the name of a `## ` heading, `h1` marks a
+ * `# ` heading; lines inside fenced code are never headings.
+ */
+function markdownLines(body) {
+  const lines = [];
+  let fence = null;
+  for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    let h2 = null;
+    let h1 = false;
+    if (fence === null && marker === undefined) {
+      h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
+      h1 = h2 === null && /^# /.test(line);
+    }
+    if (marker !== undefined) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+    }
+    lines.push({ line, h2, h1 });
+  }
+  return lines;
+}
+
+/** Splits a markdown body into `## ` sections (fenced code is not scanned for headings). */
+export function parseSections(body) {
+  const sections = new Map();
+  const duplicates = [];
+  let current = null;
+  for (const { line, h2, h1 } of markdownLines(body)) {
+    if (h2 !== null) {
+      if (sections.has(h2)) duplicates.push(h2);
+      current = [];
+      sections.set(h2, current);
+      continue;
+    }
+    if (h1) {
+      current = null;
+      continue;
+    }
+    current?.push(line);
+  }
+  const content = new Map();
+  for (const [name, lines] of sections) {
+    content.set(
+      name,
+      lines
+        .join("\n")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .trim(),
+    );
+  }
+  return { sections: content, duplicates };
+}
+
+/** Lint errors for an agent-workable ticket body; empty means valid. */
+export function lintTicketBody(body) {
+  const { sections, duplicates } = parseSections(body);
+  const errors = [];
+  for (const name of new Set(duplicates)) {
+    if (SECTIONS.includes(name) || name === "Related") {
+      errors.push(`section "## ${name}" appears more than once`);
+    }
+  }
+  for (const name of SECTIONS) {
+    const text = sections.get(name);
+    if (text === undefined) errors.push(`missing section "## ${name}"`);
+    else if (text === "") errors.push(`section "## ${name}" is empty`);
+  }
+
+  const proof = sections.get("Proof criteria");
+  if (proof) {
+    const ids = [];
+    // Top-level bullets must be proof lines; any other line naming **P<n>** (indented, numbered)
+    // is a malformed criterion that `proofIds` and `coverage` would silently skip.
+    for (const line of proof.split("\n")) {
+      if (!/^[-*] /.test(line) && !/\*\*P\d+\*\*/.test(line)) continue;
+      const match = PROOF_LINE.exec(line);
+      if (!match) {
+        errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
+        continue;
+      }
+      if (ids.includes(match[1])) errors.push(`proof id ${match[1]} is used twice`);
+      ids.push(match[1]);
+    }
+    if (ids.length === 0) {
+      errors.push(`"## Proof criteria" needs at least one line like "- [ ] **P1** <behavior>"`);
+    }
+  }
+
+  const blocked = sections.get("Blocked by");
+  if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
+    errors.push(`"## Blocked by" must be "none" or one line like "#12, #13"; got "${blocked}"`);
+  }
+
+  const playbook = sections.get("Playbook");
+  if (playbook && !PLAYBOOKS.includes(playbook)) {
+    errors.push(`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`);
+  }
+
+  const related = sections.get("Related");
+  if (related !== undefined) {
+    const kinds = `kind is one of ${RELATED_KINDS.join(", ")}`;
+    const lines = related.split("\n").filter((line) => /^[-*] /.test(line));
+    if (lines.length === 0) {
+      errors.push(`"## Related" needs at least one line like ${RELATED_FORMAT}; ${kinds}`);
+    }
+    for (const line of lines) {
+      if (!RELATED_LINE.test(line)) {
+        errors.push(`"## Related" line "${line}" does not match ${RELATED_FORMAT}; ${kinds}`);
+      }
+    }
+  }
+  return errors;
+}
+
+/** References under the optional `## Related` section: `[{ number, kind, why }]`. */
+export function parseRelated(body) {
+  const text = parseSections(body).sections.get("Related") ?? "";
+  return text.split("\n").flatMap((line) => {
+    const match = RELATED_LINE.exec(line);
+    return match ? [{ number: Number(match[1]), kind: match[2], why: match[3] }] : [];
+  });
+}
+
+/**
+ * The `Related:` block that `start` prints. Each reference carries its fetched state:
+ * `{ number, kind, title, state, status, mergedPrUrl }`, or `{ number, kind, error }` when the
+ * lookup failed. Empty when there are no references.
+ */
+export function relatedStatusLines(refs) {
+  if (refs.length === 0) return [];
+  const lines = ["Related:"];
+  const warnings = [];
+  for (const ref of refs) {
+    if (ref.error !== undefined) {
+      lines.push(`  #${ref.number} (${ref.kind}): lookup failed: ${ref.error}`);
+      continue;
+    }
+    const status = ref.status ?? "not on the board";
+    const pr = ref.mergedPrUrl ? `, merged in ${ref.mergedPrUrl}` : "";
+    lines.push(
+      `  #${ref.number} (${ref.kind}) ${ref.title}: ${ref.state.toLowerCase()}, ${status}${pr}`,
+    );
+    if (ref.kind === "touches" && RELATED_ACTIVE.includes(ref.status)) {
+      warnings.push(
+        `warning: #${ref.number} touches the same area and is ${ref.status}; expect to merge main (git merge origin/main) before ship`,
+      );
+    }
+  }
+  return [...lines, ...warnings];
+}
+
+/** Issue numbers listed under `## Blocked by` (empty for `none` or a missing section). */
+export function parseBlockers(body) {
+  const text = parseSections(body).sections.get("Blocked by") ?? "";
+  return [...new Set([...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
+}
+
+/** Proof criterion ids (`P1`, `P2`, …) in the order they appear. */
+export function proofIds(body) {
+  const text = parseSections(body).sections.get("Proof criteria") ?? "";
+  const ids = text
+    .split("\n")
+    .map((line) => PROOF_LINE.exec(line)?.[1])
+    .filter((id) => id !== undefined);
+  return [...new Set(ids)];
+}
+
+/** First non-empty line `# <title>` is the title; the rest is the body. */
+export function parseTicketFile(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const first = lines.findIndex((line) => line.trim() !== "");
+  const title = first === -1 ? undefined : /^# (.+)$/.exec(lines[first])?.[1]?.trim();
+  if (!title) return null;
+  return {
+    title,
+    body: `${lines
+      .slice(first + 1)
+      .join("\n")
+      .trim()}\n`,
+  };
+}
+
+/** Branch-name slug: lowercase ASCII words joined by `-`, at most `max` characters. */
+export function slug(title, max = 40) {
+  const words = title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return words.slice(0, max).replace(/-+$/, "") || "ticket";
+}
+
+/**
+ * Pull request body: closing keyword, proof criteria section (`criteriaSection`; null: none),
+ * evidence summary, review record (null: none recorded), protected paths.
+ */
+export function renderPrBody(
+  issue,
+  evidenceSummary,
+  protectedHits,
+  review = null,
+  criteria = null,
+) {
+  const protectedList = protectedHits.length
+    ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
+    : "none";
+  return [
+    `Closes #${issue}`,
+    "",
+    ...(criteria === null ? [] : ["## Proof criteria", "", criteria.trim(), ""]),
+    "## Evidence",
+    "",
+    evidenceSummary.trim(),
+    "",
+    "## Review",
+    "",
+    renderReview(review),
+    "",
+    "## Protected paths",
+    "",
+    protectedList,
+    "",
+  ].join("\n");
+}
+
+/**
+ * The PR body `ship` writes over `oldBody` (null for a new PR): the generated body, followed by
+ * every `## ` section of the old body that the generated body does not contain, kept verbatim, so
+ * notes added by hand survive a re-ship.
+ */
+export function mergePrBody(oldBody, generated) {
+  const own = new Set(parseSections(generated).sections.keys());
+  const kept = [];
+  let current = null;
+  for (const { line, h2 } of markdownLines(oldBody ?? "")) {
+    if (h2 !== null) {
+      current = own.has(h2) ? null : [line];
+      if (current) kept.push(current);
+      continue;
+    }
+    current?.push(line);
+  }
+  if (kept.length === 0) return generated;
+  return `${generated.trimEnd()}\n\n${kept.map((lines) => lines.join("\n").trimEnd()).join("\n\n")}\n`;
+}
+
+/**
+ * Conventional PR title (the squash commit title): `<type>(<scope>): <title>`. `type` comes from
+ * `## Playbook`, `scope` from the first module label the issue carries; a title that is
+ * conventional already is kept. Null when the playbook is unknown.
+ */
+export function prTitle(issue) {
+  if (CONVENTIONAL_TITLE.test(issue.title)) return issue.title;
+  const type = PR_TYPES.get(parseSections(issue.body ?? "").sections.get("Playbook") ?? "");
+  if (type === undefined) return null;
+  const labels = new Set((issue.labels ?? []).map((label) => label.name));
+  const scope = PR_SCOPES.find((name) => labels.has(name));
+  return scope === undefined ? `${type}: ${issue.title}` : `${type}(${scope}): ${issue.title}`;
+}

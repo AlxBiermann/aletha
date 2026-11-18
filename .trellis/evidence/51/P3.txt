@@ -1,0 +1,10 @@
+tools/ticket.test.mjs: identical to d9065ed outside its import statements
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+
+ Test Files  1 passed (1)
+      Tests  95 passed (95)
+   Start at  22:00:54
+   Duration  4.11s (tests 99%)
+
