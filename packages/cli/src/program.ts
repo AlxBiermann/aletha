@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
 import { Command } from "commander";
+// A JSON import, not a runtime read: `pnpm promote` inlines it, so the bundle in tools/vendor/
+// reports this version without a package.json next to it.
+import packageJson from "../package.json" with { type: "json" };
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { mapCommand } from "./map/index.ts";
@@ -7,9 +9,7 @@ import { policyCommand } from "./policy/index.ts";
 
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
 export function createProgram(): Command {
-  const { version } = JSON.parse(
-    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
-  ) as { version: string };
+  const { version } = packageJson;
   return new Command("trellis")
     .description("Trust layer between coding harness and merge button")
     .version(version)

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "gate": "node tools/gate/run.mjs"
+    "gate": "node tools/gate/run.mjs",
+    "promote": "node tools/promote.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10",
@@ -17,6 +18,7 @@
     "eslint": "^10",
     "globals": "^17",
     "prettier": "^3",
+    "rolldown": "1.2.19",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73",
     "vitest": "^5"

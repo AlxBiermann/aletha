@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 6,
+  "reviewer": "omp reviewer Ticket6.ReviewT6 (review of d5a14a3), omp reviewer Ticket6.ReReviewT6 (re-reviews of 0095610 and of e981ca1, the re-promoted bundle after merging main)",
+  "changedHash": "13ac2f87391f90dbed809f59f4bd0046f638d267937cba3dda6a4e887b1c042a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/feature-map.mjs",
+      "line": 16,
+      "summary": "When `refs/remotes/origin/main` is missing and the judged clone has a tag or branch literally named `refs/remotes/origin/main`, git falls back to it and `map-drift` is green instead of red; fix by failing in `drift()` unless `git show-ref --verify --quiet refs/remotes/origin/main` exits 0 in `root`, with a rejecting test.",
+      "resolution": "wontfix: unreachable in CI, where `pr/` is fetched with `fetch-depth: 0` and the exact remote ref always exists and wins; locally it needs a deleted remote ref plus a hand-made ref of that exact name, and the CI `gate` still judges the PR."
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote.mjs",
+      "line": 26,
+      "summary": "`COMMENT_LINE` skips a whole line that merely starts with a block comment, so `foreignImports(\"/* @__PURE__ */ import(name);\")` returns `[]`; fix by stripping `/* … */` segments before scanning and skipping only lines that are then empty or start with `//` or `*`, with a rejecting test.",
+      "resolution": "wontfix: the committed bundle has no such line (the reviewer checked), and a line scan cannot be a parser anyway; the human merging a promote PR reads the source diff and runs `pnpm promote --check`, which the docs require."
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/6/evidence.json",
+      "line": 28,
+      "summary": "P3 is vacuous, because `pnpm promote --check` exits 1 with the same \"differs\" line in an unmodified `<copy>`; fix by building a baseline in the copy first (`pnpm promote && pnpm promote --check && <bump> && pnpm promote --check`) and asserting both result lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/promote.mjs",
+      "line": 52,
+      "summary": "Bundle bytes depend on checkout layout, because rolldown's `// <path>` comments are cwd-relative after symlink resolution; fix by making `build` reject or normalise any module comment that leaves the repo root and stating the real-install precondition in the docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 124,
+      "summary": "\"No config file is discovered\" is false, because rolldown's `tsconfig` option defaults to auto-discovery; fix by passing `--tsconfig` explicitly, correcting the sentence, and adding `tsconfig.base.json` to the reviewer's diff paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/promote.mjs",
+      "line": 29,
+      "summary": "`foreignImports` only sees static `import`/`export … from` statements, so the \"imports only Node builtins\" guarantee is not enforced; fix by also rejecting `createRequire`/`__require(` and `import(` with a non-`node:` or non-literal specifier outside comment lines, with rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/feature-map.mjs",
+      "line": 13,
+      "summary": "The base `origin/main` can be shadowed by a tag of that name, which turns `map-drift` green; fix by passing `refs/remotes/origin/main`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 152,
+      "summary": "The reviewer instruction `pnpm install --frozen-lockfile` on the PR head runs lifecycle scripts from unprotected `packages/*/package.json`; fix by writing `pnpm install --frozen-lockfile --ignore-scripts`, as `gate.yml` does for the same reason.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/feature-map.test.mjs",
+      "line": 44,
+      "summary": "The git helper commits without `-c commit.gpgsign=false`, unlike `tools/review.test.mjs`, `tools/lib/git.test.mjs` and `drive.mjs`, so the tests fail under a global signing config; fix by adding the flag.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/promote.mjs",
+      "line": 62,
+      "summary": "The warning filter and the `--check` comparison are decision logic between spawns with no unit test (checklist 9); fix by extracting a pure exported function such as `rolldownWarnings(out)` with a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/feature-map.mjs",
+      "line": 13,
+      "summary": "`DRIFT_BASE` is exported without an importer and is another hard-coded `origin/main` (checklist 13 and 14); fix by dropping `export` or importing it in the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/feature-map.mjs",
+      "line": 41,
+      "summary": "The drift result regex accepts `map drift ok: 0 map file(s)`, so `--only map-drift` passes on a tree without maps; fix by requiring `[1-9]\\d* map file\\(s\\)` as `lint` does.",
+      "resolution": "fixed"
+    }
+  ]
+}
