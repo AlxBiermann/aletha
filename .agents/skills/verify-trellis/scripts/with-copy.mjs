@@ -9,11 +9,12 @@ import {
   mkdirSync,
   readdirSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
 import { constants } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { EVIDENCE_RUN_ENV, shellJoin } from "../../../../tools/evidence.mjs";
 import { ENV, OWNER_MARKER, ROOT, git, initRepo, makeTempDir } from "./drive.mjs";
 
@@ -24,10 +25,13 @@ const PROBE_BRANCH = "agent/999-probe";
 /** CI and evidence variables that make repo tools act on the caller's branch instead of the copy. */
 const DROPPED_VARS = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", EVIDENCE_RUN_ENV];
 /**
- * pnpm keys its install state by absolute project path, so in the copy every `pnpm <script>` would
- * first run `pnpm install`, writing through the `node_modules` links into this repo.
+ * pnpm's install-before-run stays off, so a proof that edits a manifest does not start an online
+ * install with lifecycle scripts in the copy. Safety does not rest on it: the copy's install is
+ * its own (`installDependencies`), so an install there cannot reach this repo's `node_modules`.
  */
 const NO_INSTALL = { pnpm_config_verify_deps_before_run: "false" };
+/** Lines of pnpm's output a failed install reports. */
+const PNPM_TAIL_LINES = 10;
 
 /** Paths git would commit from the working tree: tracked plus untracked, minus ignored. */
 function listFiles() {
@@ -59,36 +63,60 @@ function copyFiles(files, dir) {
   }
 }
 
-/**
- * Gives the copy dependencies: the root `node_modules` as a link to this repo's; each
- * `packages/*` one as a real directory mirrored by `mirrorLinks`, so that workspace links such as
- * `@trellis/core -> ../../../core` resolve inside the copy. Returns the created paths.
- */
-function linkDependencies(dir) {
-  const linked = [];
-  if (existsSync(join(ROOT, "node_modules"))) {
-    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
-    linked.push("node_modules");
-  }
-  const packages = existsSync(join(ROOT, "packages")) ? readdirSync(join(ROOT, "packages")) : [];
-  for (const path of packages.map((name) => `packages/${name}/node_modules`)) {
-    if (!existsSync(join(ROOT, path))) continue;
-    mirrorLinks(join(ROOT, path), join(dir, path));
-    linked.push(path);
-  }
-  return linked;
+/** Runs pnpm in `cwd` without colour; returns `{ code, stdout, stderr }`. */
+function pnpm(args, cwd) {
+  const result = spawnSync("pnpm", args, {
+    cwd,
+    encoding: "utf8",
+    env: { ...ENV, NO_COLOR: "1" },
+  });
+  if (result.error) throw result.error;
+  return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** Mirrors `from` into `to`: links keep their target text, `@scope` dirs recurse, rest link back. */
-function mirrorLinks(from, to) {
-  mkdirSync(to, { recursive: true });
-  for (const entry of readdirSync(from, { withFileTypes: true })) {
-    const source = join(from, entry.name);
-    const target = join(to, entry.name);
-    if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-    else if (entry.isDirectory() && entry.name.startsWith("@")) mirrorLinks(source, target);
-    else symlinkSync(source, target);
+/**
+ * Gives the copy its own `node_modules`: installed offline from the store this repo's install
+ * came from, without lifecycle scripts, each package a clone or a copy (a hard link would share
+ * its inode with this repo's install). Nothing in the copy links into this repo's `node_modules`,
+ * so a pnpm command run there, also an install or the install pnpm starts before a script, writes
+ * only into the copy (#102: such an install re-pointed `@trellis/core` through linked
+ * directories). Returns the created `node_modules` directories, relative to `dir`.
+ */
+function installDependencies(dir) {
+  const store = pnpm(["store", "path"], ROOT);
+  const storeDir = store.stdout.trim();
+  if (store.code !== 0 || !isAbsolute(storeDir)) {
+    throw new Error(`\`pnpm store path\` exited ${store.code}: ${store.stderr.trim() || storeDir}`);
   }
+  const install = pnpm(
+    [
+      "install",
+      "--frozen-lockfile",
+      "--offline",
+      "--ignore-scripts",
+      `--store-dir=${storeDir}`,
+      "--config.package-import-method=clone-or-copy",
+    ],
+    dir,
+  );
+  if (install.code !== 0) {
+    const tail = (install.stdout + install.stderr)
+      .replaceAll(realpathSync(dir), "<copy>")
+      .replaceAll(dir, "<copy>")
+      .replaceAll(storeDir, "<store>")
+      .trimEnd()
+      .split("\n")
+      .slice(-PNPM_TAIL_LINES)
+      .join("\n");
+    throw new Error(
+      `offline \`pnpm install\` in the copy exited ${install.code}; run \`pnpm install\` in this ` +
+        `repo first, so that the pnpm store holds every package of pnpm-lock.yaml:\n${tail}`,
+    );
+  }
+  const packages = existsSync(join(dir, "packages")) ? readdirSync(join(dir, "packages")) : [];
+  return ["node_modules", ...packages.map((name) => `packages/${name}/node_modules`)].filter(
+    (path) => existsSync(join(dir, path)),
+  );
 }
 
 /** One commit of everything but `excluded`, `origin/main` at it, `agent/999-probe` checked out. */
@@ -121,8 +149,8 @@ function main(argv) {
   try {
     dir = makeTempDir();
     copyFiles(listFiles(), dir);
-    const linked = linkDependencies(dir);
-    if (flags.includes("--git")) makeRepo(dir, [...linked, OWNER_MARKER]);
+    const installed = installDependencies(dir);
+    if (flags.includes("--git")) makeRepo(dir, [...installed, OWNER_MARKER]);
     const env = Object.fromEntries(
       Object.entries(ENV).filter(([name]) => !DROPPED_VARS.includes(name)),
     );
