@@ -1,0 +1,206 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import {
+  RatchetInputError,
+  compareCounts,
+  countViolations,
+  isRepoPath,
+  parseBaseline,
+  parseEslintResults,
+  serializeBaseline,
+} from "@trellis/core";
+import type { CountChange, RuleLessMessage, ViolationCounts } from "@trellis/core";
+
+const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
+const FIX_RULE_LESS =
+  "fix: a message without a rule id is a parse error; fix the file so ESLint can parse it";
+
+/** A refusal: its lines go to stderr and the command exits 1. */
+class RatchetFailure extends Error {
+  readonly lines: readonly string[];
+
+  constructor(lines: readonly string[]) {
+    super(lines.join("\n"));
+    this.lines = lines;
+  }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * `filePath` (absolute, or relative to `root`) as a repo-relative POSIX path, or `null` when it is
+ * `root` itself or lies outside it. ESLint writes `filePath`s under `process.cwd()`, which has its
+ * symlinks resolved; `root` must be that same directory.
+ */
+function toRepoPath(filePath: string, root: string): string | null {
+  const rel = relative(root, resolve(root, filePath));
+  const posix = sep === "/" ? rel : rel.split(sep).join("/");
+  return isAbsolute(rel) || !isRepoPath(posix) ? null : posix;
+}
+
+interface Linted {
+  readonly files: number;
+  readonly counts: ViolationCounts;
+  readonly ruleLess: readonly RuleLessMessage[];
+}
+
+/** Counts the violations in the `eslint -f json` output at `path`, file paths relative to the cwd. */
+function readLinted(path: string): Linted {
+  const header = `eslint json invalid: ${path}`;
+  let results;
+  try {
+    results = parseEslintResults(JSON.parse(readFileSync(path, "utf8")) as unknown);
+  } catch (error) {
+    const issues = error instanceof RatchetInputError ? error.issues : [errorText(error)];
+    throw new RatchetFailure([header, ...issues.map((line) => `  ${line}`)]);
+  }
+  const root = process.cwd();
+  const outside: string[] = [];
+  const files = results.map(({ filePath, messages }) => {
+    const file = toRepoPath(filePath, root);
+    if (file === null) outside.push(`  ${JSON.stringify(filePath)}`);
+    return { file: file ?? filePath, messages };
+  });
+  if (outside.length > 0) {
+    throw new RatchetFailure([
+      `${header}: file(s) outside the working directory; run trellis from the directory ESLint ran in`,
+      ...outside,
+    ]);
+  }
+  return { files: new Set(files.map(({ file }) => file)).size, ...countViolations(files) };
+}
+
+/** Reads and validates the baseline at `path`; returns its text and counts. */
+function readBaseline(path: string): { text: string; counts: ViolationCounts } {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new RatchetFailure([
+        `ratchet: no baseline at ${path}; create it with \`trellis ratchet update --init --eslint-json <file>\``,
+      ]);
+    }
+    throw error;
+  }
+  try {
+    return { text, counts: parseBaseline(JSON.parse(text) as unknown).counts };
+  } catch (error) {
+    const issues = error instanceof RatchetInputError ? error.issues : [errorText(error)];
+    throw new RatchetFailure([`baseline invalid: ${path}`, ...issues.map((line) => `  ${line}`)]);
+  }
+}
+
+function total(counts: ViolationCounts): number {
+  let sum = 0;
+  for (const rules of counts.values()) for (const count of rules.values()) sum += count;
+  return sum;
+}
+
+/** The offender lines, a summary naming `verdict`, and the fix lines for what was found. */
+function offenderReport(
+  grown: readonly CountChange[],
+  ruleLess: readonly RuleLessMessage[],
+  verdict: string,
+): string[] {
+  return [
+    ...ruleLess.map(({ file, line, column, message }) => {
+      const at = [line, column].filter((n) => n !== undefined).map((n) => `:${String(n)}`);
+      return `${file}${at.join("")} no rule id: ${message}`;
+    }),
+    ...grown.map(
+      ({ file, rule, current, allowed }) =>
+        `${file}: ${rule} ${String(current)} > ${String(allowed)} allowed`,
+    ),
+    `${verdict}: ${String(grown.length)} count(s) above the baseline, ${String(ruleLess.length)} message(s) without a rule id`,
+    ...(grown.length > 0 ? [FIX_GROWN] : []),
+    ...(ruleLess.length > 0 ? [FIX_RULE_LESS] : []),
+  ];
+}
+
+function check(eslintJson: string, baselinePath: string): void {
+  const linted = readLinted(eslintJson);
+  const { grown, shrunk } = compareCounts(linted.counts, readBaseline(baselinePath).counts);
+  if (grown.length > 0 || linted.ruleLess.length > 0) {
+    throw new RatchetFailure(offenderReport(grown, linted.ruleLess, "ratchet check failed"));
+  }
+  const below =
+    shrunk.length === 0
+      ? ""
+      : `; ${String(shrunk.length)} count(s) below it, run \`trellis ratchet update\` to lower it`;
+  console.log(
+    `ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${baselinePath}${below}`,
+  );
+}
+
+function update(eslintJson: string, baselinePath: string): void {
+  const linted = readLinted(eslintJson);
+  const baseline = readBaseline(baselinePath);
+  const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
+  if (grown.length > 0 || linted.ruleLess.length > 0) {
+    throw new RatchetFailure([
+      ...offenderReport(grown, linted.ruleLess, "ratchet update refused"),
+      `ratchet update: nothing written to ${baselinePath}`,
+    ]);
+  }
+  const text = serializeBaseline(linted.counts);
+  if (text === baseline.text) {
+    console.log(`ratchet update: ${baselinePath} unchanged`);
+    return;
+  }
+  // Through a temp file and a rename, so no reader sees half a baseline.
+  const temp = `${baselinePath}.${String(process.pid)}.tmp`;
+  writeFileSync(temp, text);
+  renameSync(temp, baselinePath);
+  for (const { file, rule, current, allowed } of shrunk) {
+    console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
+  }
+  console.log(
+    `ratchet update: wrote ${baselinePath}, ${String(shrunk.length)} count(s) lowered, ${String(total(linted.counts))} violation(s) remain`,
+  );
+}
+
+function init(eslintJson: string, baselinePath: string): void {
+  const exists = `ratchet update --init: ${baselinePath} exists; run \`trellis ratchet update\` to lower it`;
+  if (existsSync(baselinePath)) throw new RatchetFailure([exists]);
+  const linted = readLinted(eslintJson);
+  if (linted.ruleLess.length > 0) {
+    throw new RatchetFailure([
+      ...offenderReport([], linted.ruleLess, "ratchet update --init refused"),
+      `ratchet update --init: nothing written to ${baselinePath}`,
+    ]);
+  }
+  mkdirSync(dirname(resolve(baselinePath)), { recursive: true });
+  try {
+    writeFileSync(baselinePath, serializeBaseline(linted.counts), { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new RatchetFailure([exists]);
+    throw error;
+  }
+  console.log(
+    `ratchet update --init: wrote ${baselinePath}, ${String(total(linted.counts))} violation(s) in ${String(linted.counts.size)} file(s)`,
+  );
+}
+
+/** Runs one ratchet action; prints a refusal to stderr and returns the exit code. */
+export function runRatchet(
+  action: "check" | "update" | "init",
+  eslintJson: string,
+  baselinePath: string,
+): number {
+  try {
+    if (action === "check") check(eslintJson, baselinePath);
+    else if (action === "update") update(eslintJson, baselinePath);
+    else init(eslintJson, baselinePath);
+    return 0;
+  } catch (error) {
+    if (error instanceof RatchetFailure) {
+      for (const line of error.lines) console.error(line);
+      return 1;
+    }
+    console.error(`ratchet: ${errorText(error)}`);
+    return 1;
+  }
+}

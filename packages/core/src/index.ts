@@ -1,4 +1,14 @@
 export {
+  RatchetInputError,
+  compareCounts,
+  countViolations,
+  isRepoPath,
+  parseBaseline,
+  parseEslintResults,
+  serializeBaseline,
+} from "./baseline.ts";
+export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
+export {
   EVIDENCE_ROOT,
   EvidenceError,
   evidenceBundlePath,

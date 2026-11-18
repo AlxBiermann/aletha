@@ -1,0 +1,40 @@
+import { Command } from "commander";
+import { runRatchet } from "./ratchet.ts";
+
+const DEFAULT_BASELINE_PATH = ".trellis/baseline.json";
+
+interface RatchetOptions {
+  eslintJson: string;
+  baseline: string;
+  init?: true | undefined;
+}
+
+/** `trellis ratchet check|update --eslint-json <file> [--baseline <file>]`. */
+export function ratchetCommand(): Command {
+  const ratchet = new Command("ratchet").description(
+    "existing lint violations stay allowed but may only shrink (.trellis/baseline.json)",
+  );
+  const withOptions = (command: Command) =>
+    command
+      .requiredOption(
+        "--eslint-json <file>",
+        "output of `eslint -f json`, run from the working directory (the repo root)",
+      )
+      .option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
+  withOptions(
+    ratchet
+      .command("check")
+      .description("fail when a rule/file count exceeds the baseline or ESLint could not parse"),
+  ).action(({ eslintJson, baseline }: RatchetOptions) => {
+    process.exitCode = runRatchet("check", eslintJson, baseline);
+  });
+  withOptions(
+    ratchet
+      .command("update")
+      .description("lower the baseline to the current counts; refuse if any count grew")
+      .option("--init", "create the baseline from the current counts; refuse if it exists"),
+  ).action(({ eslintJson, baseline, init }: RatchetOptions) => {
+    process.exitCode = runRatchet(init === true ? "init" : "update", eslintJson, baseline);
+  });
+  return ratchet;
+}
