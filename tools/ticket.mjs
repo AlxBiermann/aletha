@@ -12,13 +12,21 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
-import { bundleDir, readBundle } from "./lib/evidence-bundle.mjs";
+import {
+  CRITERIA_FILE,
+  bundleDir,
+  criteriaPath,
+  readBundle,
+  readCriteria,
+  textHash,
+} from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import {
   REVIEW_HINT,
   changedHash,
+  codeSpan,
   prReview,
   readReview,
   renderReview,
@@ -33,7 +41,7 @@ const USAGE = `usage:
   node tools/ticket.mjs next
   node tools/ticket.mjs start <N>
   node tools/ticket.mjs coverage [--root <dir>]
-  node tools/ticket.mjs ship
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"`;
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
@@ -44,7 +52,9 @@ const PR_TYPES = new Map([
   ["chore", "chore"],
 ]);
 const PLAYBOOKS = [...PR_TYPES.keys()];
-const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
+// `[X]` counts as ticked, as on GitHub and in `normaliseCriteria`: a criterion whose box changes
+// case keeps both its id and the frozen hash.
+const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
 const RELATED_KINDS = ["pattern", "touches", "follow-up-of"];
@@ -55,7 +65,13 @@ const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
 const NO_CHECKS_WAIT_MS = 60 * 1000;
 const FAILED_LOG_LINES = 80;
 const STATUS_SETTLE_MS = 3000;
-const ISSUE_FIELDS = "number,title,body,state,url,labels";
+const ISSUE_FIELDS = "number,title,body,state,url,labels,author";
+/** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
+const RED_FIELDS = "number,title,labels,author";
+/** Commits `start` lists when it resumes a branch. */
+const RESUME_COMMITS = 20;
+/** Module of the judge on origin/main whose allowlist decides whether `criteria.json` may exist. */
+const JUDGE_BUNDLE_MODULE = "tools/lib/evidence-bundle.mjs";
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
 const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
@@ -238,6 +254,161 @@ export function proofIds(body) {
   return [...new Set(ids)];
 }
 
+/**
+ * The `## Proof criteria` section as `criteriaHash` hashes it: read like `parseSections` (LF line
+ * endings, HTML comments dropped, trimmed), trailing spaces and tabs removed from every line, and
+ * every ticked box (`- [x]`, `- [X]`) unticked. Throws when the body has no such section.
+ */
+export function normaliseCriteria(body) {
+  const text = parseSections(body).sections.get("Proof criteria");
+  if (text === undefined || text === "") {
+    throw new Error('the body has no "## Proof criteria" section');
+  }
+  return text
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/, "").replace(/^(\s*[-*] )\[[xX]\]/, "$1[ ]"))
+    .join("\n");
+}
+
+/** sha256 of the normalised `## Proof criteria` section (`normaliseCriteria`). */
+export function criteriaHash(body) {
+  return textHash(normaliseCriteria(body));
+}
+
+/** The `criteria.json` record `start` writes for the normalised `criteria` text, frozen on `at`. */
+export function freezeCriteria({ issue, criteria, at }) {
+  return { schema: 1, issue, hash: textHash(criteria), criteria, frozenAt: at, changes: [] };
+}
+
+/**
+ * Whether the live criteria (`liveHash`) are the frozen ones of `issue`: `frozen` is the validated
+ * `criteria.json` record, or null when there is none. They are when `liveHash` equals the frozen
+ * `hash` or the `hash` of the last recorded change. Returns `{ ok: true, reason }` (`reason` of
+ * that change, null for the frozen hash) or `{ ok: false, cause, next }`.
+ */
+export function criteriaVerdict({ frozen, liveHash, issue }) {
+  const file = criteriaPath(issue);
+  if (frozen === null) {
+    return {
+      ok: false,
+      cause: `#${issue} has no frozen proof criteria (${file} is missing)`,
+      next: `freeze them: node tools/ticket.mjs start ${issue} (it commits ${file}), then run the command again`,
+    };
+  }
+  if (liveHash === frozen.hash) return { ok: true, reason: null };
+  const last = frozen.changes.at(-1);
+  if (last !== undefined && liveHash === last.hash) return { ok: true, reason: last.reason };
+  const accepted = (last ?? frozen).hash.slice(0, 12);
+  return {
+    ok: false,
+    cause: `the proof criteria of #${issue} changed after start (${file} accepts ${accepted}, the issue now hashes to ${liveHash.slice(0, 12)})`,
+    next: 'if the change is intended, say why: node tools/ticket.mjs ship --criteria-changed "<reason>" (the reason goes into the PR body); otherwise restore the criteria in the issue',
+  };
+}
+
+/**
+ * `frozen` with the change to `liveHash` appended as `{ at, hash, reason }`, or null when the live
+ * criteria already pass `criteriaVerdict` (nothing to record).
+ */
+export function recordCriteriaChange(frozen, { liveHash, reason, at }) {
+  if (criteriaVerdict({ frozen, liveHash, issue: frozen.issue }).ok) return null;
+  return { ...frozen, changes: [...frozen.changes, { at, hash: liveHash, reason }] };
+}
+
+/**
+ * Transition from tools without frozen criteria: whether a ticket branch must carry
+ * `criteria.json`. CI judges with origin/main's tools, whose evidence-folder allowlist rejects a
+ * file it does not know, so nothing is frozen while that judge's bundle module (`judgeSource`,
+ * its text) does not name it. Null (origin/main unreadable) fails closed.
+ */
+export function criteriaRequired(judgeSource) {
+  return judgeSource === null || judgeSource.includes(CRITERIA_FILE);
+}
+
+/** Lines of `before` missing in `after` (`removed`) and the reverse (`added`), each in order. */
+function lineDiff(before, after) {
+  const missing = (from, to) => {
+    const left = new Map();
+    for (const line of to) left.set(line, (left.get(line) ?? 0) + 1);
+    return from.filter((line) => {
+      const count = left.get(line) ?? 0;
+      if (count === 0) return true;
+      left.set(line, count - 1);
+      return false;
+    });
+  };
+  const a = before.split("\n");
+  const b = after.split("\n");
+  return { removed: missing(a, b), added: missing(b, a) };
+}
+
+/** A code fence longer than every backtick run in `text`. */
+function fenceFor(text) {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  return "`".repeat(Math.max(3, longest + 1));
+}
+
+/**
+ * Body of the PR's `## Proof criteria` section: the frozen hash and date, a table of every change
+ * recorded with `ship --criteria-changed` (date, hash, reason as inline code, so no Markdown,
+ * mention or closing keyword in it renders), and the lines removed from and added to the frozen
+ * text in the live, normalised `liveCriteria`. `frozen` null: not frozen (transition).
+ */
+export function criteriaSection(frozen, liveCriteria) {
+  if (frozen === null) {
+    return "Not frozen: this ticket started before `start` froze proof criteria, and the judge on origin/main does not know `criteria.json` yet.";
+  }
+  const lines = [
+    `Frozen at \`start\` on ${frozen.frozenAt}: sha256 \`${frozen.hash}\` (\`${criteriaPath(frozen.issue)}\`).`,
+  ];
+  if (frozen.changes.length > 0) {
+    lines.push("", "Changed after `start` (`ship --criteria-changed`):", "");
+    lines.push("| date | now sha256 | reason |", "| --- | --- | --- |");
+    for (const change of frozen.changes) {
+      const hash = codeSpan(change.hash.slice(0, 12));
+      lines.push(`| ${change.at} | ${hash} | ${codeSpan(change.reason.trim())} |`);
+    }
+  }
+  const { removed, added } = lineDiff(frozen.criteria, liveCriteria);
+  if (removed.length + added.length === 0) {
+    lines.push("", "The live criteria equal the frozen ones.");
+    return lines.join("\n");
+  }
+  const diff = [...removed.map((line) => `-${line}`), ...added.map((line) => `+${line}`)].join(
+    "\n",
+  );
+  const fence = fenceFor(diff);
+  lines.push("", "Frozen → live (issue body):", "", `${fence}diff`, diff, fence);
+  return lines.join("\n");
+}
+
+/**
+ * What `start` prints when it checks out an existing ticket branch: the branch, how many commits
+ * it has that main lacks, and the newest `RESUME_COMMITS` of them (`commits`: `git log` lines,
+ * newest first).
+ */
+export function resumeNotice(branch, commits) {
+  const k = commits.length;
+  const more = k > RESUME_COMMITS ? ` (newest ${RESUME_COMMITS} shown)` : "";
+  const head = `resuming ${branch}: ${k} commit${k === 1 ? "" : "s"} not on main${more}`;
+  return [head, ...commits.slice(0, RESUME_COMMITS).map((commit) => `  ${commit}`)].join("\n");
+}
+
+/**
+ * Whether `issue` is a `main-red` ticket CI filed: it has the label and its author is the Actions
+ * bot (`gh` JSON: `author: { is_bot: true, login: "app/github-actions" }`; REST: login
+ * `github-actions[bot]`, a login no user can have). A label anyone set counts for nothing.
+ */
+export function trustedMainRed(issue) {
+  if (!hasLabel(issue, "main-red")) return false;
+  const author = issue.author ?? issue.user ?? null;
+  if (typeof author !== "object" || author === null) return false;
+  return (
+    (author.is_bot === true && author.login === "app/github-actions") ||
+    author.login === "github-actions[bot]"
+  );
+}
+
 /** First non-empty line `# <title>` is the title; the rest is the body. */
 export function parseTicketFile(text) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -278,16 +449,23 @@ export function parsePorcelainZ(out) {
 }
 
 /**
- * Pull request body: closing keyword, evidence summary, review record (null: none recorded),
- * protected paths.
+ * Pull request body: closing keyword, proof criteria section (`criteriaSection`; null: none),
+ * evidence summary, review record (null: none recorded), protected paths.
  */
-export function renderPrBody(issue, evidenceSummary, protectedHits, review = null) {
+export function renderPrBody(
+  issue,
+  evidenceSummary,
+  protectedHits,
+  review = null,
+  criteria = null,
+) {
   const protectedList = protectedHits.length
     ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
     : "none";
   return [
     `Closes #${issue}`,
     "",
+    ...(criteria === null ? [] : ["## Proof criteria", "", criteria.trim(), ""]),
     "## Evidence",
     "",
     evidenceSummary.trim(),
@@ -1000,7 +1178,7 @@ function cmdNext(args, ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
 
-  const red = openIssues(repo, "main-red");
+  const red = openIssues(repo, "main-red", RED_FIELDS).filter(trustedMainRed);
   if (red.length) {
     say(`#${red[0].number} ${red[0].title}`);
     say(`main is red; start: node tools/ticket.mjs start ${red[0].number}`);
@@ -1046,6 +1224,10 @@ function cmdNext(args, ctx) {
   );
 }
 
+/**
+ * Checks out the ticket's branch: an existing local one, else a remote one, else a new one from
+ * origin/main. Returns `{ name, resumed }`; `resumed` is true for an existing branch.
+ */
 function checkoutBranch(policy, n, title) {
   const prefix = `${policy.branchPrefix}${n}-`;
   const refs = (pattern) =>
@@ -1056,17 +1238,105 @@ function checkoutBranch(policy, n, title) {
   const local = refs(`refs/heads/${prefix}*`);
   if (local.length) {
     gitOk(["checkout", local[0]]);
-    return local[0];
+    return { name: local[0], resumed: true };
   }
   const remote = refs(`refs/remotes/origin/${prefix}*`);
   if (remote.length) {
     const name = remote[0].replace(/^origin\//, "");
     gitOk(["checkout", "-b", name, "--track", remote[0]]);
-    return name;
+    return { name, resumed: true };
   }
   const name = `${prefix}${slug(title)}`;
   gitOk(["checkout", "--no-track", "-b", name, "origin/main"]);
-  return name;
+  return { name, resumed: false };
+}
+
+/** Commits on HEAD that origin/main lacks, newest first, as `<short sha> <subject>`. */
+function commitsNotOnMain() {
+  return gitOk(["log", "--no-color", "--format=%h %s", "origin/main..HEAD"])
+    .split("\n")
+    .filter((line) => line !== "");
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Text of the evidence-bundle module on origin/main, the judge CI uses; null when unreadable. The
+ * full ref: a tag named `origin/main` would win over the short name.
+ */
+function judgeBundleSource() {
+  const shown = git(["show", `refs/remotes/origin/main:${JUDGE_BUNDLE_MODULE}`]);
+  return shown.code === 0 ? shown.stdout : null;
+}
+
+/** The issue's normalised proof criteria and their hash; refuses when the section is missing. */
+function liveCriteria(n, body) {
+  try {
+    const text = normaliseCriteria(body);
+    return { text, hash: textHash(text) };
+  } catch (error) {
+    throw new Refusal(
+      `#${n}: ${error.message}`,
+      `add "- [ ] **P1** <behavior>" lines under "## Proof criteria" with gh issue edit ${n}`,
+    );
+  }
+}
+
+/** The validated `criteria.json` of #n under `root` (null: none); refuses when it is invalid. */
+function frozenCriteria(n, root = ROOT) {
+  const { criteria, errors } = readCriteria(root, n);
+  if (errors.length) {
+    const file = criteriaPath(n);
+    throw new Refusal(
+      `the frozen proof criteria of #${n} are invalid:\n${errors.map((e) => `  ${e}`).join("\n")}`,
+      `restore ${file} from git history (git log -p -- ${file}); record a change of the criteria with ship --criteria-changed "<reason>", never by editing the file`,
+    );
+  }
+  return criteria;
+}
+
+/**
+ * `start`'s freeze: writes and commits `criteria.json` when the branch has none (and the judge on
+ * origin/main knows the file); never overwrites one, and never writes one again after a commit of
+ * this branch deleted it. Returns the line `start` prints.
+ */
+function freezeOnStart(n, body) {
+  const file = criteriaPath(n);
+  const { criteria: frozen, errors } = readCriteria(ROOT, n);
+  if (errors.length) {
+    return `warning: ${file} is invalid, so coverage and the gate refuse:\n${errors.map((e) => `  ${e}`).join("\n")}`;
+  }
+  const live = liveCriteria(n, body);
+  if (frozen !== null) {
+    const line = `criteria frozen ${frozen.frozenAt}: ${frozen.hash.slice(0, 12)} (${file})`;
+    const verdict = criteriaVerdict({ frozen, liveHash: live.hash, issue: n });
+    return verdict.ok ? line : `${line}\nwarning: ${verdict.cause}\nnext: ${verdict.next}`;
+  }
+  const deletedIn = gitOk([
+    "log",
+    "-1",
+    "--format=%h",
+    "refs/remotes/origin/main..HEAD",
+    "--",
+    file,
+  ]).trim();
+  if (deletedIn !== "") {
+    throw new Refusal(
+      `${file} was frozen on this branch and deleted in ${deletedIn}; start does not freeze #${n} again`,
+      `restore it: git checkout ${deletedIn}^ -- ${file} && git commit -m "chore(evidence): #${n} restore frozen criteria" -- ${file}; record changed criteria with ship --criteria-changed "<reason>"`,
+    );
+  }
+  if (!criteriaRequired(judgeBundleSource())) {
+    return `criteria not frozen: the judge on origin/main does not know ${CRITERIA_FILE} yet`;
+  }
+  const record = freezeCriteria({ issue: n, criteria: live.text, at: today() });
+  mkdirSync(join(ROOT, bundleDir(n)), { recursive: true });
+  writeFileSync(join(ROOT, file), `${JSON.stringify(record, null, 2)}\n`);
+  gitOk(["add", "--", file]);
+  gitOk(["commit", "--quiet", "-m", `chore(evidence): #${n} freeze proof criteria`, "--", file]);
+  return `criteria frozen now: ${record.hash.slice(0, 12)} (${file}, committed)`;
 }
 
 /** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
@@ -1131,8 +1401,9 @@ function cmdStart(args, ctx) {
     );
   }
 
-  // main-red issues are filed by CI: they may lack a board item or a status.
-  const mainRed = hasLabel(issue, "main-red");
+  // main-red issues are filed by CI: they may lack a board item or a status. A label set by
+  // anyone else makes an ordinary ticket.
+  const mainRed = trustedMainRed(issue);
   const board = new Board(policy);
   const items = board.items();
   const item = items.find((candidate) => candidate.content.number === n) ?? null;
@@ -1168,7 +1439,9 @@ function cmdStart(args, ctx) {
     );
   }
 
-  const red = openIssues(repo, "main-red").filter((r) => r.number !== n);
+  const red = openIssues(repo, "main-red", RED_FIELDS)
+    .filter(trustedMainRed)
+    .filter((r) => r.number !== n);
   if (red.length) {
     throw new Refusal(
       `main is red (#${red[0].number} ${red[0].title})`,
@@ -1193,13 +1466,15 @@ function cmdStart(args, ctx) {
 
   const inProgress = board.option("Status", "In progress");
   gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
-  const branch = checkoutBranch(policy, n, issue.title);
+  const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
   if (decision.disarm) disarmAutoMerge(repo, pr.number);
   if (decision.setStatus) board.set(item?.id ?? board.addItem(issue.url), inProgress);
   rmSync(markerPath(n), { force: true });
 
   say(`branch: ${branch}`);
+  if (resumed) say(resumeNotice(branch, commitsNotOnMain()));
+  say(freezeOnStart(n, issue.body ?? ""));
   say("");
   say(`# ${issue.title}`);
   say("");
@@ -1235,6 +1510,10 @@ function missingProofs(n, body, root = ROOT) {
   return { ids, missing: ids.filter((id) => !captured.has(id)) };
 }
 
+/**
+ * Coverage: every proof id of #n has a run in the bundle under `root`, and the issue's criteria
+ * are the frozen ones (or a recorded change of them). Returns the ids and the criteria line.
+ */
 function requireCoverage(n, body, root = ROOT) {
   const { ids, missing } = missingProofs(n, body, root);
   if (missing.length) {
@@ -1243,14 +1522,25 @@ function requireCoverage(n, body, root = ROOT) {
       'capture each: node tools/evidence.mjs run <P-id> "<claim>" -- <command>',
     );
   }
-  return ids;
+  const frozen = frozenCriteria(n, root);
+  if (frozen === null && !criteriaRequired(judgeBundleSource())) {
+    return { ids, criteria: `not frozen; the judge on origin/main does not know ${CRITERIA_FILE}` };
+  }
+  const verdict = criteriaVerdict({ frozen, liveHash: liveCriteria(n, body).hash, issue: n });
+  if (!verdict.ok) throw new Refusal(verdict.cause, verdict.next);
+  const criteria =
+    verdict.reason === null
+      ? "the ones frozen at start"
+      : `changed after start: ${verdict.reason.replace(/\s*\n\s*/g, " ")}`;
+  return { ids, criteria };
 }
 
 /**
  * `coverage [--root <dir>]`: every proof id of the branch's issue has a run in the evidence bundle
- * of the checkout at `--root` (default: this one). Branch and bundle come from that tree, read as
- * data; the policy (which repo's issue defines the proof ids) comes from this checkout, so in CI
- * the default branch's tools and policy judge the PR.
+ * of the checkout at `--root` (default: this one), and the issue's proof criteria are the ones
+ * frozen in its `criteria.json` (or the last change recorded there). Branch, bundle and criteria
+ * come from that tree, read as data; the policy (which repo's issue defines the proof ids) comes
+ * from this checkout, so in CI the default branch's tools and policy judge the PR.
  */
 function cmdCoverage(args, ctx) {
   const { positional, flags } = parseArgs(args, ["root"]);
@@ -1265,8 +1555,13 @@ function cmdCoverage(args, ctx) {
     say(`coverage: not an ${branchPattern(prefix)} branch, nothing to check`);
     return;
   }
-  const ids = requireCoverage(n, fetchIssue(ctx.policy.board.repo, n).body ?? "", root);
+  const { ids, criteria } = requireCoverage(
+    n,
+    fetchIssue(ctx.policy.board.repo, n).body ?? "",
+    root,
+  );
   say(`coverage: ${ids.join(", ")} captured for #${n}`);
+  say(`coverage: proof criteria are ${criteria}`);
 }
 
 /** Names and logs of the checks that are neither green nor pending (required ones only with `required`). */
@@ -1540,9 +1835,42 @@ function runGate() {
   }
 }
 
+/**
+ * `ship --criteria-changed "<reason>"`: appends the issue's current criteria to `criteria.json`
+ * with `reason`, before the evidence commit carries it; records nothing when they already match.
+ */
+function recordChange(n, body, reason) {
+  const frozen = frozenCriteria(n);
+  if (frozen === null) {
+    if (!criteriaRequired(judgeBundleSource())) {
+      throw new Refusal(
+        `--criteria-changed: the criteria of #${n} are not frozen, so there is nothing to record`,
+        "ship again without --criteria-changed",
+      );
+    }
+    const { cause, next } = criteriaVerdict({ frozen, liveHash: "", issue: n });
+    throw new Refusal(cause, next);
+  }
+  const updated = recordCriteriaChange(frozen, {
+    liveHash: liveCriteria(n, body).hash,
+    reason,
+    at: today(),
+  });
+  if (updated === null) {
+    say("ship: the proof criteria pass as they are; --criteria-changed records nothing");
+    return;
+  }
+  writeFileSync(join(ROOT, criteriaPath(n)), `${JSON.stringify(updated, null, 2)}\n`);
+  say(`ship: criteria change recorded in ${criteriaPath(n)}: ${reason}`);
+}
+
 function cmdShip(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length) throw new UsageError("ship takes no arguments");
+  const { positional, flags } = parseArgs(args, ["criteria-changed"]);
+  if (positional.length) {
+    throw new UsageError('ship takes no arguments besides --criteria-changed "<reason>"');
+  }
+  const criteriaChange = flags["criteria-changed"]?.trim();
+  if (criteriaChange === "") throw new UsageError("--criteria-changed needs a reason");
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const { enabled, mode, method } = policy.autoMerge;
@@ -1618,7 +1946,7 @@ function cmdShip(args, ctx) {
     }
   }
 
-  // (3) evidence re-run and committed
+  // (3) evidence re-run, a criteria change recorded, both committed
   say("ship: re-running evidence");
   const rerun = run("node", ["tools/evidence.mjs", "rerun"]);
   process.stdout.write(rerun.out);
@@ -1628,6 +1956,7 @@ function cmdShip(args, ctx) {
       'fix the cause, re-capture with node tools/evidence.mjs run <P-id> "<claim>" -- <command>, commit, then ship again',
     );
   }
+  if (criteriaChange !== undefined) recordChange(n, issue.body ?? "", criteriaChange);
   if (gitOk(["status", "--porcelain", "-uall", "--", evidenceDir]).trim()) {
     gitOk(["add", "-A", "--", evidenceDir]);
     gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir]);
@@ -1700,7 +2029,8 @@ function cmdShip(args, ctx) {
       "fix the evidence bundle, then ship again",
     );
   }
-  const body = renderPrBody(n, summary.stdout, hits, review);
+  const criteria = criteriaSection(frozenCriteria(n), liveCriteria(n, issue.body ?? "").text);
+  const body = renderPrBody(n, summary.stdout, hits, review, criteria);
   const pr = upsertPr(repo, branch, title, body);
   say(`ship: PR ${pr.url}`);
 

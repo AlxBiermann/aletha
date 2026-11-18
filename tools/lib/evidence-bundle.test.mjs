@@ -4,10 +4,14 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   bundlePath,
+  criteriaPath,
   readBundle,
+  readCriteria,
   runFailure,
+  textHash,
   transcriptPath,
   validateBundle,
+  validateCriteria,
 } from "./evidence-bundle.mjs";
 
 const HASH = "a".repeat(64);
@@ -150,5 +154,100 @@ describe("evidence bundle run outcome", () => {
     const run = entry({ expectOutput: "^Tests +3 passed$" });
     expect(runFailure(run, "x\n\u001b[32mTests  3 passed\u001b[39m\ny\n")).toBeNull();
     expect(runFailure(run, "Tests 2 passed\n")).toBe("output does not match /^Tests +3 passed$/");
+  });
+});
+
+describe("criteria record", () => {
+  let root;
+  const text = "- [ ] **P1** one\n- [ ] **P2** two";
+  const record = (overrides = {}) => ({
+    schema: 1,
+    issue: 7,
+    hash: textHash(text),
+    criteria: text,
+    frozenAt: "2026-11-18",
+    changes: [],
+    ...overrides,
+  });
+
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  function writeCriteria(content) {
+    root = mkdtempSync(join(tmpdir(), "trellis-criteria-"));
+    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    writeFileSync(join(root, criteriaPath(7)), content);
+  }
+
+  it("accepts a frozen record with a change and allows it in the bundle folder", () => {
+    const changed = record({ changes: [{ at: "2026-11-19", hash: "b".repeat(64), reason: "r" }] });
+    expect(validateCriteria(changed, 7)).toEqual([]);
+    writeCriteria(JSON.stringify(changed));
+    expect(readCriteria(root, 7)).toEqual({ criteria: changed, errors: [] });
+    writeFileSync(join(root, bundlePath(7)), JSON.stringify(bundle()));
+    writeFileSync(join(root, transcriptPath(7, "P1")), "ok\n");
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+  });
+
+  it("rejects a hash that is not the sha256 of the criteria text", () => {
+    expect(validateCriteria(record({ hash: "0".repeat(64) }), 7)).toEqual([
+      `${criteriaPath(7)}: "hash" is not the sha256 of "criteria"; the frozen record was edited`,
+    ]);
+    expect(validateCriteria(record({ criteria: `${text}\n- [ ] **P3** three` }), 7)).toEqual([
+      expect.stringContaining('"hash" is not the sha256 of "criteria"'),
+    ]);
+  });
+
+  it("rejects another issue, a bad schema and a bad date", () => {
+    expect(validateCriteria(record({ issue: 8, schema: 2, frozenAt: "today" }), 7)).toEqual([
+      `${criteriaPath(7)}: "schema" is 2, expected 1`,
+      `${criteriaPath(7)}: "issue" is 8, expected 7`,
+      `${criteriaPath(7)}: "frozenAt" "today" must be a YYYY-MM-DD date`,
+    ]);
+  });
+
+  it("rejects a change without a reason, date or hash", () => {
+    const changes = [{ at: "2026-11-19", hash: "b".repeat(64), reason: " " }, { reason: "r" }];
+    expect(validateCriteria(record({ changes }), 7)).toEqual([
+      `${criteriaPath(7)}: changes[0]: "reason" must be a non-empty string`,
+      `${criteriaPath(7)}: changes[1]: "at" undefined must be a YYYY-MM-DD date`,
+      `${criteriaPath(7)}: changes[1]: "hash" must be 64 lowercase hex characters`,
+    ]);
+    expect(validateCriteria(record({ changes: {} }), 7)).toEqual([
+      `${criteriaPath(7)}: "changes" must be an array`,
+    ]);
+    expect(validateCriteria(record({ changes: ["r"] }), 7)).toEqual([
+      `${criteriaPath(7)}: changes[0] must be an object`,
+    ]);
+  });
+
+  it("rejects a record that is not an object and a missing or empty criteria text", () => {
+    for (const value of [null, [], "x"]) {
+      expect(validateCriteria(value, 7)).toEqual([`${criteriaPath(7)}: must be a JSON object`]);
+    }
+    for (const criteria of [undefined, "", " ", 3]) {
+      expect(validateCriteria(record({ criteria }), 7)).toEqual([
+        `${criteriaPath(7)}: "criteria" must be the non-empty normalised criteria text`,
+      ]);
+    }
+  });
+
+  it("reads a missing file as none, and invalid JSON or a non-file as errors", () => {
+    root = mkdtempSync(join(tmpdir(), "trellis-criteria-"));
+    expect(readCriteria(root, 7)).toEqual({ criteria: null, errors: [] });
+    rmSync(root, { recursive: true, force: true });
+    writeCriteria("{");
+    expect(readCriteria(root, 7)).toEqual({
+      criteria: null,
+      errors: [expect.stringContaining(`${criteriaPath(7)}: invalid JSON`)],
+    });
+    rmSync(join(root, criteriaPath(7)));
+    mkdirSync(join(root, criteriaPath(7)));
+    expect(readCriteria(root, 7)).toEqual({
+      criteria: null,
+      errors: [`${criteriaPath(7)}: must be a regular file`],
+    });
   });
 });

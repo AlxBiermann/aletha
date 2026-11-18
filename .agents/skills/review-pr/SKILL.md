@@ -58,6 +58,11 @@ Copy findings and verdict as returned; never drop or soften one. Then answer eac
   `## Related` line `- #<N> (follow-up-of): <why>`;
 - `wontfix: <reason>`: the finding is wrong or not worth it; say why in one sentence.
 
+A `fixed` finding whose fix needs its own proof (a new rejecting case, a sharper command) changes
+the frozen proof criteria: add or edit the criterion in the issue, capture it, and finish with
+`node tools/ticket.mjs ship --criteria-changed "<finding and what changed>"`, so the change shows
+in the PR body. Never drop or weaken a criterion to answer a finding.
+
 `node tools/review.mjs check` validates the file; `pnpm gate --only review` runs the same check.
 
 ## Review again

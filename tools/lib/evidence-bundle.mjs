@@ -1,19 +1,27 @@
 // The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`,
-// one `P<n>.txt` transcript per run, and the optional `review.json` of the `review-pr` skill
-// (validated by `tools/review.mjs`). Everything that reads a bundle goes through `readBundle`.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+// one `P<n>.txt` transcript per run, the optional `review.json` of the `review-pr` skill
+// (validated by `tools/review.mjs`), and `criteria.json`, the proof criteria `ticket.mjs start`
+// froze. Everything that reads a bundle goes through `readBundle`, the criteria through
+// `readCriteria`.
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 const ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 const SOURCE_HASH = /^[0-9a-fA-F]{64}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
 export const EVIDENCE_ROOT = ".trellis/evidence/";
 
 /** File name of the review record inside a bundle folder. */
 const REVIEW_FILE = "review.json";
+
+/** File name of the frozen proof criteria inside a bundle folder. */
+export const CRITERIA_FILE = "criteria.json";
 
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {
@@ -23,6 +31,16 @@ export function bundleDir(issue) {
 /** Repo-relative POSIX path of the review record for an issue. */
 export function reviewPath(issue) {
   return `${bundleDir(issue)}${REVIEW_FILE}`;
+}
+
+/** Repo-relative POSIX path of the frozen proof criteria for an issue. */
+export function criteriaPath(issue) {
+  return `${bundleDir(issue)}${CRITERIA_FILE}`;
+}
+
+/** Lowercase hex sha256 of a UTF-8 text: the `hash` of a criteria text. */
+export function textHash(text) {
+  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
 /** Repo-relative POSIX path of the evidence bundle for an issue. */
@@ -144,8 +162,8 @@ export function validateBundle(bundle, issue) {
 
 /**
  * Error strings for the folder of `issue`'s bundle, given its entries (`{ name, isFile }`): it holds
- * only `evidence.json`, `review.json` and the `P<n>.txt` transcripts of its runs, and every run's
- * transcript. Pure.
+ * only `evidence.json`, `review.json`, `criteria.json` and the `P<n>.txt` transcripts of its runs,
+ * and every run's transcript. Pure.
  */
 export function validateFolder(entries, bundle, issue) {
   const dir = bundleDir(issue);
@@ -155,13 +173,13 @@ export function validateFolder(entries, bundle, issue) {
   const present = new Set();
   for (const { name, isFile } of entries) {
     const transcript = TRANSCRIPT_FILE.exec(name);
-    const known = name === "evidence.json" || name === REVIEW_FILE;
+    const known = name === "evidence.json" || name === REVIEW_FILE || name === CRITERIA_FILE;
     if (isFile && (known || (transcript && ids.has(transcript[1])))) {
       present.add(name);
       continue;
     }
     errors.push(
-      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json, ${REVIEW_FILE} and the P<n>.txt transcripts of its runs`,
+      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json, ${REVIEW_FILE}, ${CRITERIA_FILE} and the P<n>.txt transcripts of its runs`,
     );
   }
   for (const id of ids) {
@@ -172,6 +190,83 @@ export function validateFolder(entries, bundle, issue) {
     }
   }
   return errors;
+}
+
+function validateChange(change, i, file) {
+  const where = `${file}: changes[${i}]`;
+  if (typeof change !== "object" || change === null || Array.isArray(change)) {
+    return [`${where} must be an object`];
+  }
+  const errors = [];
+  if (typeof change.at !== "string" || !DATE.test(change.at)) {
+    errors.push(`${where}: "at" ${JSON.stringify(change.at)} must be a YYYY-MM-DD date`);
+  }
+  if (typeof change.hash !== "string" || !SHA256.test(change.hash)) {
+    errors.push(`${where}: "hash" must be 64 lowercase hex characters`);
+  }
+  if (!isNonEmptyString(change.reason)) {
+    errors.push(`${where}: "reason" must be a non-empty string`);
+  }
+  return errors;
+}
+
+/**
+ * Error strings for a parsed `criteria.json` of `issue`; empty when it is well-formed: `schema` 1,
+ * `issue`, a non-empty `criteria` text whose sha256 is `hash`, a `frozenAt` date, and `changes`,
+ * each with a date `at`, a sha256 `hash` and a non-empty `reason`. Pure.
+ */
+export function validateCriteria(record, issue) {
+  const file = criteriaPath(issue);
+  if (typeof record !== "object" || record === null || Array.isArray(record)) {
+    return [`${file}: must be a JSON object`];
+  }
+  const errors = [];
+  if (record.schema !== 1) {
+    errors.push(`${file}: "schema" is ${JSON.stringify(record.schema)}, expected 1`);
+  }
+  if (record.issue !== issue) {
+    errors.push(`${file}: "issue" is ${JSON.stringify(record.issue)}, expected ${issue}`);
+  }
+  if (!isNonEmptyString(record.criteria)) {
+    errors.push(`${file}: "criteria" must be the non-empty normalised criteria text`);
+  } else if (record.hash !== textHash(record.criteria)) {
+    errors.push(`${file}: "hash" is not the sha256 of "criteria"; the frozen record was edited`);
+  }
+  if (typeof record.frozenAt !== "string" || !DATE.test(record.frozenAt)) {
+    errors.push(`${file}: "frozenAt" ${JSON.stringify(record.frozenAt)} must be a YYYY-MM-DD date`);
+  }
+  if (!Array.isArray(record.changes)) {
+    errors.push(`${file}: "changes" must be an array`);
+  } else {
+    record.changes.forEach((change, i) => errors.push(...validateChange(change, i, file)));
+  }
+  return errors;
+}
+
+/**
+ * Reads and validates the frozen proof criteria of `issue` under `root`. Returns
+ * `{ criteria, errors }`: `criteria` is the record, or null when the file is missing or invalid.
+ */
+export function readCriteria(root, issue) {
+  const file = join(root, criteriaPath(issue));
+  let stat;
+  try {
+    stat = lstatSync(file);
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return { criteria: null, errors: [] };
+    throw error;
+  }
+  if (!stat.isFile()) {
+    return { criteria: null, errors: [`${criteriaPath(issue)}: must be a regular file`] };
+  }
+  let record;
+  try {
+    record = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    return { criteria: null, errors: [`${criteriaPath(issue)}: invalid JSON (${error.message})`] };
+  }
+  const errors = validateCriteria(record, issue);
+  return errors.length === 0 ? { criteria: record, errors } : { criteria: null, errors };
 }
 
 /**

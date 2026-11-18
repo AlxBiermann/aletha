@@ -102,6 +102,22 @@ describe("check", () => {
     expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
   });
 
+  it("rejects a tampered criteria.json, also before evidence.json exists", () => {
+    probeRepo();
+    mkdirSync(join(root, ".trellis/evidence/999"), { recursive: true });
+    const record = { schema: 1, issue: 999, hash: "0".repeat(64), criteria: "- [ ] **P1** x" };
+    writeFileSync(
+      join(root, ".trellis/evidence/999/criteria.json"),
+      JSON.stringify({ ...record, frozenAt: "2026-11-18", changes: [] }),
+    );
+    const result = check(root, {});
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(
+      '.trellis/evidence/999/criteria.json: "hash" is not the sha256 of "criteria"',
+    );
+    expect(result.output).toContain(".trellis/evidence/999/evidence.json is missing");
+  });
+
   it("honours GITHUB_HEAD_REF inside GitHub Actions", () => {
     const result = check(probeRepo(), { GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "main" });
     expect(result).toEqual({ status: "skip", reason: `branch "main" is not ${PREFIX}<N>-…` });

@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "issue": 65,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "criteriaHash normalises: ticked boxes, CRLF and trailing spaces keep the hash; a changed word changes it; no section is an error",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'criteria hash'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P1.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P2",
+      "claim": "criteriaVerdict: equal hash passes, a different one fails naming --criteria-changed, the last change passes with its reason, a missing file names start",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'criteria verdict'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P2.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P3",
+      "claim": "trustedMainRed trusts only main-red issues the Actions bot filed",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'trusted main-red'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P3.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P4",
+      "claim": "resumeNotice names branch and count and lists at most 20 commits",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'resume notice'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P4.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P5",
+      "claim": "the PR body's Proof criteria section shows the frozen hash, each change and the changed lines",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'criteria section'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P5.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P6",
+      "claim": "the gate's evidence check rejects a criteria.json whose hash is not the sha256 of its text",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'mkdir -p .trellis/evidence/999 && printf '\\''{\"schema\":1,\"issue\":999,\"hash\":\"%064d\",\"criteria\":\"- [ ] **P1** x\",\"frozenAt\":\"2026-11-18\",\"changes\":[]}\\n'\\'' 0 > .trellis/evidence/999/criteria.json && NO_COLOR=1 node tools/gate/run.mjs --only evidence'",
+      "expectExit": 1,
+      "expectOutput": "criteria\\.json: \"hash\" is not the sha256 of \"criteria\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/65/P6.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P7",
+      "claim": "work-ticket and review-pr name the freeze and --criteria-changed",
+      "command": "grep -qF -- '--criteria-changed' .agents/skills/work-ticket/SKILL.md && grep -qF 'frozen' .agents/skills/work-ticket/SKILL.md && grep -qF -- '--criteria-changed' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P7.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P8",
+      "claim": "pnpm gate --only format,lint,test,skills,corrections exits 0",
+      "command": "pnpm gate --only format,lint,test,skills,corrections",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P8.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P9",
+      "claim": "the bundle validates criteria.json and allows it in the folder",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/lib/evidence-bundle.test.mjs -t 'criteria record'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P9.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P10",
+      "claim": "coverage judges the frozen criteria through a stub gh",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'coverage --root'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P10.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    },
+    {
+      "id": "P11",
+      "claim": "start and ship freeze, list resumed commits, trust only CI main-red and record changes through a stub gh",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/ticket.test.mjs -t 'start and ship against a stub gh'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/65/P11.txt",
+      "sourceHash": "aa93caf69645f26e4354b0ca75585df62b51bfd1f217e2232061205b575f93d2"
+    }
+  ]
+}

@@ -43,8 +43,9 @@ risk question is a finding. Cite file and line, and name the fix.
 11. Does each proof command assert its claim (exit code and output) and include a rejecting case?
     Is it free of colour, TTY, time and shared temp directories, and does it leave tracked files
     untouched?
-12. Does the evidence folder hold only `evidence.json`, `P<n>.txt` and `review.json`, with no
-    secrets in transcripts?
+12. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json` and
+    `criteria.json`, with no secrets in transcripts? Does a change of `criteria.json` come only
+    from `start` or `ship --criteria-changed`, never from a hand edit?
 
 ## Boundaries
 
