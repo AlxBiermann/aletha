@@ -44,6 +44,7 @@ skills, not here.
 | No inline lint suppressions; exceptions are config changes          | `eslint.config.js`                                     |
 | `core` is pure; packages import each other only through their entry | `gate:boundaries`                                      |
 | Every proof criterion has a captured, current, re-runnable proof    | `gate:evidence` `ci:gate`                              |
+| Code changes are reviewed by a second agent before ship             | `gate:review`                                          |
 | Skills follow the Agent Skills spec                                 | `gate:skills`                                          |
 | Rules here name a real enforcer; this file stays under 120 lines    | `gate:agents-md`                                       |
 | Corrections are recorded with a source                              | `gate:corrections`                                     |

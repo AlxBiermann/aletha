@@ -1,5 +1,6 @@
-// The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`
-// plus one `P<n>.txt` transcript per run. Everything that reads a bundle goes through `readBundle`.
+// The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`,
+// one `P<n>.txt` transcript per run, and the optional `review.json` of the `review-pr` skill
+// (validated by `tools/review.mjs`). Everything that reads a bundle goes through `readBundle`.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -8,9 +9,20 @@ const ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 const SOURCE_HASH = /^[0-9a-fA-F]{64}$/;
 
+/** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
+export const EVIDENCE_ROOT = ".trellis/evidence/";
+
+/** File name of the review record inside a bundle folder. */
+export const REVIEW_FILE = "review.json";
+
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {
-  return `.trellis/evidence/${issue}/`;
+  return `${EVIDENCE_ROOT}${issue}/`;
+}
+
+/** Repo-relative POSIX path of the review record for an issue. */
+export function reviewPath(issue) {
+  return `${bundleDir(issue)}${REVIEW_FILE}`;
 }
 
 /** Repo-relative POSIX path of the evidence bundle for an issue. */
@@ -132,7 +144,8 @@ export function validateBundle(bundle, issue) {
 
 /**
  * Error strings for the folder of `issue`'s bundle, given its entries (`{ name, isFile }`): it holds
- * only `evidence.json` and the `P<n>.txt` transcripts of its runs, and every run's transcript. Pure.
+ * only `evidence.json`, `review.json` and the `P<n>.txt` transcripts of its runs, and every run's
+ * transcript. Pure.
  */
 export function validateFolder(entries, bundle, issue) {
   const dir = bundleDir(issue);
@@ -142,12 +155,13 @@ export function validateFolder(entries, bundle, issue) {
   const present = new Set();
   for (const { name, isFile } of entries) {
     const transcript = TRANSCRIPT_FILE.exec(name);
-    if (isFile && (name === "evidence.json" || (transcript && ids.has(transcript[1])))) {
+    const known = name === "evidence.json" || name === REVIEW_FILE;
+    if (isFile && (known || (transcript && ids.has(transcript[1])))) {
       present.add(name);
       continue;
     }
     errors.push(
-      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json and the P<n>.txt transcripts of its runs`,
+      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json, ${REVIEW_FILE} and the P<n>.txt transcripts of its runs`,
     );
   }
   for (const id of ids) {

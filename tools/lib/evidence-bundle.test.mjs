@@ -94,6 +94,15 @@ describe("evidence bundle folder", () => {
     expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
   });
 
+  it("accepts the review record next to the bundle", () => {
+    writeFolder({
+      "evidence.json": JSON.stringify(bundle()),
+      "P1.txt": "ok\n",
+      "review.json": "{}",
+    });
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+  });
+
   it("reports a missing bundle as no bundle and no errors", () => {
     root = mkdtempSync(join(tmpdir(), "trellis-bundle-"));
     expect(readBundle(root, 7)).toEqual({ bundle: null, errors: [] });

@@ -7,6 +7,7 @@ import * as evidence from "./checks/evidence.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as skills from "./checks/skills.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
+import { reviewCheck } from "../review.mjs";
 
 const MAX_OUTPUT_LINES = 40;
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
@@ -100,6 +101,11 @@ export const CHECKS = [
     id: "evidence",
     fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun',
     run: () => evidence.check(),
+  },
+  {
+    id: "review",
+    fix: "have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)",
+    run: () => reviewCheck(),
   },
 ];
 
