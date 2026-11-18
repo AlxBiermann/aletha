@@ -27,9 +27,10 @@ status: verified
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
 - Refusals, each with exit 1: off an `agent/<N>-…` branch (with the hint
-  `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), malformed arguments
-  (with the usage), and an invalid bundle (every problem named: key path, stray file in the bundle
-  folder, missing transcript).
+  `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), outside a git
+  repository (git's message, also for `rerun --check`), malformed arguments (with the usage), and
+  an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
+  the bundle folder, missing transcript).
 
 ## How to get to it (user POV)
 
@@ -58,5 +59,7 @@ exits 0.
   leaves staleness to the gate check `evidence`.
 - The bundle folder may hold only `evidence.json`, `review.json` and the run transcripts, also for
   Stage 0; artifact files therefore live outside `.trellis/evidence/<N>/`.
+- An unknown key in `evidence.json` is an error here; Stage 0 ignores it. A misspelt
+  `expectOutput` would otherwise drop its assertion silently.
 - `run` needs `--` before the command: options are positional throughout the CLI, so the command's
   own flags reach it verbatim.

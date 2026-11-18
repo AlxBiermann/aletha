@@ -17,8 +17,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { readBundle } from "../../../../tools/lib/evidence-bundle.mjs";
-import { sourceHash } from "../../../../tools/lib/source-hash.mjs";
+import { pathToFileURL } from "node:url";
 
 export const ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(ROOT, "packages/cli/src/bin.ts");
@@ -152,22 +151,48 @@ const FIXTURE_FILES = [
 ];
 
 /**
+ * Reads a bundle with the Stage 0 modules; runs in a child process with `ENV`, so an inherited
+ * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, hash }` as JSON.
+ */
+const STAGE0_READ = `
+const [bundleModule, hashModule, dir, issue] = process.argv.slice(1);
+const { readBundle } = await import(bundleModule);
+const { sourceHash } = await import(hashModule);
+const { bundle, errors } = readBundle(dir, Number(issue));
+const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash }));
+process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir) }));
+`;
+
+/**
  * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
  * wrote for `issue` in `dir`, and that every run's `sourceHash` equals Stage 0's `sourceHash`.
  */
 function expectStage0Accepts(dir, issue) {
   console.log(`## Stage 0 reads the bundle the CLI wrote`);
-  const { bundle, errors } = readBundle(dir, issue);
-  if (bundle === null) {
-    throw new DriveFailure(`Stage 0 rejects the bundle: ${errors.join("; ") || "missing"}`);
+  const modules = ["tools/lib/evidence-bundle.mjs", "tools/lib/source-hash.mjs"].map(
+    (path) => pathToFileURL(join(ROOT, path)).href,
+  );
+  const result = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", STAGE0_READ, ...modules, dir, String(issue)],
+    { cwd: dir, encoding: "utf8", env: ENV },
+  );
+  if (result.error) throw result.error;
+  let read;
+  try {
+    read = JSON.parse(result.stdout);
+  } catch {
+    throw new DriveFailure(`Stage 0 read failed (exit ${result.status}): ${result.stderr.trim()}`);
   }
-  const hash = sourceHash(dir);
-  const differing = bundle.runs.filter((r) => r.sourceHash !== hash).map((r) => r.id);
+  if (read.runs === null) {
+    throw new DriveFailure(`Stage 0 rejects the bundle: ${read.errors.join("; ") || "missing"}`);
+  }
+  const differing = read.runs.filter((r) => r.sourceHash !== read.hash).map((r) => r.id);
   if (differing.length > 0) {
     throw new DriveFailure(`sourceHash differs from tools/lib/source-hash.mjs: ${differing}`);
   }
-  console.log(`tools/lib/evidence-bundle.mjs: ${bundle.runs.length} run(s) valid`);
-  console.log(`tools/lib/source-hash.mjs: ${hash} = sourceHash of every run\nok\n`);
+  console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
+  console.log(`tools/lib/source-hash.mjs: ${read.hash} = sourceHash of every run\nok\n`);
 }
 
 /** One driver per feature-map file in `features/` (file name without `.md`). */

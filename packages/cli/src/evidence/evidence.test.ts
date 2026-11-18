@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseEvidenceBundle } from "@trellis/core";
 import type { EvidenceRun } from "@trellis/core";
+import { readBundle } from "./bundle.ts";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -68,9 +68,9 @@ function evidence(cwd: string, args: string[], env: NodeJS.ProcessEnv = ENV) {
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
-/** The stored runs of issue 1, parsed with the `core` schema. */
+/** The stored runs of issue 1, read the way the commands read them. */
 function runs(repo: string): EvidenceRun[] {
-  return parseEvidenceBundle(JSON.parse(readFileSync(join(repo, BUNDLE), "utf8")), 1).runs;
+  return readBundle(repo, 1)?.runs ?? [];
 }
 
 describe("trellis evidence run", () => {
@@ -222,26 +222,40 @@ describe("trellis evidence run", () => {
     expect(evidence(repo, ["run", "P1", "claim", "--", "true"], local).code).toBe(1);
   });
 
-  it("refuses an invalid bundle and names every problem", () => {
+  it("exits 1 with git's message outside a git repository, also for rerun --check", () => {
+    const plain = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
+    repos.push(plain);
+    for (const args of [["run", "P1", "claim", "--", "true"], ["rerun", "--check"], ["summary"]]) {
+      const { code, out } = evidence(plain, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toMatch(/^evidence \w+: `git symbolic-ref HEAD` failed: /);
+    }
+  });
+
+  it("refuses an invalid bundle and names every problem at once", () => {
     const repo = tempRepo();
     evidence(repo, ["run", "P1", "claim", "--", "true"]);
     const [run] = runs(repo);
     writeFileSync(join(repo, ".trellis/evidence/1/notes.md"), "stray\n");
-    const write = (transcript: string) => {
-      const bundle = { schema: 1, issue: 1, runs: [{ ...run, transcript }] };
-      writeFileSync(join(repo, BUNDLE), JSON.stringify(bundle));
-    };
-    write("P1.txt");
+    const broken = [
+      { ...run, sourceHash: "abc" },
+      { ...run, transcript: "P1.txt" },
+    ];
+    writeFileSync(join(repo, BUNDLE), JSON.stringify({ schema: 1, issue: 1, runs: broken }));
     for (const args of [["run", "P2", "claim", "--", "true"], ["rerun", "--check"], ["summary"]]) {
       const { code, out } = evidence(repo, args);
       expect(code, args.join(" ")).toBe(1);
-      expect(out).toContain("the evidence bundle is invalid:");
-      expect(out).toContain(`${BUNDLE}: runs.0.transcript: must be ".trellis/evidence/1/P1.txt"`);
+      expect(out).toContain(
+        [
+          `evidence ${args[0] ?? ""}: the evidence bundle is invalid:`,
+          `  ${BUNDLE}: runs.0.sourceHash: must be 64 hex characters`,
+          `  ${BUNDLE}: runs.1.id: duplicate P1; each proof criterion has one run`,
+          `  ${BUNDLE}: runs.1.transcript: must be ".trellis/evidence/1/P1.txt"`,
+          "  .trellis/evidence/1/notes.md: unexpected file; a bundle folder holds only evidence.json, review.json and the P<n>.txt transcripts of its runs",
+          "fix or remove the named entries, then capture again",
+        ].join("\n"),
+      );
     }
-    write(".trellis/evidence/1/P1.txt");
-    const { code, out } = evidence(repo, ["summary"]);
-    expect(code).toBe(1);
-    expect(out).toContain(".trellis/evidence/1/notes.md: unexpected file");
   });
 });
 

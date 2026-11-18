@@ -1,4 +1,12 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -42,13 +50,13 @@ function rejection(root: string): string {
 
 describe("bundles written by tools/evidence.mjs", () => {
   it("P6: every bundle under .trellis/evidence/ in this repo parses with the core schema", () => {
-    expect(ISSUES.length).toBeGreaterThan(0);
-    for (const issue of ISSUES) {
-      const bundle = readBundle(REPO_ROOT, issue);
-      if (bundle === null) continue; // a folder with review.json only, before the first proof run
-      expect(bundle.issue).toBe(issue);
-      expect(bundle.runs.length).toBeGreaterThan(0);
-    }
+    const withBundle = ISSUES.filter((issue) =>
+      existsSync(join(EVIDENCE, `${String(issue)}/evidence.json`)),
+    );
+    expect(withBundle.length).toBeGreaterThan(0);
+    const parsed = withBundle.map((issue) => readBundle(REPO_ROOT, issue));
+    expect(parsed.map((bundle) => bundle?.issue)).toEqual(withBundle);
+    for (const bundle of parsed) expect(bundle?.runs.length).toBeGreaterThan(0);
   });
 
   it("P6: rejects a wrong transcript path, a duplicate id, and a stray file, naming each", () => {

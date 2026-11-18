@@ -10,7 +10,7 @@ const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_E
  * The exact environment of a proof command: `parentEnv` without credentials, with colour off and
  * `CI=1`, so a proof prints the same locally and in CI. Same as `proofEnv` of `tools/evidence.mjs`.
  */
-function proofEnv(parentEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function proofEnv(parentEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name))),
     NO_COLOR: "1",
@@ -31,7 +31,9 @@ export function executeProof(root: string, command: string): { exitCode: number;
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
-  const output = result.stdout + result.stderr;
+  // @types/node types both as strings, but they are null when bash could not be spawned at all.
+  const streams: { stdout: string | null; stderr: string | null } = result;
+  const output = (streams.stdout ?? "") + (streams.stderr ?? "");
   const sep = output === "" ? "" : "\n";
   if (result.error) return { exitCode: 1, output: `${output}${sep}bash: ${result.error.message}` };
   if (result.status === null) {

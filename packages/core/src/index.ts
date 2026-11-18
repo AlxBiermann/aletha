@@ -3,7 +3,6 @@ export {
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
-  evidenceFolderIssues,
   evidenceTranscriptPath,
   isProofId,
   issueFromBranch,

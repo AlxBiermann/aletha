@@ -4,7 +4,7 @@ import { isProofId, outputPatternError } from "@trellis/core";
 export class UsageError extends Error {}
 
 /** The arguments of `evidence run`. */
-export interface RunArgs {
+interface RunArgs {
   id: string;
   claim: string;
   command: string;

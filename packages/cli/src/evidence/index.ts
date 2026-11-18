@@ -80,11 +80,13 @@ function runEvidence(argv: readonly string[]): number {
 }
 
 function rerunEvidence(check: boolean): number {
-  if (check && issueFromBranch(currentBranch(process.cwd(), process.env)) === null) {
+  const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
+  if (issue === null) {
+    if (!check) throw new EvidenceFailure(NO_BRANCH);
     console.log("evidence: not an agent/<N>-… branch, nothing to re-run");
     return 0;
   }
-  const { issue, root } = ticketRepo();
+  const root = repoRoot(process.cwd());
   const stored = loadRuns(root, issue);
   if (check) {
     const current = sourceHash(root);

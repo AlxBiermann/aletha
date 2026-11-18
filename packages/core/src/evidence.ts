@@ -2,7 +2,9 @@ import { z } from "zod";
 
 // The evidence bundle of an issue: `.trellis/evidence/<N>/evidence.json`, one `P<n>.txt`
 // transcript per run, and the optional `review.json` of the `review-pr` skill. The reference is the
-// Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged.
+// Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here unchanged,
+// with one deliberate difference: an unknown key is an error here (Stage 0 ignores it), so a
+// misspelt `expectOutput` fails closed instead of dropping its assertion.
 
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
 export const EVIDENCE_ROOT = ".trellis/evidence/";
@@ -33,10 +35,10 @@ export function isProofId(id: string): boolean {
   return PROOF_ID.test(id);
 }
 
-/** Issue number of an `agent/<N>-<slug>` branch, otherwise null. */
+/** Issue number of an `agent/<N>-<slug>` branch (`N` a positive safe integer), otherwise null. */
 export function issueFromBranch(branch: string): number | null {
-  const match = AGENT_BRANCH.exec(branch);
-  return match?.[1] === undefined ? null : Number(match[1]);
+  const issue = Number(AGENT_BRANCH.exec(branch)?.[1]);
+  return Number.isSafeInteger(issue) && issue > 0 ? issue : null;
 }
 
 /** The compile error of an `expectOutput` pattern, or null when it is a valid regex (flag `m`). */
@@ -50,27 +52,39 @@ export function outputPatternError(pattern: string): string | null {
   }
 }
 
-/** A repo-relative POSIX path: no leading `/`, no backslash, no empty, `.` or `..` segment. */
+/**
+ * A repo-relative POSIX path: no leading `/`, `~` or drive letter, no backslash or control
+ * character, no blank, `.` or `..` segment.
+ */
 function isRelativePosixPath(path: string): boolean {
   return (
-    !path.startsWith("/") &&
+    !/^(?:\/|~|[A-Za-z]:)/.test(path) &&
     !path.includes("\\") &&
-    path.split("/").every((s) => s !== "" && s !== "." && s !== "..")
+    !Array.from({ length: path.length }, (_, i) => path.charCodeAt(i)).some(
+      (c) => c < 0x20 || c === 0x7f,
+    ) &&
+    path.split("/").every((s) => s.trim() !== "" && s !== "." && s !== "..")
   );
 }
+
+/** A string with a non-whitespace character; the value itself stays as written. */
+const nonBlank = z.string().refine((s) => s.trim() !== "", "must be a non-empty string");
 
 const artifactSchema = z.strictObject({
   kind: z.enum(["screenshot", "video", "trace"]),
   path: z
     .string()
-    .refine(isRelativePosixPath, "must be a relative POSIX path without empty, . or .. segments"),
-  chapter: z.string().trim().min(1).optional(),
+    .refine(
+      isRelativePosixPath,
+      "must be a relative POSIX path: no leading /, ~ or drive letter, no backslash or control character, no blank, . or .. segment",
+    ),
+  chapter: nonBlank.optional(),
 });
 
 const runSchema = z.strictObject({
   id: z.string().regex(PROOF_ID, "must look like P1"),
-  claim: z.string().trim().min(1, "must be a non-empty string"),
-  command: z.string().trim().min(1, "must be a non-empty string"),
+  claim: nonBlank,
+  command: nonBlank,
   expectExit: z.int().min(0).max(255),
   expectOutput: z
     .string()
@@ -95,7 +109,7 @@ const bundleSchema = z.strictObject({
 export type EvidenceRun = z.infer<typeof runSchema>;
 export type EvidenceBundle = z.infer<typeof bundleSchema>;
 
-/** Invalid bundle; `issues` holds one `<file>: <dotted.key.path>: <message>` line per problem. */
+/** Invalid bundle; `issues` holds one line per problem, each starting with the path it is about. */
 export class EvidenceError extends Error {
   readonly issues: readonly string[];
 
@@ -106,59 +120,67 @@ export class EvidenceError extends Error {
   }
 }
 
-/** Rules across fields: the bundle belongs to `issue`, ids are unique, transcripts sit in place. */
-function crossFieldIssues(bundle: EvidenceBundle, issue: number): string[] {
-  const issues: string[] = [];
-  if (bundle.issue !== issue) {
-    issues.push(`issue: is ${String(bundle.issue)}, expected ${String(issue)} (from the branch)`);
-  }
-  const seen = new Set<string>();
-  bundle.runs.forEach((run, i) => {
-    if (seen.has(run.id)) {
-      issues.push(`runs.${String(i)}.id: duplicate ${run.id}; each proof criterion has one run`);
-    }
-    seen.add(run.id);
-    const expected = evidenceTranscriptPath(issue, run.id);
-    if (run.transcript !== expected) {
-      issues.push(`runs.${String(i)}.transcript: must be ${JSON.stringify(expected)}`);
-    }
-  });
-  return issues;
-}
-
-/**
- * Validates parsed JSON as the evidence bundle of `issue`; throws an `EvidenceError` naming the
- * file and each key path.
- */
-export function parseEvidenceBundle(input: unknown, issue: number): EvidenceBundle {
-  const file = evidenceBundlePath(issue);
-  const result = bundleSchema.safeParse(input);
-  const issues = result.success
-    ? crossFieldIssues(result.data, issue)
-    : result.error.issues.map(
-        (i) => `${i.path.length === 0 ? "(root)" : i.path.map(String).join(".")}: ${i.message}`,
-      );
-  if (result.success && issues.length === 0) return result.data;
-  throw new EvidenceError(issues.map((line) => `${file}: ${line}`));
-}
-
 /** One entry of a bundle folder, as a directory listing reports it. */
-export interface EvidenceFolderEntry {
+interface EvidenceFolderEntry {
   name: string;
   isFile: boolean;
 }
 
 /**
- * Problems with the folder of `issue`'s bundle, given its entries: it holds only `evidence.json`,
- * `review.json` and the `P<n>.txt` transcripts of the bundle's runs, and every run's transcript.
+ * The facts the cross-field rules need, read leniently from unvalidated input: a value the schema
+ * rejects becomes `undefined` (issue), `null` (a run without a proof id) or `[]` (runs).
  */
-export function evidenceFolderIssues(
+const crossFieldShape = z
+  .object({
+    issue: z.int().positive().optional().catch(undefined),
+    runs: z
+      .array(
+        z
+          .object({ id: z.string().regex(PROOF_ID), transcript: z.unknown() })
+          .nullable()
+          .catch(null),
+      )
+      .catch([]),
+  })
+  .catch({ issue: undefined, runs: [] });
+
+/**
+ * Rules across fields, read from the unvalidated input so that they are reported together with
+ * the schema's findings: the bundle belongs to `issue`, ids are unique, transcripts sit in place.
+ * Returns the problems (`<key.path>: <message>`) and the proof ids of the runs.
+ */
+function crossFieldIssues(input: unknown, issue: number): { issues: string[]; ids: Set<string> } {
+  const issues: string[] = [];
+  const ids = new Set<string>();
+  const facts = crossFieldShape.parse(input);
+  if (facts.issue !== undefined && facts.issue !== issue) {
+    issues.push(`issue: is ${String(facts.issue)}, expected ${String(issue)} (from the branch)`);
+  }
+  facts.runs.forEach((run, i) => {
+    if (run === null) return;
+    if (ids.has(run.id)) {
+      issues.push(`runs.${String(i)}.id: duplicate ${run.id}; each proof criterion has one run`);
+    }
+    ids.add(run.id);
+    const expected = evidenceTranscriptPath(issue, run.id);
+    if (typeof run.transcript === "string" && run.transcript !== expected) {
+      issues.push(`runs.${String(i)}.transcript: must be ${JSON.stringify(expected)}`);
+    }
+  });
+  return { issues, ids };
+}
+
+/**
+ * Problems with the folder of `issue`'s bundle, given its entries and the proof ids of its runs:
+ * it holds only `evidence.json`, `review.json` and the `P<n>.txt` transcripts of the runs, and
+ * every run's transcript.
+ */
+function folderIssues(
   entries: readonly EvidenceFolderEntry[],
-  bundle: EvidenceBundle,
+  ids: ReadonlySet<string>,
   issue: number,
 ): string[] {
   const dir = evidenceDir(issue);
-  const ids = new Set(bundle.runs.map((r) => r.id));
   const present = new Set<string>();
   const issues: string[] = [];
   for (const { name, isFile } of entries) {
@@ -183,6 +205,32 @@ export function evidenceFolderIssues(
     }
   }
   return issues;
+}
+
+/**
+ * Validates parsed JSON as the evidence bundle of `issue`, together with the `entries` of its
+ * folder; throws an `EvidenceError` naming every problem at once: each key path of
+ * `evidence.json`, each stray entry and each missing transcript.
+ */
+export function parseEvidenceBundle(
+  input: unknown,
+  issue: number,
+  entries: readonly EvidenceFolderEntry[],
+): EvidenceBundle {
+  const file = evidenceBundlePath(issue);
+  const result = bundleSchema.safeParse(input);
+  const schemaIssues = result.success
+    ? []
+    : result.error.issues.map(
+        (i) => `${i.path.length === 0 ? "(root)" : i.path.map(String).join(".")}: ${i.message}`,
+      );
+  const cross = crossFieldIssues(input, issue);
+  const issues = [
+    ...[...schemaIssues, ...cross.issues].map((line) => `${file}: ${line}`),
+    ...folderIssues(entries, cross.ids, issue),
+  ];
+  if (result.success && issues.length === 0) return result.data;
+  throw new EvidenceError(issues);
 }
 
 /** Runs ordered by the number in their id (`P2` before `P10`). */

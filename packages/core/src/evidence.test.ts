@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   EvidenceError,
-  evidenceFolderIssues,
   issueFromBranch,
   parseEvidenceBundle,
   runFailure,
@@ -13,14 +12,9 @@ import { renderEvidenceSummary } from "./evidence-summary.ts";
 
 const HASH = "a".repeat(64);
 const FILE = ".trellis/evidence/7/evidence.json";
+const STRAY = "a bundle folder holds only evidence.json, review.json and the P<n>.txt transcripts";
 const plain = (text: string) => text;
-
-/** One run, parsed: `overrides` replace fields of a valid run of issue 7. */
-function p(id: string, overrides: Record<string, unknown> = {}): EvidenceRun {
-  const [parsed] = parseEvidenceBundle(bundle([run(id, overrides)]), 7).runs;
-  if (parsed === undefined) throw new Error("expected one run");
-  return parsed;
-}
+const file = (name: string) => ({ name, isFile: true });
 
 function run(id: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -39,9 +33,21 @@ function bundle(runs: unknown[], overrides: Record<string, unknown> = {}): Recor
   return { schema: 1, issue: 7, runs, ...overrides };
 }
 
-function issuesOf(input: unknown, issue = 7): readonly string[] {
+/** The folder of a well-formed bundle with runs `ids`: evidence.json and one transcript each. */
+function folder(...ids: string[]) {
+  return ["evidence.json", ...ids.map((id) => `${id}.txt`)].map(file);
+}
+
+/** One run, parsed: `overrides` replace fields of a valid run of issue 7. */
+function p(id: string, overrides: Record<string, unknown> = {}): EvidenceRun {
+  const [parsed] = parseEvidenceBundle(bundle([run(id, overrides)]), 7, folder(id)).runs;
+  if (parsed === undefined) throw new Error("expected one run");
+  return parsed;
+}
+
+function issuesOf(input: unknown, entries = folder("P1")): readonly string[] {
   try {
-    parseEvidenceBundle(input, issue);
+    parseEvidenceBundle(input, 7, entries);
   } catch (error) {
     if (error instanceof EvidenceError) return error.issues;
     throw error;
@@ -49,10 +55,12 @@ function issuesOf(input: unknown, issue = 7): readonly string[] {
   throw new Error("expected parseEvidenceBundle to throw");
 }
 
+const artifact = (fields: Record<string, unknown>) => bundle([run("P1", { artifacts: [fields] })]);
+
 describe("parseEvidenceBundle", () => {
   it("accepts a Stage 0 bundle unchanged, and optional expectOutput and artifacts", () => {
     const input = bundle([
-      run("P1"),
+      run("P1", { claim: "  padded claim " }),
       run("P2", { expectExit: 1, exitCode: 1, expectOutput: "^ok$" }),
       run("P3", {
         artifacts: [
@@ -62,36 +70,30 @@ describe("parseEvidenceBundle", () => {
         ],
       }),
     ]);
-    expect(parseEvidenceBundle(input, 7)).toEqual(input);
+    const entries = [...folder("P1", "P2", "P3"), file("review.json")];
+    expect(parseEvidenceBundle(input, 7, entries)).toEqual(input);
   });
 
-  it.each([
+  it.each<[string, Record<string, unknown>, string]>([
     ["schema", bundle([run("P1")], { schema: 2 }), "schema: "],
     ["issue of another branch", bundle([run("P1")], { issue: 8 }), "issue: is 8, expected 7"],
+    ["issue 0", bundle([run("P1")], { issue: 0 }), "issue: "],
     ["no runs", bundle([]), "runs: must list at least one run"],
-    ["unknown key", bundle([run("P1", { expectExitt: 1 })]), "runs.0: "],
-    [
-      "id",
-      bundle([run("Q1", { transcript: ".trellis/evidence/7/Q1.txt" })]),
-      "runs.0.id: must look like P1",
-    ],
+    ["unknown key in the bundle", bundle([run("P1")], { note: "x" }), "(root): "],
+    ["unknown key in a run", bundle([run("P1", { expectExitt: 1 })]), "runs.0: "],
+    ["id", bundle([run("Q1")]), "runs.0.id: must look like P1"],
     ["duplicate id", bundle([run("P1"), run("P1")]), "runs.1.id: duplicate P1"],
-    [
-      "empty claim",
-      bundle([run("P1", { claim: "  " })]),
-      "runs.0.claim: must be a non-empty string",
-    ],
-    [
-      "empty command",
-      bundle([run("P1", { command: "" })]),
-      "runs.0.command: must be a non-empty string",
-    ],
+    ["blank claim", bundle([run("P1", { claim: "  " })]), "runs.0.claim: must be a non-empty"],
+    ["empty command", bundle([run("P1", { command: "" })]), "runs.0.command: must be a non-empty"],
     ["expectExit above 255", bundle([run("P1", { expectExit: 256 })]), "runs.0.expectExit: "],
+    ["negative expectExit", bundle([run("P1", { expectExit: -1 })]), "runs.0.expectExit: "],
+    ["fractional expectExit", bundle([run("P1", { expectExit: 0.5 })]), "runs.0.expectExit: "],
     ["fractional exitCode", bundle([run("P1", { exitCode: 0.5 })]), "runs.0.exitCode: "],
+    ["empty expectOutput", bundle([run("P1", { expectOutput: "" })]), "runs.0.expectOutput: not a"],
     [
       "invalid expectOutput",
       bundle([run("P1", { expectOutput: "(" })]),
-      "runs.0.expectOutput: not a regular expression",
+      "runs.0.expectOutput: not a",
     ],
     [
       "transcript elsewhere",
@@ -101,23 +103,35 @@ describe("parseEvidenceBundle", () => {
     [
       "short sourceHash",
       bundle([run("P1", { sourceHash: "abc" })]),
-      "runs.0.sourceHash: must be 64 hex characters",
+      "runs.0.sourceHash: must be 64",
+    ],
+    ["artifact kind", artifact({ kind: "audio", path: "a.mp3" }), "runs.0.artifacts.0.kind: "],
+    [
+      "unknown artifact key",
+      artifact({ kind: "trace", path: "t.zip", at: 1 }),
+      "runs.0.artifacts.0: ",
     ],
     [
-      "artifact kind",
-      bundle([run("P1", { artifacts: [{ kind: "audio", path: "a.mp3" }] })]),
-      "runs.0.artifacts.0.kind: ",
-    ],
-    [
-      "artifact path",
-      bundle([run("P1", { artifacts: [{ kind: "trace", path: "../t.zip" }] })]),
-      "runs.0.artifacts.0.path: must be a relative POSIX path",
-    ],
-    [
-      "empty chapter",
-      bundle([run("P1", { artifacts: [{ kind: "video", path: "v.webm", chapter: "" }] })]),
+      "blank chapter",
+      artifact({ kind: "video", path: "v.webm", chapter: " " }),
       "runs.0.artifacts.0.chapter: ",
     ],
+    ...[
+      "../t.zip",
+      "/t.zip",
+      "~/t.zip",
+      "C:/t.zip",
+      "a\\t.zip",
+      "a//t.zip",
+      "./t.zip",
+      " /t",
+      "a\nb",
+      "",
+    ].map((path): [string, Record<string, unknown>, string] => [
+      `artifact path ${JSON.stringify(path)}`,
+      artifact({ kind: "trace", path }),
+      "runs.0.artifacts.0.path: ",
+    ]),
   ])("rejects %s and names its key path", (_, input, expected) => {
     const issues = issuesOf(input);
     expect(
@@ -127,31 +141,29 @@ describe("parseEvidenceBundle", () => {
   });
 
   it("rejects input that is not an object", () => {
-    expect(issuesOf([])).toEqual([
+    expect(issuesOf([], [file("evidence.json")])).toEqual([
       `${FILE}: (root): Invalid input: expected object, received array`,
     ]);
   });
-});
 
-describe("evidenceFolderIssues", () => {
-  const parsed = parseEvidenceBundle(bundle([run("P1"), run("P2")]), 7);
-  const file = (name: string) => ({ name, isFile: true });
-
-  it("accepts evidence.json, review.json and the transcripts of the runs", () => {
-    const entries = ["P1.txt", "P2.txt", "evidence.json", "review.json"].map(file);
-    expect(evidenceFolderIssues(entries, parsed, 7)).toEqual([]);
-  });
-
-  it("names stray files and directories and missing transcripts", () => {
+  it("names every problem at once: schema, cross-field and folder", () => {
+    const input = bundle([
+      run("P1", { sourceHash: "abc" }),
+      run("P1", { transcript: "P1.txt" }),
+      run("P2"),
+    ]);
     const entries = [
       file("P1.txt"),
       file("P3.txt"),
       file("evidence.json"),
       { name: "shots", isFile: false },
     ];
-    expect(evidenceFolderIssues(entries, parsed, 7)).toEqual([
-      ".trellis/evidence/7/P3.txt: unexpected file; a bundle folder holds only evidence.json, review.json and the P<n>.txt transcripts of its runs",
-      ".trellis/evidence/7/shots: unexpected entry; a bundle folder holds only evidence.json, review.json and the P<n>.txt transcripts of its runs",
+    expect(issuesOf(input, entries)).toEqual([
+      `${FILE}: runs.0.sourceHash: must be 64 hex characters`,
+      `${FILE}: runs.1.id: duplicate P1; each proof criterion has one run`,
+      `${FILE}: runs.1.transcript: must be ".trellis/evidence/7/P1.txt"`,
+      `.trellis/evidence/7/P3.txt: unexpected file; ${STRAY} of its runs`,
+      `.trellis/evidence/7/shots: unexpected entry; ${STRAY} of its runs`,
       `${FILE}: P2: transcript .trellis/evidence/7/P2.txt is missing`,
     ]);
   });
@@ -202,6 +214,9 @@ describe("runs", () => {
     expect(issueFromBranch("main")).toBeNull();
     expect(issueFromBranch("agent/x-7")).toBeNull();
     expect(issueFromBranch("feature/agent/7-x")).toBeNull();
+    expect(issueFromBranch("agent/0-x")).toBeNull();
+    expect(issueFromBranch("agent/07-x")).toBe(7);
+    expect(issueFromBranch("agent/99999999999999999999-x")).toBeNull();
   });
 });
 

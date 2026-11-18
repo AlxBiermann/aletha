@@ -30,16 +30,22 @@ export function repoRoot(cwd: string): string {
 /**
  * Current branch of the checkout at `cwd`. `GITHUB_HEAD_REF` names the PR branch only inside
  * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is
- * ignored. `HEAD` when detached or outside a repository.
+ * ignored. `HEAD` when detached; any other git failure (no repository, no git) throws.
  */
 export function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
   const headRef = env.GITHUB_HEAD_REF;
   if (env.GITHUB_ACTIONS === "true" && headRef) return headRef;
-  try {
-    return git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd).trim();
-  } catch {
-    return "HEAD";
+  const result = spawnSync("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], {
+    cwd,
+    encoding: "utf8",
+  });
+  if (result.error) throw new EvidenceFailure(`cannot run git: ${result.error.message}`);
+  // `--quiet`: exit 1 without a message means HEAD is detached, not a failure.
+  if (result.status === 1 && result.stderr.trim() === "") return "HEAD";
+  if (result.status !== 0) {
+    throw new EvidenceFailure(`\`git symbolic-ref HEAD\` failed: ${result.stderr.trim()}`);
   }
+  return result.stdout.trim();
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {

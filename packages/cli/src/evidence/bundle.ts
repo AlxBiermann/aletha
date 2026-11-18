@@ -4,7 +4,6 @@ import {
   EvidenceError,
   evidenceBundlePath,
   evidenceDir,
-  evidenceFolderIssues,
   parseEvidenceBundle,
   serializeEvidenceBundle,
 } from "@trellis/core";
@@ -32,19 +31,15 @@ export function readBundle(root: string, issue: number): EvidenceBundle | null {
     const reason = error instanceof Error ? error.message : String(error);
     throw invalid([`${evidenceBundlePath(issue)}: invalid JSON (${reason})`]);
   }
-  let bundle: EvidenceBundle;
+  const entries = readdirSync(join(root, evidenceDir(issue)), { withFileTypes: true })
+    .map((e) => ({ name: e.name, isFile: e.isFile() }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   try {
-    bundle = parseEvidenceBundle(input, issue);
+    return parseEvidenceBundle(input, issue, entries);
   } catch (error) {
     if (!(error instanceof EvidenceError)) throw error;
     throw invalid(error.issues);
   }
-  const entries = readdirSync(join(root, evidenceDir(issue)), { withFileTypes: true })
-    .map((e) => ({ name: e.name, isFile: e.isFile() }))
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const issues = evidenceFolderIssues(entries, bundle, issue);
-  if (issues.length > 0) throw invalid(issues);
-  return bundle;
 }
 
 /** Writes `evidence.json` of `issue` with `runs`, sorted by id. */
