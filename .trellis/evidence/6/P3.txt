@@ -1,8 +1,8 @@
 $ node tools/promote.mjs --check
-promote: tools/vendor/trellis.mjs is up to date (316523 bytes, sha256 41a6e0303b149be8c97496a33fb7c1fee821e86c9fc54ddfe82b6df21db1a6b9; rolldown 1.2.19)
+promote: tools/vendor/trellis.mjs is up to date (316530 bytes, sha256 c49170ba783cbac484e10d8d0ac120f44e79b43ef4c4958f053c302ff2428683; rolldown 1.2.19)
 $ node tools/promote.mjs --check
 promote: tools/vendor/trellis.mjs differs from a fresh build of packages/cli/src/bin.ts (rolldown 1.2.19)
-  committed: 316523 bytes, sha256 41a6e0303b149be8c97496a33fb7c1fee821e86c9fc54ddfe82b6df21db1a6b9
-  fresh:     316523 bytes, sha256 8308ab3360207ed3200e52e305ff767ea07b0f52ad6b36095b29e533b16be4a8
+  committed: 316530 bytes, sha256 c49170ba783cbac484e10d8d0ac120f44e79b43ef4c4958f053c302ff2428683
+  fresh:     316530 bytes, sha256 02b2332d9402c398d9b600c40840b084fae938d15ffaf03269bdd815a68db12c
   fix: run `pnpm promote` and commit the bundle in a promote PR
 [ELIFECYCLE] Command failed with exit code 1.

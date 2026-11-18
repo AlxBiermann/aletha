@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 6,
-  "reviewer": "omp reviewer Ticket6.ReviewT6 (review of d5a14a3), omp reviewer Ticket6.ReReviewT6 (re-review of 0095610)",
-  "changedHash": "f223ab4db388eb8e0b02652ee4e035907861bd059f56013871da0bdb133b39b6",
+  "reviewer": "omp reviewer Ticket6.ReviewT6 (review of d5a14a3), omp reviewer Ticket6.ReReviewT6 (re-reviews of 0095610 and of e981ca1, the re-promoted bundle after merging main)",
+  "changedHash": "13ac2f87391f90dbed809f59f4bd0046f638d267937cba3dda6a4e887b1c042a",
   "verdict": "approve",
   "findings": [
     {
