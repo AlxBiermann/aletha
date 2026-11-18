@@ -1,0 +1,4 @@
+usage:
+  node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  node tools/evidence.mjs rerun [--check]
+  node tools/evidence.mjs summary
