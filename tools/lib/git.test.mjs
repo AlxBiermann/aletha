@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -78,6 +78,28 @@ describe("changedFiles", () => {
 
   it("lists the changes of the checkout at root, not of the cwd", () => {
     expect(changedFiles("origin/main", root)).toEqual(["edited.txt", "new.txt"]);
+  });
+
+  // Root ignores directory permissions, so git would not warn there.
+  it.skipIf(process.getuid?.() === 0)("never parses git warnings on stderr as paths", () => {
+    const xdg = mkdtempSync(join(tmpdir(), "trellis-xdg-"));
+    const saved = process.env.XDG_CONFIG_HOME;
+    try {
+      mkdirSync(join(xdg, "git"), { mode: 0o000 });
+      process.env.XDG_CONFIG_HOME = xdg;
+      const probe = spawnSync("git", ["ls-files", "-o", "--exclude-standard"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(probe.stderr).toMatch(/^warning: unable to access/);
+      expect(changedFiles("origin/main", root)).toEqual(["edited.txt", "new.txt"]);
+      expect(currentBranch(root, {})).toBe("agent/5-probe");
+    } finally {
+      if (saved === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = saved;
+      chmodSync(join(xdg, "git"), 0o755);
+      rmSync(xdg, { recursive: true, force: true });
+    }
   });
 
   it("throws when the base ref is missing in root", () => {

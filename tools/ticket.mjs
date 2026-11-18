@@ -37,7 +37,13 @@ const USAGE = `usage:
   node tools/ticket.mjs block <N> "<question>"`;
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
-const PLAYBOOKS = ["feature", "bugfix", "chore"];
+/** Playbook → conventional commit type of the PR title. */
+const PR_TYPES = new Map([
+  ["feature", "feat"],
+  ["bugfix", "fix"],
+  ["chore", "chore"],
+]);
+const PLAYBOOKS = [...PR_TYPES.keys()];
 const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
@@ -50,15 +56,15 @@ const NO_CHECKS_WAIT_MS = 60 * 1000;
 const FAILED_LOG_LINES = 80;
 const STATUS_SETTLE_MS = 3000;
 const ISSUE_FIELDS = "number,title,body,state,url,labels";
-const PR_TYPES = new Map([
-  ["feature", "feat"],
-  ["bugfix", "fix"],
-  ["chore", "chore"],
-]);
+/** Statuses `new` files tickets with; an existing issue in another status is in work. */
+const NEW_STATUSES = ["Backlog", "Ready"];
 const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
 const CONVENTIONAL_TITLE = /^[a-z]+(\([a-z0-9-]+\))?!?: /;
 const CHECKS_GREEN = ["pass", "skipping"];
-const PRE_PUSH_HOOK = ".githooks/pre-push";
+/** A cancelled check may be superseded by a newer run (`cancel-in-progress`); wait this long. */
+const CANCELLED_GRACE_MS = 2 * 60 * 1000;
+const HOOKS_DIR = ".githooks";
+const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
 
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (exported for tests)
@@ -332,30 +338,48 @@ export function prTitle(issue) {
   return scope === undefined ? `${type}: ${issue.title}` : `${type}(${scope}): ${issue.title}`;
 }
 
-/** `pass` when every bucket is green, `fail` when one failed or is unknown, else `pending`. */
-function requiredChecksState(buckets) {
-  if (buckets.length === 0) return "pending";
-  if (buckets.some((b) => b !== "pending" && !CHECKS_GREEN.includes(b))) return "fail";
-  return buckets.includes("pending") ? "pending" : "pass";
+/**
+ * One state for a set of check buckets (`gh pr checks --json bucket`): `fail` when one failed or
+ * is unknown, else `cancel` when one was cancelled, else `pending` when one is pending or none
+ * is reported, else `pass` (every bucket `pass` or `skipping`).
+ */
+export function checksState(buckets) {
+  const known = [...CHECKS_GREEN, "pending", "cancel"];
+  if (buckets.some((b) => !known.includes(b))) return "fail";
+  if (buckets.includes("cancel")) return "cancel";
+  if (buckets.length === 0 || buckets.includes("pending")) return "pending";
+  return "pass";
+}
+
+/**
+ * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
+ * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
+ * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms waited in total and
+ * since a cancelled check was first seen.
+ */
+export function watchVerdict(state, { sinceStart, sinceCancel }) {
+  if (state === "pass") return "green";
+  if (state === "cancel") return sinceCancel < CANCELLED_GRACE_MS ? "wait" : "red";
+  if (state === "pending") return sinceStart < MERGE_TIMEOUT_MS ? "wait" : "red";
+  return "red";
 }
 
 /**
  * Whether `start` takes a ticket with board `status`. `pr` matters for `In review` only: the
  * ticket's open PR as `{ url, checks }` (`checks`: buckets of its required checks from
- * `gh pr checks --required`), or null without one. Returns `{ start: true, setStatus, disarm }`
- * (`disarm`: cancel a pending auto-merge on the PR before work resumes) or
- * `{ start: false, cause }`.
+ * `gh pr checks --required`), or null without one. A `mainRed` ticket (filed by CI, maybe without
+ * a board item or status) starts from any status except a green `In review` PR. Returns
+ * `{ start: true, setStatus, disarm }` (`disarm`: cancel a pending auto-merge on the PR before
+ * work resumes) or `{ start: false, cause }`.
  */
-export function startStatusDecision({ status, pr }) {
-  if (status === "Ready") return { start: true, setStatus: true, disarm: false };
+export function startStatusDecision({ status, pr, mainRed = false }) {
   if (status === "In progress") return { start: true, setStatus: false, disarm: false };
   if (status === "In review") {
     if (pr === null) return { start: true, setStatus: true, disarm: false };
-    if (requiredChecksState(pr.checks) !== "pass") {
-      return { start: true, setStatus: true, disarm: true };
-    }
+    if (checksState(pr.checks) !== "pass") return { start: true, setStatus: true, disarm: true };
     return { start: false, cause: `awaiting human merge: ${pr.url}` };
   }
+  if (status === "Ready" || mainRed) return { start: true, setStatus: true, disarm: false };
   return {
     start: false,
     cause: `status is "${status ?? "none"}"; start takes Ready, In progress, or In review with a red or pending PR`,
@@ -368,7 +392,8 @@ export function startStatusDecision({ status, pr }) {
  * executable, and the push publishes commits (the hook skips the gate for an up-to-date push).
  */
 export function shipRunsGate({ root, hooksPath, hookExecutable, publishes }) {
-  const hookActive = hooksPath !== "" && resolve(root, hooksPath) === resolve(root, ".githooks");
+  const hooksDir = resolve(root, HOOKS_DIR);
+  const hookActive = hooksPath !== "" && resolve(root, hooksPath) === hooksDir;
   return !(hookActive && hookExecutable && publishes);
 }
 
@@ -416,8 +441,8 @@ export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = fal
 
 class UsageError extends Error {}
 
-/** A refusal names its cause (message) and the next step. */
-class Refusal extends Error {
+/** A refusal names its cause (message) and the next step. Exported for tests. */
+export class Refusal extends Error {
   constructor(cause, next) {
     super(cause);
     this.next = next;
@@ -827,27 +852,45 @@ function cmdLint(args, ctx) {
 
 /**
  * `new` once the ticket file is valid, safe to re-run: an open issue with exactly `title` is reused
- * instead of created again; then the issue goes on the board with its fields, Status last. Any
- * failure after the issue exists names it and the command that puts it on the board.
- * `ops`: `findOpenIssue(title)` → `{ number, url }` or null; `createIssue()` → `{ number, url }`;
- * `addItem(url)` → item id; `set(itemId, option)`; `settle()`; `ensureStatus(number, url, option)`;
- * `itemAddCommand(url)` → the `gh project item-add` command; `say(text)`. Returns the number.
+ * instead of created again (unless work on it has started); then the issue goes on the board with
+ * its fields, Status last. A refusal after the issue exists names it and the command that puts it
+ * on the board.
+ * `ops`: `findOpenIssue(title)` → `{ number, url }` or null; `itemStatus(number)` → board Status
+ * or null; `createIssue()` → `{ number, url }`; `addItem(url)` → item id; `set(itemId, option)`;
+ * `settle()`; `ensureStatus(number, url, option)`; `itemAddCommand(url)` → the
+ * `gh project item-add` command; `say(text)`. Returns the number.
  */
 export function newTicket({ title, fieldOptions, statusOption }, ops) {
   const existing = ops.findOpenIssue(title);
-  if (existing) ops.say(`new: #${existing.number} has this title and is open; reusing it`);
+  if (existing) {
+    const n = existing.number;
+    const status = ops.itemStatus(n);
+    if (status !== null && !NEW_STATUSES.includes(status)) {
+      throw new Refusal(
+        `#${n} has this title and is ${status}; new does not touch a ticket in work`,
+        `give the new ticket another title, or follow #${n} instead`,
+      );
+    }
+    ops.say(
+      `new: #${n} has this title and is open; reusing it (body, labels, milestone unchanged)`,
+    );
+  }
   const issue = existing ?? ops.createIssue();
+  let itemId = null;
   try {
-    const itemId = ops.addItem(issue.url);
+    itemId = ops.addItem(issue.url);
     for (const option of fieldOptions) ops.set(itemId, option);
     // Built-in project workflows may overwrite Status right after item-add: set it last, verify.
     ops.set(itemId, statusOption);
     ops.settle();
     ops.ensureStatus(issue.number, issue.url, statusOption);
   } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const what = existing ? `#${issue.number} reused` : `#${issue.number} created`;
+    const where = itemId === null ? "not on board" : "on board, fields not set";
     throw new Refusal(
-      `#${issue.number} created, not on board:\n${error.message}`,
-      `add it with \`${ops.itemAddCommand(issue.url)}\`, or run the same new command again (it reuses #${issue.number})`,
+      `${what}, ${where}:\n${error.message}`,
+      `${error.next}; then run the same new command again (it reuses #${issue.number}), or add it by hand: \`${ops.itemAddCommand(issue.url)}\``,
     );
   }
   return issue.number;
@@ -887,7 +930,7 @@ function cmdNew(args, ctx) {
   const repo = policy.board.repo;
   const board = new Board(policy);
   const statusOption = board.option("Status", status);
-  if (status !== "Backlog" && status !== "Ready") {
+  if (!NEW_STATUSES.includes(status)) {
     throw new Refusal(
       `new files tickets as Backlog or Ready, not "${status}"`,
       "use --status Backlog or --status Ready",
@@ -938,6 +981,7 @@ function cmdNew(args, ctx) {
           ]),
         ),
       ),
+    itemStatus: (number) => board.item(number)?.status ?? null,
     addItem: (url) => board.addItem(url),
     set: (itemId, option) => board.set(itemId, option),
     settle: () => sleep(STATUS_SETTLE_MS),
@@ -1044,9 +1088,13 @@ function ticketPr(policy, n) {
   return pr ? { number: pr.number, url: pr.url } : null;
 }
 
-/** Buckets (`pass`, `fail`, `pending`, …) of the PR's required checks; empty when none reported. */
-function requiredCheckBuckets(repo, pr) {
-  const args = ["pr", "checks", String(pr), "-R", repo, "--required", "--json", "name,bucket"];
+/**
+ * Buckets (`pass`, `fail`, `pending`, …) of the PR's checks, only the required ones with
+ * `required`; empty when none are reported.
+ */
+function checkBuckets(repo, pr, required) {
+  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket"];
+  if (required) args.push("--required");
   const result = gh(args);
   if (result.code !== 0 && /no (required )?checks reported/i.test(result.out)) return [];
   if (result.code === 0) {
@@ -1098,11 +1146,9 @@ function cmdStart(args, ctx) {
   let pr = null;
   if (status === "In review") {
     const open = ticketPr(policy, n);
-    pr = open && { ...open, checks: requiredCheckBuckets(repo, open.number) };
+    pr = open && { ...open, checks: checkBuckets(repo, open.number, true) };
   }
-  const decision = mainRed
-    ? { start: true, setStatus: status !== "In progress", disarm: false }
-    : startStatusDecision({ status, pr });
+  const decision = startStatusDecision({ status, pr, mainRed });
   if (!decision.start) {
     throw new Refusal(
       `#${n}: ${decision.cause}`,
@@ -1222,7 +1268,7 @@ function cmdCoverage(args, ctx) {
   say(`coverage: ${ids.join(", ")} captured for #${n}`);
 }
 
-/** Names and logs of the failed checks (only required ones with `required`). */
+/** Names and logs of the checks that are neither green nor pending (required ones only with `required`). */
 function failedCheckLogs(repo, pr, required = false) {
   const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"];
   const result = gh(required ? [...args, "--required"] : args);
@@ -1232,10 +1278,12 @@ function failedCheckLogs(repo, pr, required = false) {
   } catch {
     return `could not list checks:\n${tail(result.out, 20)}`;
   }
-  const failed = checks.filter((c) => c.bucket === "fail");
+  const failed = checks.filter((c) => c.bucket !== "pending" && !CHECKS_GREEN.includes(c.bucket));
   const links = failed.map((c) => /\/actions\/runs\/(\d+)/.exec(c.link ?? "")?.[1]);
   const runIds = [...new Set(links.filter(Boolean))];
-  const parts = [`failed checks: ${failed.map((c) => c.name).join(", ") || "(none listed)"}`];
+  const parts = [
+    `failed checks: ${failed.map((c) => `${c.name} (${c.bucket})`).join(", ") || "(none listed)"}`,
+  ];
   for (const runId of runIds) {
     const log = gh(["run", "view", runId, "-R", repo, "--log-failed"]);
     parts.push(
@@ -1262,10 +1310,15 @@ function waitForHead(repo, pr, sha) {
   }
 }
 
-/** Waits for the checks on the PR head `sha` (only the required ones with `required`). */
+/**
+ * Waits for the checks on the PR head `sha` (only the required ones with `required`) and returns
+ * once all are green. `gh pr checks --watch` also ends on cancelled checks, so its exit 0 is
+ * confirmed against the buckets; a cancelled check gets a grace period for a superseding run.
+ */
 function waitForChecks(repo, pr, sha, required) {
   waitForHead(repo, pr, sha);
   const started = Date.now();
+  let cancelledSince = null;
   for (;;) {
     // Each watch refresh is a GraphQL request; poll every 20 s instead of gh's default 10 s.
     const watch = [
@@ -1278,7 +1331,25 @@ function waitForChecks(repo, pr, sha, required) {
     const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
       timeout: MERGE_TIMEOUT_MS,
     });
-    if (result.code === 0) return;
+    if (result.code === 0) {
+      const state = checksState(checkBuckets(repo, pr, required));
+      cancelledSince = state === "cancel" ? (cancelledSince ?? Date.now()) : null;
+      const verdict = watchVerdict(state, {
+        sinceStart: Date.now() - started,
+        sinceCancel: cancelledSince === null ? 0 : Date.now() - cancelledSince,
+      });
+      if (verdict === "green") return;
+      if (verdict === "wait") {
+        sleep(10_000);
+        continue;
+      }
+      say(tail(result.out, 20));
+      say(failedCheckLogs(repo, pr, required));
+      throw new Refusal(
+        `the ${required ? "required " : ""}checks ended ${state}, not green (log above)`,
+        "re-run or fix the named checks on this branch, commit if needed, then ship again",
+      );
+    }
     if (result.code === 124) {
       throw new Refusal(
         "checks did not finish within 15 min",
@@ -1456,6 +1527,18 @@ function upsertPr(repo, branch, title, generatedBody) {
   });
 }
 
+/** Runs the whole gate and prints its report; refuses when it is red. */
+function runGate() {
+  const gate = run("node", ["tools/gate/run.mjs"]);
+  process.stdout.write(gate.out);
+  if (gate.code !== 0) {
+    throw new Refusal(
+      "gate is red",
+      "fix each failing check at its cause (the report names the fix), commit, then ship again",
+    );
+  }
+}
+
 function cmdShip(args, ctx) {
   const { positional } = parseArgs(args);
   if (positional.length) throw new UsageError("ship takes no arguments");
@@ -1568,14 +1651,7 @@ function cmdShip(args, ctx) {
   });
   if (runsGate) {
     say("ship: running the gate");
-    const gate = run("node", ["tools/gate/run.mjs"]);
-    process.stdout.write(gate.out);
-    if (gate.code !== 0) {
-      throw new Refusal(
-        "gate is red",
-        "fix each failing check at its cause (the report names the fix), commit, then ship again",
-      );
-    }
+    runGate();
   } else {
     say("ship: gate runs in the pre-push hook");
   }
@@ -1599,14 +1675,20 @@ function cmdShip(args, ctx) {
   // (5) push
   const push = git(["push", "-u", "origin", "HEAD"]);
   if (push.code !== 0) {
+    // The hook's gate report is the cause: show it whole, as ship's own gate run would.
     throw new Refusal(
-      `git push failed:\n${tail(push.out, 40)}`,
+      `git push failed:\n${runsGate ? tail(push.out, 40) : push.out.trimEnd()}`,
       "fix the cause shown (the pre-push hook runs the gate), then ship again",
     );
   }
-  const hookVerdict = /^gate: .*$/m.exec(push.out)?.[0];
+  const hookVerdict = [...push.out.matchAll(/^gate: .*$/gm)].at(-1)?.[0];
   if (hookVerdict) say(hookVerdict);
   say(`ship: pushed ${branch}`);
+  if (!runsGate && hookVerdict !== "gate: GREEN") {
+    // The skip was a prediction (remote branch not at HEAD); the hook ran no gate after all.
+    say("ship: the pre-push hook ran no gate; running it now");
+    runGate();
+  }
 
   // (6) pull request; protection comes from main's policy and this branch's, never this one alone
   const hits = shipProtectedHits(changed, basePolicy(), policy);

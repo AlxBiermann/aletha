@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -60,5 +60,25 @@ describe("sourceHash", () => {
     rmSync(join(root, "link"));
     symlinkSync("a.txt", join(root, "link"));
     expect(sourceHash(root)).not.toBe(withLink);
+  });
+
+  // Root ignores directory permissions, so git would not warn there.
+  it.skipIf(process.getuid?.() === 0)("is the same when git warns on stderr", () => {
+    const root = tempRepo();
+    const before = sourceHash(root);
+    const xdg = mkdtempSync(join(tmpdir(), "trellis-xdg-"));
+    tempDirs.push(xdg);
+    const saved = process.env.XDG_CONFIG_HOME;
+    try {
+      mkdirSync(join(xdg, "git"), { mode: 0o000 });
+      process.env.XDG_CONFIG_HOME = xdg;
+      const probe = run("git", ["ls-files", "-co", "--exclude-standard"], { cwd: root });
+      expect(probe.stderr).toMatch(/^warning: unable to access/);
+      expect(sourceHash(root)).toBe(before);
+    } finally {
+      if (saved === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = saved;
+      chmodSync(join(xdg, "git"), 0o755);
+    }
   });
 });

@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  Refusal,
   blockTicket,
+  checksState,
   lintTicketBody,
   mergePrBody,
   newTicket,
@@ -21,6 +23,7 @@ import {
   shipRunsGate,
   slug,
   startStatusDecision,
+  watchVerdict,
 } from "./ticket.mjs";
 
 const SECTIONS = {
@@ -355,6 +358,21 @@ describe("ship plan", () => {
     }
   });
 
+  it("checks that ended cancelled are not green; a superseding run gets a grace period", () => {
+    expect(checksState(["pass", "skipping"])).toBe("pass");
+    expect(checksState(["pass", "cancel"])).toBe("cancel");
+    expect(checksState(["cancel", "fail"])).toBe("fail");
+    expect(checksState(["pass", "pending"])).toBe("pending");
+    expect(checksState([])).toBe("pending");
+    expect(checksState(["neutral"])).toBe("fail");
+    expect(watchVerdict("pass", { sinceStart: 0, sinceCancel: 0 })).toBe("green");
+    expect(watchVerdict("cancel", { sinceStart: 0, sinceCancel: 30_000 })).toBe("wait");
+    expect(watchVerdict("cancel", { sinceStart: 0, sinceCancel: 120_000 })).toBe("red");
+    expect(watchVerdict("pending", { sinceStart: 60_000, sinceCancel: 0 })).toBe("wait");
+    expect(watchVerdict("pending", { sinceStart: 15 * 60_000, sinceCancel: 0 })).toBe("red");
+    expect(watchVerdict("fail", { sinceStart: 0, sinceCancel: 0 })).toBe("red");
+  });
+
   describe("gate before push", () => {
     const root = "/repo";
     const active = { root, hooksPath: ".githooks", hookExecutable: true, publishes: true };
@@ -490,21 +508,40 @@ describe("start status", () => {
       expect(decision.cause).toContain(`status is "${status ?? "none"}"`);
     }
   });
+
+  it("a main-red ticket starts from any status but still refuses a green In review PR", () => {
+    for (const status of [null, "Backlog", "Done"]) {
+      expect(startStatusDecision({ status, pr: null, mainRed: true })).toEqual({
+        start: true,
+        setStatus: true,
+        disarm: false,
+      });
+    }
+    expect(startStatusDecision({ status: "In review", pr: pr(["fail"]), mainRed: true })).toEqual({
+      start: true,
+      setStatus: true,
+      disarm: true,
+    });
+    expect(
+      startStatusDecision({ status: "In review", pr: pr(["pass"]), mainRed: true }).start,
+    ).toBe(false);
+  });
 });
 
 describe("rerun safety", () => {
   const status = { field: "Status", name: "Ready" };
   const size = { field: "Size", name: "S" };
 
-  function newOps(existing, failOn = null) {
+  function newOps(existing, { failOn = null, existingStatus = null } = {}) {
     const calls = [];
     const step = (name, result) => (arg) => {
       calls.push(arg === undefined ? name : `${name} ${typeof arg === "object" ? arg.name : arg}`);
-      if (failOn === name) throw new Error(`${name} failed`);
+      if (failOn === name) throw new Refusal(`${name} failed`, "check gh auth status");
       return result;
     };
     const ops = {
       findOpenIssue: step("find", existing),
+      itemStatus: () => existingStatus,
       createIssue: step("create", { number: 12, url: "https://x/issues/12" }),
       addItem: step("item-add", "ITEM"),
       set: (itemId, option) => step("set")(option),
@@ -516,20 +553,45 @@ describe("rerun safety", () => {
     return { ops, calls };
   }
 
+  function refusal(fn) {
+    try {
+      fn();
+    } catch (error) {
+      if (error instanceof Refusal) return error;
+      throw error;
+    }
+    throw new Error("expected a refusal");
+  }
+
   it("new with an open issue of the same title reuses it and never creates", () => {
-    const { ops, calls } = newOps({ number: 7, url: "https://x/issues/7" });
-    const n = newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops);
-    expect(n).toBe(7);
-    expect(calls.some((c) => c.startsWith("create"))).toBe(false);
-    expect(calls).toEqual([
-      "find t",
-      "say new: #7 has this title and is open; reusing it",
-      "item-add https://x/issues/7",
-      "set S",
-      "set Ready",
-      "settle",
-      "ensure Ready",
-    ]);
+    for (const existingStatus of [null, "Backlog", "Ready"]) {
+      const { ops, calls } = newOps({ number: 7, url: "https://x/issues/7" }, { existingStatus });
+      const n = newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops);
+      expect(n).toBe(7);
+      expect(calls.some((c) => c.startsWith("create"))).toBe(false);
+      expect(calls).toEqual([
+        "find t",
+        "say new: #7 has this title and is open; reusing it (body, labels, milestone unchanged)",
+        "item-add https://x/issues/7",
+        "set S",
+        "set Ready",
+        "settle",
+        "ensure Ready",
+      ]);
+    }
+  });
+
+  it("new refuses to reuse a same-title issue that is in work and changes nothing", () => {
+    for (const existingStatus of ["In progress", "In review", "Done"]) {
+      const { ops, calls } = newOps({ number: 7, url: "https://x/issues/7" }, { existingStatus });
+      const error = refusal(() =>
+        newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops),
+      );
+      expect(error.message).toBe(
+        `#7 has this title and is ${existingStatus}; new does not touch a ticket in work`,
+      );
+      expect(calls).toEqual(["find t"]);
+    }
   });
 
   it("new without one creates the issue once", () => {
@@ -539,15 +601,31 @@ describe("rerun safety", () => {
   });
 
   it("a board failure after creation names the issue and the item-add command", () => {
-    const { ops } = newOps(null, "set");
-    let error;
-    try {
-      newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops);
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error.message).toMatch(/^#12 created, not on board:\nset failed/);
+    const { ops } = newOps(null, { failOn: "item-add" });
+    const error = refusal(() =>
+      newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops),
+    );
+    expect(error.message).toBe("#12 created, not on board:\nitem-add failed");
+    expect(error.next).toContain("check gh auth status; then run the same new command again");
     expect(error.next).toContain("gh project item-add 1 --owner o --url https://x/issues/12");
+  });
+
+  it("a field failure after item-add says the issue is on the board", () => {
+    const { ops } = newOps({ number: 7, url: "https://x/issues/7" }, { failOn: "set" });
+    const error = refusal(() =>
+      newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops),
+    );
+    expect(error.message).toBe("#7 reused, on board, fields not set:\nset failed");
+  });
+
+  it("new lets an unexpected error through unchanged", () => {
+    const { ops } = newOps(null);
+    ops.addItem = () => {
+      throw new TypeError("bug");
+    };
+    expect(() => newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops)).toThrow(
+      TypeError,
+    );
   });
 
   function blockOps(lastComment) {
