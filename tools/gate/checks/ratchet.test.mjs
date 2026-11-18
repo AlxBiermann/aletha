@@ -95,14 +95,75 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
     expect(result.output).toContain("tools/a.mjs: complexity 1 > 0 allowed\n");
   });
 
-  it("lints packages/**/*.ts with the TypeScript parser, but not test files", () => {
-    const typed = COMPLEX.replace("f(a)", "f(a: number): number");
-    const files = { "tools/a.mjs": SIMPLE, "tools/a.test.mjs": COMPLEX };
-    const root = judged({ files: { ...files, "packages/x/src/a.ts": typed } });
+  it.each([
+    [
+      "max-depth",
+      "export function f(a) {\n  if (a) { if (a) { if (a) { if (a) { return 1; } } } }\n  return 0;\n}\n",
+    ],
+    ["max-params", "export function f(a, b, c, d, e) {\n  return a + b + c + d + e;\n}\n"],
+    [
+      "max-lines-per-function",
+      `export function f() {\n${Array.from({ length: 60 }, (_, i) => `  const v${String(i)} = ${String(i)};`).join("\n")}\n  return 0;\n}\n`,
+    ],
+    [
+      "max-lines",
+      Array.from({ length: 401 }, (_, i) => `export const v${String(i)} = ${String(i)};\n`).join(
+        "",
+      ),
+    ],
+  ])("is red on a new %s violation", (rule, source) => {
+    const root = judged();
+    write(root, "tools/a.mjs", source);
     const result = check(root);
     expect(result.status).toBe("fail");
-    expect(result.output).toContain("packages/x/src/a.ts: complexity 1 > 0 allowed\n");
-    expect(result.output).not.toContain("tools/a.test.mjs");
+    expect(result.output).toContain(`tools/a.mjs: ${rule} 1 > 0 allowed\n`);
+  });
+
+  it.each([
+    "packages/x/src/a.ts",
+    "packages/x/src/a.mts",
+    "packages/x/src/a.cts",
+    "packages/x/src/a.tsx",
+    "packages/x/src/a.js",
+    "packages/x/src/a.mjs",
+    "packages/x/src/a.test.impl.ts",
+    "packages/x/a.test.ts",
+    "tools/lib/a.js",
+    "tools/lib/a.cjs",
+    "tools/lib/a.ts",
+    "tools/lib/a.test.js",
+  ])("judges %s", (path) => {
+    const typed = path.endsWith("ts") ? COMPLEX.replace("f(a)", "f(a: number): number") : COMPLEX;
+    const root = judged({ files: { "tools/a.mjs": SIMPLE, [path]: typed } });
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(`${path}: complexity 1 > 0 allowed\n`);
+  });
+
+  it("skips exactly vitest's test files and tools/vendor/", () => {
+    const files = {
+      "tools/a.mjs": SIMPLE,
+      "tools/a.test.mjs": COMPLEX,
+      "packages/x/src/a.ts": SIMPLE,
+      "packages/x/src/a.test.ts": COMPLEX,
+      "tools/vendor/trellis.mjs": COMPLEX,
+    };
+    expect(check(judged({ files }))).toEqual({ status: "pass" });
+  });
+
+  it("is red while the baseline allows more than the tree has, until update lowers it", () => {
+    const root = judged({
+      files: { "tools/a.mjs": SIMPLE },
+      baseline: baselineWith({ "tools/a.mjs": { complexity: 1 } }),
+    });
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(
+      "allows more than the tree has: lower it with `node tools/gate/checks/ratchet.mjs update`",
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(0);
+    expect(check(root)).toEqual({ status: "pass" });
   });
 
   it("is red when the branch raises its own baseline above origin/main's", () => {

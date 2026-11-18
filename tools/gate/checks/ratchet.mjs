@@ -1,19 +1,21 @@
-// Stage 1 check `ratchet`: size and complexity thresholds that existing code may only shrink
-// toward (PRD G-2). The judged tree's ESLint runs with the protected threshold config
-// `eslint.config.ratchet.js` over `packages/` and `tools/`; the judging checkout's promoted bundle
-// (tools/lib/bundle.mjs) runs `trellis ratchet check --base`, which compares the counts with the
-// judged tree's `.trellis/baseline.json` and that baseline with the one at
-// `refs/remotes/origin/main`, so a branch can neither add violations nor raise its own baseline.
-// Phase `static`: the only code of the judged tree it loads is the protected config; the baseline
-// is data.
+// Stage 1 check `ratchet` (PRD G-2): size and complexity thresholds. The judged tree's ESLint runs
+// with the protected threshold config `eslint.config.ratchet.js` over `packages/` and `tools/`; the
+// judging checkout's promoted bundle (tools/lib/bundle.mjs) runs `trellis ratchet check --base`,
+// which compares the violation counts per file and rule with the judged tree's
+// `.trellis/baseline.json`, and that baseline with the one at `refs/remotes/origin/main`. A branch
+// can neither add a violation to a file nor raise its own baseline, and a count below the baseline
+// is red until the baseline is lowered. The counts do not measure size: a function already over a
+// threshold can grow further (#116). Phase `static`: the only code of the judged tree it loads is
+// the protected config; the baseline is data.
 //
 // `node tools/gate/checks/ratchet.mjs update [--init]` runs the same ESLint call and the bundle's
 // `ratchet update`: it lowers the baseline after violations were fixed (`--init` creates it).
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BASE_REF, bundleCheck, runBundle } from "../../lib/bundle.mjs";
+import { BASE_REF, runBundle } from "../../lib/bundle.mjs";
 import { ROOT, run } from "../../lib/sh.mjs";
+import { BUNDLE } from "../../promote.mjs";
 
 /** The threshold config, relative to the judged tree; protected by `**\/eslint.config.*`. */
 export const RATCHET_CONFIG = "eslint.config.ratchet.js";
@@ -21,6 +23,7 @@ export const RATCHET_CONFIG = "eslint.config.ratchet.js";
 export const BASELINE = ".trellis/baseline.json";
 const LINTED = ["packages", "tools"];
 const OK = /^ratchet ok: .*\n(?:ratchet base ok: |ratchet base: no baseline at )/m;
+const SLACK = /^ratchet ok: .*; \d+ count\(s\) below it/m;
 const USAGE = "usage: node tools/gate/checks/ratchet.mjs update [--init]";
 
 /**
@@ -61,17 +64,31 @@ function missingBaseline(root) {
   return { status: "fail", output: `${BASELINE} is missing; ${fix}` };
 }
 
+/**
+ * The bundle's verdict on the ESLint JSON at `json`. Green only on exit 0 with the `ratchet ok:`
+ * line followed by a base line, and without counts below the baseline: a fix whose baseline was
+ * not lowered would leave room for the next violation.
+ */
+function judge(json, root, toolsRoot) {
+  const args = ["ratchet", "check", "--eslint-json", json, "--baseline", BASELINE];
+  const ran = runBundle([...args, "--base", BASE_REF], root, toolsRoot);
+  if (ran.missing) return { status: "fail", output: ran.missing };
+  if (ran.code !== 0) return { status: "fail", output: ran.out };
+  if (!OK.test(ran.stdout)) {
+    const note = `${BUNDLE} exited 0 without its result lines (${OK.source})`;
+    return { status: "fail", output: `${ran.out}${note}` };
+  }
+  if (SLACK.test(ran.stdout)) {
+    const note = `${BASELINE} allows more than the tree has: lower it with \`node tools/gate/checks/ratchet.mjs update\` and commit it`;
+    return { status: "fail", output: `${ran.out}${note}` };
+  }
+  return { status: "pass" };
+}
+
 /** The gate check: the tree at `root` judged by the bundle of the checkout at `toolsRoot`. */
 export function check(root = ROOT, toolsRoot = ROOT) {
   if (!existsSync(join(root, BASELINE))) return missingBaseline(root);
-  return withEslintJson(root, (json) =>
-    bundleCheck(
-      ["ratchet", "check", "--eslint-json", json, "--baseline", BASELINE, "--base", BASE_REF],
-      OK,
-      root,
-      toolsRoot,
-    ),
-  );
+  return withEslintJson(root, (json) => judge(json, root, toolsRoot));
 }
 
 /** `update [--init]` in the repo at `root`; prints the bundle's output, returns its exit code. */

@@ -193,26 +193,35 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     blamed for `main`'s changes, and spelled as a full ref, so a tag named `origin/main` cannot
     stand in for the branch. A missing base ref is red, never a skip. Locally the base is
     `origin/main` as of the last `git fetch`; committed changes count, uncommitted ones do not.
-  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds
-    that existing code may only shrink toward. The judged tree's ESLint (from its
-    `node_modules`, like `lint`) runs with the protected threshold config
-    `eslint.config.ratchet.js` over `packages/` and `tools/` (tests and `tools/vendor/` excluded;
-    `complexity` 10, `max-depth` 3, `max-params` 4, `max-lines-per-function` 60 and `max-lines`
-    400, blank lines and comments not counted; `noInlineConfig`, so an `eslint-disable` comment
-    becomes a message without a rule id, which the ratchet refuses). The judge's bundle then runs
+  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds.
+    The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
+    threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
+    and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
+    `max-params` 4, `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not
+    counted; `noInlineConfig`, so an `eslint-disable` comment becomes a message without a rule id,
+    which the ratchet refuses). The judge's bundle then runs
     `trellis ratchet check --eslint-json <temp file> --base refs/remotes/origin/main` in the
-    judged tree: each count may not exceed `.trellis/baseline.json`, and that baseline may not
-    exceed the one at `refs/remotes/origin/main` (`compareCounts`), so a branch can neither add a
-    violation nor raise its own baseline. Phase `static`: the only code of the judged tree it
-    loads is the protected config, the baseline is data. Green only on exit 0 with `ratchet ok:`
-    followed by `ratchet base ok:` or `ratchet base: no baseline at`. The baseline stays
-    unprotected, so lowering it is routine: `node tools/gate/checks/ratchet.mjs update` (same
-    ESLint call, bundle's `ratchet update`) after a fix. Raising it is an owner decision, made in
-    a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped override), not
-    in the baseline. A judged tree without the baseline is red; when `origin/main` has one the
-    output says to merge it (a branch from before the baseline). A base without the file passes
-    with `no baseline at`: that is the PR that introduces it (#54), which `main`'s judge does not
-    run the check on at all.
+    judged tree: each count of violations per file and rule may not exceed
+    `.trellis/baseline.json`, and that baseline may not exceed the one at
+    `refs/remotes/origin/main` (`compareCounts`), so a branch can neither add a violation to a
+    file nor raise its own baseline. A count below the baseline is red too, until the baseline is
+    lowered with `node tools/gate/checks/ratchet.mjs update` (same ESLint call, bundle's
+    `ratchet update`): otherwise a fix would leave room for the next violation. Phase `static`:
+    the only code of the judged tree it loads is the protected config, the baseline is data.
+    Green only on exit 0 with `ratchet ok:` (without counts below the baseline) followed by
+    `ratchet base ok:` or `ratchet base: no baseline at`.
+    - **Limits.** The counts do not measure size: a function or file already over a threshold
+      can grow further while its count stays the same (#116). Code outside `packages/` and
+      `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
+      judged.
+    - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
+      made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
+      override), not in the baseline.
+    - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
+      lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
+      without the baseline is red; when `origin/main` has one the output says to merge it (a
+      branch from before the baseline). A base without the file passes with `no baseline at`:
+      that is the PR that introduces it (#54), on which `main`'s judge does not run the check.
 - **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
   the bundle on `main` can lag the sources: a change to `packages/` without a promote leaves the
@@ -251,10 +260,11 @@ JSON contracts carry a `schema` version; a breaking change raises it.
     and root `package.json`, so they differ from `main` only in a human-merged PR; the
     `repo-files` step keeps committed `node_modules` entries out, since dependency-cruiser loads
     its optional transpilers from there at startup), pnpm in the version the protected root
-    `package.json` names, and the PR's protected config that loads code: `eslint.config.js` and
-    `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier, dependency-cruiser and the Stage 0 checks
-    otherwise only read PR files. The workflow also runs on `edited`, so a PR retargeted to
-    `main` is judged again instead of keeping a verdict from a run against another base branch.
+    `package.json` names, and the PR's protected config that loads code: `eslint.config.js`,
+    `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier,
+    dependency-cruiser and the Stage 0 checks otherwise only read PR files. The workflow also runs
+    on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
+    run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`.
     No step gets a token. **Transition:** `gate-exec` is advisory until the owner makes it a
