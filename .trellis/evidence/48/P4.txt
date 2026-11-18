@@ -1,0 +1,2 @@
+git stderr: warning: unable to access '/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-xYWXlV/.git/xdg/git/ignore': Permission denied
+changedFiles: []

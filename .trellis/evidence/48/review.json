@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 48,
+  "reviewer": "omp task/reviewer (Ticket48.Review48)",
+  "changedHash": "851698fd32e90396165d780fea7771c14b429fd13eb22f7dc8fe8e49e041bd7a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket.mjs",
+      "line": 1281,
+      "summary": "`waitForChecks` treats exit 0 of `gh pr checks --required --watch` as green, but gh exits 0 when required checks are cancelled (job timeout, manual cancel, or the gate workflow's `cancel-in-progress` on the `edited` event that `upsertPr` itself triggers), so the human path can print `awaiting human merge` with no green `gate`; after exit 0, read `requiredCheckBuckets` and refuse unless `requiredChecksState(...) === \"pass\"`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1567,
+      "summary": "The gate skip is a prediction that is never confirmed: `publishes` comes from the local `refs/remotes/origin/<branch>`, so when that ref is absent (e.g. a single-branch clone) and the remote is already at HEAD, ship skips its gate and the hook skips it too; when `runsGate` is false and the push output has no `gate: GREEN` line, run the gate or refuse.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1603,
+      "summary": "With the gate now running only in the pre-push hook, a red gate shows just `tail(push.out, 40)`, which cuts the check list and the start of the 40-line excerpt that ship used to print in full; print the whole push output when the hook ran the gate.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1104,
+      "summary": "For `main-red` tickets the start decision is an inline literal with `disarm: false` that bypasses `startStatusDecision`, so resuming an `In review` main-red ticket never cancels a pending auto-merge and never refuses on a green PR; pass `mainRed` into `startStatusDecision` and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 844,
+      "summary": "`newTicket` reuses any open issue with the same title and then overwrites its Priority, Size and Status, so a ticket already `In progress` or `In review` is set back to Backlog, and the file's body, `--label` and `--milestone` are silently dropped; on reuse, only set fields when the issue has no board item or status, or refuse when it has progressed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/corrections.jsonl",
+      "line": 10,
+      "summary": "`stderr-parsed-as-data` names `tools/lib/sh.test.mjs` as its rule, but that file only tests that `run()` exposes `stdout`; reverting `git.mjs`, `source-hash.mjs` or `repo-files.mjs` to `.out` passes the whole suite, so add a test with a git warning on stderr (P4 as a test in `tools/lib/git.test.mjs`) and name it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 849,
+      "summary": "The catch in `newTicket` reports `#N created, not on board` for reused issues and for failures after `item-add` succeeded, turns non-Refusal errors into refusals and drops the inner `next`; catch only `Refusal` and word the reused and on-board cases separately.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 371,
+      "summary": "`.githooks` is hard-coded in `shipRunsGate` next to `PRE_PUSH_HOOK = \".githooks/pre-push\"`, and the `PR_TYPES` keys repeat `PLAYBOOKS`; derive both from one constant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 56,
+      "summary": "The row \"Only Ready tickets with closed blockers start\" is stale now that `start` resumes `In review` tickets with a red or pending PR; update it in a follow-up, since `AGENTS.md` is outside this ticket's scope.",
+      "resolution": "wontfix: start still takes only Ready tickets for new work; In progress and In review are resumptions of the same ticket, and AGENTS.md is outside this ticket's scope"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/git.test.mjs",
+      "line": 96,
+      "summary": "The `currentBranch(root, {})` assertion in the stderr test cannot fail on a revert, because `git symbolic-ref` and `git rev-parse --abbrev-ref` emit no warning with an unreadable `$XDG_CONFIG_HOME/git`; drop it or say in the test that only `changedFiles` is guarded there.",
+      "resolution": "wontfix: the assertion is weak, not wrong; the changedFiles assertion in the same test is the guard the reviewer confirmed fails on a revert"
+    }
+  ]
+}
