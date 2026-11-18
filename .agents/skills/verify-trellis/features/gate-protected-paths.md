@@ -61,8 +61,10 @@ and on a list file that does not exist, and asserts identical exit code, stdout 
 - Build the list with `--no-renames -z`: plain `git diff --name-only` lists only the new path of a
   rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII bytes, `"`,
   `\` or control characters (`"tools/\303\244.mjs"` matches no pattern); `core.quotePath=false`
-  stops only the non-ASCII quoting. A name containing a newline still splits into two lines; a
-  NUL-separated list is #88. A `\r`, U+2028 or U+2029 inside a name stays on its line and matches.
+  stops only the non-ASCII quoting. A name containing a newline still splits into two lines. A
+  `\r`, U+2028 or U+2029 inside a name stays on its line and matches, but one at the start or end
+  of a name is removed by the trim (as are spaces), so `secret\r` is judged as `secret`. Both
+  holes go away with the verbatim NUL-separated list of #88.
 - The policy is read from the working tree. On the branch being judged, a change that drops a
   pattern from `.trellis/policy.json` would be judged by its own weakened policy; judge a change
   with the base branch's policy: `git show origin/main:.trellis/policy.json > base-policy.json`,
