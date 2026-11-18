@@ -4,5 +4,11 @@
   "hash": "2b02eb2b22e7a2bae947ada99c4dd0cbfaa904e479bc08e9102e3c2ff632f8b6",
   "criteria": "- [ ] **P1** A baseline raised above the base is rejected: the vitest cases named `P1:` in `packages/cli/src/ratchet/ratchet.test.ts` pass (a temp git repo whose committed baseline lacks an entry the working-tree baseline has; exit 1, output names file, rule, both counts and the ref; also when the count check fails too, both reports print).\n- [ ] **P2** A baseline equal to or below the base passes: the vitest cases named `P2:` in that file pass (exit 0, `ratchet base ok:` line), also when the baseline path is given relative to a subdirectory of the repo.\n- [ ] **P3** A base without the baseline file passes with the `no baseline at <ref>:<path>` line: the vitest cases named `P3:` pass.\n- [ ] **P4** Rejecting inputs: an unknown ref, a base baseline that fails the schema, and a working directory outside a git repo each exit 1 with their message: the vitest cases named `P4:` pass.\n- [ ] **P5** The real user path from sources in a scratch git copy: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '<script>'` initialises a baseline in `fixtures/ratchet/`, commits it as `origin/main`, adds a `src/c.ts` entry to the working-tree baseline and runs `node ../../packages/cli/src/bin.ts ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main`; exit 1 and the output contains `src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main`.\n- [ ] **P6** `pnpm gate --only format,lint,typecheck,test,boundaries,feature-map` exits 0.",
   "frozenAt": "2026-11-18",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-11-18",
+      "hash": "46604ca1264c8ccc564ef8a9612101fccc1adfb3f61966f86b52545e30cd7c29",
+      "reason": "Review of #113: P4 now also names the rejecting cases added for the review findings (symlinked, outside or mis-cased baseline paths, non-regular or unreadable base entries, count report kept on a refusal); P2 also names an absolute baseline path through a symlink above the repo"
+    }
+  ]
 }

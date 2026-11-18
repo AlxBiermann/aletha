@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 113,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "check --base rejects a baseline raised above the base, naming file, rule, counts and ref; both reports print when both fail",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t 'check --base > P1:'",
+      "expectExit": 0,
+      "expectOutput": "Tests  3 passed \\| 37 skipped \\(40\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/113/P1.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    },
+    {
+      "id": "P2",
+      "claim": "check --base accepts a baseline equal to or below the base, from a subdirectory and as an absolute path through a symlink above the repo",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t 'check --base > P2:'",
+      "expectExit": 0,
+      "expectOutput": "Tests  4 passed \\| 36 skipped \\(40\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/113/P2.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    },
+    {
+      "id": "P3",
+      "claim": "check --base passes and says so when the base has no baseline file",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t 'check --base > P3:'",
+      "expectExit": 0,
+      "expectOutput": "Tests  1 passed \\| 39 skipped \\(40\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/113/P3.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    },
+    {
+      "id": "P4",
+      "claim": "check --base rejects unknown refs, invalid/non-regular/unreadable base files, symlinked, outside or mis-cased baseline paths, and a directory outside git; a refusal keeps the count report",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t 'check --base > P4:'",
+      "expectExit": 0,
+      "expectOutput": "Tests  11 passed \\| 29 skipped \\(40\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/113/P4.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    },
+    {
+      "id": "P5",
+      "claim": "real user path in a scratch git copy: a baseline raised above origin/main is rejected",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'cd fixtures/ratchet && node ../../packages/cli/src/bin.ts ratchet update --init --eslint-json two-violations.json && git add -A && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm base && git update-ref refs/remotes/origin/main HEAD && node -e '\\''const fs=require(\"fs\");const b=JSON.parse(fs.readFileSync(\".trellis/baseline.json\",\"utf8\"));b.counts[\"src/c.ts\"]={\"prefer-const\":1};fs.writeFileSync(\".trellis/baseline.json\",JSON.stringify(b))'\\'' && node ../../packages/cli/src/bin.ts ratchet check --eslint-json three-violations.json --base refs/remotes/origin/main'",
+      "expectExit": 1,
+      "expectOutput": "^src/c\\.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/113/P5.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    },
+    {
+      "id": "P6",
+      "claim": "format, lint, typecheck, tests, boundaries and the feature map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/113/P6.txt",
+      "sourceHash": "d53a4dd2d95276869c35e89706f9383f014accf16551b9248a3e175fcad0f392"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 113,
+  "reviewer": "omp task reviewer (Ticket54.Review113)",
+  "changedHash": "7ccfcf2d5c8aa112f87c053feabaed72df8c2f09c7325258af600a4fb312493b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 23,
+      "summary": "`repoRelative` resolves the baseline with `realpathSync`, so a branch that commits `.trellis/baseline.json` (or `.trellis/`) as a symlink to a new file with raised counts gets `no baseline at <ref>:<other path>, nothing to compare` and exit 0. Fix: derive the repo path lexically from the real cwd and refuse when any component below the git top level is a symlink, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 59,
+      "summary": "Any failure of `git cat-file -e` counts as \"base has no baseline\" and passes: with the base blob object removed (as in a partial clone whose lazy fetch fails), a raised baseline exits 0. Fix: decide absence with `git ls-tree -z <commit> -- <path>` (exit 0 and empty output), refuse every other git failure, and require a regular-file entry.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 63,
+      "summary": "The map (and the help text at `packages/cli/src/ratchet/index.ts:31`) recommends `--base origin/main`, which a tag or local branch named `origin/main` shadows, so a raised baseline passes with `ratchet base ok`. Fix: name `refs/remotes/origin/main` in both places, as `tools/gate/checks/feature-map.mjs:14-16` already does for `map drift`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 23,
+      "summary": "On a case-insensitive filesystem, `--baseline .TRELLIS/baseline.json` reads the working-tree file but looks up `.TRELLIS/…` at the base and passes as \"no baseline\". Fix: canonicalise with `realpathSync.native` (which returned the on-disk case here), or compare against `git ls-files` case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 14,
+      "summary": "`spawnSync` keeps its default 1 MiB `maxBuffer`, so a base baseline above that (about 2 MB at 40,000 entries here) fails every `--base` check with the misleading `ratchet: cannot run git: spawnSync git ENOBUFS`. Fix: set a `maxBuffer` large enough for the blob read, and say so when it is exceeded.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 113,
+      "summary": "A refusal thrown inside `compareWithBase` (unknown ref, invalid base baseline, no repo) discards the count report already computed, so a failing count check with `--base nope` prints only the ref line. Fix: catch the `RatchetFailure` and prepend the `counted` lines before rethrowing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/ratchet.test.ts",
+      "line": 448,
+      "summary": "The refusal `baseline … lies outside the git repository` (`base.ts:25`) has no rejecting test. Fix: add a `P4:` case with `--baseline` pointing outside the repo, next to the symlink case from finding 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 59,
+      "summary": "`cat-file -e` followed by `cat-file blob` spawns git twice for one object on what becomes a gate path. Fix: one `ls-tree` for existence and object id, then one blob read by id (this falls out of finding 2).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 51,
+      "summary": "The verdict and report lines are built inside `compareWithBase` between git spawns and are only tested through the CLI. Fix: extract a pure exported `baseReport(counts, allowed, baselinePath, ref, spec)` with unit tests and keep the git reads around it.",
+      "resolution": "wontfix: the report is tested end to end through the CLI, the public entry the feature playbook asks tests to use; an export only for tests adds surface"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 30,
+      "summary": "An absolute `--baseline` whose prefix above the repo contains a symlink (e.g. `/var/folders/…` on macOS, as `mkdtempSync(tmpdir())` returns) is now refused with the false claim `lies outside the git repository`, although the file is inside it. Fix: find the repo root among the path's ancestors by `realpathSync` and walk only the remainder, or reword the refusal to tell the user to pass a path relative to the working directory.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/base.ts",
+      "line": 29,
+      "summary": "Not run, inferred from Node's `path.win32.resolve` source: on Windows the first prefix is the bare drive (`C:`), which resolves to the working directory, so from the repo root the anchor matches at `i = 1` and every `--base` check is refused with `no entry named exactly \"<first dir>\"`. Fix: start the prefixes at `parse(resolved).root` instead of `parts[0]`. CI is ubuntu-only, so this fails closed on a platform nothing gates.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 52,
+      "summary": "The map still says a baseline path \"through a symlink\" is refused, but an absolute path through a symlink above the top level is now accepted. Fix: say \"through a symlink below the git top level\".",
+      "resolution": "fixed"
+    }
+  ]
+}
