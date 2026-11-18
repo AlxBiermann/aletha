@@ -117,6 +117,7 @@ describe("addedWorkaroundComments", () => {
       `; ${WORKAROUND}`,
       `<!--${FIXME}-->`,
       `x(); //${HACK}`,
+      `x(); // ${HACK}: drop once # ${FIXME} below is fixed`,
     ];
     const untagged = [
       `${HACK}: no marker`,
@@ -140,6 +141,7 @@ describe("addedWorkaroundComments", () => {
       [4, ""],
       [5, ""],
       [6, ""],
+      [7, "drop once"],
     ]);
   });
 });

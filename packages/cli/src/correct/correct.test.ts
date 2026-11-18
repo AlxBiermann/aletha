@@ -440,6 +440,25 @@ describe("trellis correct collect: workaround comments", () => {
       expect(read(join(repo, file)), file).toBe(before);
     }
   });
+
+  it("P4: lines of the queue being collected are never scanned, other files' lines are", () => {
+    const repo = tempRepo();
+    commit(repo, "base", "2026-11-01T10:00:00Z", { "src/app.js": "a\n" });
+    // A note that quotes a tagged marker, as a hand-written entry may.
+    const note = `x(); // ${HACK}: y`;
+    for (const file of [QUEUE, "notes/q.jsonl"]) {
+      const args = ["--file", file, "--class", "a", "--source", file, "--note", note];
+      expect(trellis(repo, "add", ...args).code).toBe(0);
+    }
+    const queued = commit(repo, "chore: record corrections", "2026-11-04T10:00:00Z", {});
+    const collect = (cwd: string, file: string) =>
+      trellis(cwd, "collect", "--since", "2026-01-01", "--file", file).stdout;
+    // The default queue skips its own lines, not those of notes/q.jsonl.
+    expect(collect(repo, QUEUE)).toContain("1 entry added");
+    expect(entries(join(repo, QUEUE)).at(-1)?.source).toBe(`${queued}:notes/q.jsonl:1`);
+    // --file from a subdirectory skips that queue's lines; the default queue's are always skipped.
+    expect(collect(join(repo, "src"), "../notes/q.jsonl")).toContain("0 entries added");
+  });
 });
 
 describe("trellis correct: rejected input", () => {
@@ -501,16 +520,20 @@ describe("trellis correct: rejected input", () => {
     expect(existsSync(join(dir, "q.jsonl"))).toBe(false);
   });
 
-  it("P5: a queue that cannot be written is refused without a stack trace", () => {
-    const dir = tempDir();
-    mkdirSync(join(dir, "locked"), { mode: 0o555 });
-    const args = ["--file", "locked/q.jsonl", "--class", "a", "--source", "s", "--note", "n"];
-    const result = trellis(dir, "add", ...args);
-    expect(result.code).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toMatch(/^correct: cannot write locked\/q\.jsonl: EACCES\b.*\n$/);
-    expect(existsSync(join(dir, "locked/q.jsonl"))).toBe(false);
-  });
+  // Root ignores directory permissions, so the write would succeed there.
+  it.skipIf(process.getuid?.() === 0)(
+    "P5: a queue that cannot be written is refused without a stack trace",
+    () => {
+      const dir = tempDir();
+      mkdirSync(join(dir, "locked"), { mode: 0o555 });
+      const args = ["--file", "locked/q.jsonl", "--class", "a", "--source", "s", "--note", "n"];
+      const result = trellis(dir, "add", ...args);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toMatch(/^correct: cannot write locked\/q\.jsonl: EACCES\b.*\n$/);
+      expect(existsSync(join(dir, "locked/q.jsonl"))).toBe(false);
+    },
+  );
 
   it("P5: collect refuses a malformed or impossible date", () => {
     const repo = tempRepo();
@@ -528,7 +551,9 @@ describe("trellis correct: rejected input", () => {
   it("P5: collect refuses a directory outside a git repository and a repository without main", () => {
     const outside = trellis(tempDir(), "collect", "--since", "2026-01-01");
     expect(outside.code).toBe(1);
-    expect(outside.stderr).toContain("correct: not inside a git repository");
+    expect(outside.stderr).toBe(
+      "correct: not inside a git repository; collect reads the history of a repository's main branch\n",
+    );
     const trunk = tempRepo("trunk");
     commit(trunk, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
     const noMain = trellis(trunk, "collect", "--since", "2026-01-01");

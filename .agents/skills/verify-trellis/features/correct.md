@@ -83,8 +83,9 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
 - A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
-  runtime for the same reason, and notes leave out the marker so a committed queue in another
-  path is not collected either.
+  runtime for the same reason. Collected notes quote the remark after the tag only up to a further
+  tagged marker, so they hold none; a hand-written note that quotes one, in a committed queue
+  other than the one being collected, is collected like any other file's line.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
 - Proofs never touch this repo's own `.trellis/corrections.jsonl`; tests use `--file` in temp

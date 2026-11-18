@@ -127,8 +127,12 @@ export function addedWorkaroundComments(diff: string): AddedComment[] {
         const match = TAGGED_COMMENT.exec(content.slice(1));
         const tag = match?.[1];
         if (path !== null && match !== null && tag !== undefined) {
-          const remark = content
-            .slice(1 + match.index + match[0].length)
+          const rest = content.slice(1 + match.index + match[0].length);
+          // Up to a second tagged marker: the note must never hold one, or a committed queue in
+          // a path this run does not skip would be collected again.
+          const further = TAGGED_COMMENT.exec(rest);
+          const remark = rest
+            .slice(0, further === null ? undefined : further.index)
             .replace(/\s*(?:\*\/|-->)\s*$/, "")
             .replace(/^[\s:-]+/, "")
             .trimEnd();
