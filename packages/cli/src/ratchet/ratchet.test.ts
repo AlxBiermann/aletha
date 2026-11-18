@@ -398,6 +398,21 @@ describe("trellis ratchet", () => {
       });
     });
 
+    it("P2: accepts an absolute baseline path through a symlink above the repo", () => {
+      const dir = based();
+      const links = mkdtempSync(join(tmpdir(), "trellis-ratchet-link-"));
+      temps.push(links);
+      symlinkSync(dir, join(links, "repo"), "dir");
+      const absolute = join(links, "repo", BASELINE);
+      const args = ["ratchet", "check", "--eslint-json", TWO, "--baseline", absolute];
+      expect(run(dir, BIN, [...args, "--base", BASE])).toEqual({
+        code: 0,
+        out:
+          `ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline ${absolute}\n` +
+          `ratchet base ok: ${absolute} is within ${BASE}\n`,
+      });
+    });
+
     it("P2: finds the base file from a subdirectory of the repo", () => {
       const root = mkdtempSync(join(tmpdir(), "trellis-ratchet-repo-"));
       temps.push(root);

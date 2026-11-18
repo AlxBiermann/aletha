@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { compareCounts } from "@trellis/core";
 import type { ViolationCounts } from "@trellis/core";
 import { RatchetFailure, parseBaselineText } from "./failure.ts";
@@ -18,20 +18,34 @@ function git(args: readonly string[]): { ok: boolean; stdout: string; stderr: st
 }
 
 /**
- * `baselinePath` relative to the top level of the git repo, POSIX. Derived lexically from the
- * working directory and checked entry by entry on disk: every component must exist under exactly
- * that name (a case-insensitive file system would otherwise read one file and look up another at
- * the base) and none may be a symlink (which would point the comparison at a different file).
+ * The components of `baselinePath` below the top level `root` (a real path), or `null` when the
+ * path does not lead into it. The anchor is the shortest prefix whose real path is `root`, so a
+ * symlink above the repo (`/var` → `/private/var` on macOS) is resolved while every component
+ * below it stays lexical and is checked by the caller.
+ */
+function belowRoot(baselinePath: string, root: string): string[] | null {
+  const parts = resolve(baselinePath).split(sep);
+  for (let i = 1; i < parts.length; i++) {
+    const prefix = parts.slice(0, i).join(sep) || sep;
+    if (existsSync(prefix) && realpathSync(prefix) === root) return parts.slice(i);
+  }
+  return null;
+}
+
+/**
+ * `baselinePath` relative to the top level of the git repo, POSIX, checked entry by entry on
+ * disk below the top level: every component must exist under exactly that name (a
+ * case-insensitive file system would otherwise read one file and look up another at the base)
+ * and none may be a symlink (which would point the comparison at a different file).
  */
 function repoRelative(baselinePath: string): string {
   const top = git(["rev-parse", "--show-toplevel"]);
   if (!top.ok) throw new RatchetFailure([`ratchet: --base needs a git repository: ${top.stderr}`]);
   const root = realpathSync(top.stdout.trim());
-  const rel = relative(root, resolve(baselinePath));
-  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+  const parts = belowRoot(baselinePath, root);
+  if (parts === null) {
     throw new RatchetFailure([`ratchet: baseline ${baselinePath} lies outside the git repository`]);
   }
-  const parts = rel.split(sep);
   let dir = root;
   for (const part of parts) {
     if (!readdirSync(dir).includes(part)) {
