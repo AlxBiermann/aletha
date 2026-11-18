@@ -867,6 +867,8 @@ function waitForHead(repo, pr, sha) {
 function waitForChecks(repo, pr, sha, required) {
   waitForHead(repo, pr, sha);
   const started = Date.now();
+  // The pending budget of watchVerdict starts when the first check appeared, not with the wait.
+  let watchStarted = null;
   let cancelledSince = null;
   let printed = 0;
   for (;;) {
@@ -878,6 +880,7 @@ function waitForChecks(repo, pr, sha, required) {
       "20",
       ...(required ? ["--required"] : []),
     ];
+    const called = Date.now();
     const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
       timeout: MERGE_TIMEOUT_MS,
     });
@@ -896,11 +899,12 @@ function waitForChecks(repo, pr, sha, required) {
       sleep(CHECK_START_POLL_MS);
       continue;
     }
+    watchStarted ??= called;
     if (result.code === 0) {
       const state = checksState(checkBuckets(repo, pr, required));
       cancelledSince = state === "cancel" ? (cancelledSince ?? Date.now()) : null;
       const verdict = watchVerdict(state, {
-        sinceStart: Date.now() - started,
+        sinceStart: Date.now() - watchStarted,
         sinceCancel: cancelledSince === null ? 0 : Date.now() - cancelledSince,
       });
       if (verdict === "green") return;

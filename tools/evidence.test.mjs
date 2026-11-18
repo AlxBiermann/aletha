@@ -12,8 +12,8 @@ import {
   shellJoin,
   upsertRun,
 } from "./evidence.mjs";
-import { transcriptPath } from "./lib/evidence-bundle.mjs";
-import { loadPolicy } from "./lib/policy.mjs";
+import { bundlePath, transcriptPath } from "./lib/evidence-bundle.mjs";
+import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
 
 describe("shellJoin", () => {
   it("keeps a single argument as a shell script", () => {
@@ -128,7 +128,7 @@ function scratchBundle() {
     recursive: true,
     filter: (path) => !skip.test(path),
   });
-  cpSync(join(source, ".trellis", "policy.json"), join(repo, ".trellis", "policy.json"));
+  cpSync(join(source, POLICY_FILE), join(repo, POLICY_FILE));
   const counter = join(dir, "counter");
   writeFileSync(counter, "0");
   const env = {
@@ -151,8 +151,12 @@ function scratchBundle() {
       encoding: "utf8",
       env: { ...env, ...extra },
     });
-  const file = (name) => readFileSync(join(repo, ".trellis", "evidence", "7", name), "utf8");
-  const files = () => ({ bundle: file("evidence.json"), P1: file("P1.txt"), P2: file("P2.txt") });
+  const file = (path) => readFileSync(join(repo, path), "utf8");
+  const files = () => ({
+    bundle: file(bundlePath(7)),
+    P1: file(transcriptPath(7, "P1")),
+    P2: file(transcriptPath(7, "P2")),
+  });
   const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
   expect(evidence(asserted).status).toBe(0);
   expect(evidence(["run", "P2", "exit only", "--", VOLATILE]).status).toBe(0);
@@ -164,7 +168,7 @@ function scratchBundle() {
     evidence,
     files,
     counter: () => readFileSync(counter, "utf8"),
-    runs: () => JSON.parse(file("evidence.json")).runs,
+    runs: () => JSON.parse(file(bundlePath(7))).runs,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }

@@ -613,7 +613,9 @@ describe("check start wait", () => {
       expect(decision).toEqual({
         action: "refuse",
         cause: "no required checks reported on PR #12 after 10 min",
-        next: "check .github/workflows and the Actions tab of the PR, then ship again",
+        next: expect.stringContaining(
+          "close and reopen the PR (or push a commit), then ship again",
+        ),
       });
     }
     const all = checkStartDecision({

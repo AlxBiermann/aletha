@@ -25,7 +25,7 @@ export function checkStartDecision({ elapsedMs, seen, printed, pr, required = fa
     return {
       action: "refuse",
       cause: `no ${checks} reported on PR #${pr} after ${limit}`,
-      next: "check .github/workflows and the Actions tab of the PR, then ship again",
+      next: `check .github/workflows and the Actions tab of PR #${pr}; a re-ship of an unchanged branch starts no workflow, so close and reopen the PR (or push a commit), then ship again`,
     };
   }
   const minutes = Math.floor(elapsedMs / MINUTE_MS);
