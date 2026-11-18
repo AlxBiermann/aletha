@@ -39,8 +39,16 @@ status: verified
   2-space JSON, trailing newline. A missing baseline names `update --init`.
 - ESLint JSON must be a non-empty array of `{ filePath, messages }`; an empty array means ESLint
   linted nothing and is rejected.
-- `compareCounts` in `core` compares any two count maps, so comparing a branch's baseline with the
-  base branch's (#54) needs no format change.
+- `ratchet check --base <ref>` also compares the baseline with the same file at `<ref>` (path taken
+  relative to the git top level, so it works from a subdirectory) through `compareCounts` in
+  `core`. Each count above the base is one line `<file>: <rule> <n> > <m> allowed on <ref>`,
+  then `ratchet check failed: <k> count(s) of <path> above <ref>:<repo path>` and a `fix:` line
+  (the baseline only shrinks; raising it is an owner decision); exit 1, also printed after the
+  count report when both fail. Within the base it adds `ratchet base ok: <path> is within <ref>`;
+  a base without the file adds `ratchet base: no baseline at <ref>:<repo path>, nothing to
+  compare` (the change that introduces the baseline) and passes. A ref that is no commit (or
+  starts with `-`), a base file that fails the schema (`base baseline invalid: <ref>:<repo
+  path>`) and a working directory outside a git repo exit 1. Only `--base` makes the CLI call git.
 
 ## How to get to it (user POV)
 
@@ -51,7 +59,9 @@ directory outside the tree: `out="$(mktemp -d)/eslint.json"`, then
 `trellis ratchet check --eslint-json "$out"` on every change; after fixing violations,
 `trellis ratchet update --eslint-json "$out"` lowers the baseline. During development the
 command is `node packages/cli/src/bin.ts ratchet …`. A user sees one `ratchet ok` line, or each
-offending file and rule with its counts and the `fix:` line.
+offending file and rule with its counts and the `fix:` line. On a branch, CI adds
+`--base origin/main`, so the branch cannot also raise its own baseline; the extra line says
+whether the baseline is within the base's.
 
 ## Driving it with the CLI harness
 
@@ -65,6 +75,14 @@ leaves the baseline byte-identical; `check` on the parse error exits 1 naming fi
 column; a second `--init` exits 1. It then rewrites the one-violation fixture with absolute paths
 under the copy's real path (accepted, `1 count(s) below it`; `update` lowers `src/a.ts` and the
 baseline equals the expected bytes) and under `/elsewhere` (rejected, each path named).
+
+The driver does not cover `--base` yet (it lives in a protected `scripts/` folder). Drive it in a
+scratch git copy instead, from the repo root:
+`node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '<script>'` where the script
+`cd`s into `fixtures/ratchet`, runs `update --init` on `two-violations.json`, commits it and moves
+`refs/remotes/origin/main` to that commit, adds a `src/c.ts` entry to the working-tree baseline,
+and runs `check --eslint-json three-violations.json --base refs/remotes/origin/main`: exit 1 with
+`src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main` (#113, proof P5).
 
 ## Gotchas
 

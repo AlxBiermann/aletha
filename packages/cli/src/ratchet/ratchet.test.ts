@@ -37,8 +37,13 @@ function workspace(): string {
   return dir;
 }
 
-function run(cwd: string, file: string, args: readonly string[]) {
-  const result = spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8" });
+/** The environment without inherited `GIT_*` variables (a git hook sets `GIT_DIR`). */
+const ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+);
+
+function run(cwd: string, file: string, args: readonly string[], env = ENV) {
+  const result = spawnSync(process.execPath, [file, ...args], { cwd, encoding: "utf8", env });
   if (result.error) throw result.error;
   return { code: result.status, out: result.stdout + result.stderr };
 }
@@ -56,6 +61,37 @@ function initialised(): string {
   expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
   return dir;
 }
+
+/** Runs git in `cwd` with a fixed identity; throws on a non-zero exit. */
+function git(cwd: string, ...args: string[]): void {
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  const result = spawnSync("git", [...identity, ...args], { cwd, encoding: "utf8", env: ENV });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+const BASE = "refs/remotes/origin/main";
+
+/** Makes `dir` a repo with everything in it committed and `refs/remotes/origin/main` at it. */
+function commitBase(dir: string): void {
+  git(dir, "init", "-q");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "base");
+  git(dir, "update-ref", BASE, "HEAD");
+}
+
+/** Rewrites the baseline in `dir` with `change` applied to its parsed counts. */
+function editBaseline(
+  dir: string,
+  change: (counts: Record<string, Record<string, number>>) => void,
+) {
+  const baseline = JSON.parse(read(dir)) as { counts: Record<string, Record<string, number>> };
+  change(baseline.counts);
+  writeFileSync(join(dir, BASELINE), JSON.stringify(baseline));
+}
+
+const BASE_FIX =
+  "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
+  "instead; raising the baseline is an owner decision\n";
 
 describe("trellis ratchet", () => {
   it("P1: update --init writes the baseline of the two-violation fixture, which check accepts", () => {
@@ -293,6 +329,129 @@ describe("trellis ratchet", () => {
       expect(lint(link)).toBe(1);
       expect(ratchet(link, "update", "eslint.json", "--init").code).toBe(0);
       expect(JSON.parse(read(dir))).toEqual(expected);
+    });
+  });
+
+  describe("check --base", () => {
+    /** A repo whose base commit holds the two-violation baseline, checked out unchanged. */
+    function based(): string {
+      const dir = initialised();
+      commitBase(dir);
+      return dir;
+    }
+
+    const check = (dir: string, eslintJson: string, ref = BASE) =>
+      ratchet(dir, "check", eslintJson, "--base", ref);
+
+    it("P1: rejects a baseline entry the base does not have, naming file, rule, counts and ref", () => {
+      const dir = based();
+      editBaseline(dir, (counts) => (counts["src/c.ts"] = { "prefer-const": 1 }));
+      expect(check(dir, THREE)).toEqual({
+        code: 1,
+        out:
+          `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          BASE_FIX,
+      });
+    });
+
+    it("P1: rejects a count raised above the base's", () => {
+      const dir = based();
+      editBaseline(dir, (counts) => (counts["src/a.ts"] = { "no-unused-vars": 2 }));
+      const { code, out } = check(dir, TWO);
+      expect(code).toBe(1);
+      expect(out).toContain(`src/a.ts: no-unused-vars 2 > 1 allowed on ${BASE}\n`);
+    });
+
+    it("P1: prints the count report and the base report when both fail", () => {
+      const dir = based();
+      editBaseline(dir, (counts) => (counts["src/d.ts"] = { eqeqeq: 1 }));
+      expect(check(dir, THREE)).toEqual({
+        code: 1,
+        out:
+          "src/c.ts: prefer-const 1 > 0 allowed\n" +
+          "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          `src/d.ts: eqeqeq 1 > 0 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          BASE_FIX,
+      });
+    });
+
+    it("P2: accepts a baseline equal to the base's", () => {
+      expect(check(based(), TWO)).toEqual({
+        code: 0,
+        out:
+          `ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline ${BASELINE}\n` +
+          `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+    });
+
+    it("P2: accepts a baseline lowered below the base's", () => {
+      const dir = based();
+      expect(ratchet(dir, "update", ONE).code).toBe(0);
+      expect(check(dir, ONE)).toEqual({
+        code: 0,
+        out:
+          `ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline ${BASELINE}\n` +
+          `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+    });
+
+    it("P2: finds the base file from a subdirectory of the repo", () => {
+      const root = mkdtempSync(join(tmpdir(), "trellis-ratchet-repo-"));
+      temps.push(root);
+      const sub = join(root, "sub");
+      mkdirSync(sub);
+      for (const name of readdirSync(FIXTURES)) copyFileSync(join(FIXTURES, name), join(sub, name));
+      expect(ratchet(sub, "update", TWO, "--init").code).toBe(0);
+      commitBase(root);
+      expect(check(sub, TWO).out).toContain(`ratchet base ok: ${BASELINE} is within ${BASE}\n`);
+      editBaseline(sub, (counts) => (counts["src/c.ts"] = { "prefer-const": 1 }));
+      const { code, out } = check(sub, THREE);
+      expect(code).toBe(1);
+      expect(out).toContain(`1 count(s) of ${BASELINE} above ${BASE}:sub/${BASELINE}\n`);
+    });
+
+    it("P3: passes when the base has no baseline file, saying so", () => {
+      const dir = workspace();
+      commitBase(dir);
+      expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
+      expect(check(dir, TWO)).toEqual({
+        code: 0,
+        out:
+          `ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline ${BASELINE}\n` +
+          `ratchet base: no baseline at ${BASE}:${BASELINE}, nothing to compare\n`,
+      });
+    });
+
+    it.each(["nope", "-q"])("P4: rejects a base ref that is no commit (%s)", (ref) => {
+      expect(ratchet(based(), "check", TWO, `--base=${ref}`)).toEqual({
+        code: 1,
+        out: `ratchet: base ref ${ref} is not a commit\n`,
+      });
+    });
+
+    it("P4: rejects a base baseline that fails the schema, naming the key path", () => {
+      const dir = workspace();
+      writeFileSync(join(dir, BASELINE), '{"schema":1,"counts":{"src/a.ts":{"eqeqeq":0}}}');
+      commitBase(dir);
+      rmSync(join(dir, BASELINE));
+      expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
+      const { code, out } = check(dir, TWO);
+      expect(code).toBe(1);
+      expect(out).toContain(
+        `base baseline invalid: ${BASE}:${BASELINE}\n  counts."src/a.ts".eqeqeq: `,
+      );
+    });
+
+    it("P4: rejects a working directory outside a git repository", () => {
+      const dir = initialised();
+      const env = { ...ENV, GIT_CEILING_DIRECTORIES: resolve(dir, "..") };
+      const args = ["ratchet", "check", "--eslint-json", TWO, "--baseline", BASELINE];
+      const { code, out } = run(dir, BIN, [...args, "--base", BASE], env);
+      expect(code).toBe(1);
+      expect(out).toMatch(/^ratchet: --base needs a git repository: /);
     });
   });
 });

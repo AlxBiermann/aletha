@@ -7,9 +7,10 @@ interface RatchetOptions {
   eslintJson: string;
   baseline: string;
   init?: true | undefined;
+  base?: string | undefined;
 }
 
-/** `trellis ratchet check|update --eslint-json <file> [--baseline <file>]`. */
+/** `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]`. */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
     "existing lint violations stay allowed but may only shrink (.trellis/baseline.json)",
@@ -24,9 +25,13 @@ export function ratchetCommand(): Command {
   withOptions(
     ratchet
       .command("check")
-      .description("fail when a rule/file count exceeds the baseline or ESLint could not parse"),
-  ).action(({ eslintJson, baseline }: RatchetOptions) => {
-    process.exitCode = runRatchet("check", eslintJson, baseline);
+      .description("fail when a rule/file count exceeds the baseline or ESLint could not parse")
+      .option(
+        "--base <ref>",
+        "also fail when the baseline holds a count above the same file at <ref> (for example origin/main)",
+      ),
+  ).action(({ eslintJson, baseline, base }: RatchetOptions) => {
+    process.exitCode = runRatchet("check", eslintJson, baseline, base);
   });
   withOptions(
     ratchet
