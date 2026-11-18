@@ -2,19 +2,37 @@
 // Drives the Trellis CLI from sources against temp copies of fixture repos.
 // Usage: node .agents/skills/verify-trellis/scripts/drive.mjs doctor|cleanup|list|<feature>
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const ROOT = resolve(import.meta.dirname, "../../../..");
+export const ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(ROOT, "packages/cli/src/bin.ts");
 const FIXTURES = join(ROOT, "fixtures");
 const TEMP_PREFIX = "trellis-verify-";
+/** File in every temp dir holding the PID of the process that owns it; `cleanup` reads it. */
+export const OWNER_MARKER = ".trellis-verify-pid";
+/** A temp dir without a marker is a leftover once it is this old (the marker may be in flight). */
+const UNMARKED_MAX_AGE_MS = 60 * 60 * 1000;
 const MIN_NODE_MAJOR = 24;
 
-// Git variables set by a calling hook (GIT_DIR, GIT_INDEX_FILE) would point git at this repo.
-const ENV = {
+/**
+ * Environment for git and the CLI: inherited without `GIT_*` (a calling hook's GIT_DIR or
+ * GIT_INDEX_FILE would point git at this repo), with a fixed git identity.
+ */
+export const ENV = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
   GIT_AUTHOR_NAME: "trellis-verify",
   GIT_AUTHOR_EMAIL: "trellis-verify@example.invalid",
@@ -24,11 +42,18 @@ const ENV = {
 
 class DriveFailure extends Error {}
 
+/** Creates a fresh `trellis-verify-*` temp dir with an owner marker holding this process's PID. */
+export function makeTempDir() {
+  const dir = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
+  writeFileSync(join(dir, OWNER_MARKER), String(process.pid));
+  return dir;
+}
+
 /** Copies `fixtures/<name>/` into a fresh `trellis-verify-*` temp dir and returns its path. */
 export function copyFixture(name) {
   const source = join(FIXTURES, name);
   if (!existsSync(source)) throw new DriveFailure(`fixture missing: fixtures/${name}/`);
-  const dir = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
+  const dir = makeTempDir();
   cpSync(source, dir, { recursive: true });
   return dir;
 }
@@ -62,9 +87,16 @@ export function git(args, cwd) {
   if (result.status !== 0) throw new DriveFailure(`git ${args.join(" ")}: ${result.stderr.trim()}`);
 }
 
+/** Appends root-anchored `paths` of the work tree in `dir` to its `.git/info/exclude`. */
+export function excludeFromGit(dir, paths) {
+  mkdirSync(join(dir, ".git/info"), { recursive: true });
+  appendFileSync(join(dir, ".git/info/exclude"), paths.map((path) => `/${path}\n`).join(""));
+}
+
 /** Makes `dir` a git repo with everything committed on `main`, then checks out branch `feature`. */
 export function initGitRepo(dir) {
   git(["init", "-q", "-b", "main"], dir);
+  excludeFromGit(dir, [OWNER_MARKER]);
   git(["add", "-A"], dir);
   git(["commit", "-q", "-m", "base"], dir);
   git(["switch", "-q", "-c", "feature"], dir);
@@ -232,10 +264,44 @@ function doctor() {
   return 0;
 }
 
+/** True when `pid` names a running process; EPERM means it runs under another user. */
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+/** A temp dir is a leftover when its owner PID is gone, or it has no marker and is old. */
+function isLeftover(dir, now) {
+  const marker = join(dir, OWNER_MARKER);
+  if (existsSync(marker)) {
+    const pid = Number(readFileSync(marker, "utf8").trim());
+    if (Number.isInteger(pid) && pid > 0) return !isRunning(pid);
+  }
+  return now - statSync(dir).mtimeMs > UNMARKED_MAX_AGE_MS;
+}
+
+/** Removes leftover `trellis-verify-*` dirs; keeps those of running and just-started runs. */
 function cleanup() {
-  const leftovers = readdirSync(tmpdir()).filter((name) => name.startsWith(TEMP_PREFIX));
-  for (const name of leftovers) rmSync(join(tmpdir(), name), { recursive: true, force: true });
-  console.log(`cleanup: removed ${leftovers.length} temp dir(s)`);
+  const now = Date.now();
+  const dirs = readdirSync(tmpdir(), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith(TEMP_PREFIX))
+    .map((entry) => join(tmpdir(), entry.name));
+  let removed = 0;
+  for (const dir of dirs) {
+    try {
+      if (!isLeftover(dir, now)) continue;
+    } catch (error) {
+      if (error.code === "ENOENT") continue; // removed concurrently by its owner
+      throw error;
+    }
+    rmSync(dir, { recursive: true, force: true });
+    removed += 1;
+  }
+  console.log(`cleanup: removed ${removed} temp dir(s), kept ${dirs.length - removed} in use`);
   return 0;
 }
 

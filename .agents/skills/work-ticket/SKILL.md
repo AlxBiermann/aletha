@@ -19,7 +19,9 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    ticket is about that path.
 5. **Capture evidence** against the real artifact for every criterion:
    `node tools/evidence.mjs run P1 "<claim>" -- <command>`. Commands must run from a clean checkout;
-   CI executes them again. Every proof runs with colour off, `CI=1`, and no GitHub tokens. Assert
+   CI executes them again. A proof that writes files or needs its own git branch runs in a scratch
+   copy: `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<cmd>'`, never a
+   hand-built `mktemp` copy. Every proof runs with colour off, `CI=1`, and no GitHub tokens. Assert
    output with `--expect-output '<regex>'` (multiline, ANSI stripped) instead of a hand-built
    `grep` wrapper. Prove that a check rejects bad input with `--expect-exit 1`. If a `verify-*`
    skill exists, drive the feature through it.

@@ -49,25 +49,48 @@ checkout, so it must not depend on anything outside the repo besides `pnpm insta
 
 ## Cleanup
 
-Every temp directory is created by `mkdtemp` under `os.tmpdir()` with the prefix `trellis-verify-`
-and removed in a `finally`, also when a case fails. Leftovers from a killed run:
+Every temp directory is created by `mkdtemp` under `os.tmpdir()` with the prefix `trellis-verify-`,
+holds an owner marker `.trellis-verify-pid` with the PID of the process that created it, and is
+removed in a `finally`, also when a case fails. Leftovers from a killed run:
 
     node .agents/skills/verify-trellis/scripts/drive.mjs cleanup
 
-Check that nothing is left:
+`cleanup` removes a `trellis-verify-*` directory only when the PID in its marker no longer runs, or
+when it has no marker and is older than one hour. Directories of a concurrent run stay. Check that
+nothing is left once no other run is active:
 
     test -z "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'trellis-verify-*')"
 
 ## Helpers
 
+`scripts/with-copy.mjs [--git] -- <command…>` runs a proof command in a scratch copy of this repo,
+for proofs that write files or need a branch of their own. Use it instead of a hand-built `mktemp`
+copy:
+
+    node tools/evidence.mjs run P2 "agents-md rejects a missing AGENTS.md" --expect-exit 1 -- node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm AGENTS.md && pnpm gate --only agents-md'
+
+- The copy holds every file of `git ls-files -co --exclude-standard` as it is in the working tree
+  (uncommitted changes included, no `.git`), links to the root and every `packages/*`
+  `node_modules`, and the owner marker.
+- The command runs there with `bash -c`, without `GITHUB_HEAD_REF`, `GITHUB_ACTIONS`,
+  `TRELLIS_EVIDENCE_RUN` and inherited `GIT_*` variables, so it behaves the same locally and in
+  CI's evidence re-run. pnpm's install-before-run is off: it would write through the links.
+- Its exit code is the command's; a usage or setup error exits 2 with a message on stderr. The copy
+  is removed afterwards, also when the command fails.
+- `--git` makes the copy a repository: one commit, `refs/remotes/origin/main` at it, branch
+  `agent/999-probe` checked out. Links and marker are in `.git/info/exclude`; the tree is clean.
+
 `scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports:
 
-- `copyFixture(name)`: copies `fixtures/<name>/` into a fresh temp dir and returns its path.
+- `makeTempDir()`: creates a fresh `trellis-verify-*` temp dir with the owner marker.
+- `copyFixture(name)`: copies `fixtures/<name>/` into `makeTempDir()` and returns its path.
 - `withFixtures(names, callback)`: calls `callback(...dirs)` with temp copies, removes them after.
 - `trellis(args, cwd)`: runs the CLI from sources in `cwd`, returns `{ code, out }`.
 - `git(args, cwd)`: runs git in `cwd` with a fixed identity and without inherited `GIT_*`
   variables; throws on a non-zero exit.
-- `initGitRepo(dir)`: commits everything in `dir` on `main`, then checks out branch `feature`.
+- `excludeFromGit(dir, paths)`: adds root-anchored `paths` to `dir/.git/info/exclude`.
+- `initGitRepo(dir)`: commits everything in `dir` but the marker on `main`, then checks out branch
+  `feature`.
 - `commitChange(dir, paths)`: appends a line to each path and commits.
 - `expectRun({ label, args, cwd, exit, includes })`: runs, prints the transcript, and fails the
   drive unless the exit code matches and the output contains every `includes` string.
