@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { protectedFiles } from "./protected-paths.mjs";
 
@@ -126,5 +130,76 @@ describe("instruction surface", () => {
       "docs/architecture.md",
     ];
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);
+  });
+});
+
+describe("CLI --files-from", () => {
+  // The list parsing and display themselves are pinned by fixtures/protected-paths/lists.json
+  // (packages/cli/src/gate/protected-paths-cases.test.ts); these run the real entry point.
+  const ROOT = resolve(import.meta.dirname, "../../..");
+  const SCRIPT = join(import.meta.dirname, "protected-paths.mjs");
+  const HEADER = "protected paths touched; this change needs a human merge:";
+  const USAGE = "usage: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]\n";
+  // A list file, not `input`: `/dev/stdin` of a spawned child is a socket on Linux (ENXIO).
+  const dir = mkdtempSync(join(tmpdir(), "trellis-stage0-protected-paths-"));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let count = 0;
+
+  /** Runs the script on `list` (written to a file) with `args` after `--files-from <file>`. */
+  function check(list, ...args) {
+    const file = join(dir, `list-${++count}`);
+    writeFileSync(file, list);
+    return stage0(["--files-from", file, ...args]);
+  }
+
+  function stage0(args) {
+    const result = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: "utf8" });
+    return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+  }
+
+  it("-z keeps a newline inside a name and prints it JSON-quoted on one line", () => {
+    expect(check(".agents/skills/a\nb/SKILL.md\0README.md\0", "-z")).toEqual({
+      code: 1,
+      stdout: `${HEADER}\n".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md\n`,
+      stderr: "",
+    });
+  });
+
+  it("-z before --files-from, names verbatim, records counted", () => {
+    const file = join(dir, "spaces");
+    writeFileSync(file, "README.md\0 docs/x.md \0\r\0");
+    expect(stage0(["-z", "--files-from", file])).toEqual({
+      code: 0,
+      stdout: "no protected paths touched (3 files checked)\n",
+      stderr: "",
+    });
+  });
+
+  it("-z does not trim: a trailing \\r stays in the name and in the output", () => {
+    expect(check("tools/x\r\0", "-z")).toEqual({
+      code: 1,
+      stdout: `${HEADER}\n"tools/x\\r" ← tools/**\n`,
+      stderr: "",
+    });
+  });
+
+  it("without -z reads one trimmed path per line, so a newline splits a name", () => {
+    expect(check(".agents/skills/a\nb/SKILL.md\n  tools/x.mjs  \n\n")).toEqual({
+      code: 1,
+      stdout: `${HEADER}\ntools/x.mjs ← tools/**\n`,
+      stderr: "",
+    });
+  });
+
+  it.each([
+    ["no arguments", []],
+    ["only -z", ["-z"]],
+    ["--files-from without a file", ["--files-from"]],
+    ["an unknown argument", ["--files-from", "x", "-0"]],
+    ["--files-from twice", ["--files-from", "x", "--files-from", "y"]],
+  ])("rejects %s with the usage line", (_name, args) => {
+    expect(stage0(args)).toEqual({ code: 1, stdout: "", stderr: USAGE });
   });
 });

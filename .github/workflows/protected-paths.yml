@@ -41,8 +41,12 @@ jobs:
             echo "::error::PR #$PR changes $changed files; the files API lists at most 3000, so protected paths cannot be checked. Split the PR."
             exit 1
           fi
+          # NUL-separated and verbatim: git allows a newline in a file name, which would split a
+          # line-based list into names that match no pattern. `shell: bash` runs with pipefail, so
+          # a failing `gh api` fails the step.
           gh api --paginate "repos/$REPO/pulls/$PR/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/pr-files.txt"
+            | jq -j '.[] | (.filename, (.previous_filename // empty)) + "\u0000"' \
+            > "$RUNNER_TEMP/pr-files"
           echo "PR #$PR changes $changed files"
       - name: Check protected paths
         shell: bash
@@ -53,11 +57,12 @@ jobs:
         run: |
           # Fail closed: only the two result lines protected-paths.mjs prints count. Exit 0 with any
           # other output (for example an entry point that never ran) fails the job.
-          files="$RUNNER_TEMP/pr-files.txt"
+          files="$RUNNER_TEMP/pr-files"
           out="$RUNNER_TEMP/hits.txt"
-          listed=$(grep -c . "$files" || true)
+          # One NUL ends each record, so the NUL count is the number of listed paths.
+          listed=$(($(tr -cd '\0' < "$files" | wc -c)))
           code=0
-          node tools/gate/checks/protected-paths.mjs --files-from "$files" > "$out" 2>&1 || code=$?
+          node tools/gate/checks/protected-paths.mjs --files-from "$files" -z > "$out" 2>&1 || code=$?
           cat "$out"
           if [ "$code" -eq 0 ] && [ "$(cat "$out")" = "no protected paths touched ($listed files checked)" ]; then
             labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')

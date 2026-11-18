@@ -1,12 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
+const STAGE0 = join(REPO_ROOT, "tools/gate/checks/protected-paths.mjs");
 const HEADER = "protected paths touched; this change needs a human merge:";
+
+const { lists: sharedLists } = JSON.parse(
+  readFileSync(join(REPO_ROOT, "fixtures/protected-paths/lists.json"), "utf8"),
+) as { lists: { name: string; nul: boolean; list: string }[] };
 
 // Lists are written to files: `/dev/stdin` fails when Node spawns the child with `input`, which
 // on Linux is a socket (ENXIO), not a pipe.
@@ -15,22 +20,32 @@ afterAll(() => {
   rmSync(LISTS, { recursive: true, force: true });
 });
 
-/** Runs `trellis gate protected-paths <args>` in the repo root. */
-function protectedPaths(args: string[]) {
-  const result = spawnSync(process.execPath, [BIN, "gate", "protected-paths", ...args], {
+/** Runs `node <script> <args>` in the repo root. */
+function run(script: string[], args: string[]) {
+  const result = spawnSync(process.execPath, [...script, ...args], {
     cwd: REPO_ROOT,
     encoding: "utf8",
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+/** Runs `trellis gate protected-paths <args>` in the repo root. */
+function protectedPaths(args: string[]) {
+  return run([BIN, "gate", "protected-paths"], args);
+}
+
 let lists = 0;
+
+/** Writes `list` to a fresh file for `--files-from` and returns its path. */
+function listFile(list: string): string {
+  const file = join(LISTS, `list-${String(++lists)}.txt`);
+  writeFileSync(file, list);
+  return file;
+}
 
 /** Checks the paths in `list` (written to a file for `--files-from`) against the repo policy. */
 function check(list: string, ...args: string[]) {
-  const file = join(LISTS, `list-${String(++lists)}.txt`);
-  writeFileSync(file, list);
-  return protectedPaths(["--files-from", file, ...args]);
+  return protectedPaths(["--files-from", listFile(list), ...args]);
 }
 
 describe("trellis gate protected-paths", () => {
@@ -92,5 +107,61 @@ describe("trellis gate protected-paths", () => {
     const { code, stdout, stderr } = protectedPaths([]);
     expect({ code, stdout }).toEqual({ code: 1, stdout: "" });
     expect(stderr).toContain("--files-from");
+  });
+});
+
+describe("trellis gate protected-paths -z", () => {
+  it("keeps a newline inside a name and prints the name JSON-quoted on one line", () => {
+    expect(check(".agents/skills/a\nb/SKILL.md\0README.md\0", "-z")).toEqual({
+      code: 1,
+      stdout: `${HEADER}\n".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md\n`,
+      stderr: "",
+    });
+  });
+
+  it("takes names verbatim: a trailing \\r is not trimmed, so `P?`-style patterns see it", () => {
+    expect(check("tools/x\r\0 README.md \0", "-z")).toEqual({
+      code: 1,
+      stdout: `${HEADER}\n"tools/x\\r" ← tools/**\n`,
+      stderr: "",
+    });
+  });
+
+  it("counts records, not lines, when none is protected", () => {
+    expect(check("README.md\0 docs/x.md \0a\nb.md\0", "-z")).toEqual({
+      code: 0,
+      stdout: "no protected paths touched (3 files checked)\n",
+      stderr: "",
+    });
+  });
+
+  it("reads a line list without -z as before, splitting a name with a newline", () => {
+    expect(check(".agents/skills/a\nb/SKILL.md\n")).toEqual({
+      code: 0,
+      stdout: "no protected paths touched (2 files checked)\n",
+      stderr: "",
+    });
+  });
+});
+
+// CI's `protected-paths` job runs Stage 0 until the CLI is promoted: both must print the same
+// bytes and exit the same way on the same list, with the same (repo) policy.
+describe.each(sharedLists)("same as Stage 0: $name", ({ nul, list }) => {
+  it("identical exit code, stdout and stderr", () => {
+    const args = ["--files-from", listFile(list), ...(nul ? ["-z"] : [])];
+    const product = protectedPaths(args);
+    expect(product.code === 0 || product.code === 1).toBe(true);
+    expect(product).toEqual(run([STAGE0], args));
+  });
+});
+
+describe("same as Stage 0 on errors", () => {
+  it("an unreadable list, with and without -z", () => {
+    for (const extra of [[], ["-z"]]) {
+      const args = ["--files-from", "does-not-exist.txt", ...extra];
+      const product = protectedPaths(args);
+      expect(product.code).toBe(1);
+      expect(product).toEqual(run([STAGE0], args));
+    }
   });
 });
