@@ -25,6 +25,7 @@ import {
   startStatusDecision,
   watchVerdict,
 } from "./ticket.mjs";
+import { loadPolicy } from "./lib/policy.mjs";
 
 const SECTIONS = {
   Goal: "Add a README that points to the PRD.",
@@ -730,6 +731,8 @@ describe("ship protected hits from base policy and head policy", () => {
 
 describe("coverage --root", () => {
   const ticket = join(import.meta.dirname, "ticket.mjs");
+  // coverage judges with this repo's policy: these tests hold for any branchPrefix.
+  const PREFIX = loadPolicy().branchPrefix;
   // Outside GitHub Actions, so the branch comes from the checkout, never GITHUB_HEAD_REF.
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, NO_COLOR: "1" };
   const coverage = (args, extraEnv = {}) =>
@@ -758,17 +761,17 @@ describe("coverage --root", () => {
       execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
       const result = coverage(["--root", dir]);
       expect(result.stderr).toBe("");
-      expect(result.stdout).toBe("coverage: not an agent/<N>-… branch, nothing to check\n");
+      expect(result.stdout).toBe(`coverage: not an ${PREFIX}<N>-… branch, nothing to check\n`);
       expect(result.status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("checks the bundle of the root's agent/<N>-… branch against issue N", () => {
+  it("checks the bundle of the root's <prefix><N>-… branch against issue N", () => {
     const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
     try {
-      execFileSync("git", ["init", "-q", "-b", "agent/7-probe"], { cwd: dir });
+      execFileSync("git", ["init", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
       // A stub `gh` that answers `issue view 7` with two proof criteria.
       const bin = join(dir, "bin");
       mkdirSync(bin);

@@ -12,7 +12,7 @@ import {
   reviewRequired,
   validateReview,
 } from "./review.mjs";
-import { POLICY_FILE } from "./lib/policy.mjs";
+import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
 import { ROOT } from "./lib/sh.mjs";
 
 const HASH = "a".repeat(64);
@@ -277,6 +277,8 @@ describe("review file", () => {
 describe("reviewCheck on another checkout", () => {
   let root;
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  // The judging policy is this repo's: these tests hold for any branchPrefix.
+  const PREFIX = loadPolicy().branchPrefix;
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "trellis-review-root-"));
@@ -304,12 +306,12 @@ describe("reviewCheck on another checkout", () => {
   it("skips off a ticket branch of root, whatever the cwd's branch", () => {
     expect(reviewCheck({}, root)).toEqual({
       status: "skip",
-      reason: 'branch "main" is not agent/<N>-…',
+      reason: `branch "main" is not ${PREFIX}<N>-…`,
     });
   });
 
   it("reads the diff and review.json of root", () => {
-    git("checkout", "-qb", "agent/7-probe");
+    git("checkout", "-qb", `${PREFIX}7-probe`);
     writeFileSync(join(root, "a.mjs"), "2\n");
     const missing = reviewCheck({}, root);
     expect(missing.status).toBe("fail");
@@ -370,8 +372,11 @@ describe("reviewCheck with the branch prefix from the policy", () => {
     expect(result.output).toContain(`${PATH} is missing`);
   });
 
-  it("skips it under another prefix and names that prefix", () => {
+  it("skips it under the judging policy's other prefix, whatever the judged tree's policy says", () => {
     writePolicy((p) => (p.branchPrefix = "agent/"));
+    mkdirSync(join(root, ".trellis"), { recursive: true });
+    const judged = JSON.parse(readFileSync(join(ROOT, POLICY_FILE), "utf8"));
+    writeFileSync(join(root, POLICY_FILE), JSON.stringify({ ...judged, branchPrefix: "bot/" }));
     expect(reviewCheck({}, root, policyRoot)).toEqual({
       status: "skip",
       reason: 'branch "bot/7-probe" is not agent/<N>-…',

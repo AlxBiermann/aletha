@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
-import { POLICY_FILE } from "../../lib/policy.mjs";
+import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { check, checkRuns } from "./evidence.mjs";
 
@@ -67,13 +67,16 @@ describe("checkRuns", () => {
 
 describe("check", () => {
   let root;
+  // The judging policy is this repo's: tests that rely on it hold for any branchPrefix.
+  const PREFIX = loadPolicy().branchPrefix;
+  const OTHER = PREFIX === "bot/" ? "zz/" : "bot/";
 
   afterEach(() => {
     if (root) rmSync(root, { recursive: true, force: true });
     root = undefined;
   });
 
-  function probeRepo(branch = "agent/999-probe") {
+  function probeRepo(branch = `${PREFIX}999-probe`) {
     root = mkdtempSync(join(tmpdir(), "trellis-evidence-check-"));
     execFileSync("git", ["init", "-q", "-b", branch], { cwd: root });
     return root;
@@ -101,7 +104,7 @@ describe("check", () => {
 
   it("honours GITHUB_HEAD_REF inside GitHub Actions", () => {
     const result = check(probeRepo(), { GITHUB_ACTIONS: "true", GITHUB_HEAD_REF: "main" });
-    expect(result).toEqual({ status: "skip", reason: 'branch "main" is not agent/<N>-…' });
+    expect(result).toEqual({ status: "skip", reason: `branch "main" is not ${PREFIX}<N>-…` });
   });
 
   it("takes the branch prefix from the policy: a bot/ branch is checked under bot/", () => {
@@ -122,11 +125,11 @@ describe("check", () => {
   });
 
   it("uses the policy of the judging repo, not the one of the judged tree", () => {
-    probeRepo("bot/999-probe");
-    probePolicy((p) => (p.branchPrefix = "bot/"));
+    probeRepo(`${OTHER}999-probe`);
+    probePolicy((p) => (p.branchPrefix = OTHER));
     expect(check(root, {})).toEqual({
       status: "skip",
-      reason: 'branch "bot/999-probe" is not agent/<N>-…',
+      reason: `branch "${OTHER}999-probe" is not ${PREFIX}<N>-…`,
     });
   });
 

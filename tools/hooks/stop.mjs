@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { ticketBranch } from "../lib/git.mjs";
+import { POLICY_FILE } from "../lib/policy.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 
 const GATE_TIMEOUT_MS = 150_000;
@@ -52,16 +53,18 @@ export function decide({ stopHookActive = false, root = ROOT, env = process.env 
   const cacheDir = path.join(root, ".trellis", ".cache");
   const lastFile = path.join(cacheDir, "stop-last");
   let report;
-  let n = "<N>";
+  let next;
   let target = null;
   try {
     target = ticketBranch({ root, env, policyRoot: root });
   } catch (error) {
-    report = `stop: ${error.message}\nA policy that cannot be read keeps the stop gate closed; fix .trellis/policy.json.`;
+    report = `stop: ${error.message}`;
+    // ship and block read the same policy, so they would refuse too.
+    next = `A policy that cannot be read keeps the stop gate closed; fix ${POLICY_FILE}.`;
   }
   if (target !== null) {
     if (target.issue === null) return { block: false };
-    n = target.issue;
+    const n = target.issue;
     if (fs.existsSync(path.join(cacheDir, `blocked-${n}`))) return { block: false };
     const gate = run("node", ["tools/gate/run.mjs"], { cwd: root, timeout: GATE_TIMEOUT_MS });
     if (gate.code === 0) {
@@ -70,6 +73,9 @@ export function decide({ stopHookActive = false, root = ROOT, env = process.env 
     }
     const output = gate.code === 124 ? `${gate.out}\ngate: timed out after 150 s` : gate.out;
     report = capLines(output, MAX_REPORT_LINES);
+    next =
+      "Fix the cause, then finish with `node tools/ticket.mjs ship`. " +
+      `Blocked on a human decision: \`node tools/ticket.mjs block ${n} "<question>"\`.`;
   }
 
   const hash = reportHash(report);
@@ -83,10 +89,7 @@ export function decide({ stopHookActive = false, root = ROOT, env = process.env 
     fs.writeFileSync(lastFile, `${hash}\n`);
   }
 
-  const reason =
-    `${report}\n\nFix the cause, then finish with \`node tools/ticket.mjs ship\`. ` +
-    `Blocked on a human decision: \`node tools/ticket.mjs block ${n} "<question>"\`.`;
-  return { block: true, reason };
+  return { block: true, reason: `${report}\n\n${next}` };
 }
 
 function main() {

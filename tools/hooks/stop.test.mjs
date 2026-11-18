@@ -45,6 +45,8 @@ describe("decide with the branch prefix from the policy", () => {
       const verdict = decide({ root, env: {} });
       expect(verdict.block).toBe(true);
       expect(verdict.reason).toContain('.trellis/policy.json: "branchPrefix" is missing');
+      // ship and block read the same policy: the reason must not send the agent there.
+      expect(verdict.reason).not.toContain("ticket.mjs");
       rmSync(root, { recursive: true, force: true });
     }
   });
