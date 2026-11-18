@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 102,
+  "reviewer": "omp task reviewer Ticket102.Review102",
+  "changedHash": "6d846dce39be139ed0bcbf501bf6f35887a6285fd8fee9e814fd5b7311136e04",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 112,
+      "summary": "The 125 message names `pnpm install` in the repo as the fix, but with intact node_modules and a store or pnpm cache that lost its data (e.g. after `pnpm store prune` on APFS, where every store file has nlink 1) `pnpm install` and `pnpm install --force` print \"Already up to date\" and with-copy stays at 125; name `pnpm install --force --config.optimistic-repeat-install=false` in the message and SKILL.md, and do not blame only the store.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 159,
+      "summary": "The command env does not pin the store the helper installed from, so when the temp dir is on another filesystem than the pnpm home a `pnpm install` in the copy resolves `<mount>/.pnpm-store`, reinstalls everything and fails offline (inferred trigger, verified mismatch); add `pnpm_config_store_dir: storeDir` to the command's env.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/corrections.jsonl",
+      "line": 13,
+      "summary": "Both entries name `doctor.test.mjs` as enforcer, but gate:test's include does not match `.agents/**` and with-copy's fail-closed and own-install guarantees have no test, so no gate runs the enforcer after merge; add the scripts tests to the vitest include (or land #74 first) or name in `rule` only what a gate runs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 864,
+      "summary": "`workspaceLinkProblems()` is unexported and reads the module-global ROOT, so its test must copy drive.mjs into a scratch tree and spawn it; export it as `workspaceLinkProblems(root)` and test it directly (checklist 9).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 870,
+      "summary": "The link check hard-codes the `@trellis` scope, so a workspace package outside it is silently unchecked; derive the workspace package names from `packages/*/package.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 89,
+      "summary": "The `pnpm store path` refusal names no next step and reads \"exited 0: <stdout>\" when the output is not an absolute path; say what was expected and what to run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/SKILL.md",
+      "line": 82,
+      "summary": "\"writes only there (and into pnpm's store)\" omits that each run leaves a dangling `<store>/projects/<hash>` link and a line in the pnpm cache's `lockfile-verified.jsonl`; document the residue or remove it after the run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/review-pr/references/checklist.md",
+      "line": 7,
+      "summary": "\"never in the working tree\" contradicts SKILL.md's `pnpm exec vitest run --root …` (which writes an ignored `scripts/node_modules/.vite` there) and P4's doctor, which is only meaningful on the real install; scope the rule to commands that write, or route the vitest command through with-copy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 891,
+      "summary": "`workspaceLinkProblems` lstats `packages/<entry>/node_modules/<name>` for every entry of `packages/`, so a file there (e.g. the gitignored `.DS_Store`) throws ENOTDIR and doctor exits 1 with a stack trace on a healthy repo; iterate only directories (`withFileTypes` + `isDirectory()`) and add a test with a file in `packages/`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 127,
+      "summary": "When the working tree's manifest is ahead of the lockfile the 125 message says the store or cache lacks a package and names the `--frozen-lockfile --force` repair, which fails with the same lockfile mismatch; when pnpm's output contains ERR_PNPM_OUTDATED_LOCKFILE, name `pnpm install` instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 81,
+      "summary": "`--force` in STORE_REPAIR also installs optional dependencies of every platform into this repo's node_modules (204 instead of 173 packages); state that side effect in the message or SKILL.md, or use a refill that does not have it.",
+      "resolution": "fixed"
+    }
+  ]
+}
