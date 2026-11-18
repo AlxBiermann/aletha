@@ -1,0 +1,92 @@
+{
+  "comment": "Shared cases for the protected-paths matchers: product (packages/core/src/policy-paths.ts) and Stage 0 (tools/lib/glob.mjs). match is the first matching pattern, or null.",
+  "groups": [
+    {
+      "name": "bootstrap policy",
+      "patterns": [
+        ".github/**",
+        ".githooks/**",
+        ".claude/**",
+        ".omp/**",
+        ".trellis/policy.json",
+        "tools/**",
+        "eslint.config.js",
+        ".prettierrc.json",
+        ".prettierignore",
+        ".dependency-cruiser.cjs",
+        "vitest.config.ts",
+        "**/tsconfig*.json",
+        "package.json",
+        "pnpm-workspace.yaml",
+        ".gitattributes"
+      ],
+      "cases": [
+        { "file": ".github/workflows/x.yml", "match": ".github/**" },
+        { "file": ".github", "match": null },
+        { "file": ".omp/hooks/pre/trellis.ts", "match": ".omp/**" },
+        { "file": "tsconfig.base.json", "match": "**/tsconfig*.json" },
+        { "file": "packages/core/tsconfig.json", "match": "**/tsconfig*.json" },
+        { "file": "a/.hidden/tsconfig.json", "match": "**/tsconfig*.json" },
+        { "file": "tools/tsconfig.json", "match": "tools/**" },
+        { "file": "package.json", "match": "package.json" },
+        { "file": "packages/cli/package.json", "match": null },
+        { "file": "packages/core/src/a.ts", "match": null },
+        { "file": "README.md", "match": null },
+        { "file": ".trellis/corrections.jsonl", "match": null },
+        { "file": "eslintXconfigXjs", "match": null },
+        { "file": "tools2/x.mjs", "match": null },
+        { "file": ".githubx/x.yml", "match": null }
+      ]
+    },
+    {
+      "name": "case is ignored",
+      "patterns": ["tools/**", "**/CLAUDE.md", "AGENTS.md"],
+      "cases": [
+        { "file": "Tools/hooks/stop.mjs", "match": "tools/**" },
+        { "file": "TOOLS/gate/run.mjs", "match": "tools/**" },
+        { "file": "docs/claude.md", "match": "**/CLAUDE.md" },
+        { "file": "CLAUDE.md", "match": "**/CLAUDE.md" },
+        { "file": "agents.md", "match": "AGENTS.md" },
+        { "file": "docs/AGENTS.md", "match": null }
+      ]
+    },
+    {
+      "name": "single-segment wildcards",
+      "patterns": [
+        ".agents/skills/*/SKILL.md",
+        "**/scripts/**",
+        "P?.txt",
+        ".prettierrc*",
+        "tools/a**"
+      ],
+      "cases": [
+        { "file": ".agents/skills/work-ticket/SKILL.md", "match": ".agents/skills/*/SKILL.md" },
+        { "file": ".agents/skills/a/b/SKILL.md", "match": null },
+        { "file": ".agents/skills/work-ticket/references/feature.md", "match": null },
+        { "file": ".agents/skills/verify-trellis/scripts/drive.mjs", "match": "**/scripts/**" },
+        { "file": "scripts/x.sh", "match": "**/scripts/**" },
+        { "file": "packages/cli/scripts", "match": null },
+        { "file": "P1.txt", "match": "P?.txt" },
+        { "file": "P12.txt", "match": null },
+        { "file": "P/.txt", "match": null },
+        { "file": ".prettierrc", "match": ".prettierrc*" },
+        { "file": ".prettierrc.yaml", "match": ".prettierrc*" },
+        { "file": "packages/.prettierrc", "match": null },
+        { "file": "tools/abc.mjs", "match": "tools/a**" },
+        { "file": "tools/a/b.mjs", "match": null }
+      ]
+    },
+    {
+      "name": "regex characters are literal",
+      "patterns": ["a+b(c)$.md", "x|y.md", "^z.md"],
+      "cases": [
+        { "file": "a+b(c)$.md", "match": "a+b(c)$.md" },
+        { "file": "aab(c)$.md", "match": null },
+        { "file": "x|y.md", "match": "x|y.md" },
+        { "file": "y.md", "match": null },
+        { "file": "^z.md", "match": "^z.md" },
+        { "file": "z.md", "match": null }
+      ]
+    }
+  ]
+}

@@ -148,6 +148,11 @@ const FIXTURE_FILES = [
   "feature-map/placeholder/todo.md",
   "feature-map/bad-status/bad-status.md",
   "evidence/repo/src/app.js",
+  "protected-paths/repo/.trellis/policy.json",
+  "protected-paths/repo/lists/hits.txt",
+  "protected-paths/repo/lists/clean.txt",
+  "protected-paths/repo/policies/no-protected-paths.json",
+  "protected-paths/repo/policies/unsupported-glob.json",
 ];
 
 /**
@@ -193,6 +198,48 @@ function expectStage0Accepts(dir, issue) {
   }
   console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
   console.log(`tools/lib/source-hash.mjs: ${read.hash} = sourceHash of every run\nok\n`);
+}
+
+/** Runs `node <args>` in `cwd` with `ENV`; returns `{ code, stdout, stderr }`. */
+function node(args, cwd) {
+  const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8", env: ENV });
+  if (result.error) throw result.error;
+  return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
+}
+
+/**
+ * Runs Stage 0's `tools/gate/checks/protected-paths.mjs` (which always reads this repo's policy)
+ * and `trellis gate protected-paths` with a copy of that policy on the same file list in `dir`;
+ * asserts the expected exit code and that exit code, stdout and stderr are identical.
+ */
+function expectSameAsStage0(dir, list, exit) {
+  const stage0Script = "tools/gate/checks/protected-paths.mjs";
+  const policy = "repo-policy.json";
+  cpSync(join(ROOT, ".trellis/policy.json"), join(dir, policy));
+  const runs = [
+    {
+      shown: `node ${stage0Script} --files-from ${list}   (cwd: temp copy)`,
+      result: node([join(ROOT, stage0Script), "--files-from", list], dir),
+    },
+    {
+      shown: `trellis gate protected-paths --files-from ${list} --policy ${policy}   (cwd: temp copy, ${policy} = this repo's .trellis/policy.json)`,
+      result: node([BIN, "gate", "protected-paths", "--files-from", list, "--policy", policy], dir),
+    },
+  ];
+  console.log(`## Stage 0 and trellis agree on ${list} with this repo's policy`);
+  for (const { shown, result } of runs) {
+    console.log(`$ ${shown}`);
+    process.stdout.write(result.stdout + result.stderr);
+    console.log(`exit ${result.code}`);
+  }
+  const [stage0, product] = runs.map((run) => run.result);
+  const problems = [];
+  if (product.code !== exit) problems.push(`expected exit ${exit}, got ${product.code}`);
+  for (const key of ["code", "stdout", "stderr"]) {
+    if (stage0[key] !== product[key]) problems.push(`${key} differs from Stage 0`);
+  }
+  if (problems.length > 0) throw new DriveFailure(`${list}: ${problems.join("; ")}`);
+  console.log("ok\n");
 }
 
 /** One driver per feature-map file in `features/` (file name without `.md`). */
@@ -285,6 +332,65 @@ const FEATURES = {
         exit: 0,
         includes: ["nothing to re-run"],
       });
+    }),
+  "gate-protected-paths": () =>
+    withFixtures(["protected-paths/repo"], (repo) => {
+      expectRun({
+        label: "protected files are listed with their first matching pattern, ignoring case",
+        args: ["gate", "protected-paths", "--files-from", "lists/hits.txt"],
+        cwd: repo,
+        exit: 1,
+        includes: [
+          "protected paths touched; this change needs a human merge:\n",
+          ".github/workflows/gate.yml ← .github/**\n",
+          "Tools/hooks/stop.mjs ← tools/**\n",
+          "a/.hidden/tsconfig.json ← **/tsconfig*.json\n",
+        ],
+      });
+      expectRun({
+        label: "no protected file: the checked files are counted, blank lines skipped",
+        args: ["gate", "protected-paths", "--files-from", "lists/clean.txt"],
+        cwd: repo,
+        exit: 0,
+        includes: ["no protected paths touched (2 files checked)\n"],
+      });
+      expectRun({
+        label: "policy without protectedPaths is rejected with its key path",
+        args: [
+          "gate",
+          "protected-paths",
+          "--files-from",
+          "lists/clean.txt",
+          "--policy",
+          "policies/no-protected-paths.json",
+        ],
+        cwd: repo,
+        exit: 1,
+        includes: ["policy invalid: policies/no-protected-paths.json", "\n  protectedPaths: "],
+      });
+      expectRun({
+        label: "policy with unsupported glob syntax is rejected with the item's key path",
+        args: [
+          "gate",
+          "protected-paths",
+          "--files-from",
+          "lists/clean.txt",
+          "--policy",
+          "policies/unsupported-glob.json",
+        ],
+        cwd: repo,
+        exit: 1,
+        includes: ["\n  protectedPaths.1: unsupported glob syntax"],
+      });
+      expectRun({
+        label: "missing --files-from is rejected",
+        args: ["gate", "protected-paths"],
+        cwd: repo,
+        exit: 1,
+        includes: ["--files-from"],
+      });
+      expectSameAsStage0(repo, "lists/hits.txt", 1);
+      expectSameAsStage0(repo, "lists/clean.txt", 0);
     }),
   "map-drift": () => {
     const map = ".agents/skills/verify-demo/features/greet.md";

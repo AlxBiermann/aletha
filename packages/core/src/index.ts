@@ -24,3 +24,5 @@ export type {
 } from "./feature-map.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
+export { protectedFiles } from "./policy-paths.ts";
+export type { ProtectedFile } from "./policy-paths.ts";

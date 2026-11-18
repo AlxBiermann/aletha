@@ -170,7 +170,11 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   the base branch only. It reads the PR's file list from the API and matches it against
   `protectedPaths` in `.trellis/policy.json`; PR code is never executed. Matching ignores case,
   because a case-insensitive checkout maps `Tools/x` onto `tools/x`. Patterns support only `*`,
-  `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`.
+  `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`. The
+  product command `trellis gate protected-paths` (`cli/src/gate`, matcher `core/src/policy-paths.ts`)
+  gives the same verdicts and output as Stage 0's `tools/gate/checks/protected-paths.mjs`; the
+  shared cases in `fixtures/protected-paths/cases.json` pin both. The workflow keeps running Stage 0
+  until the CLI is promoted.
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
   script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
