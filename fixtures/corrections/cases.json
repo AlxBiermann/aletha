@@ -1,5 +1,5 @@
 {
-  "comment": "Shared cases for the correction-queue validators: product (packages/core/src/correction.ts) and Stage 0 (tools/gate/checks/corrections.mjs). A case is one queue line, given as `entry` (any JSON value, written with JSON.stringify) or as raw `line` text; `keys` lists the keys each validator must name, in order, `(line)` for the line as a whole; empty means accepted. A file case gives the whole queue text and the lines that must be named.",
+  "comment": "Shared cases for the correction-queue validators: product (packages/core/src/correction.ts) and Stage 0 (tools/gate/checks/corrections.mjs). A case is one queue line, given as `entry` (any JSON value, written with JSON.stringify) or as raw `line` text; `keys` lists the keys each validator must name, in order, `(line)` for the line as a whole; empty means accepted. A file case gives the whole queue text and the lines that must be named; its optional `messages` are every problem of a whole line, `<line>: <message>`, which both validators must report word for word. A line equal to an earlier non-blank line (after CRLF -> LF) is a duplicate, as a union merge of two branches that added the same line produces.",
   "lines": [
     {
       "name": "rule null",
@@ -191,6 +191,51 @@
       "name": "invalid lines 1 and 3",
       "content": "{nope\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\"}\n",
       "invalidLines": [1, 3]
+    },
+    {
+      "name": "duplicate line",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-18\",\"class\":\"a\",\"source\":\"y\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": [3],
+      "messages": ["3: duplicate of line 1; delete one of them"]
+    },
+    {
+      "name": "three copies name the first",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": [2, 3],
+      "messages": [
+        "2: duplicate of line 1; delete one of them",
+        "3: duplicate of line 1; delete one of them"
+      ]
+    },
+    {
+      "name": "duplicate across CRLF and LF",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\r\n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": [2],
+      "messages": ["2: duplicate of line 1; delete one of them"]
+    },
+    {
+      "name": "duplicate of an invalid line",
+      "content": "{nope\n{nope\n",
+      "invalidLines": [1, 2]
+    },
+    {
+      "name": "blank lines are empty, not duplicates",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n\n\n",
+      "invalidLines": [2, 3],
+      "messages": [
+        "2: empty line; one JSON object per line",
+        "3: empty line; one JSON object per line"
+      ]
+    },
+    {
+      "name": "same entry, keys in another order",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n{\"rule\":null,\"note\":\"n\",\"source\":\"x\",\"class\":\"a\",\"date\":\"2026-11-17\"}\n",
+      "invalidLines": []
+    },
+    {
+      "name": "same entry, trailing space",
+      "content": "{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null} \n{\"date\":\"2026-11-17\",\"class\":\"a\",\"source\":\"x\",\"note\":\"n\",\"rule\":null}\n",
+      "invalidLines": []
     }
   ]
 }
