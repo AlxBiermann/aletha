@@ -1,0 +1,290 @@
+// GitHub and git access for `tools/ticket.mjs`: `Refusal`, the `gh`/`git` wrappers, issues,
+// blockers, related lookups, and the ticket's pull request.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../lib/sh.mjs";
+import { mergePrBody } from "./body.mjs";
+
+const ISSUE_FIELDS = "number,title,body,state,url,labels,author";
+
+/** A refusal names its cause (message) and the next step; the CLI prints both. */
+export class Refusal extends Error {
+  constructor(cause, next) {
+    super(cause);
+    this.next = next;
+  }
+}
+
+export function tail(text, n) {
+  return text.trimEnd().split("\n").slice(-n).join("\n");
+}
+
+export function withTempFile(content, fn) {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-ticket-"));
+  try {
+    const file = join(dir, "body.md");
+    writeFileSync(file, content);
+    return fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function git(args) {
+  return run("git", args);
+}
+
+/** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
+export function gitOk(args, next = "fix the cause shown above, then run the command again") {
+  const result = git(args);
+  if (result.code !== 0) {
+    throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
+  }
+  return result.stdout;
+}
+
+const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
+
+export function gh(args, opts = {}) {
+  return run("gh", args, { ...opts, env: GH_ENV });
+}
+
+/** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
+export function ghOk(args) {
+  const result = gh(args);
+  if (result.code !== 0) {
+    throw new Refusal(
+      `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
+      "check `gh auth status` and the message above, then run the command again",
+    );
+  }
+  return result.stdout;
+}
+
+export function ghJson(args) {
+  const out = ghOk(args);
+  try {
+    return JSON.parse(out);
+  } catch {
+    throw new Refusal(
+      `gh ${args.join(" ")} returned output that is not JSON:\n${tail(out, 20)}`,
+      "check `gh --version` and the message above, then run the command again",
+    );
+  }
+}
+
+export function fetchIssue(repo, n) {
+  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
+}
+
+export function hasLabel(issue, name) {
+  return (issue.labels ?? []).some((label) => label.name === name);
+}
+
+export function openIssues(repo, label, fields = "number,title") {
+  const list = ghJson([
+    "issue",
+    "list",
+    "-R",
+    repo,
+    "--label",
+    label,
+    "--state",
+    "open",
+    "--json",
+    fields,
+    "--limit",
+    "200",
+  ]);
+  return list.sort((a, b) => a.number - b.number);
+}
+
+/** Blockers that are neither closed nor merged. */
+export function openBlockers(repo, numbers, cache = new Map()) {
+  return numbers.filter((n) => {
+    if (!cache.has(n)) {
+      cache.set(n, ghJson(["issue", "view", String(n), "-R", repo, "--json", "state"]).state);
+    }
+    const state = cache.get(n);
+    return state !== "CLOSED" && state !== "MERGED";
+  });
+}
+
+/** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */
+export function fetchRelated(board, refs) {
+  return refs.map((ref) => {
+    try {
+      const issue = ghJson([
+        "issue",
+        "view",
+        String(ref.number),
+        "-R",
+        board.repo,
+        "--json",
+        "title,state,closedByPullRequestsReferences",
+      ]);
+      let mergedPrUrl = null;
+      if (issue.state === "CLOSED") {
+        for (const pr of issue.closedByPullRequestsReferences ?? []) {
+          if (ghJson(["pr", "view", pr.url, "--json", "state"]).state === "MERGED") {
+            mergedPrUrl = pr.url;
+            break;
+          }
+        }
+      }
+      const status = board.item(ref.number)?.status ?? null;
+      return { ...ref, title: issue.title, state: issue.state, status, mergedPrUrl };
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return { ...ref, error: tail(error.message, 1) };
+    }
+  });
+}
+
+/**
+ * Whether `issue` is a `main-red` ticket CI filed: it has the label and its author is the Actions
+ * bot (`gh` JSON: `author: { is_bot: true, login: "app/github-actions" }`; REST: login
+ * `github-actions[bot]`, a login no user can have). A label anyone set counts for nothing.
+ */
+export function trustedMainRed(issue) {
+  if (!hasLabel(issue, "main-red")) return false;
+  const author = issue.author ?? issue.user ?? null;
+  if (typeof author !== "object" || author === null) return false;
+  return (
+    (author.is_bot === true && author.login === "app/github-actions") ||
+    author.login === "github-actions[bot]"
+  );
+}
+
+/** Paths from `git status --porcelain=v1 -z` (both sides of renames and copies). */
+export function parsePorcelainZ(out) {
+  const parts = out.split("\0");
+  const paths = [];
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    paths.push(entry.slice(3));
+    if (entry[0] === "R" || entry[0] === "C") paths.push(parts[++i]);
+  }
+  return paths;
+}
+
+/** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
+export function ticketPr(policy, n) {
+  const prefix = `${policy.branchPrefix}${n}-`;
+  const prs = ghJson([
+    "pr",
+    "list",
+    "-R",
+    policy.board.repo,
+    "--state",
+    "open",
+    "--json",
+    "number,url,headRefName",
+    "--limit",
+    "200",
+  ]);
+  const pr = prs.find((candidate) => candidate.headRefName.startsWith(prefix));
+  return pr ? { number: pr.number, url: pr.url } : null;
+}
+
+/**
+ * Buckets (`pass`, `fail`, `pending`, …) of the PR's checks, only the required ones with
+ * `required`; empty when none are reported.
+ */
+export function checkBuckets(repo, pr, required) {
+  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket"];
+  if (required) args.push("--required");
+  const result = gh(args);
+  if (result.code !== 0 && /no (required )?checks reported/i.test(result.out)) return [];
+  if (result.code === 0) {
+    try {
+      return JSON.parse(result.stdout).map((check) => check.bucket);
+    } catch {
+      // refused below with gh's output
+    }
+  }
+  throw new Refusal(
+    `gh ${args.join(" ")} failed or returned no JSON:\n${tail(result.out, 20)}`,
+    "check `gh auth status` and the message above, then run the command again",
+  );
+}
+
+/** Open pull request from `branch` (`{ number, url, body }`), or null. */
+export function openPr(repo, branch) {
+  const prs = ghJson([
+    "pr",
+    "list",
+    "-R",
+    repo,
+    "--head",
+    branch,
+    "--state",
+    "open",
+    "--json",
+    "number,url,body",
+    "--limit",
+    "1",
+  ]);
+  return prs[0] ?? null;
+}
+
+/**
+ * Cancels a pending auto-merge request on the PR. gh fails when none is enabled, so a failure is
+ * accepted only when the PR shows no request afterwards.
+ */
+export function disarmAutoMerge(repo, pr) {
+  const result = gh(["pr", "merge", String(pr), "-R", repo, "--disable-auto"]);
+  if (result.code === 0) return;
+  const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "autoMergeRequest"]);
+  if (view.autoMergeRequest === null) return;
+  throw new Refusal(
+    `could not disable auto-merge on PR #${pr}:\n${tail(result.out, 20)}`,
+    `disable auto-merge in the merge box of PR #${pr} on GitHub, then ship again`,
+  );
+}
+
+/** Creates the PR or updates its title and body; hand-added body sections are kept. */
+export function upsertPr(repo, branch, title, generatedBody) {
+  const existing = openPr(repo, branch);
+  const body = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
+  return withTempFile(body, (bodyFile) => {
+    if (existing) {
+      ghOk([
+        "pr",
+        "edit",
+        String(existing.number),
+        "-R",
+        repo,
+        "--title",
+        title,
+        "--body-file",
+        bodyFile,
+      ]);
+      return existing;
+    }
+    const out = ghOk([
+      "pr",
+      "create",
+      "-R",
+      repo,
+      "--base",
+      "main",
+      "--head",
+      branch,
+      "--title",
+      title,
+      "--body-file",
+      bodyFile,
+    ]);
+    const match = /(https:\/\/\S+\/pull\/(\d+))/.exec(out);
+    if (!match) {
+      throw new Refusal(
+        `gh pr create printed no PR URL:\n${tail(out, 20)}`,
+        `inspect gh pr list -R ${repo} --head ${branch}, then ship again`,
+      );
+    }
+    return { number: Number(match[2]), url: match[1] };
+  });
+}

@@ -3,13 +3,11 @@ import {
   constants,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
 import {
@@ -26,13 +24,83 @@ import { ROOT, run } from "./lib/sh.mjs";
 import {
   REVIEW_HINT,
   changedHash,
-  codeSpan,
   prReview,
   readReview,
-  renderReview,
   reviewRequired,
   reviewedFiles,
 } from "./review.mjs";
+import { Board, fieldValue } from "./ticket/board.mjs";
+import {
+  PLAYBOOKS,
+  lintTicketBody,
+  mergePrBody,
+  parseBlockers,
+  parseRelated,
+  parseSections,
+  parseTicketFile,
+  prTitle,
+  proofIds,
+  relatedStatusLines,
+  renderPrBody,
+  slug,
+} from "./ticket/body.mjs";
+import {
+  criteriaHash,
+  criteriaRequired,
+  criteriaSection,
+  criteriaVerdict,
+  freezeCriteria,
+  normaliseCriteria,
+  recordCriteriaChange,
+} from "./ticket/criteria.mjs";
+import {
+  Refusal,
+  checkBuckets,
+  disarmAutoMerge,
+  fetchIssue,
+  fetchRelated,
+  gh,
+  ghJson,
+  ghOk,
+  git,
+  gitOk,
+  hasLabel,
+  openBlockers,
+  openIssues,
+  openPr,
+  parsePorcelainZ,
+  tail,
+  ticketPr,
+  trustedMainRed,
+  upsertPr,
+  withTempFile,
+} from "./ticket/github.mjs";
+
+// The module's public surface: the CLI below, plus these exports, which tests import from here.
+export {
+  Refusal,
+  criteriaHash,
+  criteriaRequired,
+  criteriaSection,
+  criteriaVerdict,
+  fieldValue,
+  freezeCriteria,
+  lintTicketBody,
+  mergePrBody,
+  normaliseCriteria,
+  parseBlockers,
+  parsePorcelainZ,
+  parseRelated,
+  parseSections,
+  parseTicketFile,
+  prTitle,
+  proofIds,
+  recordCriteriaChange,
+  relatedStatusLines,
+  renderPrBody,
+  slug,
+  trustedMainRed,
+};
 
 const USAGE = `usage:
   node tools/ticket.mjs lint <N>
@@ -44,28 +112,10 @@ const USAGE = `usage:
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"`;
 
-const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
-/** Playbook → conventional commit type of the PR title. */
-const PR_TYPES = new Map([
-  ["feature", "feat"],
-  ["bugfix", "fix"],
-  ["chore", "chore"],
-]);
-const PLAYBOOKS = [...PR_TYPES.keys()];
-// `[X]` counts as ticked, as on GitHub and in `normaliseCriteria`: a criterion whose box changes
-// case keeps both its id and the frozen hash.
-const PROOF_LINE = /^- \[[ xX]\] \*\*(P\d+)\*\* .+/;
-const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
-const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
-const RELATED_KINDS = ["pattern", "touches", "follow-up-of"];
-const RELATED_LINE = new RegExp(`^- #(\\d+) \\((${RELATED_KINDS.join("|")})\\): (\\S.*)$`);
-const RELATED_FORMAT = '"- #<N> (<kind>): <why>"';
-const RELATED_ACTIVE = ["In progress", "In review"];
 const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
 const NO_CHECKS_WAIT_MS = 60 * 1000;
 const FAILED_LOG_LINES = 80;
 const STATUS_SETTLE_MS = 3000;
-const ISSUE_FIELDS = "number,title,body,state,url,labels,author";
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
 const RED_FIELDS = "number,title,labels,author";
 /** Commits `start` lists when it resumes a branch. */
@@ -74,8 +124,6 @@ const RESUME_COMMITS = 20;
 const JUDGE_BUNDLE_MODULE = "tools/lib/evidence-bundle.mjs";
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
-const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
-const CONVENTIONAL_TITLE = /^[a-z]+(\([a-z0-9-]+\))?!?: /;
 const CHECKS_GREEN = ["pass", "skipping"];
 /** A cancelled check may be superseded by a newer run (`cancel-in-progress`); wait this long. */
 const CANCELLED_GRACE_MS = 2 * 60 * 1000;
@@ -84,303 +132,6 @@ const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
 
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (exported for tests)
-
-/**
- * Lines of a markdown body as `{ line, h2, h1 }`: `h2` is the name of a `## ` heading, `h1` marks a
- * `# ` heading; lines inside fenced code are never headings.
- */
-function markdownLines(body) {
-  const lines = [];
-  let fence = null;
-  for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    let h2 = null;
-    let h1 = false;
-    if (fence === null && marker === undefined) {
-      h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
-      h1 = h2 === null && /^# /.test(line);
-    }
-    if (marker !== undefined) {
-      if (fence === null) fence = marker;
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-    }
-    lines.push({ line, h2, h1 });
-  }
-  return lines;
-}
-
-/** Splits a markdown body into `## ` sections (fenced code is not scanned for headings). */
-export function parseSections(body) {
-  const sections = new Map();
-  const duplicates = [];
-  let current = null;
-  for (const { line, h2, h1 } of markdownLines(body)) {
-    if (h2 !== null) {
-      if (sections.has(h2)) duplicates.push(h2);
-      current = [];
-      sections.set(h2, current);
-      continue;
-    }
-    if (h1) {
-      current = null;
-      continue;
-    }
-    current?.push(line);
-  }
-  const content = new Map();
-  for (const [name, lines] of sections) {
-    content.set(
-      name,
-      lines
-        .join("\n")
-        .replace(/<!--[\s\S]*?-->/g, "")
-        .trim(),
-    );
-  }
-  return { sections: content, duplicates };
-}
-
-/** Lint errors for an agent-workable ticket body; empty means valid. */
-export function lintTicketBody(body) {
-  const { sections, duplicates } = parseSections(body);
-  const errors = [];
-  for (const name of new Set(duplicates)) {
-    if (SECTIONS.includes(name) || name === "Related") {
-      errors.push(`section "## ${name}" appears more than once`);
-    }
-  }
-  for (const name of SECTIONS) {
-    const text = sections.get(name);
-    if (text === undefined) errors.push(`missing section "## ${name}"`);
-    else if (text === "") errors.push(`section "## ${name}" is empty`);
-  }
-
-  const proof = sections.get("Proof criteria");
-  if (proof) {
-    const ids = [];
-    // Top-level bullets must be proof lines; any other line naming **P<n>** (indented, numbered)
-    // is a malformed criterion that `proofIds` and `coverage` would silently skip.
-    for (const line of proof.split("\n")) {
-      if (!/^[-*] /.test(line) && !/\*\*P\d+\*\*/.test(line)) continue;
-      const match = PROOF_LINE.exec(line);
-      if (!match) {
-        errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
-        continue;
-      }
-      if (ids.includes(match[1])) errors.push(`proof id ${match[1]} is used twice`);
-      ids.push(match[1]);
-    }
-    if (ids.length === 0) {
-      errors.push(`"## Proof criteria" needs at least one line like "- [ ] **P1** <behavior>"`);
-    }
-  }
-
-  const blocked = sections.get("Blocked by");
-  if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
-    errors.push(`"## Blocked by" must be "none" or one line like "#12, #13"; got "${blocked}"`);
-  }
-
-  const playbook = sections.get("Playbook");
-  if (playbook && !PLAYBOOKS.includes(playbook)) {
-    errors.push(`"## Playbook" must be one of ${PLAYBOOKS.join(", ")}; got "${playbook}"`);
-  }
-
-  const related = sections.get("Related");
-  if (related !== undefined) {
-    const kinds = `kind is one of ${RELATED_KINDS.join(", ")}`;
-    const lines = related.split("\n").filter((line) => /^[-*] /.test(line));
-    if (lines.length === 0) {
-      errors.push(`"## Related" needs at least one line like ${RELATED_FORMAT}; ${kinds}`);
-    }
-    for (const line of lines) {
-      if (!RELATED_LINE.test(line)) {
-        errors.push(`"## Related" line "${line}" does not match ${RELATED_FORMAT}; ${kinds}`);
-      }
-    }
-  }
-  return errors;
-}
-
-/** References under the optional `## Related` section: `[{ number, kind, why }]`. */
-export function parseRelated(body) {
-  const text = parseSections(body).sections.get("Related") ?? "";
-  return text.split("\n").flatMap((line) => {
-    const match = RELATED_LINE.exec(line);
-    return match ? [{ number: Number(match[1]), kind: match[2], why: match[3] }] : [];
-  });
-}
-
-/**
- * The `Related:` block that `start` prints. Each reference carries its fetched state:
- * `{ number, kind, title, state, status, mergedPrUrl }`, or `{ number, kind, error }` when the
- * lookup failed. Empty when there are no references.
- */
-export function relatedStatusLines(refs) {
-  if (refs.length === 0) return [];
-  const lines = ["Related:"];
-  const warnings = [];
-  for (const ref of refs) {
-    if (ref.error !== undefined) {
-      lines.push(`  #${ref.number} (${ref.kind}): lookup failed: ${ref.error}`);
-      continue;
-    }
-    const status = ref.status ?? "not on the board";
-    const pr = ref.mergedPrUrl ? `, merged in ${ref.mergedPrUrl}` : "";
-    lines.push(
-      `  #${ref.number} (${ref.kind}) ${ref.title}: ${ref.state.toLowerCase()}, ${status}${pr}`,
-    );
-    if (ref.kind === "touches" && RELATED_ACTIVE.includes(ref.status)) {
-      warnings.push(
-        `warning: #${ref.number} touches the same area and is ${ref.status}; expect to merge main (git merge origin/main) before ship`,
-      );
-    }
-  }
-  return [...lines, ...warnings];
-}
-
-/** Issue numbers listed under `## Blocked by` (empty for `none` or a missing section). */
-export function parseBlockers(body) {
-  const text = parseSections(body).sections.get("Blocked by") ?? "";
-  return [...new Set([...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
-}
-
-/** Proof criterion ids (`P1`, `P2`, …) in the order they appear. */
-export function proofIds(body) {
-  const text = parseSections(body).sections.get("Proof criteria") ?? "";
-  const ids = text
-    .split("\n")
-    .map((line) => PROOF_LINE.exec(line)?.[1])
-    .filter((id) => id !== undefined);
-  return [...new Set(ids)];
-}
-
-/**
- * The `## Proof criteria` section as `criteriaHash` hashes it: read like `parseSections` (LF line
- * endings, HTML comments dropped, trimmed), trailing spaces and tabs removed from every line, and
- * every ticked box (`- [x]`, `- [X]`) unticked. Throws when the body has no such section.
- */
-export function normaliseCriteria(body) {
-  const text = parseSections(body).sections.get("Proof criteria");
-  if (text === undefined || text === "") {
-    throw new Error('the body has no "## Proof criteria" section');
-  }
-  return text
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+$/, "").replace(/^(\s*[-*] )\[[xX]\]/, "$1[ ]"))
-    .join("\n");
-}
-
-/** sha256 of the normalised `## Proof criteria` section (`normaliseCriteria`). */
-export function criteriaHash(body) {
-  return textHash(normaliseCriteria(body));
-}
-
-/** The `criteria.json` record `start` writes for the normalised `criteria` text, frozen on `at`. */
-export function freezeCriteria({ issue, criteria, at }) {
-  return { schema: 1, issue, hash: textHash(criteria), criteria, frozenAt: at, changes: [] };
-}
-
-/**
- * Whether the live criteria (`liveHash`) are the frozen ones of `issue`: `frozen` is the validated
- * `criteria.json` record, or null when there is none. They are when `liveHash` equals the frozen
- * `hash` or the `hash` of the last recorded change. Returns `{ ok: true, reason }` (`reason` of
- * that change, null for the frozen hash) or `{ ok: false, cause, next }`.
- */
-export function criteriaVerdict({ frozen, liveHash, issue }) {
-  const file = criteriaPath(issue);
-  if (frozen === null) {
-    return {
-      ok: false,
-      cause: `#${issue} has no frozen proof criteria (${file} is missing)`,
-      next: `freeze them: node tools/ticket.mjs start ${issue} (it commits ${file}), then run the command again`,
-    };
-  }
-  if (liveHash === frozen.hash) return { ok: true, reason: null };
-  const last = frozen.changes.at(-1);
-  if (last !== undefined && liveHash === last.hash) return { ok: true, reason: last.reason };
-  const accepted = (last ?? frozen).hash.slice(0, 12);
-  return {
-    ok: false,
-    cause: `the proof criteria of #${issue} changed after start (${file} accepts ${accepted}, the issue now hashes to ${liveHash.slice(0, 12)})`,
-    next: 'if the change is intended, say why: node tools/ticket.mjs ship --criteria-changed "<reason>" (the reason goes into the PR body); otherwise restore the criteria in the issue',
-  };
-}
-
-/**
- * `frozen` with the change to `liveHash` appended as `{ at, hash, reason }`, or null when the live
- * criteria already pass `criteriaVerdict` (nothing to record).
- */
-export function recordCriteriaChange(frozen, { liveHash, reason, at }) {
-  if (criteriaVerdict({ frozen, liveHash, issue: frozen.issue }).ok) return null;
-  return { ...frozen, changes: [...frozen.changes, { at, hash: liveHash, reason }] };
-}
-
-/**
- * Transition from tools without frozen criteria: whether a ticket branch must carry
- * `criteria.json`. CI judges with origin/main's tools, whose evidence-folder allowlist rejects a
- * file it does not know, so nothing is frozen while that judge's bundle module (`judgeSource`,
- * its text) does not name it. Null (origin/main unreadable) fails closed.
- */
-export function criteriaRequired(judgeSource) {
-  return judgeSource === null || judgeSource.includes(CRITERIA_FILE);
-}
-
-/** Lines of `before` missing in `after` (`removed`) and the reverse (`added`), each in order. */
-function lineDiff(before, after) {
-  const missing = (from, to) => {
-    const left = new Map();
-    for (const line of to) left.set(line, (left.get(line) ?? 0) + 1);
-    return from.filter((line) => {
-      const count = left.get(line) ?? 0;
-      if (count === 0) return true;
-      left.set(line, count - 1);
-      return false;
-    });
-  };
-  const a = before.split("\n");
-  const b = after.split("\n");
-  return { removed: missing(a, b), added: missing(b, a) };
-}
-
-/** A code fence longer than every backtick run in `text`. */
-function fenceFor(text) {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
-  return "`".repeat(Math.max(3, longest + 1));
-}
-
-/**
- * Body of the PR's `## Proof criteria` section: the frozen hash and date, a table of every change
- * recorded with `ship --criteria-changed` (date, hash, reason as inline code, so no Markdown,
- * mention or closing keyword in it renders), and the lines removed from and added to the frozen
- * text in the live, normalised `liveCriteria`. `frozen` null: not frozen (transition).
- */
-export function criteriaSection(frozen, liveCriteria) {
-  if (frozen === null) {
-    return "Not frozen: this ticket started before `start` froze proof criteria, and the judge on origin/main does not know `criteria.json` yet.";
-  }
-  const lines = [
-    `Frozen at \`start\` on ${frozen.frozenAt}: sha256 \`${frozen.hash}\` (\`${criteriaPath(frozen.issue)}\`).`,
-  ];
-  if (frozen.changes.length > 0) {
-    lines.push("", "Changed after `start` (`ship --criteria-changed`):", "");
-    lines.push("| date | now sha256 | reason |", "| --- | --- | --- |");
-    for (const change of frozen.changes) {
-      const hash = codeSpan(change.hash.slice(0, 12));
-      lines.push(`| ${change.at} | ${hash} | ${codeSpan(change.reason.trim())} |`);
-    }
-  }
-  const { removed, added } = lineDiff(frozen.criteria, liveCriteria);
-  if (removed.length + added.length === 0) {
-    lines.push("", "The live criteria equal the frozen ones.");
-    return lines.join("\n");
-  }
-  const diff = [...removed.map((line) => `-${line}`), ...added.map((line) => `+${line}`)].join(
-    "\n",
-  );
-  const fence = fenceFor(diff);
-  lines.push("", "Frozen → live (issue body):", "", `${fence}diff`, diff, fence);
-  return lines.join("\n");
-}
 
 /**
  * What `start` prints when it checks out an existing ticket branch: the branch, how many commits
@@ -392,128 +143,6 @@ export function resumeNotice(branch, commits) {
   const more = k > RESUME_COMMITS ? ` (newest ${RESUME_COMMITS} shown)` : "";
   const head = `resuming ${branch}: ${k} commit${k === 1 ? "" : "s"} not on main${more}`;
   return [head, ...commits.slice(0, RESUME_COMMITS).map((commit) => `  ${commit}`)].join("\n");
-}
-
-/**
- * Whether `issue` is a `main-red` ticket CI filed: it has the label and its author is the Actions
- * bot (`gh` JSON: `author: { is_bot: true, login: "app/github-actions" }`; REST: login
- * `github-actions[bot]`, a login no user can have). A label anyone set counts for nothing.
- */
-export function trustedMainRed(issue) {
-  if (!hasLabel(issue, "main-red")) return false;
-  const author = issue.author ?? issue.user ?? null;
-  if (typeof author !== "object" || author === null) return false;
-  return (
-    (author.is_bot === true && author.login === "app/github-actions") ||
-    author.login === "github-actions[bot]"
-  );
-}
-
-/** First non-empty line `# <title>` is the title; the rest is the body. */
-export function parseTicketFile(text) {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const first = lines.findIndex((line) => line.trim() !== "");
-  const title = first === -1 ? undefined : /^# (.+)$/.exec(lines[first])?.[1]?.trim();
-  if (!title) return null;
-  return {
-    title,
-    body: `${lines
-      .slice(first + 1)
-      .join("\n")
-      .trim()}\n`,
-  };
-}
-
-/** Branch-name slug: lowercase ASCII words joined by `-`, at most `max` characters. */
-export function slug(title, max = 40) {
-  const words = title
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return words.slice(0, max).replace(/-+$/, "") || "ticket";
-}
-
-/** Paths from `git status --porcelain=v1 -z` (both sides of renames and copies). */
-export function parsePorcelainZ(out) {
-  const parts = out.split("\0");
-  const paths = [];
-  for (let i = 0; i < parts.length; i++) {
-    const entry = parts[i];
-    if (entry.length < 4) continue;
-    paths.push(entry.slice(3));
-    if (entry[0] === "R" || entry[0] === "C") paths.push(parts[++i]);
-  }
-  return paths;
-}
-
-/**
- * Pull request body: closing keyword, proof criteria section (`criteriaSection`; null: none),
- * evidence summary, review record (null: none recorded), protected paths.
- */
-export function renderPrBody(
-  issue,
-  evidenceSummary,
-  protectedHits,
-  review = null,
-  criteria = null,
-) {
-  const protectedList = protectedHits.length
-    ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
-    : "none";
-  return [
-    `Closes #${issue}`,
-    "",
-    ...(criteria === null ? [] : ["## Proof criteria", "", criteria.trim(), ""]),
-    "## Evidence",
-    "",
-    evidenceSummary.trim(),
-    "",
-    "## Review",
-    "",
-    renderReview(review),
-    "",
-    "## Protected paths",
-    "",
-    protectedList,
-    "",
-  ].join("\n");
-}
-
-/**
- * The PR body `ship` writes over `oldBody` (null for a new PR): the generated body, followed by
- * every `## ` section of the old body that the generated body does not contain, kept verbatim, so
- * notes added by hand survive a re-ship.
- */
-export function mergePrBody(oldBody, generated) {
-  const own = new Set(parseSections(generated).sections.keys());
-  const kept = [];
-  let current = null;
-  for (const { line, h2 } of markdownLines(oldBody ?? "")) {
-    if (h2 !== null) {
-      current = own.has(h2) ? null : [line];
-      if (current) kept.push(current);
-      continue;
-    }
-    current?.push(line);
-  }
-  if (kept.length === 0) return generated;
-  return `${generated.trimEnd()}\n\n${kept.map((lines) => lines.join("\n").trimEnd()).join("\n\n")}\n`;
-}
-
-/**
- * Conventional PR title (the squash commit title): `<type>(<scope>): <title>`. `type` comes from
- * `## Playbook`, `scope` from the first module label the issue carries; a title that is
- * conventional already is kept. Null when the playbook is unknown.
- */
-export function prTitle(issue) {
-  if (CONVENTIONAL_TITLE.test(issue.title)) return issue.title;
-  const type = PR_TYPES.get(parseSections(issue.body ?? "").sections.get("Playbook") ?? "");
-  if (type === undefined) return null;
-  const labels = new Set((issue.labels ?? []).map((label) => label.name));
-  const scope = PR_SCOPES.find((name) => labels.has(name));
-  return scope === undefined ? `${type}: ${issue.title}` : `${type}(${scope}): ${issue.title}`;
 }
 
 /**
@@ -619,20 +248,8 @@ export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = fal
 
 class UsageError extends Error {}
 
-/** A refusal names its cause (message) and the next step. Exported for tests. */
-export class Refusal extends Error {
-  constructor(cause, next) {
-    super(cause);
-    this.next = next;
-  }
-}
-
 function say(text) {
   process.stdout.write(`${text}\n`);
-}
-
-function tail(text, n) {
-  return text.trimEnd().split("\n").slice(-n).join("\n");
 }
 
 function sleep(ms) {
@@ -645,17 +262,6 @@ function isExecutable(path) {
     return true;
   } catch {
     return false;
-  }
-}
-
-function withTempFile(content, fn) {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-ticket-"));
-  try {
-    const file = join(dir, "body.md");
-    writeFileSync(file, content);
-    return fn(file);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -683,330 +289,8 @@ function issueNumber(raw) {
   return Number(match[1]);
 }
 
-function git(args) {
-  return run("git", args);
-}
-
-/** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
-function gitOk(args, next = "fix the cause shown above, then run the command again") {
-  const result = git(args);
-  if (result.code !== 0) {
-    throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
-  }
-  return result.stdout;
-}
-
-const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
-
-function gh(args, opts = {}) {
-  return run("gh", args, { ...opts, env: GH_ENV });
-}
-
-/** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
-function ghOk(args) {
-  const result = gh(args);
-  if (result.code !== 0) {
-    throw new Refusal(
-      `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
-      "check `gh auth status` and the message above, then run the command again",
-    );
-  }
-  return result.stdout;
-}
-
-function ghJson(args) {
-  const out = ghOk(args);
-  try {
-    return JSON.parse(out);
-  } catch {
-    throw new Refusal(
-      `gh ${args.join(" ")} returned output that is not JSON:\n${tail(out, 20)}`,
-      "check `gh --version` and the message above, then run the command again",
-    );
-  }
-}
-
-function fetchIssue(repo, n) {
-  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
-}
-
-function hasLabel(issue, name) {
-  return (issue.labels ?? []).some((label) => label.name === name);
-}
-
-function openIssues(repo, label, fields = "number,title") {
-  const list = ghJson([
-    "issue",
-    "list",
-    "-R",
-    repo,
-    "--label",
-    label,
-    "--state",
-    "open",
-    "--json",
-    fields,
-    "--limit",
-    "200",
-  ]);
-  return list.sort((a, b) => a.number - b.number);
-}
-
-/** Blockers that are neither closed nor merged. */
-function openBlockers(repo, numbers, cache = new Map()) {
-  return numbers.filter((n) => {
-    if (!cache.has(n)) {
-      cache.set(n, ghJson(["issue", "view", String(n), "-R", repo, "--json", "state"]).state);
-    }
-    const state = cache.get(n);
-    return state !== "CLOSED" && state !== "MERGED";
-  });
-}
-
-/** Fetched state of each `## Related` reference; a failed lookup is reported, never refused. */
-function fetchRelated(board, refs) {
-  return refs.map((ref) => {
-    try {
-      const issue = ghJson([
-        "issue",
-        "view",
-        String(ref.number),
-        "-R",
-        board.repo,
-        "--json",
-        "title,state,closedByPullRequestsReferences",
-      ]);
-      let mergedPrUrl = null;
-      if (issue.state === "CLOSED") {
-        for (const pr of issue.closedByPullRequestsReferences ?? []) {
-          if (ghJson(["pr", "view", pr.url, "--json", "state"]).state === "MERGED") {
-            mergedPrUrl = pr.url;
-            break;
-          }
-        }
-      }
-      const status = board.item(ref.number)?.status ?? null;
-      return { ...ref, title: issue.title, state: issue.state, status, mergedPrUrl };
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      return { ...ref, error: tail(error.message, 1) };
-    }
-  });
-}
-
 function markerPath(n) {
   return join(ROOT, ".trellis", ".cache", `blocked-${n}`);
-}
-
-/** Value of a project field on a board item (`status`, `priority`). */
-export function fieldValue(item, name) {
-  return item[name.toLowerCase()] ?? null;
-}
-
-const SINGLE_SELECT_NAME = "... on ProjectV2ItemFieldSingleSelectValue { name }";
-
-const PROJECT_QUERY = `query($owner: String!, $number: Int!) {
-  repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {
-    id
-    fields(first: 30) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } }
-  } } }
-}`;
-
-const BOARD_QUERY = `query($owner: String!, $number: Int!, $cursor: String) {
-  repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {
-    items(first: 100, after: $cursor) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        id
-        content { ... on Issue { number state title repository { nameWithOwner } } }
-        status: fieldValueByName(name: "Status") { ${SINGLE_SELECT_NAME} }
-        priority: fieldValueByName(name: "Priority") { ${SINGLE_SELECT_NAME} }
-      }
-    }
-  } } }
-}`;
-
-const ISSUE_ITEMS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { issue(number: $number) {
-    projectItems(first: 10) { nodes {
-      id
-      project { number }
-      status: fieldValueByName(name: "Status") { ${SINGLE_SELECT_NAME} }
-    } }
-  } }
-}`;
-
-/** `gh api graphql`; numbers are passed typed, null variables are omitted. Returns `data`. */
-function graphql(query, variables) {
-  const args = ["api", "graphql", "-f", `query=${query}`];
-  for (const [name, value] of Object.entries(variables)) {
-    if (value === null || value === undefined) continue;
-    args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
-  }
-  const result = gh(args);
-  let parsed;
-  try {
-    parsed = JSON.parse(result.stdout);
-  } catch {
-    parsed = null;
-  }
-  if (result.code !== 0 || !parsed?.data) {
-    throw new Refusal(
-      `GitHub GraphQL query failed (${JSON.stringify(variables)}):\n${tail(result.out, 20)}`,
-      "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again",
-    );
-  }
-  return parsed.data;
-}
-
-/**
- * GitHub project board. Project id and single-select fields are read once per process; items are
- * read with minimal GraphQL selections (one point per 100 items).
- */
-class Board {
-  constructor(policy) {
-    this.owner = policy.board.owner;
-    this.number = Number(policy.board.number);
-    const [repoOwner, repoName] = policy.board.repo.split("/");
-    this.repo = policy.board.repo;
-    this.repoOwner = repoOwner;
-    this.repoName = repoName;
-  }
-
-  get project() {
-    if (!this.cachedProject) {
-      const data = graphql(PROJECT_QUERY, { owner: this.owner, number: this.number });
-      const project = data.repositoryOwner?.projectV2;
-      if (!project) {
-        throw new Refusal(
-          `project ${this.owner}/${this.number} not found`,
-          "fix board.owner and board.number in .trellis/policy.json",
-        );
-      }
-      this.cachedProject = {
-        id: project.id,
-        fields: project.fields.nodes.filter((field) => field.name !== undefined),
-      };
-    }
-    return this.cachedProject;
-  }
-
-  get projectId() {
-    return this.project.id;
-  }
-
-  field(name) {
-    const field = this.project.fields.find((f) => f.name === name);
-    if (!field || !Array.isArray(field.options)) {
-      throw new Refusal(
-        `project ${this.owner}/${this.number} has no single-select field "${name}"`,
-        `add the field to the project board, then run the command again`,
-      );
-    }
-    return field;
-  }
-
-  /** `{ fieldId, optionId, field, name }`; an unknown option name refuses with the options. */
-  option(fieldName, optionName) {
-    const field = this.field(fieldName);
-    const option = field.options.find((o) => o.name === optionName);
-    if (!option) {
-      throw new Refusal(
-        `unknown ${fieldName} "${optionName}"; existing: ${field.options.map((o) => o.name).join(", ")}`,
-        `use one of the existing ${fieldName} names`,
-      );
-    }
-    return { fieldId: field.id, optionId: option.id, field: fieldName, name: optionName };
-  }
-
-  /** Rank of an option in board order (unset or unknown sorts last). */
-  rank(fieldName, optionName) {
-    const index = this.field(fieldName).options.findIndex((o) => o.name === optionName);
-    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
-  }
-
-  /**
-   * Issue items of this repo on the board:
-   * `{ id, status, priority, content: { type, number, state, title, repository } }`.
-   */
-  items() {
-    const items = [];
-    let cursor = null;
-    do {
-      const variables = { owner: this.owner, number: this.number, cursor };
-      const page = graphql(BOARD_QUERY, variables).repositoryOwner?.projectV2?.items;
-      if (!page) {
-        throw new Refusal(
-          `project ${this.owner}/${this.number} not found`,
-          "fix board.owner and board.number in .trellis/policy.json",
-        );
-      }
-      for (const node of page.nodes) {
-        const content = node.content;
-        if (typeof content?.number !== "number") continue;
-        const repo = content.repository.nameWithOwner;
-        if (repo.toLowerCase() !== this.repo.toLowerCase()) continue;
-        items.push({
-          id: node.id,
-          status: node.status?.name ?? null,
-          priority: node.priority?.name ?? null,
-          content: {
-            type: "Issue",
-            number: content.number,
-            state: content.state,
-            title: content.title,
-            repository: repo,
-          },
-        });
-      }
-      cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-    } while (cursor !== null);
-    return items;
-  }
-
-  /** The board item of one issue as `{ id, status }`, or null when it is not on the board. */
-  item(n) {
-    const variables = { owner: this.repoOwner, name: this.repoName, number: n };
-    const nodes = graphql(ISSUE_ITEMS_QUERY, variables).repository?.issue?.projectItems.nodes;
-    const node = (nodes ?? []).find((candidate) => candidate.project?.number === this.number);
-    return node ? { id: node.id, status: node.status?.name ?? null } : null;
-  }
-
-  addItem(url) {
-    return ghJson([
-      "project",
-      "item-add",
-      String(this.number),
-      "--owner",
-      this.owner,
-      "--url",
-      url,
-      "--format",
-      "json",
-    ]).id;
-  }
-
-  /** Re-reads the issue's Status and sets it only if it differs (adds a missing item). */
-  ensureStatus(n, url, option) {
-    const item = this.item(n);
-    if (item && item.status === option.name) return;
-    this.set(item?.id ?? this.addItem(url), option);
-  }
-
-  set(itemId, option) {
-    ghOk([
-      "project",
-      "item-edit",
-      "--id",
-      itemId,
-      "--project-id",
-      this.projectId,
-      "--field-id",
-      option.fieldId,
-      "--single-select-option-id",
-      option.optionId,
-    ]);
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1337,47 +621,6 @@ function freezeOnStart(n, body) {
   gitOk(["add", "--", file]);
   gitOk(["commit", "--quiet", "-m", `chore(evidence): #${n} freeze proof criteria`, "--", file]);
   return `criteria frozen now: ${record.hash.slice(0, 12)} (${file}, committed)`;
-}
-
-/** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
-function ticketPr(policy, n) {
-  const prefix = `${policy.branchPrefix}${n}-`;
-  const prs = ghJson([
-    "pr",
-    "list",
-    "-R",
-    policy.board.repo,
-    "--state",
-    "open",
-    "--json",
-    "number,url,headRefName",
-    "--limit",
-    "200",
-  ]);
-  const pr = prs.find((candidate) => candidate.headRefName.startsWith(prefix));
-  return pr ? { number: pr.number, url: pr.url } : null;
-}
-
-/**
- * Buckets (`pass`, `fail`, `pending`, …) of the PR's checks, only the required ones with
- * `required`; empty when none are reported.
- */
-function checkBuckets(repo, pr, required) {
-  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket"];
-  if (required) args.push("--required");
-  const result = gh(args);
-  if (result.code !== 0 && /no (required )?checks reported/i.test(result.out)) return [];
-  if (result.code === 0) {
-    try {
-      return JSON.parse(result.stdout).map((check) => check.bucket);
-    } catch {
-      // refused below with gh's output
-    }
-  }
-  throw new Refusal(
-    `gh ${args.join(" ")} failed or returned no JSON:\n${tail(result.out, 20)}`,
-    "check `gh auth status` and the message above, then run the command again",
-  );
 }
 
 function cmdStart(args, ctx) {
@@ -1711,40 +954,6 @@ function finishMerged(board, n, issueUrl, branch, prUrl, done) {
   say(`merged: ${prUrl}`);
 }
 
-/** Open pull request from `branch` (`{ number, url, body }`), or null. */
-function openPr(repo, branch) {
-  const prs = ghJson([
-    "pr",
-    "list",
-    "-R",
-    repo,
-    "--head",
-    branch,
-    "--state",
-    "open",
-    "--json",
-    "number,url,body",
-    "--limit",
-    "1",
-  ]);
-  return prs[0] ?? null;
-}
-
-/**
- * Cancels a pending auto-merge request on the PR. gh fails when none is enabled, so a failure is
- * accepted only when the PR shows no request afterwards.
- */
-function disarmAutoMerge(repo, pr) {
-  const result = gh(["pr", "merge", String(pr), "-R", repo, "--disable-auto"]);
-  if (result.code === 0) return;
-  const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "autoMergeRequest"]);
-  if (view.autoMergeRequest === null) return;
-  throw new Refusal(
-    `could not disable auto-merge on PR #${pr}:\n${tail(result.out, 20)}`,
-    `disable auto-merge in the merge box of PR #${pr} on GitHub, then ship again`,
-  );
-}
-
 /** The policy on origin/main: its `protectedPaths` hold even when the PR edits the policy. */
 function basePolicy() {
   const ref = `origin/main:${POLICY_FILE}`;
@@ -1777,50 +986,6 @@ function waitForProtectedCheck(repo, sha) {
     }
     sleep(10_000);
   }
-}
-
-/** Creates the PR or updates its title and body; hand-added body sections are kept. */
-function upsertPr(repo, branch, title, generatedBody) {
-  const existing = openPr(repo, branch);
-  const body = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
-  return withTempFile(body, (bodyFile) => {
-    if (existing) {
-      ghOk([
-        "pr",
-        "edit",
-        String(existing.number),
-        "-R",
-        repo,
-        "--title",
-        title,
-        "--body-file",
-        bodyFile,
-      ]);
-      return existing;
-    }
-    const out = ghOk([
-      "pr",
-      "create",
-      "-R",
-      repo,
-      "--base",
-      "main",
-      "--head",
-      branch,
-      "--title",
-      title,
-      "--body-file",
-      bodyFile,
-    ]);
-    const match = /(https:\/\/\S+\/pull\/(\d+))/.exec(out);
-    if (!match) {
-      throw new Refusal(
-        `gh pr create printed no PR URL:\n${tail(out, 20)}`,
-        `inspect gh pr list -R ${repo} --head ${branch}, then ship again`,
-      );
-    }
-    return { number: Number(match[2]), url: match[1] };
-  });
 }
 
 /** Runs the whole gate and prints its report; refuses when it is red. */
