@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
-import { bundlePath, readBundle, runFailure } from "../../lib/evidence-bundle.mjs";
+import { bundlePath, readBundle, readCriteria, runFailure } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, ticketBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { sourceHash } from "../../lib/source-hash.mjs";
@@ -40,14 +40,17 @@ export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   if (issue === null) {
     return { status: "skip", reason: `branch "${branch}" is not ${branchPattern(prefix)}` };
   }
+  // The frozen proof criteria are validated whenever they exist; `ticket.mjs coverage` compares
+  // them with the issue.
+  const { errors: criteriaErrors } = readCriteria(root, issue);
   const { bundle, errors } = readBundle(root, issue);
-  if (errors.length) return { status: "fail", output: errors.join("\n") };
-  if (bundle === null) {
-    return {
-      status: "fail",
-      output: `${bundlePath(issue)} is missing; capture each proof criterion with node tools/evidence.mjs run <P-id> "<claim>" -- <command>`,
-    };
+  const invalid = [...errors, ...criteriaErrors];
+  if (bundle === null && errors.length === 0) {
+    invalid.push(
+      `${bundlePath(issue)} is missing; capture each proof criterion with node tools/evidence.mjs run <P-id> "<claim>" -- <command>`,
+    );
   }
+  if (invalid.length) return { status: "fail", output: invalid.join("\n") };
   const failures = checkRuns({
     issue,
     bundle,
