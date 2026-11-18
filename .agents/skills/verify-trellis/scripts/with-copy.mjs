@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { constants } from "node:os";
 import { dirname, join } from "node:path";
-import { ENV, OWNER_MARKER, ROOT, excludeFromGit, git, makeTempDir } from "./drive.mjs";
+import { ENV, OWNER_MARKER, ROOT, git, initRepo, makeTempDir } from "./drive.mjs";
 
 const USAGE = "usage: with-copy.mjs [--git] -- <command…>";
 const PROBE_BRANCH = "agent/999-probe";
@@ -71,8 +71,7 @@ function linkDependencies(dir) {
 
 /** One commit of everything but `excluded`, `origin/main` at it, `agent/999-probe` checked out. */
 function makeRepo(dir, excluded) {
-  git(["init", "-q", "-b", "main"], dir);
-  excludeFromGit(dir, excluded);
+  initRepo(dir, excluded);
   git(["add", "-A"], dir);
   git(["commit", "-q", "-m", "with-copy snapshot"], dir);
   git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);

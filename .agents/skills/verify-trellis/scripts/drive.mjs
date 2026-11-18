@@ -87,16 +87,21 @@ export function git(args, cwd) {
   if (result.status !== 0) throw new DriveFailure(`git ${args.join(" ")}: ${result.stderr.trim()}`);
 }
 
-/** Appends root-anchored `paths` of the work tree in `dir` to its `.git/info/exclude`. */
-export function excludeFromGit(dir, paths) {
+/**
+ * Makes `dir` an empty git repo on `main` that ignores the root-anchored `excluded` paths, with
+ * auto-maintenance off: a commit would start it detached, still writing into `.git` on removal.
+ */
+export function initRepo(dir, excluded) {
+  git(["init", "-q", "-b", "main"], dir);
+  git(["config", "maintenance.auto", "false"], dir);
+  git(["config", "gc.auto", "0"], dir);
   mkdirSync(join(dir, ".git/info"), { recursive: true });
-  appendFileSync(join(dir, ".git/info/exclude"), paths.map((path) => `/${path}\n`).join(""));
+  appendFileSync(join(dir, ".git/info/exclude"), excluded.map((path) => `/${path}\n`).join(""));
 }
 
 /** Makes `dir` a git repo with everything committed on `main`, then checks out branch `feature`. */
 export function initGitRepo(dir) {
-  git(["init", "-q", "-b", "main"], dir);
-  excludeFromGit(dir, [OWNER_MARKER]);
+  initRepo(dir, [OWNER_MARKER]);
   git(["add", "-A"], dir);
   git(["commit", "-q", "-m", "base"], dir);
   git(["switch", "-q", "-c", "feature"], dir);

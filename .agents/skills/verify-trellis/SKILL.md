@@ -88,7 +88,8 @@ copy:
 - `trellis(args, cwd)`: runs the CLI from sources in `cwd`, returns `{ code, out }`.
 - `git(args, cwd)`: runs git in `cwd` with a fixed identity and without inherited `GIT_*`
   variables; throws on a non-zero exit.
-- `excludeFromGit(dir, paths)`: adds root-anchored `paths` to `dir/.git/info/exclude`.
+- `initRepo(dir, excluded)`: makes `dir` an empty repo on `main` with auto-maintenance off and the
+  root-anchored `excluded` paths in `.git/info/exclude`.
 - `initGitRepo(dir)`: commits everything in `dir` but the marker on `main`, then checks out branch
   `feature`.
 - `commitChange(dir, paths)`: appends a line to each path and commits.
