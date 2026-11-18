@@ -1,24 +1,36 @@
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 const HEADER = "protected paths touched; this change needs a human merge:";
 
-/** Runs `trellis gate protected-paths <args>` in the repo root, `input` on stdin. */
-function protectedPaths(args: string[], input?: string) {
+// Lists are written to files: `/dev/stdin` fails when Node spawns the child with `input`, which
+// on Linux is a socket (ENXIO), not a pipe.
+const LISTS = mkdtempSync(join(tmpdir(), "trellis-protected-paths-"));
+afterAll(() => {
+  rmSync(LISTS, { recursive: true, force: true });
+});
+
+/** Runs `trellis gate protected-paths <args>` in the repo root. */
+function protectedPaths(args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "gate", "protected-paths", ...args], {
     cwd: REPO_ROOT,
     encoding: "utf8",
-    ...(input === undefined ? {} : { input }),
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** Checks the paths in `list` (piped to `--files-from /dev/stdin`) against the repo policy. */
+let lists = 0;
+
+/** Checks the paths in `list` (written to a file for `--files-from`) against the repo policy. */
 function check(list: string, ...args: string[]) {
-  return protectedPaths(["--files-from", "/dev/stdin", ...args], list);
+  const file = join(LISTS, `list-${String(++lists)}.txt`);
+  writeFileSync(file, list);
+  return protectedPaths(["--files-from", file, ...args]);
 }
 
 describe("trellis gate protected-paths", () => {

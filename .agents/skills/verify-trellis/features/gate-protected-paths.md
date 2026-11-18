@@ -52,8 +52,10 @@ and on a list file that does not exist, and asserts identical exit code, stdout 
 - Stage 0 always reads this repo's own `.trellis/policy.json`, wherever it runs; the CLI reads the
   policy relative to the working directory. Compare them with the same policy, as the driver does.
 - `.github/**` does not match `.github` itself, only paths below it, in both implementations.
-- `--files-from /dev/stdin` works with a pipe; with no stdin attached the read can fail with
-  `EACCES`. Use `/dev/null` for an empty list.
+- `--files-from /dev/stdin` works behind a shell pipe (`printf … | trellis …`), not when Node
+  spawns the command with `input`: on Linux that stdin is a socket and the read fails with `ENXIO`
+  (on macOS an empty `input` fails with `EACCES`). Tests write the list to a file; use `/dev/null`
+  for an empty list.
 - Error lines for an invalid policy come from zod; assert on the key path only.
 - Build the list with `--no-renames -z`: plain `git diff --name-only` lists only the new path of a
   rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII bytes, `"`,
