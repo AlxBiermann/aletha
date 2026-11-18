@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
+import { bundleDir, readBundle } from "./lib/evidence-bundle.mjs";
 import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
@@ -927,10 +928,14 @@ function cmdStart(args, ctx) {
 }
 
 function evidenceIds(n) {
-  const file = join(ROOT, ".trellis", "evidence", String(n), "evidence.json");
-  if (!existsSync(file)) return [];
-  const bundle = JSON.parse(readFileSync(file, "utf8"));
-  return Array.isArray(bundle.runs) ? bundle.runs.map((r) => r.id) : [];
+  const { bundle, errors } = readBundle(ROOT, n);
+  if (errors.length) {
+    throw new Refusal(
+      `the evidence bundle of #${n} is invalid:\n${errors.map((e) => `  ${e}`).join("\n")}`,
+      'fix or remove the named entries, then re-capture: node tools/evidence.mjs run <P-id> "<claim>" -- <command>',
+    );
+  }
+  return bundle === null ? [] : bundle.runs.map((r) => r.id);
 }
 
 function missingProofs(n, body) {
@@ -1200,7 +1205,7 @@ function cmdShip(args, ctx) {
   // anything else is decided, so nothing merges while this ship re-checks the change.
   const earlier = openPr(repo, branch);
   if (earlier) disarmAutoMerge(repo, earlier.number);
-  const evidenceDir = `.trellis/evidence/${n}/`;
+  const evidenceDir = bundleDir(n);
   const dirty = dirtyOutside(evidenceDir);
   if (dirty.length) {
     throw new Refusal(

@@ -1,0 +1,182 @@
+// The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`
+// plus one `P<n>.txt` transcript per run. Everything that reads a bundle goes through `readBundle`.
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+
+const ID = /^P\d+$/;
+const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
+const SOURCE_HASH = /^[0-9a-fA-F]{64}$/;
+
+/** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
+export function bundleDir(issue) {
+  return `.trellis/evidence/${issue}/`;
+}
+
+/** Repo-relative POSIX path of the evidence bundle for an issue. */
+export function bundlePath(issue) {
+  return `${bundleDir(issue)}evidence.json`;
+}
+
+/** Repo-relative POSIX path of a run's transcript. */
+export function transcriptPath(issue, id) {
+  return `${bundleDir(issue)}${id}.txt`;
+}
+
+/** Whether `id` is a proof id (`P1`, `P12`). */
+export function isProofId(id) {
+  return typeof id === "string" && ID.test(id);
+}
+
+/** The number in a proof id, for ordering (`P2` before `P10`). */
+export function proofNumber(id) {
+  return Number(id.slice(1));
+}
+
+/** Runs ordered by the number in their id. */
+export function sortRuns(runs) {
+  return runs.toSorted((a, b) => proofNumber(a.id) - proofNumber(b.id));
+}
+
+/** The compile error of an `expectOutput` pattern, or null when it is a valid regex. */
+export function patternError(pattern) {
+  if (typeof pattern !== "string" || pattern === "") return "must be a non-empty string";
+  try {
+    new RegExp(pattern, "m");
+    return null;
+  } catch (error) {
+    return error.message;
+  }
+}
+
+/**
+ * Why a run did not pass, or null when it did: the exit code must equal `expectExit` and, when
+ * `expectOutput` is set, the regex (flag `m`) must match `output` with ANSI codes stripped.
+ */
+export function runFailure(run, output) {
+  if (run.exitCode !== run.expectExit) {
+    return `exit ${run.exitCode}, expected ${run.expectExit}`;
+  }
+  if (run.expectOutput !== undefined) {
+    const matches = new RegExp(run.expectOutput, "m").test(stripVTControlCharacters(output));
+    if (!matches) return `output does not match /${run.expectOutput}/`;
+  }
+  return null;
+}
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function validateRun(entry, i, issue, seen) {
+  const file = bundlePath(issue);
+  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+    return [`${file}: runs[${i}] must be an object`];
+  }
+  const errors = [];
+  const where = `${file}: ${isProofId(entry.id) ? entry.id : `runs[${i}]`}`;
+  if (!isProofId(entry.id)) {
+    errors.push(`${where}: "id" ${JSON.stringify(entry.id)} must look like P1`);
+  } else if (seen.has(entry.id)) {
+    errors.push(`${where}: duplicate id; each proof criterion has one run`);
+  } else {
+    seen.add(entry.id);
+  }
+  for (const key of ["claim", "command"]) {
+    if (!isNonEmptyString(entry[key])) errors.push(`${where}: "${key}" must be a non-empty string`);
+  }
+  const { expectExit, exitCode } = entry;
+  if (!Number.isInteger(expectExit) || expectExit < 0 || expectExit > 255) {
+    errors.push(`${where}: "expectExit" ${JSON.stringify(expectExit)} must be an integer 0-255`);
+  }
+  if (!Number.isInteger(exitCode)) {
+    errors.push(`${where}: "exitCode" ${JSON.stringify(exitCode)} must be an integer`);
+  }
+  const expected = transcriptPath(issue, String(entry.id));
+  if (entry.transcript !== expected) {
+    errors.push(
+      `${where}: transcript ${JSON.stringify(entry.transcript)} must be ${JSON.stringify(expected)}`,
+    );
+  }
+  if (typeof entry.sourceHash !== "string" || !SOURCE_HASH.test(entry.sourceHash)) {
+    errors.push(`${where}: "sourceHash" must be 64 hex characters`);
+  }
+  if (entry.expectOutput !== undefined) {
+    const error = patternError(entry.expectOutput);
+    if (error) errors.push(`${where}: "expectOutput" is not a regular expression (${error})`);
+  }
+  return errors;
+}
+
+/** Error strings for a parsed bundle of `issue`; empty when it is well-formed. Pure. */
+export function validateBundle(bundle, issue) {
+  const file = bundlePath(issue);
+  if (typeof bundle !== "object" || bundle === null || Array.isArray(bundle)) {
+    return [`${file}: must be a JSON object`];
+  }
+  const errors = [];
+  if (bundle.schema !== 1) {
+    errors.push(`${file}: "schema" is ${JSON.stringify(bundle.schema)}, expected 1`);
+  }
+  if (bundle.issue !== issue) {
+    errors.push(`${file}: "issue" is ${JSON.stringify(bundle.issue)}, expected ${issue}`);
+  }
+  if (!Array.isArray(bundle.runs) || bundle.runs.length === 0) {
+    errors.push(`${file}: "runs" must be a non-empty array; capture proofs with evidence.mjs run`);
+    return errors;
+  }
+  const seen = new Set();
+  bundle.runs.forEach((entry, i) => errors.push(...validateRun(entry, i, issue, seen)));
+  return errors;
+}
+
+/**
+ * Error strings for the folder of `issue`'s bundle, given its entries (`{ name, isFile }`): it holds
+ * only `evidence.json` and the `P<n>.txt` transcripts of its runs, and every run's transcript. Pure.
+ */
+export function validateFolder(entries, bundle, issue) {
+  const dir = bundleDir(issue);
+  const runs = Array.isArray(bundle?.runs) ? bundle.runs : [];
+  const ids = new Set(runs.map((r) => r?.id).filter(isProofId));
+  const errors = [];
+  const present = new Set();
+  for (const { name, isFile } of entries) {
+    const transcript = TRANSCRIPT_FILE.exec(name);
+    if (isFile && (name === "evidence.json" || (transcript && ids.has(transcript[1])))) {
+      present.add(name);
+      continue;
+    }
+    errors.push(
+      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json and the P<n>.txt transcripts of its runs`,
+    );
+  }
+  for (const id of ids) {
+    if (!present.has(`${id}.txt`)) {
+      errors.push(
+        `${bundlePath(issue)}: ${id}: transcript ${transcriptPath(issue, id)} is missing`,
+      );
+    }
+  }
+  return errors;
+}
+
+/**
+ * Reads and validates the bundle of `issue` under `root`.
+ * Returns `{ bundle, errors }`: `bundle` is null when the file is missing or anything is wrong;
+ * `errors` lists every problem with the file, its runs, and its folder.
+ */
+export function readBundle(root, issue) {
+  const file = join(root, bundlePath(issue));
+  if (!existsSync(file)) return { bundle: null, errors: [] };
+  let bundle;
+  try {
+    bundle = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    return { bundle: null, errors: [`${bundlePath(issue)}: invalid JSON (${error.message})`] };
+  }
+  const entries = readdirSync(join(root, bundleDir(issue)), { withFileTypes: true })
+    .map((e) => ({ name: e.name, isFile: e.isFile() }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const errors = [...validateBundle(bundle, issue), ...validateFolder(entries, bundle, issue)];
+  return errors.length === 0 ? { bundle, errors } : { bundle: null, errors };
+}

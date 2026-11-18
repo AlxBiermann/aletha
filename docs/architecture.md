@@ -123,7 +123,15 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   lifecycle script from an unprotected `package.json` runs before the gate.
 - **Evidence re-runs in CI.** The `gate` job checks out the PR head commit (not the merge ref, so
   the source hash matches the local one) and runs `node tools/evidence.mjs rerun --check` and
-  `node tools/ticket.mjs coverage`.
+  `node tools/ticket.mjs coverage`. Every proof command, local or in CI, runs in one normalised
+  environment (`proofEnv` in `tools/evidence.mjs`): the caller's environment plus `NO_COLOR=1`,
+  `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`, minus `GH_TOKEN`, `GITHUB_TOKEN`,
+  `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout keeps no credentials
+  (`persist-credentials: false`) and the re-run step gets no token. A run passes when its exit code
+  matches and, if it has `expectOutput`, the regex matches its transcript without ANSI codes. The
+  bundle layout and its validation live only in `tools/lib/evidence-bundle.mjs`; the evidence tool,
+  the gate check and `ticket.mjs coverage` all read bundles through it. `GITHUB_HEAD_REF` names
+  the branch only when `GITHUB_ACTIONS=true`.
 - **Red main line.** A failing `gate` run on `main` opens a `main-red` issue;
   `node tools/ticket.mjs next` returns it before any other ticket.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
