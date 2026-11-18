@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lintFeatureMap } from "./index.ts";
+import { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./index.ts";
 
 const FRONTMATTER = [
   "---",
@@ -179,5 +179,62 @@ describe("lintFeatureMap", () => {
     expect(lintFeatureMap(file(bad, BODY))).toEqual([
       { line: 7, key: "frontmatter", message: "unsupported frontmatter line: oops" },
     ]);
+  });
+});
+
+describe("readFeatureMapCovers", () => {
+  it("returns the covers globs, quoted or not, regardless of other keys", () => {
+    const fm = replaceLine(FRONTMATTER, "status: verified", ["status: nope"]);
+    expect(readFeatureMapCovers(file(fm, []))).toEqual({
+      ok: true,
+      covers: ["packages/core/src/policy*", "packages/cli/src/policy/**"],
+    });
+  });
+
+  it("names the key when covers is missing or empty", () => {
+    const missing = FRONTMATTER.filter((l) => !l.includes("covers") && !l.startsWith("  - "));
+    const result = readFeatureMapCovers(file(missing, BODY));
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.findings.map((f) => f.message)).toEqual([
+      expect.stringMatching(/^covers: /),
+    ]);
+    const empty = readFeatureMapCovers(file(["---", "covers: []", "---"], BODY));
+    expect(empty.ok ? [] : empty.findings.map((f) => [f.line, "key" in f && f.key])).toEqual([
+      [2, "covers"],
+    ]);
+  });
+
+  it("rejects a file without frontmatter", () => {
+    expect(readFeatureMapCovers(file([], BODY))).toEqual({
+      ok: false,
+      findings: [expect.objectContaining({ key: "frontmatter", line: 1 })],
+    });
+  });
+});
+
+describe("findFeatureMapDrift", () => {
+  // Stand-in for path.matchesGlob: `dir/**` matches below `dir/`, anything else exactly.
+  const matches = (path: string, glob: string) =>
+    glob.endsWith("/**") ? path.startsWith(glob.slice(0, -2)) : path === glob;
+  const maps = [
+    { file: "features/a.md", covers: ["src/a/**"] },
+    { file: "features/b.md", covers: ["src/b/**", "src/shared.ts"] },
+  ];
+
+  it("reports each map whose covered paths changed without the map, with those paths", () => {
+    const changed = ["src/a/x.ts", "src/shared.ts", "src/b/y.ts", "README.md"];
+    expect(findFeatureMapDrift(maps, changed, matches)).toEqual([
+      { file: "features/a.md", paths: ["src/a/x.ts"] },
+      { file: "features/b.md", paths: ["src/shared.ts", "src/b/y.ts"] },
+    ]);
+  });
+
+  it("accepts a covered change when the map changed too", () => {
+    expect(findFeatureMapDrift(maps, ["src/a/x.ts", "features/a.md"], matches)).toEqual([]);
+  });
+
+  it("ignores changes outside every covers glob", () => {
+    expect(findFeatureMapDrift(maps, ["src/c.ts", "docs/x.md"], matches)).toEqual([]);
+    expect(findFeatureMapDrift(maps, [], matches)).toEqual([]);
   });
 });

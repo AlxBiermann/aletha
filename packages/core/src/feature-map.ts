@@ -12,6 +12,25 @@ export type FeatureMapFinding =
   | { line: number; key: string; message: string }
   | { line: number; section: string; message: string };
 
+/** The `covers` globs of a feature-map file, or the findings that keep them from being read. */
+export type FeatureMapCovers =
+  { ok: true; covers: string[] } | { ok: false; findings: FeatureMapFinding[] };
+
+/** A feature-map file (repo-relative POSIX path) and the globs of the files it covers. */
+export interface FeatureMapCoverage {
+  file: string;
+  covers: readonly string[];
+}
+
+/** A feature-map file whose covered `paths` changed while the file itself did not. */
+export interface FeatureMapDrift {
+  file: string;
+  paths: string[];
+}
+
+/** Whether a repo-relative POSIX path matches a glob; injected so `core` needs no Node builtins. */
+export type GlobMatcher = (path: string, glob: string) => boolean;
+
 interface RequiredSection {
   label: string;
   matches: (title: string) => boolean;
@@ -128,17 +147,54 @@ function parseFrontmatter(lines: readonly string[]): Frontmatter {
   return result;
 }
 
-function validateFrontmatter(fm: Frontmatter): FeatureMapFinding[] {
-  if (fm.data === null) return [];
-  const parsed = frontmatterSchema.safeParse(fm.data);
-  if (parsed.success) return [];
-  return parsed.error.issues.map((issue) => {
+function validateFrontmatter<T>(
+  fm: Frontmatter,
+  schema: z.ZodType<T>,
+): { data: T | null; findings: FeatureMapFinding[] } {
+  if (fm.data === null) return { data: null, findings: [] };
+  const parsed = schema.safeParse(fm.data);
+  if (parsed.success) return { data: parsed.data, findings: [] };
+  const findings = parsed.error.issues.map((issue) => {
     const [head, index] = issue.path;
     const key = typeof head === "string" ? head : FRONTMATTER_KEY;
     const keyLine = fm.keyLines.get(key) ?? 1;
     const line = typeof index === "number" ? (fm.itemLines.get(key)?.[index] ?? keyLine) : keyLine;
     const path = issue.path.length === 0 ? FRONTMATTER_KEY : issue.path.map(String).join(".");
     return { line, key, message: `${path}: ${issue.message}` };
+  });
+  return { data: null, findings };
+}
+
+function splitLines(text: string): string[] {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+}
+
+const coversSchema = frontmatterSchema.pick({ covers: true });
+
+/** Reads only the `covers` globs of a feature-map file; other keys and the body are not checked. */
+export function readFeatureMapCovers(text: string): FeatureMapCovers {
+  const fm = parseFrontmatter(splitLines(text));
+  if (fm.data === null) return { ok: false, findings: fm.findings };
+  const { data, findings } = validateFrontmatter(fm, coversSchema);
+  return data === null ? { ok: false, findings } : { ok: true, covers: data.covers };
+}
+
+/**
+ * Feature-map files that drifted: a changed path matches one of their `covers` globs, but the map
+ * file itself is not among the changed paths. Keeps the order of `maps` and of `changed`.
+ */
+export function findFeatureMapDrift(
+  maps: readonly FeatureMapCoverage[],
+  changed: readonly string[],
+  matches: GlobMatcher,
+): FeatureMapDrift[] {
+  const changedSet = new Set(changed);
+  return maps.flatMap((map) => {
+    if (changedSet.has(map.file)) return [];
+    const paths = changed.filter((path) => map.covers.some((glob) => matches(path, glob)));
+    return paths.length > 0 ? [{ file: map.file, paths }] : [];
   });
 }
 
@@ -150,10 +206,9 @@ interface Section {
 
 /** Validates one feature-map file given its text; returns its findings sorted by line. */
 export function lintFeatureMap(text: string): FeatureMapFinding[] {
-  const lines = text.split(/\r?\n/);
-  if (lines.at(-1) === "") lines.pop();
+  const lines = splitLines(text);
   const fm = parseFrontmatter(lines);
-  const findings = [...fm.findings, ...validateFrontmatter(fm)];
+  const findings = [...fm.findings, ...validateFrontmatter(fm, frontmatterSchema).findings];
 
   const sections: Section[] = [];
   let fence: string | null = null;

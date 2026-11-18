@@ -44,3 +44,5 @@ and the key `status` for the others.
 - The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), and flow
   lists (`[a, b]`). Anything else is reported as an unsupported frontmatter line.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
+- `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
+  so a change to either drifts both map files: drive both features and update both maps.
