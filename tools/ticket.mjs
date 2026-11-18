@@ -1180,12 +1180,6 @@ function cmdShip(args, ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const { enabled, mode, method } = policy.autoMerge;
-  if (enabled && mode !== "native" && mode !== "poll") {
-    throw new Refusal(
-      `autoMerge.mode "${mode}" is neither native nor poll`,
-      "fix .trellis/policy.json",
-    );
-  }
 
   // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();

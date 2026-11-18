@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "board": { "owner": "example", "number": 7, "repo": "example/app" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": [".trellis/policy.json"],
+  "autoMerge": {
+    "enabled": false,
+    "mode": "native",
+    "method": "merge",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2028-02-29",
+      "reason": "Fixture: auto-merge off, merge commits, a leap day."
+    }
+  }
+}

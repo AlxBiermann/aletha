@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "board": { "owner": "example-org", "number": 12, "repo": "example-org/app.js" },
+  "branchPrefix": "bot/",
+  "wip": { "maxInProgress": 3 },
+  "protectedPaths": ["**/tsconfig*.json", ".prettierrc*", "tools/?.mjs"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "poll",
+    "method": "rebase",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2026-12-31",
+      "reason": "Fixture: poll mode with rebase merges."
+    }
+  }
+}
