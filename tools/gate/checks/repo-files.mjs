@@ -36,7 +36,7 @@ export function repoFileProblems(paths) {
 function repoPaths(root) {
   const result = run("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: root });
   if (result.code !== 0) throw new Error(`git ls-files failed:\n${result.out}`);
-  return result.out.split("\0").filter((path) => path !== "");
+  return result.stdout.split("\0").filter((path) => path !== "");
 }
 
 export function check(root = ROOT) {

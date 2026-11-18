@@ -1,0 +1,7 @@
+$ node tools/gate/run.mjs --only format,lint,test,corrections
+✔ format
+✔ lint
+✔ test
+✔ corrections
+
+gate: GREEN

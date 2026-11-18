@@ -11,10 +11,11 @@ function childEnv(opts) {
 }
 
 /**
- * Runs a command synchronously and never throws.
- * `out` is stdout followed by stderr; `code` is the exit status, 124 on timeout,
- * 1 on spawn error or signal. `opts.env` is merged over `process.env`; with `opts.replaceEnv`
- * it is the child's whole environment instead.
+ * Runs a command synchronously and never throws. Returns `{ code, stdout, stderr, out }`:
+ * parsers read `stdout`; `out` is stdout followed by stderr (plus a note on timeout, spawn error
+ * or signal) for messages. `code` is the exit status, 124 on timeout, 1 on spawn error or signal.
+ * `opts.env` is merged over `process.env`; with `opts.replaceEnv` it is the child's whole
+ * environment instead.
  */
 export function run(cmd, args = [], opts = {}) {
   const result = spawnSync(cmd, args, {
@@ -26,15 +27,17 @@ export function run(cmd, args = [], opts = {}) {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
-  const out = (result.stdout ?? "") + (result.stderr ?? "");
+  const stdout = result.stdout ?? "";
+  const stderr = result.stderr ?? "";
+  const out = stdout + stderr;
+  const sep = out ? "\n" : "";
+  const done = (code, note = "") => ({ code, stdout, stderr, out: `${out}${note}` });
   if (result.error) {
     if (result.error.code === "ETIMEDOUT") {
-      return { code: 124, out: `${out}\n${cmd}: timed out after ${opts.timeout} ms` };
+      return done(124, `\n${cmd}: timed out after ${opts.timeout} ms`);
     }
-    return { code: 1, out: `${out}${out ? "\n" : ""}${cmd}: ${result.error.message}` };
+    return done(1, `${sep}${cmd}: ${result.error.message}`);
   }
-  if (result.status === null) {
-    return { code: 1, out: `${out}${out ? "\n" : ""}${cmd}: killed by ${result.signal}` };
-  }
-  return { code: result.status, out };
+  if (result.status === null) return done(1, `${sep}${cmd}: killed by ${result.signal}`);
+  return done(result.status);
 }

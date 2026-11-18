@@ -1,4 +1,6 @@
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -35,7 +37,13 @@ const USAGE = `usage:
   node tools/ticket.mjs block <N> "<question>"`;
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
-const PLAYBOOKS = ["feature", "bugfix", "chore"];
+/** Playbook → conventional commit type of the PR title. */
+const PR_TYPES = new Map([
+  ["feature", "feat"],
+  ["bugfix", "fix"],
+  ["chore", "chore"],
+]);
+const PLAYBOOKS = [...PR_TYPES.keys()];
 const PROOF_LINE = /^- \[[ x]\] \*\*(P\d+)\*\* .+/;
 const PROOF_FORMAT = '"- [ ] **P<n>** <behavior>"';
 const BLOCKED_BY = /^#\d+(\s*,\s*#\d+)*$/;
@@ -48,35 +56,58 @@ const NO_CHECKS_WAIT_MS = 60 * 1000;
 const FAILED_LOG_LINES = 80;
 const STATUS_SETTLE_MS = 3000;
 const ISSUE_FIELDS = "number,title,body,state,url,labels";
+/** Statuses `new` files tickets with; an existing issue in another status is in work. */
+const NEW_STATUSES = ["Backlog", "Ready"];
+const PR_SCOPES = ["verify", "guardrails", "loop", "gates", "cockpit", "factory", "process"];
+const CONVENTIONAL_TITLE = /^[a-z]+(\([a-z0-9-]+\))?!?: /;
+const CHECKS_GREEN = ["pass", "skipping"];
+/** A cancelled check may be superseded by a newer run (`cancel-in-progress`); wait this long. */
+const CANCELLED_GRACE_MS = 2 * 60 * 1000;
+const HOOKS_DIR = ".githooks";
+const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
 
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (exported for tests)
+
+/**
+ * Lines of a markdown body as `{ line, h2, h1 }`: `h2` is the name of a `## ` heading, `h1` marks a
+ * `# ` heading; lines inside fenced code are never headings.
+ */
+function markdownLines(body) {
+  const lines = [];
+  let fence = null;
+  for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    let h2 = null;
+    let h1 = false;
+    if (fence === null && marker === undefined) {
+      h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
+      h1 = h2 === null && /^# /.test(line);
+    }
+    if (marker !== undefined) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+    }
+    lines.push({ line, h2, h1 });
+  }
+  return lines;
+}
 
 /** Splits a markdown body into `## ` sections (fenced code is not scanned for headings). */
 export function parseSections(body) {
   const sections = new Map();
   const duplicates = [];
   let current = null;
-  let fence = null;
-  for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence === null && marker === undefined) {
-      const heading = /^## (?!#)(.+?)\s*$/.exec(line);
-      if (heading) {
-        const name = heading[1];
-        if (sections.has(name)) duplicates.push(name);
-        current = [];
-        sections.set(name, current);
-        continue;
-      }
-      if (/^# /.test(line)) {
-        current = null;
-        continue;
-      }
+  for (const { line, h2, h1 } of markdownLines(body)) {
+    if (h2 !== null) {
+      if (sections.has(h2)) duplicates.push(h2);
+      current = [];
+      sections.set(h2, current);
+      continue;
     }
-    if (marker !== undefined) {
-      if (fence === null) fence = marker;
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+    if (h1) {
+      current = null;
+      continue;
     }
     current?.push(line);
   }
@@ -111,8 +142,10 @@ export function lintTicketBody(body) {
   const proof = sections.get("Proof criteria");
   if (proof) {
     const ids = [];
+    // Top-level bullets must be proof lines; any other line naming **P<n>** (indented, numbered)
+    // is a malformed criterion that `proofIds` and `coverage` would silently skip.
     for (const line of proof.split("\n")) {
-      if (!/^[-*] /.test(line)) continue;
+      if (!/^[-*] /.test(line) && !/\*\*P\d+\*\*/.test(line)) continue;
       const match = PROOF_LINE.exec(line);
       if (!match) {
         errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
@@ -271,6 +304,100 @@ export function renderPrBody(issue, evidenceSummary, protectedHits, review = nul
 }
 
 /**
+ * The PR body `ship` writes over `oldBody` (null for a new PR): the generated body, followed by
+ * every `## ` section of the old body that the generated body does not contain, kept verbatim, so
+ * notes added by hand survive a re-ship.
+ */
+export function mergePrBody(oldBody, generated) {
+  const own = new Set(parseSections(generated).sections.keys());
+  const kept = [];
+  let current = null;
+  for (const { line, h2 } of markdownLines(oldBody ?? "")) {
+    if (h2 !== null) {
+      current = own.has(h2) ? null : [line];
+      if (current) kept.push(current);
+      continue;
+    }
+    current?.push(line);
+  }
+  if (kept.length === 0) return generated;
+  return `${generated.trimEnd()}\n\n${kept.map((lines) => lines.join("\n").trimEnd()).join("\n\n")}\n`;
+}
+
+/**
+ * Conventional PR title (the squash commit title): `<type>(<scope>): <title>`. `type` comes from
+ * `## Playbook`, `scope` from the first module label the issue carries; a title that is
+ * conventional already is kept. Null when the playbook is unknown.
+ */
+export function prTitle(issue) {
+  if (CONVENTIONAL_TITLE.test(issue.title)) return issue.title;
+  const type = PR_TYPES.get(parseSections(issue.body ?? "").sections.get("Playbook") ?? "");
+  if (type === undefined) return null;
+  const labels = new Set((issue.labels ?? []).map((label) => label.name));
+  const scope = PR_SCOPES.find((name) => labels.has(name));
+  return scope === undefined ? `${type}: ${issue.title}` : `${type}(${scope}): ${issue.title}`;
+}
+
+/**
+ * One state for a set of check buckets (`gh pr checks --json bucket`): `fail` when one failed or
+ * is unknown, else `cancel` when one was cancelled, else `pending` when one is pending or none
+ * is reported, else `pass` (every bucket `pass` or `skipping`).
+ */
+export function checksState(buckets) {
+  const known = [...CHECKS_GREEN, "pending", "cancel"];
+  if (buckets.some((b) => !known.includes(b))) return "fail";
+  if (buckets.includes("cancel")) return "cancel";
+  if (buckets.length === 0 || buckets.includes("pending")) return "pending";
+  return "pass";
+}
+
+/**
+ * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
+ * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
+ * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms waited in total and
+ * since a cancelled check was first seen.
+ */
+export function watchVerdict(state, { sinceStart, sinceCancel }) {
+  if (state === "pass") return "green";
+  if (state === "cancel") return sinceCancel < CANCELLED_GRACE_MS ? "wait" : "red";
+  if (state === "pending") return sinceStart < MERGE_TIMEOUT_MS ? "wait" : "red";
+  return "red";
+}
+
+/**
+ * Whether `start` takes a ticket with board `status`. `pr` matters for `In review` only: the
+ * ticket's open PR as `{ url, checks }` (`checks`: buckets of its required checks from
+ * `gh pr checks --required`), or null without one. A `mainRed` ticket (filed by CI, maybe without
+ * a board item or status) starts from any status except a green `In review` PR. Returns
+ * `{ start: true, setStatus, disarm }` (`disarm`: cancel a pending auto-merge on the PR before
+ * work resumes) or `{ start: false, cause }`.
+ */
+export function startStatusDecision({ status, pr, mainRed = false }) {
+  if (status === "In progress") return { start: true, setStatus: false, disarm: false };
+  if (status === "In review") {
+    if (pr === null) return { start: true, setStatus: true, disarm: false };
+    if (checksState(pr.checks) !== "pass") return { start: true, setStatus: true, disarm: true };
+    return { start: false, cause: `awaiting human merge: ${pr.url}` };
+  }
+  if (status === "Ready" || mainRed) return { start: true, setStatus: true, disarm: false };
+  return {
+    start: false,
+    cause: `status is "${status ?? "none"}"; start takes Ready, In progress, or In review with a red or pending PR`,
+  };
+}
+
+/**
+ * Whether `ship` runs the gate itself before `git push`. It does not when the push runs it: git
+ * uses this repo's hooks (`hooksPath` resolves to `<root>/.githooks`), the pre-push hook is
+ * executable, and the push publishes commits (the hook skips the gate for an up-to-date push).
+ */
+export function shipRunsGate({ root, hooksPath, hookExecutable, publishes }) {
+  const hooksDir = resolve(root, HOOKS_DIR);
+  const hookActive = hooksPath !== "" && resolve(root, hooksPath) === hooksDir;
+  return !(hookActive && hookExecutable && publishes);
+}
+
+/**
  * Protected files among `files`, matched against the union of the base branch's and the working
  * tree's `protectedPaths`: a PR can add protection but never remove it from its own files.
  */
@@ -287,21 +414,26 @@ export function shipProtectedHits(files, basePolicy, headPolicy) {
  *   base-branch code), null while it has not completed;
  * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
  * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
- * Returns `{ path, disarm, arm, status }`: `path` is `human` (a human merges), `await-check` (wait
- * for `protected-paths`, then plan again), `merge` (merge when checks are green) or `refuse`;
- * `disarm` cancels a pending auto-merge first; `arm` enables native auto-merge; `status` is the
- * board status the ticket must hold afterwards.
+ * Returns `{ path, disarm, arm, wait, status }`: `path` is `human` (a human merges once the
+ * required checks are green), `await-check` (wait for `protected-paths`, then plan again), `merge`
+ * (merge when checks are green) or `refuse`; `disarm` cancels a pending auto-merge first; `arm`
+ * enables native auto-merge; `wait` is the checks ship waits for before its final line
+ * (`required`, `all`, or null); `status` is the board status the ticket must hold afterwards.
  */
 export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = false }) {
-  if (refused) return { path: "refuse", disarm: armed, arm: false, status: "In progress" };
+  if (refused) {
+    return { path: "refuse", disarm: armed, arm: false, wait: null, status: "In progress" };
+  }
   const checkFailed = protectedCheck !== null && protectedCheck !== "success";
   if (hits.length > 0 || !autoMerge.enabled || checkFailed) {
-    return { path: "human", disarm: true, arm: false, status: "In review" };
+    // protected-paths is red by design here; the required checks must still be green.
+    return { path: "human", disarm: true, arm: false, wait: "required", status: "In review" };
   }
   if (protectedCheck === null) {
-    return { path: "await-check", disarm: armed, arm: false, status: "In review" };
+    return { path: "await-check", disarm: armed, arm: false, wait: null, status: "In review" };
   }
-  return { path: "merge", disarm: false, arm: autoMerge.mode === "native", status: "In review" };
+  const arm = autoMerge.mode === "native";
+  return { path: "merge", disarm: false, arm, wait: "all", status: "In review" };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -309,8 +441,8 @@ export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = fal
 
 class UsageError extends Error {}
 
-/** A refusal names its cause (message) and the next step. */
-class Refusal extends Error {
+/** A refusal names its cause (message) and the next step. Exported for tests. */
+export class Refusal extends Error {
   constructor(cause, next) {
     super(cause);
     this.next = next;
@@ -327,6 +459,15 @@ function tail(text, n) {
 
 function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function isExecutable(path) {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function withTempFile(content, fn) {
@@ -368,12 +509,13 @@ function git(args) {
   return run("git", args);
 }
 
+/** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
 function gitOk(args, next = "fix the cause shown above, then run the command again") {
   const result = git(args);
   if (result.code !== 0) {
     throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
   }
-  return result.out;
+  return result.stdout;
 }
 
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
@@ -382,6 +524,7 @@ function gh(args, opts = {}) {
   return run("gh", args, { ...opts, env: GH_ENV });
 }
 
+/** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
 function ghOk(args) {
   const result = gh(args);
   if (result.code !== 0) {
@@ -390,7 +533,7 @@ function ghOk(args) {
       "check `gh auth status` and the message above, then run the command again",
     );
   }
-  return result.out;
+  return result.stdout;
 }
 
 function ghJson(args) {
@@ -525,7 +668,7 @@ function graphql(query, variables) {
   const result = gh(args);
   let parsed;
   try {
-    parsed = JSON.parse(result.out);
+    parsed = JSON.parse(result.stdout);
   } catch {
     parsed = null;
   }
@@ -707,6 +850,52 @@ function cmdLint(args, ctx) {
   say(`#${n}: ok`);
 }
 
+/**
+ * `new` once the ticket file is valid, safe to re-run: an open issue with exactly `title` is reused
+ * instead of created again (unless work on it has started); then the issue goes on the board with
+ * its fields, Status last. A refusal after the issue exists names it and the command that puts it
+ * on the board.
+ * `ops`: `findOpenIssue(title)` → `{ number, url }` or null; `itemStatus(number)` → board Status
+ * or null; `createIssue()` → `{ number, url }`; `addItem(url)` → item id; `set(itemId, option)`;
+ * `settle()`; `ensureStatus(number, url, option)`; `itemAddCommand(url)` → the
+ * `gh project item-add` command; `say(text)`. Returns the number.
+ */
+export function newTicket({ title, fieldOptions, statusOption }, ops) {
+  const existing = ops.findOpenIssue(title);
+  if (existing) {
+    const n = existing.number;
+    const status = ops.itemStatus(n);
+    if (status !== null && !NEW_STATUSES.includes(status)) {
+      throw new Refusal(
+        `#${n} has this title and is ${status}; new does not touch a ticket in work`,
+        `give the new ticket another title, or follow #${n} instead`,
+      );
+    }
+    ops.say(
+      `new: #${n} has this title and is open; reusing it (body, labels, milestone unchanged)`,
+    );
+  }
+  const issue = existing ?? ops.createIssue();
+  let itemId = null;
+  try {
+    itemId = ops.addItem(issue.url);
+    for (const option of fieldOptions) ops.set(itemId, option);
+    // Built-in project workflows may overwrite Status right after item-add: set it last, verify.
+    ops.set(itemId, statusOption);
+    ops.settle();
+    ops.ensureStatus(issue.number, issue.url, statusOption);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const what = existing ? `#${issue.number} reused` : `#${issue.number} created`;
+    const where = itemId === null ? "not on board" : "on board, fields not set";
+    throw new Refusal(
+      `${what}, ${where}:\n${error.message}`,
+      `${error.next}; then run the same new command again (it reuses #${issue.number}), or add it by hand: \`${ops.itemAddCommand(issue.url)}\``,
+    );
+  }
+  return issue.number;
+}
+
 function cmdNew(args, ctx) {
   const { positional, flags } = parseArgs(args, [
     "status",
@@ -741,7 +930,7 @@ function cmdNew(args, ctx) {
   const repo = policy.board.repo;
   const board = new Board(policy);
   const statusOption = board.option("Status", status);
-  if (status !== "Backlog" && status !== "Ready") {
+  if (!NEW_STATUSES.includes(status)) {
     throw new Refusal(
       `new files tickets as Backlog or Ready, not "${status}"`,
       "use --status Backlog or --status Ready",
@@ -751,34 +940,57 @@ function cmdNew(args, ctx) {
   if (flags.priority !== undefined) fieldOptions.push(board.option("Priority", flags.priority));
   if (flags.size !== undefined) fieldOptions.push(board.option("Size", flags.size));
 
-  const created = withTempFile(ticket.body, (bodyFile) =>
-    ghOk([
-      "issue",
-      "create",
-      "-R",
-      repo,
-      "--title",
-      ticket.title,
-      "--body-file",
-      bodyFile,
-      ...(flags.milestone === undefined ? [] : ["--milestone", flags.milestone]),
-      ...(flags.label === undefined ? [] : ["--label", flags.label]),
-    ]),
-  );
-  const match = /(https:\/\/\S+\/issues\/(\d+))/.exec(created);
-  if (!match) {
-    throw new Refusal(
-      `gh issue create printed no issue URL:\n${tail(created, 20)}`,
-      `find the issue with gh issue list -R ${repo}, then add it to the board`,
-    );
-  }
-  const [, url, number] = match;
-  const itemId = board.addItem(url);
-  for (const option of fieldOptions) board.set(itemId, option);
-  // Built-in project workflows may overwrite Status right after item-add: set it last, verify.
-  board.set(itemId, statusOption);
-  sleep(STATUS_SETTLE_MS);
-  board.ensureStatus(Number(number), url, statusOption);
+  const issueUrl = (text) => {
+    const match = /(https:\/\/\S+\/issues\/(\d+))/.exec(text);
+    if (!match) {
+      throw new Refusal(
+        `gh issue create printed no issue URL:\n${tail(text, 20)}`,
+        `find the issue with gh issue list -R ${repo}, then add it to the board`,
+      );
+    }
+    return { number: Number(match[2]), url: match[1] };
+  };
+  const ops = {
+    findOpenIssue: (title) =>
+      ghJson([
+        "issue",
+        "list",
+        "-R",
+        repo,
+        "--state",
+        "open",
+        "--json",
+        "number,title,url",
+        "--limit",
+        "1000",
+      ]).find((issue) => issue.title === title) ?? null,
+    createIssue: () =>
+      issueUrl(
+        withTempFile(ticket.body, (bodyFile) =>
+          ghOk([
+            "issue",
+            "create",
+            "-R",
+            repo,
+            "--title",
+            ticket.title,
+            "--body-file",
+            bodyFile,
+            ...(flags.milestone === undefined ? [] : ["--milestone", flags.milestone]),
+            ...(flags.label === undefined ? [] : ["--label", flags.label]),
+          ]),
+        ),
+      ),
+    itemStatus: (number) => board.item(number)?.status ?? null,
+    addItem: (url) => board.addItem(url),
+    set: (itemId, option) => board.set(itemId, option),
+    settle: () => sleep(STATUS_SETTLE_MS),
+    ensureStatus: (number, url, option) => board.ensureStatus(number, url, option),
+    itemAddCommand: (url) =>
+      `gh project item-add ${board.number} --owner ${board.owner} --url ${url}`,
+    say,
+  };
+  const number = newTicket({ title: ticket.title, fieldOptions, statusOption }, ops);
   say(`#${number}`);
 }
 
@@ -857,6 +1069,47 @@ function checkoutBranch(policy, n, title) {
   return name;
 }
 
+/** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
+function ticketPr(policy, n) {
+  const prefix = `${policy.branchPrefix}${n}-`;
+  const prs = ghJson([
+    "pr",
+    "list",
+    "-R",
+    policy.board.repo,
+    "--state",
+    "open",
+    "--json",
+    "number,url,headRefName",
+    "--limit",
+    "200",
+  ]);
+  const pr = prs.find((candidate) => candidate.headRefName.startsWith(prefix));
+  return pr ? { number: pr.number, url: pr.url } : null;
+}
+
+/**
+ * Buckets (`pass`, `fail`, `pending`, …) of the PR's checks, only the required ones with
+ * `required`; empty when none are reported.
+ */
+function checkBuckets(repo, pr, required) {
+  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket"];
+  if (required) args.push("--required");
+  const result = gh(args);
+  if (result.code !== 0 && /no (required )?checks reported/i.test(result.out)) return [];
+  if (result.code === 0) {
+    try {
+      return JSON.parse(result.stdout).map((check) => check.bucket);
+    } catch {
+      // refused below with gh's output
+    }
+  }
+  throw new Refusal(
+    `gh ${args.join(" ")} failed or returned no JSON:\n${tail(result.out, 20)}`,
+    "check `gh auth status` and the message above, then run the command again",
+  );
+}
+
 function cmdStart(args, ctx) {
   const { positional } = parseArgs(args);
   if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
@@ -890,9 +1143,15 @@ function cmdStart(args, ctx) {
     );
   }
   const status = item ? fieldValue(item, "Status") : null;
-  if (!mainRed && status !== "Ready" && status !== "In progress") {
+  let pr = null;
+  if (status === "In review") {
+    const open = ticketPr(policy, n);
+    pr = open && { ...open, checks: checkBuckets(repo, open.number, true) };
+  }
+  const decision = startStatusDecision({ status, pr, mainRed });
+  if (!decision.start) {
     throw new Refusal(
-      `#${n} has status "${status ?? "none"}", expected Ready`,
+      `#${n}: ${decision.cause}`,
       status === "Backlog"
         ? `groom it with the groom-ticket skill, or ${pickAnother}`
         : pickAnother,
@@ -935,7 +1194,9 @@ function cmdStart(args, ctx) {
   const inProgress = board.option("Status", "In progress");
   gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
   const branch = checkoutBranch(policy, n, issue.title);
-  if (status !== "In progress") board.set(item?.id ?? board.addItem(issue.url), inProgress);
+  // Resuming a red or pending PR: nothing may merge while the work continues.
+  if (decision.disarm) disarmAutoMerge(repo, pr.number);
+  if (decision.setStatus) board.set(item?.id ?? board.addItem(issue.url), inProgress);
   rmSync(markerPath(n), { force: true });
 
   say(`branch: ${branch}`);
@@ -1007,18 +1268,22 @@ function cmdCoverage(args, ctx) {
   say(`coverage: ${ids.join(", ")} captured for #${n}`);
 }
 
-function failedCheckLogs(repo, pr) {
-  const result = gh(["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"]);
+/** Names and logs of the checks that are neither green nor pending (required ones only with `required`). */
+function failedCheckLogs(repo, pr, required = false) {
+  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"];
+  const result = gh(required ? [...args, "--required"] : args);
   let checks;
   try {
-    checks = JSON.parse(result.out);
+    checks = JSON.parse(result.stdout);
   } catch {
     return `could not list checks:\n${tail(result.out, 20)}`;
   }
-  const failed = checks.filter((c) => c.bucket === "fail");
+  const failed = checks.filter((c) => c.bucket !== "pending" && !CHECKS_GREEN.includes(c.bucket));
   const links = failed.map((c) => /\/actions\/runs\/(\d+)/.exec(c.link ?? "")?.[1]);
   const runIds = [...new Set(links.filter(Boolean))];
-  const parts = [`failed checks: ${failed.map((c) => c.name).join(", ") || "(none listed)"}`];
+  const parts = [
+    `failed checks: ${failed.map((c) => `${c.name} (${c.bucket})`).join(", ") || "(none listed)"}`,
+  ];
   for (const runId of runIds) {
     const log = gh(["run", "view", runId, "-R", repo, "--log-failed"]);
     parts.push(
@@ -1029,35 +1294,82 @@ function failedCheckLogs(repo, pr) {
   return parts.join("\n");
 }
 
-function waitForChecks(repo, pr) {
+/** Waits until GitHub reports `sha` as the PR head, so checks of an older push are never read. */
+function waitForHead(repo, pr, sha) {
+  const deadline = Date.now() + NO_CHECKS_WAIT_MS;
+  for (;;) {
+    const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "headRefOid"]);
+    if (view.headRefOid === sha) return;
+    if (Date.now() > deadline) {
+      throw new Refusal(
+        `PR #${pr} head is ${String(view.headRefOid).slice(0, 7)}, not the pushed ${sha.slice(0, 7)}, after 60 s`,
+        `inspect gh pr view ${pr} -R ${repo}, then ship again`,
+      );
+    }
+    sleep(5000);
+  }
+}
+
+/**
+ * Waits for the checks on the PR head `sha` (only the required ones with `required`) and returns
+ * once all are green. `gh pr checks --watch` also ends on cancelled checks, so its exit 0 is
+ * confirmed against the buckets; a cancelled check gets a grace period for a superseding run.
+ */
+function waitForChecks(repo, pr, sha, required) {
+  waitForHead(repo, pr, sha);
   const started = Date.now();
+  let cancelledSince = null;
   for (;;) {
     // Each watch refresh is a GraphQL request; poll every 20 s instead of gh's default 10 s.
-    const watch = ["--watch", "--fail-fast", "--interval", "20"];
+    const watch = [
+      "--watch",
+      "--fail-fast",
+      "--interval",
+      "20",
+      ...(required ? ["--required"] : []),
+    ];
     const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
       timeout: MERGE_TIMEOUT_MS,
     });
-    if (result.code === 0) return;
+    if (result.code === 0) {
+      const state = checksState(checkBuckets(repo, pr, required));
+      cancelledSince = state === "cancel" ? (cancelledSince ?? Date.now()) : null;
+      const verdict = watchVerdict(state, {
+        sinceStart: Date.now() - started,
+        sinceCancel: cancelledSince === null ? 0 : Date.now() - cancelledSince,
+      });
+      if (verdict === "green") return;
+      if (verdict === "wait") {
+        sleep(10_000);
+        continue;
+      }
+      say(tail(result.out, 20));
+      say(failedCheckLogs(repo, pr, required));
+      throw new Refusal(
+        `the ${required ? "required " : ""}checks ended ${state}, not green (log above)`,
+        "re-run or fix the named checks on this branch, commit if needed, then ship again",
+      );
+    }
     if (result.code === 124) {
       throw new Refusal(
         "checks did not finish within 15 min",
         `inspect gh pr checks ${pr} -R ${repo}, then ship again`,
       );
     }
-    if (/no checks reported/i.test(result.out)) {
+    if (/no (required )?checks reported/i.test(result.out)) {
       if (Date.now() - started < NO_CHECKS_WAIT_MS) {
         sleep(5000);
         continue;
       }
       throw new Refusal(
-        "no checks reported on the PR after 60 s",
+        `no ${required ? "required " : ""}checks reported on the PR after 60 s`,
         "check .github/workflows and the Actions tab, then ship again",
       );
     }
     say(tail(result.out, 20));
-    say(failedCheckLogs(repo, pr));
+    say(failedCheckLogs(repo, pr, required));
     throw new Refusal(
-      "a check failed (log above)",
+      `a ${required ? "required " : ""}check failed (log above)`,
       "fix the cause on this branch, commit, then ship again",
     );
   }
@@ -1103,7 +1415,7 @@ function finishMerged(board, n, issueUrl, branch, prUrl, done) {
   say(`merged: ${prUrl}`);
 }
 
-/** Open pull request from `branch` (`{ number, url }`), or null. */
+/** Open pull request from `branch` (`{ number, url, body }`), or null. */
 function openPr(repo, branch) {
   const prs = ghJson([
     "pr",
@@ -1115,7 +1427,7 @@ function openPr(repo, branch) {
     "--state",
     "open",
     "--json",
-    "number,url",
+    "number,url,body",
     "--limit",
     "1",
   ]);
@@ -1144,7 +1456,7 @@ function basePolicy() {
   const shown = git(["show", ref]);
   if (shown.code !== 0) throw new Refusal(`cannot read ${ref}:\n${tail(shown.out, 20)}`, next);
   try {
-    return validatePolicy(JSON.parse(shown.out));
+    return validatePolicy(JSON.parse(shown.stdout));
   } catch (error) {
     throw new Refusal(`${ref}: ${error.message}`, next);
   }
@@ -1171,8 +1483,10 @@ function waitForProtectedCheck(repo, sha) {
   }
 }
 
-function upsertPr(repo, branch, title, body) {
+/** Creates the PR or updates its title and body; hand-added body sections are kept. */
+function upsertPr(repo, branch, title, generatedBody) {
   const existing = openPr(repo, branch);
+  const body = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
   return withTempFile(body, (bodyFile) => {
     if (existing) {
       ghOk([
@@ -1211,6 +1525,18 @@ function upsertPr(repo, branch, title, body) {
     }
     return { number: Number(match[2]), url: match[1] };
   });
+}
+
+/** Runs the whole gate and prints its report; refuses when it is red. */
+function runGate() {
+  const gate = run("node", ["tools/gate/run.mjs"]);
+  process.stdout.write(gate.out);
+  if (gate.code !== 0) {
+    throw new Refusal(
+      "gate is red",
+      "fix each failing check at its cause (the report names the fix), commit, then ship again",
+    );
+  }
 }
 
 function cmdShip(args, ctx) {
@@ -1270,6 +1596,13 @@ function cmdShip(args, ctx) {
       "pick the next ticket: node tools/ticket.mjs next",
     );
   }
+  const title = prTitle(issue);
+  if (title === null) {
+    throw new Refusal(
+      `#${n} has no valid "## Playbook" (${PLAYBOOKS.join(", ")}), so the PR title has no type`,
+      `fix the body (gh issue edit ${n} -R ${repo} --body-file <file>), then ship again`,
+    );
+  }
 
   // (2) up to date with origin/main
   gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
@@ -1306,17 +1639,22 @@ function cmdShip(args, ctx) {
     );
   }
 
-  // (4) gate and coverage
-  say("ship: running the gate");
-  const gate = run("node", ["tools/gate/run.mjs"]);
-  process.stdout.write(gate.out);
-  if (gate.code !== 0) {
-    throw new Refusal(
-      "gate is red",
-      "fix each failing check at its cause (the report names the fix), commit, then ship again",
-    );
-  }
+  // (4) coverage, then the gate: here, or in the pre-push hook when the push runs it anyway
   requireCoverage(n, issue.body ?? "");
+  const head = gitOk(["rev-parse", "HEAD"]).trim();
+  const remote = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`]);
+  const runsGate = shipRunsGate({
+    root: ROOT,
+    hooksPath: git(["config", "core.hooksPath"]).stdout.trim(),
+    hookExecutable: isExecutable(join(ROOT, PRE_PUSH_HOOK)),
+    publishes: remote.code !== 0 || remote.stdout.trim() !== head,
+  });
+  if (runsGate) {
+    say("ship: running the gate");
+    runGate();
+  } else {
+    say("ship: gate runs in the pre-push hook");
+  }
   // The review shown on the PR: required for code changes (the gate checked it), validated when
   // present on a Markdown-only diff, and settled before anything leaves this machine.
   const changed = changedFiles();
@@ -1337,10 +1675,19 @@ function cmdShip(args, ctx) {
   // (5) push
   const push = git(["push", "-u", "origin", "HEAD"]);
   if (push.code !== 0) {
+    // The hook's gate report is the cause: show it whole, as ship's own gate run would.
     throw new Refusal(
-      `git push failed:\n${tail(push.out, 40)}`,
+      `git push failed:\n${runsGate ? tail(push.out, 40) : push.out.trimEnd()}`,
       "fix the cause shown (the pre-push hook runs the gate), then ship again",
     );
+  }
+  const hookVerdict = [...push.out.matchAll(/^gate: .*$/gm)].at(-1)?.[0];
+  if (hookVerdict) say(hookVerdict);
+  say(`ship: pushed ${branch}`);
+  if (!runsGate && hookVerdict !== "gate: GREEN") {
+    // The skip was a prediction (remote branch not at HEAD); the hook ran no gate after all.
+    say("ship: the pre-push hook ran no gate; running it now");
+    runGate();
   }
 
   // (6) pull request; protection comes from main's policy and this branch's, never this one alone
@@ -1352,7 +1699,9 @@ function cmdShip(args, ctx) {
       "fix the evidence bundle, then ship again",
     );
   }
-  const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits, review));
+  const body = renderPrBody(n, summary.stdout, hits, review);
+  const pr = upsertPr(repo, branch, title, body);
+  say(`ship: PR ${pr.url}`);
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
   board.ensureStatus(n, issue.url, inReview);
@@ -1360,12 +1709,19 @@ function cmdShip(args, ctx) {
   try {
     let plan = shipPlan(inputs);
     if (plan.path === "await-check") {
-      const sha = gitOk(["rev-parse", "HEAD"]).trim();
-      say(`ship: waiting for the ${PROTECTED_CHECK} check on ${sha.slice(0, 7)}`);
-      inputs.protectedCheck = waitForProtectedCheck(repo, sha);
+      say(`ship: waiting for the ${PROTECTED_CHECK} check on ${head.slice(0, 7)}`);
+      inputs.protectedCheck = waitForProtectedCheck(repo, head);
       plan = shipPlan(inputs);
     }
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
+    const methodFlag = `--${method}`;
+    if (plan.arm) {
+      inputs.armed = true;
+      ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+    }
+    const requiredOnly = plan.wait === "required";
+    say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
+    waitForChecks(repo, pr.number, head, requiredOnly);
 
     // (8) protected paths, a failed protected-paths check, or auto-merge disabled: a human merges
     if (plan.path === "human") {
@@ -1384,13 +1740,8 @@ function cmdShip(args, ctx) {
       return;
     }
 
-    // (9) merge when checks are green
-    const methodFlag = `--${method}`;
-    if (plan.arm) {
-      inputs.armed = true;
-      ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
-    }
-    waitForChecks(repo, pr.number);
+    // (9) merge once checks are green
+    say("ship: checks green, waiting for merge");
     if (mode === "poll") {
       ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
     }
@@ -1417,6 +1768,20 @@ function cmdShip(args, ctx) {
   finishMerged(board, n, issue.url, branch, pr.url, done);
 }
 
+/**
+ * `block`, safe to re-run: label, status and marker first, the comment last, and no second comment
+ * when the issue's last comment already has this text. `ops`: `addLabel()`, `setStatus()`,
+ * `writeMarker()`, `lastComment()` → body or null, `postComment(text)`. Returns whether it posted.
+ */
+export function blockTicket(comment, ops) {
+  ops.addLabel();
+  ops.setStatus();
+  ops.writeMarker();
+  if (ops.lastComment()?.trim() === comment.trim()) return false;
+  ops.postComment(comment);
+  return true;
+}
+
 function cmdBlock(args, ctx) {
   const { positional } = parseArgs(args);
   if (positional.length !== 2) throw new UsageError('block takes <N> and "<question>"');
@@ -1437,13 +1802,23 @@ function cmdBlock(args, ctx) {
     "Answer here, remove the `needs-human` label, and move the ticket back to Ready.",
     "",
   ].join("\n");
-  withTempFile(comment, (bodyFile) =>
-    ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
-  );
-  ghOk(["issue", "edit", String(n), "-R", repo, "--add-label", "needs-human"]);
-  board.ensureStatus(n, issue.url, backlog);
-  mkdirSync(join(ROOT, ".trellis", ".cache"), { recursive: true });
-  writeFileSync(markerPath(n), `${question}\n`);
+  const posted = blockTicket(comment, {
+    addLabel: () => ghOk(["issue", "edit", String(n), "-R", repo, "--add-label", "needs-human"]),
+    setStatus: () => board.ensureStatus(n, issue.url, backlog),
+    writeMarker: () => {
+      mkdirSync(join(ROOT, ".trellis", ".cache"), { recursive: true });
+      writeFileSync(markerPath(n), `${question}\n`);
+    },
+    lastComment: () => {
+      const view = ghJson(["issue", "view", String(n), "-R", repo, "--json", "comments"]);
+      return (view.comments ?? []).at(-1)?.body ?? null;
+    },
+    postComment: (text) =>
+      withTempFile(text, (bodyFile) =>
+        ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
+      ),
+  });
+  if (!posted) say(`block: #${n} already has this question as its last comment`);
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
 }
 

@@ -4,17 +4,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  Refusal,
+  blockTicket,
+  checksState,
   lintTicketBody,
+  mergePrBody,
+  newTicket,
   parseBlockers,
   parsePorcelainZ,
   parseRelated,
   parseTicketFile,
+  prTitle,
   proofIds,
   relatedStatusLines,
   renderPrBody,
   shipPlan,
   shipProtectedHits,
+  shipRunsGate,
   slug,
+  startStatusDecision,
+  watchVerdict,
 } from "./ticket.mjs";
 
 const SECTIONS = {
@@ -269,7 +278,13 @@ describe("renderPrBody", () => {
 describe("ship plan", () => {
   const native = { enabled: true, mode: "native" };
   const hit = { file: "tools/x.mjs", pattern: "tools/**" };
-  const human = { path: "human", disarm: true, arm: false, status: "In review" };
+  const human = {
+    path: "human",
+    disarm: true,
+    arm: false,
+    wait: "required",
+    status: "In review",
+  };
 
   it("protected hits take the human path with a disarm step", () => {
     const plan = shipPlan({ hits: [hit], autoMerge: native, protectedCheck: null, armed: false });
@@ -289,6 +304,7 @@ describe("ship plan", () => {
       path: "refuse",
       disarm: true,
       arm: false,
+      wait: null,
       status: "In progress",
     });
     expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
@@ -305,16 +321,382 @@ describe("ship plan", () => {
 
   it("no hits wait for the protected-paths check before arming", () => {
     const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
-    expect(plan).toEqual({ path: "await-check", disarm: false, arm: false, status: "In review" });
+    expect(plan).toEqual({
+      path: "await-check",
+      disarm: false,
+      arm: false,
+      wait: null,
+      status: "In review",
+    });
   });
 
-  it("no hits and a successful protected-paths check arm auto-merge", () => {
+  it("no hits and a successful protected-paths check arm auto-merge and wait for all checks", () => {
     const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false });
-    expect(plan).toEqual({ path: "merge", disarm: false, arm: true, status: "In review" });
+    expect(plan).toEqual({
+      path: "merge",
+      disarm: false,
+      arm: true,
+      wait: "all",
+      status: "In review",
+    });
     const poll = { enabled: true, mode: "poll" };
     expect(
       shipPlan({ hits: [], autoMerge: poll, protectedCheck: "success", armed: false }),
-    ).toEqual({ path: "merge", disarm: false, arm: false, status: "In review" });
+    ).toMatchObject({ path: "merge", arm: false, wait: "all" });
+  });
+
+  it("the human path waits for the required checks before awaiting a human merge", () => {
+    for (const inputs of [
+      { hits: [hit], autoMerge: native, protectedCheck: null },
+      { hits: [], autoMerge: native, protectedCheck: "failure" },
+      { hits: [], autoMerge: { enabled: false, mode: "native" }, protectedCheck: "success" },
+    ]) {
+      expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
+        path: "human",
+        wait: "required",
+      });
+    }
+  });
+
+  it("checks that ended cancelled are not green; a superseding run gets a grace period", () => {
+    expect(checksState(["pass", "skipping"])).toBe("pass");
+    expect(checksState(["pass", "cancel"])).toBe("cancel");
+    expect(checksState(["cancel", "fail"])).toBe("fail");
+    expect(checksState(["pass", "pending"])).toBe("pending");
+    expect(checksState([])).toBe("pending");
+    expect(checksState(["neutral"])).toBe("fail");
+    expect(watchVerdict("pass", { sinceStart: 0, sinceCancel: 0 })).toBe("green");
+    expect(watchVerdict("cancel", { sinceStart: 0, sinceCancel: 30_000 })).toBe("wait");
+    expect(watchVerdict("cancel", { sinceStart: 0, sinceCancel: 120_000 })).toBe("red");
+    expect(watchVerdict("pending", { sinceStart: 60_000, sinceCancel: 0 })).toBe("wait");
+    expect(watchVerdict("pending", { sinceStart: 15 * 60_000, sinceCancel: 0 })).toBe("red");
+    expect(watchVerdict("fail", { sinceStart: 0, sinceCancel: 0 })).toBe("red");
+  });
+
+  describe("gate before push", () => {
+    const root = "/repo";
+    const active = { root, hooksPath: ".githooks", hookExecutable: true, publishes: true };
+
+    it("an active pre-push hook on a publishing push has no explicit gate step", () => {
+      expect(shipRunsGate(active)).toBe(false);
+      expect(shipRunsGate({ ...active, hooksPath: "/repo/.githooks/" })).toBe(false);
+    });
+
+    it("without the hook, or when the push publishes nothing, ship runs the gate", () => {
+      expect(shipRunsGate({ ...active, hooksPath: "" })).toBe(true);
+      expect(shipRunsGate({ ...active, hooksPath: ".git/hooks" })).toBe(true);
+      expect(shipRunsGate({ ...active, hooksPath: "/elsewhere/.githooks" })).toBe(true);
+      expect(shipRunsGate({ ...active, hookExecutable: false })).toBe(true);
+      expect(shipRunsGate({ ...active, publishes: false })).toBe(true);
+    });
+  });
+});
+
+describe("pr title", () => {
+  const issue = (title, playbook, labels = []) => ({
+    title,
+    body: body({ Playbook: playbook }),
+    labels: labels.map((name) => ({ name })),
+  });
+
+  it("feature with labels verify and correction is feat(verify)", () => {
+    expect(prTitle(issue("Map lint", "feature", ["correction", "verify"]))).toBe(
+      "feat(verify): Map lint",
+    );
+  });
+
+  it("bugfix without a module label is fix", () => {
+    expect(prTitle(issue("Fix x", "bugfix", ["correction"]))).toBe("fix: Fix x");
+  });
+
+  it("chore with process is chore(process)", () => {
+    expect(prTitle(issue("Readme", "chore", ["process"]))).toBe("chore(process): Readme");
+  });
+
+  it("takes the first module label in module order, not label order", () => {
+    expect(prTitle(issue("x", "feature", ["process", "gates"]))).toBe("feat(gates): x");
+  });
+
+  it("keeps a conventional title unchanged", () => {
+    expect(prTitle(issue("fix(tools): x", "feature", ["verify"]))).toBe("fix(tools): x");
+    expect(prTitle(issue("feat!: y", "chore"))).toBe("feat!: y");
+  });
+
+  it("returns null for an unknown playbook", () => {
+    expect(prTitle(issue("x", "refactor"))).toBeNull();
+    expect(prTitle(issue("x", "constructor"))).toBeNull();
+    expect(prTitle({ title: "x", body: "", labels: [] })).toBeNull();
+  });
+});
+
+describe("proof line lint", () => {
+  const proof = (lines) => lintTicketBody(body({ "Proof criteria": lines.join("\n") }));
+
+  it("reports an indented criterion line and names it", () => {
+    const errors = proof(["- [ ] **P1** valid", "  - [ ] **P2** nested"]);
+    expect(errors).toEqual([
+      '"## Proof criteria" line "  - [ ] **P2** nested" does not match "- [ ] **P<n>** <behavior>"',
+    ]);
+  });
+
+  it("reports a numbered criterion line and names it", () => {
+    const errors = proof(["- [ ] **P1** valid", "1. [ ] **P3** numbered"]);
+    expect(errors).toEqual([
+      '"## Proof criteria" line "1. [ ] **P3** numbered" does not match "- [ ] **P<n>** <behavior>"',
+    ]);
+  });
+
+  it("accepts indented detail lines that name no criterion", () => {
+    expect(proof(["- [ ] **P1** valid", "  - case one", "1. case two"])).toEqual([]);
+  });
+});
+
+describe("start status", () => {
+  const url = "https://github.com/o/r/pull/9";
+  const pr = (checks) => ({ url, checks });
+
+  it("Ready starts and sets In progress", () => {
+    expect(startStatusDecision({ status: "Ready", pr: null })).toEqual({
+      start: true,
+      setStatus: true,
+      disarm: false,
+    });
+  });
+
+  it("In progress resumes without a status change", () => {
+    expect(startStatusDecision({ status: "In progress", pr: null })).toEqual({
+      start: true,
+      setStatus: false,
+      disarm: false,
+    });
+  });
+
+  it("In review with a failing or a pending required check resumes and disarms", () => {
+    for (const checks of [["pass", "fail"], ["pending", "pass"], ["cancel"], ["unknown"], []]) {
+      expect(startStatusDecision({ status: "In review", pr: pr(checks) })).toEqual({
+        start: true,
+        setStatus: true,
+        disarm: true,
+      });
+    }
+  });
+
+  it("In review without an open PR resumes", () => {
+    expect(startStatusDecision({ status: "In review", pr: null })).toEqual({
+      start: true,
+      setStatus: true,
+      disarm: false,
+    });
+  });
+
+  it("In review with all required checks green refuses and names the PR URL", () => {
+    for (const checks of [
+      ["pass", "pass"],
+      ["pass", "skipping"],
+    ]) {
+      expect(startStatusDecision({ status: "In review", pr: pr(checks) })).toEqual({
+        start: false,
+        cause: `awaiting human merge: ${url}`,
+      });
+    }
+  });
+
+  it("Backlog, Done and no status refuse", () => {
+    for (const status of ["Backlog", "Done", null]) {
+      const decision = startStatusDecision({ status, pr: null });
+      expect(decision.start).toBe(false);
+      expect(decision.cause).toContain(`status is "${status ?? "none"}"`);
+    }
+  });
+
+  it("a main-red ticket starts from any status but still refuses a green In review PR", () => {
+    for (const status of [null, "Backlog", "Done"]) {
+      expect(startStatusDecision({ status, pr: null, mainRed: true })).toEqual({
+        start: true,
+        setStatus: true,
+        disarm: false,
+      });
+    }
+    expect(startStatusDecision({ status: "In review", pr: pr(["fail"]), mainRed: true })).toEqual({
+      start: true,
+      setStatus: true,
+      disarm: true,
+    });
+    expect(
+      startStatusDecision({ status: "In review", pr: pr(["pass"]), mainRed: true }).start,
+    ).toBe(false);
+  });
+});
+
+describe("rerun safety", () => {
+  const status = { field: "Status", name: "Ready" };
+  const size = { field: "Size", name: "S" };
+
+  function newOps(existing, { failOn = null, existingStatus = null } = {}) {
+    const calls = [];
+    const step = (name, result) => (arg) => {
+      calls.push(arg === undefined ? name : `${name} ${typeof arg === "object" ? arg.name : arg}`);
+      if (failOn === name) throw new Refusal(`${name} failed`, "check gh auth status");
+      return result;
+    };
+    const ops = {
+      findOpenIssue: step("find", existing),
+      itemStatus: () => existingStatus,
+      createIssue: step("create", { number: 12, url: "https://x/issues/12" }),
+      addItem: step("item-add", "ITEM"),
+      set: (itemId, option) => step("set")(option),
+      settle: step("settle"),
+      ensureStatus: (n, url, option) => step("ensure")(option),
+      itemAddCommand: (url) => `gh project item-add 1 --owner o --url ${url}`,
+      say: (text) => calls.push(`say ${text}`),
+    };
+    return { ops, calls };
+  }
+
+  function refusal(fn) {
+    try {
+      fn();
+    } catch (error) {
+      if (error instanceof Refusal) return error;
+      throw error;
+    }
+    throw new Error("expected a refusal");
+  }
+
+  it("new with an open issue of the same title reuses it and never creates", () => {
+    for (const existingStatus of [null, "Backlog", "Ready"]) {
+      const { ops, calls } = newOps({ number: 7, url: "https://x/issues/7" }, { existingStatus });
+      const n = newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops);
+      expect(n).toBe(7);
+      expect(calls.some((c) => c.startsWith("create"))).toBe(false);
+      expect(calls).toEqual([
+        "find t",
+        "say new: #7 has this title and is open; reusing it (body, labels, milestone unchanged)",
+        "item-add https://x/issues/7",
+        "set S",
+        "set Ready",
+        "settle",
+        "ensure Ready",
+      ]);
+    }
+  });
+
+  it("new refuses to reuse a same-title issue that is in work and changes nothing", () => {
+    for (const existingStatus of ["In progress", "In review", "Done"]) {
+      const { ops, calls } = newOps({ number: 7, url: "https://x/issues/7" }, { existingStatus });
+      const error = refusal(() =>
+        newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops),
+      );
+      expect(error.message).toBe(
+        `#7 has this title and is ${existingStatus}; new does not touch a ticket in work`,
+      );
+      expect(calls).toEqual(["find t"]);
+    }
+  });
+
+  it("new without one creates the issue once", () => {
+    const { ops, calls } = newOps(null);
+    expect(newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops)).toBe(12);
+    expect(calls.filter((c) => c === "create")).toHaveLength(1);
+  });
+
+  it("a board failure after creation names the issue and the item-add command", () => {
+    const { ops } = newOps(null, { failOn: "item-add" });
+    const error = refusal(() =>
+      newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops),
+    );
+    expect(error.message).toBe("#12 created, not on board:\nitem-add failed");
+    expect(error.next).toContain("check gh auth status; then run the same new command again");
+    expect(error.next).toContain("gh project item-add 1 --owner o --url https://x/issues/12");
+  });
+
+  it("a field failure after item-add says the issue is on the board", () => {
+    const { ops } = newOps({ number: 7, url: "https://x/issues/7" }, { failOn: "set" });
+    const error = refusal(() =>
+      newTicket({ title: "t", fieldOptions: [size], statusOption: status }, ops),
+    );
+    expect(error.message).toBe("#7 reused, on board, fields not set:\nset failed");
+  });
+
+  it("new lets an unexpected error through unchanged", () => {
+    const { ops } = newOps(null);
+    ops.addItem = () => {
+      throw new TypeError("bug");
+    };
+    expect(() => newTicket({ title: "t", fieldOptions: [], statusOption: status }, ops)).toThrow(
+      TypeError,
+    );
+  });
+
+  function blockOps(lastComment) {
+    const calls = [];
+    const comments = lastComment === null ? [] : [lastComment];
+    const ops = {
+      addLabel: () => calls.push("label"),
+      setStatus: () => calls.push("status"),
+      writeMarker: () => calls.push("marker"),
+      lastComment: () => comments.at(-1) ?? null,
+      postComment: (text) => {
+        calls.push("comment");
+        comments.push(text);
+      },
+    };
+    return { ops, calls };
+  }
+
+  it("block sets the label and status before the comment", () => {
+    const { ops, calls } = blockOps(null);
+    expect(blockTicket("question\n", ops)).toBe(true);
+    expect(calls).toEqual(["label", "status", "marker", "comment"]);
+  });
+
+  it("a second block with the same question posts no second comment", () => {
+    const { ops, calls } = blockOps(null);
+    blockTicket("question\n", ops);
+    expect(blockTicket("question\n", ops)).toBe(false);
+    expect(calls.filter((c) => c === "comment")).toHaveLength(1);
+    expect(calls.slice(4)).toEqual(["label", "status", "marker"]);
+  });
+
+  it("block with a different last comment posts the comment", () => {
+    const { ops, calls } = blockOps("an answer from a human");
+    expect(blockTicket("question\n", ops)).toBe(true);
+    expect(calls).toContain("comment");
+  });
+});
+
+describe("pr body notes", () => {
+  const generated = renderPrBody(3, "| id |\n", []);
+
+  it("a body without extra sections renders exactly like renderPrBody", () => {
+    expect(mergePrBody(null, generated)).toBe(generated);
+    expect(mergePrBody(renderPrBody(3, "| old |\n", []), generated)).toBe(generated);
+  });
+
+  it("keeps a hand-added Notes section after the generated sections", () => {
+    const old = `${renderPrBody(3, "| old |\n", [])}\n## Notes\n\nCloses #44\n\n- token note\n`;
+    const merged = mergePrBody(old, generated);
+    expect(merged).toBe(`${generated.trimEnd()}\n\n## Notes\n\nCloses #44\n\n- token note\n`);
+    expect(merged.indexOf("## Protected paths")).toBeLessThan(merged.indexOf("## Notes"));
+  });
+
+  it("replaces old Evidence, Review and Protected paths sections instead of duplicating them", () => {
+    const stale = renderPrBody(3, "| stale |\n", [{ file: "a", pattern: "a" }]);
+    const old = stale.replace("## Review", "## Notes\n\nkeep\n\n## Review");
+    const merged = mergePrBody(old, generated);
+    for (const heading of ["## Evidence", "## Review", "## Protected paths", "## Notes"]) {
+      expect(merged.split(heading)).toHaveLength(2);
+    }
+    expect(merged).not.toContain("stale");
+    expect(merged).not.toContain("`a` ← `a`");
+    expect(merged.endsWith("## Notes\n\nkeep\n")).toBe(true);
+  });
+
+  it("does not split a kept section at a heading inside fenced code", () => {
+    const old = `${generated}\n## Notes\n\n\`\`\`md\n## Evidence\n\`\`\`\n`;
+    expect(mergePrBody(old, generated)).toBe(
+      `${generated.trimEnd()}\n\n## Notes\n\n\`\`\`md\n## Evidence\n\`\`\`\n`,
+    );
   });
 });
 

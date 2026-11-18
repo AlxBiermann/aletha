@@ -10,7 +10,7 @@ function git(args, root, input) {
   if (result.code !== 0) {
     throw new Error(`git ${args.join(" ")} failed (exit ${result.code}): ${result.out.trim()}`);
   }
-  return result.out;
+  return result.stdout;
 }
 
 function entryKind(path) {
