@@ -118,7 +118,8 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
   script) turns the step red: the `gate` step requires `gate: GREEN` as its last line, the
   `protected-paths` job requires `no protected paths touched (<n> files checked)` with `<n>` equal
-  to the listed paths, or `protected paths touched; …`. CI installs with `--ignore-scripts`, so no
+  to the listed paths, or `protected paths touched; …`. The evidence re-run and coverage steps
+  below still trust the exit code alone until #61. CI installs with `--ignore-scripts`, so no
   lifecycle script from an unprotected `package.json` runs before the gate.
 - **Evidence re-runs in CI.** The `gate` job checks out the PR head commit (not the merge ref, so
   the source hash matches the local one) and runs `node tools/evidence.mjs rerun --check` and
