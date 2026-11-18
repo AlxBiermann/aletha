@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { loadPolicy } from "../../lib/policy.mjs";
 import { protectedFiles } from "./protected-paths.mjs";
 
 const policy = {
@@ -46,5 +47,17 @@ describe("protectedFiles", () => {
       policy,
     );
     expect(hits).toEqual([{ file: "package.json", pattern: "package.json" }]);
+  });
+});
+
+describe("policy floor", () => {
+  // The inline copy above keeps the matcher tests stable; this test reads the real file so a PR
+  // that drops a pattern guarding the gate itself goes red.
+  const FLOOR = ["tools/**", ".github/**", ".githooks/**", ".claude/**", ".omp/**"];
+
+  it("the real .trellis/policy.json keeps the floor patterns", () => {
+    const { protectedPaths } = loadPolicy();
+    const missing = [...FLOOR, ".trellis/policy.json"].filter((p) => !protectedPaths.includes(p));
+    expect(missing, "patterns missing from .trellis/policy.json protectedPaths").toEqual([]);
   });
 });

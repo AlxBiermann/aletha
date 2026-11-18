@@ -1,0 +1,46 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+ ↓ tools/ticket.test.mjs > lintTicketBody > accepts a complete ticket
+ ↓ tools/ticket.test.mjs > lintTicketBody > accepts blocker refs and ignores template comments
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Goal" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Proof criteria" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Scope" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## PRD" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Blocked by" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a missing "## Playbook" section
+ ↓ tools/ticket.test.mjs > lintTicketBody > reports a section that only holds a template comment as empty
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects a proof line without **P<n>**
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects a duplicate proof id
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects an invalid playbook
+ ↓ tools/ticket.test.mjs > lintTicketBody > rejects blockers that are not issue refs
+ ↓ tools/ticket.test.mjs > lintTicketBody > does not treat headings inside fenced code as sections
+ ↓ tools/ticket.test.mjs > ticket body parsing > parses blockers and proof ids
+ ↓ tools/ticket.test.mjs > ticket body parsing > splits a ticket file into title and body
+ ↓ tools/ticket.test.mjs > Related section > a body without the section is valid
+ ↓ tools/ticket.test.mjs > Related section > a valid section is accepted
+ ↓ tools/ticket.test.mjs > Related section > rejects a line without a kind
+ ↓ tools/ticket.test.mjs > Related section > rejects a line with an unknown kind
+ ↓ tools/ticket.test.mjs > Related section > rejects a line without a reason
+ ↓ tools/ticket.test.mjs > Related section > rejects an empty section
+ ↓ tools/ticket.test.mjs > related status > an open reference
+ ↓ tools/ticket.test.mjs > related status > a merged reference with its PR URL
+ ↓ tools/ticket.test.mjs > related status > warns for a touches reference that is In review
+ ↓ tools/ticket.test.mjs > related status > reports a failed lookup without refusing
+ ↓ tools/ticket.test.mjs > slug > builds a short ASCII branch slug
+ ↓ tools/ticket.test.mjs > parsePorcelainZ > lists both sides of a rename
+ ↓ tools/ticket.test.mjs > renderPrBody > closes the issue and lists protected paths
+ ✓ tools/ticket.test.mjs > ship plan > protected hits take the human path with a disarm step 1ms
+ ✓ tools/ticket.test.mjs > ship plan > no local hits but a failed protected-paths check take the human path 0ms
+ ✓ tools/ticket.test.mjs > ship plan > a refusal after arming disarms and sets the status back to In progress 0ms
+ ✓ tools/ticket.test.mjs > ship plan > autoMerge.enabled=false takes the human path 0ms
+ ✓ tools/ticket.test.mjs > ship plan > no hits wait for the protected-paths check before arming 0ms
+ ✓ tools/ticket.test.mjs > ship plan > no hits and a successful protected-paths check arm auto-merge 0ms
+ ↓ tools/ticket.test.mjs > ship protected hits from base policy and head policy > a head policy without tools/** still hits tools/x.mjs when the base policy lists it
+ ↓ tools/ticket.test.mjs > ship protected hits from base policy and head policy > an empty head protectedPaths yields the same hits as the base policy alone
+ ↓ tools/ticket.test.mjs > ship protected hits from base policy and head policy > patterns added by the head policy count too
+
+ Test Files  1 passed (1)
+      Tests  6 passed | 32 skipped (38)
+   Start at  23:16:14
+   Duration  69ms (import 51%, transform 30%, tests 11%, worker 8%)

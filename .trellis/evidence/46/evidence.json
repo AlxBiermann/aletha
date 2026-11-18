@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 46,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The guard tests pass with the new forbidden and allowed rows",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/46/P1.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    },
+    {
+      "id": "P2",
+      "claim": "The guard at 887fb27 fails the new tests, so they detect the cited bypasses",
+      "command": "unset GITHUB_HEAD_REF GITHUB_ACTIONS TRELLIS_EVIDENCE_RUN; root=$PWD; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -cf - --exclude=.git --exclude=node_modules . | tar -xf - -C \"$d\" && ln -s \"$root/node_modules\" \"$d/node_modules\" && git show 887fb27:tools/hooks/command-guard.mjs > \"$d/tools/hooks/command-guard.mjs\" && cd \"$d\" || exit 2; out=$(NO_COLOR=1 node_modules/.bin/vitest run tools/hooks/command-guard.test.mjs 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF 'forbids if true; then gh pr merge 12; fi' || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/46/P2.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    },
+    {
+      "id": "P3",
+      "claim": "Unreadable hook input is denied",
+      "command": "out=$(printf 'not json' | node tools/hooks/command-guard.mjs 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF '\"permissionDecision\":\"deny\"' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/46/P3.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    },
+    {
+      "id": "P4",
+      "claim": "A wrapped merge is denied through the hook CLI",
+      "command": "out=$(printf '%s' '{\"tool_input\":{\"command\":\"pnpm exec gh pr merge 12\"}}' | node tools/hooks/command-guard.mjs 2>&1); code=$?; printf '%s\\n' \"$out\"; printf '%s' \"$out\" | grep -qF '\"permissionDecision\":\"deny\"' || exit 3; exit $code",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/46/P4.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    },
+    {
+      "id": "P5",
+      "claim": "The -uno false positive is gone",
+      "command": "out=$(printf '%s' '{\"tool_input\":{\"command\":\"git commit -uno -m x\"}}' | node tools/hooks/command-guard.mjs); printf '%s\\n' \"$out\"; test -z \"$out\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/46/P5.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    },
+    {
+      "id": "P6",
+      "claim": "Format, lint, test and corrections checks are green",
+      "command": "pnpm gate --only format,lint,test,corrections",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/46/P6.txt",
+      "sourceHash": "6ee345ed11cda7d70a49e31e7f55cb50406668460073dbd1948a78ba332aa195"
+    }
+  ]
+}

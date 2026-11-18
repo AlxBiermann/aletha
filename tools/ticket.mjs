@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
 import { changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
-import { loadPolicy } from "./lib/policy.mjs";
+import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 
 const USAGE = `usage:
@@ -243,6 +243,40 @@ export function renderPrBody(issue, evidenceSummary, protectedHits) {
     protectedList,
     "",
   ].join("\n");
+}
+
+/**
+ * Protected files among `files`, matched against the union of the base branch's and the working
+ * tree's `protectedPaths`: a PR can add protection but never remove it from its own files.
+ */
+export function shipProtectedHits(files, basePolicy, headPolicy) {
+  const patterns = [...new Set([...basePolicy.protectedPaths, ...headPolicy.protectedPaths])];
+  return protectedFiles(files, { protectedPaths: patterns });
+}
+
+/**
+ * What `ship` does once the PR exists. Inputs:
+ * - `hits`: protected files from `shipProtectedHits`;
+ * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`);
+ * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
+ *   base-branch code), null while it has not completed;
+ * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
+ * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
+ * Returns `{ path, disarm, arm, status }`: `path` is `human` (a human merges), `await-check` (wait
+ * for `protected-paths`, then plan again), `merge` (merge when checks are green) or `refuse`;
+ * `disarm` cancels a pending auto-merge first; `arm` enables native auto-merge; `status` is the
+ * board status the ticket must hold afterwards.
+ */
+export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = false }) {
+  if (refused) return { path: "refuse", disarm: armed, arm: false, status: "In progress" };
+  const checkFailed = protectedCheck !== null && protectedCheck !== "success";
+  if (hits.length > 0 || !autoMerge.enabled || checkFailed) {
+    return { path: "human", disarm: true, arm: false, status: "In review" };
+  }
+  if (protectedCheck === null) {
+    return { path: "await-check", disarm: armed, arm: false, status: "In review" };
+  }
+  return { path: "merge", disarm: false, arm: autoMerge.mode === "native", status: "In review" };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1030,8 +1064,9 @@ function finishMerged(board, n, issueUrl, branch, prUrl, done) {
   say(`merged: ${prUrl}`);
 }
 
-function upsertPr(repo, branch, title, body) {
-  const existing = ghJson([
+/** Open pull request from `branch` (`{ number, url }`), or null. */
+function openPr(repo, branch) {
+  const prs = ghJson([
     "pr",
     "list",
     "-R",
@@ -1045,13 +1080,66 @@ function upsertPr(repo, branch, title, body) {
     "--limit",
     "1",
   ]);
+  return prs[0] ?? null;
+}
+
+/**
+ * Cancels a pending auto-merge request on the PR. gh fails when none is enabled, so a failure is
+ * accepted only when the PR shows no request afterwards.
+ */
+function disarmAutoMerge(repo, pr) {
+  const result = gh(["pr", "merge", String(pr), "-R", repo, "--disable-auto"]);
+  if (result.code === 0) return;
+  const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "autoMergeRequest"]);
+  if (view.autoMergeRequest === null) return;
+  throw new Refusal(
+    `could not disable auto-merge on PR #${pr}:\n${tail(result.out, 20)}`,
+    `disable auto-merge in the merge box of PR #${pr} on GitHub, then ship again`,
+  );
+}
+
+/** The policy on origin/main: its `protectedPaths` hold even when the PR edits the policy. */
+function basePolicy() {
+  const ref = `origin/main:${POLICY_FILE}`;
+  const next = `fix ${POLICY_FILE} on main (a human-merged PR), then ship again`;
+  const shown = git(["show", ref]);
+  if (shown.code !== 0) throw new Refusal(`cannot read ${ref}:\n${tail(shown.out, 20)}`, next);
+  try {
+    return validatePolicy(JSON.parse(shown.out));
+  } catch (error) {
+    throw new Refusal(`${ref}: ${error.message}`, next);
+  }
+}
+
+const PROTECTED_CHECK = "protected-paths";
+
+/** Conclusion of the latest `protected-paths` check run on `sha`, once it completed. */
+function waitForProtectedCheck(repo, sha) {
+  const deadline = Date.now() + MERGE_TIMEOUT_MS;
+  const runsPath = `repos/${repo}/commits/${sha}/check-runs?check_name=${PROTECTED_CHECK}`;
+  const jq = "[.check_runs[] | {id, status, conclusion}]";
+  for (;;) {
+    const runs = ghJson(["api", runsPath, "--jq", jq]);
+    const latest = runs.reduce((a, b) => (a === null || b.id > a.id ? b : a), null);
+    if (latest?.status === "completed") return latest.conclusion ?? "unknown";
+    if (Date.now() > deadline) {
+      throw new Refusal(
+        `check ${PROTECTED_CHECK} did not complete on ${sha.slice(0, 7)} within 15 min`,
+        `inspect the Actions tab (workflow ${PROTECTED_CHECK}), then ship again`,
+      );
+    }
+    sleep(10_000);
+  }
+}
+
+function upsertPr(repo, branch, title, body) {
+  const existing = openPr(repo, branch);
   return withTempFile(body, (bodyFile) => {
-    if (existing.length) {
-      const pr = existing[0];
+    if (existing) {
       ghOk([
         "pr",
         "edit",
-        String(pr.number),
+        String(existing.number),
         "-R",
         repo,
         "--title",
@@ -1059,7 +1147,7 @@ function upsertPr(repo, branch, title, body) {
         "--body-file",
         bodyFile,
       ]);
-      return pr;
+      return existing;
     }
     const out = ghOk([
       "pr",
@@ -1108,6 +1196,10 @@ function cmdShip(args, ctx) {
       "start a ticket first: node tools/ticket.mjs start <N>",
     );
   }
+  // An open PR from an earlier ship may still hold an auto-merge request: cancel it before
+  // anything else is decided, so nothing merges while this ship re-checks the change.
+  const earlier = openPr(repo, branch);
+  if (earlier) disarmAutoMerge(repo, earlier.number);
   const evidenceDir = `.trellis/evidence/${n}/`;
   const dirty = dirtyOutside(evidenceDir);
   if (dirty.length) {
@@ -1202,8 +1294,8 @@ function cmdShip(args, ctx) {
     );
   }
 
-  // (6) pull request
-  const hits = protectedFiles(changedFiles(), policy);
+  // (6) pull request; protection comes from main's policy and this branch's, never this one alone
+  const hits = shipProtectedHits(changedFiles(), basePolicy(), policy);
   const summary = run("node", ["tools/evidence.mjs", "summary"]);
   if (summary.code !== 0) {
     throw new Refusal(
@@ -1213,34 +1305,64 @@ function cmdShip(args, ctx) {
   }
   const pr = upsertPr(repo, branch, issue.title, renderPrBody(n, summary.out, hits));
 
-  // (7) In review
+  // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
   board.ensureStatus(n, issue.url, inReview);
-
-  // (8) protected paths or auto-merge disabled: a human merges
-  if (hits.length || !enabled) {
-    gitOk(["checkout", "main"]);
-    // Built-in project workflows may overwrite Status after PR linking: verify once more.
-    sleep(STATUS_SETTLE_MS);
-    board.ensureStatus(n, issue.url, inReview);
-    say(`awaiting human merge: ${pr.url}`);
-    if (hits.length) {
-      for (const hit of hits) say(`  ${hit.file} ← ${hit.pattern}`);
-    } else {
-      say("  autoMerge.enabled is false in .trellis/policy.json");
+  const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
+  try {
+    let plan = shipPlan(inputs);
+    if (plan.path === "await-check") {
+      const sha = gitOk(["rev-parse", "HEAD"]).trim();
+      say(`ship: waiting for the ${PROTECTED_CHECK} check on ${sha.slice(0, 7)}`);
+      inputs.protectedCheck = waitForProtectedCheck(repo, sha);
+      plan = shipPlan(inputs);
     }
-    return;
-  }
+    if (plan.disarm) disarmAutoMerge(repo, pr.number);
 
-  // (9) merge when checks are green
-  const methodFlag = `--${method}`;
-  if (mode === "native") {
-    ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+    // (8) protected paths, a failed protected-paths check, or auto-merge disabled: a human merges
+    if (plan.path === "human") {
+      gitOk(["checkout", "main"]);
+      // Built-in project workflows may overwrite Status after PR linking: verify once more.
+      sleep(STATUS_SETTLE_MS);
+      board.ensureStatus(n, issue.url, inReview);
+      say(`awaiting human merge: ${pr.url}`);
+      if (hits.length) {
+        for (const hit of hits) say(`  ${hit.file} ← ${hit.pattern}`);
+      } else if (!enabled) {
+        say("  autoMerge.enabled is false in .trellis/policy.json");
+      } else {
+        say(`  check ${PROTECTED_CHECK} concluded ${inputs.protectedCheck} on the PR head`);
+      }
+      return;
+    }
+
+    // (9) merge when checks are green
+    const methodFlag = `--${method}`;
+    if (plan.arm) {
+      inputs.armed = true;
+      ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+    }
+    waitForChecks(repo, pr.number);
+    if (mode === "poll") {
+      ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
+    }
+    waitForMerge(repo, pr.number);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const plan = shipPlan({ ...inputs, refused: true });
+    const followUps = [];
+    try {
+      if (plan.disarm) disarmAutoMerge(repo, pr.number);
+    } catch (disarmError) {
+      followUps.push(disarmError.message);
+    }
+    try {
+      board.ensureStatus(n, issue.url, board.option("Status", plan.status));
+    } catch (statusError) {
+      followUps.push(`could not set #${n} to ${plan.status}: ${statusError.message}`);
+    }
+    if (followUps.length) error.message += `\nalso: ${followUps.join("\nalso: ")}`;
+    throw error;
   }
-  waitForChecks(repo, pr.number);
-  if (mode === "poll") {
-    ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
-  }
-  waitForMerge(repo, pr.number);
 
   // (10) back on an up-to-date main, ticket Done
   finishMerged(board, n, issue.url, branch, pr.url, done);

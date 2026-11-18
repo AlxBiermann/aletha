@@ -1,20 +1,45 @@
-// Best-effort guard against shell commands that bypass the Trellis ship path.
-// Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on stdout).
+// Advisory guard against shell commands that bypass the Trellis ship path.
+// Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on
+// stdout); hook input it cannot read or parse is denied.
+//
+// Advisory, not a control: it runs from the working tree, so the agent it guards can edit it, and
+// it sees only the command line. Scripts a command runs (`bash x.sh`, `node x.mjs`) are not
+// inspected and stay allowed. The real controls are base-branch CI (the `protected-paths` job and
+// the required `gate` check) and a separate, least-privilege agent identity (#29).
 import fs from "node:fs";
 
 const SHIP = "`node tools/ticket.mjs ship`";
 const PREFIX = "Trellis command guard: ";
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
-const WRAPPERS = new Set(["command", "exec", "nohup", "sudo", "time", "builtin", "nice"]);
+// Words the shell reads before a command (`if gh …`, `do gh …`, `! gh …`, `{ gh …`).
+const RESERVED = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{"]);
+// Wrapper commands, each with the options whose separate value is not the wrapped program.
+const WRAPPERS = new Map([
+  ["command", []],
+  ["exec", []],
+  ["nohup", []],
+  ["sudo", []],
+  ["time", []],
+  ["builtin", []],
+  ["nice", []],
+  ["npx", ["-p", "--package"]],
+  ["xargs", ["-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s"]],
+]);
+const PNPM_RUNNERS = new Set(["exec", "dlx"]);
+const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
 const HOOKS_PATH = /core\.hookspath/i;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const API_MERGE = /pulls\/[^/\s]+\/merge\b|\b(mergePullRequest|enablePullRequestAutoMerge)\b/;
+// Stands in for a command substitution inside a word, so a word built at run time stays visible.
+const SUBSTITUTION = "$(…)";
+const DYNAMIC_WORD = /[$`]/;
 const MAX_DEPTH = 5;
 const ALLOW = Object.freeze({ allowed: true, reason: null });
 
 const REASONS = {
   merge: `\`gh pr merge\` and API merges are reserved for ${SHIP}; it enables auto-merge only when policy allows, and protected-path PRs wait for a human merge.`,
-  settings: `changing rulesets or branch protection is a human decision. Ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
+  settings: `changing rulesets, branch protection, workflows or repository settings is a human decision. Ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
+  token: `\`gh auth token\` hands out the credential that can merge outside the ship path. Use \`gh\` commands directly and finish with ${SHIP}.`,
   force: `force-pushing is blocked. Integrate with \`git merge origin/main\`, then finish with ${SHIP}.`,
   pushNoVerify: `skipping the pre-push gate is blocked. Fix what the gate reports, then finish with ${SHIP}.`,
   pushMain: `pushing to main is blocked. Work on the ticket branch and finish with ${SHIP}.`,
@@ -36,9 +61,47 @@ function isLongOption(arg, full, min) {
   return name.length >= min && full.startsWith(name);
 }
 
+// Splits argv into positional words and `[name, value]` options. `valueFlags` names the options
+// that take a separate value; `--name=value` and attached short values (`-Ro/r`, `-sd@body`) are
+// split as well. Options outside `valueFlags` get the value `null`.
+function scanArgs(args, valueFlags) {
+  const positional = [];
+  const options = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--") {
+      positional.push(...args.slice(i + 1));
+      break;
+    }
+    if (arg.startsWith("--")) {
+      const eq = arg.indexOf("=");
+      if (eq !== -1) options.push([arg.slice(0, eq), arg.slice(eq + 1)]);
+      else options.push([arg, valueFlags.has(arg) ? (args[++i] ?? "") : null]);
+    } else if (arg.length > 1 && arg.startsWith("-")) {
+      for (let j = 1; j < arg.length; j++) {
+        const name = `-${arg[j]}`;
+        if (valueFlags.has(name)) {
+          options.push([name, j + 1 < arg.length ? arg.slice(j + 1) : (args[++i] ?? "")]);
+          break;
+        }
+        options.push([name, null]);
+      }
+    } else {
+      positional.push(arg);
+    }
+  }
+  return { positional, options };
+}
+
+function optionValues(options, names) {
+  return options.filter(([name]) => names.has(name)).map(([, value]) => value);
+}
+
 // Splits a shell command into simple-command word lists. Command substitutions ($(…), `…`) are
-// returned separately in `nested`. Quotes, escapes, comments, redirections and heredoc bodies are
-// handled well enough for a guard; this is not a full shell parser.
+// returned separately in `nested` and leave `SUBSTITUTION` in their word. Quotes, escapes,
+// comments, redirections and heredoc bodies are handled well enough for a guard; this is not a
+// full shell parser. Separators (`;`, `&`, `|`, `(`, `)`, newline) end a simple command, so a
+// subshell `( … )` reads like a group `{ …; }`.
 function parse(cmd) {
   const segments = [];
   const nested = [];
@@ -123,16 +186,22 @@ function parse(cmd) {
       inWord = true;
       for (i++; i < cmd.length && cmd[i] !== '"'; i++) {
         if (cmd[i] === "\\" && i + 1 < cmd.length) word += cmd[++i];
-        else if (cmd[i] === "$" && cmd[i + 1] === "(") i = captureParen(i + 2);
-        else if (cmd[i] === "`") i = captureBacktick(i + 1);
-        else word += cmd[i];
+        else if (cmd[i] === "$" && cmd[i + 1] === "(") {
+          i = captureParen(i + 2);
+          word += SUBSTITUTION;
+        } else if (cmd[i] === "`") {
+          i = captureBacktick(i + 1);
+          word += SUBSTITUTION;
+        } else word += cmd[i];
       }
     } else if (c === "$" && cmd[i + 1] === "(") {
       inWord = true;
       i = captureParen(i + 2);
+      word += SUBSTITUTION;
     } else if (c === "`") {
       inWord = true;
       i = captureBacktick(i + 1);
+      word += SUBSTITUTION;
     } else if (c === "#" && !inWord) {
       const end = cmd.indexOf("\n", i);
       i = end === -1 ? cmd.length : end - 1;
@@ -160,40 +229,103 @@ function parse(cmd) {
   return { segments, nested };
 }
 
-// Strips env assignments and wrapper commands (`env`, `sudo`, `timeout 5`, …).
+// Skips the options of a wrapper; `valueFlags` take a separate value. Returns the next index.
+function skipOptions(argv, start, valueFlags) {
+  let i = start;
+  while (i < argv.length && argv[i].startsWith("-") && argv[i] !== "-") {
+    if (argv[i] === "--") return i + 1;
+    i += valueFlags.includes(argv[i]) ? 2 : 1;
+  }
+  return i;
+}
+
+// Strips env assignments, shell reserved words and wrapper commands (`env`, `sudo`, `timeout 5`,
+// `pnpm exec`, `npx`, `xargs`, …).
 function resolveProgram(argv) {
   const assignments = [];
   let i = 0;
   for (;;) {
     while (i < argv.length && ASSIGNMENT.test(argv[i])) assignments.push(argv[i++]);
-    const name = basename(argv[i] ?? "");
-    if (name === "env") {
-      i++;
-      while (i < argv.length && argv[i].startsWith("-")) i += argv[i] === "-u" ? 2 : 1;
-    } else if (name === "timeout") {
-      i++;
-      while (i < argv.length && argv[i].startsWith("-")) i++;
-      i++;
-    } else if (WRAPPERS.has(name)) {
-      i++;
-      while (i < argv.length && argv[i].startsWith("-")) i++;
-    } else {
-      return { assignments, program: name, args: argv.slice(i + 1) };
-    }
+    const word = argv[i] ?? "";
+    const name = basename(word);
+    if (RESERVED.has(word)) i++;
+    else if (name === "env") i = skipOptions(argv, i + 1, ["-u"]);
+    else if (name === "timeout") i = skipOptions(argv, i + 1, []) + 1;
+    else if (name === "pnpm" && PNPM_RUNNERS.has(argv[i + 1])) i = skipOptions(argv, i + 2, []);
+    else if (WRAPPERS.has(name)) i = skipOptions(argv, i + 1, WRAPPERS.get(name));
+    else return { assignments, program: name, args: argv.slice(i + 1) };
   }
 }
 
+// gh options that take a separate value, so their value is not read as a subcommand or endpoint.
+const GH_VALUE_FLAGS = new Set([
+  "-R",
+  "--repo",
+  "-h",
+  "--hostname",
+  "-X",
+  "--method",
+  "-H",
+  "--header",
+  "-f",
+  "--raw-field",
+  "-F",
+  "--field",
+  "--input",
+  "-q",
+  "--jq",
+  "-t",
+  "--template",
+  "-p",
+  "--preview",
+  "--cache",
+]);
+const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
+const GH_SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
+
 function checkGh(args) {
-  const api = args.includes("api");
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "pr" && args[i + 1] === "merge") return deny("merge");
-    if (API_MERGE.test(arg)) return deny("merge");
-    if (api && (/rulesets/.test(arg) || /branches\/\S+\/protection/.test(arg))) {
-      return deny("settings");
-    }
-  }
-  return ALLOW;
+  const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
+  const [group = "", command = ""] = positional;
+  if (group === "pr" && (command === "merge" || DYNAMIC_WORD.test(command))) return deny("merge");
+  if (group === "auth" && command === "token") return deny("token");
+  if (group === "workflow" && command === "disable") return deny("settings");
+  if (group === "repo" && command === "edit") return deny("settings");
+  if (group !== "api") return ALLOW;
+  const endpoints = positional.slice(1);
+  if (endpoints.some((endpoint) => GH_SETTINGS_ENDPOINT.test(endpoint))) return deny("settings");
+  const request = [...endpoints, ...optionValues(options, GH_FIELD_FLAGS)];
+  return request.some((text) => API_MERGE.test(text)) ? deny("merge") : ALLOW;
+}
+
+// curl and wget options that carry the URL or request body (inspected), and the other options that
+// take a separate value (headers, method, output, …; not inspected).
+const CURL_REQUEST_FLAGS = new Set([
+  "-d",
+  "--data",
+  "--data-ascii",
+  "--data-binary",
+  "--data-raw",
+  "--data-urlencode",
+  "--json",
+  "--url",
+]);
+const CURL_VALUE_FLAGS = new Set([
+  ...CURL_REQUEST_FLAGS,
+  ...["-H", "--header", "-X", "--request", "-o", "--output", "-u", "--user", "-A", "--user-agent"],
+  ...["-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar", "-w", "--write-out"],
+]);
+const WGET_REQUEST_FLAGS = new Set(["--post-data", "--body-data"]);
+const WGET_VALUE_FLAGS = new Set([
+  ...WGET_REQUEST_FLAGS,
+  ...["--method", "--header", "-O", "--output-document", "-o", "--output-file"],
+  ...["-U", "--user-agent", "--user", "--password"],
+]);
+
+// Denies an API merge in the URL or request body of a curl or wget call.
+function checkHttp(args, valueFlags, requestFlags) {
+  const { positional, options } = scanArgs(args, valueFlags);
+  const request = [...positional, ...optionValues(options, requestFlags)];
+  return request.some((text) => API_MERGE.test(text)) ? deny("merge") : ALLOW;
 }
 
 const PUSH_VALUE_LONG = new Set(["--push-option", "--repo", "--receive-pack", "--exec"]);
@@ -234,6 +366,8 @@ function checkPush(args) {
 }
 
 const COMMIT_VALUE_SHORT = "mFcCt";
+// Short options whose value can only be attached (`-uno`): the rest of the word is the value.
+const COMMIT_ATTACHED_SHORT = "u";
 const COMMIT_VALUE_LONG = new Set([
   "--message",
   "--file",
@@ -262,6 +396,7 @@ function checkCommit(args) {
           if (j === arg.length - 1) i++;
           break;
         }
+        if (COMMIT_ATTACHED_SHORT.includes(arg[j])) break;
       }
     }
   }
@@ -309,6 +444,12 @@ function checkGit(args) {
 function checkArgv(argv, depth) {
   const { assignments, program, args } = resolveProgram(argv);
   if (assignments.some((assignment) => HOOKS_PATH.test(assignment))) return deny("hooksPath");
+  if (
+    DECLARATIONS.has(program) &&
+    args.some((arg) => ASSIGNMENT.test(arg) && HOOKS_PATH.test(arg))
+  ) {
+    return deny("hooksPath");
+  }
   if (SHELLS.has(program)) {
     const flag = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
     return flag !== -1 && flag + 1 < args.length ? inspect(args[flag + 1], depth + 1) : ALLOW;
@@ -316,6 +457,8 @@ function checkArgv(argv, depth) {
   if (program === "eval") return inspect(args.join(" "), depth + 1);
   if (program === "gh") return checkGh(args);
   if (program === "git") return checkGit(args);
+  if (program === "curl") return checkHttp(args, CURL_VALUE_FLAGS, CURL_REQUEST_FLAGS);
+  if (program === "wget") return checkHttp(args, WGET_VALUE_FLAGS, WGET_REQUEST_FLAGS);
   return ALLOW;
 }
 
@@ -337,15 +480,22 @@ export function checkCommand(cmd) {
   return inspect(String(cmd), 0);
 }
 
-if (import.meta.main) {
-  let command = "";
+// Fails closed: a command it cannot read is denied, not waved through.
+function hookVerdict() {
+  let command;
   try {
-    const input = JSON.parse(fs.readFileSync(0, "utf8"));
-    command = String(input?.tool_input?.command ?? "");
+    command = String(JSON.parse(fs.readFileSync(0, "utf8"))?.tool_input?.command ?? "");
   } catch (error) {
-    process.stderr.write(`command-guard: unreadable hook input (${error.message})\n`);
+    return {
+      allowed: false,
+      reason: `${PREFIX}unreadable hook input (${error.message}); the command was not checked, so it is denied.`,
+    };
   }
-  const verdict = checkCommand(command);
+  return checkCommand(command);
+}
+
+if (import.meta.main) {
+  const verdict = hookVerdict();
   if (!verdict.allowed) {
     const output = {
       hookSpecificOutput: {

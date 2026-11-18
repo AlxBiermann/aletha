@@ -8,6 +8,8 @@ import {
   proofIds,
   relatedStatusLines,
   renderPrBody,
+  shipPlan,
+  shipProtectedHits,
   slug,
 } from "./ticket.mjs";
 
@@ -215,5 +217,85 @@ describe("renderPrBody", () => {
     expect(text).toContain("## Evidence\n\n| id |\n");
     expect(text).toContain("## Protected paths\n\n- `tools/x.mjs` ← `tools/**`\n");
     expect(renderPrBody(3, "", [])).toContain("## Protected paths\n\nnone\n");
+  });
+});
+
+describe("ship plan", () => {
+  const native = { enabled: true, mode: "native" };
+  const hit = { file: "tools/x.mjs", pattern: "tools/**" };
+  const human = { path: "human", disarm: true, arm: false, status: "In review" };
+
+  it("protected hits take the human path with a disarm step", () => {
+    const plan = shipPlan({ hits: [hit], autoMerge: native, protectedCheck: null, armed: false });
+    expect(plan).toEqual(human);
+  });
+
+  it("no local hits but a failed protected-paths check take the human path", () => {
+    for (const protectedCheck of ["failure", "cancelled", "timed_out"]) {
+      const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck, armed: false });
+      expect(plan).toEqual(human);
+    }
+  });
+
+  it("a refusal after arming disarms and sets the status back to In progress", () => {
+    const inputs = { hits: [], autoMerge: native, protectedCheck: "success", refused: true };
+    expect(shipPlan({ ...inputs, armed: true })).toEqual({
+      path: "refuse",
+      disarm: true,
+      arm: false,
+      status: "In progress",
+    });
+    expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
+      disarm: false,
+      status: "In progress",
+    });
+  });
+
+  it("autoMerge.enabled=false takes the human path", () => {
+    const autoMerge = { enabled: false, mode: "native" };
+    const plan = shipPlan({ hits: [], autoMerge, protectedCheck: "success", armed: false });
+    expect(plan).toEqual(human);
+  });
+
+  it("no hits wait for the protected-paths check before arming", () => {
+    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    expect(plan).toEqual({ path: "await-check", disarm: false, arm: false, status: "In review" });
+  });
+
+  it("no hits and a successful protected-paths check arm auto-merge", () => {
+    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false });
+    expect(plan).toEqual({ path: "merge", disarm: false, arm: true, status: "In review" });
+    const poll = { enabled: true, mode: "poll" };
+    expect(
+      shipPlan({ hits: [], autoMerge: poll, protectedCheck: "success", armed: false }),
+    ).toEqual({ path: "merge", disarm: false, arm: false, status: "In review" });
+  });
+});
+
+describe("ship protected hits from base policy and head policy", () => {
+  const base = { protectedPaths: [".github/**", "tools/**", ".trellis/policy.json"] };
+
+  it("a head policy without tools/** still hits tools/x.mjs when the base policy lists it", () => {
+    const head = { protectedPaths: [".github/**", ".trellis/policy.json"] };
+    const files = ["tools/x.mjs", ".trellis/policy.json", "README.md"];
+    expect(shipProtectedHits(files, base, head)).toEqual([
+      { file: "tools/x.mjs", pattern: "tools/**" },
+      { file: ".trellis/policy.json", pattern: ".trellis/policy.json" },
+    ]);
+  });
+
+  it("an empty head protectedPaths yields the same hits as the base policy alone", () => {
+    const files = ["tools/x.mjs", ".github/workflows/x.yml", "packages/core/src/a.ts"];
+    expect(shipProtectedHits(files, base, { protectedPaths: [] })).toEqual(
+      shipProtectedHits(files, base, base),
+    );
+    expect(shipProtectedHits(files, base, { protectedPaths: [] })).toHaveLength(2);
+  });
+
+  it("patterns added by the head policy count too", () => {
+    const head = { protectedPaths: ["docs/**"] };
+    expect(shipProtectedHits(["docs/a.md"], base, head)).toEqual([
+      { file: "docs/a.md", pattern: "docs/**" },
+    ]);
   });
 });
