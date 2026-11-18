@@ -1,30 +1,48 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   Refusal,
   blockTicket,
   checksState,
+  criteriaHash,
+  criteriaRequired,
+  criteriaSection,
+  criteriaVerdict,
+  freezeCriteria,
   lintTicketBody,
   mergePrBody,
   newTicket,
+  normaliseCriteria,
   parseBlockers,
   parsePorcelainZ,
   parseRelated,
   parseTicketFile,
   prTitle,
   proofIds,
+  recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
+  resumeNotice,
   shipPlan,
   shipProtectedHits,
   shipRunsGate,
   slug,
   startStatusDecision,
+  trustedMainRed,
   watchVerdict,
 } from "./ticket.mjs";
+import { textHash } from "./lib/evidence-bundle.mjs";
 import { loadPolicy } from "./lib/policy.mjs";
 
 const SECTIONS = {
@@ -815,12 +833,520 @@ describe("coverage --root", () => {
       expect(partial.status).toBe(1);
 
       bundle([run("P1"), run("P2")]);
+      const writeCriteria = (record) =>
+        writeFileSync(join(evidenceDir, "criteria.json"), JSON.stringify(record));
+      const at = "2026-11-18";
+      const frozen = freezeCriteria({ issue: 7, criteria: normaliseCriteria(issue.body), at });
+      writeCriteria(frozen);
       const full = coverage(["--root", dir], stubbed);
       expect(full.stderr).toBe("");
-      expect(full.stdout).toBe("coverage: P1, P2 captured for #7\n");
+      expect(full.stdout).toBe(
+        "coverage: P1, P2 captured for #7\ncoverage: proof criteria are the ones frozen at start\n",
+      );
       expect(full.status).toBe(0);
+
+      const before = freezeCriteria({
+        issue: 7,
+        criteria: "- [ ] **P1** one\n- [ ] **P2** zwei",
+        at,
+      });
+      writeCriteria(before);
+      const changed = coverage(["--root", dir], stubbed);
+      expect(changed.stderr).toContain("the proof criteria of #7 changed after start");
+      expect(changed.stderr).toContain('ship --criteria-changed "<reason>"');
+      expect(changed.status).toBe(1);
+
+      const liveHash = criteriaHash(issue.body);
+      writeCriteria(recordCriteriaChange(before, { liveHash, reason: "P2 in English", at }));
+      const recorded = coverage(["--root", dir], stubbed);
+      expect(recorded.stderr).toBe("");
+      expect(recorded.stdout).toContain(
+        "coverage: proof criteria are changed after start: P2 in English\n",
+      );
+      expect(recorded.status).toBe(0);
+
+      writeCriteria({ ...frozen, criteria: "- [ ] **P1** one" });
+      const tampered = coverage(["--root", dir], stubbed);
+      expect(tampered.stderr).toContain("the frozen proof criteria of #7 are invalid");
+      expect(tampered.stderr).toContain('"hash" is not the sha256 of "criteria"');
+      expect(tampered.status).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("criteria hash", () => {
+  const criteria = SECTIONS["Proof criteria"];
+
+  it("keeps the hash when a box is ticked or unticked", () => {
+    const unticked = body({ "Proof criteria": criteria.replace("- [x]", "- [ ]") });
+    const ticked = body({ "Proof criteria": criteria.replaceAll("- [ ]", "- [x]") });
+    expect(criteriaHash(ticked)).toBe(criteriaHash(unticked));
+    expect(criteriaHash(body())).toBe(criteriaHash(unticked));
+    expect(criteriaHash(body({ "Proof criteria": criteria.replace("- [x]", "- [X]") }))).toBe(
+      criteriaHash(unticked),
+    );
+  });
+
+  it("keeps the hash with CRLF endings and trailing spaces", () => {
+    const crlf = body().replace(/\n/g, "\r\n");
+    const trailing = body({ "Proof criteria": criteria.replace(/\n/g, "  \t\n") + "   " });
+    expect(criteriaHash(crlf)).toBe(criteriaHash(body()));
+    expect(criteriaHash(trailing)).toBe(criteriaHash(body()));
+  });
+
+  it("changes the hash when a word in a criterion changes", () => {
+    const edited = body({ "Proof criteria": criteria.replace("names", "mentions") });
+    expect(criteriaHash(edited)).not.toBe(criteriaHash(body()));
+    expect(criteriaHash(body())).toBe(textHash(normaliseCriteria(body())));
+    expect(normaliseCriteria(body())).toBe(criteria.replace("- [x]", "- [ ]"));
+  });
+
+  it("throws on a body without the section", () => {
+    expect(() => criteriaHash(body({ "Proof criteria": null }))).toThrow(
+      'the body has no "## Proof criteria" section',
+    );
+    expect(() => criteriaHash(body({ "Proof criteria": "<!-- only a comment -->" }))).toThrow(
+      "Proof criteria",
+    );
+  });
+});
+
+describe("criteria verdict", () => {
+  const frozen = freezeCriteria({ issue: 7, criteria: "- [ ] **P1** one", at: "2026-11-18" });
+  const other = textHash("- [ ] **P1** one, sharper");
+
+  it("passes the frozen hash", () => {
+    expect(frozen.hash).toBe(textHash("- [ ] **P1** one"));
+    expect(criteriaVerdict({ frozen, liveHash: frozen.hash, issue: 7 })).toEqual({
+      ok: true,
+      reason: null,
+    });
+  });
+
+  it("fails a different hash without a recorded change and names --criteria-changed", () => {
+    const verdict = criteriaVerdict({ frozen, liveHash: other, issue: 7 });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.cause).toContain("the proof criteria of #7 changed after start");
+    expect(verdict.cause).toContain(".trellis/evidence/7/criteria.json");
+    expect(verdict.next).toContain('ship --criteria-changed "<reason>"');
+  });
+
+  it("passes the hash of the last change and returns its reason", () => {
+    const changed = recordCriteriaChange(frozen, { liveHash: other, reason: "sharper", at: "x" });
+    expect(changed.changes).toEqual([{ at: "x", hash: other, reason: "sharper" }]);
+    expect(criteriaVerdict({ frozen: changed, liveHash: other, issue: 7 })).toEqual({
+      ok: true,
+      reason: "sharper",
+    });
+    const third = textHash("- [ ] **P1** three");
+    expect(criteriaVerdict({ frozen: changed, liveHash: third, issue: 7 }).ok).toBe(false);
+    expect(recordCriteriaChange(changed, { liveHash: other, reason: "again", at: "y" })).toBe(null);
+  });
+
+  it("fails a missing frozen file and names start", () => {
+    const verdict = criteriaVerdict({ frozen: null, liveHash: other, issue: 7 });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.cause).toContain("#7 has no frozen proof criteria");
+    expect(verdict.next).toContain("node tools/ticket.mjs start 7");
+  });
+
+  it("requires a frozen file unless the judge on origin/main predates criteria.json", () => {
+    expect(criteriaRequired(null)).toBe(true);
+    expect(criteriaRequired('const CRITERIA_FILE = "criteria.json";')).toBe(true);
+    expect(criteriaRequired('const REVIEW_FILE = "review.json";')).toBe(false);
+  });
+});
+
+describe("trusted main-red", () => {
+  const labels = [{ name: "main-red" }];
+
+  it("trusts a main-red issue the Actions bot filed (gh JSON and REST)", () => {
+    expect(trustedMainRed({ labels, author: { is_bot: true, login: "app/github-actions" } })).toBe(
+      true,
+    );
+    expect(trustedMainRed({ labels, user: { login: "github-actions[bot]", type: "Bot" } })).toBe(
+      true,
+    );
+  });
+
+  it("does not trust a self-labelled issue, another bot, or a CI issue without the label", () => {
+    expect(trustedMainRed({ labels, author: { is_bot: false, login: "AlxBiermann" } })).toBe(false);
+    expect(trustedMainRed({ labels, author: { is_bot: true, login: "app/dependabot" } })).toBe(
+      false,
+    );
+    expect(trustedMainRed({ labels, author: { is_bot: false, login: "app/github-actions" } })).toBe(
+      false,
+    );
+    expect(trustedMainRed({ labels })).toBe(false);
+    expect(
+      trustedMainRed({ labels: [], author: { is_bot: true, login: "app/github-actions" } }),
+    ).toBe(false);
+  });
+});
+
+describe("resume notice", () => {
+  it("names the branch and the count and lists the commits", () => {
+    expect(resumeNotice("agent/7-x", ["b2 feat: two", "a1 feat: one"])).toBe(
+      "resuming agent/7-x: 2 commits not on main\n  b2 feat: two\n  a1 feat: one",
+    );
+    expect(resumeNotice("agent/7-x", ["a1 feat: one"])).toBe(
+      "resuming agent/7-x: 1 commit not on main\n  a1 feat: one",
+    );
+    expect(resumeNotice("agent/7-x", [])).toBe("resuming agent/7-x: 0 commits not on main");
+  });
+
+  it("lists at most 20 commits, the newest", () => {
+    const commits = Array.from({ length: 25 }, (_, i) => `c${i} commit ${i}`);
+    const lines = resumeNotice("agent/7-x", commits).split("\n");
+    expect(lines[0]).toBe("resuming agent/7-x: 25 commits not on main (newest 20 shown)");
+    expect(lines.slice(1)).toEqual(commits.slice(0, 20).map((c) => `  ${c}`));
+  });
+});
+
+describe("criteria section", () => {
+  const text = "- [ ] **P1** one\n- [ ] **P2** `two`";
+  const frozen = freezeCriteria({ issue: 7, criteria: text, at: "2026-11-18" });
+
+  it("shows the frozen hash and date and no change for the frozen text", () => {
+    expect(criteriaSection(frozen, text)).toBe(
+      [
+        `Frozen at \`start\` on 2026-11-18: sha256 \`${frozen.hash}\` (\`.trellis/evidence/7/criteria.json\`).`,
+        "",
+        "The live criteria equal the frozen ones.",
+      ].join("\n"),
+    );
+  });
+
+  it("lists each change with date and reason and the removed and added lines", () => {
+    const live = "- [ ] **P1** one, sharper\n- [ ] **P2** `two`\n- [ ] **P3** three";
+    const first = recordCriteriaChange(frozen, {
+      liveHash: textHash("- [ ] **P1** one, sharp"),
+      reason: "P1 was vague",
+      at: "2026-11-19",
+    });
+    const changed = recordCriteriaChange(first, {
+      liveHash: textHash(live),
+      reason: "a review fix\nneeds P3",
+      at: "2026-11-20",
+    });
+    const section = criteriaSection(changed, live);
+    expect(section).toContain("Changed after `start` (`ship --criteria-changed`):");
+    expect(section).toContain(
+      `- 2026-11-19, now sha256 \`${textHash("- [ ] **P1** one, sharp").slice(0, 12)}\`: P1 was vague`,
+    );
+    expect(section).toContain(
+      `- 2026-11-20, now sha256 \`${textHash(live).slice(0, 12)}\`: a review fix needs P3`,
+    );
+    expect(section).toContain(
+      "```diff\n-- [ ] **P1** one\n+- [ ] **P1** one, sharper\n+- [ ] **P3** three\n```",
+    );
+  });
+
+  it("is part of the PR body before the evidence and replaces an old one on re-ship", () => {
+    const section = criteriaSection(frozen, text);
+    const generated = renderPrBody(7, "| id |\n", [], null, section);
+    expect(generated).toContain(`Closes #7\n\n## Proof criteria\n\n${section}\n\n## Evidence`);
+    const stale = renderPrBody(7, "| id |\n", [], null, "stale criteria");
+    const merged = mergePrBody(`${stale}\n## Notes\n\nkeep\n`, generated);
+    expect(merged.split("## Proof criteria")).toHaveLength(2);
+    expect(merged).not.toContain("stale criteria");
+    expect(merged.endsWith("## Notes\n\nkeep\n")).toBe(true);
+  });
+
+  it("says when nothing is frozen (transition)", () => {
+    expect(criteriaSection(null, text)).toContain("Not frozen");
+  });
+});
+
+// A stub `gh` for scratch repos: answers from `state.json` next to it, writes Status changes back,
+// and fails on any call it does not know, so a test sees every new GitHub call.
+const STUB_GH = `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const file = path.join(__dirname, "state.json");
+const state = JSON.parse(fs.readFileSync(file, "utf8"));
+const args = process.argv.slice(2);
+const flag = (name) => args[args.indexOf(name) + 1];
+const out = (value) => {
+  process.stdout.write(JSON.stringify(value) + "\\n");
+  process.exit(0);
+};
+const [group, verb] = args;
+if (group === "issue" && verb === "view") {
+  const issue = state.issues[args[2]];
+  if (issue) out(issue);
+}
+if (group === "issue" && verb === "list") out(flag("--label") === "main-red" ? state.red : []);
+if (group === "pr" && verb === "list") out([]);
+if (group === "project" && verb === "item-edit") {
+  const item = state.items.find((i) => "I" + i.number === flag("--id"));
+  item.status = flag("--single-select-option-id");
+  fs.writeFileSync(file, JSON.stringify(state));
+  out({});
+}
+if (group === "api" && verb === "graphql") {
+  const query = args.find((a) => a.startsWith("query=")) ?? "";
+  if (query.includes("fields(first:")) {
+    const options = ["Backlog", "Ready", "In progress", "In review", "Done"];
+    const status = { id: "STATUS", name: "Status", options: options.map((n) => ({ id: n, name: n })) };
+    out({ data: { repositoryOwner: { projectV2: { id: "PROJECT", fields: { nodes: [status] } } } } });
+  }
+  const node = (i) => ({
+    id: "I" + i.number,
+    content: { number: i.number, state: "OPEN", title: state.issues[i.number].title,
+      repository: { nameWithOwner: state.repo } },
+    status: i.status ? { name: i.status } : null,
+    priority: null,
+  });
+  if (query.includes("projectItems")) {
+    const n = Number(args.find((a) => a.startsWith("number=")).slice(7));
+    const items = state.items.filter((i) => i.number === n);
+    const nodes = items.map((i) => ({ id: "I" + n, project: { number: state.project }, status: node(i).status }));
+    out({ data: { repository: { issue: { projectItems: { nodes } } } } });
+  }
+  const page = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: state.items.map(node) };
+  out({ data: { repositoryOwner: { projectV2: { items: page } } } });
+}
+process.stderr.write("stub gh: unexpected call: " + args.join(" ") + "\\n");
+process.exit(1);
+`;
+
+/**
+ * A scratch clone of this repo's `tools/` and policy with a bare `origin` and the stub `gh` first
+ * on PATH. `oldJudge`: origin/main's evidence-bundle module predates `criteria.json` (its working
+ * tree copy is the current one, uncommitted). Git reads no global or system config.
+ */
+function scratchRepo({ oldJudge = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-scratch-"));
+  const repo = join(dir, "repo");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const source = join(import.meta.dirname, "..");
+  const skip = /[\\/](vendor|fixtures)$|\.test\.mjs$/;
+  cpSync(join(source, "tools"), join(repo, "tools"), {
+    recursive: true,
+    filter: (path) => !skip.test(path),
+  });
+  cpSync(join(source, ".trellis", "policy.json"), join(repo, ".trellis", "policy.json"));
+  const policy = loadPolicy(repo);
+  const env = {
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+    HOME: process.env.HOME,
+    NO_COLOR: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+  };
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "probe");
+  git("config", "user.email", "probe@example.invalid");
+  const bundleModule = join(repo, "tools", "lib", "evidence-bundle.mjs");
+  const current = readFileSync(bundleModule, "utf8");
+  if (oldJudge) writeFileSync(bundleModule, "// the judge before frozen proof criteria\n");
+  git("add", "-A");
+  git("commit", "-qm", "main");
+  if (oldJudge) writeFileSync(bundleModule, current);
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin.git")], { env });
+  git("remote", "add", "origin", join(dir, "origin.git"));
+  git("push", "-q", "origin", "main");
+  git("fetch", "-q", "origin");
+  writeFileSync(join(bin, "gh"), STUB_GH);
+  chmodSync(join(bin, "gh"), 0o755);
+  const state = {
+    repo: policy.board.repo,
+    project: policy.board.number,
+    issues: {},
+    items: [],
+    red: [],
+  };
+  const save = () => writeFileSync(join(bin, "state.json"), JSON.stringify(state));
+  save();
+  const node = (script, args) =>
+    spawnSync(process.execPath, [join(repo, "tools", script), ...args], {
+      cwd: repo,
+      encoding: "utf8",
+      env,
+    });
+  return {
+    repo,
+    prefix: policy.branchPrefix,
+    git,
+    /** Applies `edit` to the stub's state (re-read, so Status changes made by tools persist). */
+    state(edit) {
+      Object.assign(state, JSON.parse(readFileSync(join(bin, "state.json"), "utf8")));
+      edit(state);
+      save();
+    },
+    ticket: (...args) => node("ticket.mjs", args),
+    evidence: (...args) => node("evidence.mjs", args),
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function scratchIssue(n, overrides = {}) {
+  return {
+    number: n,
+    title: `probe ${n}`,
+    body: body(),
+    state: "OPEN",
+    url: `https://example.invalid/issues/${n}`,
+    labels: [],
+    author: { is_bot: false, login: "AlxBiermann" },
+    ...overrides,
+  };
+}
+
+describe("coverage --root in a scratch repo", () => {
+  it("fails a missing criteria.json once the judge on origin/main knows it, not before", () => {
+    for (const oldJudge of [false, true]) {
+      const scratch = scratchRepo({ oldJudge });
+      try {
+        scratch.state((s) => (s.issues[7] = scratchIssue(7)));
+        scratch.git("checkout", "-qb", `${scratch.prefix}7-probe`);
+        scratch.git("add", "-A");
+        scratch.git("commit", "-qm", "branch", "--allow-empty");
+        for (const id of ["P1", "P2"]) {
+          expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
+        }
+        const result = scratch.ticket("coverage");
+        if (oldJudge) {
+          expect(result.stdout).toContain(
+            "coverage: proof criteria are not frozen; the judge on origin/main does not know criteria.json",
+          );
+          expect(result.status).toBe(0);
+        } else {
+          expect(result.stderr).toContain("#7 has no frozen proof criteria");
+          expect(result.stderr).toContain("next: freeze them: node tools/ticket.mjs start 7");
+          expect(result.status).toBe(1);
+        }
+      } finally {
+        scratch.cleanup();
+      }
+    }
+  });
+});
+
+describe("start and ship against a stub gh", () => {
+  it("freezes on start, lists resumed commits, trusts only CI main-red, records changes", () => {
+    const scratch = scratchRepo();
+    const { git, ticket, prefix } = scratch;
+    const criteriaFile = (n) =>
+      join(scratch.repo, ".trellis", "evidence", String(n), "criteria.json");
+    try {
+      // A branch of #8 that exists only on origin, with two commits and no criteria.json.
+      git("checkout", "-qb", `${prefix}8-old`);
+      for (const name of ["one", "two"]) {
+        writeFileSync(join(scratch.repo, `${name}.txt`), name);
+        git("add", `${name}.txt`);
+        git("commit", "-qm", `feat: ${name}`);
+      }
+      git("push", "-q", "origin", `${prefix}8-old`);
+      git("checkout", "-q", "main");
+      git("branch", "-qD", `${prefix}8-old`);
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.issues[8] = scratchIssue(8);
+        s.items = [
+          { number: 7, status: "Ready" },
+          { number: 8, status: "In progress" },
+        ];
+      });
+
+      const resumed = ticket("start", "8");
+      expect(resumed.stderr).toBe("");
+      expect(resumed.status).toBe(0);
+      // The notice lists the branch as it was resumed, before start's freeze commit.
+      expect(git("log", "-1", "--format=%s").trim()).toBe(
+        "chore(evidence): #8 freeze proof criteria",
+      );
+      const log = git("log", "--format=%h %s", "origin/main..HEAD~1").trim().split("\n");
+      expect(resumed.stdout).toContain(
+        `branch: ${prefix}8-old\nresuming ${prefix}8-old: 2 commits not on main\n  ${log[0]}\n  ${log[1]}\ncriteria frozen now: `,
+      );
+      expect(resumed.stdout.indexOf("criteria frozen now")).toBeLessThan(
+        resumed.stdout.indexOf("# probe 8"),
+      );
+      expect(log.map((line) => line.replace(/^\S+ /, ""))).toEqual(["feat: two", "feat: one"]);
+      expect(JSON.parse(readFileSync(criteriaFile(8), "utf8")).hash).toBe(criteriaHash(body()));
+
+      scratch.state((s) => (s.items[1].status = "Done"));
+      const fresh = ticket("start", "7");
+      expect(fresh.stderr).toBe("");
+      expect(fresh.status).toBe(0);
+      expect(fresh.stdout).not.toContain("resuming");
+      expect(fresh.stdout).toContain("criteria frozen now: ");
+      expect(git("log", "-1", "--format=%s").trim()).toBe(
+        "chore(evidence): #7 freeze proof criteria",
+      );
+      expect(git("status", "--porcelain")).toBe("");
+      const frozen = readFileSync(criteriaFile(7), "utf8");
+      expect(JSON.parse(frozen)).toMatchObject({
+        issue: 7,
+        hash: criteriaHash(body()),
+        changes: [],
+      });
+
+      // A self-labelled main-red issue blocks nothing and lifts nothing; a CI-filed one refuses.
+      const red = scratchIssue(9, { labels: [{ name: "main-red" }] });
+      scratch.state((s) => {
+        s.issues[9] = red;
+        s.items.push({ number: 9, status: "Backlog" });
+        s.red = [red];
+      });
+      const again = ticket("start", "7");
+      expect(again.status).toBe(0);
+      expect(again.stdout).toContain(`resuming ${prefix}7-probe-7: 1 commit not on main`);
+      expect(again.stdout).toContain("criteria frozen ");
+      expect(readFileSync(criteriaFile(7), "utf8")).toBe(frozen);
+      expect(ticket("start", "9").stderr).toContain('#9: status is "Backlog"');
+      scratch.state((s) => {
+        const ci = { is_bot: true, login: "app/github-actions" };
+        s.issues[9].author = ci;
+        s.red[0].author = ci;
+      });
+      const blocked = ticket("start", "7");
+      expect(blocked.stderr).toContain("main is red (#9");
+      expect(blocked.status).toBe(1);
+      scratch.state((s) => (s.red = []));
+
+      // ship: changed criteria refuse without the flag; with it the evidence commit records them.
+      for (const id of ["P1", "P2"]) {
+        expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
+      }
+      const sharper = SECTIONS["Proof criteria"].replace("names", "links");
+      scratch.state((s) => (s.issues[7].body = body({ "Proof criteria": sharper })));
+      const refused = ticket("ship");
+      expect(refused.stderr).toContain("the proof criteria of #7 changed after start");
+      expect(refused.stderr).toContain('ship --criteria-changed "<reason>"');
+      expect(refused.status).toBe(1);
+
+      const reason = "P1 names the link check";
+      const shipped = ticket("ship", "--criteria-changed", reason);
+      expect(shipped.stdout).toContain(
+        `ship: criteria change recorded in .trellis/evidence/7/criteria.json: ${reason}`,
+      );
+      // No pre-push hook in the scratch repo: ship runs the gate itself, which is red there.
+      expect(shipped.stderr).toContain("ticket ship: gate is red");
+      expect(git("show", "--name-only", "--format=%s", "HEAD")).toContain(
+        "chore(evidence): #7\n\n.trellis/evidence/7/criteria.json\n",
+      );
+      const record = JSON.parse(readFileSync(criteriaFile(7), "utf8"));
+      expect(record.changes).toEqual([
+        {
+          at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          hash: criteriaHash(body({ "Proof criteria": sharper })),
+          reason,
+        },
+      ]);
+      const covered = ticket("coverage");
+      expect(covered.stdout).toContain(
+        `coverage: proof criteria are changed after start: ${reason}`,
+      );
+      expect(covered.status).toBe(0);
+    } finally {
+      scratch.cleanup();
     }
   });
 });
