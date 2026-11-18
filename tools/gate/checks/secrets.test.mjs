@@ -1,26 +1,33 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { run } from "../../lib/sh.mjs";
-import { check, findSecrets, formatFinding, isBinary } from "./secrets.mjs";
+import { SECRET_PATTERNS, check, findSecrets, formatFinding } from "./secrets.mjs";
 
 // Secret-shaped strings are built at run time, so this file holds none the scan would find.
 const rep = (chars, n) => chars.repeat(Math.ceil(n / chars.length)).slice(0, n);
 const alnum = (n) => rep("aB3dE6gH9k", n);
 const upper = (n) => rep("QWERTY2345", n);
+const jwt = () => [alnum(36), alnum(300), `${alnum(80)}-_`].join(".");
 const SAMPLES = {
-  "GitHub token": ["ghp", "gho", "ghu", "ghs", "ghr"].map((p) => `${p}_${alnum(36)}`),
+  "GitHub token": ["ghp", "gho", "ghu", "ghr"].map((p) => `${p}_${alnum(36)}`),
+  "GitHub installation token": [`ghs_${alnum(36)}`, `ghs_123456_${jwt()}`],
   "GitHub fine-grained token": [`github_pat_${alnum(22)}_${alnum(59)}`],
   "AWS access key id": [`AKIA${upper(16)}`, `ASIA${upper(16)}`],
-  "private key": ["RSA ", "EC ", "OPENSSH ", ""].map(
-    (kind) => `${"-".repeat(5)}BEGIN ${kind}PRIVATE KEY${"-".repeat(5)}`,
+  "private key": ["RSA ", "EC ", "OPENSSH ", "PGP ", ""].map(
+    (kind) =>
+      `${"-".repeat(5)}BEGIN ${kind}PRIVATE KEY${kind === "PGP " ? " BLOCK" : ""}${"-".repeat(5)}`,
   ),
   "Slack token": ["xoxb", "xoxp"].map((p) => `${p}-${rep("1234567890-", 24)}`),
   "npm token": [`npm_${alnum(36)}`],
 };
 
 describe("secrets: findSecrets", () => {
+  it("secrets: has a detecting sample for every pattern family", () => {
+    expect(Object.keys(SAMPLES).sort()).toEqual(SECRET_PATTERNS.map((p) => p.family).sort());
+  });
+
   for (const [family, samples] of Object.entries(SAMPLES)) {
     it(`secrets: detects a ${family}`, () => {
       for (const sample of samples) {
@@ -33,9 +40,10 @@ describe("secrets: findSecrets", () => {
 
   it("secrets: ignores prefixes without a token, prose, and near misses", () => {
     const text = [
-      "GitHub tokens start with ghp_ or github_pat_; AWS key ids start with AKIA.",
+      "GitHub tokens start with ghp_, ghs_ or github_pat_; AWS key ids start with AKIA.",
       `ghp_${alnum(35)} is one short`,
       `ghp_${alnum(37)} is one long`,
+      `ghs_${alnum(35)} is one short`,
       `xghp_${alnum(36)} is inside a word`,
       `AKIA${upper(15)} is short and AKIA${upper(16).toLowerCase()} is lower case`,
       "npm_ alone, xoxb- alone, BEGIN PUBLIC KEY",
@@ -81,12 +89,13 @@ describe("secrets: check", () => {
     return dir;
   }
 
-  it("secrets: finds a token in an untracked transcript and skips ignored and binary files", () => {
+  it("secrets: finds tokens in transcripts, next to a NUL and in invalid UTF-8; skips ignored files", () => {
     const token = SAMPLES["GitHub token"][1];
     const root = repo({
       ".gitignore": "ignored.txt\n",
       "ignored.txt": token,
-      "bin.dat": Buffer.concat([Buffer.from([0]), Buffer.from(token)]),
+      "nul.txt": Buffer.concat([Buffer.from([0, 10]), Buffer.from(token)]),
+      "latin.txt": Buffer.concat([Buffer.from([0xff, 0xfe, 10]), Buffer.from(token)]),
       ".trellis/evidence/7/P1.txt": `ok\n${token}\n`,
       "clean.md": "nothing here\n",
     });
@@ -94,20 +103,23 @@ describe("secrets: check", () => {
     expect(result.status).toBe("fail");
     expect(result.output.split("\n")).toEqual([
       ".trellis/evidence/7/P1.txt:2: GitHub token (gho_…)",
-      "1 secret(s) found in 3 text files (matches redacted)",
+      "latin.txt:2: GitHub token (gho_…)",
+      "nul.txt:2: GitHub token (gho_…)",
+      "3 problem(s) in 5 files (matches redacted)",
     ]);
     expect(result.output).not.toContain(token.slice(4));
   });
 
-  it("secrets: passes a clean tree", () => {
-    expect(check(repo({ "a.txt": "hello\n" }))).toEqual({
-      status: "pass",
-      output: "1 text files scanned",
-    });
+  it("secrets: skips a tracked file deleted from the working tree", () => {
+    const root = repo({ "a.txt": "hello\n", "gone.txt": "bye\n" });
+    expect(run("git", ["add", "-A"], { cwd: root }).code).toBe(0);
+    unlinkSync(join(root, "gone.txt"));
+    expect(check(root)).toEqual({ status: "pass", output: "1 files scanned" });
   });
 
-  it("secrets: treats a NUL in the first bytes as binary", () => {
-    expect(isBinary(Buffer.from("text"))).toBe(false);
-    expect(isBinary(Buffer.from([65, 0, 66]))).toBe(true);
+  it("secrets: is red when there is nothing to scan", () => {
+    const result = check(repo({}));
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("no file to scan");
   });
 });

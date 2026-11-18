@@ -123,22 +123,26 @@ JSON contracts carry a `schema` version; a breaking change raises it.
   tooling is a job of `.github/workflows/gate.yml` instead.
   - `gate:secrets` (phase `static`) scans every file git would commit from the judged tree
     (`git ls-files -co --exclude-standard`; tracked files even when ignored), evidence transcripts
-    included, for GitHub, AWS, Slack and npm tokens and private-key headers. Binary files (a NUL
-    in the first 8000 bytes) and symlinks are skipped. A finding shows file, line, family and the
-    family's prefix (`ghp_…`), never the secret. There is no allowlist: tests and proofs build
-    secret-shaped strings at run time. It scans the tree, not history: a secret committed and
-    removed in an earlier commit is not found and must be revoked.
+    included, for GitHub (including the `ghs_<app id>_<JWT>` installation tokens GitHub issues
+    since 2026-04, also as the Actions `GITHUB_TOKEN`), AWS, Slack and npm tokens and private-key
+    headers. Bytes are read as latin1, so a NUL or invalid UTF-8 next to a token cannot hide it;
+    symlinks are skipped. A listed path it cannot read (a name that is not valid UTF-8) and an
+    empty file list are red. A finding shows file, line, family and the family's prefix (`ghp_…`),
+    never the secret. There is no allowlist: tests and proofs build secret-shaped strings at run
+    time. It scans the tree, not history: a secret committed and removed in an earlier commit is
+    not found and must be revoked.
   - `gate:actions-pinned` (phase `static`) requires every `uses:` line in
-    `.github/workflows/*.yml|yaml` to name `<owner>/<repo>[/<path>]@<40-hex commit sha>` with the
-    tag in a trailing `# <tag>` comment; local `./` actions and `docker://…@sha256:` digests pass.
-    It reads lines, not YAML: flow-style `{ uses: … }` is not covered (zizmor's `unpinned-uses`
-    is).
-  - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow) on the PR
-    head's `.github/` with `--offline` (no token, no API lookups) and `--no-config` (a PR could add
-    a config file). Exceptions are inline `# zizmor: ignore[<rule>]` comments with a reason, in the
-    protected workflow files; the one today allows `pull_request_target` in `protected-paths.yml`.
-    Offline, its online audits (`impostor-commit`, `ref-confusion`, `known-vulnerable-actions`)
-    do not run.
+    `.github/workflows/*.yml|yaml` and in committed `action.yml|yaml` files to name
+    `<owner>/<repo>[/<path>]@<40-hex commit sha>` with the tag in a trailing `# <tag>` comment;
+    local `./` actions and `docker://…@sha256:` digests pass. It reads lines, not YAML, and fails
+    closed: a `uses` key it cannot read as one block line (flow mapping, quoted key, space before
+    the colon) is a finding, and a lone CR ends a line as in YAML.
+  - Job `workflow-lint` runs zizmor (version and wheel hash pinned in the workflow; Python with
+    `-I`, so no file of the PR checkout is importable) on the PR head's `.github/` with `--offline`
+    (no token, no API lookups) and `--no-config` (a PR could add a config file). Exceptions are
+    inline `# zizmor: ignore[<rule>]` comments with a reason, in the protected workflow files; the
+    one today allows `pull_request_target` in `protected-paths.yml`. Offline, its online audits
+    (`impostor-commit`, `ref-confusion`, `known-vulnerable-actions`) do not run.
   - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
     token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command

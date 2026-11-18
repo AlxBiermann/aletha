@@ -14,6 +14,19 @@ function splitZ(out) {
 }
 
 /**
+ * Paths git would commit from the working tree at `root`: tracked plus untracked, minus ignored
+ * (a tracked file counts even when ignored). Repo-relative POSIX paths, sorted, unique.
+ */
+export function committablePaths(root = ROOT) {
+  return [...new Set(splitZ(git(["ls-files", "-co", "--exclude-standard", "-z"], root)))].sort();
+}
+
+/** Tracked paths that are deleted from the working tree at `root`. */
+export function deletedPaths(root = ROOT) {
+  return splitZ(git(["ls-files", "-d", "-z"], root));
+}
+
+/**
  * Current branch name of the checkout at `root`. `GITHUB_HEAD_REF` names the PR branch only inside
  * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is
  * ignored. `HEAD` when detached.

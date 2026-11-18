@@ -163,16 +163,20 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # Exact version and wheel hash (manylinux x86_64): pip installs no other file.
+      # Exact version and wheel hash (manylinux x86_64): pip installs no other file. `-I` keeps the
+      # PR checkout (the working directory) off Python's module path, so no PR file such as a
+      # `venv.py` runs here.
       - name: Install zizmor
         shell: bash
         run: |
-          python3 -m venv "$RUNNER_TEMP/zizmor"
+          python3 -I -m venv "$RUNNER_TEMP/zizmor"
           echo 'zizmor==1.32.0 --hash=sha256:84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071' > "$RUNNER_TEMP/zizmor-requirements.txt"
-          "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor-requirements.txt"
+          "$RUNNER_TEMP/zizmor/bin/python" -I -m pip install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor-requirements.txt"
       # Fail closed: green only on exit 0 with zizmor's no-findings line.
       - name: zizmor
         shell: bash
+        env:
+          NO_COLOR: "1"
         run: |
           set -o pipefail
           "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-config .github 2>&1 | tee "$RUNNER_TEMP/zizmor.txt"
@@ -202,6 +206,8 @@ jobs:
       # Fail closed: green only on exit 0 with one of pnpm's two summary lines.
       - name: pnpm audit
         shell: bash
+        env:
+          NO_COLOR: "1"
         run: |
           set -o pipefail
           pnpm audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt"
@@ -225,6 +231,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: "gate: ${{ needs.gate.result }}, gate-exec: ${{ needs.gate-exec.result }}, audit: ${{ needs.audit.result }}, workflow-lint: ${{ needs.workflow-lint.result }}"
         run: |
           open=$(gh issue list --label main-red --state open --json number --jq 'length')
           if [ "$open" != "0" ]; then
@@ -235,11 +242,12 @@ jobs:
           {
             echo "## Goal"
             echo
-            echo "The gate failed on main at $SHA: $RUN_URL. Make main green again."
+            echo "CI failed on main at $SHA: $RUN_URL ($RESULTS). Make main green again."
             echo
             echo "## Proof criteria"
             echo
             echo "- [ ] **P1** \`pnpm gate\` exits 0."
+            echo "- [ ] **P2** \`pnpm audit --audit-level high\` exits 0."
             echo
             echo "## Scope"
             echo
