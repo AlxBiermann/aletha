@@ -1,5 +1,5 @@
 $ node tools/promote.mjs --check
-promote: tools/vendor/trellis.mjs is up to date (367585 bytes, sha256 c036f5edf15f8e2045b5b82b93d0a2cd803f28c1d63441576590088b110e9d3e; rolldown 1.2.19)
+promote: tools/vendor/trellis.mjs is up to date (369665 bytes, sha256 d5a0598fe43dee2100fe00557fa3ceeaacd193f0b35de3578a4f6ca029ac96ad; rolldown 1.2.19)
 Usage: trellis ratchet check [options]
 
 fail when a rule/file count exceeds the baseline or ESLint could not parse

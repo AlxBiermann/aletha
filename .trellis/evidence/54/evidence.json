@@ -10,7 +10,7 @@
       "expectOutput": "^tools/lib/probe\\.mjs: complexity 1 > 0 allowed$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/54/P1.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "^tools/lib/probe\\.mjs: complexity 1 > 0 allowed on refs/remotes/origin/main$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/54/P2.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "no rule id: .*eslint-disable-next-line complexity",
       "exitCode": 1,
       "transcript": ".trellis/evidence/54/P3.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "lowered: tools/lib/probe\\.mjs: complexity 1 → 0[\\s\\S]*✔ ratchet[\\s\\S]*gate: GREEN",
       "exitCode": 0,
       "transcript": ".trellis/evidence/54/P4.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "\\.trellis/baseline\\.json is missing; refs/remotes/origin/main has one: merge it \\(git merge origin/main\\)",
       "exitCode": 1,
       "transcript": ".trellis/evidence/54/P5.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P6",
@@ -59,7 +59,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/54/P6.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P7",
@@ -69,7 +69,7 @@
       "expectOutput": "--base <ref>",
       "exitCode": 0,
       "transcript": ".trellis/evidence/54/P7.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P8",
@@ -79,7 +79,7 @@
       "expectOutput": "Test Files  3 passed \\(3\\)",
       "exitCode": 0,
       "transcript": ".trellis/evidence/54/P8.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     },
     {
       "id": "P9",
@@ -89,7 +89,7 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/54/P9.txt",
-      "sourceHash": "d7a6e7e605113ee6cd44f5ce58791303feb74c441ff18e714e05240ac0bbac3f"
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
     }
   ]
 }

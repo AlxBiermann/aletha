@@ -1,5 +1,5 @@
 lowered: tools/lib/probe.mjs: complexity 1 → 0
-ratchet update: wrote .trellis/baseline.json, 1 count(s) lowered, 70 violation(s) remain
+ratchet update: wrote .trellis/baseline.json, 1 count(s) lowered, 71 violation(s) remain
 $ node tools/gate/run.mjs --only ratchet
 ✔ ratchet
 
