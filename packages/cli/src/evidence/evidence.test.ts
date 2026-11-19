@@ -264,7 +264,9 @@ describe("trellis evidence run", () => {
         expect(out).toContain(
           `evidence ${a[0] ?? ""}: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:\n  branchPrefix: `,
         );
-        expect(out).toContain("fix the policy, then check it: trellis policy check");
+        expect(out).toContain(
+          "fix the policy, then check it from the repo root: trellis policy check",
+        );
       }
       expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
     }

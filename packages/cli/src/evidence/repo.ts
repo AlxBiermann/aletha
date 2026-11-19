@@ -24,7 +24,7 @@ function git(args: readonly string[], cwd: string, input?: string): string {
 }
 
 /** Root of the git repository that contains `cwd`. */
-export function repoRoot(cwd: string): string {
+function repoRoot(cwd: string): string {
   return git(["rev-parse", "--show-toplevel"], cwd).trim();
 }
 
@@ -33,7 +33,7 @@ export function repoRoot(cwd: string): string {
  * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is
  * ignored. `HEAD` when detached; any other git failure (no repository, no git) throws.
  */
-export function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
+function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
   const headRef = env.GITHUB_HEAD_REF;
   if (env.GITHUB_ACTIONS === "true" && headRef) return headRef;
   const result = spawnSync("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], {
@@ -60,7 +60,7 @@ function branchPrefix(root: string): string {
     [
       `the ticket branch prefix (branchPrefix) comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
       ...result.problems.map((problem) => `  ${problem}`),
-      "fix the policy, then check it: trellis policy check",
+      "fix the policy, then check it from the repo root: trellis policy check",
     ].join("\n"),
   );
 }

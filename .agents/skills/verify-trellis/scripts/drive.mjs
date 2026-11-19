@@ -151,6 +151,7 @@ const FIXTURE_FILES = [
   "feature-map/placeholder/todo.md",
   "feature-map/bad-status/bad-status.md",
   "evidence/repo/src/app.js",
+  "evidence/repo/.trellis/policy.json",
   "protected-paths/repo/.trellis/policy.json",
   "protected-paths/repo/lists/hits.txt",
   "protected-paths/repo/lists/clean.txt",
@@ -322,9 +323,13 @@ function expectStage0AcceptsQueue(dir, file) {
 
 const POLICY_FILE = ".trellis/policy.json";
 
-/** `branchPrefix` of the policy in `dir`, the prefix of its ticket branches. */
+/** `branchPrefix` of the policy in `dir`, the prefix of its ticket branches; a non-empty string. */
 function branchPrefixOf(dir) {
-  return JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8")).branchPrefix;
+  const prefix = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8")).branchPrefix;
+  if (typeof prefix !== "string" || prefix === "") {
+    throw new DriveFailure(`${join(dir, POLICY_FILE)}: branchPrefix must be a non-empty string`);
+  }
+  return prefix;
 }
 
 const evidenceTranscript = (id) => `→ .trellis/evidence/1/${id}.txt`;

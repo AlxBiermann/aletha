@@ -2,6 +2,8 @@
 covers:
   - "packages/core/src/evidence*"
   - "packages/cli/src/evidence/**"
+  - "packages/core/src/policy*"
+  - "packages/cli/src/policy/**"
 last_verified: 2026-11-19
 status: verified
 ---
