@@ -269,11 +269,15 @@ describe("CLI --files-from", () => {
 });
 
 describe("the protected-paths job in .github/workflows/protected-paths.yml", () => {
-  // Runs the job's two `run:` blocks as GitHub runs a `shell: bash` step (bash -eo pipefail) with a
-  // stub `gh`, real jq, and this tree's Stage 0. In CI the job runs the base branch's copy, so a
-  // change to it is exercised here before it merges.
+  // Runs the job's `run:` blocks as GitHub runs a `shell: bash` step (bash -eo pipefail) with a stub
+  // `gh`, real jq, and this tree's Stage 0; the Approve step only when the verdict step set
+  // `clean=true` (its `if:`). In CI the job runs the base branch's copy, so a change to it is
+  // exercised here before it merges.
   const ROOT = resolve(import.meta.dirname, "../../..");
   const yaml = readFileSync(join(ROOT, ".github", "workflows", "protected-paths.yml"), "utf8");
+  const HEAD = `abcdef1${"0".repeat(33)}`;
+  const OLD = `1234567${"0".repeat(33)}`;
+  const BOT = "github-actions[bot]";
   // Temp dir and stubs are created in beforeAll, so a filtered run that skips every test here
   // leaves nothing behind.
   let dir;
@@ -295,65 +299,102 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     "#!/usr/bin/env bash",
     'printf "%s\\n" "$*" >> "$GH_LOG"',
     'case "$*" in',
-    '  "api repos/o/r/pulls/7 --jq .changed_files") echo "$CHANGED" ;;',
+    '  "api repos/o/r/pulls/7") cat "$PR_JSON" ;;',
+    '  "api repos/o/r/pulls/7 --jq .head.sha") echo "$HEAD_AFTER" ;;',
     '  "api --paginate repos/o/r/pulls/7/files") [ -z "$GH_FAIL" ] || exit 1; cat "$PAGES" ;;',
     '  "api repos/o/r/issues/7/labels --jq .[].name") printf "%s\\n" $LABELS ;;',
     '  "api -X DELETE repos/o/r/issues/7/labels/protected-paths") ;;',
     '  "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths") ;;',
+    '  "api --paginate repos/o/r/pulls/7/reviews") [ -z "$REVIEWS_FAIL" ] || exit 1; cat "$REVIEWS" ;;',
+    '  "api -X PUT repos/o/r/pulls/7/reviews/"*"/dismissals -f event=DISMISS -f message="*)',
+    '    [ -z "$DISMISS_FAIL" ] || { echo "gh: Forbidden (HTTP 403)" >&2; exit 1; } ;;',
+    '  "api -X POST repos/o/r/pulls/7/reviews -f commit_id="*" -f event=APPROVE -f body="*)',
+    '    [ -z "$APPROVE_FAIL" ] || { echo "$APPROVE_FAIL"; exit 1; }; echo \'{"id":99}\' ;;',
     '  *) echo "unexpected gh call: $*" >&2; exit 99 ;;',
     "esac",
     "",
   ].join("\n");
   let cases = 0;
 
-  /** The `run: |` block of the step named `name`, after asserting it is a `shell: bash` step. */
-  function runBlock(name) {
+  /** The step named `name`: its lines up to `run: |`, and its `run: |` block. */
+  function stepOf(name) {
     const start = yaml.indexOf(`      - name: ${name}\n`);
     const run = yaml.indexOf("        run: |\n", start);
     expect(start, `step "${name}"`).toBeGreaterThan(-1);
-    expect(yaml.slice(start, run)).toContain("        shell: bash\n");
     const body = [];
     for (const line of yaml.slice(run + "        run: |\n".length).split("\n")) {
       if (line !== "" && !line.startsWith("          ")) break;
       body.push(line.slice(10));
     }
-    return body.join("\n");
+    return { head: yaml.slice(start, run), block: body.join("\n") };
   }
 
-  /** Runs both steps on the API pages `pages` (arrays of `{ filename, previous_filename? }`). */
-  function job(pages, { labels = "", ghFail = "", pathPrefix = "" } = {}) {
+  /** The `run: |` block of the step named `name`, after asserting it is a `shell: bash` step. */
+  function runBlock(name) {
+    const { head, block } = stepOf(name);
+    expect(head).toContain("        shell: bash\n");
+    return block;
+  }
+
+  const review = (id, user, state, commit = HEAD) => ({
+    id,
+    user: { login: user },
+    state,
+    commit_id: commit,
+  });
+
+  /**
+   * Runs the steps on the API pages `pages` (arrays of `{ filename, previous_filename? }`).
+   * `pr` overrides the pull request (`head`, `headRepo`, `base`), `reviews` are the PR's reviews,
+   * `env` sets the stub's failure switches.
+   */
+  function job(
+    pages,
+    { labels = "", pr = {}, reviews = [], env: extra = {}, pathPrefix = "" } = {},
+  ) {
     const temp = join(dir, `case-${++cases}`);
     mkdirSync(temp);
+    const head = pr.head ?? HEAD;
+    const pull = {
+      changed_files: pages.flat().length,
+      head: { sha: head, repo: pr.headRepo === null ? null : { full_name: pr.headRepo ?? "o/r" } },
+      base: { ref: pr.base ?? "main" },
+    };
+    // Not `pr.json`: the list step writes the API answer there.
+    writeFileSync(join(temp, "pull.json"), JSON.stringify(pull));
     writeFileSync(join(temp, "pages.json"), pages.map((page) => JSON.stringify(page)).join("\n"));
+    writeFileSync(join(temp, "reviews.json"), JSON.stringify(reviews));
     const env = {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
       RUNNER_TEMP: temp,
       GITHUB_STEP_SUMMARY: join(temp, "summary.md"),
+      GITHUB_OUTPUT: join(temp, "output"),
       GH_LOG: join(temp, "gh.log"),
       GH_TOKEN: "stub",
       REPO: "o/r",
       PR: "7",
-      CHANGED: String(pages.flat().length),
+      EVENT_HEAD: HEAD,
+      DEFAULT_BRANCH: "main",
+      PR_JSON: join(temp, "pull.json"),
+      HEAD_AFTER: head,
       PAGES: join(temp, "pages.json"),
+      REVIEWS: join(temp, "reviews.json"),
       LABELS: labels,
-      GH_FAIL: ghFail,
+      GH_FAIL: "",
+      REVIEWS_FAIL: "",
+      DISMISS_FAIL: "",
+      APPROVE_FAIL: "",
+      ...extra,
     };
     const step = (name, path = env.PATH) => {
       const result = spawnSync(
         "bash",
         ["--noprofile", "--norc", "-eo", "pipefail", "-c", runBlock(name)],
-        {
-          cwd: ROOT,
-          encoding: "utf8",
-          env: { ...env, PATH: path },
-        },
+        { cwd: ROOT, encoding: "utf8", env: { ...env, PATH: path } },
       );
       return { code: result.status, out: result.stdout + result.stderr };
     };
-    const list = step("List changed files");
-    if (list.code !== 0) return { list, check: null, gh: [], summary: "" };
-    const check = step("Check protected paths", `${pathPrefix}${env.PATH}`);
     const read = (file) => {
       try {
         return readFileSync(join(temp, file), "utf8");
@@ -361,11 +402,35 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
         return "";
       }
     };
-    const gh = read("gh.log")
-      .split("\n")
-      .filter((call) => call.startsWith("api -X"));
-    return { list, check, gh, summary: read("summary.md") };
+    const outcome = (list, check, approve) => {
+      const calls = read("gh.log").split("\n").filter(Boolean);
+      const gh = calls.filter((call) => call.startsWith("api -X"));
+      return { list, check, approve, calls, gh, summary: read("summary.md") };
+    };
+    const list = step("List changed files");
+    if (list.code !== 0) return outcome(list, null, null);
+    const check = step("Check protected paths", `${pathPrefix}${env.PATH}`);
+    const clean = read("output").split("\n").includes("clean=true");
+    return outcome(list, check, clean ? step("Approve") : null);
   }
+
+  const approval = (count, sha = HEAD) =>
+    `api -X POST repos/o/r/pulls/7/reviews -f commit_id=${sha} -f event=APPROVE ` +
+    `-f body=protected-paths: nothing needs a human merge (${count} files checked at ${sha.slice(0, 7)})`;
+  const dismissal = (id) =>
+    `api -X PUT repos/o/r/pulls/7/reviews/${id}/dismissals -f event=DISMISS ` +
+    "-f message=protected-paths: this change needs a human merge";
+  const LABEL = "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths";
+
+  it("declares the steps it runs: the verdict's id, the Approve step's condition, one judge per PR", () => {
+    expect(stepOf("Check protected paths").head).toContain("        id: verdict\n");
+    expect(stepOf("Approve").head).toContain("        if: steps.verdict.outputs.clean == 'true'\n");
+    expect(yaml).toContain(
+      "concurrency:\n  group: protected-paths-${{ github.event.pull_request.number }}\n" +
+        "  cancel-in-progress: false\n",
+    );
+    expect(yaml).toContain("\npermissions:\n  contents: read\n  pull-requests: write\n\n");
+  });
 
   it("keeps a newline in a name across pages and renames, labels the PR, exits 1", () => {
     const result = job([
@@ -380,25 +445,138 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
         '".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md\n' +
         '"tools/old\\r" ← tools/**\n',
     });
-    expect(result.gh).toEqual([
-      "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths",
-    ]);
+    expect(result.gh).toEqual([LABEL]);
+    expect(result.approve).toBeNull();
     expect(result.summary).toContain('".agents/skills/a\\nb/SKILL.md" ← .agents/skills/*/SKILL.md');
   });
 
-  it("counts NUL records, not lines, and removes a stale label when nothing is protected", () => {
+  it("counts NUL records, removes a stale label and approves the checked head", () => {
     const result = job(
       [
         [{ filename: "README.md" }, { filename: "docs/ x.md " }],
         [{ filename: "docs/a\nb.md", previous_filename: "docs/old.md" }],
       ],
-      { labels: "bug protected-paths" },
+      { labels: "bug protected-paths", reviews: [review(5, BOT, "APPROVED", OLD)] },
     );
     expect(result.check).toEqual({
       code: 0,
       out: "no protected paths touched (4 files checked)\n",
     });
-    expect(result.gh).toEqual(["api -X DELETE repos/o/r/issues/7/labels/protected-paths"]);
+    expect(result.approve).toEqual({ code: 0, out: "approved abcdef1\n" });
+    expect(result.gh).toEqual([
+      "api -X DELETE repos/o/r/issues/7/labels/protected-paths",
+      approval(4),
+    ]);
+  });
+
+  it("gives no second approval when github-actions[bot] already approved this head", () => {
+    const reviews = [review(5, BOT, "DISMISSED"), review(6, "AlxBiermann", "APPROVED")];
+    const fresh = job([[{ filename: "README.md" }]], { reviews });
+    expect(fresh.gh).toEqual([approval(1)]);
+    const again = job([[{ filename: "README.md" }]], {
+      reviews: [...reviews, review(7, BOT, "APPROVED")],
+    });
+    expect(again.approve).toEqual({ code: 0, out: "already approved at abcdef1\n" });
+    expect(again.gh).toEqual([]);
+  });
+
+  it.each([
+    ["the head repository is a fork", { headRepo: "fork/r" }, "the head repository 'fork/r'"],
+    ["the head repository is gone", { headRepo: null }, "the head repository ''"],
+    ["the base is not the default branch", { base: "release" }, "the base branch 'release'"],
+  ])("approves nothing when %s, and stays green", (_name, pr, reason) => {
+    const result = job([[{ filename: "README.md" }]], { pr });
+    expect(result.check.code).toBe(0);
+    expect(result.approve).toEqual({
+      code: 0,
+      out: `not approved: ${reason} is not ${pr.base ? "main" : "o/r"}\n`,
+    });
+    expect(result.gh).toEqual([]);
+    expect(result.calls.some((call) => call.includes("/reviews"))).toBe(false);
+  });
+
+  it("stays green with a warning when the approval is refused (Actions may not approve yet)", () => {
+    const refused = "gh: GitHub Actions is not permitted to approve pull requests. (HTTP 422)";
+    const result = job([[{ filename: "README.md" }]], { env: { APPROVE_FAIL: refused } });
+    expect(result.check.code).toBe(0);
+    expect(result.approve).toEqual({
+      code: 0,
+      out: `::warning::approval not submitted at abcdef1: ${refused}\n`,
+    });
+    expect(result.gh).toEqual([approval(1)]);
+    expect(result.summary).toContain("actions.can_approve_pull_request_reviews");
+    expect(result.summary).toContain("node tools/setup/github.mjs --apply");
+  });
+
+  it("stays green with a warning and approves nothing when the reviews cannot be read", () => {
+    const result = job([[{ filename: "README.md" }]], { env: { REVIEWS_FAIL: "1" } });
+    expect(result.approve).toEqual({
+      code: 0,
+      out: "::warning::approval not submitted at abcdef1: the reviews could not be read\n",
+    });
+    expect(result.gh).toEqual([]);
+  });
+
+  it.each([
+    ["the PR is at another head than the event", { HEAD_AFTER: HEAD, EVENT_HEAD: OLD }, "head is"],
+    ["the event names no head", { EVENT_HEAD: "" }, "head is"],
+    [
+      "the head moves while the files are listed",
+      { HEAD_AFTER: OLD },
+      "while its files were listed",
+    ],
+  ])("fails the list step and approves nothing when %s", (_name, env, message) => {
+    const result = job([[{ filename: "README.md" }]], { env });
+    expect(result.list.code).toBe(1);
+    expect(result.list.out).toContain(`::error::PR #7 `);
+    expect(result.list.out).toContain(message);
+    expect(result.check).toBeNull();
+    expect(result.gh).toEqual([]);
+  });
+
+  it("judges a PR that edits its own judge by the base: withdraws only the bot's approvals, labels, exits 1", () => {
+    const result = job(
+      [
+        [
+          { filename: ".github/workflows/protected-paths.yml" },
+          { filename: ".trellis/policy.json" },
+          { filename: "tools/x.mjs" },
+          { filename: ".github/CODEOWNERS" },
+        ],
+      ],
+      {
+        reviews: [
+          review(11, BOT, "APPROVED", OLD),
+          review(12, BOT, "APPROVED"),
+          review(13, BOT, "DISMISSED"),
+          review(14, "AlxBiermann", "APPROVED"),
+          review(15, BOT, "COMMENTED"),
+        ],
+      },
+    );
+    expect(result.check.code).toBe(1);
+    expect(result.check.out).toContain(".github/workflows/protected-paths.yml ← .github/**\n");
+    expect(result.check.out).toContain(".trellis/policy.json ← .trellis/policy.json\n");
+    expect(result.check.out).toContain("tools/x.mjs ← tools/**\n");
+    expect(result.check.out).toContain(".github/CODEOWNERS ← .github/**\n");
+    expect(result.approve).toBeNull();
+    expect(result.gh).toEqual([dismissal(11), dismissal(12), LABEL]);
+  });
+
+  it("names a failed withdrawal, still labels the PR and exits 1", () => {
+    const result = job([[{ filename: "tools/x.mjs" }]], {
+      reviews: [review(11, BOT, "APPROVED")],
+      env: { DISMISS_FAIL: "1" },
+    });
+    expect(result.check.code).toBe(1);
+    expect(result.check.out).toContain(
+      "::error::could not dismiss approval 11 of github-actions[bot]",
+    );
+    expect(result.gh).toEqual([dismissal(11), LABEL]);
+    const unlisted = job([[{ filename: "tools/x.mjs" }]], { env: { REVIEWS_FAIL: "1" } });
+    expect(unlisted.check.code).toBe(1);
+    expect(unlisted.check.out).toContain("::error::could not list the reviews of PR #7");
+    expect(unlisted.gh).toEqual([LABEL]);
   });
 
   it("accepts `(outside agentPaths)` hit lines: labels the PR and exits 1", () => {
@@ -409,23 +587,25 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
         "protected paths touched; this change needs a human merge:\n" +
         ".gitignore ← (outside agentPaths)\n",
     });
-    expect(result.gh).toEqual([
-      "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths",
-    ]);
+    expect(result.gh).toEqual([LABEL]);
     expect(result.summary).toContain(".gitignore ← (outside agentPaths)");
   });
 
-  it("fails closed when Stage 0 exits 0 without its result line", () => {
-    const result = job([[{ filename: "README.md" }]], { pathPrefix: `${silentNode}:` });
+  it("fails closed when Stage 0 exits 0 without its result line: no approval, no withdrawal", () => {
+    const result = job([[{ filename: "README.md" }]], {
+      pathPrefix: `${silentNode}:`,
+      reviews: [review(11, BOT, "APPROVED")],
+    });
     expect(result.check.code).toBe(1);
     expect(result.check.out).toContain(
       "::error::unexpected result from protected-paths.mjs (exit 0)",
     );
+    expect(result.approve).toBeNull();
     expect(result.gh).toEqual([]);
   });
 
   it("fails the list step when the files API fails", () => {
-    const result = job([[{ filename: "README.md" }]], { ghFail: "1" });
+    const result = job([[{ filename: "README.md" }]], { env: { GH_FAIL: "1" } });
     expect(result.list.code).not.toBe(0);
     expect(result.check).toBeNull();
   });
