@@ -41,7 +41,7 @@
     {
       "name": "DEL, a C1 control and a non-ASCII letter are shown escaped",
       "set": {
-        "agentPaths": ["docs/ab", "docs/cd é"]
+        "agentPaths": ["docs/a\u007fb", "docs/c\u009bd \u00e9"]
       },
       "issues": [
         "agentPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/a\\u007fb\"",
