@@ -42,7 +42,7 @@ export const MERGE_TIMEOUT_MS = 15 * MINUTE_MS;
  * `protected-paths` run approves a PR that needs no human before its check completes, and `ship`
  * waits for that check before it arms, so a missing approval after this is no race.
  */
-export const REVIEW_GRACE_MS = 2 * MINUTE_MS;
+const REVIEW_GRACE_MS = 2 * MINUTE_MS;
 
 function refuse(cause, next) {
   return { action: "refuse", cause, next };

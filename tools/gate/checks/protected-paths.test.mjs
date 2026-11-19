@@ -309,7 +309,9 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     '  "api -X PUT repos/o/r/pulls/7/reviews/"*"/dismissals -f event=DISMISS -f message="*)',
     '    [ -z "$DISMISS_FAIL" ] || { echo "gh: Forbidden (HTTP 403)" >&2; exit 1; } ;;',
     '  "api -X POST repos/o/r/pulls/7/reviews -f commit_id="*" -f event=APPROVE -f body="*)',
-    '    [ -z "$APPROVE_FAIL" ] || { echo "$APPROVE_FAIL"; exit 1; }; echo \'{"id":99}\' ;;',
+    // Like gh: the API's error body on stdout, its own `gh: … (HTTP 4xx)` line on stderr.
+    '    [ -z "$APPROVE_FAIL" ] || { echo \'{"message":"body"}\'; echo "$APPROVE_FAIL" >&2; exit 1; }',
+    "    echo '{\"id\":99}' ;;",
     '  *) echo "unexpected gh call: $*" >&2; exit 99 ;;',
     "esac",
     "",
@@ -376,6 +378,7 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
       PR: "7",
       EVENT_HEAD: HEAD,
       DEFAULT_BRANCH: "main",
+      EVENT_BASE: pr.eventBase ?? pr.base ?? "main",
       PR_JSON: join(temp, "pull.json"),
       HEAD_AFTER: head,
       PAGES: join(temp, "pages.json"),
@@ -481,16 +484,31 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
   });
 
   it.each([
-    ["the head repository is a fork", { headRepo: "fork/r" }, "the head repository 'fork/r'"],
-    ["the head repository is gone", { headRepo: null }, "the head repository ''"],
-    ["the base is not the default branch", { base: "release" }, "the base branch 'release'"],
+    [
+      "the head repository is a fork",
+      { headRepo: "fork/r" },
+      "the head repository 'fork/r' is not o/r",
+    ],
+    ["the head repository is gone", { headRepo: null }, "the head repository '' is not o/r"],
+    [
+      "the base is not the default branch",
+      { base: "release" },
+      "the base branch is 'release' for this run and 'release' now, not main",
+    ],
+    [
+      "the run was started for another base, retargeted to the default branch since",
+      { eventBase: "other", base: "main" },
+      "the base branch is 'other' for this run and 'main' now, not main",
+    ],
+    [
+      "the run was started for the default branch, retargeted away since",
+      { eventBase: "main", base: "other" },
+      "the base branch is 'main' for this run and 'other' now, not main",
+    ],
   ])("approves nothing when %s, and stays green", (_name, pr, reason) => {
     const result = job([[{ filename: "README.md" }]], { pr });
     expect(result.check.code).toBe(0);
-    expect(result.approve).toEqual({
-      code: 0,
-      out: `not approved: ${reason} is not ${pr.base ? "main" : "o/r"}\n`,
-    });
+    expect(result.approve).toEqual({ code: 0, out: `not approved: ${reason}\n` });
     expect(result.gh).toEqual([]);
     expect(result.calls.some((call) => call.includes("/reviews"))).toBe(false);
   });
@@ -517,16 +535,31 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     expect(result.gh).toEqual([]);
   });
 
+  it("stays green with a warning and approves nothing when the reviews are not a list", () => {
+    const result = job([[{ filename: "README.md" }]], { reviews: { message: "Not Found" } });
+    expect(result.approve.code).toBe(0);
+    expect(result.approve.out).toContain(
+      "::warning::approval not submitted at abcdef1: the reviews are not a JSON list\n",
+    );
+    expect(result.gh).toEqual([]);
+  });
+
+  const NOT_HEX = "z".repeat(40);
   it.each([
-    ["the PR is at another head than the event", { HEAD_AFTER: HEAD, EVENT_HEAD: OLD }, "head is"],
-    ["the event names no head", { EVENT_HEAD: "" }, "head is"],
+    ["the PR is at another head than the event", { env: { EVENT_HEAD: OLD } }, "head is"],
+    ["the event names no head", { env: { EVENT_HEAD: "" } }, "head is"],
+    [
+      "the event head is 40 characters but not hex",
+      { pr: { head: NOT_HEX }, env: { EVENT_HEAD: NOT_HEX } },
+      `head is '${NOT_HEX}', not '${NOT_HEX}'`,
+    ],
     [
       "the head moves while the files are listed",
-      { HEAD_AFTER: OLD },
+      { env: { HEAD_AFTER: OLD } },
       "while its files were listed",
     ],
-  ])("fails the list step and approves nothing when %s", (_name, env, message) => {
-    const result = job([[{ filename: "README.md" }]], { env });
+  ])("fails the list step and approves nothing when %s", (_name, options, message) => {
+    const result = job([[{ filename: "README.md" }]], options);
     expect(result.list.code).toBe(1);
     expect(result.list.out).toContain(`::error::PR #7 `);
     expect(result.list.out).toContain(message);

@@ -418,8 +418,11 @@ correct this paragraph.
       `pull_request.head.sha` (the commit the check belongs to) before the listing and again after
       it, else the job is red ("the run for <sha> judges it"). The verdict is unchanged (base
       policy, Stage 0 `humanMergeFiles`, NUL count equal to the result line). Only after a clean
-      verdict, only for a head repository equal to this repository and a base equal to the default
-      branch, and only when no undismissed bot approval exists at that head, the Approve step posts
+      verdict, only for a head repository equal to this repository, only when both the base the
+      run was started for (`pull_request.base.ref` of the event, whose policy and `tools/` were
+      checked out) and the PR's base now equal the default branch, so a PR retargeted to `main` is
+      approved only by the run its `edited` event starts there, and only when no undismissed bot
+      approval exists at that head, the Approve step posts
       `POST …/pulls/{n}/reviews` with `commit_id` = the checked head and `event=APPROVE`. A failed
       read or `POST` (422 while Actions may not approve) is a warning and a step-summary section
       naming `actions.can_approve_pull_request_reviews` and `node tools/setup/github.mjs --apply`;

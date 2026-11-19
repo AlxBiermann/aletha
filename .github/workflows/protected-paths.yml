@@ -46,7 +46,7 @@ jobs:
           # at it before and after the listing, so the listed files are that commit's.
           gh api "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/pr.json"
           head=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")
-          if [ "${#EVENT_HEAD}" -ne 40 ] || [ "$head" != "$EVENT_HEAD" ]; then
+          if [[ ! "$EVENT_HEAD" =~ ^[0-9a-f]{40}$ ]] || [ "$head" != "$EVENT_HEAD" ]; then
             echo "::error::PR #$PR head is '$head', not '$EVENT_HEAD' this run was started for; the run for '$head' judges it"
             exit 1
           fi
@@ -138,6 +138,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # The base this run was started for: its policy and tools/ are the ones checked out.
+          EVENT_BASE: ${{ github.event.pull_request.base.ref }}
         run: |
           # The check's conclusion is the verdict above. An approval that cannot be given is a
           # warning, not a red check: without it the ruleset keeps the PR unmerged (fail closed).
@@ -150,8 +152,10 @@ jobs:
             echo "not approved: the head repository '$head_repo' is not $REPO"
             exit 0
           fi
-          if [ "$base" != "$DEFAULT_BRANCH" ]; then
-            echo "not approved: the base branch '$base' is not $DEFAULT_BRANCH"
+          # Both the base this run judged with and the PR's base now: a PR retargeted to the
+          # default branch is approved only by the run its `edited` event starts there.
+          if [ "$EVENT_BASE" != "$DEFAULT_BRANCH" ] || [ "$base" != "$DEFAULT_BRANCH" ]; then
+            echo "not approved: the base branch is '$EVENT_BASE' for this run and '$base' now, not $DEFAULT_BRANCH"
             exit 0
           fi
           not_approved() {
@@ -178,8 +182,10 @@ jobs:
             echo "already approved at $short"
             exit 0
           fi
-          if ! result=$(gh api -X POST "repos/$REPO/pulls/$PR/reviews" -f commit_id="$head" -f event=APPROVE \
-            -f body="protected-paths: nothing needs a human merge ($listed files checked at $short)" 2>&1); then
-            not_approved "$(printf '%s\n' "$result" | head -n 1)"
+          # gh prints the API's error body on stdout and its `gh: … (HTTP 4xx)` line on stderr:
+          # keep the line, drop the body.
+          if ! error=$(gh api -X POST "repos/$REPO/pulls/$PR/reviews" -f commit_id="$head" -f event=APPROVE \
+            -f body="protected-paths: nothing needs a human merge ($listed files checked at $short)" 2>&1 > /dev/null); then
+            not_approved "$(printf '%s\n' "$error" | head -n 1)"
           fi
           echo "approved $short"
