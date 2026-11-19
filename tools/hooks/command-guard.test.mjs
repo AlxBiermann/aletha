@@ -271,6 +271,11 @@ const forbidden = [
   "node tools/setup/*.mjs --apply",
   "echo --apply | xargs node tools/setup/github.mjs",
   "pnpm gate && node tools/setup/github.mjs --apply",
+  // First review of #131
+  'S=tools/setup/github.mjs; node "$S" --apply',
+  "node tools/s*/g*.mjs --apply",
+  "bash -c 'node $0 --apply' tools/setup/github.mjs",
+  "echo tools/setup/github.mjs | xargs -I F node F --apply",
 ];
 
 const allowed = [
@@ -381,6 +386,11 @@ const allowed = [
   "git add tools/setup/github.mjs tools/setup/github.test.mjs",
   'git commit -m "feat(process): tools/setup/github.mjs --apply for the owner"',
   "node tools/setup/github.mjs && echo --apply",
+  "git add tools/ticket/github.mjs tools/ticket/*.test.mjs",
+  "pnpm exec prettier --check tools/ticket/github.mjs tools/lib/*.mjs",
+  "git ls-files tools | xargs grep -l x tools/ticket/github.mjs",
+  "cat tools/setup/*.mjs tools/hooks/*.mjs",
+  "echo $SETUP_DIR $HOME",
 ];
 
 describe("checkCommand", () => {

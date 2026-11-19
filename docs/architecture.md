@@ -409,15 +409,13 @@ correct this paragraph.
     them.
   - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
     human-merged PR, and the live ruleset only through `tools/setup/github.mjs --apply` (below),
-    which applies the files of the checkout it runs in. Tighten (a new rule, a new required check,
-    a bypass actor removed) in the setting first, then the file: the owner applies from a checkout
-    of the reviewed PR branch, then merges; extra live rules and checks are not drift, nor is an
-    expected bypass actor that is gone, so nothing turns red in between. Loosen (a rule or check
-    removed, a bypass actor added) in the file first, then the setting: merge, then apply from an
-    up-to-date `main`, for the same reason. A changed parameter value is drift in either order:
-    merge, then apply right away; in between, `ship` takes the human path, and a scheduled run may
-    open a `ruleset-drift` issue, which the owner closes once the setting is applied and a
-    `workflow_dispatch` run is green.
+    run from an up-to-date `main` after the merge, so the owner's admin token only ever runs merged
+    code. Loosen (a rule or check removed, a bypass actor added): nothing turns red in between,
+    since extra live rules and checks are not drift. Tighten (a new rule, a new required check, a
+    bypass actor removed) or change a parameter value: until the apply, the file asks more than the
+    live ruleset, so `ship` takes the human path and a scheduled run may open a `ruleset-drift`
+    issue; the owner applies right after the merge and closes the issue once a `workflow_dispatch`
+    run is green. That window only sends PRs to a human, never arms more than the file allows.
   - **Applying the expected state.** `.github/repo-settings.json` (protected, `schema: 1`) holds
     the repository settings auto-merge depends on (`allow_auto_merge`, squash merges only,
     `delete_branch_on_merge`, squash commit title and message) and the Actions settings of the
@@ -435,9 +433,11 @@ correct this paragraph.
     differing items: `PATCH` the repository keys, `PUT` the Actions settings, and `PUT` the ruleset
     named `main` with its live rules and conditions, the expected parameters (required checks: the
     live list plus the expected ones), extra rules kept, `enforcement: active` and exactly the
-    expected bypass actors (`POST` a new one on the default branch when none is named `main`). It
-    stops at the first failed write, naming each item applied, failed or not applied, then reads
-    everything again and exits 1 unless in sync; in sync it writes nothing. `--offline-check`
+    expected bypass actors (`POST` a new one on the default branch when none is named `main`). A
+    failed write stops the run, naming each item applied, failed or not applied (exit 1). Once
+    every write succeeded it reads everything again and exits 1 unless in sync; in sync it writes
+    nothing. A ruleset named `main` with another target, or an answer without the fields a write is
+    built from, fails closed naming the call. `--offline-check`
     validates both files without network. The owner runs it in his own terminal (not an agent
     session), after every merge that changes either file and now and then: after the App cutover
     (#130) its diff is the only check of the bypass actors, which an App token cannot see. Agents

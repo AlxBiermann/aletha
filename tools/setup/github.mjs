@@ -18,7 +18,8 @@ import {
   rulesetIds,
   rulesetProblems,
 } from "../lib/ruleset.mjs";
-import { ROOT, run } from "../lib/sh.mjs";
+import { ROOT } from "../lib/sh.mjs";
+import { gh as runGh } from "../ticket/github.mjs";
 
 export const SETTINGS_FILE = ".github/repo-settings.json";
 const RULESET_NAME = "main";
@@ -26,7 +27,10 @@ const CHECKS = "required_status_checks";
 const USAGE = "usage: node tools/setup/github.mjs [--apply | --offline-check]";
 const NEEDS_ADMIN =
   "setup: needs an admin token; run it in your own terminal, not in an agent session";
-const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
+const MODES = new Map([
+  ["--apply", "apply"],
+  ["--offline-check", "offline"],
+]);
 
 // The settings file: every key required, no other key allowed. A string names a JSON type, an
 // array lists the allowed values.
@@ -135,19 +139,49 @@ function requireFields(json, keys, name) {
   return json;
 }
 
-function readRepository(gh, repo, settings) {
+function getRepository(gh, repo) {
   const json = api(gh, "GET", `repos/${repo}`);
+  if (!isObject(json)) throw new Error(`GET repos/${repo} did not answer an object`);
+  return json;
+}
+
+function requireRepositoryFields(json, repo, settings) {
   return requireFields(json, Object.keys(settings.repository), `GET repos/${repo}`);
 }
 
-/** The ruleset named `main` from the list of the repository's rulesets, or null. */
+/** The branch ruleset named `main` from the list of the repository's rulesets, or null. */
 function findMainRuleset(list, name) {
   if (!Array.isArray(list)) throw new Error(`${name} did not answer a list`);
   const found = list.find((item) => isObject(item) && item.name === RULESET_NAME);
-  if (found !== undefined && !Number.isSafeInteger(found.id)) {
+  if (found === undefined) return null;
+  if (!Number.isSafeInteger(found.id)) {
     throw new Error(`${name}: ruleset "${RULESET_NAME}" has no integer id`);
   }
-  return found ?? null;
+  if (found.target !== "branch") {
+    throw new Error(`${name}: ruleset "${RULESET_NAME}" targets ${show(found.target)}, not branch`);
+  }
+  return found;
+}
+
+/** The ids of the rulesets the branch rules come from; the answer must be a list. */
+function appliedIds(rules, name) {
+  if (!Array.isArray(rules)) throw new Error(`${name} did not answer a list`);
+  try {
+    return rulesetIds(rules);
+  } catch (error) {
+    throw new Error(`${name}: ${error.message}`, { cause: error });
+  }
+}
+
+/** One ruleset; a PUT is built from its rules and conditions, so both must be there. */
+function readRuleset(gh, repo, id) {
+  const name = `GET repos/${repo}/rulesets/${id}`;
+  const json = api(gh, "GET", `repos/${repo}/rulesets/${id}`);
+  requireFields(json, ["rules", "conditions"], name);
+  if (!Array.isArray(json.rules) || !isObject(json.conditions)) {
+    throw new Error(`${name} has no list of rules or no conditions object`);
+  }
+  return json;
 }
 
 /** Everything but the repository: Actions settings, the branch rules and the rulesets. */
@@ -155,18 +189,12 @@ function readRest(gh, repo, settings) {
   const actionsName = `GET repos/${repo}/actions/permissions/workflow`;
   const actions = api(gh, "GET", `repos/${repo}/actions/permissions/workflow`);
   requireFields(actions, Object.keys(settings.actions), actionsName);
-  const rulesName = `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`;
   const rules = api(gh, "GET", `repos/${repo}/rules/branches/${RULESET_BRANCH}?per_page=100`);
-  let applied;
-  try {
-    applied = rulesetIds(rules);
-  } catch (error) {
-    throw new Error(`${rulesName}: ${error.message}`, { cause: error });
-  }
+  const applied = appliedIds(rules, `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`);
   const listName = `GET repos/${repo}/rulesets`;
   const main = findMainRuleset(api(gh, "GET", `repos/${repo}/rulesets?per_page=100`), listName);
   const ids = main === null || applied.includes(main.id) ? applied : [...applied, main.id];
-  const rulesets = ids.map((id) => api(gh, "GET", `repos/${repo}/rulesets/${id}`));
+  const rulesets = ids.map((id) => readRuleset(gh, repo, id));
   const mainRuleset = main === null ? null : rulesets[ids.indexOf(main.id)];
   return { actions, rules, applied: rulesets.slice(0, applied.length), main: mainRuleset };
 }
@@ -215,12 +243,12 @@ function rulesetNotes(expected, rules) {
 }
 
 /** Differences between the expected files and the live state, per item, plus notes. */
-export function diffState(expected, live) {
+function diffState(expected, live) {
   const repository = settingDiffs("repository", expected.settings.repository, live.repository);
   const actions = settingDiffs("actions", expected.settings.actions, live.actions);
   const ruleset = rulesetDiffs(expected.ruleset, live);
   const lines = [...ruleset, ...repository.map((d) => d.line), ...actions.map((d) => d.line)];
-  const notes = Array.isArray(live.rules) ? rulesetNotes(expected.ruleset, live.rules) : [];
+  const notes = rulesetNotes(expected.ruleset, live.rules);
   return { repository, actions, ruleset, lines, notes };
 }
 
@@ -246,19 +274,19 @@ function newRule(type, parameters) {
  * The body that makes the ruleset named `main` hold the expected file: its live rules and
  * conditions, each expected rule type with the expected parameters (required checks: the live list
  * plus every expected check), extra rules kept, enforced, and exactly the expected bypass actors.
- * `live` null: a new ruleset on the default branch.
+ * `live` null: a new ruleset on the default branch. `live` comes from `readRuleset`, so it has a
+ * list of rules and a conditions object.
  */
 export function rulesetBody(expected, live) {
-  const rules = Array.isArray(live?.rules) ? live.rules : [];
+  const rules = live === null ? [] : live.rules;
   const merged = rules.map((rule) =>
     Object.hasOwn(expected.rules, rule.type) ? mergedRule(rule, expected.rules[rule.type]) : rule,
   );
   const missing = Object.entries(expected.rules)
     .filter(([type]) => !rules.some((rule) => rule.type === type))
     .map(([type, parameters]) => newRule(type, parameters));
-  const conditions = live?.conditions ?? {
-    ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] },
-  };
+  const conditions =
+    live === null ? { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } } : live.conditions;
   return {
     name: RULESET_NAME,
     target: "branch",
@@ -281,7 +309,7 @@ function repositoryKeys(diffs) {
 }
 
 /** The writes that bring the differing items to the expected state, in order; none in sync. */
-export function planWrites(expected, live, diff, repo) {
+function planWrites(expected, live, diff, repo) {
   const writes = [];
   if (diff.repository.length > 0) {
     const body = pick(expected.settings.repository, repositoryKeys(diff.repository));
@@ -320,7 +348,7 @@ function applyWrites(gh, writes) {
 }
 
 /** Why the environment's token may not apply (the Actions token, an installation token), or null. */
-export function environmentRefusal(env) {
+function environmentRefusal(env) {
   if (env.GITHUB_ACTIONS === "true") return "the Actions token (GITHUB_ACTIONS is true)";
   const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
   if (token.startsWith("ghs_"))
@@ -329,7 +357,7 @@ export function environmentRefusal(env) {
 }
 
 /** Why the token behind `GET repos/{repo}` may not apply, or null. */
-export function permissionRefusal(repository, repo) {
+function permissionRefusal(repository, repo) {
   if (!isObject(repository.permissions)) {
     return `an installation token (GET repos/${repo} shows no permissions)`;
   }
@@ -342,7 +370,7 @@ function refusal(kind) {
 }
 
 function readLive(gh, repo, expected) {
-  const repository = readRepository(gh, repo, expected.settings);
+  const repository = requireRepositoryFields(getRepository(gh, repo), repo, expected.settings);
   return { repository, ...readRest(gh, repo, expected.settings) };
 }
 
@@ -356,9 +384,10 @@ function report(diff) {
 function apply({ gh, repo, expected, env }) {
   const fromEnv = environmentRefusal(env);
   if (fromEnv !== null) return refusal(fromEnv);
-  const repository = readRepository(gh, repo, expected.settings);
+  const repository = getRepository(gh, repo);
   const fromRepo = permissionRefusal(repository, repo);
   if (fromRepo !== null) return refusal(fromRepo);
+  requireRepositoryFields(repository, repo, expected.settings);
   const live = { repository, ...readRest(gh, repo, expected.settings) };
   const diff = diffState(expected, live);
   const lines = report(diff);
@@ -391,7 +420,7 @@ function diffOnly({ gh, repo, expected }) {
 }
 
 function realGh(args, input) {
-  return run("gh", args, { input, env: GH_ENV });
+  return runGh(args, { input });
 }
 
 /**
@@ -400,13 +429,13 @@ function realGh(args, input) {
  * Returns `{ code, lines }`; never throws.
  */
 export function setup({ args, gh = realGh, env = process.env, root = ROOT }) {
-  const mode = args.length === 0 ? "diff" : args.length === 1 ? args[0] : null;
-  if (!["diff", "--apply", "--offline-check"].includes(mode)) return { code: 1, lines: [USAGE] };
+  const mode = args.length === 0 ? "diff" : args.length === 1 ? MODES.get(args[0]) : undefined;
+  if (mode === undefined) return { code: 1, lines: [USAGE] };
   try {
     const expected = readExpected(root);
-    if (mode === "--offline-check") return { code: 0, lines: ["setup: expected files ok"] };
+    if (mode === "offline") return { code: 0, lines: ["setup: expected files ok"] };
     const context = { gh, repo: loadPolicy(root).board.repo, expected, env };
-    return mode === "--apply" ? apply(context) : diffOnly(context);
+    return mode === "apply" ? apply(context) : diffOnly(context);
   } catch (error) {
     return { code: 1, lines: [`setup: ${error.message}`] };
   }

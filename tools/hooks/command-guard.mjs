@@ -687,23 +687,41 @@ function checkAppToken(argv, depth) {
 }
 
 // `tools/setup/github.mjs --apply` (#131) writes repository settings and the ruleset: the owner's
-// step. Denied when a word after the script is `--apply`, a word the shell expands at run time, or
-// when xargs may feed it arguments. The script word may sit behind any wrapper or runner, and is
-// matched by its file name (`cd tools/setup && node github.mjs --apply`), so `--apply` after
-// `tools/ticket/github.mjs` is denied too.
+// step. Only a segment that runs a script counts (a runner such as node behind any wrapper, a
+// run-time program word, or the script itself), from the word that runs it on. Denied there: the
+// script's file name followed by `--apply`, by a word the shell expands at run time, or fed by
+// xargs; a word the shell expands (it may name the script) followed by `--apply`; and `--apply`
+// under xargs. The file name alone is matched (`cd tools/setup && node github.mjs --apply`), so
+// `--apply` after `tools/ticket/github.mjs` is denied too.
 const SETUP_SCRIPT = /(^|\/)github\.mjs$/;
 
+function isApply(word) {
+  return word === "--apply" || word.startsWith("--apply=");
+}
+
 function namesSetup(word) {
-  const lower = word.toLowerCase();
-  return SETUP_SCRIPT.test(lower) || (isRunTime(word) && /setup|github\.mjs/.test(lower));
+  return SETUP_SCRIPT.test(word.toLowerCase());
+}
+
+// The words from the one that runs a script on, or null when the segment runs none.
+function runWords(argv) {
+  const program = programOf(argv);
+  const runner = namesSetup(program.word) ? program.index : scriptRunner(argv, program);
+  return runner === null ? null : argv.slice(runner);
 }
 
 function checkSetup(argv) {
-  const at = argv.findIndex(namesSetup);
-  if (at === -1) return ALLOW;
-  const applies = (word) => word === "--apply" || word.startsWith("--apply=") || isRunTime(word);
+  const words = runWords(argv);
+  if (words === null) return ALLOW;
   const xargs = argv.some((word) => isProgram(word, "xargs"));
-  return xargs || argv.slice(at + 1).some(applies) ? deny("setupApply") : ALLOW;
+  const named = words.findIndex(namesSetup);
+  const after = named === -1 ? [] : words.slice(named + 1);
+  if (named !== -1 && (xargs || after.some((word) => isApply(word) || isRunTime(word)))) {
+    return deny("setupApply");
+  }
+  const expanded = words.findIndex(isRunTime);
+  const expandedApply = expanded !== -1 && words.slice(expanded + 1).some(isApply);
+  return expandedApply || (xargs && words.some(isApply)) ? deny("setupApply") : ALLOW;
 }
 
 // One simple command: the general rules, the setup rule, then the App token rules.

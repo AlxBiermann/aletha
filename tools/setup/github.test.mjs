@@ -35,7 +35,9 @@ const failure = { code: 1, stdout: "", out: "gh: Server Error (HTTP 500)" };
 /**
  * A stand-in for `gh api` over a repository held in memory: reads answer from the state, writes
  * change it as GitHub would. `hideBypass` drops `bypass_actors` from ruleset reads (an App token),
- * `failOn` fails one call ("PUT repos/…"), `ignoreWrites` accepts writes without changing anything.
+ * `failOn` fails one call ("PUT repos/…"), `notJson` answers one call with HTML, `answer` maps a
+ * call to a JSON answer, `ignoreWrites` accepts writes without changing anything, and
+ * `failReadAfterWrite` fails every read once something was written.
  */
 function fakeGitHub(options = {}) {
   const state = {
@@ -89,8 +91,13 @@ function fakeGitHub(options = {}) {
     const endpoint = args[args.indexOf("-X") + 2].split("?")[0];
     const body = input === undefined ? undefined : JSON.parse(input);
     calls.push({ method, endpoint, body });
-    if (options.failOn === `${method} ${endpoint}`) return failure;
-    if (options.notJson === `${method} ${endpoint}`) return { code: 0, stdout: "<html>", out: "" };
+    const call = `${method} ${endpoint}`;
+    const written = calls.some((item) => item.method !== "GET");
+    if (options.failOn === call || (options.failReadAfterWrite && method === "GET" && written)) {
+      return failure;
+    }
+    if (options.notJson === call) return { code: 0, stdout: "<html>", out: "" };
+    if (options.answer && Object.hasOwn(options.answer, call)) return reply(options.answer[call]);
     return method === "GET" ? read(endpoint) : write(method, endpoint, body);
   };
   return { gh, calls, state, writes: () => calls.filter((call) => call.method !== "GET") };
@@ -210,16 +217,43 @@ describe("diff", () => {
       { repository: { allow_auto_merge: undefined } },
       `setup: GET repos/${REPO} has no field allow_auto_merge`,
     ],
+    [
+      { answer: { [`GET repos/${REPO}/rules/branches/main`]: { message: "x" } } },
+      `setup: GET repos/${REPO}/rules/branches/main did not answer a list`,
+    ],
+    [
+      { answer: { [`GET repos/${REPO}/rulesets/${RULESET_ID}`]: { id: RULESET_ID, rules: [] } } },
+      `setup: GET repos/${REPO}/rulesets/${RULESET_ID} has no field conditions`,
+    ],
+    [
+      {
+        answer: {
+          [`GET repos/${REPO}/rulesets/${RULESET_ID}`]: { rules: {}, conditions: {} },
+        },
+      },
+      `setup: GET repos/${REPO}/rulesets/${RULESET_ID} has no list of rules or no conditions object`,
+    ],
+    [
+      { answer: { [`GET repos/${REPO}/rulesets`]: [{ id: 7, name: "main", target: "tag" }] } },
+      `setup: GET repos/${REPO}/rulesets: ruleset "main" targets "tag", not branch`,
+    ],
   ])("fails closed naming the call %j", (options, line) => {
     const fake = fakeGitHub(options);
     if (options.repository) delete fake.state.repository.allow_auto_merge;
     expect(runSetup(fake)).toEqual({ code: 1, lines: [line] });
+    expect(runSetup(fake, ["--apply"]).lines.at(-1)).toBe(line);
+    expect(fake.writes()).toEqual([]);
   });
 
-  it("rejects unknown arguments", () => {
-    expect(runSetup(fakeGitHub(), ["--appl"]).code).toBe(1);
-    expect(runSetup(fakeGitHub(), ["--apply", "--offline-check"]).code).toBe(1);
-  });
+  it.each([["--appl"], ["diff"], ["toString"], ["--apply", "--offline-check"]])(
+    "rejects the arguments %j",
+    (...args) => {
+      expect(runSetup(fakeGitHub(), args)).toEqual({
+        code: 1,
+        lines: ["usage: node tools/setup/github.mjs [--apply | --offline-check]"],
+      });
+    },
+  );
 });
 
 describe("--apply", () => {
@@ -237,12 +271,23 @@ describe("--apply", () => {
       "setup: refused: an App installation token (ghs_… in GH_TOKEN or GITHUB_TOKEN)",
     ],
     [
+      {},
+      { GITHUB_TOKEN: "ghs_y" },
+      "setup: refused: an App installation token (ghs_… in GH_TOKEN or GITHUB_TOKEN)",
+    ],
+    [
       { repository: { permissions: undefined } },
       {},
       `setup: refused: an installation token (GET repos/${REPO} shows no permissions)`,
     ],
     [
       { repository: { permissions: { ...ADMIN, admin: false } } },
+      {},
+      `setup: refused: a token without admin rights on ${REPO}`,
+    ],
+    [
+      // A read-only token: GitHub omits the merge settings, the refusal still names the token.
+      { answer: { [`GET repos/${REPO}`]: { permissions: { admin: false, pull: true } } } },
       {},
       `setup: refused: a token without admin rights on ${REPO}`,
     ],
@@ -269,6 +314,34 @@ describe("--apply", () => {
     expect(result.code).toBe(1);
     expect(result.lines.at(-2)).toMatch(/^setup: refused: a token that cannot see bypass actors/);
     expect(fake.writes()).toEqual([]);
+  });
+
+  it("enables a ruleset named main that the branch rules do not show", () => {
+    const fake = fakeGitHub({ rulesets: [{ ...mainRuleset(), enforcement: "disabled" }] });
+    const result = runSetup(fake, ["--apply"]);
+    expect(result.lines.slice(0, 6)).toEqual([
+      "ruleset: deletion: missing",
+      "ruleset: non_fast_forward: missing",
+      "ruleset: required_linear_history: missing",
+      "ruleset: pull_request: missing",
+      "ruleset: required_status_checks: missing",
+      "setup: 5 difference(s)",
+    ]);
+    expect(result.code).toBe(0);
+    expect(result.lines.slice(-2)).toEqual(["setup: read again:", "setup: in sync"]);
+    const [put] = fake.writes();
+    expect(put.endpoint).toBe(`repos/${REPO}/rulesets/${RULESET_ID}`);
+    expect(put.body.enforcement).toBe("active");
+  });
+
+  it("exits 1 when the state cannot be read again", () => {
+    const fake = fakeGitHub({ repository: { allow_auto_merge: false }, failReadAfterWrite: true });
+    const result = runSetup(fake, ["--apply"]);
+    expect(result.code).toBe(1);
+    expect(result.lines.slice(-2)).toEqual([
+      `setup: applied repository (PATCH repos/${REPO})`,
+      `setup: read again failed: GET repos/${REPO} failed: gh: Server Error (HTTP 500)`,
+    ]);
   });
 
   it("writes each differing item from the expected files, reads again and is idempotent", () => {
