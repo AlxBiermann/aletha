@@ -1,0 +1,18 @@
+# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: trellis gate codeowners > .github/CODEOWNERS
+# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
+* @example-owner
+/packages/**
+/docs/**
+/.agents/skills/**
+/README.md
+**/*.md
+/.github/** @example-owner
+/tools/** @example-owner
+**/tsconfig*.json @example-owner
+/.prettierrc* @example-owner
+/AGENTS.md @example-owner
+/.agents/skills/*/SKILL.md @example-owner
+**/scripts/** @example-owner
+/P?.txt @example-owner
+/**.txt @example-owner

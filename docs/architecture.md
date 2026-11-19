@@ -343,6 +343,21 @@ correct this paragraph.
   gives the same verdicts and output as Stage 0's `tools/gate/checks/protected-paths.mjs`; the
   shared cases in `fixtures/protected-paths/cases.json` pin both. The workflow keeps running Stage 0
   until the CLI is promoted.
+  - **Code-owner model (product, #124; Stage 0 and this repo's policy follow in #128).** The
+    optional policy pair `codeOwner` (a GitHub login) and `agentPaths` (an allowlist of globs) turns
+    the protected list into a fail-closed one. `humanMergeFiles` (`core/src/policy-paths.ts`) adds,
+    to the protected hits, every file that matches no `agentPaths` pattern, as
+    `<file> ← (outside agentPaths)`; without the pair it equals `protectedFiles`. `agentPaths`
+    match case-sensitively because CODEOWNERS paths are case sensitive, so `Packages/x` and
+    `.Mcp.json` stay with a human. `renderCodeowners` (`core/src/codeowners.ts`) writes the
+    matching CODEOWNERS text: `* @<codeOwner>`, then each agent path unowned, then each protected
+    pattern owned again (the last matching line wins); a pattern starting with `**/` is kept, any
+    other is anchored with `/`, and whitespace, control characters, `#`, `\` and a trailing `/`
+    are refused. `trellis gate codeowners` prints it or checks a file against it (`--check`).
+    `fixtures/protected-paths/agent-paths.json` and `fixtures/codeowners/` are the shared cases for
+    both implementations. The gate verdict is the stricter one: CODEOWNERS cannot ignore case, so a
+    case variant of a protected file inside the allowlist is unowned there but still needs a human
+    merge here.
 - **Ruleset drift.** Native auto-merge merges as soon as GitHub finds the PR mergeable, so it is
   only as strong as the ruleset on `main`. `.github/ruleset-main.json` (protected) holds the
   expected ruleset as a readable, order-independent subset without ids or timestamps:

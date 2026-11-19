@@ -1,0 +1,155 @@
+{
+  "policy": "agent-paths-policy.json",
+  "cases": [
+    {
+      "file": "packages/core/src/a.ts",
+      "needs": null,
+      "why": "an agent path"
+    },
+    {
+      "file": "Packages/a.ts",
+      "needs": "(outside agentPaths)",
+      "why": "a case variant of an agent path is outside: agentPaths match case-sensitively"
+    },
+    {
+      "file": "packages/cli/tsconfig.json",
+      "needs": "**/tsconfig*.json",
+      "why": "a protected pattern inside the allowlist"
+    },
+    {
+      "file": "packages/cli/TSCONFIG.json",
+      "needs": "**/tsconfig*.json",
+      "why": "protected patterns ignore case, also inside the allowlist"
+    },
+    {
+      "file": ".Mcp.json",
+      "needs": ".mcp.json",
+      "why": "a case variant of a protected root file is protected"
+    },
+    {
+      "file": ".mcp.json",
+      "needs": ".mcp.json",
+      "why": "a protected root file"
+    },
+    {
+      "file": ".gitignore",
+      "needs": "(outside agentPaths)",
+      "why": "a root file that is neither listed nor protected"
+    },
+    {
+      "file": "newdir/x.ts",
+      "needs": "(outside agentPaths)",
+      "why": "a new top-level directory"
+    },
+    {
+      "file": "tools/x.mjs",
+      "needs": "tools/**",
+      "why": "protected and outside: the protected pattern is named"
+    },
+    {
+      "file": "Tools/x.mjs",
+      "needs": "tools/**",
+      "why": "a case variant of a protected directory"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/features/x.md",
+      "needs": null,
+      "why": "a skill reference"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/SKILL.md",
+      "needs": ".agents/skills/*/SKILL.md",
+      "why": "a skill entry file"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "needs": "**/scripts/**",
+      "why": "a skill script"
+    },
+    {
+      "file": ".Agents/skills/x/features/y.md",
+      "needs": "(outside agentPaths)",
+      "why": "a case variant of a dot-directory"
+    },
+    {
+      "file": "fixtures/scripts/x.sh",
+      "needs": "**/scripts/**",
+      "why": "a protected folder name under fixtures"
+    },
+    {
+      "file": "docs/architecture.md",
+      "needs": null,
+      "why": "docs"
+    },
+    {
+      "file": "README.md",
+      "needs": null,
+      "why": "a listed root file"
+    },
+    {
+      "file": "readme.md",
+      "needs": "(outside agentPaths)",
+      "why": "a case variant of a listed root file"
+    },
+    {
+      "file": "docs",
+      "needs": "(outside agentPaths)",
+      "why": "the directory name itself is not below docs/"
+    },
+    {
+      "file": ".trellis/evidence/124/evidence.json",
+      "needs": null,
+      "why": "evidence"
+    },
+    {
+      "file": ".trellis/policy.json",
+      "needs": ".trellis/policy.json",
+      "why": "the policy"
+    },
+    {
+      "file": ".trellis/corrections.jsonl",
+      "needs": null,
+      "why": "the correction queue"
+    },
+    {
+      "file": ".trellis/.cache/x",
+      "needs": "(outside agentPaths)",
+      "why": "another file under .trellis/"
+    },
+    {
+      "file": "packages/core/src/a\nb.ts",
+      "needs": null,
+      "why": "a newline inside an agent path"
+    },
+    {
+      "file": "AGENTS.md",
+      "needs": "AGENTS.md",
+      "why": "agent instructions"
+    },
+    {
+      "file": "packages2/a.ts",
+      "needs": "(outside agentPaths)",
+      "why": "a sibling prefix of an agent directory: patterns are anchored"
+    },
+    {
+      "file": "README.md.bak",
+      "needs": "(outside agentPaths)",
+      "why": "a suffix of a listed file: patterns are anchored at the end"
+    },
+    {
+      "file": "sub/README.md",
+      "needs": "(outside agentPaths)",
+      "why": "a nested copy of a listed root file"
+    },
+    {
+      "file": "README.md/x",
+      "needs": "(outside agentPaths)",
+      "why": "a path below a listed file name"
+    },
+    {
+      "file": "packages",
+      "needs": "(outside agentPaths)",
+      "why": "the agent directory itself is not below packages/"
+    }
+  ]
+}

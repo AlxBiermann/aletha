@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "issue": 124,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the code-owner model holds on the shared cases and rejects bad keys and inexpressible patterns",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy-paths.test.ts packages/core/src/policy.test.ts packages/core/src/codeowners.test.ts packages/cli/src/gate/agent-paths-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +4 passed \\(4\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/124/P1.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P2",
+      "claim": "a case variant outside the allowlist needs a human merge",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"Packages/a.ts\\npackages/core/src/a.ts\\n\" > list.txt && node packages/cli/src/bin.ts gate protected-paths --policy fixtures/protected-paths/agent-paths-policy.json --files-from list.txt'",
+      "expectExit": 1,
+      "expectOutput": "^Packages/a\\.ts ← \\(outside agentPaths\\)$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/124/P2.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P3",
+      "claim": "an allowed file passes",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"packages/core/src/a.ts\\n\" > list.txt && node packages/cli/src/bin.ts gate protected-paths --policy fixtures/protected-paths/agent-paths-policy.json --files-from list.txt'",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\(1 files checked\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/124/P3.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P4",
+      "claim": "a stale CODEOWNERS is rejected naming the line",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cp fixtures/codeowners/CODEOWNERS stale && echo \"/docs/ @someone\" >> stale && node packages/cli/src/bin.ts gate codeowners --policy fixtures/codeowners/policy.json --check stale'",
+      "expectExit": 1,
+      "expectOutput": "line [0-9]+",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/124/P4.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P5",
+      "claim": "the fixture CODEOWNERS is the rendering",
+      "command": "node packages/cli/src/bin.ts gate codeowners --policy fixtures/codeowners/policy.json --check fixtures/codeowners/CODEOWNERS",
+      "expectExit": 0,
+      "expectOutput": "codeowners ok",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/124/P5.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P6",
+      "claim": "format, lint, typecheck, test, boundaries, feature maps and ratchet hold",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map,map-drift,ratchet",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/124/P6.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    },
+    {
+      "id": "P7",
+      "claim": "both features drive end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-codeowners && node .agents/skills/verify-trellis/scripts/drive.mjs gate-protected-paths",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-protected-paths: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/124/P7.txt",
+      "sourceHash": "e3708867735e9e15373879294061a0b53d44d5c3f2b5237d276f6500f2cf6aa4"
+    }
+  ]
+}
