@@ -101,8 +101,11 @@ copy:
   copy is removed afterwards, also when the command fails; a failed removal is reported on stderr
   and left to `cleanup`.
 - `--git` makes the copy a repository: one commit, `refs/remotes/origin/main` at it, branch
-  `agent/999-probe` checked out. `node_modules` dirs and marker are in `.git/info/exclude`; the
-  tree is clean.
+  `<branchPrefix>999-probe` checked out, with `branchPrefix` from the copied `.trellis/policy.json`
+  (`agent/999-probe` here), so ticket tools in the copy work on issue 999. A policy it cannot read
+  is a setup error (exit 125). `node_modules` dirs and marker are in `.git/info/exclude`; the tree
+  is clean. To prove behaviour under another prefix, edit the policy in a `--git` copy and switch
+  branches there, or call `with-copy.mjs --git` again from inside it.
 
 `scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports:
 

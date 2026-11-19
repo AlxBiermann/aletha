@@ -15,7 +15,8 @@ const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
-const AGENT_BRANCH = /^agent\/(\d+)-/;
+/** The issue number and the `-` after it, right after the branch prefix. */
+const ISSUE_AFTER_PREFIX = /^(\d+)-/;
 
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function evidenceDir(issue: number): string {
@@ -37,9 +38,19 @@ export function isProofId(id: string): boolean {
   return PROOF_ID.test(id);
 }
 
-/** Issue number of an `agent/<N>-<slug>` branch (`N` a positive safe integer), otherwise null. */
-export function issueFromBranch(branch: string): number | null {
-  const issue = Number(AGENT_BRANCH.exec(branch)?.[1]);
+/** `<prefix><N>-…`, the ticket branch pattern for messages; `prefix` is `policy.branchPrefix`. */
+export function branchPattern(prefix: string): string {
+  return `${prefix}<N>-…`;
+}
+
+/**
+ * Issue number of a `<prefix><N>-<slug>` branch (`N` a positive safe integer), otherwise null.
+ * `prefix` is `policy.branchPrefix`, matched literally; an empty one is a caller error and throws.
+ */
+export function issueFromBranch(branch: string, prefix: string): number | null {
+  if (prefix === "") throw new TypeError("issueFromBranch needs a non-empty branch prefix");
+  if (!branch.startsWith(prefix)) return null;
+  const issue = Number(ISSUE_AFTER_PREFIX.exec(branch.slice(prefix.length))?.[1]);
   return Number.isSafeInteger(issue) && issue > 0 ? issue : null;
 }
 

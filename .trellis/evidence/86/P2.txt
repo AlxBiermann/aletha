@@ -1,0 +1,2 @@
+✔ P1 exit 0 → .trellis/evidence/999/P1.txt
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>

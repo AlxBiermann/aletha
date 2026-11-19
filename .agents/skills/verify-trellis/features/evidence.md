@@ -2,7 +2,9 @@
 covers:
   - "packages/core/src/evidence*"
   - "packages/cli/src/evidence/**"
-last_verified: 2026-11-18
+  - "packages/core/src/policy.*"
+  - "packages/cli/src/policy/**"
+last_verified: 2026-11-19
 status: verified
 ---
 
@@ -11,7 +13,9 @@ status: verified
 ## Sub-features
 
 - Works on the git repository that contains the working directory, for the issue `N` of the branch
-  `agent/<N>-…` (`GITHUB_HEAD_REF` instead, only inside GitHub Actions). The bundle is
+  `<branchPrefix><N>-…` (`GITHUB_HEAD_REF` instead, only inside GitHub Actions). `branchPrefix`
+  comes from `.trellis/policy.json` at the repo root, read through `parsePolicy` and matched
+  literally; messages name the pattern (`not on a ticket branch (bot/<N>-…)`). The bundle is
   `.trellis/evidence/<N>/evidence.json` with one `P<n>.txt` transcript per run; the format is the
   one `tools/evidence.mjs` writes, plus optional per-run `artifacts` (`screenshot`, `video`,
   `trace` with a relative `path` and an optional `chapter`).
@@ -26,11 +30,12 @@ status: verified
   differs from the current sources (`stale: <id>` per run).
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
-- Refusals, each with exit 1: off an `agent/<N>-…` branch (with the hint
-  `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), outside a git
-  repository (git's message, also for `rerun --check`), malformed arguments (with the usage), and
-  an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
-  the bundle folder, missing transcript).
+- Refusals, each with exit 1: off a `<branchPrefix><N>-…` branch (with the hint
+  `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
+  policy (each problem, with the hint `trellis policy check`; also for `rerun --check`), outside a
+  git repository (git's message, also for `rerun --check`), malformed arguments (with the usage),
+  and an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file
+  in the bundle folder, missing transcript).
 
 ## How to get to it (user POV)
 
@@ -42,19 +47,23 @@ one `✔`/`✖` line per run with its transcript path, `stale: <id>` lines, or t
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs evidence`. It copies
-`fixtures/evidence/repo/` twice and makes each copy a git repo. In the first, on branch
-`agent/1-probe`, it captures a passing run, an expected failure (`--expect-exit 1`), an output
-assertion that fails and then passes under the same id; checks that the Stage 0 reader
-`tools/lib/evidence-bundle.mjs` accepts the bundle and that every `sourceHash` equals
-`tools/lib/source-hash.mjs`; asserts `rerun --check` and `summary`; commits a change to
-`src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun` makes it
-current again. The second copy stays on `feature`, where `run` is refused and `rerun --check`
-exits 0.
+`fixtures/evidence/repo/` twice and makes each copy a git repo. The fixture's policy has
+`branchPrefix: "bot/"`, which must differ from this repo's; the driver reads both prefixes from the
+policy files. In the first copy, on branch `bot/1-probe`, it captures a passing run, an expected
+failure (`--expect-exit 1`), an output assertion that fails and then passes under the same id;
+checks that the Stage 0 reader `tools/lib/evidence-bundle.mjs` accepts the bundle and that every
+`sourceHash` equals `tools/lib/source-hash.mjs`; asserts `rerun --check` and `summary`; commits a
+change to `src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun`
+makes it current again. In the second copy, `run` is refused naming `bot/<N>-…` on `feature` (where
+`rerun --check` exits 0 with nothing to re-run) and on a branch with this repo's prefix
+(`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused.
 
 ## Gotchas
 
 - In GitHub Actions `GITHUB_HEAD_REF` names the PR branch; a test or drive that runs the CLI in a
   temp repo must drop it (and `GITHUB_ACTIONS`), or the CLI writes the bundle of the PR's issue.
+- A temp repo for the CLI needs a valid `.trellis/policy.json`; without it every subcommand is
+  refused, `rerun --check` included.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof

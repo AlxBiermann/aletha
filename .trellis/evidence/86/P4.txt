@@ -1,0 +1,16 @@
+✖ lint
+
+✖ lint
+<copy>/.agents/skills/verify-trellis/scripts/with-copy.mjs
+  205:23  error  Hard-coded branch prefix: read policy.branchPrefix (loadPolicy in tools/lib/policy.mjs, or the policy file of the fixture)  no-restricted-syntax
+
+<copy>/packages/cli/src/evidence/index.ts
+  198:23  error  Hard-coded branch prefix: read policy.branchPrefix (parsePolicy, then issueFromBranch and branchPattern of @trellis/core)  no-restricted-syntax
+
+<copy>/packages/core/src/evidence.ts
+  301:23  error  Hard-coded branch prefix: read policy.branchPrefix (parsePolicy, then issueFromBranch and branchPattern of @trellis/core)  no-restricted-syntax
+
+✖ 3 problems (3 errors, 0 warnings)
+fix: follow the rule message; exceptions only via a ticket that changes eslint.config.js
+
+gate: RED (lint)

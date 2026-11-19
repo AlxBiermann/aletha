@@ -33,6 +33,7 @@ export {
 export {
   EVIDENCE_ROOT,
   EvidenceError,
+  branchPattern,
   evidenceBundlePath,
   evidenceDir,
   evidenceTranscriptPath,
