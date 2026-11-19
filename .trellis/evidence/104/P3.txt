@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-wt-104
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed | 12 skipped (17)
+   Start at  08:12:24
+   Duration  1.48s (tests 99%, import 1%)
+

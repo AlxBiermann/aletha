@@ -79,17 +79,21 @@ export function patternError(pattern) {
   }
 }
 
+/** Whether the `expectOutput` regex (flag `m`) matches `output` with ANSI codes stripped. */
+export function outputMatches(pattern, output) {
+  return new RegExp(pattern, "m").test(stripVTControlCharacters(output));
+}
+
 /**
  * Why a run did not pass, or null when it did: the exit code must equal `expectExit` and, when
- * `expectOutput` is set, the regex (flag `m`) must match `output` with ANSI codes stripped.
+ * `expectOutput` is set, the regex must match `output` (`outputMatches`).
  */
 export function runFailure(run, output) {
   if (run.exitCode !== run.expectExit) {
     return `exit ${run.exitCode}, expected ${run.expectExit}`;
   }
-  if (run.expectOutput !== undefined) {
-    const matches = new RegExp(run.expectOutput, "m").test(stripVTControlCharacters(output));
-    if (!matches) return `output does not match /${run.expectOutput}/`;
+  if (run.expectOutput !== undefined && !outputMatches(run.expectOutput, output)) {
+    return `output does not match /${run.expectOutput}/`;
   }
   return null;
 }

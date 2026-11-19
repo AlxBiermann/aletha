@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 103,
+  "reviewer": "omp reviewer Ticket103.Review103",
+  "changedHash": "6a9240edf95fc608e8b65468e1a75acc61bcb49c289a141597174f2cbe50311c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/correction-cases.test.ts",
+      "line": 94,
+      "summary": "The P5 test only runs file cases that have `messages`, so the shared case `duplicate of an invalid line` (fixtures/corrections/cases.json:217) pins line numbers but not the message: moving the product's duplicate check after `JSON.parse` makes the product report `invalid JSON` twice where Stage 0 reports `duplicate of line 1`, and all 80 tests still pass, against P5's \"every duplicate case\"; fix by also asserting `productLineMessages(c.content)` equals `stage0LineMessages(c.content)` for every file case, which also stops the filtered `it.each` passing with zero cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 105,
+      "summary": "The stated limits are narrower than what the union driver does: one side setting `rule` on (or deleting) the last queue line while the other side only appends already leaves both versions (or restores the deleted line) with `gate: GREEN`, which is the normal enforcement-PR-versus-appending-PR case; fix the sentence to say a change or deletion of the last line next to the other side's append is enough, not only \"both sides changed the same line\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 125,
+      "summary": "The prediction that the next `ship` merges `origin/main` through the union driver without a conflict is false for a branch created before this change reached `main`: git reads the attribute from the checked-out side, so merging a main that has the attribute into a branch without it still gives `CONFLICT (content)`; say that the attribute must already be on the branch and that branches opened earlier conflict once more (same wording in `.gitattributes` line 3).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 101,
+      "summary": "\"repeats a line that both sides added\" is stated as always true, but a shared line at the same position merges to one copy (only `a,same` against `same,b` produced the duplicate, which the gate then rejected); write \"can repeat\", as the ticket does.",
+      "resolution": "fixed"
+    }
+  ]
+}

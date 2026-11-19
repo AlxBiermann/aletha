@@ -44,4 +44,14 @@ describe("lintCorrections", () => {
       ".trellis/corrections.jsonl:5",
     ]);
   });
+
+  it("P2: rejects a line identical to an earlier one and names both line numbers", () => {
+    const other = line({ source: "https://github.com/AlxBiermann/trellis/pull/2" });
+    expect(lintCorrections(`${line()}\n${other}\n${line()}\n`)).toEqual([
+      ".trellis/corrections.jsonl:3: duplicate of line 1; delete one of them",
+    ]);
+    // The same entry with its keys in another order is not an identical line.
+    const reordered = JSON.stringify(Object.fromEntries(Object.entries(valid).reverse()));
+    expect(lintCorrections(`${line()}\n${reordered}\n`)).toEqual([]);
+  });
 });

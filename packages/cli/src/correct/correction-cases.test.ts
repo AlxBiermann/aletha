@@ -17,12 +17,16 @@ interface LineCase {
   keys: string[];
 }
 
+interface FileCase {
+  name: string;
+  content: string;
+  invalidLines: number[];
+  messages?: string[];
+}
+
 const { lines, files } = JSON.parse(
   readFileSync(join(REPO_ROOT, "fixtures/corrections/cases.json"), "utf8"),
-) as {
-  lines: LineCase[];
-  files: { name: string; content: string; invalidLines: number[] }[];
-};
+) as { lines: LineCase[]; files: FileCase[] };
 
 // Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
 const stage0 = (await import(
@@ -49,6 +53,27 @@ function productIssues(content: string): { line: number; key: string }[] {
   }
 }
 
+/** Whole-line problems as `<line>: <message>`: Stage 0's errors without a key, minus the file. */
+function stage0LineMessages(content: string): string[] {
+  return stage0
+    .lintCorrections(content)
+    .filter((error) => !/^[^:]+:\d+: "/.test(error))
+    .map((error) => error.replace(/^[^:]+:/, ""));
+}
+
+/** Whole-line problems as `<line>: <message>`: the product issues without a key. */
+function productLineMessages(content: string): string[] {
+  try {
+    parseCorrectionQueue(content);
+    return [];
+  } catch (error) {
+    if (!(error instanceof CorrectionError)) throw error;
+    return error.issues
+      .filter(({ key }) => key === null)
+      .map(({ line, message }) => `${String(line ?? 0)}: ${message}`);
+  }
+}
+
 const lineText = (c: LineCase) => c.line ?? JSON.stringify(c.entry);
 
 describe("correction queue cases", () => {
@@ -64,6 +89,14 @@ describe("correction queue cases", () => {
     ];
     expect(lineNumbers(productIssues(c.content))).toEqual(c.invalidLines);
     expect(lineNumbers(stage0Issues(c.content))).toEqual(c.invalidLines);
+  });
+
+  // Every file case: both report the same whole-line messages (a duplicate of an invalid line too);
+  // a case with `messages` also pins them.
+  it.each(files)("P5: product and Stage 0 report the same whole-line messages: $name", (c) => {
+    const product = productLineMessages(c.content);
+    expect(stage0LineMessages(c.content)).toEqual(product);
+    expect(product).toEqual(c.messages ?? product);
   });
 
   it("P6: product and Stage 0 accept every line of this repo's queue", () => {

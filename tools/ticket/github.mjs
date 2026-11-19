@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../lib/sh.mjs";
-import { mergePrBody } from "./body.mjs";
+import { mergePrBody, prNeedsEdit } from "./body.mjs";
 
 const ISSUE_FIELDS = "number,title,body,state,url,labels,author";
 
@@ -223,7 +223,7 @@ export function openPr(repo, branch) {
     "--state",
     "open",
     "--json",
-    "number,url,body",
+    "number,url,title,body",
     "--limit",
     "1",
   ]);
@@ -245,10 +245,14 @@ export function disarmAutoMerge(repo, pr) {
   );
 }
 
-/** Creates the PR or updates its title and body; hand-added body sections are kept. */
+/**
+ * Creates the PR or updates its title and body; hand-added body sections are kept. An open PR whose
+ * title and body would not change is left alone (`prNeedsEdit`).
+ */
 export function upsertPr(repo, branch, title, generatedBody) {
   const existing = openPr(repo, branch);
   const body = existing ? mergePrBody(existing.body, generatedBody) : generatedBody;
+  if (existing && !prNeedsEdit(existing, title, body)) return existing;
   return withTempFile(body, (bodyFile) => {
     if (existing) {
       ghOk([

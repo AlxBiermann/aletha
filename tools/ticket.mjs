@@ -38,6 +38,7 @@ import {
   parseRelated,
   parseSections,
   parseTicketFile,
+  prNeedsEdit,
   prTitle,
   proofIds,
   relatedStatusLines,
@@ -75,10 +76,13 @@ import {
   upsertPr,
   withTempFile,
 } from "./ticket/github.mjs";
+import { CHECK_START_LIMIT_MS, checkStartDecision } from "./ticket/wait.mjs";
 
 // The module's public surface: the CLI below, plus these exports, which tests import from here.
 export {
+  CHECK_START_LIMIT_MS,
   Refusal,
+  checkStartDecision,
   criteriaHash,
   criteriaRequired,
   criteriaSection,
@@ -93,6 +97,7 @@ export {
   parseRelated,
   parseSections,
   parseTicketFile,
+  prNeedsEdit,
   prTitle,
   proofIds,
   recordCriteriaChange,
@@ -113,7 +118,10 @@ const USAGE = `usage:
   node tools/ticket.mjs block <N> "<question>"`;
 
 const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
-const NO_CHECKS_WAIT_MS = 60 * 1000;
+/** How long ship waits for GitHub to report the pushed commit as the PR head. */
+const HEAD_WAIT_MS = 60 * 1000;
+/** Poll interval while no (required) check has started on the PR head. */
+const CHECK_START_POLL_MS = 10_000;
 const FAILED_LOG_LINES = 80;
 const STATUS_SETTLE_MS = 3000;
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
@@ -161,8 +169,8 @@ export function checksState(buckets) {
 /**
  * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
  * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
- * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms waited in total and
- * since a cancelled check was first seen.
+ * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms since the first check
+ * was reported and since a cancelled check was first seen.
  */
 export function watchVerdict(state, { sinceStart, sinceCancel }) {
   if (state === "pass") return "green";
@@ -835,13 +843,13 @@ function failedCheckLogs(repo, pr, required = false) {
 
 /** Waits until GitHub reports `sha` as the PR head, so checks of an older push are never read. */
 function waitForHead(repo, pr, sha) {
-  const deadline = Date.now() + NO_CHECKS_WAIT_MS;
+  const deadline = Date.now() + HEAD_WAIT_MS;
   for (;;) {
     const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "headRefOid"]);
     if (view.headRefOid === sha) return;
     if (Date.now() > deadline) {
       throw new Refusal(
-        `PR #${pr} head is ${String(view.headRefOid).slice(0, 7)}, not the pushed ${sha.slice(0, 7)}, after 60 s`,
+        `PR #${pr} head is ${String(view.headRefOid).slice(0, 7)}, not the pushed ${sha.slice(0, 7)}, after ${HEAD_WAIT_MS / 1000} s`,
         `inspect gh pr view ${pr} -R ${repo}, then ship again`,
       );
     }
@@ -851,13 +859,18 @@ function waitForHead(repo, pr, sha) {
 
 /**
  * Waits for the checks on the PR head `sha` (only the required ones with `required`) and returns
- * once all are green. `gh pr checks --watch` also ends on cancelled checks, so its exit 0 is
- * confirmed against the buckets; a cancelled check gets a grace period for a superseding run.
+ * once all are green. GitHub may start the workflows minutes after a push: while no check is
+ * reported, `checkStartDecision` decides to wait (with a progress line per minute) or refuse.
+ * `gh pr checks --watch` also ends on cancelled checks, so its exit 0 is confirmed against the
+ * buckets; a cancelled check gets a grace period for a superseding run.
  */
 function waitForChecks(repo, pr, sha, required) {
   waitForHead(repo, pr, sha);
   const started = Date.now();
+  // The pending budget of watchVerdict starts when the first check appeared, not with the wait.
+  let watchStarted = null;
   let cancelledSince = null;
+  let printed = 0;
   for (;;) {
     // Each watch refresh is a GraphQL request; poll every 20 s instead of gh's default 10 s.
     const watch = [
@@ -867,14 +880,31 @@ function waitForChecks(repo, pr, sha, required) {
       "20",
       ...(required ? ["--required"] : []),
     ];
+    const called = Date.now();
     const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
       timeout: MERGE_TIMEOUT_MS,
     });
+    const noChecks = result.code !== 0 && /no (required )?checks reported/i.test(result.out);
+    const start = checkStartDecision({
+      elapsedMs: Date.now() - started,
+      seen: !noChecks,
+      printed,
+      pr,
+      required,
+    });
+    if (start.action === "refuse") throw new Refusal(start.cause, start.next);
+    if (start.action === "wait") {
+      if (start.progress !== null) say(start.progress);
+      printed = start.printed;
+      sleep(CHECK_START_POLL_MS);
+      continue;
+    }
+    watchStarted ??= called;
     if (result.code === 0) {
       const state = checksState(checkBuckets(repo, pr, required));
       cancelledSince = state === "cancel" ? (cancelledSince ?? Date.now()) : null;
       const verdict = watchVerdict(state, {
-        sinceStart: Date.now() - started,
+        sinceStart: Date.now() - watchStarted,
         sinceCancel: cancelledSince === null ? 0 : Date.now() - cancelledSince,
       });
       if (verdict === "green") return;
@@ -893,16 +923,6 @@ function waitForChecks(repo, pr, sha, required) {
       throw new Refusal(
         "checks did not finish within 15 min",
         `inspect gh pr checks ${pr} -R ${repo}, then ship again`,
-      );
-    }
-    if (/no (required )?checks reported/i.test(result.out)) {
-      if (Date.now() - started < NO_CHECKS_WAIT_MS) {
-        sleep(5000);
-        continue;
-      }
-      throw new Refusal(
-        `no ${required ? "required " : ""}checks reported on the PR after 60 s`,
-        "check .github/workflows and the Actions tab, then ship again",
       );
     }
     say(tail(result.out, 20));
