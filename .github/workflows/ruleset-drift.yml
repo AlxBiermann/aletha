@@ -51,8 +51,8 @@ jobs:
             echo "::error::the ruleset on main differs from .github/ruleset-main.json or could not be checked (exit $code)"
             exit 1
           fi
-      # Any failure above files one issue. Only an issue the Actions bot filed counts as open, as
-      # for main-red (trustedMainRed): a label anyone set suppresses nothing.
+      # Any failure above files one issue. Only an issue the Actions bot filed counts as open (as
+      # trustedMainRed in tools/ticket/github.mjs): a label anyone set suppresses nothing.
       - name: Open a ruleset-drift issue unless one is open
         if: failure()
         shell: bash
