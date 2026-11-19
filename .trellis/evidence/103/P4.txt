@@ -1,0 +1,3 @@
+Auto-merging .trellis/corrections.jsonl
+CONFLICT (content): Merge conflict in .trellis/corrections.jsonl
+Automatic merge failed; fix conflicts and then commit the result.

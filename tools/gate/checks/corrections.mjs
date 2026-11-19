@@ -15,17 +15,28 @@ function isNonEmptyString(value) {
   return typeof value === "string" && value.trim() !== "";
 }
 
-/** Lints the content of `.trellis/corrections.jsonl`; an empty file is valid. */
+/**
+ * Lints the content of `.trellis/corrections.jsonl`; an empty file is valid. A non-blank line equal
+ * to an earlier one is a duplicate (a union merge of two branches that added the same line); the
+ * product parser `packages/core/src/correction.ts` applies the same rule with the same message.
+ */
 export function lintCorrections(content) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   if (lines.at(-1) === "") lines.pop();
   const errors = [];
+  const firstLine = new Map();
   lines.forEach((line, i) => {
     const where = `${CORRECTIONS_FILE}:${i + 1}`;
     if (line.trim() === "") {
       errors.push(`${where}: empty line; one JSON object per line`);
       return;
     }
+    const first = firstLine.get(line);
+    if (first !== undefined) {
+      errors.push(`${where}: duplicate of line ${first}; delete one of them`);
+      return;
+    }
+    firstLine.set(line, i + 1);
     let entry;
     try {
       entry = JSON.parse(line);
