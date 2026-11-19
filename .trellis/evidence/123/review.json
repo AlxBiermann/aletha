@@ -1,0 +1,464 @@
+{
+  "schema": 1,
+  "issue": 123,
+  "reviewer": "omp reviewer subagents, 8 rounds (Ticket123.Review123, ReReview123, ReReview123b-g)",
+  "changedHash": "281990cb2bad53334004199a6ae8fb615b36fe27c0b9c835dab4af070f2f36f5",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/evidence.mjs",
+      "line": 152,
+      "summary": "`proofEnv` only deletes `TRELLIS_APP_CONFIG` while keeping `HOME`, so `app-token.mjs:304` falls back to the default `~/.config/trellis/agent-app.json` and a local proof command can still mint (found by reading the code; I was not allowed to run it), contrary to `docs/architecture.md:489`; fix by having `proofEnv` set the variable to a path that can never hold a config (or having `app-token.mjs` refuse the default path under `TRELLIS_EVIDENCE_RUN`) and adjust the test and doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 496,
+      "summary": "`showsToken` misses `gh auth git-credential` (with a dummy `GH_TOKEN` it printed `password=<GH_TOKEN>`) and the flag forms `--show-token=true`, `-at`, `-t=true` and `gh --hostname github.com auth status --show-token`, all of which `checkCommand` allows after `app-token.mjs exec --`; fix by denying every `gh auth …` call under `exec` (group found with `scanArgs` and `GH_VALUE_FLAGS`) and add these rows to `forbidden`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 480,
+      "summary": "`appTokenCall` takes the first dynamic word as the script and stops looking, so `node $EMPTY tools/identity/app-token.mjs git-credential get` and `node --require \"$X\" tools/identity/app-token.mjs git-credential get` are allowed; fix by matching a literal `app-token.mjs` word anywhere in the arguments before falling back to dynamic words, with test rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 513,
+      "summary": "Glob and brace words are not treated as dynamic, so `node tools/identity/app-token.mj? git-credential get`, `node tools/identity/app-token.mjs {git-credential,} get` and `node tools/identity/app-token.mjs {exec,} -- printenv` are allowed (bash expands `{exec,}` to the single word `exec`); fix by treating words containing `*`, `?`, `[`, `{` or a leading `~` as dynamic for both the script word and the subcommand, with test rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 503,
+      "summary": "The `gh`/`git` allowlist does not confine the child: `exec -- git -c alias.x='!env' x`, `exec -- env -S'sh -c env' gh` and `exec -- time -o gh printenv` are all allowed, and each form printed the environment when run locally without the helper; fix by requiring the wrapped argv to start literally with `gh` or `git` (at most behind an option-less `pnpm exec`) and denying git's `-c`/`--config-env`/`--exec-path` and command-running subcommands (`config`, `rebase -x`, `bisect run`, `difftool -x`, `submodule foreach`, `gh alias`, `gh extension`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 479,
+      "summary": "The helper is recognised only when the resolved program is `app-token.mjs` or `node`/`bun`/`deno`, so the wrapped forms `pnpm node tools/identity/app-token.mjs git-credential get`, `npm exec -- node …`, `sudo -u me node …` and `arch -arm64 node …` are allowed; fix by looking for a word whose basename is `app-token.mjs` anywhere in the segment's argv regardless of the program, with test rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 489,
+      "summary": "`isCredentialFill` uses `indexOf(\"credential\")` over all arguments, so it allows `git credential $OP` and `git -c alias.cf='credential fill' cf` yet denies `git grep credential fill` and `git commit -m credential fill`; fix by skipping git's global options as `checkGit` does, then denying only when the subcommand is `credential` and the next word is `fill` or dynamic.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/app-token.mjs",
+      "line": 105,
+      "summary": "`realish` uses the JS `realpathSync`, which keeps the typed letter case, so on case-insensitive macOS a key under a case-variant path such as `/Users/…/develop/Trellis/k.pem` is treated as outside the repository (the same `insideRoot` logic returned null for it here); fix by using `realpathSync.native` for both root and file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/app-token.mjs",
+      "line": 271,
+      "summary": "With a configured `installationId` the installation's account is never compared with the owner of `board.repo`, yet the token is narrowed by bare repository name and `check` prints `repository <board.repo> (selected)`; fix by refusing when `installation.account.login` (or the token response's `repositories[0].full_name`) does not match `board.repo`, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 503,
+      "summary": "The guard lets `exec` run only `gh` or `git`, whereas the ticket specifies a wrapper where every rule applies to any wrapped command, so `app-token.mjs exec -- node tools/ticket.mjs ship` and `exec -- pnpm gate` are denied; fix by having the owner confirm the stricter rule and amend the ticket text, or implement the wrapper semantics as written.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/evidence.mjs",
+      "line": 152,
+      "summary": "The twin `proofEnv` in `packages/cli/src/evidence/proof.ts:7` (bundled into `tools/vendor/trellis.mjs`) still claims to be the same as this one but keeps `TRELLIS_APP_CONFIG`, so proofs run through `trellis evidence` differ; fix by adding the variable there with a test and re-promoting the bundle, or record the divergence as a follow-up since `packages/` is outside this ticket's scope.",
+      "resolution": "ticket:#133"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/app-token.test.mjs",
+      "line": null,
+      "summary": "Several refusals have no rejecting test: a non-RSA key (`app-token.mjs:129`), a thrown `http` (`request failed (…)`, line 222), an installation id that differs from the configured one (line 237) and `GET /app` without a slug (line 275); fix by adding one rejecting case each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 430,
+      "summary": "The \"Evidence re-runs in CI\" paragraph still lists the variables `proofEnv` removes without `TRELLIS_APP_CONFIG`; fix by adding it there in line with whatever the `proofEnv` fix ends up doing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/app-token.mjs",
+      "line": 35,
+      "summary": "`OTHER_TOKENS` repeats the GitHub token variable names already listed in `TOKEN_VARS` of `tools/evidence.mjs` (and as a regex in `TOKEN_NAME` of the guard); fix by exporting one list from a `tools/lib` module and deriving the others from it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/123/evidence.json",
+      "line": null,
+      "summary": "No run is recorded for P8 (P1–P7 and P9 are, with no secrets in the transcripts), although the same checks plus typecheck and boundaries were green when I ran them in a `with-copy --git` copy and ratchet counts for the three touched files equal the baseline; fix by recording P8 before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 536,
+      "summary": "Resolution 5 does not confine the `exec` child: the guard allows `app-token.mjs exec -- git fetch|ls-remote|pull --upload-pack='env>&2;git-upload-pack' .`, `exec -- git push --receive-pack=…|--exec=…` and `exec -- gh api user --jq env` / `-q '$ENV'`, which run a shell command or print the environment holding GH_TOKEN (confirmed with a marker variable on git 2.54 for fetch, ls-remote and push, and on gh 2.103.3 for `--jq '$ENV.X'`); under `exec`, deny git's `--upload-pack`/`--receive-pack`/`--exec` and gh `-q`/`--jq` expressions that reference `env` or `$ENV`, with forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 496,
+      "summary": "`candidateOf` compares the script name case-sensitively, so `node tools/identity/App-Token.mjs exec -- printenv` and `node tools/identity/APP-TOKEN.mjs git-credential get` are allowed although Node runs the helper on this case-insensitive macOS volume (confirmed against a nonexistent config); compare the basename and the `app-token` substring in lower case and add forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 498,
+      "summary": "Resolution 4 misses a brace word that carries the script and its subcommand together: `node {tools/identity/app-token.mjs,git-credential,get}` and `{node,tools/identity/app-token.mjs,exec,--,printenv}` are allowed because the following words are empty, while bash expands them to the full call; check the comma-separated alternatives of an expanded word naming app-token as the following words (or deny such a word) and add forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 548,
+      "summary": "A subcommand supplied on stdin through `xargs` (a wrapper the guard otherwise recognises) is not seen: `echo exec -- printenv | xargs node tools/identity/app-token.mjs` and `printf 'git-credential\\nget\\n' | xargs node tools/identity/app-token.mjs` are allowed; deny an app-token.mjs candidate with no literal subcommand when the segment runs under `xargs`, with forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 549,
+      "summary": "`checkAppToken` discards the `assignments` that `resolveProgram` returns, so `GIT_SSH_COMMAND='sh -c env' node tools/identity/app-token.mjs exec -- git fetch ssh://h/r` (confirmed git runs the variable's command) and `PATH=/tmp/x:$PATH node … exec -- gh pr view 1` (confirmed a plain-name `gh` resolves through the changed PATH) are allowed although the variable is on the inspected command line, not \"set beforehand\" as the docs excuse; under `exec`, deny inline and `env` assignments other than `TRELLIS_APP_CONFIG`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 498,
+      "summary": "A command handed as one quoted word to the repo's own wrappers is not inspected: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node tools/identity/app-token.mjs exec -- printenv'` is allowed, and so is the same string after `node tools/evidence.mjs run … --`, which writes the output to `.trellis/evidence/<N>/P<n>.txt` if the string also resets `TRELLIS_APP_CONFIG`; inspect any word containing `app-token.mjs` followed by whitespace as a nested command, bearing in mind that P5 is captured in exactly this quoted form.",
+      "resolution": "wontfix: quoted words are data by the guard's design (`echo 'git push --force'` is an allowed row) and a wrapper that hands its argument to a shell is a script the guard does not inspect, the documented advisory limit; inspecting them would also deny the proof commands P5, P7 and P9"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 221,
+      "summary": "The parser (unchanged by this diff) reads the `&` of `&>` as a separator, so `node tools/identity/app-token.mjs &>/tmp/out exec -- printenv` and `… &>/tmp/out git-credential get` split into two harmless segments and are allowed while bash writes the token to the file; parse `&>` and `&>>` as a redirection and add forbidden rows.",
+      "resolution": "ticket:#134"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 543,
+      "summary": "Counting app-token.mjs anywhere in argv plus the expanded-next-word rule denies ordinary commands with the credential reason (`wc -l tools/identity/app-token.mjs tools/identity/*.test.mjs`, `pnpm exec eslint tools/identity/app-token.mjs tools/hooks/*.mjs`, `git add tools/identity/app-token.mjs tools/hooks/*.mjs`, `rg -n app-token.mjs $FILES`), and the loose candidate denies `node \"$TOOL\" exec ls`; apply the expanded-subcommand rule only when a node/bun/deno word precedes the candidate in the segment (literal `git-credential`/`exec` still checked everywhere) and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 517,
+      "summary": "`isCredentialFill` still depends on `resolveProgram` (unchanged by this diff), so `sudo -u me git credential fill`, `arch -arm64 git credential fill`, `nice -n 5 git credential fill`, `npm exec -- git credential fill` and `echo fill | xargs git credential` are allowed although the same wrappers are now denied for the app-token form; look for a `git` word anywhere in the segment as `scriptCandidates` does for the script, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/app-token.test.mjs",
+      "line": 145,
+      "summary": "Resolution 8 (`realpathSync.native`) has no rejecting test, so reverting it keeps the suite green; add a test that a key path inside the repository spelled in another case is refused, skipped on a case-sensitive volume.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/app-token.mjs",
+      "line": 18,
+      "summary": "The comment on `CONFIG_ENV` still says \"proof commands never see it\", but `proofEnv` now sets it to `NO_APP_CONFIG`; reword it to say proof commands get a path that cannot exist.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/123/evidence.json",
+      "line": null,
+      "summary": "The recorded P6 claim still reads \"proofEnv drops TRELLIS_APP_CONFIG\" although it now replaces the variable; correct the claim when the proofs are recaptured for P8.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 545,
+      "summary": "Resolution 1 misses ls-remote's shorter abbreviations: `exec -- git ls-remote --u=x .` and `--up=x` are allowed, and git 2.54 runs the given program for both (`--upload-pack` is unambiguous from `--u` there); fix by using a minimum of 3 for `--upload-pack` when the command is `ls-remote` and adding both rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 542,
+      "summary": "Resolution 1 covers only three long options for gh's git calls: `exec -- gh repo clone o/r d -- -c protocol.ext.allow=always -c url.ext::….insteadOf=https://github.com/` (also `--config`, `--template=<dir>`, `-c core.hooksPath=`, and `gh repo fork --clone -- …`) is allowed, and `git clone` run locally with these flags executed the ext command and a template/hooksPath hook; fix by denying git pass-through words after `--` for `gh repo` under `exec` (or at least `-c`, `--config`, `--template`) and adding rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 507,
+      "summary": "Resolution 3 sets `brace` only when the word contains the literal stem, so `node {tools/identity/app-toke?.mjs,git-credential,get}` and `node {tools/identity/app-[t]oken.mjs,exec,--,printenv}` are allowed although bash and zsh expand them to the denied commands; fix by also denying a brace word that is a loose candidate after a runner or in program position, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 574,
+      "summary": "Resolution 4 denies xargs only when no word follows the script, so `echo --jq env | xargs node tools/identity/app-token.mjs exec -- gh api user`, `echo --upload-pack=x . | xargs … exec -- git fetch`, `echo git-credential | xargs -I% node tools/identity/app-token.mjs % get` and `echo credential fill | xargs git` are allowed; fix by denying, in a segment with an xargs word, every exact candidate that follows a runner or is the program, and a `git` word with no literal subcommand.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 575,
+      "summary": "Resolution 8 introduces a regression: an expanded subcommand now counts only after a literal node/bun/deno word, so `$N tools/identity/app-token.mjs $S get`, `\"$(command -v node)\" tools/identity/app-token.mjs {git-credential,} get`, `/opt/homebrew/bin/nod? … $S get` and `npx -y node@24 … $S get` are allowed where 137f4c0 denied them; fix by also applying the rule when the segment's program word is itself expanded or not a known non-runner, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 572,
+      "summary": "Resolution 3 introduces false positives on ordinary commands: `call.brace` denies regardless of position, so `git add tools/identity/app-token{,.test}.mjs`, `wc -l tools/identity/{app-token.mjs,app-token.test.mjs}` and `pnpm exec prettier --write tools/identity/app-token{,.test}.mjs` are denied with the credential reason (allowed at 137f4c0); fix by applying the brace rule only after a runner or when the brace word is the program word, and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 574,
+      "summary": "Resolution 4 introduces false positives: any xargs segment whose last word is the file name is denied, e.g. `git ls-files | xargs grep -l app-token.mjs` and `find tools -name '*.mjs' | xargs grep -n 'app-token.mjs'` (allowed at 137f4c0); fix by requiring `call.afterRunner || segment.asProgram` for the xargs rule and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 584,
+      "summary": "Resolution 5 reads assignments only from the prefix `resolveProgram` strips, so `arch -arm64 env PATH=/tmp/x node tools/identity/app-token.mjs exec -- gh pr view 1`, `sudo -u me env …`, `nice -n 5 env …` and `npm exec -- env …` are allowed although the same wrappers are denied for `git credential fill`; fix by denying any assignment-shaped word before the candidate index other than `TRELLIS_APP_CONFIG=`, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 561,
+      "summary": "The new option rules match literal words only (checklist 4, variable-indirected forms): `exec -- gh api user --j{q,q}=env`, `exec -- gh api user $(echo --jq) env`, `exec -- git fetch --upload-{pack,pack}=x .` and `--up$E\"\"load-pack=x` are allowed; fix by denying under `exec` any expanded word that starts with `-` or is wholly a variable or substitution outside a known value-flag position, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 536,
+      "summary": "Resolution 9's `next === \"\"` clause, together with matching a `git` word anywhere, denies harmless commands such as `echo git credential` and `man git credential` (allowed at 137f4c0); fix by applying the empty-operation clause only when the segment has an xargs word, as the app-token rule does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 473,
+      "summary": "`CONFIG_ASSIGNMENT = \"TRELLIS_APP_CONFIG=\"` hard-codes the name already exported as `CONFIG_ENV` from `tools/identity/app-token.mjs` (checklist 13); fix by having the guard test build its allowed and denied assignment rows from `CONFIG_ENV` so a rename fails a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 509,
+      "summary": "`scriptPositions` takes the first non-assignment word as the program and `EXPANDED_WORD` matches a bare `{`, `[` or `[[`, so every brace group (`pnpm gate || { echo failed; exit 1; }`, `{ pnpm lint && pnpm test; } 2>&1 | tail -20`) and tests like `[ \"$a\" = \"$b\" ]`, `[ $? -eq 0 ]`, `[[ $x == y ]]` are now denied with the credential reason (all allowed at c1ec70c); take the program index from `resolveProgram` (it skips reserved words), count `{`/`[` as expansion only for a real brace (`{a,b}`, `{1..3}`) or closed bracket glob, and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 523,
+      "summary": "`call` is decided from the unresolved program index, so a brace word behind a wrapper or reserved word is no longer a run candidate: `env|sudo|time|command|npx|nice -n 5|timeout 5|arch -arm64|pnpm exec {node,tools/identity/app-token.mjs,git-credential,get}`, `if {node,…}; then` and `! {node,…}` are now allowed (all denied at c1ec70c), and `env $N tools/identity/app-token.mjs $S get` shows resolution 5 only holds at word 0; resolve the program position past reserved words and wrappers, treat a named brace word whose alternatives include a runner, `git-credential` or `exec` as run, and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 514,
+      "summary": "Loose candidates are limited to the runner's first non-option word, which is wrong for runner subcommands and options with a separate value: `bun run $S git-credential get`, `deno run -A $S git-credential get`, `node --title x $S git-credential get`, `node --env-file .env \"$S\" exec -- printenv` and `bun run $S exec -- printenv` are now allowed (all denied at c1ec70c); keep every expanded word after a runner as a candidate for the literal `git-credential`/`exec` checks and apply the expanded-subcommand denial only at the script position, with rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 582,
+      "summary": "The literal-words rule under `exec` tests `EXPANDED_WORD` on text whose quotes `parse` already stripped, so quoted literals are denied: `exec -- gh api 'repos/o/r/pulls?state=open'`, `gh issue comment 3 --body '**done**'`, `gh pr create --title 'fix: guard [#123]' …`, `gh api graphql -f query='query { viewer { login } }'`, `git ls-remote origin 'refs/heads/agent/*'` (all allowed at c1ec70c); have `parse` record per word whether an expansion character was unquoted, test that flag, and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 527,
+      "summary": "Resolution 6 does not cover a quoted command after a runner: the ticket's own P2 and P3 commands (`node …/with-copy.mjs -- 'printf \"{…}\" > agent-app.json && TRELLIS_APP_CONFIG=\"$PWD/agent-app.json\" node tools/identity/app-token.mjs check'`, also behind `node tools/evidence.mjs run … --`) are still denied as a credential call because the single-quoted word contains `$`, `{` and `app-token`, contradicting docs/architecture.md (\"a quoted command … is data to it\"); decide `named`/`brace` from unquoted expansion only (or require the stem in the word's basename) and add both commands as allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 510,
+      "summary": "A runner is any word named node/bun/deno anywhere in the segment and `{}` counts as a brace, so ordinary commands are now denied with the credential reason: `grep -rn node tools/*.mjs docs/*.md`, `echo node $x $y`, `find tools -name '*.mjs' -exec node --check {} \\;`, `xargs -I{} node --check {}`, `node --test tools/*.test.mjs tools/hooks/*.test.mjs`, `node \"$f\" \"$x\"`, `\"$EDITOR\" \"$f\"`, `~/.local/bin/tool \"$file\"` (all allowed at c1ec70c); accept a runner only at the resolved program position or directly behind a wrapper or `-exec`, do not treat `{}` as a brace, and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 549,
+      "summary": "`isCredentialFill` takes the first word named `git` anywhere in the segment, and the new xargs clause denies when nothing follows it, so `git ls-files | xargs grep -l git` and `find . -name '*.md' | xargs grep -n git` are now denied (allowed at c1ec70c); apply the empty-subcommand clause only when `git` is the program `resolveProgram` yields, and add an allowed row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 542,
+      "summary": "The new `credentialFillWords` (\"`xargs` may supply either\") misses a replace string that is not `{}`: `echo fill | xargs -I% git credential %` and `echo credential | xargs -I% git % fill` are allowed (also at c1ec70c) while the app-token twin `xargs -I% node … % get` is denied; under xargs deny `git credential` unless the operation is a literal other than the `-I` replace string, likewise for a subcommand supplied by it, with rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 49,
+      "summary": "`REASONS.appTokenExec` was not updated for the two new `exec` rules (literal words only, no `--` under gh), so a denial such as `--body 'Why?'` gives no usable next step; name both rules in the reason, as docs/architecture.md now does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 637,
+      "summary": "`runs` now depends only on `resolveProgram`, which stops at the option value of `sudo -u me`, `nice -n 5`, `timeout -s KILL 5`, `env -C dir`, `xargs -J %` and does not know `arch`, `pnpm node`, `npm exec --`, `coproc` or `function f {`, so `sudo -u me node tools/identity/app-token.mjs \"$OP\" get`, `pnpm node \"$HELPER\" git-credential get`, `nice -n 5 node $S exec -- printenv`, `echo git-credential get | xargs pnpm node tools/identity/app-token.mjs` and `echo fill | xargs sudo -u me git credential` are allowed (all denied at d156a0c; resolution 2 also still allows `arch -arm64 {node,tools/identity/app-token.mjs,$S,get}`); fix: fall back to the first runner word anywhere when the resolved program is not a runner (prototyped: all 286 rows still pass) and teach `resolveProgram` these wrappers' value options, with rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 513,
+      "summary": "\"A word with whitespace is quoted data\" (`isRunTime`, `namesHelper`, comment at line 472) is false for a helper path containing a space and for a brace word with a quoted member, so `node \"/Users/me/My Projects/trellis/tools/identity/app-token.mjs\" git-credential get`, the same path with `exec -- gh pr merge 1`, and `node tools/identity/app-token.mjs {exec,--,sh,-c,'printenv GH_TOKEN'}` are allowed (all denied at d156a0c); fix: match the literal basename `app-token.mjs` regardless of whitespace (prototyped: all rows pass) and have `parse` keep a per-word copy with quoted characters masked, testing run-time characters on that instead of using whitespace as a proxy for quoting.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 550,
+      "summary": "`xargsCredential` tests any word instead of git's subcommand position, so `echo credential fill | xargs git --no-pager` and `… | xargs git -C .` are allowed (denied at d156a0c) while `git ls-files | xargs git grep -n credential` and `xargs git commit -m fill` are newly denied; fix: take `[sub, next]` after `gitSubcommandIndex` and deny when `sub` is empty or `credential`, or `next` is `fill` (prototyped: all rows pass).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 582,
+      "summary": "Resolution 4 is incomplete: `unsafeExecWord` reads any quoted value starting with `-` or `{` as an option word, so `exec -- gh pr comment 12 --body '- [x] done'`, `--body '- **done**'` and `--title '{WIP} x'` are still denied although `--body '**done**'` is now an allowed row; fix: decide on unquoted glob/brace characters only (the quote-aware `parse` above), not a whitespace exemption, which would let `--upload-{pack,pack}='sh -c env'` through.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 527,
+      "summary": "`hidesSubcommand` runs on every word of every segment, so ordinary commands such as `rg -n '{exec,spawn}Sync' tools`, `grep -rnE 'exec\\{1,3\\}' tools` and `ls /usr/local/libexec/git-core/git-credential-{osxkeychain,store}` are newly denied with the credential reason; fix: apply it only at or after the program word of a script-running segment, or when the brace word also names the helper or a runner.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 605,
+      "summary": "`unsafeExecWord` now exempts any option name containing whitespace, so an unquoted brace with a quoted member passes under `exec` although 3c8cab8 denied it (`exec -- gh api user {--jq,'env | tostring'}`, `exec -- git fetch {--upload-pack,'sh -c env'} .`, `exec -- gh pr {merge,'1 '} --squash`, `exec -- gh api user -{'H X: y',-jq=env}`; bash and zsh expand the first two to `--jq 'env | tostring'` and `--upload-pack 'sh -c env'`), which #135 does not cover because this diff opens it; keep the whitespace exemption for glob characters only and still deny a word starting with `-` or `{` whose name opens a real brace (`REAL_BRACE` on the word), with these as forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 525,
+      "summary": "`RUNNER_MEMBER` only matches a bare `node|bun|deno` member while `isRunner` goes by basename, so behind an unknown wrapper `arch -arm64 {/usr/bin/node,$S,git-credential,get}` and `arch -arm64 {/usr/bin/node,tools/identity/app-toke?.mjs,git-credential,get}` went from denied at 3c8cab8 to allowed, and `arch -arm64 {/usr/bin/node,tools/identity/app-token.mjs,$S,get}` is allowed next to its denied `{node,…}` row; accept an optional path before the runner name (`[{,]([^,{}]*/)?(node|bun|deno)…`) and add rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 571,
+      "summary": "`xargsCredential` reads a replace string at git's subcommand position as a literal subcommand, so with the `-J` this diff adds to `WRAPPERS`, `echo credential fill | xargs -J % git %` (BSD xargs puts all input words there and runs `git credential fill`) is allowed; deny when git's subcommand word is or contains the `-I`/`-J` replace string, with a row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.test.mjs",
+      "line": 218,
+      "summary": "Removing the new xargs `-J -R -S`, sudo `-g -h -p -C -D -R -T -U` or nice `-n` value options, either half of `(helper || runner) && TOKEN_SUBCOMMAND` in `hidesSubcommand`, or the `@version` part of `RUNNER_MEMBER` leaves all 312 tests green (mutations run in a copy); add rows that fail without each, e.g. `nice -n 5 git push --force`, `sudo -g wheel git push --force`, `echo fill | xargs -J % git credential %`, `arch -arm64 {node,$S,git-credential,get}`, `arch -arm64 {$N,tools/identity/app-token.mjs,git-credential,get}`, `arch -arm64 {node@24,$S,git-credential,get}`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 531,
+      "summary": "Dropping the whitespace test in `hidesSubcommand` while it still matches the helper stem, runner and `exec`/`git-credential` anywhere in the word now denies quoted prose with the credential reason (allowed at 5b018c3: `git commit -m \"fix(identity): app-token exec keeps { appId, key } in memory\"`, `node tools/ticket.mjs block 123 \"Should app-token.mjs exec allow {gh,git} only?\"`, `rg -n 'app-token.mjs {exec,git-credential}' tools docs`, `echo '{\"tool_input\":{\"command\":\"node tools/identity/app-token.mjs git-credential get\",\"timeout\":1}}' | node tools/hooks/command-guard.mjs`); fix by matching helper and subcommand as brace members like `RUNNER_MEMBER` does (e.g. `/[{,][^,{}\\s]*app-token[^,{}\\s]*[,}]/i` and `/[{,](git-credential|exec)[,}]/`, which keeps all 338 rows green in a scratch copy) and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 605,
+      "summary": "The new `unsafeExecWord` line tests the whole word, so it undoes fifth-review resolution 4 for quoted values containing a comma or `..` brace (allowed at 5b018c3: `exec -- gh pr comment 12 --body '- fixed appJwt({ appId, key, now })'`, `exec -- gh pr create --title x --body='config is { appId, privateKeyFile }'`, `exec -- gh api graphql --raw-field=query='query { viewer { login, name } }'`), and `$(cat <<EOF)` bodies are already refused under exec; fix by applying the brace test only when the text before the first `{` has no whitespace (e.g. `/^(-[^\\s{]*)?\\{/.test(word) && REAL_BRACE.test(word)`, which keeps all rows green in a scratch copy) and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 572,
+      "summary": "Resolution 3 is incomplete because a replace string can itself be a plain lowercase word: `echo credential fill | xargs -J sub git sub` is still allowed (BSD `xargs -J` splices both words, confirmed with `/usr/bin/xargs` on a harmless `status`), though an agent is no more likely to type it than the `-J %` form; fix by reading the `-I`/`-J` value (separate or attached) and denying when git's subcommand or the word after `credential` equals it, with a row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 600,
+      "summary": "The comment on `unsafeExecWord` (\"quoted text with whitespace is a value, not a name\"), the header comment at lines 470-472 and docs/architecture.md:479-480 (\"quoted text with whitespace counts as data\") no longer describe the code, since brace words with whitespace are now denied in `unsafeExecWord` and `hidesSubcommand`; update the three texts to name the brace exception.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 527,
+      "summary": "`HELPER_MEMBER` only matches a helper member free of whitespace and nested braces, so `arch -arm64 {node,\"/Library/Application Support/../../<repo>/tools/identity/app-token.mjs\",$S,get}` and `arch -arm64 {node,{--title=,}tools/identity/app-token.mjs,$S,get}` (both expand to a working `node … app-token.mjs git-credential get` in bash and zsh) went from denied at 459ba5f to allowed; fix by letting the member hold whitespace and nested braces (`/[{,][^,]*app-token[^,]*[,}]/i` keeps all 340 rows as expected and denies both) and add both as forbidden rows.",
+      "resolution": "ticket:#135"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 586,
+      "summary": "Resolution 3 compares git's subcommand for equality with the replace string, but `-I` replaces inside words, so the fully literal `echo l | xargs -I q git credentiaq fiqq` (runs `git credential fill`) is still allowed; fix by denying when the subcommand contains a replace string (`[...xargsReplaceStrings(argv)].some((r) => r !== \"\" && sub.includes(r))`) and add the row.",
+      "resolution": "ticket:#135"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 572,
+      "summary": "`xargsReplaceStrings` reads only a bare `-I`/`-J` word, so `echo credential | xargs --replace=sub git sub $OP` and the clustered `xargs -tI sub git sub $OP` / `-0I sub` (all accepted by this workstation's xargs; in the clustered form `resolveProgram` also takes `sub` as the program) stay allowed; fix by also reading `--replace=R`, `-iR` and a trailing `I`/`J` in a short-option cluster (skipping its value when resolving the program), with rows.",
+      "resolution": "ticket:#135"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.test.mjs",
+      "line": 252,
+      "summary": "The only new forbidden row is `-J sub` (separate value), so narrowing the regex in `xargsReplaceStrings` to `/^-J()$/` leaves all 340 rows as expected and the `-I` and attached (`-Isub`, `-Jsub`) branches have no rejecting case; add rows such as `echo credential | xargs -I sub git sub $OP` and `echo credential fill | xargs -Jsub git sub`.",
+      "resolution": "ticket:#135"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 527,
+      "summary": "`HELPER_MEMBER` and `TOKEN_MEMBER` hard-code `app-token` and `git-credential|exec` again although `APP_TOKEN_STEM` and `TOKEN_SUBCOMMAND` are defined about 50 lines above (checklist 13); build both with `new RegExp` from shared constants, as `RUN_TIME_WORD` does with `REAL_BRACE.source`.",
+      "resolution": "ticket:#135"
+    }
+  ]
+}
