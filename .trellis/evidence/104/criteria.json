@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 104,
+  "hash": "d287b49197908ef3770ab2bf35120f4800d74f46558b276cc69780cda973dfab",
+  "criteria": "- [ ] **P1** `pnpm exec vitest run tools/ticket -t \"P1:\"` exits 0 and its output matches `Tests\\s+[1-9]\\d* passed`: the wait decision keeps waiting while no required check has appeared and less than the limit has passed, prints one progress line per started minute, watches as soon as a check appeared, and refuses after the limit, naming the PR and the limit.\n- [ ] **P2** `pnpm exec vitest run tools/evidence -t \"P2:\"` exits 0 and its output matches `Tests\\s+[1-9]\\d* passed`: in a scratch repo a second `rerun` of a proof whose output differs only in a volatile line leaves the transcript file and `evidence.json` byte-identical.\n- [ ] **P3** `pnpm exec vitest run tools/evidence -t \"P3:\"` exits 0 and its output matches `Tests\\s+[1-9]\\d* passed`: in a scratch repo `rerun` rewrites the transcript when the source hash changed, when the exit code changed, when the `--expect-output` verdict changed, and with `--refresh`; `rerun --check --refresh` is refused.\n- [ ] **P4** `pnpm exec vitest run tools/ticket -t \"P4:\"` exits 0 and its output matches `Tests\\s+[1-9]\\d* passed`: updating an open PR whose title and merged body equal the generated ones needs no edit; a changed title or body needs one.\n- [ ] **P5** `pnpm gate --only format,lint,test` exits 0 and its last line is `gate: GREEN`.",
+  "frozenAt": "2026-11-18",
+  "changes": []
+}

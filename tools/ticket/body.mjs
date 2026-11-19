@@ -271,6 +271,20 @@ export function mergePrBody(oldBody, generated) {
   return `${generated.trimEnd()}\n\n${kept.map((lines) => lines.join("\n").trimEnd()).join("\n\n")}\n`;
 }
 
+/** A PR body as GitHub may store it back: LF line ends, no trailing whitespace. */
+function storedBody(body) {
+  return (body ?? "").replaceAll("\r\n", "\n").trimEnd();
+}
+
+/**
+ * Whether `ship` must edit the open PR `existing` (`{ title, body }`) to show `title` and `body`.
+ * An edit fires the `edited` event, which restarts the `gate` workflow, so a re-ship that would
+ * change nothing edits nothing. Line ends and trailing whitespace do not count as a change.
+ */
+export function prNeedsEdit(existing, title, body) {
+  return existing.title !== title || storedBody(existing.body) !== storedBody(body);
+}
+
 /**
  * Conventional PR title (the squash commit title): `<type>(<scope>): <title>`. `type` comes from
  * `## Playbook`, `scope` from the first module label the issue carries; a title that is
