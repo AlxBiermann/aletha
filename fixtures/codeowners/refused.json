@@ -39,6 +39,27 @@
       ]
     },
     {
+      "name": "DEL, a C1 control and a non-ASCII letter are shown escaped",
+      "set": {
+        "agentPaths": ["docs/ab", "docs/cd é"]
+      },
+      "issues": [
+        "agentPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/a\\u007fb\"",
+        "agentPaths.1: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/c\\u009bd \\u00e9\""
+      ]
+    },
+    {
+      "name": "agentPaths issues come before protectedPaths issues",
+      "set": {
+        "agentPaths": ["docs/"],
+        "protectedPaths": ["tools/**", "a b"]
+      },
+      "issues": [
+        "agentPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/\"",
+        "protectedPaths.1: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"a b\""
+      ]
+    },
+    {
       "name": "no code-owner keys",
       "unset": ["codeOwner", "agentPaths"],
       "issues": ["(root): codeOwner and agentPaths are required to render CODEOWNERS"]

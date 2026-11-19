@@ -37,14 +37,22 @@ function translate(pattern: string): string {
   return pattern.startsWith("**/") ? pattern : `/${pattern}`;
 }
 
+/**
+ * A refusal line for every pattern CODEOWNERS cannot express. The pattern is JSON-quoted with every
+ * UTF-16 unit outside printable ASCII as `\uXXXX`, so DEL, C1 controls and invisible characters
+ * show and the line stays one line of plain text.
+ */
 function inexpressible(key: string, patterns: readonly string[]): string[] {
-  return patterns.flatMap((pattern, index) =>
-    INEXPRESSIBLE.test(pattern)
-      ? [
-          `${key}.${String(index)}: CODEOWNERS cannot express ${INEXPRESSIBLE_REASON} in ${JSON.stringify(pattern)}`,
-        ]
-      : [],
-  );
+  return patterns.flatMap((pattern, index) => {
+    if (!INEXPRESSIBLE.test(pattern)) return [];
+    const shown = JSON.stringify(pattern).replace(
+      /[^\x20-\x7e]/g,
+      (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+    return [
+      `${key}.${String(index)}: CODEOWNERS cannot express ${INEXPRESSIBLE_REASON} in ${shown}`,
+    ];
+  });
 }
 
 /**
