@@ -1,0 +1,40 @@
+# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: trellis gate codeowners > .github/CODEOWNERS
+# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
+* @AlxBiermann
+/packages/**
+/fixtures/**
+/docs/**
+/.agents/skills/*/features/**
+/.agents/skills/*/references/**
+/.trellis/evidence/**
+/.trellis/corrections.jsonl
+/.trellis/baseline.json
+/README.md
+/.github/** @AlxBiermann
+/.githooks/** @AlxBiermann
+/.claude/** @AlxBiermann
+/.omp/** @AlxBiermann
+/.trellis/policy.json @AlxBiermann
+/tools/** @AlxBiermann
+**/eslint.config.* @AlxBiermann
+/.prettierrc* @AlxBiermann
+/.prettierignore @AlxBiermann
+/.dependency-cruiser.cjs @AlxBiermann
+/vitest.config.ts @AlxBiermann
+**/tsconfig*.json @AlxBiermann
+/package.json @AlxBiermann
+/pnpm-workspace.yaml @AlxBiermann
+**/.gitattributes @AlxBiermann
+/.nvmrc @AlxBiermann
+**/.npmrc @AlxBiermann
+/.pnpmfile.* @AlxBiermann
+/.editorconfig @AlxBiermann
+**/CLAUDE.md @AlxBiermann
+/.mcp.json @AlxBiermann
+/AGENTS.md @AlxBiermann
+/pnpm-lock.yaml @AlxBiermann
+/.agents/skills/*/SKILL.md @AlxBiermann
+**/scripts/** @AlxBiermann
+**/CODEOWNERS @AlxBiermann
+/docs/prd.md @AlxBiermann

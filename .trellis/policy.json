@@ -28,7 +28,21 @@
     "AGENTS.md",
     "pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
-    "**/scripts/**"
+    "**/scripts/**",
+    "**/CODEOWNERS",
+    "docs/prd.md"
+  ],
+  "codeOwner": "AlxBiermann",
+  "agentPaths": [
+    "packages/**",
+    "fixtures/**",
+    "docs/**",
+    ".agents/skills/*/features/**",
+    ".agents/skills/*/references/**",
+    ".trellis/evidence/**",
+    ".trellis/corrections.jsonl",
+    ".trellis/baseline.json",
+    "README.md"
   ],
   "autoMerge": {
     "enabled": true,

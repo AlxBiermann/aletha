@@ -38,8 +38,9 @@ status: verified
 - Missing `--files-from`: commander's error on stderr, exit 1. Unreadable list:
   `protected-paths: <error>` on stderr, exit 1.
 - Same verdict and output as the Stage 0 check `tools/gate/checks/protected-paths.mjs` (also with
-  `-z`) that CI's `protected-paths` job runs, given the same policy without the code-owner keys
-  (Stage 0 has no `--policy` option and learns `agentPaths` in #128).
+  `-z`) that CI's `protected-paths` job runs, given the same policy, code-owner keys included:
+  Stage 0 decides with the same rule since #128 (its `humanMergeFiles`; it has no `--policy`
+  option and always reads this repo's policy, which now has `agentPaths`).
   `fixtures/protected-paths/lists.json` pins the list parsing and the name display of both;
   `fixtures/protected-paths/agent-paths.json` the `agentPaths` verdicts.
 
@@ -63,7 +64,8 @@ their patterns (one under a dot-directory, one in other case); `lists/clean.txt`
 key path; a missing `--files-from` exits 1. It writes two NUL-separated lists into the copy:
 `lists/hits.nul` (`tools/x\r`, `.github/a\nb.yml`, and `README.md` with a leading and a trailing
 space) exits 1 with both protected names JSON-quoted, and without `-z` exits 1 asking for `-z`;
-`lists/clean.nul` exits 0 with `3 files checked`. Then it runs Stage 0's
+`lists/clean.nul` (`README.md`, `docs/ x.md `, `docs/a\nb.md`, all inside this repo's
+`agentPaths`) exits 0 with `3 files checked`. Then it runs Stage 0's
 `tools/gate/checks/protected-paths.mjs` and the CLI with a copy of this repo's policy on the line
 lists, the NUL lists (with `-z`), a list file that does not exist (with and without `-z`) and every
 list in `fixtures/protected-paths/lists.json`, and asserts identical exit code, stdout and stderr.

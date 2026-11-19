@@ -760,9 +760,10 @@ const FEATURES = {
         includes: ["--files-from"],
       });
       // NUL-separated lists (`-z`) are written here: their names hold line terminators. A file
-      // name never does, so the lists live in files with plain names.
+      // name never does, so the lists live in files with plain names. The clean names stay inside
+      // this repo's `agentPaths`, so the Stage 0 comparison below finds them clean too.
       writeFileSync(join(repo, "lists/hits.nul"), "tools/x\r\0.github/a\nb.yml\0 README.md \0");
-      writeFileSync(join(repo, "lists/clean.nul"), "README.md\0 docs/x.md \0a\nb.md\0");
+      writeFileSync(join(repo, "lists/clean.nul"), "README.md\0docs/ x.md \0docs/a\nb.md\0");
       expectRun({
         label: "-z: names are verbatim; one with a control character is printed JSON-quoted",
         args: ["gate", "protected-paths", "--files-from", "lists/hits.nul", "-z"],

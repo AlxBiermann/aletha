@@ -5,8 +5,8 @@ import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 // Output and exit codes equal Stage 0's `tools/gate/checks/protected-paths.mjs`:
 // `.github/workflows/protected-paths.yml` accepts exactly these two result shapes. The list
 // parsing and the name display below are Stage 0's too; fixtures/protected-paths/lists.json pins
-// both implementations. Stage 0 does not read `agentPaths` yet (#128); for a policy without them
-// both give the same verdicts.
+// both implementations. Stage 0 decides with the same rule (its `humanMergeFiles`, #128);
+// fixtures/protected-paths/agent-paths.json pins both verdicts.
 const HITS_HEADER = "protected paths touched; this change needs a human merge:";
 const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 

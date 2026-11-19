@@ -7,6 +7,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
+import * as codeowners from "./checks/codeowners.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as featureMap from "./checks/feature-map.mjs";
@@ -124,6 +125,13 @@ export const CHECKS = [
     phase: "static",
     fix: "pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha",
     run: ({ root }) => actionsPinned.check(root),
+  },
+  // Stage 0 renderer, byte for byte the product's (fixtures/codeowners/ pins both).
+  {
+    id: "codeowners",
+    phase: "static",
+    fix: "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main",
+    run: ({ root }) => codeowners.check(root),
   },
   {
     id: "skills",
