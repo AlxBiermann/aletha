@@ -10,7 +10,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/86/P1.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "^evidence run: not on a ticket branch \\(bot/<N>-…\\)",
       "exitCode": 1,
       "transcript": ".trellis/evidence/86/P2.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "^bot/999-probe$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/86/P3.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "^(?=[\\s\\S]*cli/src/evidence/index\\.ts\\n[^\\n]*no-restricted-syntax)(?=[\\s\\S]*core/src/evidence\\.ts\\n[^\\n]*no-restricted-syntax)(?=[\\s\\S]*scripts/with-copy\\.mjs\\n[^\\n]*no-restricted-syntax)",
       "exitCode": 1,
       "transcript": ".trellis/evidence/86/P4.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "not on a ticket branch \\(bot/<N>-…\\)",
       "exitCode": 0,
       "transcript": ".trellis/evidence/86/P5.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P6",
@@ -60,7 +60,7 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/86/P6.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P7",
@@ -70,7 +70,7 @@
       "expectOutput": "^evidence rerun: the ticket branch prefix \\(branchPrefix\\) comes from \\.trellis/policy\\.json, which cannot be used:\\n  branchPrefix: ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/86/P7.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     },
     {
       "id": "P8",
@@ -80,7 +80,7 @@
       "expectOutput": "^with-copy: \\.trellis/policy\\.json: \"branchPrefix\" is missing$",
       "exitCode": 125,
       "transcript": ".trellis/evidence/86/P8.txt",
-      "sourceHash": "46715e57008cc64ce4415ea2d3749fa13e7ead49b940eb481e4c687e219a28f3"
+      "sourceHash": "9811c115a36dadb938e1b4f1e959144e125600a786647f8262b9f414f4301760"
     }
   ]
 }
