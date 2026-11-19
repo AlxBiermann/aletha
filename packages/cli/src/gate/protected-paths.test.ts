@@ -108,6 +108,23 @@ describe("trellis gate protected-paths", () => {
     expect({ code, stdout }).toEqual({ code: 1, stdout: "" });
     expect(stderr).toContain("--files-from");
   });
+
+  it("with agentPaths in the policy, also lists files outside them, matched case-sensitively", () => {
+    const policy = "fixtures/protected-paths/agent-paths-policy.json";
+    const list = "Packages/a.ts\npackages/core/src/a.ts\ntools/x.mjs\n.gitignore\n";
+    expect(check(list, "--policy", policy)).toEqual({
+      code: 1,
+      stdout:
+        `${HEADER}\nPackages/a.ts ← (outside agentPaths)\ntools/x.mjs ← tools/**\n` +
+        ".gitignore ← (outside agentPaths)\n",
+      stderr: "",
+    });
+    expect(check("packages/core/src/a.ts\n", "--policy", policy)).toEqual({
+      code: 0,
+      stdout: "no protected paths touched (1 files checked)\n",
+      stderr: "",
+    });
+  });
 });
 
 describe("trellis gate protected-paths -z", () => {

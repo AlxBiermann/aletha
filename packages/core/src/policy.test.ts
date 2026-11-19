@@ -64,4 +64,43 @@ describe("parsePolicy", () => {
   it("puts every issue into the error message", () => {
     expect(() => parsePolicy({})).toThrow(/board: [\s\S]*protectedPaths: /);
   });
+
+  it("accepts the code-owner keys together and a policy without both", () => {
+    const owned = { ...policy, codeOwner: "Example-Owner-1", agentPaths: ["packages/**"] };
+    expect(parsePolicy(owned)).toEqual(owned);
+    expect(parsePolicy(policy)).not.toHaveProperty("codeOwner");
+  });
+
+  it("requires codeOwner and agentPaths together", () => {
+    expect(issuesOf({ ...policy, codeOwner: "example" })).toEqual([
+      "agentPaths: required with codeOwner",
+    ]);
+    expect(issuesOf({ ...policy, agentPaths: ["packages/**"] })).toEqual([
+      "codeOwner: required with agentPaths",
+    ]);
+  });
+
+  it("rejects a codeOwner that is not a GitHub login", () => {
+    const tooLong = "a".repeat(40);
+    for (const codeOwner of ["@example", "org/team", "", "a b", "-", "a--b", "-a", "a-", tooLong]) {
+      expect(issuesOf({ ...policy, codeOwner, agentPaths: ["packages/**"] })).toEqual([
+        "codeOwner: expected a GitHub login (1 to 39 letters, digits or inner single hyphens)",
+      ]);
+    }
+    const longest = "a".repeat(39);
+    expect(parsePolicy({ ...policy, codeOwner: longest, agentPaths: ["a/**"] }).codeOwner).toBe(
+      longest,
+    );
+  });
+
+  it("restricts agentPaths like protectedPaths", () => {
+    const owned = { ...policy, codeOwner: "example" };
+    expect(issuesOf({ ...owned, agentPaths: ["packages/**", "src/{a,b}/**"] })).toEqual([
+      "agentPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+    ]);
+    expect(issuesOf({ ...owned, agentPaths: [] })).toEqual([
+      "agentPaths: must list at least one pattern",
+    ]);
+    expect(issuesOf({ ...owned, agentPaths: [""] })[0]).toMatch(/^agentPaths\.0: /);
+  });
 });

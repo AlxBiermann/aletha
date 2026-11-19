@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/policy*"
   - "packages/cli/src/policy/**"
   - "packages/cli/src/gate/**"
-last_verified: 2026-11-18
+last_verified: 2026-11-19
 status: verified
 ---
 
@@ -20,20 +20,28 @@ status: verified
   of the file given with `--policy <path>`: `**` as a whole segment spans directories (dot-directories
   too), `*` and `?` stay within one segment, every wildcard matches line terminators (`\r`, U+2028,
   U+2029) inside a name, case is ignored.
+- With the code-owner keys in the policy (`codeOwner`, `agentPaths`), a path that matches no
+  protected pattern also needs a human merge when it matches no `agentPaths` pattern, matched
+  **case-sensitively** (as CODEOWNERS is): `Packages/a.ts`, `.gitignore` or a new top-level
+  directory under an allowlist of `packages/**`. A protected pattern wins inside the allowlist
+  (`packages/cli/tsconfig.json ← **/tsconfig*.json`). Without the keys only `protectedPaths` count.
 - Protected files: prints `protected paths touched; this change needs a human merge:`, then one line
-  `<file> ← <pattern>` per protected file with its first matching pattern, and exits 1. A name that
+  `<file> ← <pattern>` per such file with its first matching protected pattern, or
+  `<file> ← (outside agentPaths)`, in list order, and exits 1. A name that
   is empty, contains a control character (C0, DEL, C1, U+2028, U+2029) or `←`, starts with `"`,
   or starts or ends with whitespace is printed JSON-quoted (DEL, C1, U+2028 and U+2029 as `\uXXXX`),
   so every hit is one unambiguous line.
-- No protected file: prints `no protected paths touched (<n> files checked)` and exits 0; `<n>`
+- Nothing needs a human: prints `no protected paths touched (<n> files checked)` and exits 0; `<n>`
   counts the paths read (records with `-z`, not lines).
 - Invalid policy (missing `protectedPaths`, unsupported glob syntax, unreadable file): prints
   `policy invalid: <path>` and one indented line per problem starting with the key path, exits 1.
 - Missing `--files-from`: commander's error on stderr, exit 1. Unreadable list:
   `protected-paths: <error>` on stderr, exit 1.
 - Same verdict and output as the Stage 0 check `tools/gate/checks/protected-paths.mjs` (also with
-  `-z`) that CI's `protected-paths` job runs, given the same policy (Stage 0 has no `--policy`
-  option). `fixtures/protected-paths/lists.json` pins the list parsing and the name display of both.
+  `-z`) that CI's `protected-paths` job runs, given the same policy without the code-owner keys
+  (Stage 0 has no `--policy` option and learns `agentPaths` in #128).
+  `fixtures/protected-paths/lists.json` pins the list parsing and the name display of both;
+  `fixtures/protected-paths/agent-paths.json` the `agentPaths` verdicts.
 
 ## How to get to it (user POV)
 
@@ -59,6 +67,11 @@ space) exits 1 with both protected names JSON-quoted, and without `-z` exits 1 a
 `tools/gate/checks/protected-paths.mjs` and the CLI with a copy of this repo's policy on the line
 lists, the NUL lists (with `-z`), a list file that does not exist (with and without `-z`) and every
 list in `fixtures/protected-paths/lists.json`, and asserts identical exit code, stdout and stderr.
+Last, with `fixtures/protected-paths/agent-paths-policy.json` copied to `policies/agent-paths.json`,
+a list of `Packages/a.ts`, `packages/core/src/a.ts`, `.gitignore` and `packages/cli/tsconfig.json`
+exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the tsconfig with
+`**/tsconfig*.json`, in list order, and a list of `packages/core/src/a.ts` alone exits 0 with
+`1 files checked`.
 
 ## Gotchas
 
@@ -82,3 +95,7 @@ list in `fixtures/protected-paths/lists.json`, and asserts identical exit code, 
   with the base branch's policy: `git show origin/main:.trellis/policy.json > base-policy.json`,
   then `--policy base-policy.json` (CI's `protected-paths` job checks out the base branch for this
   reason).
+- `agentPaths` matching is case sensitive but `protectedPaths` matching is not, so
+  `packages/cli/TSCONFIG.json` is protected while `Packages/a.ts` is merely outside the allowlist;
+  both need a human. CODEOWNERS (`trellis gate codeowners`) cannot ignore case, so for a case
+  variant of a protected file inside the allowlist this verdict is stricter than code-owner review.

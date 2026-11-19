@@ -1,0 +1,4 @@
+codeowners: stale differs from the rendering of fixtures/codeowners/policy.json at line 19
+  expected: ""
+  found:    "/docs/ @someone"
+  fix: trellis gate codeowners --policy fixtures/codeowners/policy.json > stale

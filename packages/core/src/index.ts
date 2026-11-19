@@ -8,6 +8,7 @@ export {
   serializeBaseline,
 } from "./baseline.ts";
 export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
+export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -57,5 +58,5 @@ export type {
 } from "./feature-map.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
-export { protectedFiles } from "./policy-paths.ts";
+export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";

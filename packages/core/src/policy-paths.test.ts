@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { protectedFiles } from "./index.ts";
+import { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./index.ts";
 
 // Agreement with Stage 0 on more cases is pinned by `fixtures/protected-paths/cases.json`
 // (`packages/cli/src/gate/protected-paths-cases.test.ts`; core stays pure, so it reads no files).
@@ -65,5 +65,37 @@ describe("protectedFiles", () => {
   it("returns no hits for no files or no patterns", () => {
     expect(protectedFiles([], ["tools/**"])).toEqual([]);
     expect(protectedFiles(["tools/x.mjs"], [])).toEqual([]);
+  });
+});
+
+describe("humanMergeFiles", () => {
+  const files = [
+    "README.md",
+    "tools/x.mjs",
+    "Packages/a.ts",
+    "packages/a.ts",
+    "packages/tsconfig.json",
+  ];
+  const protectedPaths = ["tools/**", "**/tsconfig*.json"];
+
+  it("equals protectedFiles without agentPaths", () => {
+    expect(humanMergeFiles(files, { protectedPaths })).toEqual(
+      protectedFiles(files, protectedPaths),
+    );
+  });
+
+  it("adds files outside agentPaths, matched case-sensitively, after the protected verdict", () => {
+    expect(humanMergeFiles(files, { protectedPaths, agentPaths: ["packages/**"] })).toEqual([
+      { file: "README.md", pattern: OUTSIDE_AGENT_PATHS },
+      { file: "tools/x.mjs", pattern: "tools/**" },
+      { file: "Packages/a.ts", pattern: OUTSIDE_AGENT_PATHS },
+      { file: "packages/tsconfig.json", pattern: "**/tsconfig*.json" },
+    ]);
+  });
+
+  it("keeps ignoring case for protected patterns inside the allowlist", () => {
+    expect(
+      humanMergeFiles(["packages/TSCONFIG.json"], { protectedPaths, agentPaths: ["packages/**"] }),
+    ).toEqual([{ file: "packages/TSCONFIG.json", pattern: "**/tsconfig*.json" }]);
   });
 });
