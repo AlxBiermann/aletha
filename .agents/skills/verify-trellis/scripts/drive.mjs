@@ -323,11 +323,19 @@ function expectStage0AcceptsQueue(dir, file) {
 
 const POLICY_FILE = ".trellis/policy.json";
 
-/** `branchPrefix` of the policy in `dir`, the prefix of its ticket branches; a non-empty string. */
-function branchPrefixOf(dir) {
-  const prefix = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8")).branchPrefix;
+/**
+ * `branchPrefix` of the policy in `dir`, the prefix of its ticket branches; a non-empty string.
+ * `source` names the policy in messages (a temp copy is gone once the drive fails).
+ */
+function branchPrefixOf(dir, source) {
+  let prefix;
+  try {
+    prefix = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8"))?.branchPrefix;
+  } catch (error) {
+    throw new DriveFailure(`${source}: cannot read the policy (${error.message})`);
+  }
   if (typeof prefix !== "string" || prefix === "") {
-    throw new DriveFailure(`${join(dir, POLICY_FILE)}: branchPrefix must be a non-empty string`);
+    throw new DriveFailure(`${source}: branchPrefix must be a non-empty string`);
   }
   return prefix;
 }
@@ -606,8 +614,8 @@ const FEATURES = {
     ),
   evidence: () =>
     withFixtures(["evidence/repo", "evidence/repo"], (repo, offBranch) => {
-      const prefix = branchPrefixOf(repo);
-      const ownPrefix = branchPrefixOf(ROOT);
+      const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
+      const ownPrefix = branchPrefixOf(ROOT, POLICY_FILE);
       if (prefix === ownPrefix) {
         throw new DriveFailure(
           `fixtures/evidence/repo/.trellis/policy.json: branchPrefix must differ from this repo's ` +
