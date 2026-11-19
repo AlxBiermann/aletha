@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 129,
+  "reviewer": "omp reviewer (Ticket129.Review129, re-review Ticket129.Review129b)",
+  "changedHash": "7b1c75ac4e793a28798e44e32caa922cc56a1565f74cfa1cd2e7ca4913201ae9",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 153,
+      "summary": "The Approve step checks only the live `base.ref` against the default branch, so a run started for another base (whose policy and tools were checked out) approves a PR retargeted to `main` before the list step's GET; pass `github.event.pull_request.base.ref` through `env` (or use `$GITHUB_REF`), require it to equal both the live `base.ref` and `$DEFAULT_BRANCH` before approving, and add a job test for event base ≠ default with live base = default → no review.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 49,
+      "summary": "The ticket requires a 40-hex head SHA but the list step checks only `${#EVENT_HEAD} -ne 40`; match `^[0-9a-f]{40}$` instead and add a rejecting test for a 40-character non-hex value.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/protected-paths.yml",
+      "line": 181,
+      "summary": "With real `gh` (2.103.3) a failed `gh api` prints the JSON error body to stdout and `gh: … (HTTP 4xx)` to stderr on the same line, so `2>&1 | head -n 1` puts the raw body into the `::warning::` and the summary, unlike the test stub; capture stderr only (`2>&1 >/dev/null`) and make the stub print a body like real `gh`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/wait.mjs",
+      "line": 45,
+      "summary": "`REVIEW_GRACE_MS` is exported but nothing imports it (checklist 14); drop the `export` or use it in the `review required` tests instead of the literal 2 minutes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/protected-paths.test.mjs",
+      "line": null,
+      "summary": "The Approve step's `the reviews are not a JSON list` branch has no test (checklist 8); add a case where the reviews stub returns a non-list such as `{\"message\":\"x\"}` and assert the warning and that no review is posted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/protected-paths.test.mjs",
+      "line": 381,
+      "summary": "The job() harness reads the new pr.eventBase option but its JSDoc (line 350) still lists only head, headRepo and base; add eventBase (the event's base, defaulting to base) to that comment.",
+      "resolution": "wontfix: a test-harness comment; the option is named in the test rows that use it, and changing it would reopen a review round for no behaviour change"
+    }
+  ]
+}

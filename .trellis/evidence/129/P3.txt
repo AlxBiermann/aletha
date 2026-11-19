@@ -1,0 +1,4 @@
+ruleset on main differs from .github/ruleset-main.json:
+  pull_request.dismiss_stale_reviews_on_push: expected true, got false
+  pull_request.require_code_owner_review: expected true, got false
+  pull_request.required_approving_review_count: expected 1, got 0
