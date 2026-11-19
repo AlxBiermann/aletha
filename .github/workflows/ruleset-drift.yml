@@ -1,6 +1,7 @@
 # Daily check that the ruleset on main still holds what native auto-merge relies on
 # (.github/ruleset-main.json; docs/architecture.md, "Ruleset drift"). Scheduled workflows run only
-# from the default branch, so this file and the code it runs are main's.
+# from the default branch; the checkout below names main too, so a run dispatched on another ref
+# still judges main's tools/ and expected file.
 name: ruleset-drift
 
 on:
@@ -28,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -51,8 +53,9 @@ jobs:
             echo "::error::the ruleset on main differs from .github/ruleset-main.json or could not be checked (exit $code)"
             exit 1
           fi
-      # Any failure above files one issue. Only an issue the Actions bot filed counts as open (as
-      # trustedMainRed in tools/ticket/github.mjs): a label anyone set suppresses nothing.
+      # Any failure above files one issue. Only an issue the Actions bot filed under this step's
+      # title counts as open (as trustedMainRed in tools/ticket/github.mjs): a label anyone set,
+      # also on another bot-filed issue, suppresses nothing.
       - name: Open a ruleset-drift issue unless one is open
         if: failure()
         shell: bash
@@ -61,8 +64,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          open=$(gh issue list --label ruleset-drift --state open --limit 100 --json author \
-            --jq '[.[] | select(.author.is_bot and .author.login == "app/github-actions")] | length')
+          open=$(gh issue list --label ruleset-drift --state open --limit 100 --json author,title \
+            --jq '[.[] | select(.author.is_bot and .author.login == "app/github-actions" and .title == "ruleset on main differs from .github/ruleset-main.json")] | length')
           if [ "$open" != "0" ]; then
             echo "A ruleset-drift issue filed by this workflow is already open."
             exit 0

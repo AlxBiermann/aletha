@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
+import { BASE_REF } from "./lib/bundle.mjs";
 import {
   CRITERIA_FILE,
   bundleDir,
@@ -982,11 +983,12 @@ function waitForProtectedCheck(repo, sha) {
 
 /**
  * The live ruleset of `main` against `.github/ruleset-main.json` on origin/main (never the branch's
- * copy), as `shipPlan`'s `ruleset` input. REST only, with the caller's token, which also sees the
- * rulesets' bypass actors. Any failure is an `error`, so the plan takes the human path.
+ * copy; spelled as a full ref, so a tag named `origin/main` cannot stand in), as `shipPlan`'s
+ * `ruleset` input. REST only, with the caller's token, which also sees the rulesets' bypass
+ * actors. Any failure is an `error`, so the plan takes the human path.
  */
 function rulesetCheck(repo) {
-  const ref = `origin/main:${EXPECTED_RULESET_FILE}`;
+  const ref = `${BASE_REF}:${EXPECTED_RULESET_FILE}`;
   try {
     const expected = expectedRulesetFromText(gitOk(["show", ref]), ref);
     const live = readLiveRuleset(repo, expected.branch);
@@ -996,7 +998,10 @@ function rulesetCheck(repo) {
   }
 }
 
-/** The plan once the inputs it waits for are in: the protected-paths check, then the ruleset. */
+/**
+ * The plan once the inputs it waits for are in: the protected-paths check, then the ruleset. A
+ * ruleset that sends the PR to a human is named now, before the wait for checks.
+ */
 function settlePlan(inputs, repo, head) {
   let plan = shipPlan(inputs);
   if (plan.path === "await-check") {
@@ -1008,6 +1013,7 @@ function settlePlan(inputs, repo, head) {
     say(`ship: checking the ruleset on main against ${EXPECTED_RULESET_FILE}`);
     inputs.ruleset = rulesetCheck(repo);
     plan = shipPlan(inputs);
+    say(`ship: ${plan.reason ?? "ruleset as expected"}`);
   }
   return plan;
 }

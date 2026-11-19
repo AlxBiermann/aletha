@@ -65,9 +65,19 @@ describe("expected ruleset file", () => {
     const cases = [
       [[], '"(root)" must be an object'],
       [{ ...expected, schema: 2 }, '"schema" must be 1'],
-      [{ ...expected, branch: "" }, '"branch"'],
+      [{ ...expected, branch: "" }, '"branch" must be "main", got ""'],
+      [{ ...expected, branch: "release" }, '"branch" must be "main", got "release"'],
       [{ ...expected, bypass_actors: null }, '"bypass_actors"'],
+      [{ ...expected, rules: {} }, '"rules" must be a non-empty object keyed by rule type'],
       [{ ...expected, rules: { deletion: true } }, '"rules.deletion"'],
+      [
+        { ...expected, rules: { required_status_checks: { required_status_checks: [] } } },
+        '"rules.required_status_checks.required_status_checks" must be a non-empty array',
+      ],
+      [
+        { ...expected, rules: { required_status_checks: {} } },
+        '"rules.required_status_checks.required_status_checks" must be a non-empty array',
+      ],
       [
         { ...expected, rules: { required_status_checks: { required_status_checks: [{}] } } },
         '"rules.required_status_checks.required_status_checks[0]" needs a context',

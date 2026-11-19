@@ -381,26 +381,30 @@ correct this paragraph.
     (`bypass actors: not checked …`). `ship` runs with the developer's token (the owner's, an
     admin today) and also compares the bypass actors.
   - **Drift job.** `.github/workflows/ruleset-drift.yml` (job `ruleset-drift`, daily and on
-    `workflow_dispatch`; `contents: read`, plus `issues: write` for the job) fetches the rules
-    with the workflow token and runs
+    `workflow_dispatch`; `contents: read`, plus `issues: write` for the job) checks out `main`
+    (also when dispatched on another ref), fetches the rules with the workflow token and runs
     `node tools/ci/ruleset-drift.mjs --live <file>`, which ends in `ruleset ok: <n> rules` or names
     every problem and exits 1. It fails closed: an API error, a non-zero exit or a missing result
     line fails the job, and any failure files one issue labelled `ruleset-drift` and `needs-human`
-    (labels created when missing, never overwritten) unless an open `ruleset-drift` issue filed by
-    the Actions bot exists (as `trustedMainRed` counts `main-red`). It never uses `main-red`: only
-    the owner can change repo settings, and `main-red` would stall `next`. Scheduled workflows run
-    only from the default branch, so the job runs `main`'s code.
+    (labels created when missing, never overwritten) unless an open `ruleset-drift` issue with the
+    job's title, filed by the Actions bot, exists (as `trustedMainRed` counts `main-red`). It never
+    uses `main-red`: only the owner can change repo settings, and `main-red` would stall `next`.
+    Scheduled workflows run only from the default branch, so the job runs `main`'s code. The
+    expected file must name `"branch": "main"`, the branch both the job and `ship` read.
   - **Ship precondition.** Only when the plan would arm or merge (no protected file,
     `autoMerge.enabled`, a green `protected-paths` check), `ship` reads the expected file from
-    `origin/main` (never the branch's copy), the live rules and each ruleset they come from (REST,
-    no GraphQL), and arms only when nothing differs, bypass actors included. Otherwise, or when
-    anything cannot be read (a token that does not see `bypass_actors` included), it takes the
-    human path with `ruleset on main differs from .github/ruleset-main.json: <problems>` or
-    `ruleset on main could not be checked: <error>`. The human path for any other reason reads
-    nothing. The decision is `shipPlan` in `tools/ticket/plan.mjs`. **Limit:** the check runs once,
-    before arming; a ruleset weakened while auto-merge is armed is caught only by the next daily
-    run. A separate agent identity (#29) without admin rights could not see bypass actors, so every
-    `ship` would take the human path until this check gets another source for them.
+    `refs/remotes/origin/main` (never the branch's copy), the live rules and each ruleset they
+    come from (REST, no GraphQL), and arms only when nothing differs, bypass actors included.
+    Otherwise, or when anything cannot be read (a token that does not see `bypass_actors`
+    included), it prints and takes the human path with
+    `ruleset on main differs from .github/ruleset-main.json: <problems>` or
+    `ruleset on main could not be checked: <error>`, waiting for all checks rather than the
+    required ones (the ruleset that names them is in doubt). The human path for any other reason
+    reads nothing. The decision is `shipPlan` in `tools/ticket/plan.mjs`. **Limit:** the check
+    runs once, before arming; a ruleset weakened while auto-merge is armed is caught only by the
+    next daily run. A separate agent identity (#29) without admin rights could not see bypass
+    actors, so every `ship` would take the human path until this check gets another source for
+    them.
   - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
     human-merged PR. Tighten (a new rule, a new required check, a bypass actor removed) in the
     setting first, then the file: extra live rules and checks are not drift, nor is an expected

@@ -1,13 +1,14 @@
 // What `tools/ticket.mjs ship` does once the PR exists: pure decisions, no IO.
-import { EXPECTED_RULESET_FILE } from "../lib/ruleset.mjs";
+import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
 
 function rulesetReason({ problems, error }) {
-  if (error !== null) return `ruleset on main could not be checked: ${error}`;
+  const subject = `ruleset on ${RULESET_BRANCH}`;
+  if (error !== null) return `${subject} could not be checked: ${error}`;
   if (problems.length === 0) return null;
-  return `ruleset on main differs from ${EXPECTED_RULESET_FILE}: ${problems.join("; ")}`;
+  return `${subject} differs from ${EXPECTED_RULESET_FILE}: ${problems.join("; ")}`;
 }
 
 /**
@@ -15,7 +16,7 @@ function rulesetReason({ problems, error }) {
  * nothing known so far requires it. The ruleset is consulted last and only once read, so a PR that
  * takes the human path for another reason never needs it.
  */
-export function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
+function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
   if (hits.length > 0) return hits.map((hit) => `${hit.file} ← ${hit.pattern}`).join("\n");
   if (!autoMerge.enabled) return "autoMerge.enabled is false in .trellis/policy.json";
   if (protectedCheck !== null && protectedCheck !== "success") {
@@ -35,9 +36,9 @@ export function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
  * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
  * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
  * Returns `{ path, disarm, arm, wait, status, reason }`: `path` is `human` (a human merges once
- * the required checks are green; `reason` says why), `await-check` (wait for `protected-paths`,
- * then plan again), `read-ruleset` (read the ruleset, then plan again), `merge` (merge when checks
- * are green) or `refuse`; `disarm` cancels a pending auto-merge first; `arm` enables native
+ * the checks are green; `reason` says why), `await-check` (wait for `protected-paths`, then plan
+ * again), `read-ruleset` (read the ruleset, then plan again), `merge` (merge when checks are
+ * green) or `refuse`; `disarm` cancels a pending auto-merge first; `arm` enables native
  * auto-merge; `wait` is the checks ship waits for before its final line (`required`, `all`, or
  * null); `status` is the board status the ticket must hold afterwards.
  */
@@ -53,8 +54,12 @@ export function shipPlan({
   if (refused) return { ...plan, path: "refuse", status: "In progress" };
   const reason = humanReason({ hits, autoMerge, protectedCheck, ruleset });
   if (reason !== null) {
-    // protected-paths is red by design on protected files; the required checks must still be green.
-    return { ...plan, path: "human", disarm: true, wait: "required", reason };
+    // protected-paths is red by design on protected files; the required checks must still be
+    // green. The ruleset is read only when nothing else sends the PR to a human, so a ruleset
+    // reason means the ruleset itself is in doubt, and with it which checks are required: wait for
+    // all of them, as the merge path does.
+    const wait = ruleset === null ? "required" : "all";
+    return { ...plan, path: "human", disarm: true, wait, reason };
   }
   if (protectedCheck === null) return { ...plan, path: "await-check" };
   if (ruleset === null) return { ...plan, path: "read-ruleset" };

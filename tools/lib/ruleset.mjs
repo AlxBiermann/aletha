@@ -2,11 +2,17 @@
 // live rules. Pure: the scheduled job `ruleset-drift` (tools/ci/ruleset-drift.mjs) and
 // `tools/ticket.mjs ship` fetch the live JSON and pass it in.
 //
-// Expected file: { "schema": 1, "branch": "<name>", "bypass_actors": [<actor>…],
+// Expected file: { "schema": 1, "branch": "main", "bypass_actors": [<actor>…],
 //                  "rules": { "<rule type>": { "<parameter>": <value>, … }, … } }
-// Live rules: the response of GET /repos/{owner}/{repo}/rules/branches/{branch}.
+// Live rules: the response of GET /repos/{owner}/{repo}/rules/branches/main.
 
 export const EXPECTED_RULESET_FILE = ".github/ruleset-main.json";
+
+/**
+ * The branch the file describes. The drift workflow fetches `rules/branches/main` and `ship`
+ * merges into `main`, so the file may name no other branch.
+ */
+export const RULESET_BRANCH = "main";
 
 // The rule whose check list is compared per check instead of as a whole.
 const CHECKS_RULE = "required_status_checks";
@@ -43,7 +49,12 @@ function validateChecks(checks, path) {
 export function parseExpectedRuleset(json) {
   requireThat(isObject(json), "(root)", `must be an object, got ${typeOf(json)}`);
   requireThat(json.schema === 1, "schema", `must be 1, got ${JSON.stringify(json.schema)}`);
-  requireThat(typeof json.branch === "string" && json.branch !== "", "branch", "must be a name");
+  const branch = JSON.stringify(json.branch);
+  requireThat(
+    json.branch === RULESET_BRANCH,
+    "branch",
+    `must be "${RULESET_BRANCH}", got ${branch}`,
+  );
   requireThat(Array.isArray(json.bypass_actors), "bypass_actors", "must be an array");
   const rules = json.rules;
   const keyed = isObject(rules) && Object.keys(rules).length > 0;

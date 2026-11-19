@@ -386,6 +386,7 @@ describe("ship plan", () => {
     const plan = shipPlan({ ...green, armed: true, ruleset: { problems, error: null } });
     expect(plan).toEqual({
       ...human,
+      wait: "all",
       reason:
         'ruleset on main differs from .github/ruleset-main.json: required_status_checks.required_status_checks: "gate" missing; x: y',
     });
@@ -395,6 +396,7 @@ describe("ship plan", () => {
     const ruleset = { problems: [], error: "HTTP 403: Resource not accessible by integration" };
     expect(shipPlan({ ...green, ruleset })).toEqual({
       ...human,
+      wait: "all",
       reason:
         "ruleset on main could not be checked: HTTP 403: Resource not accessible by integration",
     });
@@ -422,12 +424,20 @@ describe("ship plan", () => {
       { hits: [hit], autoMerge: native, protectedCheck: null },
       { hits: [], autoMerge: native, protectedCheck: "failure" },
       { hits: [], autoMerge: { enabled: false, mode: "native" }, protectedCheck: "success" },
-      { ...green, ruleset: { problems: ["deletion: missing"], error: null } },
     ]) {
       expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
         path: "human",
         wait: "required",
       });
+    }
+  });
+
+  it("a ruleset in doubt waits for all checks: a missing ruleset may require none", () => {
+    for (const ruleset of [
+      { problems: ["required_status_checks: missing"], error: null },
+      { problems: [], error: "HTTP 404: Not Found" },
+    ]) {
+      expect(shipPlan({ ...green, ruleset })).toMatchObject({ path: "human", wait: "all" });
     }
   });
 
