@@ -6,7 +6,7 @@ ok
 
 ## add appends a second flaky-test entry with today's date
 $ trellis correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
-correct add: appended flaky-test (2026-11-18) to .trellis/corrections.jsonl
+correct add: appended flaky-test (2026-11-19) to .trellis/corrections.jsonl
 exit 0
 ok
 
