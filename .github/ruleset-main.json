@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "branch": "main",
+  "bypass_actors": [],
+  "rules": {
+    "deletion": {},
+    "non_fast_forward": {},
+    "required_linear_history": {},
+    "pull_request": {
+      "allowed_merge_methods": ["squash"],
+      "dismiss_stale_reviews_on_push": false,
+      "require_code_owner_review": false,
+      "require_extra_approval_for_unattributed_changes": true,
+      "require_last_push_approval": false,
+      "required_approving_review_count": 0,
+      "required_review_thread_resolution": true,
+      "required_reviewers": []
+    },
+    "required_status_checks": {
+      "do_not_enforce_on_create": false,
+      "strict_required_status_checks_policy": true,
+      "required_status_checks": [
+        { "context": "gate", "integration_id": 15368 },
+        { "context": "gate-exec", "integration_id": 15368 },
+        { "context": "workflow-lint", "integration_id": 15368 }
+      ]
+    }
+  }
+}
