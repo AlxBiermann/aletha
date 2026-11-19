@@ -467,13 +467,16 @@ correct this paragraph.
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes, `gh auth token`, and merges through `gh pr merge` or the API,
   also behind shell keywords, `gh` flags and `pnpm exec`/`npx`/`xargs`. It also denies running a
-  credential helper by hand (`app-token.mjs git-credential`, also behind other runners, wrappers
-  and expanded words, and `git credential fill`), and lets `app-token.mjs exec` run only plain
-  `gh api|issue|label|pr|release|repo|run|search|workflow` and `git fetch|ls-remote|pull|push`,
-  checked by the same rules and never with a word naming `GH_TOKEN`: the child holds the token.
-  Hook input it cannot read is denied. The guard is advisory: it runs from the working tree, so
-  the agent it guards can edit it, and it sees only the command line, not the scripts a command
-  runs or the environment (an editor or pager variable set beforehand still reaches the child of
+  credential helper by hand (`app-token.mjs git-credential` and `git credential fill`, also behind
+  other runners, wrappers, `xargs`, case variants and expanded words), and lets
+  `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`
+  (no `--jq`) and `git fetch|ls-remote|push` (no `--upload-pack`, `--receive-pack`, `--exec`),
+  with no variable assignment but `TRELLIS_APP_CONFIG`, checked by the same rules and never with
+  a word naming `GH_TOKEN`: the child holds the token. Hook input it cannot read is denied. The
+  guard is advisory: it runs from the working tree, so the agent it guards can edit it, and it
+  sees only the command line: not the scripts a command runs (a quoted command handed to
+  `with-copy.mjs` or `evidence.mjs run` is data to it), not git hooks or config, and not the
+  environment (an editor, pager or ssh variable exported earlier still reaches the child of
   `exec`). The real controls are the base-branch CI checks above and a separate,
   least-privilege agent identity (#29).
 - **Agent identity.** Agent sessions act as the GitHub App `trellis-ai-workflow-agent` (#29),

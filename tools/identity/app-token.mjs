@@ -15,7 +15,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
-/** Environment variable naming the App config file; proof commands never see it. */
+/** Environment variable naming the App config file; proofs get a path that cannot exist. */
 export const CONFIG_ENV = "TRELLIS_APP_CONFIG";
 const DEFAULT_CONFIG = join(homedir(), ".config", "trellis", "agent-app.json");
 const CONFIG_KEYS = ["appId", "privateKeyFile", "installationId"];

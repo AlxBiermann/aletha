@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, verify } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,6 +148,16 @@ describe("readPrivateKey", () => {
     );
     expect(() => readPrivateKey(join(ROOT, "tools", "..", "x", "k.pem"))).toThrow(
       "inside the repository",
+    );
+  });
+
+  // The repo root spelled in another case; it exists only on a case-insensitive volume (macOS).
+  const otherCase = ROOT.replace(/[a-z]/gi, (c) =>
+    c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase(),
+  );
+  it.skipIf(!existsSync(otherCase))("refuses a key file inside the repo in another case", () => {
+    expect(() => readPrivateKey(join(otherCase, "k.pem"))).toThrow(
+      "privateKeyFile is inside the repository (k.pem)",
     );
   });
 
