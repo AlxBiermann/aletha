@@ -22,8 +22,10 @@ import {
   criteriaSection,
   criteriaVerdict,
   freezeCriteria,
+  humanMergeHint,
   lintTicketBody,
   mergePrBody,
+  mergeWaitDecision,
   newTicket,
   normaliseCriteria,
   parseBlockers,
@@ -33,6 +35,7 @@ import {
   prNeedsEdit,
   prTitle,
   proofIds,
+  protectedCheckConclusion,
   recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
@@ -687,6 +690,86 @@ describe("check start wait", () => {
       pr,
     });
     expect(all.cause).toBe("no checks reported on PR #12 after 10 min");
+  });
+});
+
+describe("ship merge wait: review required, cancelled protected-paths runs", () => {
+  const minute = 60 * 1000;
+  const open = { state: "OPEN", mergeStateStatus: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" };
+  const decide = (view, minutes) =>
+    mergeWaitDecision({ view, elapsedMs: minutes * minute, pr: 12, repo: "o/r" });
+
+  it("waits while a review is required for less than 2 min after the checks went green", () => {
+    expect(decide(open, 0)).toEqual({ action: "wait" });
+    expect(decide(open, 1.9)).toEqual({ action: "wait" });
+  });
+
+  it("refuses at 2 min of review required, naming the protected-paths run and the setting", () => {
+    const decision = decide(open, 2);
+    expect(decision.action).toBe("refuse");
+    expect(decision.cause).toBe(
+      "PR #12 still needs an approving review 2 min after its checks went green",
+    );
+    expect(decision.next).toContain("the protected-paths run on PR #12");
+    expect(decision.next).toContain(
+      "can_approve_pull_request_reviews in .github/repo-settings.json",
+    );
+    expect(decision.next).toContain("node tools/setup/github.mjs --apply");
+  });
+
+  it("an approved or unreviewed PR waits for the merge; a merged one is done", () => {
+    for (const reviewDecision of ["APPROVED", "", null]) {
+      expect(decide({ ...open, reviewDecision }, 5)).toEqual({ action: "wait" });
+    }
+    expect(decide({ ...open, state: "MERGED" }, 20)).toEqual({ action: "merged" });
+  });
+
+  it("closed, behind, dirty and the 15-min timeout refuse as before", () => {
+    const approved = { ...open, reviewDecision: "APPROVED" };
+    expect(decide({ ...approved, state: "CLOSED" }, 0)).toEqual({
+      action: "refuse",
+      cause: "PR #12 was closed without merging",
+      next: "reopen it, then ship again",
+    });
+    for (const mergeStateStatus of ["BEHIND", "DIRTY"]) {
+      expect(decide({ ...approved, mergeStateStatus }, 0)).toEqual({
+        action: "refuse",
+        cause: "main moved: run `node tools/ticket.mjs ship` again",
+        next: `PR #12 merge state is ${mergeStateStatus}; ship merges origin/main and pushes again`,
+      });
+    }
+    expect(decide(approved, 15)).toEqual({ action: "wait" });
+    expect(decide(approved, 15.1)).toEqual({
+      action: "refuse",
+      cause: "PR #12 is not merged after 15 min",
+      next: "inspect gh pr view 12 -R o/r (open review threads block the merge), then ship again",
+    });
+  });
+
+  it("the human path names the code owner and the bypass while a review is required", () => {
+    expect(humanMergeHint("REVIEW_REQUIRED", "AlxBiermann")).toBe(
+      'waiting for: an approving review by @AlxBiermann (code owner); a PR @AlxBiermann opened merges through the admin bypass ("Merge without waiting for requirements to be met")',
+    );
+    expect(humanMergeHint("REVIEW_REQUIRED", undefined)).toMatch(/^waiting for: .*a code owner/);
+    for (const decision of ["APPROVED", "CHANGES_REQUESTED", "", null]) {
+      expect(humanMergeHint(decision, "AlxBiermann")).toBeNull();
+    }
+  });
+
+  it("skips cancelled protected-paths runs; the latest other run decides", () => {
+    const run = (id, status, conclusion = null) => ({ id, status, conclusion });
+    expect(protectedCheckConclusion([])).toBeNull();
+    expect(protectedCheckConclusion([run(1, "completed", "cancelled")])).toBeNull();
+    expect(
+      protectedCheckConclusion([run(1, "completed", "success"), run(2, "completed", "cancelled")]),
+    ).toBe("success");
+    expect(
+      protectedCheckConclusion([run(3, "completed", "cancelled"), run(2, "queued")]),
+    ).toBeNull();
+    expect(
+      protectedCheckConclusion([run(1, "completed", "success"), run(2, "completed", "failure")]),
+    ).toBe("failure");
+    expect(protectedCheckConclusion([run(1, "completed")])).toBe("unknown");
   });
 });
 
