@@ -10,7 +10,7 @@
       "expectOutput": "Tests\\s+[1-9]\\d* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/104/P1.txt",
-      "sourceHash": "5172380f8d3da7a23dedb79bde9d9016bda8be7baaed132596b247ac5e41f392"
+      "sourceHash": "4245201cb4d8c6a10b1592a58ed2f4ffbd267c14b24f5da79929edba29207ada"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "Tests\\s+[1-9]\\d* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/104/P2.txt",
-      "sourceHash": "5172380f8d3da7a23dedb79bde9d9016bda8be7baaed132596b247ac5e41f392"
+      "sourceHash": "4245201cb4d8c6a10b1592a58ed2f4ffbd267c14b24f5da79929edba29207ada"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "Tests\\s+[1-9]\\d* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/104/P3.txt",
-      "sourceHash": "5172380f8d3da7a23dedb79bde9d9016bda8be7baaed132596b247ac5e41f392"
+      "sourceHash": "4245201cb4d8c6a10b1592a58ed2f4ffbd267c14b24f5da79929edba29207ada"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "Tests\\s+[1-9]\\d* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/104/P4.txt",
-      "sourceHash": "5172380f8d3da7a23dedb79bde9d9016bda8be7baaed132596b247ac5e41f392"
+      "sourceHash": "4245201cb4d8c6a10b1592a58ed2f4ffbd267c14b24f5da79929edba29207ada"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "^gate: GREEN\\s*$(?![\\s\\S])",
       "exitCode": 0,
       "transcript": ".trellis/evidence/104/P5.txt",
-      "sourceHash": "5172380f8d3da7a23dedb79bde9d9016bda8be7baaed132596b247ac5e41f392"
+      "sourceHash": "4245201cb4d8c6a10b1592a58ed2f4ffbd267c14b24f5da79929edba29207ada"
     }
   ]
 }
