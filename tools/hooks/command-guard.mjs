@@ -498,23 +498,35 @@ function isProgram(word, name) {
   return basename(word).toLowerCase() === name;
 }
 
-// Whether `word` (at `index`) may be the app-token.mjs script, or null. `exact` when it names the
-// script, also when built at run time around "app-token" (`brace` when a brace may carry the
-// following words too); any other word built at run time after node, bun or deno is loose.
-function candidateOf(word, index, afterRunner) {
-  if (isProgram(word, APP_TOKEN)) return { index, exact: true, afterRunner };
-  if (!EXPANDED_WORD.test(word) || word.startsWith("-")) return null;
-  if (word.toLowerCase().includes(APP_TOKEN_STEM)) {
-    return { index, exact: true, afterRunner, brace: word.includes("{") };
-  }
-  return afterRunner ? { index, exact: false, afterRunner } : null;
+// node, bun or deno, also with a version (`npx node@24`).
+function isRunner(word) {
+  return SCRIPT_RUNNERS.has(basename(word).toLowerCase().replace(/@.*$/, ""));
 }
 
-function scriptCandidates(argv) {
-  const runner = argv.findIndex((word) => SCRIPT_RUNNERS.has(basename(word).toLowerCase()));
-  return argv
-    .map((word, index) => candidateOf(word, index, runner !== -1 && index > runner))
-    .filter((candidate) => candidate !== null);
+// Where a segment runs a script: its program word, the first runner (an expanded program word
+// counts, it may be one) and the runner's script word (its first word that is not an option).
+function scriptPositions(argv) {
+  const program = argv.findIndex((word) => !ASSIGNMENT.test(word));
+  const runner = argv.findIndex(
+    (word, i) => isRunner(word) || (i === program && EXPANDED_WORD.test(word)),
+  );
+  const script =
+    runner === -1 ? -1 : argv.findIndex((word, i) => i > runner && !word.startsWith("-"));
+  return { program, runner, script };
+}
+
+// A word that may be the app-token.mjs script, or null: one naming it (literally or built at run
+// time around "app-token"), or an expanded word in program or script position. `call` when the
+// word sits where it is run (program position or after a runner); `brace` when a brace may carry
+// the following words too.
+function candidateOf(word, index, at) {
+  const call = index === at.program || (at.runner !== -1 && index > at.runner) || at.asProgram;
+  const expanded = EXPANDED_WORD.test(word);
+  const named =
+    isProgram(word, APP_TOKEN) || (expanded && word.toLowerCase().includes(APP_TOKEN_STEM));
+  if (named) return { index, call, brace: word.includes("{") };
+  const loose = expanded && (index === at.program || index === at.script);
+  return loose ? { index, call: true, brace: word.includes("{") } : null;
 }
 
 // Index of git's subcommand after its global options.
@@ -524,76 +536,87 @@ function gitSubcommandIndex(args) {
   return i;
 }
 
+// Whether git's `sub` and `next` words may be `credential fill`; `xargs` may supply either.
+function credentialFillWords(sub, next, xargs) {
+  if (xargs && (sub === "" || (sub === "credential" && next === ""))) return true;
+  if (sub === "credential") return next === "fill" || EXPANDED_WORD.test(next);
+  return EXPANDED_WORD.test(sub) && next === "fill";
+}
+
 // `git credential fill` prints what the configured credential helpers answer; the git word may
-// sit behind any wrapper, and `xargs` may supply the operation.
-function isCredentialFill(argv) {
+// sit behind any wrapper, and an alias may spell it.
+function isCredentialFill(argv, xargs) {
   const at = argv.findIndex((word) => isProgram(word, "git"));
   if (at === -1) return false;
   const args = argv.slice(at + 1);
   const i = gitSubcommandIndex(args);
   if (args.slice(0, i).some((arg) => GIT_ALIAS_CREDENTIAL.test(arg))) return true;
-  const [sub = "", next = ""] = args.slice(i);
-  if (sub === "credential") return next === "" || next === "fill" || EXPANDED_WORD.test(next);
-  return EXPANDED_WORD.test(sub) && next === "fill";
+  return credentialFillWords(args[i] ?? "", args[i + 1] ?? "", xargs);
 }
 
 // Options that make git (or gh's git calls) run a program: `--upload-pack`, `--receive-pack`,
-// `--exec`, also abbreviated, and ls-remote's `-u`.
+// `--exec`, also abbreviated as far as git accepts it, and ls-remote's `-u`.
 function runsProgram(arg, command) {
-  if (command === "ls-remote" && /^-[a-zA-Z]*u/.test(arg)) return true;
+  const lsRemote = command === "ls-remote";
+  if (lsRemote && /^-[a-zA-Z]*u/.test(arg)) return true;
   return (
-    isLongOption(arg, "--upload-pack", 5) ||
+    isLongOption(arg, "--upload-pack", lsRemote ? 3 : 5) ||
     isLongOption(arg, "--receive-pack", 6) ||
     isLongOption(arg, "--exec", 3)
   );
 }
 
+// gh under `exec`: an allowed group, no jq filter, and no `--` that passes flags on to git.
 function execGhAllowed(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
-  if (options.some(([name]) => GH_JQ_FLAGS.has(name))) return false;
+  if (args.includes("--") || options.some(([name]) => GH_JQ_FLAGS.has(name))) return false;
   return EXEC_GH_GROUPS.has(positional[0] ?? "");
 }
 
-// The command `app-token.mjs exec [--] <cmd…>` runs: only allowed gh and git calls, checked like
-// any other command, with no option that runs a program and no word naming the token variable.
+// The command `app-token.mjs exec [--] <cmd…>` runs: only allowed gh and git calls of literal
+// words, checked like any other command, with no option that runs a program and no word naming
+// the token variable.
 function checkExecWrapped(argv, depth) {
   const [program = "", ...args] = argv;
-  if (argv.some((word) => TOKEN_NAME.test(word) || runsProgram(word, args[0]))) {
-    return deny("appTokenExec");
-  }
+  const unsafe = (word) =>
+    EXPANDED_WORD.test(word) || TOKEN_NAME.test(word) || runsProgram(word, args[0]);
+  if (argv.some(unsafe)) return deny("appTokenExec");
   const allowed =
     program === "gh" ? execGhAllowed(args) : program === "git" && EXEC_GIT_COMMANDS.has(args[0]);
   return allowed ? checkSegment(argv, depth + 1) : deny("appTokenExec");
 }
 
-// Whether the subcommand after a candidate reveals the token or cannot be known: an expanded
-// subcommand counts only after node, bun or deno or when the helper is the program itself.
-function subcommandDenied(call, sub, segment) {
-  if (sub === "git-credential" || call.brace) return true;
-  if (!call.exact) return false;
-  if (sub === "") return segment.xargs;
-  return EXPANDED_WORD.test(sub) && (call.afterRunner || segment.asProgram);
+// Whether the word after a candidate reveals the token or cannot be known. Where the candidate
+// is run, a brace, `xargs` or an expanded subcommand may hide `git-credential`.
+function subcommandDenied(candidate, sub, segment) {
+  if (sub === "git-credential") return true;
+  if (!candidate.call) return false;
+  return candidate.brace || segment.xargs || EXPANDED_WORD.test(sub);
 }
 
-// The words after one possible app-token.mjs script. Under `exec` the segment may set no variable
-// but the App config.
-function checkAppTokenCall(call, segment, depth) {
-  const [sub = "", ...more] = segment.argv.slice(call.index + 1);
-  if (subcommandDenied(call, sub, segment)) return deny("credential");
+// The words after one candidate. Under `exec` the words before it set no variable but the App
+// config, also behind wrappers.
+function checkAppTokenCall(candidate, segment, depth) {
+  const [sub = "", ...more] = segment.argv.slice(candidate.index + 1);
+  if (subcommandDenied(candidate, sub, segment)) return deny("credential");
   if (sub !== "exec") return ALLOW;
-  if (segment.assignments.some((assignment) => !assignment.startsWith(CONFIG_ASSIGNMENT))) {
-    return deny("appTokenExec");
-  }
+  const before = segment.argv.slice(0, candidate.index);
+  const assigns = (word) => ASSIGNMENT.test(word) && !word.startsWith(CONFIG_ASSIGNMENT);
+  if (before.some(assigns)) return deny("appTokenExec");
   return checkExecWrapped(more[0] === "--" ? more.slice(1) : more, depth);
 }
 
 function checkAppToken(argv, depth) {
-  if (isCredentialFill(argv)) return deny("credential");
-  const { assignments, program } = resolveProgram(argv);
   const xargs = argv.some((word) => isProgram(word, "xargs"));
-  const segment = { argv, assignments, xargs, asProgram: isProgram(program, APP_TOKEN) };
-  for (const call of scriptCandidates(argv)) {
-    const verdict = checkAppTokenCall(call, segment, depth);
+  if (isCredentialFill(argv, xargs)) return deny("credential");
+  const at = {
+    ...scriptPositions(argv),
+    asProgram: isProgram(resolveProgram(argv).program, APP_TOKEN),
+  };
+  const segment = { argv, xargs };
+  for (const [index, word] of argv.entries()) {
+    const candidate = candidateOf(word, index, at);
+    const verdict = candidate === null ? ALLOW : checkAppTokenCall(candidate, segment, depth);
     if (!verdict.allowed) return verdict;
   }
   return ALLOW;

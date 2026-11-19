@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CONFIG_ENV } from "../identity/app-token.mjs";
 import { checkCommand } from "./command-guard.mjs";
 
 const GUARD = fileURLToPath(new URL("./command-guard.mjs", import.meta.url));
@@ -177,6 +178,28 @@ const forbidden = [
   "npm exec -- git credential fill",
   "echo fill | xargs git credential",
   "GIT credential fill",
+  // Third review of #123
+  "node tools/identity/app-token.mjs exec -- git ls-remote --u=x .",
+  "node tools/identity/app-token.mjs exec -- git ls-remote --up=x .",
+  "node tools/identity/app-token.mjs exec -- gh repo clone o/r d -- -c protocol.ext.allow=always",
+  "node tools/identity/app-token.mjs exec -- gh repo fork --clone -- --template=/tmp/t",
+  "node {tools/identity/app-toke?.mjs,git-credential,get}",
+  "node {tools/identity/app-[t]oken.mjs,exec,--,printenv}",
+  "echo --jq env | xargs node tools/identity/app-token.mjs exec -- gh api user",
+  "echo --upload-pack=x . | xargs node tools/identity/app-token.mjs exec -- git fetch",
+  "echo git-credential | xargs -I% node tools/identity/app-token.mjs % get",
+  "echo credential fill | xargs git",
+  "$N tools/identity/app-token.mjs $S get",
+  '"$(command -v node)" tools/identity/app-token.mjs {git-credential,} get',
+  "/opt/homebrew/bin/nod? tools/identity/app-token.mjs $S get",
+  "npx -y node@24 tools/identity/app-token.mjs $S get",
+  "arch -arm64 env PATH=/tmp/x node tools/identity/app-token.mjs exec -- gh pr view 1",
+  "sudo -u me env PATH=/tmp/x node tools/identity/app-token.mjs exec -- gh pr view 1",
+  "node tools/identity/app-token.mjs exec -- gh api user --j{q,q}=env",
+  "node tools/identity/app-token.mjs exec -- gh api user $(echo --jq) env",
+  "node tools/identity/app-token.mjs exec -- git fetch --upload-{pack,pack}=x .",
+  'node tools/identity/app-token.mjs exec -- git fetch --up$E""load-pack=x .',
+  `HOME=/tmp/x ${CONFIG_ENV}=/x.json node tools/identity/app-token.mjs exec -- gh pr view 1`,
 ];
 
 const allowed = [
@@ -220,7 +243,7 @@ const allowed = [
   "node tools/identity/app-token.mjs exec -- gh -R o/r pr create --title x --body y",
   "node tools/identity/app-token.mjs exec -- gh api repos/o/r/pulls/12",
   "node tools/identity/app-token.mjs exec -- git fetch origin",
-  "TRELLIS_APP_CONFIG=/x.json node tools/identity/app-token.mjs exec -- gh pr view 1",
+  `${CONFIG_ENV}=/x.json node tools/identity/app-token.mjs exec -- gh pr view 1`,
   "node tools/identity/app-token.mjs exec -- git push -u origin HEAD",
   "node tools/identity/app-token.mjs exec -- gh pr create --title x --body y --editor",
   "wc -l tools/identity/app-token.mjs tools/identity/*.test.mjs",
@@ -228,6 +251,15 @@ const allowed = [
   "git add tools/identity/app-token.mjs tools/hooks/*.mjs",
   "rg -n app-token.mjs $FILES",
   "cat tools/identity/app-token.mjs | head -5",
+  "git add tools/identity/app-token{,.test}.mjs",
+  "wc -l tools/identity/{app-token.mjs,app-token.test.mjs}",
+  "pnpm exec prettier --write tools/identity/app-token{,.test}.mjs",
+  "git ls-files | xargs grep -l app-token.mjs",
+  "find tools -name '*.mjs' | xargs grep -n 'app-token.mjs'",
+  "echo git credential",
+  "man git credential",
+  'node tools/x.mjs "$A" "$B"',
+  "for f in tools/*.mjs; do node $f; done",
   "git add tools/identity/app-token.mjs tools/identity/app-token.test.mjs",
   "pnpm exec prettier --write tools/identity/app-token.mjs",
   "git grep credential fill",
