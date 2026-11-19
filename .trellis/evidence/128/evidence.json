@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "issue": 128,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0 matches the product on the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/glob.test.mjs tools/lib/policy.test.mjs tools/gate/checks/protected-paths.test.mjs tools/gate/checks/codeowners.test.mjs packages/cli/src/gate packages/cli/src/policy/policy-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P1.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P2",
+      "claim": "A case variant, a root file not listed, any CODEOWNERS and the PRD need a human merge",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"Packages/a.ts\\n.gitignore\\ndocs/CODEOWNERS\\ndocs/prd.md\\n\" > list.txt && node tools/gate/checks/protected-paths.mjs --files-from list.txt'",
+      "expectExit": 1,
+      "expectOutput": "^Packages/a\\.ts ← \\(outside agentPaths\\)\\n\\.gitignore ← \\(outside agentPaths\\)\\ndocs/CODEOWNERS ← \\*\\*/CODEOWNERS\\ndocs/prd\\.md ← docs/prd\\.md$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/128/P2.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P3",
+      "claim": "Every class that auto-merged before stays an agent path",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"packages/core/src/a.ts\\nfixtures/x.json\\ndocs/plans/trellis-hub-plan.md\\n.agents/skills/verify-trellis/features/x.md\\n.agents/skills/work-ticket/references/x.md\\n.trellis/evidence/128/evidence.json\\n.trellis/corrections.jsonl\\n.trellis/baseline.json\\nREADME.md\\n\" > list.txt && node tools/gate/checks/protected-paths.mjs --files-from list.txt'",
+      "expectExit": 0,
+      "expectOutput": "^no protected paths touched \\(9 files checked\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P3.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P4",
+      "claim": "A hand-edited CODEOWNERS turns the gate red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'echo \"/tools/\" >> .github/CODEOWNERS && node tools/gate/run.mjs --only codeowners'",
+      "expectExit": 1,
+      "expectOutput": "gate: RED \\(codeowners\\)",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/128/P4.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P5",
+      "claim": "The fix the gate names repairs it",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'echo \"/tools/\" >> .github/CODEOWNERS && node tools/gate/checks/codeowners.mjs --write && node tools/gate/run.mjs --only codeowners'",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P5.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P6",
+      "claim": "The product renders the committed file too",
+      "command": "node packages/cli/src/bin.ts gate codeowners --check .github/CODEOWNERS",
+      "expectExit": 0,
+      "expectOutput": "^codeowners ok: \\.github/CODEOWNERS$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P6.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P7",
+      "claim": "ship uses the same rule on both policies",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket.test.mjs -t shipProtectedHits",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P7.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    },
+    {
+      "id": "P8",
+      "claim": "The committed file is current and the rest of the gate holds",
+      "command": "pnpm gate --only format,lint,test,codeowners,agents-md,ratchet,feature-map,map-drift",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/128/P8.txt",
+      "sourceHash": "649e7a1e1e2cbc1624017611bacaf6827e7ff31126d19c19c28d63e3f8315693"
+    }
+  ]
+}

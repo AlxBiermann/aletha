@@ -61,10 +61,30 @@ function globPattern(value, path) {
   }
 }
 
-function protectedPaths(value, path) {
+/** A non-empty array of supported globs (`protectedPaths`, `agentPaths`). */
+function patternList(value, path) {
   if (!Array.isArray(value)) fail(path, `must be an array of strings, got ${typeOf(value)}`);
   if (value.length === 0) fail(path, "must list at least one pattern");
   value.forEach((item, i) => globPattern(item, `${path}.${i}`));
+}
+
+const githubLogin = leaf(
+  "a GitHub login (1 to 39 letters, digits or inner single hyphens)",
+  (value) =>
+    typeof value === "string" && /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(value),
+);
+
+/**
+ * The optional code-owner model, both keys or neither: `codeOwner` (the GitHub login that owns
+ * every path needing a human) and `agentPaths` (the allowlist an agent may change alone).
+ */
+function codeOwnerModel(policy) {
+  const hasOwner = Object.hasOwn(policy, "codeOwner");
+  const hasPaths = Object.hasOwn(policy, "agentPaths");
+  if (hasOwner) githubLogin(policy.codeOwner, "codeOwner");
+  if (hasPaths) patternList(policy.agentPaths, "agentPaths");
+  if (hasOwner && !hasPaths) fail("agentPaths", "is missing (required with codeOwner)");
+  if (hasPaths && !hasOwner) fail("codeOwner", "is missing (required with agentPaths)");
 }
 
 /** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
@@ -82,7 +102,7 @@ const SHAPE = {
   wip: {
     maxInProgress: positiveInteger,
   },
-  protectedPaths,
+  protectedPaths: patternList,
   autoMerge: {
     enabled: leaf("a boolean", (value) => typeof value === "boolean"),
     mode: oneOf("native", "poll"),
@@ -111,6 +131,7 @@ function checkShape(value, shape, path) {
 /** Validates a parsed policy object; throws an Error naming the dotted key path. */
 export function validatePolicy(policy) {
   checkShape(policy, SHAPE, "");
+  codeOwnerModel(policy);
   return policy;
 }
 

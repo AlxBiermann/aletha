@@ -123,7 +123,7 @@
     },
     {
       "file": "AGENTS.md",
-      "needs": "AGENTS.md",
+      "needs": "**/AGENTS.md",
       "why": "agent instructions"
     },
     {
@@ -150,6 +150,76 @@
       "file": "packages",
       "needs": "(outside agentPaths)",
       "why": "the agent directory itself is not below packages/"
+    },
+    {
+      "file": "docs/CODEOWNERS",
+      "needs": "**/CODEOWNERS",
+      "why": "GitHub's third CODEOWNERS location, inside an agent path"
+    },
+    {
+      "file": "docs/codeowners",
+      "needs": "**/CODEOWNERS",
+      "why": "a case variant of a CODEOWNERS file"
+    },
+    {
+      "file": "CODEOWNERS",
+      "needs": "**/CODEOWNERS",
+      "why": "GitHub's second CODEOWNERS location"
+    },
+    {
+      "file": "docs/prd.md",
+      "needs": "docs/prd.md",
+      "why": "the owner's product spec inside docs/"
+    },
+    {
+      "file": "docs/plans/hub.md",
+      "needs": null,
+      "why": "a new file below docs/"
+    },
+    {
+      "file": ".agents/skills/work-ticket/references/feature.md",
+      "needs": null,
+      "why": "a skill reference"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/assets/x.png",
+      "needs": "(outside agentPaths)",
+      "why": "a skill file outside features/ and references/"
+    },
+    {
+      "file": ".agents/README.md",
+      "needs": "(outside agentPaths)",
+      "why": ".agents/ outside a skill"
+    },
+    {
+      "file": ".trellis/baseline.json",
+      "needs": null,
+      "why": "the ratchet baseline: the gate refuses a raise, so an agent can only lower it"
+    },
+    {
+      "file": "fixtures/policy/cases/valid/x.json",
+      "needs": null,
+      "why": "test data"
+    },
+    {
+      "file": "fixtures/x/tsconfig.json",
+      "needs": "**/tsconfig*.json",
+      "why": "a protected name inside fixtures"
+    },
+    {
+      "file": "packages/cli/package.json",
+      "needs": null,
+      "why": "a package manifest; a dependency change also changes the protected lockfile"
+    },
+    {
+      "file": "packages/cli/AGENTS.md",
+      "needs": "**/AGENTS.md",
+      "why": "nested agent instructions inside an agent path"
+    },
+    {
+      "file": "docs/agents.md",
+      "needs": "**/AGENTS.md",
+      "why": "a case variant of nested agent instructions"
     }
   ]
 }

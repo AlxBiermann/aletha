@@ -8,6 +8,10 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 const STAGE0 = join(REPO_ROOT, "tools/gate/checks/protected-paths.mjs");
 const HEADER = "protected paths touched; this change needs a human merge:";
+// List parsing on its own: names outside the repo policy's `agentPaths` (a leading space, a split
+// `.agents/skills/a`) would add `(outside agentPaths)` hits, so these use a policy that protects
+// only `tools/**` and `.github/**` and has no `agentPaths`.
+const NO_AGENT_PATHS = ["--policy", "fixtures/policy/cases/valid/native-squash.json"];
 
 const { lists: sharedLists } = JSON.parse(
   readFileSync(join(REPO_ROOT, "fixtures/protected-paths/lists.json"), "utf8"),
@@ -137,7 +141,7 @@ describe("trellis gate protected-paths -z", () => {
   });
 
   it("takes names verbatim: a trailing \\r is not trimmed, so `P?`-style patterns see it", () => {
-    expect(check("tools/x\r\0 README.md \0", "-z")).toEqual({
+    expect(check("tools/x\r\0 README.md \0", "-z", ...NO_AGENT_PATHS)).toEqual({
       code: 1,
       stdout: `${HEADER}\n"tools/x\\r" ← tools/**\n`,
       stderr: "",
@@ -145,7 +149,7 @@ describe("trellis gate protected-paths -z", () => {
   });
 
   it("counts records, not lines, when none is protected", () => {
-    expect(check("README.md\0 docs/x.md \0a\nb.md\0", "-z")).toEqual({
+    expect(check("README.md\0 docs/x.md \0a\nb.md\0", "-z", ...NO_AGENT_PATHS)).toEqual({
       code: 0,
       stdout: "no protected paths touched (3 files checked)\n",
       stderr: "",
@@ -161,7 +165,7 @@ describe("trellis gate protected-paths -z", () => {
   });
 
   it("reads a line list without -z as before, splitting a name with a newline", () => {
-    expect(check(".agents/skills/a\nb/SKILL.md\n")).toEqual({
+    expect(check(".agents/skills/a\nb/SKILL.md\n", ...NO_AGENT_PATHS)).toEqual({
       code: 0,
       stdout: "no protected paths touched (2 files checked)\n",
       stderr: "",

@@ -38,38 +38,42 @@ and PRD that changes scope.
 A rule without an enforcer is a defect: add the enforcer or delete the rule. Judgment calls live in
 skills, not here.
 
-| Rule                                                                                                     | Enforced by                                            |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Code is formatted, lint-clean, type-safe, tested                                                         | `gate:format` `gate:lint` `gate:typecheck` `gate:test` |
-| No inline lint suppressions; exceptions are config changes                                               | `eslint.config.js`                                     |
-| `core` is pure; packages import each other only through their entry                                      | `gate:boundaries`                                      |
-| Every proof criterion has a captured, current, re-runnable proof                                         | `gate:evidence` `ci:gate-exec`                         |
-| Code changes are reviewed by a second agent before ship                                                  | `gate:review`                                          |
-| Skills follow the Agent Skills spec                                                                      | `gate:skills`                                          |
-| Feature maps follow their format and change with the files they cover                                    | `gate:feature-map` `gate:map-drift`                    |
-| No new size or complexity violation per file; baseline only shrinks                                      | `gate:ratchet`                                         |
-| Rules here name a real enforcer; this file stays under 120 lines                                         | `gate:agents-md`                                       |
-| Corrections are recorded with a source                                                                   | `gate:corrections`                                     |
-| No `CLAUDE.md`; no paths that differ only by case; no tracked `node_modules`                             | `gate:repo-files`                                      |
-| No secrets in files git would commit, evidence transcripts included                                      | `gate:secrets`                                         |
-| Workflows pin actions by commit SHA and pass zizmor                                                      | `gate:actions-pinned` `ci:workflow-lint`               |
-| No high or critical advisory in the dependencies                                                         | `ci:audit`                                             |
-| `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal                            | `gate:lint`                                            |
-| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                         | `hook:stop`                                            |
-| No push on a red gate; no direct push to main                                                            | `.githooks/pre-push` `ci:gate`                         |
-| No force-push, `--no-verify`, or manual `gh pr merge`                                                    | `hook:command-guard`                                   |
-| PRs touching protected paths never auto-merge                                                            | `ci:protected-paths` `tools/ticket.mjs`                |
-| `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                | `ci:ruleset-drift` `tools/ticket.mjs`                  |
-| Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner | `hook:command-guard` `.github/repo-settings.json`      |
-| Only Ready tickets with closed blockers start; one in progress                                           | `tools/ticket.mjs`                                     |
+| Rule                                                                                                     | Enforced by                                               |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Code is formatted, lint-clean, type-safe, tested                                                         | `gate:format` `gate:lint` `gate:typecheck` `gate:test`    |
+| No inline lint suppressions; exceptions are config changes                                               | `eslint.config.js`                                        |
+| `core` is pure; packages import each other only through their entry                                      | `gate:boundaries`                                         |
+| Every proof criterion has a captured, current, re-runnable proof                                         | `gate:evidence` `ci:gate-exec`                            |
+| Code changes are reviewed by a second agent before ship                                                  | `gate:review`                                             |
+| Skills follow the Agent Skills spec                                                                      | `gate:skills`                                             |
+| Feature maps follow their format and change with the files they cover                                    | `gate:feature-map` `gate:map-drift`                       |
+| No new size or complexity violation per file; baseline only shrinks                                      | `gate:ratchet`                                            |
+| Rules here name a real enforcer; this file stays under 120 lines                                         | `gate:agents-md`                                          |
+| Corrections are recorded with a source                                                                   | `gate:corrections`                                        |
+| No `CLAUDE.md`; no paths that differ only by case; no tracked `node_modules`                             | `gate:repo-files`                                         |
+| No secrets in files git would commit, evidence transcripts included                                      | `gate:secrets`                                            |
+| Workflows pin actions by commit SHA and pass zizmor                                                      | `gate:actions-pinned` `ci:workflow-lint`                  |
+| No high or critical advisory in the dependencies                                                         | `ci:audit`                                                |
+| `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal                            | `gate:lint`                                               |
+| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                         | `hook:stop`                                               |
+| No push on a red gate; no direct push to main                                                            | `.githooks/pre-push` `ci:gate`                            |
+| No force-push, `--no-verify`, or manual `gh pr merge`                                                    | `hook:command-guard`                                      |
+| PRs touching protected paths or anything outside `agentPaths` wait for a human merge                     | `ci:protected-paths` `gate:codeowners` `tools/ticket.mjs` |
+| `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                | `ci:ruleset-drift` `tools/ticket.mjs`                     |
+| Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner | `hook:command-guard` `.github/repo-settings.json`         |
+| Only Ready tickets with closed blockers start; one in progress                                           | `tools/ticket.mjs`                                        |
 
 ## Protected paths
 
 Listed in `.trellis/policy.json`: gates, hooks, workflows, lint and TS config, `tools/`; agent
-instructions (`AGENTS.md`); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
-`**/scripts/**`); and the lockfile (`pnpm-lock.yaml`), so every dependency change. Change them only
-when the ticket is about them; such tickets end with `awaiting human merge`. If a gate is wrong,
-file a ticket; do not work around it.
+instructions (`AGENTS.md`, at any depth); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
+`**/scripts/**`); the lockfile (`pnpm-lock.yaml`), so every dependency change; `docs/prd.md` and
+any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human too: the allowlist
+(`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, evidence,
+`.trellis/corrections.jsonl`, `.trellis/baseline.json`, `README.md`) matches case-sensitively, and
+protected names inside it stay protected. `.github/CODEOWNERS` is generated from the policy. Change
+these paths only when the ticket is about them; such tickets end with `awaiting human merge`. If a
+gate is wrong, file a ticket; do not work around it.
 
 ## Improving this file and the skills
 

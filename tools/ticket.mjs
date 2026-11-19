@@ -9,7 +9,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { protectedFiles } from "./gate/checks/protected-paths.mjs";
+import {
+  OUTSIDE_AGENT_PATHS,
+  outsideAgentPaths,
+  protectedFiles,
+} from "./gate/checks/protected-paths.mjs";
 import { BASE_REF } from "./lib/bundle.mjs";
 import {
   CRITERIA_FILE,
@@ -218,12 +222,23 @@ export function shipRunsGate({ root, hooksPath, hookExecutable, publishes }) {
 }
 
 /**
- * Protected files among `files`, matched against the union of the base branch's and the working
- * tree's `protectedPaths`: a PR can add protection but never remove it from its own files.
+ * Files among `files` that need a human merge, by the rule of `humanMergeFiles` applied to the
+ * base branch's and the working tree's policies together: a file matching the union of both
+ * `protectedPaths` gets its first such pattern; otherwise a file outside the `agentPaths` of
+ * either policy that has them gets `(outside agentPaths)`. A PR can add protection and narrow the
+ * allowlist, but never drop protection or widen the allowlist for its own files.
  */
 export function shipProtectedHits(files, basePolicy, headPolicy) {
-  const patterns = [...new Set([...basePolicy.protectedPaths, ...headPolicy.protectedPaths])];
-  return protectedFiles(files, { protectedPaths: patterns });
+  const protectedPaths = [...new Set([...basePolicy.protectedPaths, ...headPolicy.protectedPaths])];
+  const allowlists = [basePolicy.agentPaths, headPolicy.agentPaths].filter(
+    (list) => list !== undefined,
+  );
+  return files.flatMap((file) => {
+    const hits = protectedFiles([file], { protectedPaths });
+    if (hits.length > 0) return hits;
+    const outside = allowlists.some((list) => outsideAgentPaths(file, list));
+    return outside ? [{ file, pattern: OUTSIDE_AGENT_PATHS }] : [];
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

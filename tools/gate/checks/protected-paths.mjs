@@ -1,10 +1,12 @@
 // Not a gate check: CI job `protected-paths` and `tools/ticket.mjs ship` use it to decide whether a
-// change needs a human merge.
+// change needs a human merge: a file matching `protectedPaths` (case ignored), or, when the policy
+// has the code-owner model, a file matching no `agentPaths` pattern (case sensitive).
 // CLI: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]
 //   default: one path per line, trimmed, blank lines skipped (for hand use)
 //   -z: NUL-separated, each name verbatim (what CI passes; git allows a newline in a name)
 // The product command `trellis gate protected-paths` (packages/cli/src/gate) must give the same
-// output and exit code on the same input; fixtures/protected-paths/lists.json pins both.
+// output and exit code on the same input; fixtures/protected-paths/lists.json pins both, and
+// fixtures/protected-paths/agent-paths.json pins the verdicts of both `humanMergeFiles`.
 import { readFileSync } from "node:fs";
 import { firstMatch } from "../../lib/glob.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
@@ -12,12 +14,39 @@ import { loadPolicy } from "../../lib/policy.mjs";
 const USAGE = "usage: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]";
 const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 
+/** The `pattern` of a file that matches neither a protected pattern nor an `agentPaths` pattern. */
+export const OUTSIDE_AGENT_PATHS = "(outside agentPaths)";
+
 /** Files that match `policy.protectedPaths`, each with the first matching pattern. */
 export function protectedFiles(files, policy) {
   const hits = [];
   for (const file of files) {
     const pattern = firstMatch(file, policy.protectedPaths);
     if (pattern !== null) hits.push({ file, pattern });
+  }
+  return hits;
+}
+
+/** Whether `file` matches none of `agentPaths` (case sensitive, anchored). */
+export function outsideAgentPaths(file, agentPaths) {
+  return firstMatch(file, agentPaths, { caseSensitive: true }) === null;
+}
+
+/**
+ * The `files` that need a human merge under `policy`, in input order: a file matching a
+ * `protectedPaths` pattern with its first such pattern; otherwise, when the policy has
+ * `agentPaths`, a file matching none of them with `OUTSIDE_AGENT_PATHS`. Without `agentPaths`
+ * this equals `protectedFiles`. The product's `humanMergeFiles` (packages/core) gives the same.
+ */
+export function humanMergeFiles(files, policy) {
+  const { protectedPaths, agentPaths } = policy;
+  const hits = [];
+  for (const file of files) {
+    const pattern = firstMatch(file, protectedPaths);
+    if (pattern !== null) hits.push({ file, pattern });
+    else if (agentPaths !== undefined && outsideAgentPaths(file, agentPaths)) {
+      hits.push({ file, pattern: OUTSIDE_AGENT_PATHS });
+    }
   }
   return hits;
 }
@@ -96,7 +125,7 @@ if (import.meta.main) {
   }
   try {
     const files = parseFileList(readFileSync(parsed.listFile, "utf8"), parsed.nul);
-    const hits = protectedFiles(files, loadPolicy());
+    const hits = humanMergeFiles(files, loadPolicy());
     if (hits.length === 0) {
       console.log(`no protected paths touched (${files.length} files checked)`);
     } else {

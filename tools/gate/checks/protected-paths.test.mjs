@@ -3,8 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadPolicy } from "../../lib/policy.mjs";
-import { protectedFiles } from "./protected-paths.mjs";
+import { loadPolicy, validatePolicy } from "../../lib/policy.mjs";
+import { humanMergeFiles, protectedFiles } from "./protected-paths.mjs";
+
+const FIXTURES = resolve(import.meta.dirname, "../../../fixtures/protected-paths");
+const readFixture = (name) => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
 
 const policy = {
   protectedPaths: [
@@ -63,8 +66,8 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    // Agent instructions, skill entry files and scripts, and the lockfile (#55).
-    "AGENTS.md",
+    // Agent instructions (at any depth, #128), skill entry files and scripts, and the lockfile (#55).
+    "**/AGENTS.md",
     "pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
@@ -110,6 +113,7 @@ describe("instruction surface", () => {
   it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
     const mustHit = [
       "AGENTS.md",
+      "packages/cli/AGENTS.md",
       "pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
       ".agents/skills/verify-trellis/scripts/drive.mjs",
@@ -130,6 +134,42 @@ describe("instruction surface", () => {
       "docs/architecture.md",
     ];
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);
+  });
+});
+
+describe("shared agent-paths cases", () => {
+  // The same file drives packages/cli/src/gate/agent-paths-cases.test.ts (the product).
+  const { policy: policyFile, cases } = readFixture("agent-paths.json");
+  const fixturePolicy = validatePolicy(readFixture(policyFile));
+
+  it.each(cases)("$file: $why", ({ file, needs }) => {
+    expect(humanMergeFiles([file], fixturePolicy)).toEqual(
+      needs === null ? [] : [{ file, pattern: needs }],
+    );
+  });
+
+  it("keeps input order over all cases", () => {
+    const files = cases.map((c) => c.file);
+    expect(humanMergeFiles(files, fixturePolicy).map((hit) => hit.file)).toEqual(
+      cases.filter((c) => c.needs !== null).map((c) => c.file),
+    );
+  });
+
+  it("without agentPaths gives protectedFiles' verdicts", () => {
+    const files = cases.map((c) => c.file);
+    const { protectedPaths } = fixturePolicy;
+    expect(humanMergeFiles(files, { protectedPaths })).toEqual(
+      protectedFiles(files, { protectedPaths }),
+    );
+  });
+
+  it("the real .trellis/policy.json has the fixture's lists, so the cases pin this repo too", () => {
+    const real = loadPolicy();
+    expect(real.codeOwner).toBe("AlxBiermann");
+    expect({ protectedPaths: real.protectedPaths, agentPaths: real.agentPaths }).toEqual({
+      protectedPaths: fixturePolicy.protectedPaths,
+      agentPaths: fixturePolicy.agentPaths,
+    });
   });
 });
 
@@ -173,7 +213,7 @@ describe("CLI --files-from", () => {
 
   it("-z before --files-from, names verbatim, records counted", () => {
     const file = join(dir, "spaces");
-    writeFileSync(file, "README.md\0 docs/x.md \0\r\0");
+    writeFileSync(file, "README.md\0docs/ x.md \0docs/\r\0");
     expect(stage0(["-z", "--files-from", file])).toEqual({
       code: 0,
       stdout: "no protected paths touched (3 files checked)\n",
@@ -200,7 +240,19 @@ describe("CLI --files-from", () => {
   it("without -z reads one trimmed path per line, so a newline splits a name", () => {
     expect(check(".agents/skills/a\nb/SKILL.md\n  tools/x.mjs  \n\n")).toEqual({
       code: 1,
-      stdout: `${HEADER}\ntools/x.mjs ← tools/**\n`,
+      stdout:
+        `${HEADER}\n.agents/skills/a ← (outside agentPaths)\nb/SKILL.md ← (outside agentPaths)\n` +
+        "tools/x.mjs ← tools/**\n",
+      stderr: "",
+    });
+  });
+
+  it("names a file outside agentPaths of the repo policy, matched case-sensitively", () => {
+    expect(check("Packages/a.ts\npackages/core/src/a.ts\n.gitignore\ndocs/CODEOWNERS\n")).toEqual({
+      code: 1,
+      stdout:
+        `${HEADER}\nPackages/a.ts ← (outside agentPaths)\n.gitignore ← (outside agentPaths)\n` +
+        "docs/CODEOWNERS ← **/CODEOWNERS\n",
       stderr: "",
     });
   });
@@ -337,8 +389,8 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
   it("counts NUL records, not lines, and removes a stale label when nothing is protected", () => {
     const result = job(
       [
-        [{ filename: "README.md" }, { filename: " docs/x.md " }],
-        [{ filename: "a\nb.md", previous_filename: "docs/old.md" }],
+        [{ filename: "README.md" }, { filename: "docs/ x.md " }],
+        [{ filename: "docs/a\nb.md", previous_filename: "docs/old.md" }],
       ],
       { labels: "bug protected-paths" },
     );
@@ -347,6 +399,20 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
       out: "no protected paths touched (4 files checked)\n",
     });
     expect(result.gh).toEqual(["api -X DELETE repos/o/r/issues/7/labels/protected-paths"]);
+  });
+
+  it("accepts `(outside agentPaths)` hit lines: labels the PR and exits 1", () => {
+    const result = job([[{ filename: "packages/core/src/a.ts" }, { filename: ".gitignore" }]]);
+    expect(result.check).toEqual({
+      code: 1,
+      out:
+        "protected paths touched; this change needs a human merge:\n" +
+        ".gitignore ← (outside agentPaths)\n",
+    });
+    expect(result.gh).toEqual([
+      "api -X POST repos/o/r/issues/7/labels -f labels[]=protected-paths",
+    ]);
+    expect(result.summary).toContain(".gitignore ← (outside agentPaths)");
   });
 
   it("fails closed when Stage 0 exits 0 without its result line", () => {

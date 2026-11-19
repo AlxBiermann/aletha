@@ -45,6 +45,7 @@ import {
   trustedMainRed,
   watchVerdict,
 } from "./ticket.mjs";
+import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
 import { textHash } from "./lib/evidence-bundle.mjs";
 import { loadPolicy } from "./lib/policy.mjs";
 
@@ -883,7 +884,7 @@ describe("pr body notes", () => {
   });
 });
 
-describe("ship protected hits from base policy and head policy", () => {
+describe("shipProtectedHits: base policy and head policy", () => {
   const base = { protectedPaths: [".github/**", "tools/**", ".trellis/policy.json"] };
 
   it("a head policy without tools/** still hits tools/x.mjs when the base policy lists it", () => {
@@ -908,6 +909,64 @@ describe("ship protected hits from base policy and head policy", () => {
     expect(shipProtectedHits(["docs/a.md"], base, head)).toEqual([
       { file: "docs/a.md", pattern: "docs/**" },
     ]);
+  });
+
+  describe("with agentPaths", () => {
+    const OUTSIDE = "(outside agentPaths)";
+    const owned = { ...base, codeOwner: "o", agentPaths: ["packages/**", "README.md"] };
+
+    it("neither policy with agentPaths gives the protected hits only", () => {
+      const files = ["tools/x.mjs", ".gitignore", "packages/a.ts"];
+      expect(shipProtectedHits(files, base, base)).toEqual([
+        { file: "tools/x.mjs", pattern: "tools/**" },
+      ]);
+    });
+
+    it("a base without agentPaths and a head with them uses the head's allowlist", () => {
+      const files = ["packages/a.ts", ".gitignore", "Packages/b.ts", "tools/x.mjs"];
+      expect(shipProtectedHits(files, base, owned)).toEqual([
+        { file: ".gitignore", pattern: OUTSIDE },
+        { file: "Packages/b.ts", pattern: OUTSIDE },
+        { file: "tools/x.mjs", pattern: "tools/**" },
+      ]);
+    });
+
+    it("a head cannot widen the base's allowlist for its own files", () => {
+      const head = { ...owned, agentPaths: [...owned.agentPaths, "docs/**", ".gitignore"] };
+      expect(shipProtectedHits(["docs/a.md", ".gitignore", "README.md"], owned, head)).toEqual([
+        { file: "docs/a.md", pattern: OUTSIDE },
+        { file: ".gitignore", pattern: OUTSIDE },
+      ]);
+    });
+
+    it("a head that drops codeOwner and agentPaths is still judged by the base's allowlist", () => {
+      expect(shipProtectedHits([".gitignore", "packages/a.ts"], owned, base)).toEqual([
+        { file: ".gitignore", pattern: OUTSIDE },
+      ]);
+    });
+
+    it("a head can narrow the allowlist", () => {
+      const head = { ...owned, agentPaths: ["packages/**"] };
+      expect(shipProtectedHits(["README.md", "packages/a.ts"], owned, head)).toEqual([
+        { file: "README.md", pattern: OUTSIDE },
+      ]);
+    });
+
+    it("a protected pattern wins over (outside agentPaths), also inside the allowlist", () => {
+      const head = { ...owned, protectedPaths: [...owned.protectedPaths, "**/tsconfig*.json"] };
+      const files = ["tools/x.mjs", "packages/core/tsconfig.json"];
+      expect(shipProtectedHits(files, owned, head)).toEqual([
+        { file: "tools/x.mjs", pattern: "tools/**" },
+        { file: "packages/core/tsconfig.json", pattern: "**/tsconfig*.json" },
+      ]);
+    });
+
+    it("on the repo policy as base and head, equals Stage 0's humanMergeFiles", () => {
+      const repo = loadPolicy();
+      const files = ["packages/a.ts", ".gitignore", "docs/prd.md", "Packages/a.ts", "README.md"];
+      expect(shipProtectedHits(files, repo, repo)).toEqual(humanMergeFiles(files, repo));
+      expect(shipProtectedHits(files, repo, repo)).toHaveLength(3);
+    });
   });
 });
 

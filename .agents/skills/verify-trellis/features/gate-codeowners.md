@@ -35,8 +35,12 @@ status: verified
   the expected and the found line JSON-quoted (`(end of file)` past the last line), and a `fix:`
   line with the command that regenerates the file; exit 1. An unreadable file: `codeowners:` and
   the read error, exit 1.
-- `fixtures/codeowners/` pins the exact text Stage 0 must produce too (#128): `policy.json` and its
-  expected `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines.
+- `fixtures/codeowners/` pins the exact text Stage 0 produces too: `policy.json` and its expected
+  `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines. Since #128 the
+  Stage 0 renderer `tools/gate/checks/codeowners.mjs` renders this repo's `.github/CODEOWNERS`
+  (`--write`), and the gate check `codeowners` requires the committed file to equal it; the product
+  tests compare both renderers on this repo's policy, so `--check .github/CODEOWNERS` passes
+  wherever the gate does.
 
 ## How to get to it (user POV)
 

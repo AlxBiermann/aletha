@@ -43,6 +43,22 @@ describe("glob", () => {
     expect(matchesAny("tools2/x.mjs", ["tools/**"])).toBe(false);
   });
 
+  it("with caseSensitive matches case exactly and stays anchored (agentPaths)", () => {
+    const sensitive = { caseSensitive: true };
+    expect(matchesAny("packages/core/src/a.ts", ["packages/**"], sensitive)).toBe(true);
+    expect(matchesAny("Packages/core/src/a.ts", ["packages/**"], sensitive)).toBe(false);
+    expect(matchesAny("readme.md", ["README.md"], sensitive)).toBe(false);
+    expect(matchesAny("packages2/a.ts", ["packages/**"], sensitive)).toBe(false);
+    expect(matchesAny("sub/README.md", ["README.md"], sensitive)).toBe(false);
+    expect(matchesAny("README.md.bak", ["README.md"], sensitive)).toBe(false);
+    expect(matchesAny("docs/a\nb.md", ["docs/**"], sensitive)).toBe(true);
+  });
+
+  it("caches the two modes apart", () => {
+    expect(firstMatch("Tools/x", ["tools/**"])).toBe("tools/**");
+    expect(firstMatch("Tools/x", ["tools/**"], { caseSensitive: true })).toBeNull();
+    expect(firstMatch("Tools/x", ["tools/**"])).toBe("tools/**");
+  });
   it("returns the first matching pattern", () => {
     expect(firstMatch("tools/tsconfig.json", ["tools/**", "**/tsconfig*.json"])).toBe("tools/**");
     expect(firstMatch("README.md", ["tools/**"])).toBeNull();

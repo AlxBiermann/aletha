@@ -31,17 +31,20 @@
     ".editorconfig",
     "**/CLAUDE.md",
     ".mcp.json",
-    "AGENTS.md",
+    "**/AGENTS.md",
     "pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
-    "**/scripts/**"
+    "**/scripts/**",
+    "**/CODEOWNERS",
+    "docs/prd.md"
   ],
   "codeOwner": "example-owner",
   "agentPaths": [
     "packages/**",
-    "docs/**",
     "fixtures/**",
-    ".agents/skills/**",
+    "docs/**",
+    ".agents/skills/*/features/**",
+    ".agents/skills/*/references/**",
     ".trellis/evidence/**",
     ".trellis/corrections.jsonl",
     ".trellis/baseline.json",
@@ -54,7 +57,7 @@
     "override": {
       "grantedBy": "example",
       "grantedAt": "2026-01-01",
-      "reason": "Fixture: a complete, valid policy with the code-owner model."
+      "reason": "Fixture: a complete, valid policy with the code-owner model; protectedPaths and agentPaths mirror this repo's .trellis/policy.json."
     }
   }
 }
