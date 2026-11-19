@@ -1,10 +1,17 @@
 {
   "schema": 1,
   "issue": 131,
-  "reviewer": "omp reviewer Ticket131.ReReview131 (round 2; round 1 Ticket131.Review131)",
-  "changedHash": "c5f71b48697f170e470388fd591dc3fb79a811006b3611f0e4d3ae1a5c249bac",
-  "verdict": "changes-requested",
+  "reviewer": "omp reviewer Ticket131.Review131Round3 (round 3; round 2 Ticket131.ReReview131, round 1 Ticket131.Review131)",
+  "changedHash": "30eddeb8bbdbe3f44229d65ac18febe8c76fdfa0a6c9a73879400c10e1ad13d6",
+  "verdict": "approve",
   "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": 450,
+      "summary": "The new withActor helper hard-codes \".trellis/policy.json\" although tools/lib/policy.mjs exports POLICY_FILE and the other tests that copy the policy import it (checklist 13); fix: import POLICY_FILE from ../lib/policy.mjs and use it in the list of copied files.",
+      "resolution": "wontfix: a test-only literal next to the file it copies; changing it would reopen review for no behaviour change"
+    },
     {
       "severity": "major",
       "file": "tools/hooks/command-guard.mjs",
