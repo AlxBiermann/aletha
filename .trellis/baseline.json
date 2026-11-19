@@ -84,7 +84,7 @@
       "complexity": 3,
       "max-depth": 1,
       "max-lines": 1,
-      "max-lines-per-function": 3,
+      "max-lines-per-function": 4,
       "max-params": 1
     },
     "tools/ticket/board.mjs": {

@@ -8678,15 +8678,17 @@ function parseCorrection(input) {
 	return correctionSchema.parse(input);
 }
 /**
-* Parses the queue text: one JSON object per line, no empty line; CRLF and a missing final newline
-* are accepted, an empty text is an empty queue. Throws a `CorrectionError` naming every invalid
-* line and key.
+* Parses the queue text: one JSON object per line, no empty line, no line equal to an earlier one
+* (a union merge of two branches that added the same line); CRLF and a missing final newline are
+* accepted, an empty text is an empty queue. Throws a `CorrectionError` naming every invalid line
+* and key; a duplicate names the line it repeats.
 */
 function parseCorrectionQueue(text) {
 	const lines = text.replace(/\r\n/g, "\n").split("\n");
 	if (lines.at(-1) === "") lines.pop();
 	const entries = [];
 	const issues = [];
+	const firstLine = /* @__PURE__ */ new Map();
 	lines.forEach((raw, index) => {
 		const line = index + 1;
 		if (raw.trim() === "") {
@@ -8697,6 +8699,16 @@ function parseCorrectionQueue(text) {
 			});
 			return;
 		}
+		const first = firstLine.get(raw);
+		if (first !== void 0) {
+			issues.push({
+				line,
+				key: null,
+				message: `duplicate of line ${String(first)}; delete one of them`
+			});
+			return;
+		}
+		firstLine.set(raw, line);
 		let input;
 		try {
 			input = JSON.parse(raw);
@@ -8933,7 +8945,8 @@ const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
-const AGENT_BRANCH = /^agent\/(\d+)-/;
+/** The issue number and the `-` after it, right after the branch prefix. */
+const ISSUE_AFTER_PREFIX = /^(\d+)-/;
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 function evidenceDir(issue) {
 	return `${EVIDENCE_ROOT}${String(issue)}/`;
@@ -8950,9 +8963,18 @@ function evidenceTranscriptPath(issue, id) {
 function isProofId(id) {
 	return PROOF_ID.test(id);
 }
-/** Issue number of an `agent/<N>-<slug>` branch (`N` a positive safe integer), otherwise null. */
-function issueFromBranch(branch) {
-	const issue = Number(AGENT_BRANCH.exec(branch)?.[1]);
+/** `<prefix><N>-…`, the ticket branch pattern for messages; `prefix` is `policy.branchPrefix`. */
+function branchPattern(prefix) {
+	return `${prefix}<N>-…`;
+}
+/**
+* Issue number of a `<prefix><N>-<slug>` branch (`N` a positive safe integer), otherwise null.
+* `prefix` is `policy.branchPrefix`, matched literally; an empty one is a caller error and throws.
+*/
+function issueFromBranch(branch, prefix) {
+	if (prefix === "") throw new TypeError("issueFromBranch needs a non-empty branch prefix");
+	if (!branch.startsWith(prefix)) return null;
+	const issue = Number(ISSUE_AFTER_PREFIX.exec(branch.slice(prefix.length))?.[1]);
 	return Number.isSafeInteger(issue) && issue > 0 ? issue : null;
 }
 /** The compile error of an `expectOutput` pattern, or null when it is a valid regex (flag `m`). */
@@ -9794,6 +9816,45 @@ function parseRunArgs(argv) {
 		expectOutput
 	};
 }
+// packages/cli/src/policy/index.ts
+const DEFAULT_POLICY_PATH = ".trellis/policy.json";
+/**
+* Reads and validates the policy file at `path` (relative to the cwd). On failure, `problems` holds
+* the read or JSON error, or one `<key.path>: <message>` line per schema issue.
+*/
+function readPolicyFile(path) {
+	let input;
+	try {
+		input = JSON.parse(readFileSync(resolve(path), "utf8"));
+	} catch (error) {
+		return { problems: [error instanceof Error ? error.message : String(error)] };
+	}
+	try {
+		return { policy: parsePolicy(input) };
+	} catch (error) {
+		if (!(error instanceof PolicyError)) throw error;
+		return { problems: error.issues };
+	}
+}
+/** Prints `policy invalid: <path>` and each problem, indented, to stderr. */
+function reportInvalidPolicy(path, problems) {
+	console.error(`policy invalid: ${path}`);
+	for (const problem of problems) console.error(`  ${problem}`);
+}
+/** `trellis policy check [path]`. */
+function policyCommand() {
+	const policy = new Command("policy").description("inspect .trellis/policy.json");
+	policy.command("check").description("validate the policy file against the schema").argument("[path]", "policy file", DEFAULT_POLICY_PATH).action((path) => {
+		const result = readPolicyFile(path);
+		if ("problems" in result) {
+			reportInvalidPolicy(path, result.problems);
+			process.exitCode = 1;
+			return;
+		}
+		console.log(`policy ok: ${path}`);
+	});
+	return policy;
+}
 // packages/cli/src/evidence/repo.ts
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 var EvidenceFailure = class extends Error {};
@@ -9834,6 +9895,34 @@ function currentBranch(cwd, env) {
 	if (result.status === 1 && result.stderr.trim() === "") return "HEAD";
 	if (result.status !== 0) throw new EvidenceFailure(`\`git symbolic-ref HEAD\` failed: ${result.stderr.trim()}`);
 	return result.stdout.trim();
+}
+/**
+* `branchPrefix` of the policy at the repo root, the prefix of every ticket branch; a missing or
+* invalid policy is an `EvidenceFailure` with each problem.
+*/
+function branchPrefix(root) {
+	const result = readPolicyFile(join(root, DEFAULT_POLICY_PATH));
+	if ("policy" in result) return result.policy.branchPrefix;
+	throw new EvidenceFailure([
+		`the ticket branch prefix (branchPrefix) comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
+		...result.problems.map((problem) => `  ${problem}`),
+		"fix the policy, then check it from the repo root: trellis policy check"
+	].join("\n"));
+}
+/**
+* The ticket branch of the checkout at `cwd`: the repo root, the issue of a
+* `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
+* `branchPrefix` comes from the repo's `.trellis/policy.json`.
+*/
+function ticketBranch(cwd, env) {
+	const branch = currentBranch(cwd, env);
+	const root = repoRoot(cwd);
+	const prefix = branchPrefix(root);
+	return {
+		root,
+		issue: issueFromBranch(branch, prefix),
+		pattern: branchPattern(prefix)
+	};
 }
 function entryKind(path) {
 	try {
@@ -9977,14 +10066,17 @@ const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   trellis evidence rerun [--check]
   trellis evidence summary`;
-const NO_BRANCH = "not on an agent/<N>-… branch; start the ticket first: node tools/ticket.mjs start <N>";
+/** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
+function noBranch(pattern) {
+	return `not on a ticket branch (${pattern}); start the ticket first: node tools/ticket.mjs start <N>`;
+}
 /** The issue of the current branch and the repo root, or an `EvidenceFailure` off a ticket branch. */
 function ticketRepo() {
-	const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
-	if (issue === null) throw new EvidenceFailure(NO_BRANCH);
+	const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
+	if (issue === null) throw new EvidenceFailure(noBranch(pattern));
 	return {
 		issue,
-		root: repoRoot(process.cwd())
+		root
 	};
 }
 function loadRuns(root, issue) {
@@ -10027,13 +10119,12 @@ function runEvidence(argv) {
 	return report(entry, output) ? 0 : 1;
 }
 function rerunEvidence(check) {
-	const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
+	const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
 	if (issue === null) {
-		if (!check) throw new EvidenceFailure(NO_BRANCH);
-		console.log("evidence: not an agent/<N>-… branch, nothing to re-run");
+		if (!check) throw new EvidenceFailure(noBranch(pattern));
+		console.log(`evidence: not on a ticket branch (${pattern}), nothing to re-run`);
 		return 0;
 	}
-	const root = repoRoot(process.cwd());
 	const stored = loadRuns(root, issue);
 	if (check) {
 		const current = sourceHash(root);
@@ -10097,7 +10188,7 @@ function exitCodeOf(name, action) {
 * ancestor command.
 */
 function evidenceCommand() {
-	const evidence = new Command("evidence").description("capture and re-run proof runs in .trellis/evidence/<N>/ of an agent/<N>-… branch").enablePositionalOptions();
+	const evidence = new Command("evidence").description("capture and re-run proof runs in .trellis/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix)").enablePositionalOptions();
 	evidence.command("run").description("run a proof command and record it as the run of a proof criterion").usage("<P-id> \"<claim>\" [--expect-exit <n>] [--expect-output <regex>] -- <command…>").argument("[args...]", "proof id, claim, flags, `--`, and the command").passThroughOptions().allowUnknownOption().action((args) => {
 		process.exitCode = exitCodeOf("run", () => runEvidence(args));
 	});
@@ -10108,45 +10199,6 @@ function evidenceCommand() {
 		process.exitCode = exitCodeOf("summary", summarizeEvidence);
 	});
 	return evidence;
-}
-// packages/cli/src/policy/index.ts
-const DEFAULT_POLICY_PATH = ".trellis/policy.json";
-/**
-* Reads and validates the policy file at `path` (relative to the cwd). On failure, `problems` holds
-* the read or JSON error, or one `<key.path>: <message>` line per schema issue.
-*/
-function readPolicyFile(path) {
-	let input;
-	try {
-		input = JSON.parse(readFileSync(resolve(path), "utf8"));
-	} catch (error) {
-		return { problems: [error instanceof Error ? error.message : String(error)] };
-	}
-	try {
-		return { policy: parsePolicy(input) };
-	} catch (error) {
-		if (!(error instanceof PolicyError)) throw error;
-		return { problems: error.issues };
-	}
-}
-/** Prints `policy invalid: <path>` and each problem, indented, to stderr. */
-function reportInvalidPolicy(path, problems) {
-	console.error(`policy invalid: ${path}`);
-	for (const problem of problems) console.error(`  ${problem}`);
-}
-/** `trellis policy check [path]`. */
-function policyCommand() {
-	const policy = new Command("policy").description("inspect .trellis/policy.json");
-	policy.command("check").description("validate the policy file against the schema").argument("[path]", "policy file", DEFAULT_POLICY_PATH).action((path) => {
-		const result = readPolicyFile(path);
-		if ("problems" in result) {
-			reportInvalidPolicy(path, result.problems);
-			process.exitCode = 1;
-			return;
-		}
-		console.log(`policy ok: ${path}`);
-	});
-	return policy;
 }
 // packages/cli/src/gate/protected-paths.ts
 const HITS_HEADER = "protected paths touched; this change needs a human merge:";
