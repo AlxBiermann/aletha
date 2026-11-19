@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EvidenceError,
+  branchPattern,
   issueFromBranch,
   parseEvidenceBundle,
   runFailure,
@@ -221,15 +222,33 @@ describe("runs", () => {
     expect(runFailure(asserting, "nope\n", plain)).toBe("output does not match /^ok$/");
     expect(runFailure(asserting, "[ok]\n", (t) => t.replace(/[[\]]/g, ""))).toBeNull();
   });
+});
 
-  it("issueFromBranch reads N from agent/<N>-… only", () => {
-    expect(issueFromBranch("agent/7-evidence")).toBe(7);
-    expect(issueFromBranch("main")).toBeNull();
-    expect(issueFromBranch("agent/x-7")).toBeNull();
-    expect(issueFromBranch("feature/agent/7-x")).toBeNull();
-    expect(issueFromBranch("agent/0-x")).toBeNull();
-    expect(issueFromBranch("agent/07-x")).toBe(7);
-    expect(issueFromBranch("agent/99999999999999999999-x")).toBeNull();
+describe("issueFromBranch with a branch prefix", () => {
+  it("reads N from <prefix><N>-… of the given branch prefix only", () => {
+    expect(issueFromBranch("bot/12-x", "bot/")).toBe(12);
+    expect(issueFromBranch("agent/12-x", "bot/")).toBeNull();
+    expect(issueFromBranch("bot/0-x", "bot/")).toBeNull();
+    expect(issueFromBranch("main", "bot/")).toBeNull();
+    expect(issueFromBranch("bot/x-7", "bot/")).toBeNull();
+    expect(issueFromBranch("feature/bot/7-x", "bot/")).toBeNull();
+    expect(issueFromBranch("bot/07-x", "bot/")).toBe(7);
+    expect(issueFromBranch("bot/99999999999999999999-x", "bot/")).toBeNull();
+    expect(issueFromBranch("agent/7-evidence", "agent/")).toBe(7);
+  });
+
+  it("matches the branch prefix literally, not as a pattern", () => {
+    expect(issueFromBranch("a.b/3-x", "a.b/")).toBe(3);
+    expect(issueFromBranch("axb/3-x", "a.b/")).toBeNull();
+    expect(issueFromBranch("bot3-x", "bot")).toBe(3);
+  });
+
+  it("throws on an empty branch prefix", () => {
+    expect(() => issueFromBranch("12-x", "")).toThrow(TypeError);
+  });
+
+  it("branchPattern names the ticket branch of the branch prefix", () => {
+    expect(branchPattern("bot/")).toBe("bot/<N>-…");
   });
 });
 

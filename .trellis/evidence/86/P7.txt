@@ -1,0 +1,3 @@
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: trellis policy check

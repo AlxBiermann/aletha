@@ -16,12 +16,14 @@ import {
 import { constants } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { EVIDENCE_RUN_ENV, shellJoin } from "../../../../tools/evidence.mjs";
+import { loadPolicy } from "../../../../tools/lib/policy.mjs";
 import { ENV, OWNER_MARKER, ROOT, git, initRepo, makeTempDir } from "./drive.mjs";
 
 const USAGE = "usage: with-copy.mjs [--git] -- <command…>";
 /** Exit code of the helper's own failures (usage, setup), as `env` and `timeout` use it. */
 const HELPER_FAILURE = 125;
-const PROBE_BRANCH = "agent/999-probe";
+/** The `--git` copy's branch after the copied policy's `branchPrefix`: issue 999, slug `probe`. */
+const PROBE_SUFFIX = "999-probe";
 /** CI and evidence variables that make repo tools act on the caller's branch instead of the copy. */
 const DROPPED_VARS = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", EVIDENCE_RUN_ENV];
 /**
@@ -142,13 +144,17 @@ function installDependencies(dir, store) {
   );
 }
 
-/** One commit of everything but `excluded`, `origin/main` at it, `agent/999-probe` checked out. */
+/**
+ * One commit of everything but `excluded`, `origin/main` at it, `<branchPrefix>999-probe` checked
+ * out; `branchPrefix` is the copied policy's, so ticket tools in the copy see a ticket branch.
+ */
 function makeRepo(dir, excluded) {
+  const branch = `${loadPolicy(dir).branchPrefix}${PROBE_SUFFIX}`;
   initRepo(dir, excluded);
   git(["add", "-A"], dir);
   git(["commit", "-q", "-m", "with-copy snapshot"], dir);
   git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
-  git(["switch", "-q", "-c", PROBE_BRANCH], dir);
+  git(["switch", "-q", "-c", branch], dir);
 }
 
 /** Removes the copy; a failure is reported but never replaces the command's exit code. */
