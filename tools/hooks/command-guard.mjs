@@ -1,4 +1,4 @@
-// Advisory guard against shell commands that bypass the Trellis ship path.
+// Advisory guard against shell commands that bypass the Trellis ship path or reveal a token.
 // Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on
 // stdout); hook input it cannot read or parse is denied.
 //
@@ -18,12 +18,12 @@ const WRAPPERS = new Map([
   ["command", []],
   ["exec", []],
   ["nohup", []],
-  ["sudo", []],
+  ["sudo", ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"]],
   ["time", []],
   ["builtin", []],
-  ["nice", []],
+  ["nice", ["-n"]],
   ["npx", ["-p", "--package"]],
-  ["xargs", ["-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s"]],
+  ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
 const PNPM_RUNNERS = new Set(["exec", "dlx"]);
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
@@ -45,6 +45,8 @@ const REASONS = {
   pushMain: `pushing to main is blocked. Work on the ticket branch and finish with ${SHIP}.`,
   commitNoVerify: `\`git commit --no-verify\` / \`-n\` is blocked. Commit normally, fix what the hooks report, and finish with ${SHIP}.`,
   hooksPath: `changing core.hooksPath disables the Trellis git hooks. Keep them and finish with ${SHIP}.`,
+  credential: `a credential helper's reply holds a token (\`app-token.mjs git-credential\`, \`git credential fill\`); git calls the helper, an agent never needs to. Use \`git\` and \`gh\` directly and finish with ${SHIP}.`,
+  appTokenExec: `\`app-token.mjs exec\` runs only plain \`gh\` api/issue/label/pr/release/repo/run/search/workflow (no --jq, no \`--\` passing flags to git) and \`git\` fetch/ls-remote/push (no --upload-pack, --receive-pack, --exec), with no variable, substitution or expanded option word, no assignment but TRELLIS_APP_CONFIG, and never naming GH_TOKEN: the child holds the App's installation token. Finish with ${SHIP}.`,
 };
 
 function deny(key) {
@@ -462,11 +464,238 @@ function checkArgv(argv, depth) {
   return ALLOW;
 }
 
+// The App token helper `tools/identity/app-token.mjs` (#123): its `git-credential` reply and the
+// child of its `exec` hold an installation token that can push and merge. The child inherits the
+// caller's environment, so editor, pager, browser or ssh variables exported in an earlier command
+// can still run a program there; the guard sees only this command line. `parse` drops quotes, so a
+// quoted word reads like an unquoted one; a word with whitespace can only be quoted text and is
+// treated as data, except a brace whose members are a whole call (`hidesSubcommand`) or that
+// opens an option word under `exec` (`unsafeExecWord`).
+const APP_TOKEN = "app-token.mjs";
+const APP_TOKEN_STEM = "app-token";
+const CONFIG_ASSIGNMENT = "TRELLIS_APP_CONFIG=";
+const SCRIPT_RUNNERS = new Set(["node", "bun", "deno"]);
+// What the shell may still expand in a word: a variable or substitution, a glob, a real brace
+// (`{a,b}`, `{1..3}`; not `{`, `{}` or a brace group), a closed bracket class, a leading `~`.
+const REAL_BRACE = /\{[^{}]*(,|\.\.)[^{}]*\}/;
+const RUN_TIME_WORD = new RegExp(`[$\`*?]|${REAL_BRACE.source}|\\[[^\\]]+\\]|^~`);
+// Subcommands of the helper that hand out the token.
+const TOKEN_SUBCOMMAND = /git-credential|\bexec\b/;
+const TOKEN_NAME = /GH_TOKEN|GITHUB_TOKEN/;
+// All `exec` may run: these gh groups (`auth`, `alias`, `extension`, `config` stay out) and git's
+// network commands, called by their plain name without global options.
+const EXEC_GH_GROUPS = new Set([
+  "api",
+  "issue",
+  "label",
+  "pr",
+  "release",
+  "repo",
+  "run",
+  "search",
+  "workflow",
+]);
+const EXEC_GIT_COMMANDS = new Set(["fetch", "ls-remote", "push"]);
+// jq filters can read the environment (`env`, `$ENV`).
+const GH_JQ_FLAGS = new Set(["-q", "--jq"]);
+const GIT_ALIAS_CREDENTIAL = /alias\.[^=]*=.*credential/i;
+
+// Names a program by its basename, ignoring case (macOS volumes are case-insensitive).
+function isProgram(word, name) {
+  return basename(word).toLowerCase() === name;
+}
+
+// node, bun or deno, also with a version (`npx node@24`).
+function isRunner(word) {
+  return SCRIPT_RUNNERS.has(basename(word).toLowerCase().replace(/@.*$/, ""));
+}
+
+// A single word the shell expands at run time; quoted text with whitespace is data.
+function isRunTime(word) {
+  return !/\s/.test(word) && RUN_TIME_WORD.test(word);
+}
+
+// A word naming the helper: its file name in any case (also in a quoted path with spaces), or a
+// single word built at run time around "app-token".
+function namesHelper(word) {
+  const lower = word.toLowerCase();
+  return basename(lower) === APP_TOKEN || (isRunTime(word) && lower.includes(APP_TOKEN_STEM));
+}
+
+// Brace members (`{a,b}`) that are a runner, the helper, or a token subcommand.
+const RUNNER_MEMBER = /[{,]([^,{}]*\/)?(node|bun|deno)(@[^,}]*)?[,}]/i;
+const HELPER_MEMBER = /[{,][^,{}\s]*app-token[^,{}\s]*[,}]/i;
+const TOKEN_MEMBER = /[{,](git-credential|exec)[,}]/;
+
+// A brace that expands to several words and so may carry a whole call: members naming the helper
+// or a runner and a token subcommand, or the helper and a runner
+// (`{node,tools/identity/app-token.mjs,git-credential,get}`), wherever it stands.
+function hidesSubcommand(word) {
+  if (!REAL_BRACE.test(word)) return false;
+  const helper = HELPER_MEMBER.test(word);
+  const runner = RUNNER_MEMBER.test(word);
+  return (helper && runner) || ((helper || runner) && TOKEN_MEMBER.test(word));
+}
+
+// The segment's program word after assignments, shell keywords and known wrappers, with its index
+// (-1 when there is none).
+function programOf(argv) {
+  const { program, args } = resolveProgram(argv);
+  const index = program === "" ? -1 : argv.length - args.length - 1;
+  return { index, word: argv[index] ?? "" };
+}
+
+function runsScript(word) {
+  return isRunner(word) || isRunTime(word) || namesHelper(word);
+}
+
+// The word that runs a script: the program word when it is a runner, a run-time word or the
+// helper, otherwise the first runner anywhere (behind a wrapper `resolveProgram` does not know,
+// such as `arch -arm64`, `pnpm node` or `timeout -s KILL 5`); null when there is none.
+function scriptRunner(argv, program) {
+  if (program.index !== -1 && runsScript(program.word)) return program.index;
+  const runner = argv.findIndex(isRunner);
+  return runner === -1 ? null : runner;
+}
+
+// Index of git's subcommand after its global options.
+function gitSubcommandIndex(args) {
+  let i = 0;
+  while (i < args.length && args[i].startsWith("-")) i += GIT_VALUE_GLOBALS.has(args[i]) ? 2 : 1;
+  return i;
+}
+
+// The replace strings of an xargs call (`-I x`, `-Ix`, `-J x`, `-Jx`).
+function xargsReplaceStrings(argv) {
+  const strings = new Set();
+  argv.forEach((word, i) => {
+    const flag = /^-[IJ](.*)$/.exec(word);
+    if (flag) strings.add(flag[1] === "" ? (argv[i + 1] ?? "") : flag[1]);
+  });
+  return strings;
+}
+
+// `xargs git …` may receive the subcommand or the operation on stdin or as its replace string
+// (`-I`/`-J`), so git's subcommand must be a plain literal other than `credential` and the
+// replace strings.
+function xargsCredential(argv, program) {
+  if (!isProgram(program.word, "git")) return false;
+  const args = argv.slice(program.index + 1);
+  const i = gitSubcommandIndex(args);
+  const [sub = "", next = ""] = args.slice(i);
+  if (!/^[a-z][a-z0-9-]*$/.test(sub) || xargsReplaceStrings(argv).has(sub)) return true;
+  return sub === "credential" || next === "fill";
+}
+
+// `git credential fill` prints what the configured credential helpers answer; the git word may
+// sit behind any wrapper, and an alias may spell it.
+function isCredentialFill(argv) {
+  const at = argv.findIndex((word) => isProgram(word, "git"));
+  if (at === -1) return false;
+  const args = argv.slice(at + 1);
+  const i = gitSubcommandIndex(args);
+  if (args.slice(0, i).some((arg) => GIT_ALIAS_CREDENTIAL.test(arg))) return true;
+  const [sub = "", next = ""] = args.slice(i);
+  if (sub === "credential") return next === "fill" || isRunTime(next);
+  return isRunTime(sub) && next === "fill";
+}
+
+// Options that make git (or gh's git calls) run a program: `--upload-pack`, `--receive-pack`,
+// `--exec`, also abbreviated as far as git accepts it, and ls-remote's `-u`.
+function runsProgram(arg, command) {
+  const lsRemote = command === "ls-remote";
+  if (lsRemote && /^-[a-zA-Z]*u/.test(arg)) return true;
+  return (
+    isLongOption(arg, "--upload-pack", lsRemote ? 3 : 5) ||
+    isLongOption(arg, "--receive-pack", 6) ||
+    isLongOption(arg, "--exec", 3)
+  );
+}
+
+// A word `exec` may not pass on: a variable or substitution, an option whose name the shell may
+// still rewrite (a glob in a name without whitespace, or a brace opening the word or right after
+// its option name, whitespace or not), one naming the token variable, or one that makes git run a
+// program.
+function unsafeExecWord(word, command) {
+  if (/[$`]/.test(word) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
+  if (/^(-[^\s{]*)?\{/.test(word) && REAL_BRACE.test(word)) return true;
+  const name = word.split("=")[0];
+  return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[]/.test(name);
+}
+
+// gh under `exec`: an allowed group, no jq filter, and no `--` that passes flags on to git.
+function execGhAllowed(args) {
+  const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
+  if (args.includes("--") || options.some(([name]) => GH_JQ_FLAGS.has(name))) return false;
+  return EXEC_GH_GROUPS.has(positional[0] ?? "");
+}
+
+// The command `app-token.mjs exec [--] <cmd…>` runs: only allowed gh and git calls, checked like
+// any other command, without the words `unsafeExecWord` names.
+function checkExecWrapped(argv, depth) {
+  const [program = "", ...args] = argv;
+  if (argv.some((word) => unsafeExecWord(word, args[0]))) return deny("appTokenExec");
+  const allowed =
+    program === "gh" ? execGhAllowed(args) : program === "git" && EXEC_GIT_COMMANDS.has(args[0]);
+  return allowed ? checkSegment(argv, depth + 1) : deny("appTokenExec");
+}
+
+// `exec` after the helper word at `index`: no assignment before it but the App config (also
+// behind wrappers), then the wrapped command.
+function checkHelperExec(index, argv, depth) {
+  const assigns = (word) => ASSIGNMENT.test(word) && !word.startsWith(CONFIG_ASSIGNMENT);
+  if (argv.slice(0, index).some(assigns)) return deny("appTokenExec");
+  const more = argv.slice(index + 2);
+  return checkExecWrapped(more[0] === "--" ? more.slice(1) : more, depth);
+}
+
+// Whether the word after a candidate hands out the token or cannot be known. A named helper that
+// is run may not take an expanded subcommand (a brace counts even around quoted text), a brace or
+// input from xargs; a run-time word that is run may be the helper, so neither it nor its expanded
+// subcommand may spell a token subcommand.
+function subcommandDenied({ named, run, word, sub }, xargs) {
+  if (sub === "git-credential") return true;
+  const expandedSub = isRunTime(sub) || REAL_BRACE.test(sub);
+  if (named) return run && (xargs || expandedSub || REAL_BRACE.test(word));
+  const braceWord = REAL_BRACE.test(word) && TOKEN_SUBCOMMAND.test(word);
+  return braceWord || (expandedSub && TOKEN_SUBCOMMAND.test(sub));
+}
+
+// One word of a segment: a named helper anywhere, or a run-time word at or after the word that
+// runs a script (a runner, a run-time program word, or the helper itself).
+function checkWord(word, index, segment, depth) {
+  const run = segment.runner !== null && index >= segment.runner;
+  const named = namesHelper(word);
+  if (!named && !(run && isRunTime(word))) return ALLOW;
+  const sub = segment.argv[index + 1] ?? "";
+  if (subcommandDenied({ named, run, word, sub }, segment.xargs)) return deny("credential");
+  return sub === "exec" ? checkHelperExec(index, segment.argv, depth) : ALLOW;
+}
+
+function checkAppToken(argv, depth) {
+  const xargs = argv.some((word) => isProgram(word, "xargs"));
+  const program = programOf(argv);
+  if (isCredentialFill(argv) || argv.some(hidesSubcommand)) return deny("credential");
+  if (xargs && xargsCredential(argv, program)) return deny("credential");
+  const segment = { argv, xargs, runner: scriptRunner(argv, program) };
+  for (const [index, word] of argv.entries()) {
+    const verdict = checkWord(word, index, segment, depth);
+    if (!verdict.allowed) return verdict;
+  }
+  return ALLOW;
+}
+
+// One simple command: the general rules, then the App token rules.
+function checkSegment(argv, depth) {
+  const verdict = checkArgv(argv, depth);
+  return verdict.allowed ? checkAppToken(argv, depth) : verdict;
+}
+
 function inspect(cmd, depth) {
   if (depth > MAX_DEPTH) return ALLOW;
   const { segments, nested } = parse(cmd);
   for (const argv of segments) {
-    const verdict = checkArgv(argv, depth);
+    const verdict = checkSegment(argv, depth);
     if (!verdict.allowed) return verdict;
   }
   for (const inner of nested) {

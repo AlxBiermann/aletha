@@ -1,0 +1,1 @@
+app-token: privateKeyFile is inside the repository (k.pem); move it outside, e.g. ~/.config/trellis/
