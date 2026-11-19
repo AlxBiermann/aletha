@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 124,
+  "reviewer": "omp reviewer (Ticket124.Review124, re-reviews Rereview124, Rereview124b, Rereview124c, Rereview124d)",
+  "changedHash": "d19e1e8ef6363b7cba11fbf8bed16483e3ca689ab6bb40ef6481b6b3784eb794",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/protected-paths/agent-paths.json",
+      "line": null,
+      "summary": "The shared cases have no anchoring case for the allowlist, so a Stage 0 implementation matching agentPaths by prefix or without the end anchor would pass and fail open; add packages2/a.ts, README.md.bak, sub/README.md and README.md/x with needs \"(outside agentPaths)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/codeowners/policy.json",
+      "line": null,
+      "summary": "fixtures/codeowners pins only one accepted rendering, so the refusals (whitespace, #, backslash, missing pair) and the translation of a pattern starting with ** but not **/ are untested for the Stage 0 twin; add a shared refusal fixture and a ** pattern.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/codeowners.ts",
+      "line": 16,
+      "summary": "renderCodeowners renders a pattern ending in / (agentPaths [\"docs/\"] prints /docs/, which CODEOWNERS reads as the whole tree while the policy matcher matches no file) and passes control characters such as NUL into the file; refuse both with the pattern's index.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/policy.ts",
+      "line": 31,
+      "summary": "codeOwner accepts strings GitHub cannot have as logins (-, a--b, more than 39 characters), for which GitHub assigns no owner and the rendered file owns nothing; tighten the regex to GitHub's login rule, since the ticket's regex allows them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/codeowners.ts",
+      "line": 9,
+      "summary": "CODEOWNERS_HEADER is exported without an importer, as is the CodeownersDifference type re-exported from index.ts; drop the exports.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/codeowners.ts",
+      "line": 27,
+      "summary": "The fix: line prints the policy and file paths unquoted, so a path with a space yields a wrong command when pasted; quote both paths.",
+      "resolution": "wontfix: paths are printed as given, like every other trellis message; shell quoting is left to the reader"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/protected-paths/agent-paths-policy.json",
+      "line": 42,
+      "summary": "With docs/** allowed, docs/CODEOWNERS (GitHub's third lookup location) is gate-clean and unowned, harmless only while .github/CODEOWNERS exists; protect **/CODEOWNERS in the #128 policy and add a case.",
+      "resolution": "ticket:#128"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/codeowners.ts",
+      "line": 44,
+      "summary": "The refusal line quotes the pattern with JSON.stringify, which leaves DEL, C1 controls, NBSP, U+2028/U+2029 and U+FEFF raw (a\\u007fb prints as \"ab\", c\\u009bd writes a raw CSI to the terminal); escape these as \\uXXXX as displayName in packages/cli/src/gate/protected-paths.ts does, and pin a DEL or C1 case in fixtures/codeowners/refused.json before #128 copies the lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/codeowners/refused.json",
+      "line": null,
+      "summary": "No shared case has issues in both agentPaths and protectedPaths, so the issue order (agentPaths first) that the exact refusal output depends on is pinned only in packages/core/src/codeowners.test.ts; add one combined case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/policy.ts",
+      "line": 31,
+      "summary": "The tightened codeOwner login rule and the codeOwner/agentPaths pairing are pinned only by core tests and a comment on #128, with no shared case for the Stage 0 twin; add shared valid/invalid policy cases under fixtures/codeowners/ read by agent-paths-cases.test.ts, or make them an explicit task of #128.",
+      "resolution": "ticket:#128"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/codeowners/refused.json",
+      "line": 44,
+      "summary": "The new case stores its inputs as raw DEL (0x7f) and raw U+009B bytes, the only such bytes in a tracked file, so the patterns show as \"docs/ab\" and \"docs/cd é\" in a diff, editor or terminal and the case that pins \"invisible characters are shown\" hides its own input; write them as JSON escapes (\"docs/a\\u007fb\", \"docs/c\\u009bd \\u00e9\") like the \\u001b case above.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/gate-codeowners.md",
+      "line": 25,
+      "summary": "The map's refusal bullet does not say that the pattern is shown JSON-quoted with every character outside printable ASCII as \\uXXXX, which is now pinned output that Stage 0 must reproduce; add that half-sentence to the bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/gate-codeowners.md",
+      "line": 28,
+      "summary": "The added sentence says every character outside printable ASCII is shown as \\uXXXX, but tab, newline, carriage return, form feed and backspace are shown with JSON's short escapes (\\t, \\n, \\r, \\f, \\b): rendering agentPaths [\"docs/a\\tb\"] gives \"docs/a\\\\tb\". The output stays one line of printable ASCII, so only the wording is imprecise; reword it or pin the short form with a shared case in fixtures/codeowners/refused.json for Stage 0 (#128).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/codeowners.ts",
+      "line": 41,
+      "summary": "Not introduced by this diff: the doc comment on inexpressible() still says the pattern is JSON-quoted 'with every UTF-16 unit outside printable ASCII as \\uXXXX', the same wording round 4 corrected in the map; JSON short escapes (\\t, \\n, \\r, \\f, \\b) stay. Optional: reword like gate-codeowners.md:28-29. Behaviour is correct.",
+      "resolution": "wontfix: the comment describes the JSON-quoted text, in which no unit outside printable ASCII remains other than as \\uXXXX; the reviewer confirms the behaviour, and a further edit would only reopen review"
+    }
+  ]
+}
