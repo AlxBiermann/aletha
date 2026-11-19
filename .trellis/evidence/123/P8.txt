@@ -1,0 +1,9 @@
+$ node tools/gate/run.mjs --only format,lint,test,secrets,ratchet,agents-md
+✔ format
+✔ lint
+✔ test
+✔ secrets
+✔ agents-md
+✔ ratchet
+
+gate: GREEN

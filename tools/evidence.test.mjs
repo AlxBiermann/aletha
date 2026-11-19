@@ -1,10 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   EVIDENCE_RUN_ENV,
+  NO_APP_CONFIG,
   SUMMARY_LINES,
   proofEnv,
   renderSummary,
@@ -50,6 +52,34 @@ describe("proof environment", () => {
     const env = proofEnv(parent);
     for (const name of TOKENS) expect(Object.hasOwn(env, name)).toBe(false);
     expect(parent.GH_TOKEN).toBe("secret");
+  });
+
+  it("replaces TRELLIS_APP_CONFIG with a path that cannot exist, so a proof cannot mint", () => {
+    const parent = { PATH: "/usr/bin", TRELLIS_APP_CONFIG: "/home/a/.config/trellis/app.json" };
+    const env = proofEnv(parent);
+    expect(env.TRELLIS_APP_CONFIG).toBe(NO_APP_CONFIG);
+    expect(env.PATH).toBe("/usr/bin");
+    expect(proofEnv({ PATH: "/usr/bin" }).TRELLIS_APP_CONFIG).toBe(NO_APP_CONFIG);
+  });
+
+  it("keeps app-token.mjs from the default config under HOME and from the parent's", () => {
+    const home = mkdtempSync(join(tmpdir(), "trellis-proof-home-"));
+    try {
+      const config = join(home, ".config", "trellis", "agent-app.json");
+      mkdirSync(join(config, ".."), { recursive: true });
+      writeFileSync(config, JSON.stringify({ appId: 1, privateKeyFile: join(home, "k.pem") }));
+      const parent = { PATH: process.env.PATH, HOME: home, TRELLIS_APP_CONFIG: config };
+      const script = fileURLToPath(new URL("./identity/app-token.mjs", import.meta.url));
+      const result = spawnSync(process.execPath, [script, "check"], {
+        encoding: "utf8",
+        env: proofEnv(parent),
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(`no App config at ${NO_APP_CONFIG}`);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 
