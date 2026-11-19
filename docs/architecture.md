@@ -17,8 +17,9 @@ in `docs/prd.md`.
    updated only by a human-merged promote PR. The gate never runs from the working-tree code it
    checks.
 4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
-   locally. CI runs the same checks split by phase, so the required job executes no PR code beyond
-   protected config (see "Gate architecture").
+   locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
+   beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
+   token (see "Gate architecture").
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
    only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
