@@ -408,14 +408,18 @@ correct this paragraph.
     actors, so every `ship` would take the human path until this check gets another source for
     them.
   - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
-    human-merged PR, and the live ruleset only through `tools/setup/github.mjs --apply` (below),
-    run from an up-to-date `main` after the merge, so the owner's admin token only ever runs merged
-    code. Loosen (a rule or check removed, a bypass actor added): nothing turns red in between,
-    since extra live rules and checks are not drift. Tighten (a new rule, a new required check, a
-    bypass actor removed) or change a parameter value: until the apply, the file asks more than the
-    live ruleset, so `ship` takes the human path and a scheduled run may open a `ruleset-drift`
-    issue; the owner applies right after the merge and closes the issue once a `workflow_dispatch`
-    run is green. That window only sends PRs to a human, never arms more than the file allows.
+    human-merged PR, and the live ruleset is applied from it with `tools/setup/github.mjs --apply`
+    (below), run from an up-to-date `main` after the merge, so the owner's admin token only ever
+    runs merged code. Loosen: nothing turns red in between. A bypass actor added to the file is
+    not drift for `ship`, and `--apply` adds it (the tool counts an expected actor missing live as
+    a difference). A rule or check removed from the file is not drift either (extra live rules and
+    checks only tighten), but the tool never removes live rules or checks: it lists them as
+    `note:` lines, and the owner deletes them in the ruleset settings on GitHub after the merge.
+    Tighten (a new rule, a new required check, a bypass actor removed) or change a parameter value:
+    until the apply, the file asks more than the live ruleset, so `ship` takes the human path and
+    a scheduled run may open a `ruleset-drift` issue; the owner applies right after the merge and
+    closes the issue once a `workflow_dispatch` run is green. That window only sends PRs to a
+    human, never arms more than the file allows.
   - **Applying the expected state.** `.github/repo-settings.json` (protected, `schema: 1`) holds
     the repository settings auto-merge depends on (`allow_auto_merge`, squash merges only,
     `delete_branch_on_merge`, squash commit title and message) and the Actions settings of the
@@ -423,8 +427,9 @@ correct this paragraph.
     is required and no other is allowed. `node tools/setup/github.mjs` (Stage 0, Node builtins;
     later `trellis setup github`) reads the live state over REST with the caller's `gh` login
     (`repos/{repo}`, `actions/permissions/workflow`, `rules/branches/main`, the rulesets) and
-    prints one line per difference (`ruleset: …` from `tools/lib/ruleset.mjs`,
-    `repository.<key>: …`, `actions.<key>: …`; hidden bypass actors count as one), ending in
+    prints one line per difference (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected
+    bypass actor missing live; `repository.<key>: …`, `actions.<key>: …`; hidden bypass actors
+    count as one), ending in
     `setup: in sync` or `setup: <n> difference(s)`; extra live rules and checks are `note:` lines.
     With `--apply` it refuses before any write unless the token is a user token with admin rights
     on the repository that sees the bypass actors: the Actions token (`GITHUB_ACTIONS`), an

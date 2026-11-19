@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { EXPECTED_RULESET_FILE } from "../lib/ruleset.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { SETTINGS_FILE, parseRepoSettings, readExpected, rulesetBody, setup } from "./github.mjs";
 
@@ -234,6 +236,14 @@ describe("diff", () => {
       `setup: GET repos/${REPO}/rulesets/${RULESET_ID} has no list of rules or no conditions object`,
     ],
     [
+      {
+        answer: {
+          [`GET repos/${REPO}/rulesets/${RULESET_ID}`]: { rules: [], conditions: null },
+        },
+      },
+      `setup: GET repos/${REPO}/rulesets/${RULESET_ID} has no list of rules or no conditions object`,
+    ],
+    [
       { answer: { [`GET repos/${REPO}/rulesets`]: [{ id: 7, name: "main", target: "tag" }] } },
       `setup: GET repos/${REPO}/rulesets: ruleset "main" targets "tag", not branch`,
     ],
@@ -426,6 +436,44 @@ describe("--apply", () => {
       "repository.allow_auto_merge: live false, expected true",
       "setup: 1 difference(s)",
     ]);
+  });
+});
+
+describe("an expected bypass actor", () => {
+  // The admin role with a pull-request-only bypass, the entry #129 adds to the expected file.
+  const ADMIN_ROLE = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "pull_request" };
+
+  /** A tree with the committed files, the expected ruleset listing `ADMIN_ROLE`. */
+  function withActor(fn) {
+    const root = mkdtempSync(join(tmpdir(), "trellis-setup-"));
+    try {
+      for (const file of [EXPECTED_RULESET_FILE, SETTINGS_FILE, ".trellis/policy.json"]) {
+        cpSync(join(ROOT, file), join(root, file));
+      }
+      const ruleset = JSON.parse(readFileSync(join(ROOT, EXPECTED_RULESET_FILE), "utf8"));
+      ruleset.bypass_actors = [ADMIN_ROLE];
+      writeFileSync(join(root, EXPECTED_RULESET_FILE), JSON.stringify(ruleset));
+      return fn(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it("missing live is a difference that --apply sets", () => {
+    withActor((root) => {
+      const fake = fakeGitHub();
+      expect(setup({ args: [], gh: fake.gh, env: {}, root })).toEqual({
+        code: 1,
+        lines: [
+          `ruleset: bypass_actors: ${JSON.stringify(ADMIN_ROLE)} expected, not live`,
+          "setup: 1 difference(s)",
+        ],
+      });
+      const result = setup({ args: ["--apply"], gh: fake.gh, env: {}, root });
+      expect(result.code).toBe(0);
+      expect(result.lines.slice(-2)).toEqual(["setup: read again:", "setup: in sync"]);
+      expect(fake.writes().map((call) => call.body.bypass_actors)).toEqual([[ADMIN_ROLE]]);
+    });
   });
 });
 

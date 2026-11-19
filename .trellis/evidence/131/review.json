@@ -1,10 +1,31 @@
 {
   "schema": 1,
   "issue": 131,
-  "reviewer": "omp reviewer Ticket131.Review131",
-  "changedHash": "b5f12bc3d5091a0fc9c5816df1af5d352a36b0ff552957c48c05ba6f9b43f45a",
+  "reviewer": "omp reviewer Ticket131.ReReview131 (round 2; round 1 Ticket131.Review131)",
+  "changedHash": "c5f71b48697f170e470388fd591dc3fb79a811006b3611f0e4d3ae1a5c249bac",
   "verdict": "changes-requested",
   "findings": [
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 715,
+      "summary": "`checkSetup` now returns ALLOW before looking for the script whenever `scriptRunner` finds no literal `node`/`bun`/`deno` or run-time program word, so `npx tsx tools/setup/github.mjs --apply`, `nodejs tools/setup/github.mjs --apply`, `nvm run 24 tools/setup/github.mjs --apply` and `N=node; arch -arm64 $N tools/setup/github.mjs --apply` (also behind `timeout -s KILL 5`, `caffeinate`, `stdbuf`) are allowed although d5d58f36 denied them and the app-token rule still denies the same forms; fix: deny a literal `github.mjs` word followed by a literal `--apply` in any segment before the `words === null` return (`const literal = argv.findIndex(namesSetup); if (literal !== -1 && argv.slice(literal + 1).some(isApply)) return deny(\"setupApply\");`), keep only the run-time-word and `xargs` clauses behind `runWords`, and add forbidden rows for these forms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 413,
+      "summary": "The rewritten paragraph says the live ruleset changes only through `--apply` and lists loosening (a rule or check removed, a bypass actor added) as a case of it, but for those `--apply` prints `setup: in sync` and writes nothing (extra live rules and checks are kept as notes, a missing expected bypass actor is no difference), and the reason given no longer covers the bypass actor; fix: state that loosening the live ruleset is not done by the tool and name the owner's step for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": 234,
+      "summary": "The only row for the type check in `readRuleset` fails on `rules: {}`, so removing `|| !isObject(json.conditions)` leaves every test green and a `conditions: null` answer would reach the PUT body; fix: add a row with `{ rules: [], conditions: null }` expecting the same line and no write.",
+      "resolution": "fixed"
+    },
     {
       "severity": "major",
       "file": "tools/hooks/command-guard.mjs",

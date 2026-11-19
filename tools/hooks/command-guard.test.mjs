@@ -276,6 +276,12 @@ const forbidden = [
   "node tools/s*/g*.mjs --apply",
   "bash -c 'node $0 --apply' tools/setup/github.mjs",
   "echo tools/setup/github.mjs | xargs -I F node F --apply",
+  // Second review of #131
+  "npx tsx tools/setup/github.mjs --apply",
+  "nodejs tools/setup/github.mjs --apply",
+  "nvm run 24 tools/setup/github.mjs --apply",
+  "N=node; arch -arm64 $N tools/setup/github.mjs --apply",
+  "timeout -s KILL 5 caffeinate stdbuf -o0 tsx tools/setup/github.mjs --apply",
 ];
 
 const allowed = [

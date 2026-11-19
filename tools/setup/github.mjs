@@ -217,10 +217,23 @@ function visibleBypass(rulesets) {
   }
 }
 
+/**
+ * Expected bypass actors no live ruleset lists. `rulesetProblems` does not count them (for `ship`
+ * a missing actor only tightens), but the owner's apply must set them, so here they differ.
+ */
+function missingActors(expected, actors) {
+  const listed = (want) =>
+    actors.some((have) => Object.entries(want).every(([key, value]) => have[key] === value));
+  return expected
+    .filter((want) => !listed(want))
+    .map((want) => `bypass_actors: ${JSON.stringify(want)} expected, not live`);
+}
+
 function rulesetDiffs(expected, live) {
   const { actors, hidden } = visibleBypass(live.applied);
   const problems = rulesetProblems(expected, { rules: live.rules, bypassActors: actors });
   if (hidden !== null) problems.push(hidden);
+  else problems.push(...missingActors(expected.bypass_actors, actors));
   return problems.map((problem) => `ruleset: ${problem}`);
 }
 
