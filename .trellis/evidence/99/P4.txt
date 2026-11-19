@@ -1,0 +1,2 @@
+ruleset on main differs from .github/ruleset-main.json:
+  live rules: expected a JSON array of rules, got object

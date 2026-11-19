@@ -1,0 +1,95 @@
+# Daily check that the ruleset on main still holds what native auto-merge relies on
+# (.github/ruleset-main.json; docs/architecture.md, "Ruleset drift"). Scheduled workflows run only
+# from the default branch; the checkout below names main too, so a run dispatched on another ref
+# still judges main's tools/ and expected file.
+name: ruleset-drift
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ruleset-drift
+  cancel-in-progress: false
+
+jobs:
+  ruleset-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # GET rules/branches needs the "Metadata" permission (read), which `permissions:` cannot set.
+    # It shows no bypass actors, and this token cannot see them (that needs write access to the
+    # ruleset); merge settings would need contents: write (docs/architecture.md, "Ruleset drift").
+    permissions:
+      contents: read # check out tools/ and .github/ruleset-main.json
+      issues: write # file the ruleset-drift issue and create its labels
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Fail closed: an API error, a non-zero exit, or output without the result line is drift.
+      - name: Compare the live rules with .github/ruleset-main.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          report="$RUNNER_TEMP/drift.txt"
+          if ! gh api "repos/$REPO/rules/branches/main?per_page=100" > "$RUNNER_TEMP/rules.json" 2> "$RUNNER_TEMP/api.txt"; then
+            { echo "cannot read the live rules of main:"; cat "$RUNNER_TEMP/api.txt"; } | tee "$report"
+            exit 1
+          fi
+          code=0
+          node tools/ci/ruleset-drift.mjs --live "$RUNNER_TEMP/rules.json" > "$report" 2>&1 || code=$?
+          cat "$report"
+          if [ "$code" -ne 0 ] || ! tail -n 1 "$report" | grep -Eqx 'ruleset ok: [1-9][0-9]* rules'; then
+            echo "::error::the ruleset on main differs from .github/ruleset-main.json or could not be checked (exit $code)"
+            exit 1
+          fi
+      # Any failure above files one issue. Only an issue the Actions bot filed under this step's
+      # title counts as open (as trustedMainRed in tools/ticket/github.mjs): a label anyone set,
+      # also on another bot-filed issue, suppresses nothing.
+      - name: Open a ruleset-drift issue unless one is open
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # The dedupe key: the filter below and `gh issue create` both read it from here.
+          TITLE: ruleset on main differs from .github/ruleset-main.json
+        run: |
+          open=$(gh issue list --label ruleset-drift --state open --limit 100 --json author,title \
+            --jq '[.[] | select(.author.is_bot and .author.login == "app/github-actions" and .title == env.TITLE)] | length')
+          if [ "$open" != "0" ]; then
+            echo "A ruleset-drift issue filed by this workflow is already open."
+            exit 0
+          fi
+          labels=$(gh label list --limit 1000 --json name --jq '.[].name')
+          if ! printf '%s\n' "$labels" | grep -qx ruleset-drift; then
+            gh label create ruleset-drift --color B60205 --description "the ruleset on main differs from .github/ruleset-main.json"
+          fi
+          if ! printf '%s\n' "$labels" | grep -qx needs-human; then
+            gh label create needs-human --color D93F0B --description "waits for a decision only the owner can make"
+          fi
+          {
+            echo "The scheduled ruleset check failed: $RUN_URL"
+            echo
+            echo '```'
+            if [ -f "$RUNNER_TEMP/drift.txt" ]; then cat "$RUNNER_TEMP/drift.txt"; else echo "(no report: the run failed before the comparison)"; fi
+            echo '```'
+            echo
+            echo "Until this is resolved, \`node tools/ticket.mjs ship\` takes the human-merge path."
+            echo "Restore the ruleset in the repository settings, or, if the change was intended,"
+            echo "update .github/ruleset-main.json in a human-merged PR (docs/architecture.md,"
+            echo "\"Ruleset drift\"). Close this issue once a run of this workflow is green."
+          } > "$RUNNER_TEMP/body.md"
+          gh issue create --title "$TITLE" \
+            --label ruleset-drift --label needs-human --body-file "$RUNNER_TEMP/body.md"

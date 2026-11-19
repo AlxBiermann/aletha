@@ -17,8 +17,9 @@ in `docs/prd.md`.
    updated only by a human-merged promote PR. The gate never runs from the working-tree code it
    checks.
 4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
-   locally. CI runs the same checks split by phase, so the required job executes no PR code beyond
-   protected config (see "Gate architecture").
+   locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
+   beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
+   token (see "Gate architecture").
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
    only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
@@ -31,10 +32,10 @@ in `docs/prd.md`.
    human merges these PRs in the GitHub UI.
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
-   required check `gate` with "branch up to date", CI re-runs every evidence command (job
-   `gate-exec`; it blocks a merge only once the owner makes it a required check, see "Gate
-   architecture"), a WIP limit of 1, unresolved review threads block the merge, and a red main line
-   opens a `main-red` issue that is worked before anything else.
+   required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
+   with "branch up to date", the expected ruleset that `ship` checks before arming (see "Gate
+   architecture", "Ruleset drift"), a WIP limit of 1, unresolved review threads block the merge,
+   and a red main line opens a `main-red` issue that is worked before anything else.
 
 ## Module map
 
@@ -91,6 +92,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | Stage 1: `gate:ratchet`                       |
 | `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | Stage 1: `gate:feature-map`, `gate:map-drift` |
 | Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`                              |
+| `.github/ruleset-main.json`                 | Gates (`cli/src/gate`)         | none yet (Stage 0 only)   | `tools/lib/ruleset.mjs`                       |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -195,18 +197,15 @@ correct this paragraph.
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
     line, so a local `pnpm audit --audit-level high` gives the same verdict.
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
-  - **Required checks (proposal, owner decision).** `workflow-lint` should become a required
-    check bound to the GitHub Actions app (`integration_id` 15368), next to `gate` and
-    `gate-exec`: its verdict is a function of the PR's protected `.github/` files and the pinned
-    zizmor alone, so it costs only PyPI availability and stops a human from merging a red workflow
-    change. `audit` stays advisory: its verdict changes with the advisory database rather than the
-    PR, and a registry outage would block every merge. Every change that can alter it
-    (`pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for
-    a human merge, who sees a red `audit`; an advisory published later turns the next `main` run
-    red. Adding a required check also updates the expected ruleset of #99.
-  - Ruleset drift (native auto-merge trusts that the ruleset on `main` still requires the checks
-    above) is #99: an expected-ruleset file, a scheduled drift check, and `ship` arming auto-merge
-    only on the expected ruleset.
+  - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
+    each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
+    function of the PR's protected `.github/` files and the pinned zizmor alone, so it costs only
+    PyPI availability and stops a human from merging a red workflow change. `audit` stays
+    advisory: its verdict changes with the advisory database rather than the PR, and a registry
+    outage would block every merge. Every change that can alter it (`pnpm-lock.yaml`,
+    `package.json`, `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for a human merge, who
+    sees a red `audit`; an advisory published later turns the next `main` run red. Any change to
+    the required checks also changes `.github/ruleset-main.json` (see "Ruleset drift" below).
 - **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
   `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
   through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that loads only Node
@@ -289,7 +288,7 @@ correct this paragraph.
 - **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
   phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
   `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
-  - **`gate`**, the required status check on `main`, checks out the PR head into `pr/` and the
+  - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
     default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
     pushed against, and not the PR's target branch, which any pushed branch can be. It runs
@@ -310,10 +309,7 @@ correct this paragraph.
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`.
-    No step gets a token. **Transition:** `gate-exec` is advisory until the owner makes it a
-    required check, a repo setting changed after #64 merged; until then only `gate` decides a
-    merge, and an auto-merged PR can land with a red `gate-exec` (main then turns red and opens a
-    `main-red` issue).
+    No step gets a token. It is a required check, next to `gate` and `workflow-lint`.
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
@@ -347,6 +343,77 @@ correct this paragraph.
   gives the same verdicts and output as Stage 0's `tools/gate/checks/protected-paths.mjs`; the
   shared cases in `fixtures/protected-paths/cases.json` pin both. The workflow keeps running Stage 0
   until the CLI is promoted.
+- **Ruleset drift.** Native auto-merge merges as soon as GitHub finds the PR mergeable, so it is
+  only as strong as the ruleset on `main`. `.github/ruleset-main.json` (protected) holds the
+  expected ruleset as a readable, order-independent subset without ids or timestamps:
+  `{ schema: 1, branch, bypass_actors, rules: { <rule type>: { <parameter>: <value> } } }`; today
+  `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` (every parameter the
+  API returns, squash only, review threads resolved) and `required_status_checks` (the three
+  checks above, strict, enforced on create), with no bypass actor. `tools/lib/ruleset.mjs` compares
+  it with the response of `GET /repos/{owner}/{repo}/rules/branches/main` (the active rules from
+  every ruleset that applies): each expected rule type must exist with every listed parameter
+  equal, arrays compared as sets; a required check counts only with its context and its
+  `integration_id`. Extra rules and extra required checks are not drift (they only tighten); of
+  several rules of one type (several rulesets), one that matches is enough. A response that is not
+  a list of typed rules is a problem, never silence. Repo settings are not part of it: the
+  `pull_request` rule's `allowed_merge_methods` decides the merge method, and
+  `allow_auto_merge: false` only makes `gh pr merge --auto` fail, so `ship` refuses loudly.
+  - **What a token sees.** GitHub lists both rules endpoints (`rules/branches/{branch}`,
+    `rulesets/{id}`) under the "Metadata" repository permission (read), for user and installation
+    access tokens
+    ([REST: rules](https://docs.github.com/en/rest/repos/rules?apiVersion=2022-11-28);
+    [permissions for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-metadata)),
+    and the Actions `GITHUB_TOKEN` is an installation access token
+    ([GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)). The
+    `permissions:` key has no `metadata` entry, so a workflow can neither grant nor withhold it,
+    and the current docs do not say outright that the token carries it (GitHub's older App docs
+    said metadata is read-only by default and forced on with any repository permission).
+    Unverified here until the first run after merge; if the token lacks it, the call fails and
+    the job files a `ruleset-drift` issue instead of passing. `bypass_actors` of a ruleset is
+    returned only to a caller with write access to the ruleset (same REST page, "Get a repository
+    ruleset"), that is the "Administration" permission, which is not among the permissions a
+    workflow can grant `GITHUB_TOKEN`
+    ([workflow syntax, `permissions`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)).
+    Merge-related repo settings (`allow_auto_merge`, merge methods, `delete_branch_on_merge`) are
+    shown only with `contents: read` and `contents: write`
+    ([REST: repositories](https://docs.github.com/en/rest/repos/repos?apiVersion=2022-11-28#get-a-repository));
+    the job has `contents: read` only. So the scheduled job sees the active rules of `main` and
+    nothing about bypass actors or repo settings, and says so in its output
+    (`bypass actors: not checked …`). `ship` runs with the developer's token (the owner's, an
+    admin today) and also compares the bypass actors.
+  - **Drift job.** `.github/workflows/ruleset-drift.yml` (job `ruleset-drift`, daily and on
+    `workflow_dispatch`; `contents: read`, plus `issues: write` for the job) checks out `main`
+    (also when dispatched on another ref), fetches the rules with the workflow token and runs
+    `node tools/ci/ruleset-drift.mjs --live <file>`, which ends in `ruleset ok: <n> rules` or names
+    every problem and exits 1. It fails closed: an API error, a non-zero exit or a missing result
+    line fails the job, and any failure files one issue labelled `ruleset-drift` and `needs-human`
+    (labels created when missing, never overwritten) unless an open `ruleset-drift` issue with the
+    job's title, filed by the Actions bot, exists (as `trustedMainRed` counts `main-red`). It never
+    uses `main-red`: only the owner can change repo settings, and `main-red` would stall `next`.
+    Scheduled workflows run only from the default branch, so the job runs `main`'s code. The
+    expected file must name `"branch": "main"`, the branch both the job and `ship` read.
+  - **Ship precondition.** Only when the plan would arm or merge (no protected file,
+    `autoMerge.enabled`, a green `protected-paths` check), `ship` reads the expected file from
+    `refs/remotes/origin/main` (never the branch's copy), the live rules and each ruleset they
+    come from (REST, no GraphQL), and arms only when nothing differs, bypass actors included.
+    Otherwise, or when anything cannot be read (a token that does not see `bypass_actors`
+    included), it prints and takes the human path with
+    `ruleset on main differs from .github/ruleset-main.json: <problems>` or
+    `ruleset on main could not be checked: <error>`, waiting for all checks rather than the
+    required ones (the ruleset that names them is in doubt). The human path for any other reason
+    reads nothing. The decision is `shipPlan` in `tools/ticket/plan.mjs`. **Limit:** the check
+    runs once, before arming; a ruleset weakened while auto-merge is armed is caught only by the
+    next daily run. A separate agent identity (#29) without admin rights could not see bypass
+    actors, so every `ship` would take the human path until this check gets another source for
+    them.
+  - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
+    human-merged PR. Tighten (a new rule, a new required check, a bypass actor removed) in the
+    setting first, then the file: extra live rules and checks are not drift, nor is an expected
+    bypass actor that is gone, so nothing turns red in between. Loosen (a rule or check removed, a
+    bypass actor added) in the file first, then the setting, for the same reason. A changed
+    parameter value is drift in either order: in between, `ship` takes the human path, and a
+    scheduled run may open a `ruleset-drift` issue, which the owner closes once the file PR is
+    merged and a `workflow_dispatch` run is green.
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
   script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
@@ -443,6 +510,8 @@ This repo runs Trellis on itself, with five deliberate differences.
   feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
   the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
   changes the protected lockfile, and CI no longer runs their scripts (#45).
-- **`gate` bound to GitHub Actions.** The `main` ruleset binds the required check `gate` to the
-  GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision of
-  2026-11-18 (#55). A commit status named `gate` from any other source no longer satisfies it.
+- **Required checks bound to GitHub Actions.** The `main` ruleset binds the required check `gate`
+  to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
+  of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with
+  one of these names from any other source does not satisfy it. `.github/ruleset-main.json` pins
+  the binding (see "Ruleset drift").

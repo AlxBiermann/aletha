@@ -300,34 +300,34 @@ describe("renderPrBody", () => {
 describe("ship plan", () => {
   const native = { enabled: true, mode: "native" };
   const hit = { file: "tools/x.mjs", pattern: "tools/**" };
-  const human = {
-    path: "human",
-    disarm: true,
-    arm: false,
-    wait: "required",
-    status: "In review",
-  };
+  const human = { path: "human", disarm: true, arm: false, wait: "required", status: "In review" };
+  const fine = { problems: [], error: null };
+  const green = { hits: [], autoMerge: native, protectedCheck: "success", armed: false };
 
-  it("protected hits take the human path with a disarm step", () => {
+  it("protected hits take the human path with a disarm step and list the files", () => {
     const plan = shipPlan({ hits: [hit], autoMerge: native, protectedCheck: null, armed: false });
-    expect(plan).toEqual(human);
+    expect(plan).toEqual({ ...human, reason: "tools/x.mjs ← tools/**" });
   });
 
   it("no local hits but a failed protected-paths check take the human path", () => {
     for (const protectedCheck of ["failure", "cancelled", "timed_out"]) {
       const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck, armed: false });
-      expect(plan).toEqual(human);
+      expect(plan).toEqual({
+        ...human,
+        reason: `check protected-paths concluded ${protectedCheck} on the PR head`,
+      });
     }
   });
 
   it("a refusal after arming disarms and sets the status back to In progress", () => {
-    const inputs = { hits: [], autoMerge: native, protectedCheck: "success", refused: true };
+    const inputs = { ...green, ruleset: fine, refused: true };
     expect(shipPlan({ ...inputs, armed: true })).toEqual({
       path: "refuse",
       disarm: true,
       arm: false,
       wait: null,
       status: "In progress",
+      reason: null,
     });
     expect(shipPlan({ ...inputs, armed: false })).toMatchObject({
       disarm: false,
@@ -337,34 +337,86 @@ describe("ship plan", () => {
 
   it("autoMerge.enabled=false takes the human path", () => {
     const autoMerge = { enabled: false, mode: "native" };
-    const plan = shipPlan({ hits: [], autoMerge, protectedCheck: "success", armed: false });
-    expect(plan).toEqual(human);
+    expect(shipPlan({ ...green, autoMerge })).toEqual({
+      ...human,
+      reason: "autoMerge.enabled is false in .trellis/policy.json",
+    });
   });
 
-  it("no hits wait for the protected-paths check before arming", () => {
-    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+  it("no hits wait for the protected-paths check before reading the ruleset", () => {
+    const plan = shipPlan({ ...green, protectedCheck: null });
     expect(plan).toEqual({
       path: "await-check",
       disarm: false,
       arm: false,
       wait: null,
       status: "In review",
+      reason: null,
     });
   });
 
-  it("no hits and a successful protected-paths check arm auto-merge and wait for all checks", () => {
-    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false });
+  it("a green protected-paths check reads the ruleset before anything is armed", () => {
+    expect(shipPlan(green)).toEqual({
+      path: "read-ruleset",
+      disarm: false,
+      arm: false,
+      wait: null,
+      status: "In review",
+      reason: null,
+    });
+    expect(shipPlan({ ...green, armed: true })).toMatchObject({
+      path: "read-ruleset",
+      disarm: true,
+    });
+  });
+
+  it("the human path for any other reason never reads the ruleset", () => {
+    for (const inputs of [
+      { hits: [hit], autoMerge: native, protectedCheck: null },
+      { hits: [hit], autoMerge: native, protectedCheck: "success" },
+      { hits: [], autoMerge: native, protectedCheck: "failure" },
+      { hits: [], autoMerge: { enabled: false, mode: "native" }, protectedCheck: "success" },
+    ]) {
+      expect(shipPlan({ ...inputs, armed: false })).toMatchObject({ path: "human" });
+    }
+  });
+
+  it("a ruleset that differs from the expected one takes the human path, unarmed", () => {
+    const problems = ['required_status_checks.required_status_checks: "gate" missing', "x: y"];
+    const plan = shipPlan({ ...green, armed: true, ruleset: { problems, error: null } });
     expect(plan).toEqual({
+      ...human,
+      wait: "all",
+      reason:
+        'ruleset on main differs from .github/ruleset-main.json: required_status_checks.required_status_checks: "gate" missing; x: y',
+    });
+  });
+
+  it("a ruleset that cannot be read takes the human path, unarmed", () => {
+    const ruleset = { problems: [], error: "HTTP 403: Resource not accessible by integration" };
+    expect(shipPlan({ ...green, ruleset })).toEqual({
+      ...human,
+      wait: "all",
+      reason:
+        "ruleset on main could not be checked: HTTP 403: Resource not accessible by integration",
+    });
+  });
+
+  it("the expected ruleset arms auto-merge and waits for all checks", () => {
+    expect(shipPlan({ ...green, ruleset: fine })).toEqual({
       path: "merge",
       disarm: false,
       arm: true,
       wait: "all",
       status: "In review",
+      reason: null,
     });
     const poll = { enabled: true, mode: "poll" };
-    expect(
-      shipPlan({ hits: [], autoMerge: poll, protectedCheck: "success", armed: false }),
-    ).toMatchObject({ path: "merge", arm: false, wait: "all" });
+    expect(shipPlan({ ...green, autoMerge: poll, ruleset: fine })).toMatchObject({
+      path: "merge",
+      arm: false,
+      wait: "all",
+    });
   });
 
   it("the human path waits for the required checks before awaiting a human merge", () => {
@@ -377,6 +429,15 @@ describe("ship plan", () => {
         path: "human",
         wait: "required",
       });
+    }
+  });
+
+  it("a ruleset in doubt waits for all checks: a missing ruleset may require none", () => {
+    for (const ruleset of [
+      { problems: ["required_status_checks: missing"], error: null },
+      { problems: [], error: "HTTP 404: Not Found" },
+    ]) {
+      expect(shipPlan({ ...green, ruleset })).toMatchObject({ path: "human", wait: "all" });
     }
   });
 

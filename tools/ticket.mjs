@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { protectedFiles } from "./gate/checks/protected-paths.mjs";
+import { BASE_REF } from "./lib/bundle.mjs";
 import {
   CRITERIA_FILE,
   bundleDir,
@@ -20,6 +21,7 @@ import {
 } from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
+import { EXPECTED_RULESET_FILE, expectedRulesetFromText, rulesetProblems } from "./lib/ruleset.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import {
   REVIEW_HINT,
@@ -70,12 +72,14 @@ import {
   openIssues,
   openPr,
   parsePorcelainZ,
+  readLiveRuleset,
   tail,
   ticketPr,
   trustedMainRed,
   upsertPr,
   withTempFile,
 } from "./ticket/github.mjs";
+import { PROTECTED_CHECK, shipPlan } from "./ticket/plan.mjs";
 import { CHECK_START_LIMIT_MS, checkStartDecision } from "./ticket/wait.mjs";
 
 // The module's public surface: the CLI below, plus these exports, which tests import from here.
@@ -103,6 +107,7 @@ export {
   recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
+  shipPlan,
   slug,
   trustedMainRed,
 };
@@ -219,36 +224,6 @@ export function shipRunsGate({ root, hooksPath, hookExecutable, publishes }) {
 export function shipProtectedHits(files, basePolicy, headPolicy) {
   const patterns = [...new Set([...basePolicy.protectedPaths, ...headPolicy.protectedPaths])];
   return protectedFiles(files, { protectedPaths: patterns });
-}
-
-/**
- * What `ship` does once the PR exists. Inputs:
- * - `hits`: protected files from `shipProtectedHits`;
- * - `autoMerge`: `policy.autoMerge` (`enabled`, `mode`);
- * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
- *   base-branch code), null while it has not completed;
- * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
- * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
- * Returns `{ path, disarm, arm, wait, status }`: `path` is `human` (a human merges once the
- * required checks are green), `await-check` (wait for `protected-paths`, then plan again), `merge`
- * (merge when checks are green) or `refuse`; `disarm` cancels a pending auto-merge first; `arm`
- * enables native auto-merge; `wait` is the checks ship waits for before its final line
- * (`required`, `all`, or null); `status` is the board status the ticket must hold afterwards.
- */
-export function shipPlan({ hits, autoMerge, protectedCheck, armed, refused = false }) {
-  if (refused) {
-    return { path: "refuse", disarm: armed, arm: false, wait: null, status: "In progress" };
-  }
-  const checkFailed = protectedCheck !== null && protectedCheck !== "success";
-  if (hits.length > 0 || !autoMerge.enabled || checkFailed) {
-    // protected-paths is red by design here; the required checks must still be green.
-    return { path: "human", disarm: true, arm: false, wait: "required", status: "In review" };
-  }
-  if (protectedCheck === null) {
-    return { path: "await-check", disarm: armed, arm: false, wait: null, status: "In review" };
-  }
-  const arm = autoMerge.mode === "native";
-  return { path: "merge", disarm: false, arm, wait: "all", status: "In review" };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -987,8 +962,6 @@ function basePolicy() {
   }
 }
 
-const PROTECTED_CHECK = "protected-paths";
-
 /** Conclusion of the latest `protected-paths` check run on `sha`, once it completed. */
 function waitForProtectedCheck(repo, sha) {
   const deadline = Date.now() + MERGE_TIMEOUT_MS;
@@ -1006,6 +979,43 @@ function waitForProtectedCheck(repo, sha) {
     }
     sleep(10_000);
   }
+}
+
+/**
+ * The live ruleset of `main` against `.github/ruleset-main.json` on origin/main (never the branch's
+ * copy; spelled as a full ref, so a tag named `origin/main` cannot stand in), as `shipPlan`'s
+ * `ruleset` input. REST only, with the caller's token, which also sees the rulesets' bypass
+ * actors. Any failure is an `error`, so the plan takes the human path.
+ */
+function rulesetCheck(repo) {
+  const ref = `${BASE_REF}:${EXPECTED_RULESET_FILE}`;
+  try {
+    const expected = expectedRulesetFromText(gitOk(["show", ref]), ref);
+    const live = readLiveRuleset(repo, expected.branch);
+    return { problems: rulesetProblems(expected, live), error: null };
+  } catch (error) {
+    return { problems: [], error: tail(error.message, 1) };
+  }
+}
+
+/**
+ * The plan once the inputs it waits for are in: the protected-paths check, then the ruleset. A
+ * ruleset that sends the PR to a human is named now, before the wait for checks.
+ */
+function settlePlan(inputs, repo, head) {
+  let plan = shipPlan(inputs);
+  if (plan.path === "await-check") {
+    say(`ship: waiting for the ${PROTECTED_CHECK} check on ${head.slice(0, 7)}`);
+    inputs.protectedCheck = waitForProtectedCheck(repo, head);
+    plan = shipPlan(inputs);
+  }
+  if (plan.path === "read-ruleset") {
+    say(`ship: checking the ruleset on main against ${EXPECTED_RULESET_FILE}`);
+    inputs.ruleset = rulesetCheck(repo);
+    plan = shipPlan(inputs);
+    say(`ship: ${plan.reason ?? "ruleset as expected"}`);
+  }
+  return plan;
 }
 
 /** Runs the whole gate and prints its report; refuses when it is red. */
@@ -1058,7 +1068,7 @@ function cmdShip(args, ctx) {
   if (criteriaChange === "") throw new UsageError("--criteria-changed needs a reason");
   const policy = ctx.policy;
   const repo = policy.board.repo;
-  const { enabled, mode, method } = policy.autoMerge;
+  const { mode, method } = policy.autoMerge;
 
   // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();
@@ -1223,12 +1233,7 @@ function cmdShip(args, ctx) {
   board.ensureStatus(n, issue.url, inReview);
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
   try {
-    let plan = shipPlan(inputs);
-    if (plan.path === "await-check") {
-      say(`ship: waiting for the ${PROTECTED_CHECK} check on ${head.slice(0, 7)}`);
-      inputs.protectedCheck = waitForProtectedCheck(repo, head);
-      plan = shipPlan(inputs);
-    }
+    const plan = settlePlan(inputs, repo, head);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
     const methodFlag = `--${method}`;
     if (plan.arm) {
@@ -1239,20 +1244,15 @@ function cmdShip(args, ctx) {
     say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
     waitForChecks(repo, pr.number, head, requiredOnly);
 
-    // (8) protected paths, a failed protected-paths check, or auto-merge disabled: a human merges
+    // (8) protected paths, a failed protected-paths check, auto-merge disabled, or a ruleset on
+    // main that differs from the expected one: a human merges
     if (plan.path === "human") {
       gitOk(["checkout", "main"]);
       // Built-in project workflows may overwrite Status after PR linking: verify once more.
       sleep(STATUS_SETTLE_MS);
       board.ensureStatus(n, issue.url, inReview);
       say(`awaiting human merge: ${pr.url}`);
-      if (hits.length) {
-        for (const hit of hits) say(`  ${hit.file} ← ${hit.pattern}`);
-      } else if (!enabled) {
-        say("  autoMerge.enabled is false in .trellis/policy.json");
-      } else {
-        say(`  check ${PROTECTED_CHECK} concluded ${inputs.protectedCheck} on the PR head`);
-      }
+      for (const line of plan.reason.split("\n")) say(`  ${line}`);
       return;
     }
 

@@ -59,6 +59,7 @@ skills, not here.
 | No push on a red gate; no direct push to main                                    | `.githooks/pre-push` `ci:gate`                         |
 | No force-push, `--no-verify`, or manual `gh pr merge`                            | `hook:command-guard`                                   |
 | PRs touching protected paths never auto-merge                                    | `ci:protected-paths` `tools/ticket.mjs`                |
+| `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`        | `ci:ruleset-drift` `tools/ticket.mjs`                  |
 | Only Ready tickets with closed blockers start; one in progress                   | `tools/ticket.mjs`                                     |
 
 ## Protected paths
