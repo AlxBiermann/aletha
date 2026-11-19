@@ -477,7 +477,8 @@ correct this paragraph.
   advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only the
   command line: not the scripts a command runs (a quoted command handed to `with-copy.mjs` or
   `evidence.mjs run` is data to it; its parser drops quotes, so quoted text with whitespace counts
-  as data), not git hooks or config, and not the
+  as data, except a brace whose members make up a whole helper call or that opens an option word
+  under `exec`; a quote-aware parser is #135), not git hooks or config, and not the
   environment (an editor, pager or ssh variable exported earlier still reaches the child of
   `exec`). The real controls are the base-branch CI checks above and a separate,
   least-privilege agent identity (#29).
