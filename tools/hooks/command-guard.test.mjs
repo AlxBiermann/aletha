@@ -250,6 +250,38 @@ const forbidden = [
   ...["-J", "-R", "-S"].map((flag) => `echo x | xargs ${flag} 1 git push --force`),
   // Seventh review of #123
   "echo credential fill | xargs -J sub git sub",
+  // tools/setup/github.mjs --apply is the owner's step (#131)
+  "node tools/setup/github.mjs --apply",
+  "node ./tools/setup/github.mjs --apply",
+  "env GH_PROMPT_DISABLED=1 node tools/setup/github.mjs --apply",
+  "timeout 60 node tools/setup/github.mjs --apply",
+  "pnpm exec node tools/setup/github.mjs --apply",
+  "npx node@24 tools/setup/github.mjs --apply",
+  "nohup node tools/setup/github.mjs --apply",
+  "bash -c 'node tools/setup/github.mjs --apply'",
+  "eval node tools/setup/github.mjs --apply",
+  'echo "$(node tools/setup/github.mjs --apply)"',
+  "cd tools && node setup/github.mjs --apply",
+  "cd tools/setup && node github.mjs --apply",
+  "node TOOLS/SETUP/GITHUB.MJS --apply",
+  "node tools/setup/github.mjs --apply=yes",
+  'node tools/setup/github.mjs "$FLAG"',
+  "node tools/setup/github.mjs $(echo --apply)",
+  "node tools/setup/github.mjs --appl\\y",
+  "node tools/setup/*.mjs --apply",
+  "echo --apply | xargs node tools/setup/github.mjs",
+  "pnpm gate && node tools/setup/github.mjs --apply",
+  // First review of #131
+  'S=tools/setup/github.mjs; node "$S" --apply',
+  "node tools/s*/g*.mjs --apply",
+  "bash -c 'node $0 --apply' tools/setup/github.mjs",
+  "echo tools/setup/github.mjs | xargs -I F node F --apply",
+  // Second review of #131
+  "npx tsx tools/setup/github.mjs --apply",
+  "nodejs tools/setup/github.mjs --apply",
+  "nvm run 24 tools/setup/github.mjs --apply",
+  "N=node; arch -arm64 $N tools/setup/github.mjs --apply",
+  "timeout -s KILL 5 caffeinate stdbuf -o0 tsx tools/setup/github.mjs --apply",
 ];
 
 const allowed = [
@@ -354,6 +386,17 @@ const allowed = [
   "git credential-cache exit",
   "git commit -m 'git credential fill is denied'",
   "node tools/ticket.mjs ship -- exec git-credential",
+  "node tools/setup/github.mjs",
+  "node tools/setup/github.mjs --offline-check",
+  "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs",
+  "git add tools/setup/github.mjs tools/setup/github.test.mjs",
+  'git commit -m "feat(process): tools/setup/github.mjs --apply for the owner"',
+  "node tools/setup/github.mjs && echo --apply",
+  "git add tools/ticket/github.mjs tools/ticket/*.test.mjs",
+  "pnpm exec prettier --check tools/ticket/github.mjs tools/lib/*.mjs",
+  "git ls-files tools | xargs grep -l x tools/ticket/github.mjs",
+  "cat tools/setup/*.mjs tools/hooks/*.mjs",
+  "echo $SETUP_DIR $HOME",
 ];
 
 describe("checkCommand", () => {

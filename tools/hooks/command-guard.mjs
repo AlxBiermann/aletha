@@ -47,6 +47,7 @@ const REASONS = {
   hooksPath: `changing core.hooksPath disables the Trellis git hooks. Keep them and finish with ${SHIP}.`,
   credential: `a credential helper's reply holds a token (\`app-token.mjs git-credential\`, \`git credential fill\`); git calls the helper, an agent never needs to. Use \`git\` and \`gh\` directly and finish with ${SHIP}.`,
   appTokenExec: `\`app-token.mjs exec\` runs only plain \`gh\` api/issue/label/pr/release/repo/run/search/workflow (no --jq, no \`--\` passing flags to git) and \`git\` fetch/ls-remote/push (no --upload-pack, --receive-pack, --exec), with no variable, substitution or expanded option word, no assignment but TRELLIS_APP_CONFIG, and never naming GH_TOKEN: the child holds the App's installation token. Finish with ${SHIP}.`,
+  setupApply: `\`tools/setup/github.mjs --apply\` changes the repository settings and the \`main\` ruleset; only the owner runs it, in his own terminal. Run it without \`--apply\` to see the diff; when a setting must change, ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
 };
 
 function deny(key) {
@@ -685,10 +686,55 @@ function checkAppToken(argv, depth) {
   return ALLOW;
 }
 
-// One simple command: the general rules, then the App token rules.
+// `tools/setup/github.mjs --apply` (#131) writes repository settings and the ruleset: the owner's
+// step. The script is matched by its file name (`cd tools/setup && node github.mjs --apply`), so
+// `--apply` after `tools/ticket/github.mjs` is denied too. Denied in any segment: the file name
+// followed by `--apply`, whatever runs it (`npx tsx`, `nodejs`, `arch -arm64 $N`). Denied only in a
+// segment that runs a script (a runner such as node behind any wrapper, a run-time program word,
+// or the script itself), from the word that runs it on: the file name followed by a word the shell
+// expands at run time or fed by xargs, a word the shell expands (it may name the script) followed
+// by `--apply`, and `--apply` under xargs.
+const SETUP_SCRIPT = /(^|\/)github\.mjs$/;
+
+function isApply(word) {
+  return word === "--apply" || word.startsWith("--apply=");
+}
+
+function namesSetup(word) {
+  return SETUP_SCRIPT.test(word.toLowerCase());
+}
+
+// The words from the one that runs a script on, or null when the segment runs none.
+function runWords(argv) {
+  const program = programOf(argv);
+  const runner = namesSetup(program.word) ? program.index : scriptRunner(argv, program);
+  return runner === null ? null : argv.slice(runner);
+}
+
+// In a segment that runs a script: the file name followed by an expanded word or fed by xargs,
+// an expanded word followed by `--apply`, or `--apply` under xargs.
+function setupRunDenied(words, xargs) {
+  const named = words.findIndex(namesSetup);
+  if (named !== -1 && (xargs || words.slice(named + 1).some(isRunTime))) return true;
+  const expanded = words.findIndex(isRunTime);
+  if (expanded !== -1 && words.slice(expanded + 1).some(isApply)) return true;
+  return xargs && words.some(isApply);
+}
+
+function checkSetup(argv) {
+  const literal = argv.findIndex(namesSetup);
+  if (literal !== -1 && argv.slice(literal + 1).some(isApply)) return deny("setupApply");
+  const words = runWords(argv);
+  const xargs = argv.some((word) => isProgram(word, "xargs"));
+  return words !== null && setupRunDenied(words, xargs) ? deny("setupApply") : ALLOW;
+}
+
+// One simple command: the general rules, the setup rule, then the App token rules.
 function checkSegment(argv, depth) {
   const verdict = checkArgv(argv, depth);
-  return verdict.allowed ? checkAppToken(argv, depth) : verdict;
+  if (!verdict.allowed) return verdict;
+  const setup = checkSetup(argv);
+  return setup.allowed ? checkAppToken(argv, depth) : setup;
 }
 
 function inspect(cmd, depth) {

@@ -93,6 +93,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | Stage 1: `gate:feature-map`, `gate:map-drift` |
 | Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`                              |
 | `.github/ruleset-main.json`                 | Gates (`cli/src/gate`)         | none yet (Stage 0 only)   | `tools/lib/ruleset.mjs`                       |
+| `.github/repo-settings.json`                | Gates (`cli/src/gate`)         | none yet (Stage 0 only)   | `tools/setup/github.mjs`                      |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -422,13 +423,46 @@ correct this paragraph.
     actors, so every `ship` would take the human path until this check gets another source for
     them.
   - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
-    human-merged PR. Tighten (a new rule, a new required check, a bypass actor removed) in the
-    setting first, then the file: extra live rules and checks are not drift, nor is an expected
-    bypass actor that is gone, so nothing turns red in between. Loosen (a rule or check removed, a
-    bypass actor added) in the file first, then the setting, for the same reason. A changed
-    parameter value is drift in either order: in between, `ship` takes the human path, and a
-    scheduled run may open a `ruleset-drift` issue, which the owner closes once the file PR is
-    merged and a `workflow_dispatch` run is green.
+    human-merged PR, and the live ruleset is applied from it with `tools/setup/github.mjs --apply`
+    (below), run from an up-to-date `main` after the merge, so the owner's admin token only ever
+    runs merged code. Loosen: nothing turns red in between. A bypass actor added to the file is
+    not drift for `ship`, and `--apply` adds it (the tool counts an expected actor missing live as
+    a difference). A rule or check removed from the file is not drift either (extra live rules and
+    checks only tighten), but the tool never removes live rules or checks: it lists them as
+    `note:` lines, and the owner deletes them in the ruleset settings on GitHub after the merge.
+    Tighten (a new rule, a new required check, a bypass actor removed) or change a parameter value:
+    until the apply, the file asks more than the live ruleset, so `ship` takes the human path and
+    a scheduled run may open a `ruleset-drift` issue; the owner applies right after the merge and
+    closes the issue once a `workflow_dispatch` run is green. That window only sends PRs to a
+    human, never arms more than the file allows.
+  - **Applying the expected state.** `.github/repo-settings.json` (protected, `schema: 1`) holds
+    the repository settings auto-merge depends on (`allow_auto_merge`, squash merges only,
+    `delete_branch_on_merge`, squash commit title and message) and the Actions settings of the
+    workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`); every key
+    is required and no other is allowed. `node tools/setup/github.mjs` (Stage 0, Node builtins;
+    later `trellis setup github`) reads the live state over REST with the caller's `gh` login
+    (`repos/{repo}`, `actions/permissions/workflow`, `rules/branches/main`, the rulesets) and
+    prints one line per difference (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected
+    bypass actor missing live; `repository.<key>: …`, `actions.<key>: …`; hidden bypass actors
+    count as one), ending in
+    `setup: in sync` or `setup: <n> difference(s)`; extra live rules and checks are `note:` lines.
+    With `--apply` it refuses before any write unless the token is a user token with admin rights
+    on the repository that sees the bypass actors: the Actions token (`GITHUB_ACTIONS`), an
+    installation token (`ghs_…` in `GH_TOKEN`/`GITHUB_TOKEN`, or no `permissions` in
+    `GET repos/{repo}`) and a token without `admin` are refused by name. It then writes only the
+    differing items: `PATCH` the repository keys, `PUT` the Actions settings, and `PUT` the ruleset
+    named `main` with its live rules and conditions, the expected parameters (required checks: the
+    live list plus the expected ones), extra rules kept, `enforcement: active` and exactly the
+    expected bypass actors (`POST` a new one on the default branch when none is named `main`). A
+    failed write stops the run, naming each item applied, failed or not applied (exit 1). Once
+    every write succeeded it reads everything again and exits 1 unless in sync; in sync it writes
+    nothing. A ruleset named `main` with another target, or an answer without the fields a write is
+    built from, fails closed naming the call. `--offline-check`
+    validates both files without network. The owner runs it in his own terminal (not an agent
+    session), after every merge that changes either file and now and then: after the App cutover
+    (#130) its diff is the only check of the bypass actors, which an App token cannot see. Agents
+    may run the diff; the command guard denies them `--apply` (advisory), and the App has no
+    Administration permission, so its token cannot write these settings anyway.
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
   script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
@@ -480,8 +514,10 @@ correct this paragraph.
   lifts no `start` rule.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
-  and repository-settings changes, `gh auth token`, and merges through `gh pr merge` or the API,
-  also behind shell keywords, `gh` flags and `pnpm exec`/`npx`/`xargs`. It also denies running a
+  and repository-settings changes, `tools/setup/github.mjs --apply` (the owner's step; also behind
+  any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, and merges
+  through `gh pr merge` or the API, also behind shell keywords, `gh` flags and
+  `pnpm exec`/`npx`/`xargs`. It also denies running a
   credential helper by hand (`app-token.mjs git-credential` and `git credential fill`, also behind
   other runners, wrappers, `xargs`, case variants and expanded words where they are run), and
   lets `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`

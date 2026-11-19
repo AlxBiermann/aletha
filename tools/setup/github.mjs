@@ -1,0 +1,461 @@
+// The owner's command for the repository settings and the `main` ruleset (#131, decision D5 on #29):
+//   node tools/setup/github.mjs                  diff the live state against the expected files
+//   node tools/setup/github.mjs --apply          apply the expected files, then diff again
+//   node tools/setup/github.mjs --offline-check  validate the expected files, no network
+// Expected: `.github/ruleset-main.json` (compared through tools/lib/ruleset.mjs) and
+// `.github/repo-settings.json`. Live: REST through `gh api` with the caller's login. `--apply` writes
+// only with a user token that administers the repository and sees the rulesets' bypass actors, so
+// the App's installation token and the Actions token are refused before any write. Agents never run
+// `--apply` (tools/hooks/command-guard.mjs denies it); see docs/architecture.md, "Ruleset drift".
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadPolicy } from "../lib/policy.mjs";
+import {
+  EXPECTED_RULESET_FILE,
+  RULESET_BRANCH,
+  bypassActors,
+  expectedRulesetFromText,
+  rulesetIds,
+  rulesetProblems,
+} from "../lib/ruleset.mjs";
+import { ROOT } from "../lib/sh.mjs";
+import { gh as runGh } from "../ticket/github.mjs";
+
+export const SETTINGS_FILE = ".github/repo-settings.json";
+const RULESET_NAME = "main";
+const CHECKS = "required_status_checks";
+const USAGE = "usage: node tools/setup/github.mjs [--apply | --offline-check]";
+const NEEDS_ADMIN =
+  "setup: needs an admin token; run it in your own terminal, not in an agent session";
+const MODES = new Map([
+  ["--apply", "apply"],
+  ["--offline-check", "offline"],
+]);
+
+// The settings file: every key required, no other key allowed. A string names a JSON type, an
+// array lists the allowed values.
+const SETTINGS_SHAPE = {
+  schema: [1],
+  repository: {
+    allow_auto_merge: "boolean",
+    allow_squash_merge: "boolean",
+    allow_merge_commit: "boolean",
+    allow_rebase_merge: "boolean",
+    delete_branch_on_merge: "boolean",
+    squash_merge_commit_title: ["PR_TITLE", "COMMIT_OR_PR_TITLE"],
+    squash_merge_commit_message: ["PR_BODY", "COMMIT_MESSAGES", "BLANK"],
+  },
+  actions: {
+    default_workflow_permissions: ["read", "write"],
+    can_approve_pull_request_reviews: "boolean",
+  },
+};
+// GitHub accepts the squash commit title and message only as a valid pair, so both are sent.
+const SQUASH_PAIR = ["squash_merge_commit_title", "squash_merge_commit_message"];
+
+function typeOf(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function isObject(value) {
+  return typeOf(value) === "object";
+}
+
+function requireSetting(ok, path, problem) {
+  if (!ok) throw new Error(`${SETTINGS_FILE}: "${path}" ${problem}`);
+}
+
+function keyPath(path, key) {
+  return path === "" ? key : `${path}.${key}`;
+}
+
+function checkSetting(spec, value, path) {
+  if (Array.isArray(spec)) {
+    const allowed = spec.map((item) => JSON.stringify(item)).join(", ");
+    requireSetting(spec.includes(value), path, `must be one of ${allowed}, got ${show(value)}`);
+  } else if (typeof spec === "string") {
+    requireSetting(typeOf(value) === spec, path, `must be a ${spec}, got ${typeOf(value)}`);
+  } else {
+    requireSetting(isObject(value), path || "(root)", `must be an object, got ${typeOf(value)}`);
+    for (const key of Object.keys(value)) {
+      requireSetting(Object.hasOwn(spec, key), keyPath(path, key), "is not a known key");
+    }
+    for (const [key, inner] of Object.entries(spec)) {
+      requireSetting(Object.hasOwn(value, key), keyPath(path, key), "is missing");
+      checkSetting(inner, value[key], keyPath(path, key));
+    }
+  }
+}
+
+/** Validates the expected settings; throws naming the key path. */
+export function parseRepoSettings(json) {
+  checkSetting(SETTINGS_SHAPE, json, "");
+  return json;
+}
+
+function show(value) {
+  return value === undefined ? "none" : JSON.stringify(value);
+}
+
+/** Both expected files from the tree at `root`; throws naming the file and the key path. */
+export function readExpected(root = ROOT) {
+  const ruleset = expectedRulesetFromText(readFileSync(join(root, EXPECTED_RULESET_FILE), "utf8"));
+  const text = readFileSync(join(root, SETTINGS_FILE), "utf8");
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${SETTINGS_FILE} is not JSON: ${error.message}`, { cause: error });
+  }
+  return { ruleset, settings: parseRepoSettings(json) };
+}
+
+function lastLines(text) {
+  return text.trim().split("\n").slice(-3).join(" ");
+}
+
+/** One REST call through `gh api`; throws naming the call. Reads must answer JSON. */
+function api(gh, method, endpoint, body) {
+  const name = `${method} ${endpoint.split("?")[0]}`;
+  const args = ["api", "-X", method, endpoint];
+  if (body !== undefined) args.push("--input", "-");
+  const result = gh(args, body === undefined ? undefined : JSON.stringify(body));
+  if (result.code !== 0) throw new Error(`${name} failed: ${lastLines(result.out)}`);
+  if (method !== "GET") return null;
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    throw new Error(`${name} did not answer JSON`);
+  }
+}
+
+function requireFields(json, keys, name) {
+  if (!isObject(json)) throw new Error(`${name} did not answer an object`);
+  for (const key of keys) {
+    if (!Object.hasOwn(json, key)) throw new Error(`${name} has no field ${key}`);
+  }
+  return json;
+}
+
+function getRepository(gh, repo) {
+  const json = api(gh, "GET", `repos/${repo}`);
+  if (!isObject(json)) throw new Error(`GET repos/${repo} did not answer an object`);
+  return json;
+}
+
+function requireRepositoryFields(json, repo, settings) {
+  return requireFields(json, Object.keys(settings.repository), `GET repos/${repo}`);
+}
+
+/** The branch ruleset named `main` from the list of the repository's rulesets, or null. */
+function findMainRuleset(list, name) {
+  if (!Array.isArray(list)) throw new Error(`${name} did not answer a list`);
+  const found = list.find((item) => isObject(item) && item.name === RULESET_NAME);
+  if (found === undefined) return null;
+  if (!Number.isSafeInteger(found.id)) {
+    throw new Error(`${name}: ruleset "${RULESET_NAME}" has no integer id`);
+  }
+  if (found.target !== "branch") {
+    throw new Error(`${name}: ruleset "${RULESET_NAME}" targets ${show(found.target)}, not branch`);
+  }
+  return found;
+}
+
+/** The ids of the rulesets the branch rules come from; the answer must be a list. */
+function appliedIds(rules, name) {
+  if (!Array.isArray(rules)) throw new Error(`${name} did not answer a list`);
+  try {
+    return rulesetIds(rules);
+  } catch (error) {
+    throw new Error(`${name}: ${error.message}`, { cause: error });
+  }
+}
+
+/** One ruleset; a PUT is built from its rules and conditions, so both must be there. */
+function readRuleset(gh, repo, id) {
+  const name = `GET repos/${repo}/rulesets/${id}`;
+  const json = api(gh, "GET", `repos/${repo}/rulesets/${id}`);
+  requireFields(json, ["rules", "conditions"], name);
+  if (!Array.isArray(json.rules) || !isObject(json.conditions)) {
+    throw new Error(`${name} has no list of rules or no conditions object`);
+  }
+  return json;
+}
+
+/** Everything but the repository: Actions settings, the branch rules and the rulesets. */
+function readRest(gh, repo, settings) {
+  const actionsName = `GET repos/${repo}/actions/permissions/workflow`;
+  const actions = api(gh, "GET", `repos/${repo}/actions/permissions/workflow`);
+  requireFields(actions, Object.keys(settings.actions), actionsName);
+  const rules = api(gh, "GET", `repos/${repo}/rules/branches/${RULESET_BRANCH}?per_page=100`);
+  const applied = appliedIds(rules, `GET repos/${repo}/rules/branches/${RULESET_BRANCH}`);
+  const listName = `GET repos/${repo}/rulesets`;
+  const main = findMainRuleset(api(gh, "GET", `repos/${repo}/rulesets?per_page=100`), listName);
+  const ids = main === null || applied.includes(main.id) ? applied : [...applied, main.id];
+  const rulesets = ids.map((id) => readRuleset(gh, repo, id));
+  const mainRuleset = main === null ? null : rulesets[ids.indexOf(main.id)];
+  return { actions, rules, applied: rulesets.slice(0, applied.length), main: mainRuleset };
+}
+
+function settingDiffs(section, expected, live) {
+  return Object.entries(expected)
+    .filter(([key, value]) => live[key] !== value)
+    .map(([key, value]) => ({
+      key,
+      line: `${section}.${key}: live ${show(live[key])}, expected ${show(value)}`,
+    }));
+}
+
+/** The bypass actors of `rulesets`, or the reason they are hidden from this token. */
+function visibleBypass(rulesets) {
+  try {
+    return { actors: bypassActors(rulesets), hidden: null };
+  } catch (error) {
+    return { actors: null, hidden: error.message };
+  }
+}
+
+/**
+ * Expected bypass actors no live ruleset lists. `rulesetProblems` does not count them (for `ship`
+ * a missing actor only tightens), but the owner's apply must set them, so here they differ.
+ */
+function missingActors(expected, actors) {
+  const listed = (want) =>
+    actors.some((have) => Object.entries(want).every(([key, value]) => have[key] === value));
+  return expected
+    .filter((want) => !listed(want))
+    .map((want) => `bypass_actors: ${JSON.stringify(want)} expected, not live`);
+}
+
+function rulesetDiffs(expected, live) {
+  const { actors, hidden } = visibleBypass(live.applied);
+  const problems = rulesetProblems(expected, { rules: live.rules, bypassActors: actors });
+  if (hidden !== null) problems.push(hidden);
+  else problems.push(...missingActors(expected.bypass_actors, actors));
+  return problems.map((problem) => `ruleset: ${problem}`);
+}
+
+function sameCheck(a, b) {
+  return a.context === b.context && a.integration_id === b.integration_id;
+}
+
+/** Extra live rules and required checks: kept, reported as notes. */
+function rulesetNotes(expected, rules) {
+  const extraRules = rules
+    .filter((rule) => !Object.hasOwn(expected.rules, rule.type))
+    .map((rule) => `note: ruleset: extra live rule ${rule.type} (kept)`);
+  const want = expected.rules[CHECKS]?.[CHECKS] ?? [];
+  const extraChecks = rules
+    .filter((rule) => rule.type === CHECKS)
+    .flatMap((rule) => rule.parameters?.[CHECKS] ?? [])
+    .filter((check) => !want.some((item) => sameCheck(item, check)))
+    .map((check) => `note: ruleset: extra required check "${check.context}" (kept)`);
+  return [...new Set([...extraRules, ...extraChecks])];
+}
+
+/** Differences between the expected files and the live state, per item, plus notes. */
+function diffState(expected, live) {
+  const repository = settingDiffs("repository", expected.settings.repository, live.repository);
+  const actions = settingDiffs("actions", expected.settings.actions, live.actions);
+  const ruleset = rulesetDiffs(expected.ruleset, live);
+  const lines = [...ruleset, ...repository.map((d) => d.line), ...actions.map((d) => d.line)];
+  const notes = rulesetNotes(expected.ruleset, live.rules);
+  return { repository, actions, ruleset, lines, notes };
+}
+
+function mergedChecks(live, expected) {
+  const list = Array.isArray(live) ? live : [];
+  return [...list, ...expected.filter((check) => !list.some((item) => sameCheck(item, check)))];
+}
+
+function mergedRule(rule, expected) {
+  if (Object.keys(expected).length === 0) return rule;
+  const parameters = { ...(rule.parameters ?? {}), ...expected };
+  if (Object.hasOwn(expected, CHECKS)) {
+    parameters[CHECKS] = mergedChecks(rule.parameters?.[CHECKS], expected[CHECKS]);
+  }
+  return { ...rule, parameters };
+}
+
+function newRule(type, parameters) {
+  return Object.keys(parameters).length === 0 ? { type } : { type, parameters };
+}
+
+/**
+ * The body that makes the ruleset named `main` hold the expected file: its live rules and
+ * conditions, each expected rule type with the expected parameters (required checks: the live list
+ * plus every expected check), extra rules kept, enforced, and exactly the expected bypass actors.
+ * `live` null: a new ruleset on the default branch. `live` comes from `readRuleset`, so it has a
+ * list of rules and a conditions object.
+ */
+export function rulesetBody(expected, live) {
+  const rules = live === null ? [] : live.rules;
+  const merged = rules.map((rule) =>
+    Object.hasOwn(expected.rules, rule.type) ? mergedRule(rule, expected.rules[rule.type]) : rule,
+  );
+  const missing = Object.entries(expected.rules)
+    .filter(([type]) => !rules.some((rule) => rule.type === type))
+    .map(([type, parameters]) => newRule(type, parameters));
+  const conditions =
+    live === null ? { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } } : live.conditions;
+  return {
+    name: RULESET_NAME,
+    target: "branch",
+    enforcement: "active",
+    conditions,
+    rules: [...merged, ...missing],
+    bypass_actors: expected.bypass_actors,
+  };
+}
+
+function pick(object, keys) {
+  return Object.fromEntries(keys.map((key) => [key, object[key]]));
+}
+
+function repositoryKeys(diffs) {
+  const keys = diffs.map((d) => d.key);
+  return keys.some((key) => SQUASH_PAIR.includes(key))
+    ? [...new Set([...keys, ...SQUASH_PAIR])]
+    : keys;
+}
+
+/** The writes that bring the differing items to the expected state, in order; none in sync. */
+function planWrites(expected, live, diff, repo) {
+  const writes = [];
+  if (diff.repository.length > 0) {
+    const body = pick(expected.settings.repository, repositoryKeys(diff.repository));
+    writes.push({ item: "repository", method: "PATCH", endpoint: `repos/${repo}`, body });
+  }
+  if (diff.actions.length > 0) {
+    const endpoint = `repos/${repo}/actions/permissions/workflow`;
+    writes.push({ item: "actions", method: "PUT", endpoint, body: expected.settings.actions });
+  }
+  if (diff.ruleset.length > 0) {
+    const body = rulesetBody(expected.ruleset, live.main);
+    const write =
+      live.main === null
+        ? { method: "POST", endpoint: `repos/${repo}/rulesets` }
+        : { method: "PUT", endpoint: `repos/${repo}/rulesets/${live.main.id}` };
+    writes.push({ item: "ruleset", ...write, body });
+  }
+  return writes;
+}
+
+/** Runs the writes in order and stops at the first failure; returns the report lines. */
+function applyWrites(gh, writes) {
+  const lines = [];
+  for (const [i, write] of writes.entries()) {
+    const call = `${write.method} ${write.endpoint}`;
+    try {
+      api(gh, write.method, write.endpoint, write.body);
+      lines.push(`setup: applied ${write.item} (${call})`);
+    } catch (error) {
+      lines.push(`setup: failed ${write.item}: ${error.message}`);
+      lines.push(...writes.slice(i + 1).map((rest) => `setup: not applied ${rest.item}`));
+      return { ok: false, lines };
+    }
+  }
+  return { ok: true, lines };
+}
+
+/** Why the environment's token may not apply (the Actions token, an installation token), or null. */
+function environmentRefusal(env) {
+  if (env.GITHUB_ACTIONS === "true") return "the Actions token (GITHUB_ACTIONS is true)";
+  const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
+  if (token.startsWith("ghs_"))
+    return "an App installation token (ghs_… in GH_TOKEN or GITHUB_TOKEN)";
+  return null;
+}
+
+/** Why the token behind `GET repos/{repo}` may not apply, or null. */
+function permissionRefusal(repository, repo) {
+  if (!isObject(repository.permissions)) {
+    return `an installation token (GET repos/${repo} shows no permissions)`;
+  }
+  if (repository.permissions.admin !== true) return `a token without admin rights on ${repo}`;
+  return null;
+}
+
+function refusal(kind) {
+  return { code: 1, lines: [`setup: refused: ${kind}`, NEEDS_ADMIN] };
+}
+
+function readLive(gh, repo, expected) {
+  const repository = requireRepositoryFields(getRepository(gh, repo), repo, expected.settings);
+  return { repository, ...readRest(gh, repo, expected.settings) };
+}
+
+function report(diff) {
+  const count = diff.lines.length;
+  const last = count === 0 ? "setup: in sync" : `setup: ${count} difference(s)`;
+  return [...diff.lines, ...diff.notes, last];
+}
+
+/** `--apply`: refuse by token, diff, write the differing items, read again. */
+function apply({ gh, repo, expected, env }) {
+  const fromEnv = environmentRefusal(env);
+  if (fromEnv !== null) return refusal(fromEnv);
+  const repository = getRepository(gh, repo);
+  const fromRepo = permissionRefusal(repository, repo);
+  if (fromRepo !== null) return refusal(fromRepo);
+  requireRepositoryFields(repository, repo, expected.settings);
+  const live = { repository, ...readRest(gh, repo, expected.settings) };
+  const diff = diffState(expected, live);
+  const lines = report(diff);
+  const hidden = visibleBypass([...live.applied, ...(live.main ? [live.main] : [])]).hidden;
+  if (hidden !== null) {
+    const kind = `a token that cannot see bypass actors (${hidden})`;
+    return { code: 1, lines: [...lines, ...refusal(kind).lines] };
+  }
+  if (diff.lines.length === 0) return { code: 0, lines };
+  const writes = applyWrites(gh, planWrites(expected, live, diff, repo));
+  if (!writes.ok) return { code: 1, lines: [...lines, ...writes.lines] };
+  const again = readAgain({ gh, repo, expected });
+  return { code: again.code, lines: [...lines, ...writes.lines, ...again.lines] };
+}
+
+/** The diff after the writes; exit 1 unless it is empty or when it cannot be read. */
+function readAgain({ gh, repo, expected }) {
+  try {
+    const after = diffState(expected, readLive(gh, repo, expected));
+    const code = after.lines.length === 0 ? 0 : 1;
+    return { code, lines: ["setup: read again:", ...report(after)] };
+  } catch (error) {
+    return { code: 1, lines: [`setup: read again failed: ${error.message}`] };
+  }
+}
+
+function diffOnly({ gh, repo, expected }) {
+  const diff = diffState(expected, readLive(gh, repo, expected));
+  return { code: diff.lines.length === 0 ? 0 : 1, lines: report(diff) };
+}
+
+function realGh(args, input) {
+  return runGh(args, { input });
+}
+
+/**
+ * The command: `args` the CLI arguments, `gh(args, input)` runs gh (`{ code, stdout, out }`),
+ * `env` the environment, `root` the tree with the expected files and the policy naming the repo.
+ * Returns `{ code, lines }`; never throws.
+ */
+export function setup({ args, gh = realGh, env = process.env, root = ROOT }) {
+  const mode = args.length === 0 ? "diff" : args.length === 1 ? MODES.get(args[0]) : undefined;
+  if (mode === undefined) return { code: 1, lines: [USAGE] };
+  try {
+    const expected = readExpected(root);
+    if (mode === "offline") return { code: 0, lines: ["setup: expected files ok"] };
+    const context = { gh, repo: loadPolicy(root).board.repo, expected, env };
+    return mode === "apply" ? apply(context) : diffOnly(context);
+  } catch (error) {
+    return { code: 1, lines: [`setup: ${error.message}`] };
+  }
+}
+
+if (import.meta.main) {
+  const { code, lines } = setup({ args: process.argv.slice(2) });
+  for (const line of lines) console.log(line);
+  process.exitCode = code;
+}

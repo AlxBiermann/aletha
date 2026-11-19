@@ -1,0 +1,1 @@
+setup: .github/repo-settings.json: "repository.allow_auto_merge" must be a boolean, got string

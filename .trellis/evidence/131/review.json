@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 131,
+  "reviewer": "omp reviewer Ticket131.Review131AfterMerge (round 4, after the merge of main c2c35ae; round 3 Ticket131.Review131Round3, round 2 Ticket131.ReReview131, round 1 Ticket131.Review131)",
+  "changedHash": "03b26e629ad0431213ee2d2ebd3bf1e8469bf337e8ecc95a1a1e292af1aec880",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": 450,
+      "summary": "The new withActor helper hard-codes \".trellis/policy.json\" although tools/lib/policy.mjs exports POLICY_FILE and the other tests that copy the policy import it (checklist 13); fix: import POLICY_FILE from ../lib/policy.mjs and use it in the list of copied files.",
+      "resolution": "wontfix: a test-only literal next to the file it copies; changing it would reopen review for no behaviour change"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 715,
+      "summary": "`checkSetup` now returns ALLOW before looking for the script whenever `scriptRunner` finds no literal `node`/`bun`/`deno` or run-time program word, so `npx tsx tools/setup/github.mjs --apply`, `nodejs tools/setup/github.mjs --apply`, `nvm run 24 tools/setup/github.mjs --apply` and `N=node; arch -arm64 $N tools/setup/github.mjs --apply` (also behind `timeout -s KILL 5`, `caffeinate`, `stdbuf`) are allowed although d5d58f36 denied them and the app-token rule still denies the same forms; fix: deny a literal `github.mjs` word followed by a literal `--apply` in any segment before the `words === null` return (`const literal = argv.findIndex(namesSetup); if (literal !== -1 && argv.slice(literal + 1).some(isApply)) return deny(\"setupApply\");`), keep only the run-time-word and `xargs` clauses behind `runWords`, and add forbidden rows for these forms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 413,
+      "summary": "The rewritten paragraph says the live ruleset changes only through `--apply` and lists loosening (a rule or check removed, a bypass actor added) as a case of it, but for those `--apply` prints `setup: in sync` and writes nothing (extra live rules and checks are kept as notes, a missing expected bypass actor is no difference), and the reason given no longer covers the bypass actor; fix: state that loosening the live ruleset is not done by the tool and name the owner's step for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.test.mjs",
+      "line": 234,
+      "summary": "The only row for the type check in `readRuleset` fails on `rules: {}`, so removing `|| !isObject(json.conditions)` leaves every test green and a `conditions: null` answer would reach the PUT body; fix: add a row with `{ rules: [], conditions: null }` expecting the same line and no write.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 696,
+      "summary": "`namesSetup` only matches a run-time word that contains `setup` or `github.mjs`, so `S=tools/setup/github.mjs; node \"$S\" --apply`, `node tools/s*/g*.mjs --apply` and `bash -c 'node $0 --apply' tools/setup/github.mjs` are allowed, while the app-token rule denies the same forms (`node $S git-credential get`); fix: treat any run-time word at or after a script runner (reuse `scriptRunner`/`isRunTime`) as a possible setup script when `--apply` follows, and add forbidden rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/setup/github.mjs",
+      "line": 252,
+      "summary": "`rulesetBody` defaults instead of failing closed: a `GET rulesets/{id}` answer without `rules` or `conditions` produces a PUT that drops the extra live rules and resets conditions to `~DEFAULT_BRANCH`, and a non-array `rules/branches/main` answer still leads to a PUT; fix: require an object with a `rules` array and a `conditions` object, and an array for the branch rules, throwing with the call name before any write, plus a rejecting test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 701,
+      "summary": "`checkSetup` fires on commands that do not run the script, e.g. `git add tools/ticket/github.mjs tools/ticket/*.test.mjs`, `pnpm exec prettier --check tools/ticket/github.mjs tools/lib/*.mjs`, `git ls-files tools | xargs grep -l x tools/ticket/github.mjs`, `cat tools/setup/*.mjs tools/hooks/*.mjs` and `echo $SETUP_DIR $HOME` are all denied with the `--apply` reason; fix: apply the run-time-word and `xargs` clauses only when the segment runs a script (program word or a runner before the script word, as `checkWord` does), and add allowed rows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/setup/github.mjs",
+      "line": 359,
+      "summary": "`apply` requires the repository setting fields before it checks `permissions`, and GitHub omits the merge fields for a token without push access, so a read-only token gets `setup: GET repos/… has no field allow_auto_merge` instead of the named refusal ending in the `needs an admin token` line; fix: run `permissionRefusal` on the raw `GET repos/{repo}` answer first, then `requireFields`, and add a test for a pull-only token.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/setup/github.mjs",
+      "line": 146,
+      "summary": "`findMainRuleset` picks any ruleset named `main` whatever its target, so a tag or push ruleset with that name is PUT with `target: \"branch\"` and the branch rules; fix: match only `target === \"branch\"` (the list answer carries it) and fail closed naming the call otherwise.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/setup/github.test.mjs",
+      "line": 225,
+      "summary": "Three branches have no test: a ruleset `main` that the branch rules do not name (disabled, or rules from another ruleset; the `[...applied, main.id]` path in `readRest`), a `ghs_` token in `GITHUB_TOKEN`, and a failing re-read (`setup: read again failed`); fix: add one case each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 414,
+      "summary": "The tightening order tells the owner to run `--apply` from a checkout of the unmerged PR branch, which runs unmerged `tools/` code with his admin token and contradicts the ticket's `from an up-to-date checkout of main`; fix: describe merge-then-apply from `main` (accepting the short drift window, as for a changed parameter) or have the owner confirm this exception explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 439,
+      "summary": "The sentence `stops at the first failed write, …, then reads everything again` reads as if a failed write is followed by a re-read, but `apply` returns right after the report; fix: say it reads again only after all writes succeeded.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": 218,
+      "summary": "`diffState`, `planWrites`, `environmentRefusal` and `permissionRefusal` are exported but nothing imports them, tests included (checklist 14); fix: drop the `export` or test them directly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": 29,
+      "summary": "`GH_ENV` repeats `tools/ticket/github.mjs:48`, `CHECKS` repeats the unexported `CHECKS_RULE` in `tools/lib/ruleset.mjs`, and `typeOf`/`isObject` are a third copy (checklist 13); fix: export and import the shared ones.",
+      "resolution": "wontfix: `GH_ENV` is gone (the tool now calls `gh` from tools/ticket/github.mjs); exporting `CHECKS_RULE`, `typeOf` and `isObject` would change tools/lib/ruleset.mjs, which is outside this ticket's Scope, for two one-line helpers"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": 403,
+      "summary": "The literal argument `diff` is accepted as the diff mode (`node tools/setup/github.mjs diff` exits 0) although `USAGE` does not list it; fix: map zero arguments to the diff mode without admitting the string `diff`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/setup/github.mjs",
+      "line": 41,
+      "summary": "`parseRepoSettings` checks the two `squash_merge_commit_*` values independently, so a pair such as `COMMIT_OR_PR_TITLE` with `PR_BODY` — which I believe GitHub rejects but did not verify — passes `--offline-check` and would only fail at the PATCH; fix: validate the pair in the parser, naming the key path.",
+      "resolution": "wontfix: the allowed pairs are not documented in the REST reference and unverified here; an invalid pair fails the PATCH, which the tool reports per item and fails closed on"
+    }
+  ]
+}
