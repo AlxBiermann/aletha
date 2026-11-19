@@ -46,12 +46,27 @@ function git(cwd: string, ...args: string[]): void {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
-/** A throwaway repo with one committed source file on `main`, then `branch` checked out. */
-function tempRepo(branch = "agent/1-probe"): string {
+/** This repo's policy with `branchPrefix` replaced, or without it when `prefix` is null. */
+function policyWith(prefix: string | null): string {
+  const policy = JSON.parse(
+    readFileSync(join(REPO_ROOT, ".trellis/policy.json"), "utf8"),
+  ) as Record<string, unknown>;
+  if (prefix === null) delete policy.branchPrefix;
+  else policy.branchPrefix = prefix;
+  return `${JSON.stringify(policy, null, 2)}\n`;
+}
+
+/**
+ * A throwaway repo with one committed source file and a policy whose `branchPrefix` is `prefix`
+ * (none when null) on `main`, then `branch` checked out.
+ */
+function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): string {
   const dir = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
   repos.push(dir);
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
+  mkdirSync(join(dir, ".trellis"));
+  writeFileSync(join(dir, ".trellis/policy.json"), policyWith(prefix));
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
@@ -199,18 +214,64 @@ describe("trellis evidence run", () => {
       expect(out).toContain(`evidence run: ${message}`);
       expect(out).toContain("usage:");
     }
-    expect(existsSync(join(repo, ".trellis"))).toBe(false);
+    expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
   });
 
-  it("refuses off an agent/<N>-… branch and names ticket.mjs start", () => {
+  it("refuses off a ticket branch, names the policy's branch pattern and ticket.mjs start", () => {
     const repo = tempRepo("main");
     for (const args of [["run", "P1", "claim", "--", "true"], ["rerun"], ["summary"]]) {
       const { code, out } = evidence(repo, args);
       expect(code, args.join(" ")).toBe(1);
-      expect(out).toContain("not on an agent/<N>-… branch");
+      expect(out).toContain("not on a ticket branch (agent/<N>-…)");
       expect(out).toContain("node tools/ticket.mjs start <N>");
     }
-    expect(existsSync(join(repo, ".trellis"))).toBe(false);
+    expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
+  });
+
+  it("takes the branch prefix from the policy, matched literally", () => {
+    const bot = tempRepo("bot/12-probe", "bot/");
+    expect(evidence(bot, ["run", "P1", "claim", "--", "true"])).toEqual({
+      code: 0,
+      out: "✔ P1 exit 0 → .trellis/evidence/12/P1.txt\n",
+    });
+    const other = tempRepo("agent/12-probe", "bot/");
+    for (const args of [["run", "P1", "claim", "--", "true"], ["rerun"], ["summary"]]) {
+      const { code, out } = evidence(other, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out).toContain(`evidence ${args[0] ?? ""}: not on a ticket branch (bot/<N>-…)`);
+    }
+    expect(evidence(other, ["rerun", "--check"])).toEqual({
+      code: 0,
+      out: "evidence: not on a ticket branch (bot/<N>-…), nothing to re-run\n",
+    });
+    expect(evidence(tempRepo("axb/3-probe", "a.b/"), ["rerun", "--check"]).code).toBe(0);
+    expect(existsSync(join(other, ".trellis/evidence"))).toBe(false);
+  });
+
+  it("refuses every subcommand without a usable branchPrefix, also rerun --check", () => {
+    const missing = tempRepo("agent/1-probe", null);
+    const empty = tempRepo("agent/1-probe", "");
+    const args = [
+      ["run", "P1", "claim", "--", "true"],
+      ["rerun"],
+      ["rerun", "--check"],
+      ["summary"],
+    ];
+    for (const repo of [missing, empty]) {
+      for (const a of args) {
+        const { code, out } = evidence(repo, a);
+        expect(code, a.join(" ")).toBe(1);
+        expect(out).toContain(
+          `evidence ${a[0] ?? ""}: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:\n  branchPrefix: `,
+        );
+        expect(out).toContain("fix the policy, then check it: trellis policy check");
+      }
+      expect(existsSync(join(repo, ".trellis/evidence"))).toBe(false);
+    }
+    rmSync(join(missing, ".trellis/policy.json"));
+    const { code, out } = evidence(missing, ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toMatch(/which cannot be used:\n {2}ENOENT: /);
   });
 
   it("takes the branch from GITHUB_HEAD_REF only inside GitHub Actions", () => {
@@ -303,10 +364,10 @@ describe("trellis evidence rerun", () => {
     expect(runs(repo)[0]?.exitCode).toBe(1);
   });
 
-  it("--check exits 0 off an agent branch; rerun without a bundle exits 1", () => {
+  it("--check exits 0 off a ticket branch; rerun without a bundle exits 1", () => {
     expect(evidence(tempRepo("main"), ["rerun", "--check"])).toEqual({
       code: 0,
-      out: "evidence: not an agent/<N>-… branch, nothing to re-run\n",
+      out: "evidence: not on a ticket branch (agent/<N>-…), nothing to re-run\n",
     });
     const { code, out } = evidence(tempRepo(), ["rerun", "--check"]);
     expect(code).toBe(1);

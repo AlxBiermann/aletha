@@ -2,7 +2,6 @@ import { stripVTControlCharacters } from "node:util";
 import {
   evidenceBundlePath,
   evidenceTranscriptPath,
-  issueFromBranch,
   renderEvidenceSummary,
   runFailure,
   upsertRun,
@@ -12,24 +11,26 @@ import { Command } from "commander";
 import { UsageError, parseRunArgs } from "./args.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
-import { EvidenceFailure, currentBranch, repoRoot, sourceHash } from "./repo.ts";
+import { EvidenceFailure, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   trellis evidence rerun [--check]
   trellis evidence summary`;
 
-const NO_BRANCH =
-  "not on an agent/<N>-… branch; start the ticket first: node tools/ticket.mjs start <N>";
+/** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
+function noBranch(pattern: string): string {
+  return `not on a ticket branch (${pattern}); start the ticket first: node tools/ticket.mjs start <N>`;
+}
 
 /** Output lines of a failing run shown after its report line. */
 const TAIL_LINES = 40;
 
 /** The issue of the current branch and the repo root, or an `EvidenceFailure` off a ticket branch. */
 function ticketRepo(): { issue: number; root: string } {
-  const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
-  if (issue === null) throw new EvidenceFailure(NO_BRANCH);
-  return { issue, root: repoRoot(process.cwd()) };
+  const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
+  if (issue === null) throw new EvidenceFailure(noBranch(pattern));
+  return { issue, root };
 }
 
 function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
@@ -80,13 +81,12 @@ function runEvidence(argv: readonly string[]): number {
 }
 
 function rerunEvidence(check: boolean): number {
-  const issue = issueFromBranch(currentBranch(process.cwd(), process.env));
+  const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
   if (issue === null) {
-    if (!check) throw new EvidenceFailure(NO_BRANCH);
-    console.log("evidence: not an agent/<N>-… branch, nothing to re-run");
+    if (!check) throw new EvidenceFailure(noBranch(pattern));
+    console.log(`evidence: not on a ticket branch (${pattern}), nothing to re-run`);
     return 0;
   }
-  const root = repoRoot(process.cwd());
   const stored = loadRuns(root, issue);
   if (check) {
     const current = sourceHash(root);
@@ -166,7 +166,9 @@ function exitCodeOf(name: string, action: () => number): number {
  */
 export function evidenceCommand(): Command {
   const evidence = new Command("evidence")
-    .description("capture and re-run proof runs in .trellis/evidence/<N>/ of an agent/<N>-… branch")
+    .description(
+      "capture and re-run proof runs in .trellis/evidence/<N>/ of a ticket branch (<N> after policy.branchPrefix)",
+    )
     .enablePositionalOptions();
   evidence
     .command("run")

@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { EVIDENCE_ROOT } from "@trellis/core";
+import { EVIDENCE_ROOT, branchPattern, issueFromBranch } from "@trellis/core";
+import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 export class EvidenceFailure extends Error {}
@@ -46,6 +47,37 @@ export function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
     throw new EvidenceFailure(`\`git symbolic-ref HEAD\` failed: ${result.stderr.trim()}`);
   }
   return result.stdout.trim();
+}
+
+/**
+ * `branchPrefix` of the policy at the repo root, the prefix of every ticket branch; a missing or
+ * invalid policy is an `EvidenceFailure` with each problem.
+ */
+function branchPrefix(root: string): string {
+  const result = readPolicyFile(join(root, DEFAULT_POLICY_PATH));
+  if ("policy" in result) return result.policy.branchPrefix;
+  throw new EvidenceFailure(
+    [
+      `the ticket branch prefix (branchPrefix) comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
+      ...result.problems.map((problem) => `  ${problem}`),
+      "fix the policy, then check it: trellis policy check",
+    ].join("\n"),
+  );
+}
+
+/**
+ * The ticket branch of the checkout at `cwd`: the repo root, the issue of a
+ * `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
+ * `branchPrefix` comes from the repo's `.trellis/policy.json`.
+ */
+export function ticketBranch(
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): { root: string; issue: number | null; pattern: string } {
+  const branch = currentBranch(cwd, env);
+  const root = repoRoot(cwd);
+  const prefix = branchPrefix(root);
+  return { root, issue: issueFromBranch(branch, prefix), pattern: branchPattern(prefix) };
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {
