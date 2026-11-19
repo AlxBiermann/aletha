@@ -10,6 +10,7 @@ import {
   sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
+import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
@@ -139,8 +140,17 @@ export function renderSummary(runs, transcriptOf) {
 /** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
 export const EVIDENCE_RUN_ENV = "TRELLIS_EVIDENCE_RUN";
 
-/** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
-const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
+/**
+ * Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. The
+ * App config is one too: with it, `tools/identity/app-token.mjs` mints an installation token.
+ */
+const TOKEN_VARS = [
+  "GH_TOKEN",
+  "GITHUB_TOKEN",
+  "GH_ENTERPRISE_TOKEN",
+  "GITHUB_ENTERPRISE_TOKEN",
+  APP_CONFIG_ENV,
+];
 
 /**
  * The exact environment of a proof command: `parentEnv` without credentials, with colour off and

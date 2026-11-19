@@ -1,4 +1,4 @@
-// Advisory guard against shell commands that bypass the Trellis ship path.
+// Advisory guard against shell commands that bypass the Trellis ship path or reveal a token.
 // Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on
 // stdout); hook input it cannot read or parse is denied.
 //
@@ -45,6 +45,8 @@ const REASONS = {
   pushMain: `pushing to main is blocked. Work on the ticket branch and finish with ${SHIP}.`,
   commitNoVerify: `\`git commit --no-verify\` / \`-n\` is blocked. Commit normally, fix what the hooks report, and finish with ${SHIP}.`,
   hooksPath: `changing core.hooksPath disables the Trellis git hooks. Keep them and finish with ${SHIP}.`,
+  credential: `a credential helper's reply holds a token (\`app-token.mjs git-credential\`, \`git credential fill\`); git calls the helper, an agent never needs to. Use \`git\` and \`gh\` directly and finish with ${SHIP}.`,
+  appTokenExec: `\`app-token.mjs exec\` runs only \`gh\` or \`git\`, and never a command that names GH_TOKEN or shows a token: the child holds the App's installation token. Finish with ${SHIP}.`,
 };
 
 function deny(key) {
@@ -462,11 +464,70 @@ function checkArgv(argv, depth) {
   return ALLOW;
 }
 
+// The App token helper `tools/identity/app-token.mjs` (#123): its `git-credential` reply and the
+// child of its `exec` hold an installation token that can push and merge.
+const APP_TOKEN = "app-token.mjs";
+const SCRIPT_RUNNERS = new Set(["node", "bun", "deno"]);
+const EXEC_PROGRAMS = new Set(["gh", "git"]);
+const TOKEN_NAME = /GH_TOKEN|GITHUB_TOKEN/;
+const SHOW_TOKEN = new Set(["-t", "--show-token"]);
+
+// Where a command runs app-token.mjs: `{ rest, exact }` with the words after the script; `exact`
+// when the script word names app-token.mjs rather than being built at run time. Otherwise null.
+function appTokenCall(program, args) {
+  if (program === APP_TOKEN) return { rest: args, exact: true };
+  if (!SCRIPT_RUNNERS.has(program)) return null;
+  const index = args.findIndex(
+    (arg) => basename(arg) === APP_TOKEN || (DYNAMIC_WORD.test(arg) && !arg.startsWith("-")),
+  );
+  if (index === -1) return null;
+  return { rest: args.slice(index + 1), exact: basename(args[index]) === APP_TOKEN };
+}
+
+// `git credential fill` prints what the configured credential helpers answer.
+function isCredentialFill(program, args) {
+  const index = args.indexOf("credential");
+  return program === "git" && index !== -1 && args[index + 1] === "fill";
+}
+
+// `gh auth token` and `gh auth status --show-token` print the token gh uses.
+function showsToken(program, args) {
+  if (program !== "gh" || args[0] !== "auth") return false;
+  return args[1] === "token" || args.some((arg) => SHOW_TOKEN.has(arg));
+}
+
+// The command `app-token.mjs exec [--] <cmd…>` runs: only gh or git, then checked like any other.
+function checkExecWrapped(argv, depth) {
+  if (argv.some((word) => TOKEN_NAME.test(word))) return deny("appTokenExec");
+  const { program, args } = resolveProgram(argv);
+  if (!EXEC_PROGRAMS.has(program) || showsToken(program, args)) return deny("appTokenExec");
+  return checkSegment(argv, depth + 1);
+}
+
+function checkAppToken(argv, depth) {
+  const { program, args } = resolveProgram(argv);
+  if (isCredentialFill(program, args)) return deny("credential");
+  const call = appTokenCall(program, args);
+  if (call === null) return ALLOW;
+  const [sub = "", ...more] = call.rest;
+  if (sub === "git-credential" || (call.exact && DYNAMIC_WORD.test(sub))) {
+    return deny("credential");
+  }
+  if (sub !== "exec") return ALLOW;
+  return checkExecWrapped(more[0] === "--" ? more.slice(1) : more, depth);
+}
+
+// One simple command: the general rules, then the App token rules.
+function checkSegment(argv, depth) {
+  const verdict = checkArgv(argv, depth);
+  return verdict.allowed ? checkAppToken(argv, depth) : verdict;
+}
+
 function inspect(cmd, depth) {
   if (depth > MAX_DEPTH) return ALLOW;
   const { segments, nested } = parse(cmd);
   for (const argv of segments) {
-    const verdict = checkArgv(argv, depth);
+    const verdict = checkSegment(argv, depth);
     if (!verdict.allowed) return verdict;
   }
   for (const inner of nested) {

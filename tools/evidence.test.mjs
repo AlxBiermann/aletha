@@ -51,6 +51,13 @@ describe("proof environment", () => {
     for (const name of TOKENS) expect(Object.hasOwn(env, name)).toBe(false);
     expect(parent.GH_TOKEN).toBe("secret");
   });
+
+  it("removes TRELLIS_APP_CONFIG, so a proof cannot mint an App token", () => {
+    const parent = { PATH: "/usr/bin", TRELLIS_APP_CONFIG: "/home/a/.config/trellis/app.json" };
+    const env = proofEnv(parent);
+    expect(Object.hasOwn(env, "TRELLIS_APP_CONFIG")).toBe(false);
+    expect(env.PATH).toBe("/usr/bin");
+  });
 });
 
 describe("upsertRun", () => {

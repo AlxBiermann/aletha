@@ -95,6 +95,33 @@ const forbidden = [
   "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
   "export GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\"",
   "env GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git push",
+  // The App token helper: its credential reply and the child of `exec` hold a token (#123)
+  "node tools/identity/app-token.mjs git-credential get",
+  "node ./tools/identity/app-token.mjs git-credential get < req.txt",
+  "printf 'protocol=https\\nhost=github.com\\n' | node tools/identity/app-token.mjs git-credential get",
+  "node --no-warnings tools/identity/app-token.mjs git-credential get",
+  "cd tools/identity && node app-token.mjs git-credential get",
+  "TRELLIS_APP_CONFIG=/x.json env node tools/identity/app-token.mjs git-credential get",
+  "pnpm exec node tools/identity/app-token.mjs git-credential get",
+  "bash -c 'node tools/identity/app-token.mjs git-credential get'",
+  "tools/identity/app-token.mjs git-credential get",
+  'node tools/identity/app-token.mjs "$OP" get',
+  'node "$HELPER" git-credential get',
+  "printf 'protocol=https\\nhost=github.com\\n' | git credential fill",
+  "git -C /tmp/repo credential fill",
+  "node tools/identity/app-token.mjs exec -- gh pr merge 1 --squash",
+  "node tools/identity/app-token.mjs exec gh pr merge 1",
+  "node tools/identity/app-token.mjs exec -- git push --force",
+  "node tools/identity/app-token.mjs exec -- gh auth token",
+  "node tools/identity/app-token.mjs exec -- gh auth status --show-token",
+  "node tools/identity/app-token.mjs exec -- gh auth status -t",
+  "node tools/identity/app-token.mjs exec -- printenv",
+  "node tools/identity/app-token.mjs exec -- printenv GH_TOKEN",
+  "node tools/identity/app-token.mjs exec -- env",
+  "node tools/identity/app-token.mjs exec -- bash -c 'echo $GH_TOKEN'",
+  "node tools/identity/app-token.mjs exec -- sh -c env",
+  "node tools/identity/app-token.mjs exec -- node -e 'console.log(process.env)'",
+  "node tools/identity/app-token.mjs exec -- gh api -H 'X: GH_TOKEN' user",
 ];
 
 const allowed = [
@@ -133,6 +160,13 @@ const allowed = [
   "export GIT_CONFIG_COUNT=0",
   "gh auth status",
   "bash tools/smoke.sh",
+  "node tools/identity/app-token.mjs check",
+  "node tools/identity/app-token.mjs exec -- gh pr view 12",
+  "node tools/identity/app-token.mjs exec -- pnpm exec gh pr create --title x --body y",
+  "node tools/identity/app-token.mjs exec -- git push -u origin HEAD",
+  "git credential-cache exit",
+  "git commit -m 'git credential fill is denied'",
+  "node tools/ticket.mjs ship -- exec git-credential",
 ];
 
 describe("checkCommand", () => {
