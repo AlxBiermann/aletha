@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-18
+last_verified: 2026-11-19
 status: verified
 ---
 
@@ -12,6 +12,10 @@ status: verified
 
 - Validates `.trellis/policy.json` in the working directory against schema version 1.
 - Takes an optional path argument to validate another policy file.
+- The code-owner keys are optional and come as a pair: `codeOwner` (a GitHub login, letters,
+  digits and `-`) and `agentPaths` (a non-empty list of globs with the restrictions of
+  `protectedPaths`). One without the other is invalid, naming the missing key
+  (`agentPaths: required with codeOwner`).
 - Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem
   starting with the dotted key path (for example `protectedPaths: …`), and exits 1.
@@ -28,8 +32,10 @@ checked. A user sees a single `policy ok` line, or `policy invalid` followed by 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs policy-check`. It copies
 `fixtures/policy/valid/` and `fixtures/policy/invalid/` (the second lacks `protectedPaths`) into
 `trellis-verify-*` temp directories, runs `policy check` in each, and asserts exit 0 with
-`policy ok` for the valid copy and exit 1 naming `protectedPaths` for the invalid one. Both
-transcripts are printed; the temp directories are removed afterwards.
+`policy ok` for the valid copy and exit 1 naming `protectedPaths` for the invalid one. In the valid
+copy it then checks `fixtures/codeowners/policy.json` (accepted, `policy ok: code-owner.json`) and
+that policy without `agentPaths` (exit 1, `agentPaths: required with codeOwner`). Every transcript
+is printed; the temp directories are removed afterwards.
 
 ## Gotchas
 

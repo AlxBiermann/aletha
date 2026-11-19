@@ -1,0 +1,68 @@
+---
+covers:
+  - "packages/core/src/codeowners*"
+  - "packages/core/src/policy.*"
+  - "packages/cli/src/policy/**"
+  - "packages/cli/src/gate/**"
+last_verified: 2026-11-19
+status: verified
+---
+
+# gate codeowners
+
+## Sub-features
+
+- Renders the `CODEOWNERS` file that the code-owner keys of `.trellis/policy.json` in the working
+  directory (or of `--policy <path>`) imply, and prints it to stdout with exit 0. The file fails
+  closed: three header comment lines (generated from `.trellis/policy.json`, the regeneration
+  command `trellis gate codeowners > .github/CODEOWNERS`, the rule that the last match wins), then
+  `* @<codeOwner>` (everything is owned), one line per `agentPaths` pattern without an owner (the
+  allowlist is unowned), and one line per `protectedPaths` pattern with `@<codeOwner>` (protected
+  paths inside the allowlist are owned again).
+- Translates each policy glob: a pattern starting with `**/` is kept, any other gets a leading `/`,
+  so it is anchored at the root as the policy matcher is (`tools/**` becomes `/tools/**`).
+- Refuses a pattern CODEOWNERS cannot express (whitespace, `#`, `\`): prints
+  `codeowners: cannot render <path>` and one line per pattern with its key path and index
+  (`agentPaths.5: CODEOWNERS cannot express …`), exit 1.
+- Refuses a policy without `codeOwner` and `agentPaths` with a `(root)` line naming both, exit 1.
+  One of the two keys alone is an invalid policy: `policy invalid: <path>` with
+  `agentPaths: required with codeOwner` (or the reverse), exit 1.
+- `--check <file>`: compares the file with the rendering. Equal: `codeowners ok: <file>`, exit 0.
+  Different: on stderr `codeowners: <file> differs from the rendering of <policy> at line <n>`,
+  the expected and the found line JSON-quoted (`(end of file)` past the last line), and a `fix:`
+  line with the command that regenerates the file; exit 1. An unreadable file: `codeowners:` and
+  the read error, exit 1.
+- `fixtures/codeowners/` (a policy and its expected `CODEOWNERS`) pins the exact text that Stage 0
+  must produce too (#128).
+
+## How to get to it (user POV)
+
+From the root of a repo whose policy has `codeOwner` and `agentPaths`, run
+`trellis gate codeowners > .github/CODEOWNERS` to write the file and
+`trellis gate codeowners --check .github/CODEOWNERS` to verify it is current. During development
+the command is `node packages/cli/src/bin.ts gate codeowners`. A user sees the file text, the line
+`codeowners ok`, or the first differing line with the command that fixes it.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-trellis/scripts/drive.mjs gate-codeowners`. It copies
+`fixtures/codeowners/` into a `trellis-verify-*` temp directory and asserts: `--policy policy.json`
+prints the fixture `CODEOWNERS`; with the policy copied to `.trellis/policy.json`,
+`--check CODEOWNERS` without `--policy` exits 0 with `codeowners ok: CODEOWNERS`; a copy with an
+appended `/docs/ @someone` line exits 1 naming the line past the rendering's end and the `fix:`
+command; a copy whose `/tools/**` line lost its owner exits 1 showing both versions of that line.
+It writes three policies into the copy: one without both code-owner keys exits 1 (`codeOwner and
+agentPaths are required`), one with `codeOwner` only exits 1 as an invalid policy naming
+`agentPaths`, and one with an `agentPaths` pattern holding a space exits 1 naming its index.
+
+## Gotchas
+
+- CODEOWNERS paths are case sensitive and the policy's `protectedPaths` matching is not: a case
+  variant of a protected file inside the allowlist (`packages/cli/TSCONFIG.json` under
+  `packages/**`) is unowned in the rendered file while `trellis gate protected-paths` still asks
+  for a human. The `protected-paths` verdict is the stricter of the two.
+- CODEOWNERS follows gitignore rules, under which `/README.md` would also cover a directory of that
+  name and everything below it, while the policy matcher matches only the file (not verified on
+  GitHub). Agent paths written as directory globs (`docs/**`) or exact files avoid the difference.
+- The rendering does not depend on `--policy`: the header always names `.trellis/policy.json`, so
+  Stage 0 and the CLI produce the same bytes for the same policy.

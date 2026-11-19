@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { protectedFiles } from "@trellis/core";
+import { humanMergeFiles } from "@trellis/core";
 import { readPolicyFile, reportInvalidPolicy } from "../policy/index.ts";
 
 // Output and exit codes equal Stage 0's `tools/gate/checks/protected-paths.mjs`:
 // `.github/workflows/protected-paths.yml` accepts exactly these two result shapes. The list
 // parsing and the name display below are Stage 0's too; fixtures/protected-paths/lists.json pins
-// both implementations.
+// both implementations. Stage 0 does not read `agentPaths` yet (#128); for a policy without them
+// both give the same verdicts.
 const HITS_HEADER = "protected paths touched; this change needs a human merge:";
 const NUL_IN_LINES = "the list holds a NUL byte; pass -z to read it NUL-separated";
 
@@ -62,8 +63,9 @@ export function displayName(file: string): string {
 }
 
 /**
- * Checks the paths listed in `filesFrom` (see `parseFileList`; `nul` for `-z`) against
- * `protectedPaths` of the policy at `policyPath`; returns the exit code.
+ * Checks the paths listed in `filesFrom` (see `parseFileList`; `nul` for `-z`) against the policy
+ * at `policyPath` with `humanMergeFiles`: protected paths, and paths outside `agentPaths` when the
+ * policy has them; returns the exit code.
  */
 export function checkProtectedPaths(filesFrom: string, policyPath: string, nul: boolean): number {
   let files: string[];
@@ -78,7 +80,7 @@ export function checkProtectedPaths(filesFrom: string, policyPath: string, nul: 
     reportInvalidPolicy(policyPath, result.problems);
     return 1;
   }
-  const hits = protectedFiles(files, result.policy.protectedPaths);
+  const hits = humanMergeFiles(files, result.policy);
   if (hits.length === 0) {
     console.log(`no protected paths touched (${String(files.length)} files checked)`);
     return 0;

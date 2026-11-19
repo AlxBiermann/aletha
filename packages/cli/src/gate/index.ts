@@ -1,14 +1,18 @@
 import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
+import { runCodeowners } from "./codeowners.ts";
 import { checkProtectedPaths } from "./protected-paths.ts";
 
-/** `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]`. */
+/**
+ * `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]` and
+ * `trellis gate codeowners [--policy <path>] [--check <file>]`.
+ */
 export function gateCommand(): Command {
   const gate = new Command("gate").description("deterministic checks that decide a merge");
   gate
     .command("protected-paths")
     .description(
-      "fail when a listed file matches protectedPaths of the policy (needs a human merge)",
+      "fail when a listed file matches protectedPaths or lies outside agentPaths of the policy (needs a human merge)",
     )
     .requiredOption(
       "--files-from <file>",
@@ -21,5 +25,13 @@ export function gateCommand(): Command {
         process.exitCode = checkProtectedPaths(filesFrom, policy, z === true);
       },
     );
+  gate
+    .command("codeowners")
+    .description("print the CODEOWNERS file the policy implies (codeOwner, agentPaths)")
+    .option("--policy <path>", "policy file", DEFAULT_POLICY_PATH)
+    .option("--check <file>", "instead, fail naming the first line where <file> differs from it")
+    .action(({ policy, check }: { policy: string; check?: string | undefined }) => {
+      process.exitCode = runCodeowners(policy, check);
+    });
   return gate;
 }

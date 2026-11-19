@@ -63,7 +63,8 @@ makes it current again. In the second copy, `run` is refused naming `bot/<N>-…
 - In GitHub Actions `GITHUB_HEAD_REF` names the PR branch; a test or drive that runs the CLI in a
   temp repo must drop it (and `GITHUB_ACTIONS`), or the CLI writes the bundle of the PR's issue.
 - A temp repo for the CLI needs a valid `.trellis/policy.json`; without it every subcommand is
-  refused, `rerun --check` included.
+  refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
+  `agentPaths` (or the reverse) is refused, while Stage 0 ignores both keys until #128.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof

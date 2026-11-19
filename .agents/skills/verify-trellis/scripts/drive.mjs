@@ -158,6 +158,9 @@ const FIXTURE_FILES = [
   "protected-paths/repo/policies/no-protected-paths.json",
   "protected-paths/repo/policies/unsupported-glob.json",
   "protected-paths/lists.json",
+  "protected-paths/agent-paths-policy.json",
+  "codeowners/policy.json",
+  "codeowners/CODEOWNERS",
   "ratchet/two-violations.json",
   "ratchet/three-violations.json",
   "ratchet/one-violation.json",
@@ -630,6 +633,76 @@ const FEATURES = {
       initGitRepo(offBranch);
       driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     }),
+  "gate-codeowners": () =>
+    withFixtures(["codeowners"], (dir) => {
+      const expected = readFileSync(join(dir, "CODEOWNERS"), "utf8");
+      expectRun({
+        label: "prints the CODEOWNERS file the policy implies",
+        args: ["gate", "codeowners", "--policy", "policy.json"],
+        cwd: dir,
+        exit: 0,
+        includes: [expected],
+      });
+      mkdirSync(join(dir, ".trellis"));
+      cpSync(join(dir, "policy.json"), join(dir, ".trellis/policy.json"));
+      expectRun({
+        label: "--check without --policy reads .trellis/policy.json and accepts the rendering",
+        args: ["gate", "codeowners", "--check", "CODEOWNERS"],
+        cwd: dir,
+        exit: 0,
+        includes: ["codeowners ok: CODEOWNERS\n"],
+      });
+      writeFileSync(join(dir, "stale"), `${expected}/docs/ @someone\n`);
+      expectRun({
+        label: "--check names the first line of a stale file",
+        args: ["gate", "codeowners", "--policy", "policy.json", "--check", "stale"],
+        cwd: dir,
+        exit: 1,
+        includes: [
+          `codeowners: stale differs from the rendering of policy.json at line ${expected.split("\n").length}\n`,
+          '  found:    "/docs/ @someone"\n',
+          "  fix: trellis gate codeowners --policy policy.json > stale\n",
+        ],
+      });
+      writeFileSync(
+        join(dir, "unowned"),
+        expected.replace("/tools/** @example-owner", "/tools/**"),
+      );
+      expectRun({
+        label: "--check rejects a protected line whose owner was removed",
+        args: ["gate", "codeowners", "--policy", "policy.json", "--check", "unowned"],
+        cwd: dir,
+        exit: 1,
+        includes: ['  expected: "/tools/** @example-owner"\n', '  found:    "/tools/**"\n'],
+      });
+      const policy = JSON.parse(readFileSync(join(dir, "policy.json"), "utf8"));
+      const { codeOwner, agentPaths, ...withoutModel } = policy;
+      writeFileSync(join(dir, "no-model.json"), JSON.stringify(withoutModel));
+      expectRun({
+        label: "a policy without codeOwner and agentPaths cannot be rendered",
+        args: ["gate", "codeowners", "--policy", "no-model.json"],
+        cwd: dir,
+        exit: 1,
+        includes: ["  (root): codeOwner and agentPaths are required to render CODEOWNERS\n"],
+      });
+      writeFileSync(join(dir, "owner-only.json"), JSON.stringify({ ...withoutModel, codeOwner }));
+      expectRun({
+        label: "codeOwner without agentPaths is an invalid policy",
+        args: ["gate", "codeowners", "--policy", "owner-only.json"],
+        cwd: dir,
+        exit: 1,
+        includes: ["policy invalid: owner-only.json\n", "  agentPaths: required with codeOwner\n"],
+      });
+      const spaced = { ...policy, agentPaths: [...agentPaths, "docs/a b.md"] };
+      writeFileSync(join(dir, "space.json"), JSON.stringify(spaced));
+      expectRun({
+        label: "a pattern CODEOWNERS cannot express is refused with its index",
+        args: ["gate", "codeowners", "--policy", "space.json"],
+        cwd: dir,
+        exit: 1,
+        includes: [`  agentPaths.${agentPaths.length}: CODEOWNERS cannot express whitespace`],
+      });
+    }),
   "gate-protected-paths": () =>
     withFixtures(["protected-paths/repo"], (repo) => {
       expectRun({
@@ -731,6 +804,48 @@ const FEATURES = {
         writeFileSync(join(repo, file), list);
         expectSameAsStage0(repo, file, null, nul);
       });
+      cpSync(
+        join(FIXTURES, "protected-paths/agent-paths-policy.json"),
+        join(repo, "policies/agent-paths.json"),
+      );
+      writeFileSync(
+        join(repo, "lists/agent-paths.txt"),
+        "Packages/a.ts\npackages/core/src/a.ts\n.gitignore\npackages/cli/tsconfig.json\n",
+      );
+      expectRun({
+        label: "agentPaths: a case variant and an unlisted root file are outside; protected wins",
+        args: [
+          "gate",
+          "protected-paths",
+          "--files-from",
+          "lists/agent-paths.txt",
+          "--policy",
+          "policies/agent-paths.json",
+        ],
+        cwd: repo,
+        exit: 1,
+        includes: [
+          "protected paths touched; this change needs a human merge:\n" +
+            "Packages/a.ts ← (outside agentPaths)\n" +
+            ".gitignore ← (outside agentPaths)\n" +
+            "packages/cli/tsconfig.json ← **/tsconfig*.json\n",
+        ],
+      });
+      writeFileSync(join(repo, "lists/agent-paths-clean.txt"), "packages/core/src/a.ts\n");
+      expectRun({
+        label: "agentPaths: a file inside the allowlist passes",
+        args: [
+          "gate",
+          "protected-paths",
+          "--files-from",
+          "lists/agent-paths-clean.txt",
+          "--policy",
+          "policies/agent-paths.json",
+        ],
+        cwd: repo,
+        exit: 0,
+        includes: ["no protected paths touched (1 files checked)\n"],
+      });
     }),
   "map-drift": () => {
     const map = ".agents/skills/verify-demo/features/greet.md";
@@ -821,6 +936,24 @@ const FEATURES = {
         cwd: invalid,
         exit: 1,
         includes: ["policy invalid: .trellis/policy.json", "protectedPaths"],
+      });
+      const owned = JSON.parse(readFileSync(join(FIXTURES, "codeowners/policy.json"), "utf8"));
+      writeFileSync(join(valid, "code-owner.json"), JSON.stringify(owned));
+      expectRun({
+        label: "policy with codeOwner and agentPaths is accepted",
+        args: ["policy", "check", "code-owner.json"],
+        cwd: valid,
+        exit: 0,
+        includes: ["policy ok: code-owner.json"],
+      });
+      delete owned.agentPaths;
+      writeFileSync(join(valid, "owner-only.json"), JSON.stringify(owned));
+      expectRun({
+        label: "policy with codeOwner but without agentPaths is rejected",
+        args: ["policy", "check", "owner-only.json"],
+        cwd: valid,
+        exit: 1,
+        includes: ["policy invalid: owner-only.json\n", "  agentPaths: required with codeOwner\n"],
       });
     }),
   ratchet: () =>

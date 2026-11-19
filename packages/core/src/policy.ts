@@ -1,40 +1,55 @@
 import { z } from "zod";
 
+/** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
+const globPattern = z
+  .string()
+  .min(1)
+  .regex(
+    /^[^{}[\]!]*$/,
+    "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+  );
+
 /** Schema of `.trellis/policy.json`, schema version 1. */
-const policySchema = z.object({
-  schema: z.literal(1),
-  board: z.object({
-    owner: z.string().min(1),
-    number: z.number().int().positive(),
-    repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
-  }),
-  branchPrefix: z.string().min(1),
-  wip: z.object({
-    maxInProgress: z.number().int().positive(),
-  }),
-  // The Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally.
-  protectedPaths: z
-    .array(
-      z
-        .string()
-        .min(1)
-        .regex(
-          /^[^{}[\]!]*$/,
-          "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
-        ),
-    )
-    .min(1, "must list at least one pattern"),
-  autoMerge: z.object({
-    enabled: z.boolean(),
-    mode: z.enum(["native", "poll"]),
-    method: z.enum(["merge", "squash", "rebase"]),
-    override: z.object({
-      grantedBy: z.string().min(1),
-      grantedAt: z.iso.date(),
-      reason: z.string().min(1),
+const policySchema = z
+  .object({
+    schema: z.literal(1),
+    board: z.object({
+      owner: z.string().min(1),
+      number: z.number().int().positive(),
+      repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
     }),
-  }),
-});
+    branchPrefix: z.string().min(1),
+    wip: z.object({
+      maxInProgress: z.number().int().positive(),
+    }),
+    protectedPaths: z.array(globPattern).min(1, "must list at least one pattern"),
+    // The code-owner model (`humanMergeFiles`, `renderCodeowners`), both keys or neither: the
+    // GitHub login that owns every path outside `agentPaths` and every protected path, and the
+    // allowlist of paths an agent may change without a human merge.
+    codeOwner: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+$/, "expected a GitHub login (letters, digits and -)")
+      .optional(),
+    agentPaths: z.array(globPattern).min(1, "must list at least one pattern").optional(),
+    autoMerge: z.object({
+      enabled: z.boolean(),
+      mode: z.enum(["native", "poll"]),
+      method: z.enum(["merge", "squash", "rebase"]),
+      override: z.object({
+        grantedBy: z.string().min(1),
+        grantedAt: z.iso.date(),
+        reason: z.string().min(1),
+      }),
+    }),
+  })
+  .superRefine((policy, ctx) => {
+    if (policy.codeOwner !== undefined && policy.agentPaths === undefined) {
+      ctx.addIssue({ code: "custom", path: ["agentPaths"], message: "required with codeOwner" });
+    }
+    if (policy.agentPaths !== undefined && policy.codeOwner === undefined) {
+      ctx.addIssue({ code: "custom", path: ["codeOwner"], message: "required with agentPaths" });
+    }
+  });
 
 export type Policy = z.infer<typeof policySchema>;
 

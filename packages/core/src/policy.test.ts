@@ -64,4 +64,38 @@ describe("parsePolicy", () => {
   it("puts every issue into the error message", () => {
     expect(() => parsePolicy({})).toThrow(/board: [\s\S]*protectedPaths: /);
   });
+
+  it("accepts the code-owner keys together and a policy without both", () => {
+    const owned = { ...policy, codeOwner: "Example-Owner-1", agentPaths: ["packages/**"] };
+    expect(parsePolicy(owned)).toEqual(owned);
+    expect(parsePolicy(policy)).not.toHaveProperty("codeOwner");
+  });
+
+  it("requires codeOwner and agentPaths together", () => {
+    expect(issuesOf({ ...policy, codeOwner: "example" })).toEqual([
+      "agentPaths: required with codeOwner",
+    ]);
+    expect(issuesOf({ ...policy, agentPaths: ["packages/**"] })).toEqual([
+      "codeOwner: required with agentPaths",
+    ]);
+  });
+
+  it("rejects a codeOwner that is not a GitHub login", () => {
+    for (const codeOwner of ["@example", "org/team", "", "a b"]) {
+      expect(issuesOf({ ...policy, codeOwner, agentPaths: ["packages/**"] })).toEqual([
+        "codeOwner: expected a GitHub login (letters, digits and -)",
+      ]);
+    }
+  });
+
+  it("restricts agentPaths like protectedPaths", () => {
+    const owned = { ...policy, codeOwner: "example" };
+    expect(issuesOf({ ...owned, agentPaths: ["packages/**", "src/{a,b}/**"] })).toEqual([
+      "agentPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+    ]);
+    expect(issuesOf({ ...owned, agentPaths: [] })).toEqual([
+      "agentPaths: must list at least one pattern",
+    ]);
+    expect(issuesOf({ ...owned, agentPaths: [""] })[0]).toMatch(/^agentPaths\.0: /);
+  });
 });
