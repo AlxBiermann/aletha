@@ -471,12 +471,13 @@ correct this paragraph.
   other runners, wrappers, `xargs`, case variants and expanded words where they are run), and
   lets `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`
   (no `--jq`, no `--` passing flags to git) and `git fetch|ls-remote|push` (no `--upload-pack`,
-  `--receive-pack`, `--exec`), of literal words only, with no variable assignment but
-  `TRELLIS_APP_CONFIG`, checked by the same rules and never with a word naming `GH_TOKEN`: the
-  child holds the token. Hook input it cannot read is denied. The
-  guard is advisory: it runs from the working tree, so the agent it guards can edit it, and it
-  sees only the command line: not the scripts a command runs (a quoted command handed to
-  `with-copy.mjs` or `evidence.mjs run` is data to it), not git hooks or config, and not the
+  `--receive-pack`, `--exec`), without variables, substitutions or expanded option words, with no
+  variable assignment but `TRELLIS_APP_CONFIG`, checked by the same rules and never with a word
+  naming `GH_TOKEN`: the child holds the token. Hook input it cannot read is denied. The guard is
+  advisory: it runs from the working tree, so the agent it guards can edit it, and it sees only the
+  command line: not the scripts a command runs (a quoted command handed to `with-copy.mjs` or
+  `evidence.mjs run` is data to it; its parser drops quotes, so quoted text with whitespace counts
+  as data), not git hooks or config, and not the
   environment (an editor, pager or ssh variable exported earlier still reaches the child of
   `exec`). The real controls are the base-branch CI checks above and a separate,
   least-privilege agent identity (#29).
