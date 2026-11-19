@@ -28,7 +28,10 @@ const policySchema = z
     // allowlist of paths an agent may change without a human merge.
     codeOwner: z
       .string()
-      .regex(/^[A-Za-z0-9-]+$/, "expected a GitHub login (letters, digits and -)")
+      .regex(
+        /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/,
+        "expected a GitHub login (1 to 39 letters, digits or inner single hyphens)",
+      )
       .optional(),
     agentPaths: z.array(globPattern).min(1, "must list at least one pattern").optional(),
     autoMerge: z.object({

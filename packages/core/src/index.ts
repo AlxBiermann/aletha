@@ -9,7 +9,6 @@ export {
 } from "./baseline.ts";
 export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
-export type { CodeownersDifference } from "./codeowners.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,

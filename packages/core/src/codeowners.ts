@@ -6,14 +6,19 @@ import type { Policy } from "./policy.ts";
 // paths are case sensitive, so a case variant of an agent path (`Packages/x`) stays owned.
 
 /** The rendered file's header; it names the policy as the source and the regeneration command. */
-export const CODEOWNERS_HEADER = [
+const CODEOWNERS_HEADER = [
   "# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.",
   "# Regenerate: trellis gate codeowners > .github/CODEOWNERS",
   "# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.",
 ] as const;
 
-/** Characters a CODEOWNERS pattern cannot hold: whitespace separates owners, `#` starts a comment, `\` escapes. */
-const INEXPRESSIBLE = /[\s#\\]/;
+/**
+ * Patterns CODEOWNERS cannot express as the policy means them: whitespace separates owners, `#`
+ * starts a comment, `\` escapes, a control character has no place in the file, and a trailing `/`
+ * makes CODEOWNERS match a whole directory where the policy matcher matches no file.
+ */
+const INEXPRESSIBLE = /[\s#\\\p{Cc}]|\/$/u;
+const INEXPRESSIBLE_REASON = "whitespace, a control character, # or \\, or a trailing /";
 
 /** The policy cannot be rendered; `issues` holds one `<key.path>: <message>` line per problem. */
 export class CodeownersError extends Error {
@@ -36,7 +41,7 @@ function inexpressible(key: string, patterns: readonly string[]): string[] {
   return patterns.flatMap((pattern, index) =>
     INEXPRESSIBLE.test(pattern)
       ? [
-          `${key}.${String(index)}: CODEOWNERS cannot express whitespace, # or \\ in ${JSON.stringify(pattern)}`,
+          `${key}.${String(index)}: CODEOWNERS cannot express ${INEXPRESSIBLE_REASON} in ${JSON.stringify(pattern)}`,
         ]
       : [],
   );

@@ -81,11 +81,16 @@ describe("parsePolicy", () => {
   });
 
   it("rejects a codeOwner that is not a GitHub login", () => {
-    for (const codeOwner of ["@example", "org/team", "", "a b"]) {
+    const tooLong = "a".repeat(40);
+    for (const codeOwner of ["@example", "org/team", "", "a b", "-", "a--b", "-a", "a-", tooLong]) {
       expect(issuesOf({ ...policy, codeOwner, agentPaths: ["packages/**"] })).toEqual([
-        "codeOwner: expected a GitHub login (letters, digits and -)",
+        "codeOwner: expected a GitHub login (1 to 39 letters, digits or inner single hyphens)",
       ]);
     }
+    const longest = "a".repeat(39);
+    expect(parsePolicy({ ...policy, codeOwner: longest, agentPaths: ["a/**"] }).codeOwner).toBe(
+      longest,
+    );
   });
 
   it("restricts agentPaths like protectedPaths", () => {

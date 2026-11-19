@@ -1,0 +1,47 @@
+{
+  "policy": "policy.json",
+  "cases": [
+    {
+      "name": "whitespace in an agent path",
+      "set": {
+        "agentPaths": ["packages/**", "docs/a b.md"]
+      },
+      "issues": [
+        "agentPaths.1: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/a b.md\""
+      ]
+    },
+    {
+      "name": "# and backslash in protected paths",
+      "set": {
+        "protectedPaths": ["tools/#x", "tools/**", "a\\b"]
+      },
+      "issues": [
+        "protectedPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"tools/#x\"",
+        "protectedPaths.2: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"a\\\\b\""
+      ]
+    },
+    {
+      "name": "a trailing slash",
+      "set": {
+        "agentPaths": ["docs/"]
+      },
+      "issues": [
+        "agentPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/\""
+      ]
+    },
+    {
+      "name": "a control character",
+      "set": {
+        "agentPaths": ["docs/a\u001bb"]
+      },
+      "issues": [
+        "agentPaths.0: CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing / in \"docs/a\\u001bb\""
+      ]
+    },
+    {
+      "name": "no code-owner keys",
+      "unset": ["codeOwner", "agentPaths"],
+      "issues": ["(root): codeOwner and agentPaths are required to render CODEOWNERS"]
+    }
+  ]
+}

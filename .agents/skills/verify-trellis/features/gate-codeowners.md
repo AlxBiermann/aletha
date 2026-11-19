@@ -20,8 +20,10 @@ status: verified
   allowlist is unowned), and one line per `protectedPaths` pattern with `@<codeOwner>` (protected
   paths inside the allowlist are owned again).
 - Translates each policy glob: a pattern starting with `**/` is kept, any other gets a leading `/`,
-  so it is anchored at the root as the policy matcher is (`tools/**` becomes `/tools/**`).
-- Refuses a pattern CODEOWNERS cannot express (whitespace, `#`, `\`): prints
+  so it is anchored at the root as the policy matcher is (`tools/**` becomes `/tools/**`, `**.txt`
+  becomes `/**.txt`).
+- Refuses a pattern CODEOWNERS cannot express as the policy means it (whitespace, a control
+  character, `#`, `\`, or a trailing `/`, which CODEOWNERS reads as a whole directory): prints
   `codeowners: cannot render <path>` and one line per pattern with its key path and index
   (`agentPaths.5: CODEOWNERS cannot express …`), exit 1.
 - Refuses a policy without `codeOwner` and `agentPaths` with a `(root)` line naming both, exit 1.
@@ -32,8 +34,8 @@ status: verified
   the expected and the found line JSON-quoted (`(end of file)` past the last line), and a `fix:`
   line with the command that regenerates the file; exit 1. An unreadable file: `codeowners:` and
   the read error, exit 1.
-- `fixtures/codeowners/` (a policy and its expected `CODEOWNERS`) pins the exact text that Stage 0
-  must produce too (#128).
+- `fixtures/codeowners/` pins the exact text Stage 0 must produce too (#128): `policy.json` and its
+  expected `CODEOWNERS`, and `refused.json` with the refusals and their exact issue lines.
 
 ## How to get to it (user POV)
 

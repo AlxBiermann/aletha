@@ -125,6 +125,31 @@
       "file": "AGENTS.md",
       "needs": "AGENTS.md",
       "why": "agent instructions"
+    },
+    {
+      "file": "packages2/a.ts",
+      "needs": "(outside agentPaths)",
+      "why": "a sibling prefix of an agent directory: patterns are anchored"
+    },
+    {
+      "file": "README.md.bak",
+      "needs": "(outside agentPaths)",
+      "why": "a suffix of a listed file: patterns are anchored at the end"
+    },
+    {
+      "file": "sub/README.md",
+      "needs": "(outside agentPaths)",
+      "why": "a nested copy of a listed root file"
+    },
+    {
+      "file": "README.md/x",
+      "needs": "(outside agentPaths)",
+      "why": "a path below a listed file name"
+    },
+    {
+      "file": "packages",
+      "needs": "(outside agentPaths)",
+      "why": "the agent directory itself is not below packages/"
     }
   ]
 }

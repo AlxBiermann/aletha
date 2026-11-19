@@ -17,7 +17,8 @@
     "AGENTS.md",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
-    "P?.txt"
+    "P?.txt",
+    "**.txt"
   ],
   "codeOwner": "example-owner",
   "agentPaths": ["packages/**", "docs/**", ".agents/skills/**", "README.md", "**/*.md"],

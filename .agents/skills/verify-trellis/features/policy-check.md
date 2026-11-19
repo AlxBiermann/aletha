@@ -12,9 +12,9 @@ status: verified
 
 - Validates `.trellis/policy.json` in the working directory against schema version 1.
 - Takes an optional path argument to validate another policy file.
-- The code-owner keys are optional and come as a pair: `codeOwner` (a GitHub login, letters,
-  digits and `-`) and `agentPaths` (a non-empty list of globs with the restrictions of
-  `protectedPaths`). One without the other is invalid, naming the missing key
+- The code-owner keys are optional and come as a pair: `codeOwner` (a GitHub login: 1 to 39
+  letters, digits or inner single hyphens) and `agentPaths` (a non-empty list of globs with the
+  restrictions of `protectedPaths`). One without the other is invalid, naming the missing key
   (`agentPaths: required with codeOwner`).
 - Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem

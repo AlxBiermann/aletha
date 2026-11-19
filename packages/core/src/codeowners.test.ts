@@ -37,18 +37,23 @@ describe("renderCodeowners", () => {
   });
 
   it("refuses patterns CODEOWNERS cannot express, naming each index", () => {
+    const reason =
+      "CODEOWNERS cannot express whitespace, a control character, # or \\, or a trailing /";
     expect(
       issuesOf({
         ...policy,
-        agentPaths: ["packages/**", "docs/a b.md"],
+        agentPaths: ["packages/**", "docs/a b.md", "docs/"],
         protectedPaths: ["tools/#x", "tools/**", "a\\b"],
       }),
     ).toEqual([
-      'agentPaths.1: CODEOWNERS cannot express whitespace, # or \\ in "docs/a b.md"',
-      'protectedPaths.0: CODEOWNERS cannot express whitespace, # or \\ in "tools/#x"',
-      'protectedPaths.2: CODEOWNERS cannot express whitespace, # or \\ in "a\\\\b"',
+      `agentPaths.1: ${reason} in "docs/a b.md"`,
+      `agentPaths.2: ${reason} in "docs/"`,
+      `protectedPaths.0: ${reason} in "tools/#x"`,
+      `protectedPaths.2: ${reason} in "a\\\\b"`,
     ]);
-    expect(issuesOf({ ...policy, agentPaths: ["a\tb"] })[0]).toMatch(/^agentPaths\.0: /);
+    for (const pattern of ["a\tb", "a\0b", "a\u001bb", "a\u0085b"]) {
+      expect(issuesOf({ ...policy, agentPaths: [pattern] })[0]).toMatch(/^agentPaths\.0: /);
+    }
   });
 
   it("refuses a policy without codeOwner and agentPaths", () => {

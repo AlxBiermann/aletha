@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { humanMergeFiles, parsePolicy, protectedFiles, renderCodeowners } from "@trellis/core";
+import {
+  CodeownersError,
+  humanMergeFiles,
+  parsePolicy,
+  protectedFiles,
+  renderCodeowners,
+} from "@trellis/core";
 import { describe, expect, it } from "vitest";
 
 // The code-owner model on the shared fixtures that Stage 0 reads too (#128): the human-merge
@@ -53,5 +59,24 @@ describe("shared CODEOWNERS rendering", () => {
   it("renders fixtures/codeowners/policy.json to fixtures/codeowners/CODEOWNERS", () => {
     const rendered = renderCodeowners(parsePolicy(readJson("codeowners/policy.json")));
     expect(rendered).toBe(readFileSync(join(FIXTURES, "codeowners/CODEOWNERS"), "utf8"));
+  });
+});
+
+const refused = readJson("codeowners/refused.json") as {
+  policy: string;
+  cases: { name: string; set?: object; unset?: string[]; issues: string[] }[];
+};
+
+describe("shared CODEOWNERS refusals", () => {
+  it.each(refused.cases)("$name", ({ set, unset = [], issues }) => {
+    const input = { ...(readJson(join("codeowners", refused.policy)) as object), ...set };
+    for (const key of unset) Reflect.deleteProperty(input, key);
+    const policy = parsePolicy(input);
+    expect(() => renderCodeowners(policy)).toThrow(CodeownersError);
+    try {
+      renderCodeowners(policy);
+    } catch (error) {
+      expect((error as CodeownersError).issues).toEqual(issues);
+    }
   });
 });
