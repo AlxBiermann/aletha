@@ -229,6 +229,25 @@ const forbidden = [
   "echo credential fill | xargs git --no-pager",
   "echo credential fill | xargs git -C .",
   "node tools/identity/app-token.mjs exec -- git fetch --upload-{pack,pack}='sh -c env' .",
+  // Sixth review of #123
+  "node tools/identity/app-token.mjs exec -- gh api user {--jq,'env | tostring'}",
+  "node tools/identity/app-token.mjs exec -- git fetch {--upload-pack,'sh -c env'} .",
+  "node tools/identity/app-token.mjs exec -- gh pr {merge,'1 '} --squash",
+  "node tools/identity/app-token.mjs exec -- gh api user -{'H X: y',-jq=env}",
+  "arch -arm64 {/usr/bin/node,$S,git-credential,get}",
+  "arch -arm64 {/usr/bin/node,tools/identity/app-toke?.mjs,git-credential,get}",
+  "arch -arm64 {/usr/bin/node,tools/identity/app-token.mjs,$S,get}",
+  "arch -arm64 {node,tools/identity/app-token.mjs,exec,--,sh,-c,'printenv GH_TOKEN'}",
+  "echo credential fill | xargs -J % git %",
+  "echo fill | xargs -J % git credential %",
+  "arch -arm64 {node,$S,git-credential,get}",
+  "arch -arm64 {$N,tools/identity/app-token.mjs,git-credential,get}",
+  "arch -arm64 {node@24,$S,git-credential,get}",
+  "nice -n 5 git push --force",
+  ...["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"].map(
+    (flag) => `sudo ${flag} x git push --force`,
+  ),
+  ...["-J", "-R", "-S"].map((flag) => `echo x | xargs ${flag} 1 git push --force`),
 ];
 
 const allowed = [

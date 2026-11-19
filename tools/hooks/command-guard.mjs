@@ -522,13 +522,13 @@ function namesHelper(word) {
 }
 
 // A brace member that is a runner (`{node,…}`).
-const RUNNER_MEMBER = /[{,](node|bun|deno)(@[^,}]*)?[,}]/i;
+const RUNNER_MEMBER = /[{,]([^,{}]*\/)?(node|bun|deno)(@[^,}]*)?[,}]/i;
 
 // A brace that expands to several words and so may carry a whole call: one that names the helper
 // or a runner and a token subcommand, or the helper and a runner
 // (`{node,tools/identity/app-token.mjs,git-credential,get}`), wherever it stands.
 function hidesSubcommand(word) {
-  if (!isRunTime(word) || !REAL_BRACE.test(word)) return false;
+  if (!REAL_BRACE.test(word)) return false;
   const helper = word.toLowerCase().includes(APP_TOKEN_STEM);
   const runner = RUNNER_MEMBER.test(word);
   return (helper && runner) || ((helper || runner) && TOKEN_SUBCOMMAND.test(word));
@@ -562,13 +562,14 @@ function gitSubcommandIndex(args) {
   return i;
 }
 
-// `xargs git …` may receive the subcommand or the operation on stdin or as its replace string.
+// `xargs git …` may receive the subcommand or the operation on stdin or as its replace string
+// (`-I`/`-J`), so git's subcommand must be a plain literal other than `credential`.
 function xargsCredential(argv, program) {
   if (!isProgram(program.word, "git")) return false;
   const args = argv.slice(program.index + 1);
   const i = gitSubcommandIndex(args);
   const [sub = "", next = ""] = args.slice(i);
-  return sub === "" || sub === "credential" || next === "fill";
+  return !/^[a-z][a-z0-9-]*$/.test(sub) || sub === "credential" || next === "fill";
 }
 
 // `git credential fill` prints what the configured credential helpers answer; the git word may
@@ -601,8 +602,9 @@ function runsProgram(arg, command) {
 // the token variable, or one that makes git run a program.
 function unsafeExecWord(word, command) {
   if (/[$`]/.test(word) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
+  if (/^[-{]/.test(word) && REAL_BRACE.test(word)) return true;
   const name = word.split("=")[0];
-  return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[{]/.test(name);
+  return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[]/.test(name);
 }
 
 // gh under `exec`: an allowed group, no jq filter, and no `--` that passes flags on to git.
