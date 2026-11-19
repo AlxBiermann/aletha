@@ -320,6 +320,134 @@ function expectStage0AcceptsQueue(dir, file) {
   console.log(`tools/gate/checks/corrections.mjs: ${file} ok (${lines} lines)\nok\n`);
 }
 
+const POLICY_FILE = ".trellis/policy.json";
+
+/** `branchPrefix` of the policy in `dir`, the prefix of its ticket branches. */
+function branchPrefixOf(dir) {
+  return JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8")).branchPrefix;
+}
+
+const evidenceTranscript = (id) => `→ .trellis/evidence/1/${id}.txt`;
+
+/** On a ticket branch of issue 1: captures runs, then checks, summarizes and reads them back. */
+function driveEvidenceCapture(repo) {
+  expectRun({
+    label: "run records a passing run and its transcript",
+    args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P1 exit 0 ${evidenceTranscript("P1")}`],
+  });
+  if (!existsSync(join(repo, ".trellis/evidence/1/P1.txt"))) {
+    throw new DriveFailure("run: transcript .trellis/evidence/1/P1.txt was not written");
+  }
+  expectRun({
+    label: "--expect-exit 1 on a failing command records a passing run",
+    args: ["evidence", "run", "P2", "false fails", "--expect-exit", "1", "--", "false"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P2 exit 1 ${evidenceTranscript("P2")}`],
+  });
+  expectRun({
+    label: "an output assertion that does not match fails the run",
+    args: ["evidence", "run", "P3", "greets", "--expect-output", "^bye$", "--", "echo hello"],
+    cwd: repo,
+    exit: 1,
+    includes: ["✖ P3 output does not match /^bye$/", "hello"],
+  });
+  expectRun({
+    label: "capturing the same id again replaces the run",
+    args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P3 exit 0, output matches /^hello$/ ${evidenceTranscript("P3")}`],
+  });
+  expectStage0Accepts(repo, 1);
+  expectRun({
+    label: "rerun --check passes on unchanged sources",
+    args: ["evidence", "rerun", "--check"],
+    cwd: repo,
+    exit: 0,
+    includes: ["✔ P1", "✔ P2", "✔ P3"],
+  });
+  expectRun({
+    label: "summary lists every run",
+    args: ["evidence", "summary"],
+    cwd: repo,
+    exit: 0,
+    includes: ["| P1 | true succeeds |", "| P2 | false fails |", "| P3 | greets |"],
+  });
+}
+
+/** After a source change: every run is stale until `rerun` captures it again. */
+function driveEvidenceStale(repo) {
+  commitChange(repo, ["src/app.js"]);
+  expectRun({
+    label: "rerun --check after a source change reports every run as stale",
+    args: ["evidence", "rerun", "--check"],
+    cwd: repo,
+    exit: 1,
+    includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
+  });
+  expectRun({
+    label: "rerun captures again on the current sources",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: ["✔ P1", "✔ P2", "✔ P3"],
+  });
+  expectRun({
+    label: "rerun --check passes again",
+    args: ["evidence", "rerun", "--check"],
+    cwd: repo,
+    exit: 0,
+  });
+  expectStage0Accepts(repo, 1);
+}
+
+/**
+ * Off a ticket branch of the policy's `prefix` (on `feature`, then on a branch with this repo's
+ * `ownPrefix`), and without a `branchPrefix` in the policy: refused, `rerun --check` excepted.
+ */
+function driveEvidenceRefusals(dir, prefix, ownPrefix) {
+  const offBranch = `not on a ticket branch (${prefix}<N>-…)`;
+  const run = ["evidence", "run", "P1", "true succeeds", "--", "true"];
+  expectRun({
+    label: "run off a ticket branch is refused with the policy's branch pattern and the next step",
+    args: run,
+    cwd: dir,
+    exit: 1,
+    includes: [`evidence run: ${offBranch}`, "node tools/ticket.mjs start <N>"],
+  });
+  expectRun({
+    label: "rerun --check off a ticket branch has nothing to re-run",
+    args: ["evidence", "rerun", "--check"],
+    cwd: dir,
+    exit: 0,
+    includes: [`evidence: ${offBranch}, nothing to re-run`],
+  });
+  git(["switch", "-q", "-c", `${ownPrefix}1-probe`], dir);
+  expectRun({
+    label: `run on ${ownPrefix}1-probe is refused: the fixture's policy says ${prefix}`,
+    args: run,
+    cwd: dir,
+    exit: 1,
+    includes: [`evidence run: ${offBranch}`],
+  });
+  const policy = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8"));
+  delete policy.branchPrefix;
+  writeFileSync(join(dir, POLICY_FILE), `${JSON.stringify(policy, null, 2)}\n`);
+  expectRun({
+    label: "rerun --check is refused when the policy has no branchPrefix",
+    args: ["evidence", "rerun", "--check"],
+    cwd: dir,
+    exit: 1,
+    includes: [
+      `evidence rerun: the ticket branch prefix (branchPrefix) comes from ${POLICY_FILE}, which cannot be used:\n  branchPrefix: `,
+    ],
+  });
+}
+
 /** One driver per feature-map file in `features/` (file name without `.md`). */
 const FEATURES = {
   correct: () =>
@@ -473,92 +601,21 @@ const FEATURES = {
     ),
   evidence: () =>
     withFixtures(["evidence/repo", "evidence/repo"], (repo, offBranch) => {
-      const transcript = (id) => `→ .trellis/evidence/1/${id}.txt`;
-      initGitRepo(repo);
-      git(["switch", "-q", "-c", "agent/1-probe"], repo);
-      expectRun({
-        label: "run records a passing run and its transcript",
-        args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
-        cwd: repo,
-        exit: 0,
-        includes: [`✔ P1 exit 0 ${transcript("P1")}`],
-      });
-      if (!existsSync(join(repo, ".trellis/evidence/1/P1.txt"))) {
-        throw new DriveFailure("run: transcript .trellis/evidence/1/P1.txt was not written");
+      const prefix = branchPrefixOf(repo);
+      const ownPrefix = branchPrefixOf(ROOT);
+      if (prefix === ownPrefix) {
+        throw new DriveFailure(
+          `fixtures/evidence/repo/.trellis/policy.json: branchPrefix must differ from this repo's ` +
+            `(${JSON.stringify(ownPrefix)}), or the drive cannot tell that the CLI reads it`,
+        );
       }
-      expectRun({
-        label: "--expect-exit 1 on a failing command records a passing run",
-        args: ["evidence", "run", "P2", "false fails", "--expect-exit", "1", "--", "false"],
-        cwd: repo,
-        exit: 0,
-        includes: [`✔ P2 exit 1 ${transcript("P2")}`],
-      });
-      expectRun({
-        label: "an output assertion that does not match fails the run",
-        args: ["evidence", "run", "P3", "greets", "--expect-output", "^bye$", "--", "echo hello"],
-        cwd: repo,
-        exit: 1,
-        includes: ["✖ P3 output does not match /^bye$/", "hello"],
-      });
-      expectRun({
-        label: "capturing the same id again replaces the run",
-        args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
-        cwd: repo,
-        exit: 0,
-        includes: [`✔ P3 exit 0, output matches /^hello$/ ${transcript("P3")}`],
-      });
-      expectStage0Accepts(repo, 1);
-      expectRun({
-        label: "rerun --check passes on unchanged sources",
-        args: ["evidence", "rerun", "--check"],
-        cwd: repo,
-        exit: 0,
-        includes: ["✔ P1", "✔ P2", "✔ P3"],
-      });
-      expectRun({
-        label: "summary lists every run",
-        args: ["evidence", "summary"],
-        cwd: repo,
-        exit: 0,
-        includes: ["| P1 | true succeeds |", "| P2 | false fails |", "| P3 | greets |"],
-      });
-      commitChange(repo, ["src/app.js"]);
-      expectRun({
-        label: "rerun --check after a source change reports every run as stale",
-        args: ["evidence", "rerun", "--check"],
-        cwd: repo,
-        exit: 1,
-        includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
-      });
-      expectRun({
-        label: "rerun captures again on the current sources",
-        args: ["evidence", "rerun"],
-        cwd: repo,
-        exit: 0,
-        includes: ["✔ P1", "✔ P2", "✔ P3"],
-      });
-      expectRun({
-        label: "rerun --check passes again",
-        args: ["evidence", "rerun", "--check"],
-        cwd: repo,
-        exit: 0,
-      });
-      expectStage0Accepts(repo, 1);
+      console.log(`## the fixture's branchPrefix is ${prefix}, this repo's ${ownPrefix}\n`);
+      initGitRepo(repo);
+      git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
+      driveEvidenceCapture(repo);
+      driveEvidenceStale(repo);
       initGitRepo(offBranch);
-      expectRun({
-        label: "run off an agent/<N>-… branch is refused with the next step",
-        args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
-        cwd: offBranch,
-        exit: 1,
-        includes: ["not on an agent/<N>-… branch", "node tools/ticket.mjs start <N>"],
-      });
-      expectRun({
-        label: "rerun --check off an agent/<N>-… branch has nothing to re-run",
-        args: ["evidence", "rerun", "--check"],
-        cwd: offBranch,
-        exit: 0,
-        includes: ["nothing to re-run"],
-      });
+      driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     }),
   "gate-protected-paths": () =>
     withFixtures(["protected-paths/repo"], (repo) => {

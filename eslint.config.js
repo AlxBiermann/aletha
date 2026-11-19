@@ -33,11 +33,24 @@ export default tseslint.config(
     files: ["*.ts"],
     extends: [...tseslint.configs.recommended],
   },
-  // A branch prefix written into code drifts from `.trellis/policy.json` (#49): string, template
-  // and regular expression literals (`/^agent\/(\d+)-/` was the original). Tests may name
-  // branches. `packages/**` and `.agents/skills/*/scripts/**` follow in #86.
-  {
-    files: ["tools/**/*.mjs"],
+  // A branch prefix written into code drifts from `.trellis/policy.json` (#49, #86): string,
+  // template and regular expression literals (`/^agent\/(\d+)-/` was the original). Tests may name
+  // branches. Each place gets the helpers that read the prefix there.
+  ...[
+    {
+      files: ["tools/**/*.mjs"],
+      read: "ticketBranch, issueFromBranch and branchPattern in tools/lib/git.mjs",
+    },
+    {
+      files: ["packages/**/*.ts"],
+      read: "parsePolicy, then issueFromBranch and branchPattern of @trellis/core",
+    },
+    {
+      files: [".agents/skills/*/scripts/**/*.{js,mjs,cjs}"],
+      read: "loadPolicy in tools/lib/policy.mjs, or the policy file of the fixture",
+    },
+  ].map(({ files, read }) => ({
+    files,
     ignores: ["**/*.test.*"],
     rules: {
       "no-restricted-syntax": [
@@ -48,10 +61,9 @@ export default tseslint.config(
           "TemplateElement[value.raw=/agent\\//]",
         ].map((selector) => ({
           selector,
-          message:
-            "Hard-coded branch prefix: read policy.branchPrefix (ticketBranch, issueFromBranch and branchPattern in tools/lib/git.mjs).",
+          message: `Hard-coded branch prefix: read policy.branchPrefix (${read}).`,
         })),
       ],
     },
-  },
+  })),
 );
