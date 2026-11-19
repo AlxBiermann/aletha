@@ -469,7 +469,8 @@ function checkArgv(argv, depth) {
 // caller's environment, so editor, pager, browser or ssh variables exported in an earlier command
 // can still run a program there; the guard sees only this command line. `parse` drops quotes, so a
 // quoted word reads like an unquoted one; a word with whitespace can only be quoted text and is
-// treated as data.
+// treated as data, except a brace whose members are a whole call (`hidesSubcommand`) or that
+// opens an option word under `exec` (`unsafeExecWord`).
 const APP_TOKEN = "app-token.mjs";
 const APP_TOKEN_STEM = "app-token";
 const CONFIG_ASSIGNMENT = "TRELLIS_APP_CONFIG=";
@@ -521,17 +522,19 @@ function namesHelper(word) {
   return basename(lower) === APP_TOKEN || (isRunTime(word) && lower.includes(APP_TOKEN_STEM));
 }
 
-// A brace member that is a runner (`{node,…}`).
+// Brace members (`{a,b}`) that are a runner, the helper, or a token subcommand.
 const RUNNER_MEMBER = /[{,]([^,{}]*\/)?(node|bun|deno)(@[^,}]*)?[,}]/i;
+const HELPER_MEMBER = /[{,][^,{}\s]*app-token[^,{}\s]*[,}]/i;
+const TOKEN_MEMBER = /[{,](git-credential|exec)[,}]/;
 
-// A brace that expands to several words and so may carry a whole call: one that names the helper
+// A brace that expands to several words and so may carry a whole call: members naming the helper
 // or a runner and a token subcommand, or the helper and a runner
 // (`{node,tools/identity/app-token.mjs,git-credential,get}`), wherever it stands.
 function hidesSubcommand(word) {
   if (!REAL_BRACE.test(word)) return false;
-  const helper = word.toLowerCase().includes(APP_TOKEN_STEM);
+  const helper = HELPER_MEMBER.test(word);
   const runner = RUNNER_MEMBER.test(word);
-  return (helper && runner) || ((helper || runner) && TOKEN_SUBCOMMAND.test(word));
+  return (helper && runner) || ((helper || runner) && TOKEN_MEMBER.test(word));
 }
 
 // The segment's program word after assignments, shell keywords and known wrappers, with its index
@@ -562,14 +565,26 @@ function gitSubcommandIndex(args) {
   return i;
 }
 
+// The replace strings of an xargs call (`-I x`, `-Ix`, `-J x`, `-Jx`).
+function xargsReplaceStrings(argv) {
+  const strings = new Set();
+  argv.forEach((word, i) => {
+    const flag = /^-[IJ](.*)$/.exec(word);
+    if (flag) strings.add(flag[1] === "" ? (argv[i + 1] ?? "") : flag[1]);
+  });
+  return strings;
+}
+
 // `xargs git …` may receive the subcommand or the operation on stdin or as its replace string
-// (`-I`/`-J`), so git's subcommand must be a plain literal other than `credential`.
+// (`-I`/`-J`), so git's subcommand must be a plain literal other than `credential` and the
+// replace strings.
 function xargsCredential(argv, program) {
   if (!isProgram(program.word, "git")) return false;
   const args = argv.slice(program.index + 1);
   const i = gitSubcommandIndex(args);
   const [sub = "", next = ""] = args.slice(i);
-  return !/^[a-z][a-z0-9-]*$/.test(sub) || sub === "credential" || next === "fill";
+  if (!/^[a-z][a-z0-9-]*$/.test(sub) || xargsReplaceStrings(argv).has(sub)) return true;
+  return sub === "credential" || next === "fill";
 }
 
 // `git credential fill` prints what the configured credential helpers answer; the git word may
@@ -598,11 +613,12 @@ function runsProgram(arg, command) {
 }
 
 // A word `exec` may not pass on: a variable or substitution, an option whose name the shell may
-// still rewrite (glob or brace; quoted text with whitespace is a value, not a name), one naming
-// the token variable, or one that makes git run a program.
+// still rewrite (a glob in a name without whitespace, or a brace opening the word or right after
+// its option name, whitespace or not), one naming the token variable, or one that makes git run a
+// program.
 function unsafeExecWord(word, command) {
   if (/[$`]/.test(word) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
-  if (/^[-{]/.test(word) && REAL_BRACE.test(word)) return true;
+  if (/^(-[^\s{]*)?\{/.test(word) && REAL_BRACE.test(word)) return true;
   const name = word.split("=")[0];
   return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[]/.test(name);
 }

@@ -248,6 +248,8 @@ const forbidden = [
     (flag) => `sudo ${flag} x git push --force`,
   ),
   ...["-J", "-R", "-S"].map((flag) => `echo x | xargs ${flag} 1 git push --force`),
+  // Seventh review of #123
+  "echo credential fill | xargs -J sub git sub",
 ];
 
 const allowed = [
@@ -338,6 +340,12 @@ const allowed = [
   "rg -n '{exec,spawn}Sync' tools",
   "grep -rnE 'exec\\{1,3\\}' tools",
   "ls /usr/local/libexec/git-core/git-credential-{osxkeychain,store}",
+  'git commit -m "fix(identity): app-token exec keeps { appId, key } in memory"',
+  'node tools/ticket.mjs block 123 "Should app-token.mjs exec allow {gh,git} only?"',
+  "rg -n 'app-token.mjs {exec,git-credential}' tools docs",
+  "node tools/identity/app-token.mjs exec -- gh pr comment 12 --body '- fixed appJwt({ appId, key, now })'",
+  "node tools/identity/app-token.mjs exec -- gh pr create --title x --body='config is { appId, privateKeyFile }'",
+  "node tools/identity/app-token.mjs exec -- gh api graphql --raw-field=query='query { viewer { login, name } }'",
   "git add tools/identity/app-token.mjs tools/identity/app-token.test.mjs",
   "pnpm exec prettier --write tools/identity/app-token.mjs",
   "git grep credential fill",
