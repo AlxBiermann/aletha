@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 54,
+  "reviewer": "omp task reviewer (Ticket54.Review54; delta after the main merge: Ticket54.Review54Delta)",
+  "changedHash": "40de8e0c669530745dd55bfeb37cb5baf9039a89254251647b543639c7ba09f2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "eslint.config.ratchet.js",
+      "line": 20,
+      "summary": "The thresholds apply only to `tools/**/*.mjs` and `packages/**/*.ts`, and the `**/*.test.*` ignore is wider than vitest's include; apply them to every JS/TS extension under `packages/` and `tools/`, narrow the ignore to `packages/*/src/**/*.test.ts` and `tools/**/*.test.mjs`, and add rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "AGENTS.md",
+      "line": 50,
+      "summary": "\"old excess only shrinks\" (also `docs/architecture.md` 197 and 205: \"can neither add a violation\") does not match behaviour, because the baseline counts violations per file and rule rather than their size; either ratchet the measured value or reword both texts and file a follow-up.",
+      "resolution": "ticket:#116"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 23,
+      "summary": "`OK` accepts `ratchet ok: …; N count(s) below it` and the gate prints nothing on a pass, so a fix without `update` leaves slack; make the check red on \"count(s) below it\" with `update` as the fix, and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/run.mjs",
+      "line": 167,
+      "summary": "When `origin/main` lowers an entry the branch did not touch, the check is red and the only advice is the bundle's \"restore these counts from the base and fix the violations instead\"; add \"a count above origin/main's that you did not raise: `git merge origin/main`\" to the `fix:` line and to `docs/architecture.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 22,
+      "summary": "Only `packages` and `tools` are linted, so new code elsewhere is unjudged; either lint `.` with explicit ignores or state the limit in `docs/architecture.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/ratchet.test.mjs",
+      "line": 90,
+      "summary": "Only `complexity` has a rejecting test; add one for each of `max-depth`, `max-params`, `max-lines-per-function` and `max-lines`, plus one that `tools/vendor/**` is excluded (checklist item 8).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 254,
+      "summary": "The list of protected PR config that the `gate` job loads still names only `eslint.config.js` and `.dependency-cruiser.cjs`; add `eslint.config.ratchet.js` (the comment at `.github/workflows/gate.yml:23` has the same gap).",
+      "resolution": "wontfix: the docs/architecture.md list is fixed; the gate.yml comment stays because workflow files are outside this ticket's scope and the comment is descriptive only"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle.mjs",
+      "line": 10,
+      "summary": "A `tools/lib` module imports `BUNDLE` upward from `tools/promote.mjs`, the only such import in `tools/lib`; move the constant into `tools/lib`.",
+      "resolution": "wontfix: moving it changes tools/promote.mjs, and the gate-exec re-run of `pnpm promote --check` counts as a promote proof only while a PR leaves tools/promote.mjs unchanged (docs/architecture.md, Reproducible bundle)"
+    },
+    {
+      "severity": "nit",
+      "file": "eslint.config.ratchet.js",
+      "line": 23,
+      "summary": "The comment \"Every extension Node or TypeScript can load\" is not accurate, because an extensionless ESM file is loadable and unjudged; reword the comment or state the limit in `docs/architecture.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "eslint.config.ratchet.js",
+      "line": 18,
+      "summary": "With `.js` now judged everywhere, gitignored build output under `packages/` or `tools/` turns the local `ratchet` red while `lint` stays green, because `eslint.config.js` ignores `**/dist/**` and this config does not; note in the docs that untracked output there is judged and must be deleted.",
+      "resolution": "fixed"
+    }
+  ]
+}

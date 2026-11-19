@@ -10,6 +10,7 @@ import * as agentsMd from "./checks/agents-md.mjs";
 import * as corrections from "./checks/corrections.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as featureMap from "./checks/feature-map.mjs";
+import * as ratchet from "./checks/ratchet.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
@@ -18,8 +19,9 @@ import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
 /**
  * `static` checks read the judged tree as data; the only code of it they may load is protected
- * config (`eslint.config.js`, `.dependency-cruiser.cjs`). `exec` checks run the judged tree's code
- * (tests, `vitest.config.ts`). A new check that executes anything else from the tree is `exec`.
+ * config (`eslint.config.js`, `eslint.config.ratchet.js`, `.dependency-cruiser.cjs`). `exec`
+ * checks run the judged tree's code (tests, `vitest.config.ts`). A new check that executes
+ * anything else from the tree is `exec`.
  */
 export const PHASES = ["static", "exec"];
 
@@ -157,6 +159,13 @@ export const CHECKS = [
     phase: "static",
     fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
     run: ({ root }) => featureMap.drift(root),
+  },
+  // Stage 1 too: thresholds of eslint.config.ratchet.js, baseline only shrinks (checks/ratchet.mjs).
+  {
+    id: "ratchet",
+    phase: "static",
+    fix: "split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision",
+    run: ({ root }) => ratchet.check(root),
   },
   {
     id: "evidence",

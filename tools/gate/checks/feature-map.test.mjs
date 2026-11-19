@@ -11,9 +11,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHECKS } from "../run.mjs";
+import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { BUNDLE } from "../../promote.mjs";
-import { DRIFT_BASE, drift, lint } from "./feature-map.mjs";
+import { drift, lint } from "./feature-map.mjs";
 
 const MAP_DIR = ".agents/skills/verify-probe/features";
 // A real map of this repo, so the fixtures follow the format the CLI actually accepts.
@@ -116,9 +117,7 @@ describe("map-drift (Stage 1, promoted bundle)", () => {
     git(root, "commit", "-q", "-am", "change covered file");
     const result = check("map-drift").run({ root, env: {} });
     expect(result.status).toBe("fail");
-    expect(result.output).toContain(
-      `${MAP_DIR}/probe.md: covered files changed since ${DRIFT_BASE}`,
-    );
+    expect(result.output).toContain(`${MAP_DIR}/probe.md: covered files changed since ${BASE_REF}`);
     expect(result.output).toContain("  src/a.ts");
   });
 
@@ -127,7 +126,7 @@ describe("map-drift (Stage 1, promoted bundle)", () => {
     appendFileSync(join(root, "src/a.ts"), "export const b = 2;\n");
     git(root, "commit", "-q", "-am", "change covered file");
     git(root, "tag", "origin/main", "HEAD");
-    expect(DRIFT_BASE).toBe("refs/remotes/origin/main");
+    expect(BASE_REF).toBe("refs/remotes/origin/main");
     expect(drift(root).status).toBe("fail");
   });
 

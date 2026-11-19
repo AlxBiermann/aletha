@@ -41,7 +41,7 @@ in `docs/prd.md`.
 | PRD module | Code                                                                                                                                                                            | MVP (stages 0–2)                                                                                                                                 | Later               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | Verify     | `cli/src/verify`, `cli/src/map`, `cli/src/evidence`, skill `create-verification-skill` (template shipped by `init`)                                                             | V-1…V-5: skill generator = skill + CLI validation; drivers wrap Playwright CLI and CDP behind `trellis drive`; map lint + drift; evidence bundle | V-6, V-7            |
-| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2                                                                                                                                         | G-3, G-4            |
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (size and complexity thresholds of `eslint.config.ratchet.js` via `gate:ratchet`)                                                       | G-3, G-4            |
 | Loop       | `cli/src/correct`, skill `correct`                                                                                                                                              | L-1, L-2                                                                                                                                         | L-3, L-4            |
 | Gates      | `cli/src/gate`, `cli/src/hook` (adapters: Claude Code, Cursor, Codex, omp), GitHub Action publishing check runs `trellis/guardrails`, `trellis/evidence`, `trellis/feature-map` | H-1, H-2, H-3                                                                                                                                    | GitHub App          |
 | Cockpit    | `cli/src/level`, `cli/src/metrics` (CSV)                                                                                                                                        | K-1, K-2 via CLI                                                                                                                                 | web app (K-3, K-4)  |
@@ -88,7 +88,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`  | `gate:corrections`                            |
 | `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`    | `gate:evidence`                               |
 | `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`      | `gate:review`                                 |
-| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | –                                             |
+| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`    | Stage 1: `gate:ratchet`                       |
 | `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts` | Stage 1: `gate:feature-map`, `gate:map-drift` |
 | Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`   | `gate:agents-md`                              |
 
@@ -138,8 +138,8 @@ correct this paragraph.
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
   `repo-files`, `secrets`, `actions-pinned`, `skills`, `agents-md`, `corrections`, `feature-map`,
-  `map-drift`, `evidence`, `review`. Every check runs; each failure prints its tool output and a
-  `fix:` line.
+  `map-drift`, `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool
+  output and a `fix:` line.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
   of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
   only `exec` check; a new check that executes repo code other than protected config is `exec`.
@@ -216,10 +216,11 @@ correct this paragraph.
   (`packages/cli/tsconfig.json`, which extends `tsconfig.base.json`; both protected) instead of
   discovered. Gate checks backed by the product call only the bundle of the checkout that holds the
   running `tools/gate/run.mjs`: never the `packages/` sources of the tree under test, never the
-  judged tree's bundle. Today these are `feature-map` (`trellis map lint`) and `map-drift`
-  (`trellis map drift --base refs/remotes/origin/main`), in `tools/gate/checks/feature-map.mjs`.
-  Both are phase `static`: the only code that runs is the judge's bundle and `git`, with the judged
-  tree as working directory, reading its map files and history as data; they need nothing from its
+  judged tree's bundle; the runner is `tools/lib/bundle.mjs`. Today these are `feature-map`
+  (`trellis map lint`) and `map-drift` (`trellis map drift --base refs/remotes/origin/main`), in
+  `tools/gate/checks/feature-map.mjs`, and `ratchet` (below). The first two are phase `static`:
+  the only code that runs is the judge's bundle and `git`, with the judged tree as working
+  directory, reading its map files and history as data; they need nothing from its
   `node_modules`. A check passes only on exit 0 with the bundle's result line naming at least one
   map file (`map lint ok: <n> file(s)`, `map drift ok: <n> map file(s), …`).
   - In CI they run in the job `gate`, inside
@@ -231,6 +232,39 @@ correct this paragraph.
     blamed for `main`'s changes, and spelled as a full ref, so a tag named `origin/main` cannot
     stand in for the branch. A missing base ref is red, never a skip. Locally the base is
     `origin/main` as of the last `git fetch`; committed changes count, uncommitted ones do not.
+  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds.
+    The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
+    threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
+    and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
+    `max-params` 4, `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not
+    counted; `noInlineConfig`, so an `eslint-disable` comment becomes a message without a rule id,
+    which the ratchet refuses). The judge's bundle then runs
+    `trellis ratchet check --eslint-json <temp file> --base refs/remotes/origin/main` in the
+    judged tree: each count of violations per file and rule may not exceed
+    `.trellis/baseline.json`, and that baseline may not exceed the one at
+    `refs/remotes/origin/main` (`compareCounts`), so a branch can neither add a violation to a
+    file nor raise its own baseline. A count below the baseline is red too, until the baseline is
+    lowered with `node tools/gate/checks/ratchet.mjs update` (same ESLint call, bundle's
+    `ratchet update`): otherwise a fix would leave room for the next violation. Phase `static`:
+    the only code of the judged tree it loads is the protected config, the baseline is data.
+    Green only on exit 0 with `ratchet ok:` (without counts below the baseline) followed by
+    `ratchet base ok:` or `ratchet base: no baseline at`.
+    - **Limits.** The counts do not measure size: a function or file already over a threshold
+      can grow further while its count stays the same (#116). Code outside `packages/` and
+      `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
+      judged, nor is a file without a JS or TS extension (Node can import one; under the
+      protected `tools/` it waits for a human merge anyway). Untracked or ignored files under
+      `packages/` and `tools/` are judged locally (ESLint walks the directories): delete build
+      output such as a `dist/` there before running the gate. The config does not ignore
+      `dist/`, since a force-added one would then escape the check.
+    - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
+      made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
+      override), not in the baseline.
+    - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
+      lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
+      without the baseline is red; when `origin/main` has one the output says to merge it (a
+      branch from before the baseline). A base without the file passes with `no baseline at`:
+      that is the PR that introduces it (#54), on which `main`'s judge does not run the check.
 - **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
   the bundle on `main` can lag the sources: a change to `packages/` without a promote leaves the
@@ -269,10 +303,11 @@ correct this paragraph.
     and root `package.json`, so they differ from `main` only in a human-merged PR; the
     `repo-files` step keeps committed `node_modules` entries out, since dependency-cruiser loads
     its optional transpilers from there at startup), pnpm in the version the protected root
-    `package.json` names, and the PR's protected config that loads code: `eslint.config.js` and
-    `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier, dependency-cruiser and the Stage 0 checks
-    otherwise only read PR files. The workflow also runs on `edited`, so a PR retargeted to
-    `main` is judged again instead of keeping a verdict from a run against another base branch.
+    `package.json` names, and the PR's protected config that loads code: `eslint.config.js`,
+    `eslint.config.ratchet.js` and `.dependency-cruiser.cjs`. `tsc --noEmit`, Prettier,
+    dependency-cruiser and the Stage 0 checks otherwise only read PR files. The workflow also runs
+    on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
+    run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`.
     No step gets a token. **Transition:** `gate-exec` is advisory until the owner makes it a
@@ -289,16 +324,18 @@ correct this paragraph.
   the default branch; #64 changes `tools/` and so waits for a human merge. Stage 1 starts the same
   way: the PR that adds `feature-map` and `map-drift` (#6) is judged by a `main` without them, so
   in CI only its own proofs exercise them (in `gate-exec`); `gate` runs them from the PR after it.
+  The same holds for `ratchet` and its re-promoted bundle (#54).
 - **Still exposed.**
   - `gate-exec` executes the PR's test files, `vitest.config.ts` and every proof command. A test
     can print `gate: GREEN` and exit 0. Its verdict guards against honest mistakes, not against a
     deliberate PR, which is why it is a separate check with no token and why it decides nothing
     about protection.
   - A PR that edits a protected file executed by `gate` (`eslint.config.js`,
-    `.dependency-cruiser.cjs`, the lockfile, or the workflow itself, since `pull_request`
-    workflows run from the PR's merge with its target branch) can make its own `gate` green. Those
-    PRs wait for a human merge; #29 removes the shared token. The same holds for a PR into another
-    branch whose `gate.yml` was changed there; retargeting it to `main` re-runs `gate` (`edited`).
+    `eslint.config.ratchet.js`, `.dependency-cruiser.cjs`, the lockfile, or the workflow itself,
+    since `pull_request` workflows run from the PR's merge with its target branch) can make its own
+    `gate` green. Those PRs wait for a human merge; #29 removes the shared token. The same holds
+    for a PR into another branch whose `gate.yml` was changed there; retargeting it to `main`
+    re-runs `gate` (`edited`).
   - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
     hash. The exit codes are re-verified in `gate-exec`.
 - **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out

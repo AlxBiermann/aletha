@@ -1,0 +1,14 @@
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (369665 bytes, sha256 d5a0598fe43dee2100fe00557fa3ceeaacd193f0b35de3578a4f6ca029ac96ad; rolldown 1.2.19)
+Usage: trellis ratchet check [options]
+
+fail when a rule/file count exceeds the baseline or ESLint could not parse
+
+Options:
+  --base <ref>          also fail when the baseline holds a count above the same
+                        file at <ref> (spell a branch as a full ref, e.g.
+                        refs/remotes/origin/main, so no tag shadows it)
+  --eslint-json <file>  output of `eslint -f json`, run from the working
+                        directory (the repo root)
+  --baseline <file>     baseline file (default: ".trellis/baseline.json")
+  -h, --help            display help for command
