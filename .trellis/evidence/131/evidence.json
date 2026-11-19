@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "issue": 131,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Diff, apply plan and refusals of tools/setup/github.mjs against a stubbed gh",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/setup/github.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/131/P1.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    },
+    {
+      "id": "P2",
+      "claim": "An invalid settings file is rejected by key",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'jq \".repository.allow_auto_merge = \\\"yes\\\"\" .github/repo-settings.json > s.json && mv s.json .github/repo-settings.json && node tools/setup/github.mjs --offline-check'",
+      "expectExit": 1,
+      "expectOutput": "repository\\.allow_auto_merge",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/131/P2.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    },
+    {
+      "id": "P3",
+      "claim": "The committed expected files parse",
+      "command": "node tools/setup/github.mjs --offline-check",
+      "expectExit": 0,
+      "expectOutput": "^setup: expected files ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/131/P3.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    },
+    {
+      "id": "P4",
+      "claim": "The guard denies --apply from an agent session",
+      "command": "echo '{\"tool_input\":{\"command\":\"node tools/setup/github.mjs --apply\"}}' | node tools/hooks/command-guard.mjs",
+      "expectExit": 0,
+      "expectOutput": "\"permissionDecision\":\"deny\"",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/131/P4.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    },
+    {
+      "id": "P5",
+      "claim": "format, lint, test, agents-md, actions-pinned and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,agents-md,actions-pinned,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/131/P5.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    },
+    {
+      "id": "P6",
+      "claim": "Guard rows for the setup tool pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/hooks/command-guard.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/131/P6.txt",
+      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+    }
+  ]
+}
