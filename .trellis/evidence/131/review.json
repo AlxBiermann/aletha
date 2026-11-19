@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 131,
-  "reviewer": "omp reviewer Ticket131.Review131Round3 (round 3; round 2 Ticket131.ReReview131, round 1 Ticket131.Review131)",
-  "changedHash": "30eddeb8bbdbe3f44229d65ac18febe8c76fdfa0a6c9a73879400c10e1ad13d6",
+  "reviewer": "omp reviewer Ticket131.Review131AfterMerge (round 4, after the merge of main c2c35ae; round 3 Ticket131.Review131Round3, round 2 Ticket131.ReReview131, round 1 Ticket131.Review131)",
+  "changedHash": "03b26e629ad0431213ee2d2ebd3bf1e8469bf337e8ecc95a1a1e292af1aec880",
   "verdict": "approve",
   "findings": [
     {

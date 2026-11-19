@@ -10,7 +10,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/131/P1.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "repository\\.allow_auto_merge",
       "exitCode": 1,
       "transcript": ".trellis/evidence/131/P2.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "^setup: expected files ok$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/131/P3.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "\"permissionDecision\":\"deny\"",
       "exitCode": 0,
       "transcript": ".trellis/evidence/131/P4.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/131/P5.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     },
     {
       "id": "P6",
@@ -60,7 +60,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/131/P6.txt",
-      "sourceHash": "240bfcb6d0dd9a2bdf6632345d514eab89fdc7d423e44b55dd803f40ad695734"
+      "sourceHash": "58a936075e8dce03972989cfdc224d99b5c28f186198b12edd03274b6d69dc65"
     }
   ]
 }
