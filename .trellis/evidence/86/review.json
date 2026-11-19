@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 86,
+  "reviewer": "omp reviewer Ticket86.Review86 (37486bd), Ticket86.Rereview86 (0df76a8), Ticket86.Rereview86b (1279fd3)",
+  "changedHash": "fe7314943301506e22cb85e4cf2faec4db5cbdbd8f9f52ccbbd724082601ef41",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 63,
+      "summary": "The policy refusal ends with the hint `trellis policy check`, which resolves `.trellis/policy.json` against the cwd, so from a subdirectory it fails with ENOENT even on a valid policy; name the root policy path in the hint (`trellis policy check <root>/.trellis/policy.json`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 327,
+      "summary": "`branchPrefixOf` returns an unchecked raw `JSON.parse(...).branchPrefix` and the new `evidence/repo/.trellis/policy.json` is not in `FIXTURE_FILES`, so a missing fixture policy crashes with a raw ENOENT that `doctor` never reports and a missing own prefix drives `undefined1-probe`; add the file to `FIXTURE_FILES` and throw a `DriveFailure` unless the prefix is a non-empty string.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "line": 152,
+      "summary": "The new fail-closed path that SKILL.md documents (an unreadable copied policy makes `--git` exit 125) has no test or proof, since P3 covers only the `bot/` success case; add a rejecting proof with `jq 'del(.branchPrefix)'` in an outer copy and an inner `with-copy.mjs --git` expecting exit 125 and `\"branchPrefix\" is missing`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/evidence.md",
+      "line": 3,
+      "summary": "`trellis evidence` now depends on `readPolicyFile` and `parsePolicy`, but `covers` lists only the evidence files, so a change to the policy reader or schema will not trigger map drift for this feature; add `packages/cli/src/policy/**` and `packages/core/src/policy*` to `covers`, as `gate-protected-paths.md` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 27,
+      "summary": "`repoRoot` (line 27) and `currentBranch` (line 36) lost their only importer when `index.ts` switched to `ticketBranch` but are still exported; drop the two `export` keywords.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 56,
+      "summary": "The rule row still says only `tools/` reads the branch prefix from the policy, while `gate:lint` now also enforces it for `packages/**/*.ts` and `.agents/skills/*/scripts/**`; widen the row in a follow-up, because `AGENTS.md` is protected and outside this ticket's scope.",
+      "resolution": "ticket:#118"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 330,
+      "summary": "The new `DriveFailure` in `branchPrefixOf` names the temp copy's path (`…/trellis-verify-xxxx/.trellis/policy.json`), which `withFixtures` removes on exit, so the message points at a file that no longer exists; name the source instead (`fixtures/evidence/repo/.trellis/policy.json`, as the 'must differ' message at line 613 does), for example via a label parameter.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 328,
+      "summary": "`readFileSync`/`JSON.parse` in `branchPrefixOf` are unguarded, so a fixture policy that is invalid JSON (or `null`, or unreadable) escapes as a raw stack trace instead of the `✖ …` line; it still exits 1, but wrapping read and parse in a `DriveFailure` would make the resolution's 'DriveFailure unless non-empty string' hold for every bad policy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/evidence.md",
+      "line": 5,
+      "summary": "`packages/core/src/policy*` also matches `policy-paths.ts` and its test, which `trellis evidence` does not use (it only reaches `parsePolicy` in `policy.ts`), so a protected-paths change will report evidence drift; use `packages/core/src/policy.*`, as `policy-check.md` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 335,
+      "summary": "When the policy file is missing, the appended Node ENOENT text still shows the removed temp copy's path after the correct source label; `error.code` instead of `error.message` would drop it.",
+      "resolution": "wontfix: the message already leads with the source policy's repo path; the trailing ENOENT detail only appears on a drive that has already failed and is not worth another review round"
+    }
+  ]
+}

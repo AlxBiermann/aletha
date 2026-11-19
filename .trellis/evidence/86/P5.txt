@@ -1,0 +1,134 @@
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## run records a passing run and its transcript
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ trellis evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ trellis evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .trellis/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ trellis evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: 85880c694ecb8c48da9a34cf6840f26cb23b82170845ffcbb22b1a0c74f8cbfa = sourceHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## summary lists every run
+$ trellis evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after a source change reports every run as stale
+$ trellis evidence rerun --check   (cwd: temp copy)
+stale: P1, sources changed since it ran (sourceHash differs)
+stale: P2, sources changed since it ran (sourceHash differs)
+stale: P3, sources changed since it ran (sourceHash differs)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+evidence: 3 run(s) stale; capture again: trellis evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources
+$ trellis evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## rerun --check passes again
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: b71b71066b140c0c89eadfbbde53e3f029cd9bdcdbce4cb102d17ffca11c4659 = sourceHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: trellis policy check
+exit 1
+ok
+
+drive evidence: ok
