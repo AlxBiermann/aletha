@@ -1,30 +1,36 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXPECTED_RULESET_FILE } from "../lib/ruleset.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { SETTINGS_FILE, parseRepoSettings, readExpected, rulesetBody, setup } from "./github.mjs";
 
 const REPO = "AlxBiermann/trellis";
 const RULESET_ID = 27491537;
 const SETTINGS = JSON.parse(readFileSync(join(ROOT, SETTINGS_FILE), "utf8"));
+// The live state once #129 is applied: its rules (with the expected bypass actor and settings
+// below) are in sync. The rules captured before the apply are the starting point of "before the
+// apply".
 const LIVE_RULES = JSON.parse(
+  readFileSync(join(ROOT, "tools", "fixtures", "ruleset-live-main-codeowners.json"), "utf8"),
+);
+const BEFORE_APPLY_RULES = JSON.parse(
   readFileSync(join(ROOT, "tools", "fixtures", "ruleset-live-main.json"), "utf8"),
 );
 const EXPECTED = readExpected(ROOT);
 const ADMIN = { admin: true, maintain: true, push: true, triage: true, pull: true };
 const EXTRA_ACTOR = { actor_id: 5830059, actor_type: "Integration", bypass_mode: "always" };
+// The admin role with a pull-request-only bypass, the entry of the expected file (#129, D4).
+const ADMIN_ROLE = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "pull_request" };
 
-function mainRuleset() {
+function mainRuleset(rules = LIVE_RULES, bypass = [ADMIN_ROLE]) {
   return {
     id: RULESET_ID,
     name: "main",
     target: "branch",
     enforcement: "active",
     conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
-    rules: LIVE_RULES.map(({ type, parameters }) => (parameters ? { type, parameters } : { type })),
-    bypass_actors: [],
+    rules: rules.map(({ type, parameters }) => (parameters ? { type, parameters } : { type })),
+    bypass_actors: bypass,
   };
 }
 
@@ -164,12 +170,12 @@ describe("diff", () => {
       "repository.allow_auto_merge: live false, expected true",
     ],
     [
-      { actions: { can_approve_pull_request_reviews: true } },
-      "actions.can_approve_pull_request_reviews: live true, expected false",
+      { actions: { can_approve_pull_request_reviews: false } },
+      "actions.can_approve_pull_request_reviews: live false, expected true",
     ],
     [
-      { rulesets: [withRule("pull_request", { require_code_owner_review: true })] },
-      "ruleset: pull_request.require_code_owner_review: expected false, got true",
+      { rulesets: [withRule("pull_request", { require_code_owner_review: false })] },
+      "ruleset: pull_request.require_code_owner_review: expected true, got false",
     ],
   ])("names one changed setting %j", (options, line) => {
     const fake = fakeGitHub(options);
@@ -302,7 +308,7 @@ describe("--apply", () => {
       `setup: refused: a token without admin rights on ${REPO}`,
     ],
   ])("refuses %j %j before any write, naming the token", (options, env, line) => {
-    const fake = fakeGitHub({ ...options, actions: { can_approve_pull_request_reviews: true } });
+    const fake = fakeGitHub({ ...options, actions: { can_approve_pull_request_reviews: false } });
     if (options.repository && options.repository.permissions === undefined) {
       delete fake.state.repository.permissions;
     }
@@ -329,13 +335,15 @@ describe("--apply", () => {
   it("enables a ruleset named main that the branch rules do not show", () => {
     const fake = fakeGitHub({ rulesets: [{ ...mainRuleset(), enforcement: "disabled" }] });
     const result = runSetup(fake, ["--apply"]);
-    expect(result.lines.slice(0, 6)).toEqual([
+    expect(result.lines.slice(0, 7)).toEqual([
       "ruleset: deletion: missing",
       "ruleset: non_fast_forward: missing",
       "ruleset: required_linear_history: missing",
       "ruleset: pull_request: missing",
       "ruleset: required_status_checks: missing",
-      "setup: 5 difference(s)",
+      // Only rulesets that apply count, so the disabled one's actor is missing too.
+      `ruleset: bypass_actors: ${JSON.stringify(ADMIN_ROLE)} expected, not live`,
+      "setup: 6 difference(s)",
     ]);
     expect(result.code).toBe(0);
     expect(result.lines.slice(-2)).toEqual(["setup: read again:", "setup: in sync"]);
@@ -355,12 +363,12 @@ describe("--apply", () => {
   });
 
   it("writes each differing item from the expected files, reads again and is idempotent", () => {
-    const ruleset = withRule("pull_request", { require_code_owner_review: true });
+    const ruleset = withRule("pull_request", { require_code_owner_review: false });
     ruleset.rules.push({ type: "creation" });
     ruleset.bypass_actors = [EXTRA_ACTOR];
     const fake = fakeGitHub({
       repository: { allow_auto_merge: false, squash_merge_commit_title: "COMMIT_OR_PR_TITLE" },
-      actions: { can_approve_pull_request_reviews: true },
+      actions: { can_approve_pull_request_reviews: false },
       rulesets: [ruleset],
     });
     const result = runSetup(fake, ["--apply"]);
@@ -384,13 +392,13 @@ describe("--apply", () => {
       },
     });
     expect(actions.body).toEqual(SETTINGS.actions);
-    expect(put.body.bypass_actors).toEqual([]);
+    expect(put.body.bypass_actors).toEqual([ADMIN_ROLE]);
     expect(put.body.enforcement).toBe("active");
     expect(put.body.rules.map((rule) => rule.type)).toContain("creation");
     expect(
       put.body.rules.find((rule) => rule.type === "pull_request").parameters
         .require_code_owner_review,
-    ).toBe(false);
+    ).toBe(true);
     const before = fake.writes().length;
     expect(runSetup(fake, ["--apply"])).toEqual({
       code: 0,
@@ -413,8 +421,8 @@ describe("--apply", () => {
   it("reports applied, failed and not applied items when a write fails", () => {
     const fake = fakeGitHub({
       repository: { allow_auto_merge: false },
-      actions: { can_approve_pull_request_reviews: true },
-      rulesets: [withRule("pull_request", { require_code_owner_review: true })],
+      actions: { can_approve_pull_request_reviews: false },
+      rulesets: [withRule("pull_request", { require_code_owner_review: false })],
       failOn: `PUT repos/${REPO}/actions/permissions/workflow`,
     });
     const result = runSetup(fake, ["--apply"]);
@@ -439,40 +447,69 @@ describe("--apply", () => {
   });
 });
 
-describe("an expected bypass actor", () => {
-  // The admin role with a pull-request-only bypass, the entry #129 adds to the expected file.
-  const ADMIN_ROLE = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "pull_request" };
-
-  /** A tree with the committed files, the expected ruleset listing `ADMIN_ROLE`. */
-  function withActor(fn) {
-    const root = mkdtempSync(join(tmpdir(), "trellis-setup-"));
-    try {
-      for (const file of [EXPECTED_RULESET_FILE, SETTINGS_FILE, ".trellis/policy.json"]) {
-        cpSync(join(ROOT, file), join(root, file));
-      }
-      const ruleset = JSON.parse(readFileSync(join(ROOT, EXPECTED_RULESET_FILE), "utf8"));
-      ruleset.bypass_actors = [ADMIN_ROLE];
-      writeFileSync(join(root, EXPECTED_RULESET_FILE), JSON.stringify(ruleset));
-      return fn(root);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
+describe("the expected admin bypass actor", () => {
   it("missing live is a difference that --apply sets", () => {
-    withActor((root) => {
-      const fake = fakeGitHub();
-      expect(setup({ args: [], gh: fake.gh, env: {}, root })).toEqual({
-        code: 1,
-        lines: [
-          `ruleset: bypass_actors: ${JSON.stringify(ADMIN_ROLE)} expected, not live`,
-          "setup: 1 difference(s)",
-        ],
-      });
-      const result = setup({ args: ["--apply"], gh: fake.gh, env: {}, root });
-      expect(result.code).toBe(0);
-      expect(result.lines.slice(-2)).toEqual(["setup: read again:", "setup: in sync"]);
-      expect(fake.writes().map((call) => call.body.bypass_actors)).toEqual([[ADMIN_ROLE]]);
+    const fake = fakeGitHub({ rulesets: [mainRuleset(LIVE_RULES, [])] });
+    expect(runSetup(fake)).toEqual({
+      code: 1,
+      lines: [
+        `ruleset: bypass_actors: ${JSON.stringify(ADMIN_ROLE)} expected, not live`,
+        "setup: 1 difference(s)",
+      ],
+    });
+    const result = runSetup(fake, ["--apply"]);
+    expect(result.code).toBe(0);
+    expect(result.lines.slice(-2)).toEqual(["setup: read again:", "setup: in sync"]);
+    expect(fake.writes().map((call) => call.body.bypass_actors)).toEqual([[ADMIN_ROLE]]);
+  });
+});
+
+describe("the owner's run before the apply (#129)", () => {
+  // Today's live state: the rules captured before #129, no bypass actor, Actions may not approve.
+  const today = () =>
+    fakeGitHub({
+      actions: { can_approve_pull_request_reviews: false },
+      rulesets: [mainRuleset(BEFORE_APPLY_RULES, [])],
+    });
+  const DIFF = [
+    "ruleset: pull_request.dismiss_stale_reviews_on_push: expected true, got false",
+    "ruleset: pull_request.require_code_owner_review: expected true, got false",
+    "ruleset: pull_request.required_approving_review_count: expected 1, got 0",
+    `ruleset: bypass_actors: ${JSON.stringify(ADMIN_ROLE)} expected, not live`,
+    "actions.can_approve_pull_request_reviews: live false, expected true",
+    "setup: 5 difference(s)",
+  ];
+
+  it("the diff before the apply names exactly the delta and writes nothing", () => {
+    const fake = today();
+    expect(runSetup(fake)).toEqual({ code: 1, lines: DIFF });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("--apply before the apply writes the Actions setting, then the ruleset, and ends in sync", () => {
+    const fake = today();
+    const result = runSetup(fake, ["--apply"]);
+    expect(result).toEqual({
+      code: 0,
+      lines: [
+        ...DIFF,
+        `setup: applied actions (PUT repos/${REPO}/actions/permissions/workflow)`,
+        `setup: applied ruleset (PUT repos/${REPO}/rulesets/${RULESET_ID})`,
+        "setup: read again:",
+        "setup: in sync",
+      ],
+    });
+    const [actions, put] = fake.writes();
+    expect(actions.body).toEqual({
+      default_workflow_permissions: "read",
+      can_approve_pull_request_reviews: true,
+    });
+    expect(put.body.bypass_actors).toEqual([ADMIN_ROLE]);
+    expect(put.body.rules.find((rule) => rule.type === "pull_request").parameters).toMatchObject({
+      required_approving_review_count: 1,
+      require_code_owner_review: true,
+      dismiss_stale_reviews_on_push: true,
+      require_last_push_approval: false,
     });
   });
 });
@@ -485,7 +522,7 @@ describe("rulesetBody", () => {
     live.rules.push({ type: "creation" });
     live.bypass_actors = [EXTRA_ACTOR];
     const body = rulesetBody(EXPECTED.ruleset, live);
-    expect(body.bypass_actors).toEqual([]);
+    expect(body.bypass_actors).toEqual([ADMIN_ROLE]);
     expect(body.rules.map((rule) => rule.type)).toContain("creation");
     const checks = body.rules.find((rule) => rule.type === "required_status_checks").parameters;
     expect(checks.required_status_checks.map((check) => check.context)).toEqual([
