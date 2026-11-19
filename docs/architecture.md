@@ -288,7 +288,7 @@ correct this paragraph.
 - **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
   phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
   `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
-  - **`gate`**, the required status check on `main`, checks out the PR head into `pr/` and the
+  - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
     default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
     pushed against, and not the PR's target branch, which any pushed branch can be. It runs
@@ -510,6 +510,8 @@ This repo runs Trellis on itself, with five deliberate differences.
   feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
   the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
   changes the protected lockfile, and CI no longer runs their scripts (#45).
-- **`gate` bound to GitHub Actions.** The `main` ruleset binds the required check `gate` to the
-  GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision of
-  2026-11-18 (#55). A commit status named `gate` from any other source no longer satisfies it.
+- **Required checks bound to GitHub Actions.** The `main` ruleset binds the required check `gate`
+  to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
+  of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with
+  one of these names from any other source does not satisfy it. `.github/ruleset-main.json` pins
+  the binding (see "Ruleset drift").
