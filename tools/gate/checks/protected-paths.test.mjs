@@ -66,8 +66,8 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    // Agent instructions, skill entry files and scripts, and the lockfile (#55).
-    "AGENTS.md",
+    // Agent instructions (at any depth, #128), skill entry files and scripts, and the lockfile (#55).
+    "**/AGENTS.md",
     "pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
@@ -113,6 +113,7 @@ describe("instruction surface", () => {
   it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
     const mustHit = [
       "AGENTS.md",
+      "packages/cli/AGENTS.md",
       "pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
       ".agents/skills/verify-trellis/scripts/drive.mjs",

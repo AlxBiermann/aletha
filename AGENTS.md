@@ -66,7 +66,7 @@ skills, not here.
 ## Protected paths
 
 Listed in `.trellis/policy.json`: gates, hooks, workflows, lint and TS config, `tools/`; agent
-instructions (`AGENTS.md`); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
+instructions (`AGENTS.md`, at any depth); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
 `**/scripts/**`); the lockfile (`pnpm-lock.yaml`), so every dependency change; `docs/prd.md` and
 any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human too: the allowlist
 (`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, evidence,

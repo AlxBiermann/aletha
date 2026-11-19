@@ -12,7 +12,7 @@
 // CLI: node tools/gate/checks/codeowners.mjs [--write]
 //   no flag: check the file (exit 1 naming the first differing line)
 //   --write: regenerate the file from the policy
-import { readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
@@ -122,17 +122,29 @@ function expectedText(root) {
   }
 }
 
+/**
+ * The text of the tree's `.github/CODEOWNERS`, or `{ error }`. Only a regular file counts: GitHub
+ * reads a symlink's blob (its target path), not the file it points to.
+ */
+function actualText(root) {
+  const file = join(root, CODEOWNERS_FILE);
+  try {
+    if (!lstatSync(file).isFile()) {
+      return { error: `${CODEOWNERS_FILE} must be a regular file, not a symlink or directory` };
+    }
+    return { text: readFileSync(file, "utf8") };
+  } catch (error) {
+    return { error: `${CODEOWNERS_FILE}: cannot read (${error.message})` };
+  }
+}
+
 /** Gate check: `{ status: "pass" }`, or `{ status: "fail", output }` naming the first difference. */
 export function check(root = ROOT) {
   const expected = expectedText(root);
   if (expected.error !== undefined) return { status: "fail", output: expected.error };
-  let actual;
-  try {
-    actual = readFileSync(join(root, CODEOWNERS_FILE), "utf8");
-  } catch (error) {
-    return { status: "fail", output: `${CODEOWNERS_FILE}: cannot read (${error.message})` };
-  }
-  const difference = codeownersDifference(expected.text, actual);
+  const actual = actualText(root);
+  if (actual.error !== undefined) return { status: "fail", output: actual.error };
+  const difference = codeownersDifference(expected.text, actual.text);
   if (difference === null) return { status: "pass" };
   const output = [
     `${CODEOWNERS_FILE} differs from the rendering of ${POLICY_FILE} at line ${difference.line}`,
@@ -142,11 +154,16 @@ export function check(root = ROOT) {
   return { status: "fail", output: output.join("\n") };
 }
 
-/** Writes the rendering of the policy under `root` to `.github/CODEOWNERS`; `{ error }` if none. */
-export function write(root = ROOT) {
+/**
+ * Writes the rendering of the policy under `root` to `.github/CODEOWNERS` as a regular file (a
+ * symlink there is replaced, never written through); `{ error }` when the policy cannot render.
+ */
+function write(root) {
   const expected = expectedText(root);
   if (expected.error !== undefined) return expected;
-  writeFileSync(join(root, CODEOWNERS_FILE), expected.text);
+  const file = join(root, CODEOWNERS_FILE);
+  rmSync(file, { force: true });
+  writeFileSync(file, expected.text);
   return {};
 }
 
@@ -157,7 +174,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   if (args[0] === "--write") {
-    const { error } = write();
+    const { error } = write(ROOT);
     if (error === undefined) console.log(`codeowners: wrote ${CODEOWNERS_FILE}`);
     else console.error(`codeowners: ${error}`);
     process.exitCode = error === undefined ? 0 : 1;

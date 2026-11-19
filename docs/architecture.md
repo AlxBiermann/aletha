@@ -141,7 +141,7 @@ correct this paragraph.
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `repo-files`, `secrets`, `actions-pinned`, `skills`, `agents-md`, `corrections`, `feature-map`,
+  `repo-files`, `secrets`, `actions-pinned`, `codeowners`, `skills`, `agents-md`, `corrections`, `feature-map`,
   `map-drift`, `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool
   output and a `fix:` line.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
@@ -368,14 +368,19 @@ correct this paragraph.
   - **This repo's lists (#128).** `agentPaths`: `packages/**`, `fixtures/**`, `docs/**`,
     `.agents/skills/*/features/**`, `.agents/skills/*/references/**`, `.trellis/evidence/**`,
     `.trellis/corrections.jsonl`, `.trellis/baseline.json`, `README.md`; `protectedPaths` gained
-    `**/CODEOWNERS` (GitHub also reads `docs/CODEOWNERS` and a root one) and `docs/prd.md` (the
-    owner's spec). Evidence: every path the first 40 squash commits on `main` changed outside the
-    old `protectedPaths` falls into these classes, except the bootstrap's `.gitignore`; both PRs
-    that auto-merged (#33, #115) still would. `.trellis/baseline.json` can be listed because
+    `**/CODEOWNERS` (GitHub also reads `docs/CODEOWNERS` and a root one), `docs/prd.md` (the
+    owner's spec) and `**/AGENTS.md` (nested instructions harnesses read). Evidence: every path
+    the first 40 squash commits on `main` changed outside the old `protectedPaths` falls into
+    these classes, except the bootstrap's `.gitignore` and `docs/prd.md` and #124's renderer
+    fixture `fixtures/codeowners/CODEOWNERS` (all in PRs a human merged anyway); both PRs that
+    auto-merged (#33, #115) still would. `.trellis/baseline.json` can be listed because
     `gate:ratchet` (required, judged by `main`'s code) refuses any count above `origin/main`'s, so
     an agent alone can only lower it. Newly with a human: `.gitignore` and every other unlisted
     root file, new top-level directories, other `.trellis/` files, skill files outside
-    `features/` and `references/`, and every case variant of an agent path.
+    `features/` and `references/`, every case variant of an agent path, and, through the new
+    protected patterns, `docs/prd.md`, any `CODEOWNERS` (also the renderer fixture
+    `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
+    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file).
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too.
   - **Where the rule runs.** CI's `protected-paths` job (base branch's Stage 0 and policy, so a PR

@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -122,6 +131,26 @@ describe("gate check and CLI on a scratch tree", () => {
         '  found:    "/tools/"',
       ].join("\n"),
     );
+  });
+
+  it("fails on a symlink, even to a file with the right content", () => {
+    const root = tree();
+    writeFileSync(join(root, "real-codeowners"), current());
+    symlinkSync("../real-codeowners", join(root, CODEOWNERS_FILE));
+    expect(check(root)).toEqual({
+      status: "fail",
+      output: ".github/CODEOWNERS must be a regular file, not a symlink or directory",
+    });
+  });
+
+  it("--write replaces a symlink with a regular file and leaves its target alone", () => {
+    const root = tree();
+    writeFileSync(join(root, "target"), "keep\n");
+    symlinkSync("../target", join(root, CODEOWNERS_FILE));
+    expect(cli(root, "--write").code).toBe(0);
+    expect(lstatSync(join(root, CODEOWNERS_FILE)).isFile()).toBe(true);
+    expect(readFileSync(join(root, "target"), "utf8")).toBe("keep\n");
+    expect(check(root)).toEqual({ status: "pass" });
   });
 
   it("fails on a missing file", () => {

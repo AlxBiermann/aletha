@@ -130,7 +130,7 @@ export const CHECKS = [
   {
     id: "codeowners",
     phase: "static",
-    fix: "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main",
+    fix: `regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit ${codeowners.CODEOWNERS_FILE}; a policy without codeOwner and agentPaths predates them: git merge origin/main`,
     run: ({ root }) => codeowners.check(root),
   },
   {

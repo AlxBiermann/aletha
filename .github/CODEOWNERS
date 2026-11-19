@@ -32,7 +32,7 @@
 /.editorconfig @AlxBiermann
 **/CLAUDE.md @AlxBiermann
 /.mcp.json @AlxBiermann
-/AGENTS.md @AlxBiermann
+**/AGENTS.md @AlxBiermann
 /pnpm-lock.yaml @AlxBiermann
 /.agents/skills/*/SKILL.md @AlxBiermann
 **/scripts/** @AlxBiermann

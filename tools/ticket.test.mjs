@@ -939,6 +939,12 @@ describe("shipProtectedHits: base policy and head policy", () => {
       ]);
     });
 
+    it("a head that drops codeOwner and agentPaths is still judged by the base's allowlist", () => {
+      expect(shipProtectedHits([".gitignore", "packages/a.ts"], owned, base)).toEqual([
+        { file: ".gitignore", pattern: OUTSIDE },
+      ]);
+    });
+
     it("a head can narrow the allowlist", () => {
       const head = { ...owned, agentPaths: ["packages/**"] };
       expect(shipProtectedHits(["README.md", "packages/a.ts"], owned, head)).toEqual([

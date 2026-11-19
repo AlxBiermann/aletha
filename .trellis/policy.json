@@ -25,7 +25,7 @@
     ".editorconfig",
     "**/CLAUDE.md",
     ".mcp.json",
-    "AGENTS.md",
+    "**/AGENTS.md",
     "pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
