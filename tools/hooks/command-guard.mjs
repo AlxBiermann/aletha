@@ -18,12 +18,12 @@ const WRAPPERS = new Map([
   ["command", []],
   ["exec", []],
   ["nohup", []],
-  ["sudo", []],
+  ["sudo", ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"]],
   ["time", []],
   ["builtin", []],
-  ["nice", []],
+  ["nice", ["-n"]],
   ["npx", ["-p", "--package"]],
-  ["xargs", ["-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s"]],
+  ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
 const PNPM_RUNNERS = new Set(["exec", "dlx"]);
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
@@ -514,18 +514,24 @@ function isRunTime(word) {
   return !/\s/.test(word) && RUN_TIME_WORD.test(word);
 }
 
-// A single word naming the helper: its file name in any case, or a word built at run time around
-// "app-token".
+// A word naming the helper: its file name in any case (also in a quoted path with spaces), or a
+// single word built at run time around "app-token".
 function namesHelper(word) {
-  if (/\s/.test(word)) return false;
   const lower = word.toLowerCase();
   return basename(lower) === APP_TOKEN || (isRunTime(word) && lower.includes(APP_TOKEN_STEM));
 }
 
-// A brace that expands to several words, one of them a token subcommand
+// A brace member that is a runner (`{node,…}`).
+const RUNNER_MEMBER = /[{,](node|bun|deno)(@[^,}]*)?[,}]/i;
+
+// A brace that expands to several words and so may carry a whole call: one that names the helper
+// or a runner and a token subcommand, or the helper and a runner
 // (`{node,tools/identity/app-token.mjs,git-credential,get}`), wherever it stands.
 function hidesSubcommand(word) {
-  return isRunTime(word) && REAL_BRACE.test(word) && TOKEN_SUBCOMMAND.test(word);
+  if (!isRunTime(word) || !REAL_BRACE.test(word)) return false;
+  const helper = word.toLowerCase().includes(APP_TOKEN_STEM);
+  const runner = RUNNER_MEMBER.test(word);
+  return (helper && runner) || ((helper || runner) && TOKEN_SUBCOMMAND.test(word));
 }
 
 // The segment's program word after assignments, shell keywords and known wrappers, with its index
@@ -536,6 +542,19 @@ function programOf(argv) {
   return { index, word: argv[index] ?? "" };
 }
 
+function runsScript(word) {
+  return isRunner(word) || isRunTime(word) || namesHelper(word);
+}
+
+// The word that runs a script: the program word when it is a runner, a run-time word or the
+// helper, otherwise the first runner anywhere (behind a wrapper `resolveProgram` does not know,
+// such as `arch -arm64`, `pnpm node` or `timeout -s KILL 5`); null when there is none.
+function scriptRunner(argv, program) {
+  if (program.index !== -1 && runsScript(program.word)) return program.index;
+  const runner = argv.findIndex(isRunner);
+  return runner === -1 ? null : runner;
+}
+
 // Index of git's subcommand after its global options.
 function gitSubcommandIndex(args) {
   let i = 0;
@@ -543,11 +562,13 @@ function gitSubcommandIndex(args) {
   return i;
 }
 
-// `xargs git …` may receive `credential` or `fill` on stdin, or as its replace string.
+// `xargs git …` may receive the subcommand or the operation on stdin or as its replace string.
 function xargsCredential(argv, program) {
   if (!isProgram(program.word, "git")) return false;
-  const words = argv.slice(program.index + 1);
-  return words.length === 0 || words.includes("credential") || words.includes("fill");
+  const args = argv.slice(program.index + 1);
+  const i = gitSubcommandIndex(args);
+  const [sub = "", next = ""] = args.slice(i);
+  return sub === "" || sub === "credential" || next === "fill";
 }
 
 // `git credential fill` prints what the configured credential helpers answer; the git word may
@@ -575,11 +596,13 @@ function runsProgram(arg, command) {
   );
 }
 
-// A word `exec` may not pass on: a variable or substitution, an option the shell may still
-// rewrite (glob or brace), one naming the token variable, or one that makes git run a program.
+// A word `exec` may not pass on: a variable or substitution, an option whose name the shell may
+// still rewrite (glob or brace; quoted text with whitespace is a value, not a name), one naming
+// the token variable, or one that makes git run a program.
 function unsafeExecWord(word, command) {
   if (/[$`]/.test(word) || TOKEN_NAME.test(word) || runsProgram(word, command)) return true;
-  return /^[-{]/.test(word) && /[*?[{]/.test(word);
+  const name = word.split("=")[0];
+  return /^[-{]/.test(name) && !/\s/.test(name) && /[*?[{]/.test(name);
 }
 
 // gh under `exec`: an allowed group, no jq filter, and no `--` that passes flags on to git.
@@ -609,18 +632,21 @@ function checkHelperExec(index, argv, depth) {
 }
 
 // Whether the word after a candidate hands out the token or cannot be known. A named helper that
-// is run may not take an expanded subcommand, a brace or input from xargs; a run-time word that is
-// run may be the helper, so its expanded subcommand may not spell a token subcommand.
+// is run may not take an expanded subcommand (a brace counts even around quoted text), a brace or
+// input from xargs; a run-time word that is run may be the helper, so neither it nor its expanded
+// subcommand may spell a token subcommand.
 function subcommandDenied({ named, run, word, sub }, xargs) {
   if (sub === "git-credential") return true;
-  if (named) return run && (xargs || isRunTime(sub) || REAL_BRACE.test(word));
-  return isRunTime(sub) && TOKEN_SUBCOMMAND.test(sub);
+  const expandedSub = isRunTime(sub) || REAL_BRACE.test(sub);
+  if (named) return run && (xargs || expandedSub || REAL_BRACE.test(word));
+  const braceWord = REAL_BRACE.test(word) && TOKEN_SUBCOMMAND.test(word);
+  return braceWord || (expandedSub && TOKEN_SUBCOMMAND.test(sub));
 }
 
-// One word of a segment: a named helper anywhere, or a run-time word where the program runs a
-// script (a runner, a run-time program word, or the helper itself).
+// One word of a segment: a named helper anywhere, or a run-time word at or after the word that
+// runs a script (a runner, a run-time program word, or the helper itself).
 function checkWord(word, index, segment, depth) {
-  const run = segment.runs && index >= segment.program.index;
+  const run = segment.runner !== null && index >= segment.runner;
   const named = namesHelper(word);
   if (!named && !(run && isRunTime(word))) return ALLOW;
   const sub = segment.argv[index + 1] ?? "";
@@ -633,11 +659,9 @@ function checkAppToken(argv, depth) {
   const program = programOf(argv);
   if (isCredentialFill(argv) || argv.some(hidesSubcommand)) return deny("credential");
   if (xargs && xargsCredential(argv, program)) return deny("credential");
-  const { word } = program;
-  const runs = program.index !== -1 && (isRunner(word) || isRunTime(word) || namesHelper(word));
-  const segment = { argv, xargs, runs, program };
-  for (const [index, current] of argv.entries()) {
-    const verdict = checkWord(current, index, segment, depth);
+  const segment = { argv, xargs, runner: scriptRunner(argv, program) };
+  for (const [index, word] of argv.entries()) {
+    const verdict = checkWord(word, index, segment, depth);
     if (!verdict.allowed) return verdict;
   }
   return ALLOW;
