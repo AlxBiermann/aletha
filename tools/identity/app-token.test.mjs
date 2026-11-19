@@ -20,6 +20,7 @@ import {
 const CLI = fileURLToPath(new URL("./app-token.mjs", import.meta.url));
 const REPO = loadPolicy(ROOT).board.repo;
 const REPO_NAME = REPO.slice(REPO.indexOf("/") + 1);
+const ACCOUNT = { login: REPO.slice(0, REPO.indexOf("/")) };
 const NOW = 1_800_000_000;
 const HOUR_MS = 60 * 60 * 1000;
 // Not token-shaped on purpose: gate:secrets scans this file too.
@@ -59,11 +60,11 @@ function stubApi(overrides = {}) {
   const responses = {
     [`GET /repos/${REPO}/installation`]: {
       status: 200,
-      json: { id: 7, repository_selection: "selected" },
+      json: { id: 7, account: ACCOUNT, repository_selection: "selected" },
     },
     "GET /app/installations/183612285": {
       status: 200,
-      json: { id: 183612285, repository_selection: "selected" },
+      json: { id: 183612285, account: ACCOUNT, repository_selection: "selected" },
     },
     "GET /app": { status: 200, json: { slug: "trellis-test-app" } },
     "POST /app/installations/7/access_tokens": {
@@ -166,6 +167,16 @@ describe("readPrivateKey", () => {
     const file = writeKey("public.pem", pkcs1.publicKey);
     expect(() => readPrivateKey(file)).toThrow(/^privateKeyFile is not an unencrypted PEM/);
   });
+
+  it("refuses a private key that is not RSA", () => {
+    const { privateKey } = generateKeyPairSync("ec", {
+      namedCurve: "P-256",
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    const file = writeKey("ec.pem", privateKey);
+    expect(() => readPrivateKey(file)).toThrow("privateKeyFile is not an RSA key");
+  });
 });
 
 describe("mintToken", () => {
@@ -204,7 +215,7 @@ describe("mintToken", () => {
     const { http, requests } = stubApi({
       [`GET /repos/${REPO}/installation`]: {
         status: 200,
-        json: { id: 7, repository_selection: "all" },
+        json: { id: 7, account: ACCOUNT, repository_selection: "all" },
       },
     });
     await expect(mintToken({ config, key, repo: REPO, now: NOW, http })).rejects.toThrow(
@@ -242,6 +253,53 @@ describe("mintToken", () => {
     });
     await expect(mintToken({ config, key, repo: REPO, now: NOW, http })).rejects.toThrow(
       "POST /app/installations/7/access_tokens: response without a token",
+    );
+  });
+
+  it("refuses a configured installation that answers with another id", async () => {
+    const { http } = stubApi({
+      "GET /app/installations/183612285": {
+        status: 200,
+        json: { id: 9, account: ACCOUNT, repository_selection: "selected" },
+      },
+    });
+    const withId = { ...config, installationId: 183612285 };
+    await expect(mintToken({ config: withId, key, repo: REPO, now: NOW, http })).rejects.toThrow(
+      "GET /app/installations/183612285: installation 9, config says 183612285",
+    );
+  });
+
+  it("refuses an installation of another account than the repository owner", async () => {
+    const { http, requests } = stubApi({
+      "GET /app/installations/183612285": {
+        status: 200,
+        json: {
+          id: 183612285,
+          account: { login: "someone-else" },
+          repository_selection: "selected",
+        },
+      },
+    });
+    const withId = { ...config, installationId: 183612285 };
+    await expect(mintToken({ config: withId, key, repo: REPO, now: NOW, http })).rejects.toThrow(
+      `installation 183612285 belongs to "someone-else", not to "${ACCOUNT.login}"`,
+    );
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+  });
+
+  it("refuses GET /app without a slug", async () => {
+    const { http } = stubApi({ "GET /app": { status: 200, json: { name: "x" } } });
+    await expect(mintToken({ config, key, repo: REPO, now: NOW, http })).rejects.toThrow(
+      "GET /app: response without a slug",
+    );
+  });
+
+  it("names the endpoint and the cause code when the request itself fails", async () => {
+    const http = async () => {
+      throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    };
+    await expect(mintToken({ config, key, repo: REPO, now: NOW, http })).rejects.toThrow(
+      `GET /repos/${REPO}/installation: request failed (ECONNRESET)`,
     );
   });
 });

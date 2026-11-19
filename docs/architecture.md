@@ -426,8 +426,10 @@ correct this paragraph.
   source hash matches the local one). `gate-exec` runs `node tools/evidence.mjs rerun --check`;
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. Every proof command, local or
   in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
-  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`, minus
-  `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout
+  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1` and
+  `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` (a path that cannot exist, so no proof
+  mints an App token, not even from the default config under `HOME`), minus `GH_TOKEN`,
+  `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout
   keeps no credentials (`persist-credentials: false`) and the re-run step gets no token. A run
   passes when its exit code matches and, if it has `expectOutput`, the regex matches its transcript
   without ANSI codes. The bundle layout and its validation live only in
@@ -465,12 +467,15 @@ correct this paragraph.
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes, `gh auth token`, and merges through `gh pr merge` or the API,
   also behind shell keywords, `gh` flags and `pnpm exec`/`npx`/`xargs`. It also denies running a
-  credential helper by hand (`app-token.mjs git-credential`, `git credential fill`) and lets
-  `app-token.mjs exec` run only `gh` or `git`, checked by the same rules, never with a word naming
-  `GH_TOKEN` or a `gh auth` call that shows the token. Hook input it cannot read is denied. The
-  guard is advisory: it runs from the working tree, so the agent it guards can edit it, and it
-  sees only the command line, not the scripts a command runs. The real controls are the
-  base-branch CI checks above and a separate, least-privilege agent identity (#29).
+  credential helper by hand (`app-token.mjs git-credential`, also behind other runners, wrappers
+  and expanded words, and `git credential fill`), and lets `app-token.mjs exec` run only plain
+  `gh api|issue|label|pr|release|repo|run|search|workflow` and `git fetch|ls-remote|pull|push`,
+  checked by the same rules and never with a word naming `GH_TOKEN`: the child holds the token.
+  Hook input it cannot read is denied. The guard is advisory: it runs from the working tree, so
+  the agent it guards can edit it, and it sees only the command line, not the scripts a command
+  runs or the environment (an editor or pager variable set beforehand still reaches the child of
+  `exec`). The real controls are the base-branch CI checks above and a separate,
+  least-privilege agent identity (#29).
 - **Agent identity.** Agent sessions act as the GitHub App `trellis-ai-workflow-agent` (#29),
   installed on selected repositories only. `tools/identity/app-token.mjs` (Node builtins only)
   reads a config outside the repo (`$TRELLIS_APP_CONFIG`, default
@@ -485,9 +490,10 @@ correct this paragraph.
   Nothing is written to disk, and neither key, JWT nor token is printed: `check` prints the App
   slug, installation, repository and expiry; `exec -- <cmd>` puts the token into the child's
   `GH_TOKEN` only; `git-credential get` answers git on a pipe for `https://github.com` alone and
-  refuses a terminal; error messages name the endpoint and status. `proofEnv` drops
-  `TRELLIS_APP_CONFIG`, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_`
-  tokens and private-key headers in anything git would commit.
+  refuses a terminal; error messages name the endpoint and status. The installation must belong
+  to the owner of `policy.board.repo`. `proofEnv` points `TRELLIS_APP_CONFIG` at a path that
+  cannot exist, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_` tokens
+  and private-key headers in anything git would commit.
 
 ## Maturity levels
 

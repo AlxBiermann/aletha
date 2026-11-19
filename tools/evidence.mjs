@@ -10,7 +10,7 @@ import {
   sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
-import { CONFIG_ENV as APP_CONFIG_ENV } from "./identity/app-token.mjs";
+import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
@@ -141,25 +141,22 @@ export function renderSummary(runs, transcriptOf) {
 export const EVIDENCE_RUN_ENV = "TRELLIS_EVIDENCE_RUN";
 
 /**
- * Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. The
- * App config is one too: with it, `tools/identity/app-token.mjs` mints an installation token.
+ * The App config of every proof command: a path below `/dev/null`, which can never hold a file.
+ * Dropping the variable is not enough: `tools/identity/app-token.mjs` would fall back to the
+ * default config under `HOME` and mint an installation token.
  */
-const TOKEN_VARS = [
-  "GH_TOKEN",
-  "GITHUB_TOKEN",
-  "GH_ENTERPRISE_TOKEN",
-  "GITHUB_ENTERPRISE_TOKEN",
-  APP_CONFIG_ENV,
-];
+export const NO_APP_CONFIG = "/dev/null/trellis-agent-app.json";
 
 /**
- * The exact environment of a proof command: `parentEnv` without credentials, with colour off and
- * `CI=1`, so a proof prints the same locally and in CI. Pure.
+ * The exact environment of a proof command: `parentEnv` without the GitHub token variables (proofs
+ * are re-run in CI and must not reach GitHub) and with an App config that cannot exist, with
+ * colour off and `CI=1`, so a proof prints the same locally and in CI. Pure.
  */
 export function proofEnv(parentEnv) {
-  const kept = Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name));
+  const kept = Object.entries(parentEnv).filter(([name]) => !GITHUB_TOKEN_VARS.includes(name));
   return {
     ...Object.fromEntries(kept),
+    [APP_CONFIG_ENV]: NO_APP_CONFIG,
     NO_COLOR: "1",
     FORCE_COLOR: "0",
     CI: "1",

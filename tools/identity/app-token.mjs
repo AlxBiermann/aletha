@@ -31,8 +31,13 @@ const JWT_LIFETIME_S = 540;
 const REFRESH_MARGIN_MS = 10 * 60 * 1000;
 /** Longest GitHub error message an error of ours quotes. */
 const MESSAGE_LIMIT = 200;
-/** Variables that would hand a child another credential next to the App token. */
-const OTHER_TOKENS = ["GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
+/** The variables gh and Actions read a GitHub token from; `exec` sets only `GH_TOKEN`. */
+export const GITHUB_TOKEN_VARS = [
+  "GH_TOKEN",
+  "GITHUB_TOKEN",
+  "GH_ENTERPRISE_TOKEN",
+  "GITHUB_ENTERPRISE_TOKEN",
+];
 
 class UsageError extends Error {}
 
@@ -87,7 +92,7 @@ function readConfig(path) {
   try {
     text = readFileSync(path, "utf8");
   } catch (error) {
-    if (error.code === "ENOENT") {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") {
       throw new Error(`no App config at ${path}; see docs/architecture.md, "Agent identity"`, {
         cause: error,
       });
@@ -102,7 +107,7 @@ function readConfig(path) {
 /** `path` with every existing ancestor resolved through symlinks. */
 function realish(path) {
   try {
-    return realpathSync(path);
+    return realpathSync.native(path);
   } catch {
     const parent = dirname(path);
     return parent === path ? path : join(realish(parent), basename(path));
@@ -231,20 +236,28 @@ async function call(http, options) {
   return json;
 }
 
-/** The installation id after checking it is limited to selected repositories. */
-function checkedInstallation(installation, endpoint, configured) {
-  if (!isPositiveInteger(installation.id)) throw new Error(`${endpoint}: response without an id`);
-  if (configured !== undefined && installation.id !== configured) {
-    throw new Error(`${endpoint}: installation ${installation.id}, config says ${configured}`);
+/**
+ * The installation id, after checking it is the `configured` one (if set), belongs to `owner`
+ * (the account of `board.repo`, compared case-insensitively) and is limited to selected
+ * repositories.
+ */
+function checkedInstallation(installation, endpoint, { configured, owner }) {
+  const { id, account, repository_selection: selection } = installation;
+  if (!isPositiveInteger(id)) throw new Error(`${endpoint}: response without an id`);
+  if (configured !== undefined && id !== configured) {
+    throw new Error(`${endpoint}: installation ${id}, config says ${configured}`);
   }
-  if (installation.repository_selection !== "selected") {
+  const login = isObject(account) && typeof account.login === "string" ? account.login : "";
+  if (login.toLowerCase() !== owner.toLowerCase()) {
+    throw new Error(`${endpoint}: installation ${id} belongs to "${login}", not to "${owner}"`);
+  }
+  if (selection !== "selected") {
     throw new Error(
-      `installation ${installation.id} has repository_selection ` +
-        `${JSON.stringify(installation.repository_selection)}, not "selected"; limit the App's ` +
-        "installation to selected repositories",
+      `installation ${id} has repository_selection ${JSON.stringify(selection)}, not ` +
+        `"selected"; limit the App's installation to selected repositories`,
     );
   }
-  return installation.id;
+  return id;
 }
 
 /** `{ token, expiresAt }` (ms) from an access-token response; the token is never echoed. */
@@ -270,13 +283,14 @@ export async function mintToken({ config, key, repo, now, http = fetchJson }) {
   const lookup =
     configured === undefined ? `/repos/${repo}/installation` : `/app/installations/${configured}`;
   const installation = await call(http, { jwt, method: "GET", path: lookup });
-  const id = checkedInstallation(installation, `GET ${lookup}`, configured);
+  const owner = repo.slice(0, repo.indexOf("/"));
+  const id = checkedInstallation(installation, `GET ${lookup}`, { configured, owner });
   const app = await call(http, { jwt, method: "GET", path: "/app" });
   if (typeof app.slug !== "string" || app.slug === "") {
     throw new Error("GET /app: response without a slug");
   }
   const path = `/app/installations/${id}/access_tokens`;
-  const body = { repositories: [repo.slice(repo.indexOf("/") + 1)] };
+  const body = { repositories: [repo.slice(owner.length + 1)] };
   const json = await call(http, { jwt, method: "POST", path, body });
   return { ...accessToken(json, `POST ${path}`), slug: app.slug, installationId: id, repo };
 }
@@ -320,7 +334,7 @@ async function cmdCheck(args, io) {
 
 /** The child environment of `exec`: the App token as `GH_TOKEN`, no other GitHub token. */
 function execEnv(env, token) {
-  const kept = Object.entries(env).filter(([name]) => !OTHER_TOKENS.includes(name));
+  const kept = Object.entries(env).filter(([name]) => !GITHUB_TOKEN_VARS.includes(name));
   return { ...Object.fromEntries(kept), GH_TOKEN: token };
 }
 

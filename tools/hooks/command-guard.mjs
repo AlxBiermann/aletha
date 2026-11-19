@@ -46,7 +46,7 @@ const REASONS = {
   commitNoVerify: `\`git commit --no-verify\` / \`-n\` is blocked. Commit normally, fix what the hooks report, and finish with ${SHIP}.`,
   hooksPath: `changing core.hooksPath disables the Trellis git hooks. Keep them and finish with ${SHIP}.`,
   credential: `a credential helper's reply holds a token (\`app-token.mjs git-credential\`, \`git credential fill\`); git calls the helper, an agent never needs to. Use \`git\` and \`gh\` directly and finish with ${SHIP}.`,
-  appTokenExec: `\`app-token.mjs exec\` runs only \`gh\` or \`git\`, and never a command that names GH_TOKEN or shows a token: the child holds the App's installation token. Finish with ${SHIP}.`,
+  appTokenExec: `\`app-token.mjs exec\` runs only \`gh\` api/issue/label/pr/release/repo/run/search/workflow and \`git\` fetch/ls-remote/pull/push, by their plain name and never naming GH_TOKEN: the child holds the App's installation token. Finish with ${SHIP}.`,
 };
 
 function deny(key) {
@@ -465,56 +465,94 @@ function checkArgv(argv, depth) {
 }
 
 // The App token helper `tools/identity/app-token.mjs` (#123): its `git-credential` reply and the
-// child of its `exec` hold an installation token that can push and merge.
+// child of its `exec` hold an installation token that can push and merge. The child inherits the
+// caller's environment, so editor, pager, browser or ssh variables set beforehand can still run a
+// program there; the guard sees only this command line.
 const APP_TOKEN = "app-token.mjs";
 const SCRIPT_RUNNERS = new Set(["node", "bun", "deno"]);
-const EXEC_PROGRAMS = new Set(["gh", "git"]);
+// A word the shell may still expand: substitutions, variables, globs, braces, a leading `~`.
+const EXPANDED_WORD = /[$`*?[{]|^~/;
 const TOKEN_NAME = /GH_TOKEN|GITHUB_TOKEN/;
-const SHOW_TOKEN = new Set(["-t", "--show-token"]);
+// All `exec` may run: these gh groups (`auth`, `alias`, `extension`, `config` stay out) and git's
+// network commands, called by their plain name without global options.
+const EXEC_GH_GROUPS = new Set([
+  "api",
+  "issue",
+  "label",
+  "pr",
+  "release",
+  "repo",
+  "run",
+  "search",
+  "workflow",
+]);
+const EXEC_GIT_COMMANDS = new Set(["fetch", "ls-remote", "pull", "push"]);
+const GIT_ALIAS_CREDENTIAL = /alias\.[^=]*=.*credential/i;
 
-// Where a command runs app-token.mjs: `{ rest, exact }` with the words after the script; `exact`
-// when the script word names app-token.mjs rather than being built at run time. Otherwise null.
-function appTokenCall(program, args) {
-  if (program === APP_TOKEN) return { rest: args, exact: true };
-  if (!SCRIPT_RUNNERS.has(program)) return null;
-  const index = args.findIndex(
-    (arg) => basename(arg) === APP_TOKEN || (DYNAMIC_WORD.test(arg) && !arg.startsWith("-")),
-  );
-  if (index === -1) return null;
-  return { rest: args.slice(index + 1), exact: basename(args[index]) === APP_TOKEN };
+// Whether `word` (at `index`) may be the app-token.mjs script: `{ index, exact }` or null. `exact`
+// when it names the script, also when built at run time around "app-token"; any other word built
+// at run time after node, bun or deno is a loose candidate.
+function candidateOf(word, index, afterRunner) {
+  if (basename(word) === APP_TOKEN) return { index, exact: true };
+  if (!EXPANDED_WORD.test(word) || word.startsWith("-")) return null;
+  if (word.includes("app-token")) return { index, exact: true };
+  return afterRunner ? { index, exact: false } : null;
+}
+
+function scriptCandidates(argv) {
+  const runner = argv.findIndex((word) => SCRIPT_RUNNERS.has(basename(word)));
+  return argv
+    .map((word, index) => candidateOf(word, index, runner !== -1 && index > runner))
+    .filter((candidate) => candidate !== null);
+}
+
+// Index of git's subcommand after its global options.
+function gitSubcommandIndex(args) {
+  let i = 0;
+  while (i < args.length && args[i].startsWith("-")) i += GIT_VALUE_GLOBALS.has(args[i]) ? 2 : 1;
+  return i;
 }
 
 // `git credential fill` prints what the configured credential helpers answer.
 function isCredentialFill(program, args) {
-  const index = args.indexOf("credential");
-  return program === "git" && index !== -1 && args[index + 1] === "fill";
+  if (program !== "git") return false;
+  const i = gitSubcommandIndex(args);
+  if (args.slice(0, i).some((arg) => GIT_ALIAS_CREDENTIAL.test(arg))) return true;
+  const [sub = "", next = ""] = args.slice(i);
+  if (sub === "credential") return next === "fill" || EXPANDED_WORD.test(next);
+  return EXPANDED_WORD.test(sub) && next === "fill";
 }
 
-// `gh auth token` and `gh auth status --show-token` print the token gh uses.
-function showsToken(program, args) {
-  if (program !== "gh" || args[0] !== "auth") return false;
-  return args[1] === "token" || args.some((arg) => SHOW_TOKEN.has(arg));
+function execGhAllowed(args) {
+  return EXEC_GH_GROUPS.has(scanArgs(args, GH_VALUE_FLAGS).positional[0] ?? "");
 }
 
-// The command `app-token.mjs exec [--] <cmd…>` runs: only gh or git, then checked like any other.
+// The command `app-token.mjs exec [--] <cmd…>` runs: only allowed gh and git calls, checked like
+// any other command, and no word naming the token variable.
 function checkExecWrapped(argv, depth) {
   if (argv.some((word) => TOKEN_NAME.test(word))) return deny("appTokenExec");
-  const { program, args } = resolveProgram(argv);
-  if (!EXEC_PROGRAMS.has(program) || showsToken(program, args)) return deny("appTokenExec");
-  return checkSegment(argv, depth + 1);
+  const [program = "", ...args] = argv;
+  const allowed =
+    program === "gh" ? execGhAllowed(args) : program === "git" && EXEC_GIT_COMMANDS.has(args[0]);
+  return allowed ? checkSegment(argv, depth + 1) : deny("appTokenExec");
+}
+
+// The words after one possible app-token.mjs script.
+function checkAppTokenCall(rest, exact, depth) {
+  const [sub = "", ...more] = rest;
+  if (sub === "git-credential" || (exact && EXPANDED_WORD.test(sub))) return deny("credential");
+  if (sub !== "exec") return ALLOW;
+  return checkExecWrapped(more[0] === "--" ? more.slice(1) : more, depth);
 }
 
 function checkAppToken(argv, depth) {
   const { program, args } = resolveProgram(argv);
   if (isCredentialFill(program, args)) return deny("credential");
-  const call = appTokenCall(program, args);
-  if (call === null) return ALLOW;
-  const [sub = "", ...more] = call.rest;
-  if (sub === "git-credential" || (call.exact && DYNAMIC_WORD.test(sub))) {
-    return deny("credential");
+  for (const { index, exact } of scriptCandidates(argv)) {
+    const verdict = checkAppTokenCall(argv.slice(index + 1), exact, depth);
+    if (!verdict.allowed) return verdict;
   }
-  if (sub !== "exec") return ALLOW;
-  return checkExecWrapped(more[0] === "--" ? more.slice(1) : more, depth);
+  return ALLOW;
 }
 
 // One simple command: the general rules, then the App token rules.
