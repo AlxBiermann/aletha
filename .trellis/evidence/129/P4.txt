@@ -1,0 +1,2 @@
+bypass actors: not checked (only a token with write access to the ruleset sees them)
+ruleset ok: 5 rules

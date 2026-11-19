@@ -179,8 +179,9 @@ function bypassProblems(expected, actors) {
  * Named differences between the expected ruleset and the live one; empty when the live rules hold
  * everything expected. `live`: `{ rules, bypassActors }`, `rules` the rules/branches response,
  * `bypassActors` an array (from `bypassActors`) or null when the caller's token cannot see them
- * (then they are not compared). Extra live rules and extra required checks only tighten: no
- * problem.
+ * (then they are not compared). A live actor the file does not list is a problem; an expected
+ * actor missing live, extra live rules and extra required checks only tighten: no problem
+ * (`tools/setup/github.mjs` still applies a missing expected actor).
  */
 export function rulesetProblems(expected, live) {
   const shape = shapeProblems(live.rules);

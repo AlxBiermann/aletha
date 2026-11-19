@@ -4,6 +4,31 @@ import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
 
+/**
+ * The conclusion of the `protected-paths` check on a head from its check runs (`{ id, status,
+ * conclusion }`), or null while the deciding run has not completed. Cancelled runs are skipped: the
+ * workflow's concurrency group cancels a run still pending when a newer one queues. The latest
+ * other run decides.
+ */
+export function protectedCheckConclusion(runs) {
+  const latest = runs
+    .filter((run) => run.conclusion !== "cancelled")
+    .reduce((a, b) => (a === null || b.id > a.id ? b : a), null);
+  if (latest?.status !== "completed") return null;
+  return latest.conclusion ?? "unknown";
+}
+
+/**
+ * The line `ship` prints under `awaiting human merge` while GitHub still requires a review
+ * (`reviewDecision` of the PR), or null. `codeOwner`: `policy.codeOwner`, undefined without one.
+ * The owner cannot approve a PR he authored, so that one merges through the admin bypass.
+ */
+export function humanMergeHint(reviewDecision, codeOwner) {
+  if (reviewDecision !== "REVIEW_REQUIRED") return null;
+  const owner = codeOwner === undefined ? "a code owner" : `@${codeOwner}`;
+  return `waiting for: an approving review by ${owner} (code owner); a PR ${owner} opened merges through the admin bypass ("Merge without waiting for requirements to be met")`;
+}
+
 function rulesetReason({ problems, error }) {
   const subject = `ruleset on ${RULESET_BRANCH}`;
   if (error !== null) return `${subject} could not be checked: ${error}`;

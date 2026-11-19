@@ -25,11 +25,14 @@ in `docs/prd.md`.
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
    `.ts` sources through Node type stripping (`erasableSyntaxOnly`, `.ts` import paths); there is no
    build step.
-6. **Shared GitHub identity.** Agent and human act as the same GitHub account, so CODEOWNERS
-   approvals cannot be enforced. Protected paths are secured instead: the CI job `protected-paths`
-   (runs on `pull_request_target` with base-branch code) turns red and labels the PR;
-   `tools/ticket.mjs ship` never enables auto-merge for it; harness hooks forbid `gh pr merge`. A
-   human merges these PRs in the GitHub UI.
+6. **Shared GitHub identity.** Agent and human act as the same GitHub account until #130, so a
+   CODEOWNERS approval cannot separate them yet. Protected paths are secured by the CI job
+   `protected-paths` (runs on `pull_request_target` with base-branch code), which turns red and
+   labels the PR, approves as `github-actions[bot]` only PRs that need no human, and withdraws
+   that approval otherwise; by the `main` ruleset, which requires one approval and the code
+   owner's review (#129); by `tools/ticket.mjs ship`, which never enables auto-merge for such a
+   PR; and by harness hooks that forbid `gh pr merge`. The owner merges protected PRs he authored
+   through the pull-request-only admin bypass ("Code-owner enforcement" below).
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
    required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
@@ -394,17 +397,124 @@ correct this paragraph.
     through the bundle: the merge decision it must agree with is Stage 0 code already (the
     workflow and `ship`), the judge then loads no PR code and needs no re-promote, and the shared
     fixtures hold both renderers to the same bytes. GitHub reads CODEOWNERS from the PR's base
-    branch, so a PR cannot exempt itself by editing it. The file has no effect on merging until
-    the `main` ruleset requires code-owner review (#129); until then GitHub only requests the
-    owner's review on PRs that another account opens.
+    branch, so a PR cannot exempt itself by editing it. The file decides merges through the `main`
+    ruleset's code-owner review (below).
+  - **Code-owner enforcement (#129).** The `pull_request` rule of the `main` ruleset requires one
+    approval (`required_approving_review_count: 1`), the code owner's review for every changed file
+    that has one (`require_code_owner_review: true`) and dismisses approvals when the diff changes
+    (`dismiss_stale_reviews_on_push: true`); `require_last_push_approval` stays false. The
+    `protected-paths` job approves, as `github-actions[bot]`, every PR that needs no human. Every
+    file that needs a human is owned by `@<codeOwner>` in the base branch's CODEOWNERS
+    (`gate:codeowners`), and the bot is no code owner, so its approval only fills the count of a PR
+    whose every file is unowned: the control is CODEOWNERS, the job only keeps agent-path PRs
+    automatic. The exception is a case variant of a protected name inside `agentPaths`
+    (`packages/x/Scripts/a`): it needs a human but is unowned (CODEOWNERS matches case-sensitively),
+    so only the job's refusal and withdrawal hold it. Why one approval and not zero: whether
+    code-owner review blocks anything with zero required approvals is undocumented, and one report
+    saw code-owned PRs merge with zero
+    ([Decepticon ADR 0012](https://github.com/BitterSecurity/Decepticon/blob/main/docs/adr/0012-retire-codeowners-merge-gate.md)).
+    - **What gets approved.** The list step reads the PR once (`changed_files`, `head.sha`,
+      `head.repo.full_name`, `base.ref`); the head must equal the event's
+      `pull_request.head.sha` (the commit the check belongs to) before the listing and again after
+      it, else the job is red ("the run for <sha> judges it"). The verdict is unchanged (base
+      policy, Stage 0 `humanMergeFiles`, NUL count equal to the result line). Only after a clean
+      verdict, only for a head repository equal to this repository, only when both the base the
+      run was started for (`pull_request.base.ref` of the event, whose policy and `tools/` were
+      checked out) and the PR's base now equal the default branch, so a PR retargeted to `main` is
+      approved only by the run its `edited` event starts there, and only when no undismissed bot
+      approval exists at that head, the Approve step posts
+      `POST …/pulls/{n}/reviews` with `commit_id` = the checked head and `event=APPROVE`. A failed
+      read or `POST` (422 while Actions may not approve) is a warning and a step-summary section
+      naming `actions.can_approve_pull_request_reviews` and `node tools/setup/github.mjs --apply`;
+      the check stays green because its conclusion is the verdict, and the missing approval keeps
+      the PR unmerged. Runs of one PR share the concurrency group `protected-paths-<n>` without
+      `cancel-in-progress`: a newer run waits for the running judge, and GitHub cancels a run still
+      pending when a newer one queues, so an older run never approves after a newer one judged.
+      `ship` skips cancelled `protected-paths` runs and takes the latest other one.
+    - **Withdrawal.** On a human verdict the job dismisses every `APPROVED` review by
+      `github-actions[bot]` (never another reviewer's) before it labels the PR and fails; a failed
+      list or dismissal is an `::error::`, the label is still set, the check is red either way. A
+      push or "Update branch" makes the ruleset dismiss every approval, the owner's included, as
+      does a changed merge base (retargeting); the new run judges the new head, and a push that
+      removes a protected change again gets a new bot approval and loses the label. `edited`
+      (title, body, base) judges the same head again: no second approval, or the withdrawal. An
+      error in the list or verdict step approves and withdraws nothing; the push that started the
+      run already dismissed approvals of older heads.
+    - **Who can forge it.** A PR that edits the workflow, `.trellis/policy.json`, `tools/` or any
+      `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
+      it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
+      with `pull-requests: write` approves as the same bot once the setting is on, so whoever can
+      push a workflow file to any branch can forge a bot approval; it fills only the count, which
+      matters only for the case-variant exception (#141). Until #130 agents hold the owner's
+      token: they can merge any PR through the admin bypass with the merge API (`gh pr merge`
+      without `--auto`; the command guard is advisory), edit or delete the ruleset and the Actions
+      setting, and, once the App authors PRs, approve them as the code owner. #129 closes none of
+      that; it prepares the rule so that #130's identity switch and #132's isolated tier make it
+      bite.
+    - **Presets.** Solo (this repo, owner decision D4 on #29): the owner cannot approve his own PR
+      ([required reviews](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews):
+      "Pull request authors cannot approve their own pull requests"), so the expected ruleset lists
+      `{ "actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "pull_request" }`: repository
+      admins may bypass on pull requests only
+      ([REST: rules](https://docs.github.com/en/rest/repos/rules), `bypass_actors`). An admin token
+      can edit the ruleset anyway, so the bypass adds no power to a stolen owner token; the App is
+      no admin. A community test found that a bypass actor's auto-merge never merges a PR that
+      lacks an approval, only a direct merge does
+      ([discussion 208718](https://github.com/orgs/community/discussions/208718)), so `ship`'s
+      armed auto-merge never uses the owner's bypass. Team (several people, someone else reviews):
+      `bypass_actors: []`.
+    - **Facts.** Verified from GitHub's docs: code-owner review applies only to changed files with
+      a code owner, and approvals must come from "reviewers with write permissions"
+      ([available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets),
+      "Require a pull request before merging"); stale approvals are also dismissed when the merge
+      base changes (same page); the workflow token approves only with "Allow GitHub Actions to
+      create and approve pull requests"
+      ([Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository));
+      dismissing a review "on a protected branch" needs an admin or the dismissal list
+      ([REST: reviews](https://docs.github.com/en/rest/pulls/reviews#dismiss-a-review-for-a-pull-request)).
+      Unverified: whether a `github-actions[bot]` approval counts toward the required count at all
+      (the 2022 disclosures that made GitHub add the setting relied on it,
+      [changelog](https://github.blog/changelog/2022-05-03-github-actions-prevent-github-actions-from-creating-and-approving-pull-requests/),
+      [write-up](https://github.com/jeremylong/Bypassing-Required-Reviews); a December 2025 report
+      says it did not count, [discussion 181487](https://github.com/orgs/community/discussions/181487));
+      whether the workflow token may dismiss on `main`; the `actor_id` 5 of the admin role
+      ([rest-api-description#4406](https://github.com/github/rest-api-description/issues/4406)).
+    - **Transition.** (a) Merged, not applied: the live ruleset differs from the file, so `ship`
+      takes the human path for every PR and the owner merges as before (zero approvals live); the
+      job's approval fails with a warning while Actions may not approve; a scheduled
+      `ruleset-drift` run may file an issue, which the owner closes after applying. (b) The owner
+      runs `node tools/setup/github.mjs`, then `--apply`, in his own terminal right after the
+      merge: one run writes the Actions setting before the ruleset. (c) Rollback, if bot approvals
+      do not count or the job misbehaves: every PR then waits for an approval only the owner can
+      give, and before #130 he authors them all, so he merges each through "Merge without waiting
+      for requirements to be met (bypass rules)". The way back is a PR with
+      `git revert <squash commit of #129>`, merged through the bypass, then
+      `node tools/setup/github.mjs --apply`, which restores zero approvals, no code-owner review,
+      no stale dismissal, no bypass actor and the Actions setting off.
+    - **Post-merge probes** (recorded on #29): an unprotected PR gets the bot approval at its head
+      and auto-merges with no human step; a protected PR gets none, shows the code-owner review
+      requirement, `ship` ends in `awaiting human merge` with the `waiting for:` line, and only the
+      bypass merges it; a push that adds a protected file to an approved PR loses the approval and
+      the job's dismissal runs (record whether it may); `gh api repos/<repo>/codeowners/errors`
+      returns no error; `node tools/setup/github.mjs` prints `setup: in sync`, and the ruleset UI
+      shows "Repository admin" with "For pull requests only".
+    - **`ship`.** It arms only on the expected ruleset (#99). The approval is posted before the
+      `protected-paths` check completes, which `ship` waits for before it arms. While waiting for
+      the merge it reads `reviewDecision`: `REVIEW_REQUIRED` 2 min after the checks went green
+      ends in a refusal naming the job's summary and `can_approve_pull_request_reviews`
+      (`mergeWaitDecision`, `tools/ticket/wait.mjs`). On the human path a `REVIEW_REQUIRED` PR
+      gets the line `waiting for: an approving review by @<codeOwner> (code owner); …`
+      (`humanMergeHint`).
 - **Ruleset drift.** Native auto-merge merges as soon as GitHub finds the PR mergeable, so it is
   only as strong as the ruleset on `main`. `.github/ruleset-main.json` (protected) holds the
   expected ruleset as a readable, order-independent subset without ids or timestamps:
   `{ schema: 1, branch, bypass_actors, rules: { <rule type>: { <parameter>: <value> } } }`; today
   `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` (every parameter the
-  API returns, squash only, review threads resolved) and `required_status_checks` (the three
-  checks above, strict, enforced on create), with no bypass actor. `tools/lib/ruleset.mjs` compares
-  it with the response of `GET /repos/{owner}/{repo}/rules/branches/main` (the active rules from
+  API returns, squash only, review threads resolved, one approval, code-owner review, stale
+  approvals dismissed) and `required_status_checks` (the three checks above, strict, enforced on
+  create), with the admin bypass of the solo preset (see "Code-owner enforcement").
+  `tools/lib/ruleset.mjs` compares it with the response of
+  `GET /repos/{owner}/{repo}/rules/branches/main` (the active rules from
   every ruleset that applies): each expected rule type must exist with every listed parameter
   equal, arrays compared as sets; a required check counts only with its context and its
   `integration_id`. Extra rules and extra required checks are not drift (they only tighten); of
@@ -617,10 +727,13 @@ This repo runs Trellis on itself, with five deliberate differences.
   from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
   Turn it off with `autoMerge.enabled: false`. Revisited by the ticket "K-1 `trellis level` with
   criteria and measured values", which measures this repo's actual level.
-- **Shared identity.** Agent and owner share one GitHub account, so protected paths rely on the red
-  `protected-paths` check, the never-auto-merge rule in `tools/ticket.mjs`, and a human looking at
-  the PR. Superseded by the ticket "Separate agent identity and CODEOWNERS enforcement", after which
-  `protected-paths` becomes a required check with code-owner review.
+- **Shared identity, solo preset.** Agent and owner share one GitHub account until #130. The
+  `main` ruleset already requires one approval and the code owner's review (#129); the
+  `protected-paths` job's bot approval fills the count for PRs that need no human, and the owner,
+  who cannot approve PRs he authored, merges protected ones through the pull-request-only admin
+  bypass. While agents hold his token they can use that bypass and edit the ruleset too, so the
+  rule bites only after the App authors the PRs (#130) and the owner's token is out of the
+  sessions' reach (#132). A team keeps `bypass_actors: []`.
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
   which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.

@@ -7,7 +7,9 @@ import { ROOT } from "../lib/sh.mjs";
 import { driftReport, liveArg } from "./ruleset-drift.mjs";
 
 const CLI = join(ROOT, "tools", "ci", "ruleset-drift.mjs");
-const FIXTURE = join(ROOT, "tools", "fixtures", "ruleset-live-main.json");
+// The live rules once #129's ruleset delta is applied, and as captured before it.
+const FIXTURE = join(ROOT, "tools", "fixtures", "ruleset-live-main-codeowners.json");
+const BEFORE_APPLY = join(ROOT, "tools", "fixtures", "ruleset-live-main.json");
 const expectedText = readFileSync(join(ROOT, EXPECTED_RULESET_FILE), "utf8");
 const liveText = readFileSync(FIXTURE, "utf8");
 
@@ -32,6 +34,18 @@ describe("driftReport", () => {
     expect(report).toEqual({
       code: 1,
       lines: ["ruleset on main differs from .github/ruleset-main.json:", "  deletion: missing"],
+    });
+  });
+
+  it("names the three pull_request parameters on the rules captured before #129's apply", () => {
+    expect(driftReport(expectedText, readFileSync(BEFORE_APPLY, "utf8"))).toEqual({
+      code: 1,
+      lines: [
+        "ruleset on main differs from .github/ruleset-main.json:",
+        "  pull_request.dismiss_stale_reviews_on_push: expected true, got false",
+        "  pull_request.require_code_owner_review: expected true, got false",
+        "  pull_request.required_approving_review_count: expected 1, got 0",
+      ],
     });
   });
 

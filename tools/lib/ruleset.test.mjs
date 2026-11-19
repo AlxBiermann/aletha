@@ -11,12 +11,15 @@ import {
 } from "./ruleset.mjs";
 import { ROOT } from "./sh.mjs";
 
-// The real artifacts: the expected file, and the rules/branches/main response captured on
-// 2026-11-19 (tools/fixtures/ruleset-live-main.json).
+// The real artifacts: the expected file, the rules/branches/main response captured on 2026-11-19
+// (tools/fixtures/ruleset-live-main.json, before #129's apply) and the same response with #129's
+// `pull_request` parameters (tools/fixtures/ruleset-live-main-codeowners.json, the applied state).
 const expected = expectedRulesetFromText(readFileSync(join(ROOT, EXPECTED_RULESET_FILE), "utf8"));
-const captured = JSON.parse(
-  readFileSync(join(ROOT, "tools", "fixtures", "ruleset-live-main.json"), "utf8"),
-);
+const fixture = (name) => JSON.parse(readFileSync(join(ROOT, "tools", "fixtures", name), "utf8"));
+const beforeApply = fixture("ruleset-live-main.json");
+const captured = fixture("ruleset-live-main-codeowners.json");
+/** The bypass entry of the solo preset (#129, owner decision D4). */
+const ADMIN_ROLE = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "pull_request" };
 
 /** A fresh copy of the captured rules; `edit(rules)` changes it in place. */
 function liveRules(edit = () => {}) {
@@ -36,9 +39,9 @@ function problems(rules, bypass = null) {
 const CHECKS = "required_status_checks.required_status_checks";
 
 describe("expected ruleset file", () => {
-  it("names the three required checks of the GitHub Actions app, strict, and no bypass actor", () => {
+  it("names the three required checks of the GitHub Actions app, strict, and the admin bypass", () => {
     expect(expected.branch).toBe("main");
-    expect(expected.bypass_actors).toEqual([]);
+    expect(expected.bypass_actors).toEqual([ADMIN_ROLE]);
     expect(Object.keys(expected.rules).sort()).toEqual([
       "deletion",
       "non_fast_forward",
@@ -98,9 +101,16 @@ describe("expected ruleset file", () => {
 });
 
 describe("rulesetProblems", () => {
-  it("the captured live rules hold the expected ruleset", () => {
+  it("the applied live rules hold the expected ruleset", () => {
     expect(problems(liveRules())).toEqual([]);
-    expect(problems(liveRules(), [])).toEqual([]);
+  });
+
+  it("the rules captured before the apply are drift in the three pull_request parameters", () => {
+    expect(problems(structuredClone(beforeApply))).toEqual([
+      "pull_request.dismiss_stale_reviews_on_push: expected true, got false",
+      "pull_request.require_code_owner_review: expected true, got false",
+      "pull_request.required_approving_review_count: expected 1, got 0",
+    ]);
   });
 
   it("order, extra rules and extra required checks are no drift", () => {
@@ -130,11 +140,11 @@ describe("rulesetProblems", () => {
   it("names each changed pull_request parameter", () => {
     const changed = {
       allowed_merge_methods: ["rebase"],
-      dismiss_stale_reviews_on_push: true,
-      require_code_owner_review: true,
+      dismiss_stale_reviews_on_push: false,
+      require_code_owner_review: false,
       require_extra_approval_for_unattributed_changes: false,
       require_last_push_approval: true,
-      required_approving_review_count: 1,
+      required_approving_review_count: 0,
       required_review_thread_resolution: false,
       required_reviewers: [{ file_patterns: ["*"], minimum_approvals: 1, reviewer: {} }],
     };
@@ -218,19 +228,32 @@ describe("rulesetProblems", () => {
     weak.parameters.required_review_thread_resolution = false;
     expect(problems([...liveRules(), weak])).toEqual([]);
     const weaker = structuredClone(weak);
-    weaker.parameters.require_code_owner_review = true;
+    weaker.parameters.require_code_owner_review = false;
     const rules = liveRules((all) => all.splice(all.indexOf(rule(all, "pull_request")), 1, weaker));
     expect(problems([...rules, weak])).toEqual([
       "pull_request.required_review_thread_resolution: expected true, got false",
     ]);
   });
 
-  it("a bypass actor is drift once the caller can see them", () => {
-    const actor = { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" };
-    expect(problems(liveRules(), [actor])).toEqual([
+  it("bypass actors: the expected admin entry passes, any other live actor is drift", () => {
+    expect(problems(liveRules(), [ADMIN_ROLE])).toEqual([]);
+    const app = { actor_id: 5830059, actor_type: "Integration", bypass_mode: "always" };
+    expect(problems(liveRules(), [ADMIN_ROLE, app])).toEqual([
+      'bypass_actors: {"actor_id":5830059,"actor_type":"Integration","bypass_mode":"always"} not expected',
+    ]);
+    const always = { ...ADMIN_ROLE, bypass_mode: "always" };
+    expect(problems(liveRules(), [always])).toEqual([
       'bypass_actors: {"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"} not expected',
     ]);
+  });
+
+  it("bypass actors: an expected actor missing live only tightens", () => {
+    expect(problems(liveRules(), [])).toEqual([]);
+  });
+
+  it("bypass actors: not compared when the caller cannot see them (null)", () => {
     expect(problems(liveRules(), null)).toEqual([]);
+    expect(problems(liveRules())).toEqual([]);
   });
 
   it("an unexpected shape is a problem, never silence", () => {

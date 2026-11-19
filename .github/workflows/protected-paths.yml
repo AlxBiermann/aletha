@@ -1,9 +1,14 @@
 # Runs with the base branch's code only (pull_request_target): the PR's code is never checked out
-# or executed, so a PR cannot weaken the check that judges it.
+# or executed, so a PR cannot weaken the check that judges it. A PR that needs no human merge gets
+# an approval by github-actions[bot] for exactly the head commit it judged; one that needs a human
+# loses every earlier approval of that bot. The `main` ruleset requires one approval and the code
+# owner's review, and every file that needs a human is owned in CODEOWNERS, so the bot's approval
+# can only fill the count of a PR whose every file is unowned (docs/architecture.md, "Code-owner
+# enforcement").
 name: protected-paths
 
 on:
-  # zizmor: ignore[dangerous-triggers] -- needed to label the PR; checks out only the base branch, never PR code
+  # zizmor: ignore[dangerous-triggers] -- needed to label and approve the PR; checks out only the base branch, never PR code
   pull_request_target:
     # `edited` covers a retargeted base branch.
     types: [opened, synchronize, reopened, edited]
@@ -11,6 +16,12 @@ on:
 permissions:
   contents: read
   pull-requests: write
+
+# One judge per PR at a time: a newer run waits for the running one (GitHub cancels a run still
+# pending when a newer one queues), so an older run never approves after a newer one judged.
+concurrency:
+  group: protected-paths-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
   protected-paths:
@@ -29,9 +40,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # The verdict belongs to the head commit this run was started for: the PR must still be
+          # at it before and after the listing, so the listed files are that commit's.
+          gh api "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          head=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")
+          if [[ ! "$EVENT_HEAD" =~ ^[0-9a-f]{40}$ ]] || [ "$head" != "$EVENT_HEAD" ]; then
+            echo "::error::PR #$PR head is '$head', not '$EVENT_HEAD' this run was started for; the run for '$head' judges it"
+            exit 1
+          fi
           # The files API lists at most 3000 files; beyond that the list is silently incomplete.
-          changed=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
+          changed=$(jq -r '.changed_files' "$RUNNER_TEMP/pr.json")
           case "$changed" in
             '' | *[!0-9]*)
               echo "::error::cannot read changed_files of PR #$PR (got '$changed')"
@@ -48,8 +68,14 @@ jobs:
           gh api --paginate "repos/$REPO/pulls/$PR/files" \
             | jq -j '.[] | (.filename, (.previous_filename // empty)) + "\u0000"' \
             > "$RUNNER_TEMP/pr-files"
-          echo "PR #$PR changes $changed files"
+          after=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          if [ "$after" != "$head" ]; then
+            echo "::error::PR #$PR moved from $head to '$after' while its files were listed; the run for '$after' judges it"
+            exit 1
+          fi
+          echo "PR #$PR changes $changed files at $head"
       - name: Check protected paths
+        id: verdict
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,12 +96,26 @@ jobs:
             if printf '%s\n' "$labels" | grep -qx protected-paths; then
               gh api -X DELETE "repos/$REPO/issues/$PR/labels/protected-paths" > /dev/null
             fi
+            echo "clean=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           hits=$(tail -n +2 "$out")
           if [ "$code" -eq 1 ] \
             && [ "$(head -n 1 "$out")" = "protected paths touched; this change needs a human merge:" ] \
             && [ -n "$hits" ] && ! printf '%s\n' "$hits" | grep -qv ' ← '; then
+            # Withdraw: every approval github-actions[bot] gave this PR, at any head, never another
+            # reviewer's. A failure is named; the check is red either way.
+            if ! ids=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
+              | jq -r '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | .id'); then
+              echo "::error::could not list the reviews of PR #$PR to withdraw approvals of github-actions[bot]"
+              ids=""
+            fi
+            for id in $ids; do
+              if ! gh api -X PUT "repos/$REPO/pulls/$PR/reviews/$id/dismissals" \
+                -f event=DISMISS -f message="protected-paths: this change needs a human merge" > /dev/null; then
+                echo "::error::could not dismiss approval $id of github-actions[bot]; CODEOWNERS still requires the code owner for every protected file"
+              fi
+            done
             gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=protected-paths' > /dev/null
             {
               echo "## Protected paths touched"
@@ -90,3 +130,62 @@ jobs:
           fi
           echo "::error::unexpected result from protected-paths.mjs (exit $code); expected exactly 'no protected paths touched ($listed files checked)' or 'protected paths touched; …' followed by '<file> ← <pattern>' lines"
           exit 1
+      - name: Approve
+        if: steps.verdict.outputs.clean == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # The base this run was started for: its policy and tools/ are the ones checked out.
+          EVENT_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # The check's conclusion is the verdict above. An approval that cannot be given is a
+          # warning, not a red check: without it the ruleset keeps the PR unmerged (fail closed).
+          head=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")
+          head_repo=$(jq -r '.head.repo.full_name // ""' "$RUNNER_TEMP/pr.json")
+          base=$(jq -r '.base.ref' "$RUNNER_TEMP/pr.json")
+          listed=$(($(tr -cd '\0' < "$RUNNER_TEMP/pr-files" | wc -c)))
+          short=${head:0:7}
+          if [ "$head_repo" != "$REPO" ]; then
+            echo "not approved: the head repository '$head_repo' is not $REPO"
+            exit 0
+          fi
+          # Both the base this run judged with and the PR's base now: a PR retargeted to the
+          # default branch is approved only by the run its `edited` event starts there.
+          if [ "$EVENT_BASE" != "$DEFAULT_BRANCH" ] || [ "$base" != "$DEFAULT_BRANCH" ]; then
+            echo "not approved: the base branch is '$EVENT_BASE' for this run and '$base' now, not $DEFAULT_BRANCH"
+            exit 0
+          fi
+          not_approved() {
+            echo "::warning::approval not submitted at $short: $1"
+            {
+              echo "## Approval not submitted"
+              echo
+              echo "Nothing needs a human merge, but github-actions[bot] did not approve $short: $1."
+              echo "Where the ruleset requires an approval, this PR waits for one. If Actions may not"
+              echo "approve pull requests, actions.can_approve_pull_request_reviews in"
+              echo ".github/repo-settings.json is not applied: the owner runs"
+              echo "node tools/setup/github.mjs --apply."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if ! reviews=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews"); then
+            not_approved "the reviews could not be read"
+          fi
+          if ! approved=$(printf '%s' "$reviews" | jq -r --arg sha "$head" \
+            '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED" and .commit_id == $sha) | .id'); then
+            not_approved "the reviews are not a JSON list"
+          fi
+          if [ -n "$approved" ]; then
+            echo "already approved at $short"
+            exit 0
+          fi
+          # gh prints the API's error body on stdout and its `gh: … (HTTP 4xx)` line on stderr:
+          # keep the line, drop the body.
+          if ! error=$(gh api -X POST "repos/$REPO/pulls/$PR/reviews" -f commit_id="$head" -f event=APPROVE \
+            -f body="protected-paths: nothing needs a human merge ($listed files checked at $short)" 2>&1 > /dev/null); then
+            not_approved "$(printf '%s\n' "$error" | head -n 1)"
+          fi
+          echo "approved $short"

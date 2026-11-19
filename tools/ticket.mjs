@@ -83,8 +83,18 @@ import {
   upsertPr,
   withTempFile,
 } from "./ticket/github.mjs";
-import { PROTECTED_CHECK, shipPlan } from "./ticket/plan.mjs";
-import { CHECK_START_LIMIT_MS, checkStartDecision } from "./ticket/wait.mjs";
+import {
+  PROTECTED_CHECK,
+  humanMergeHint,
+  protectedCheckConclusion,
+  shipPlan,
+} from "./ticket/plan.mjs";
+import {
+  CHECK_START_LIMIT_MS,
+  MERGE_TIMEOUT_MS,
+  checkStartDecision,
+  mergeWaitDecision,
+} from "./ticket/wait.mjs";
 
 // The module's public surface: the CLI below, plus these exports, which tests import from here.
 export {
@@ -97,8 +107,10 @@ export {
   criteriaVerdict,
   fieldValue,
   freezeCriteria,
+  humanMergeHint,
   lintTicketBody,
   mergePrBody,
+  mergeWaitDecision,
   normaliseCriteria,
   parseBlockers,
   parsePorcelainZ,
@@ -108,6 +120,7 @@ export {
   prNeedsEdit,
   prTitle,
   proofIds,
+  protectedCheckConclusion,
   recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
@@ -126,7 +139,6 @@ const USAGE = `usage:
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"`;
 
-const MERGE_TIMEOUT_MS = 15 * 60 * 1000;
 /** How long ship waits for GitHub to report the pushed commit as the PR head. */
 const HEAD_WAIT_MS = 60 * 1000;
 /** Poll interval while no (required) check has started on the PR head. */
@@ -924,28 +936,27 @@ function waitForChecks(repo, pr, sha, required) {
   }
 }
 
+/** Waits until the armed PR merged; `mergeWaitDecision` decides each poll. */
 function waitForMerge(repo, pr) {
-  const deadline = Date.now() + MERGE_TIMEOUT_MS;
-  const fields = "state,mergeStateStatus";
+  const started = Date.now();
+  const fields = "state,mergeStateStatus,reviewDecision";
   for (;;) {
     const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", fields]);
-    if (view.state === "MERGED") return;
-    if (view.state === "CLOSED") {
-      throw new Refusal(`PR #${pr} was closed without merging`, "reopen it, then ship again");
-    }
-    if (view.mergeStateStatus === "BEHIND" || view.mergeStateStatus === "DIRTY") {
-      throw new Refusal(
-        "main moved: run `node tools/ticket.mjs ship` again",
-        `PR #${pr} merge state is ${view.mergeStateStatus}; ship merges origin/main and pushes again`,
-      );
-    }
-    if (Date.now() > deadline) {
-      throw new Refusal(
-        `PR #${pr} is not merged after 15 min`,
-        `inspect gh pr view ${pr} -R ${repo} (open review threads block the merge), then ship again`,
-      );
-    }
+    const decision = mergeWaitDecision({ view, elapsedMs: Date.now() - started, pr, repo });
+    if (decision.action === "merged") return;
+    if (decision.action === "refuse") throw new Refusal(decision.cause, decision.next);
     sleep(10_000);
+  }
+}
+
+/** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
+function reviewDecision(repo, pr) {
+  const view = gh(["pr", "view", String(pr), "-R", repo, "--json", "reviewDecision"]);
+  if (view.code !== 0) return null;
+  try {
+    return JSON.parse(view.stdout).reviewDecision ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -977,18 +988,17 @@ function basePolicy() {
   }
 }
 
-/** Conclusion of the latest `protected-paths` check run on `sha`, once it completed. */
+/** Conclusion of the `protected-paths` check on `sha` (`protectedCheckConclusion`), once known. */
 function waitForProtectedCheck(repo, sha) {
   const deadline = Date.now() + MERGE_TIMEOUT_MS;
   const runsPath = `repos/${repo}/commits/${sha}/check-runs?check_name=${PROTECTED_CHECK}`;
   const jq = "[.check_runs[] | {id, status, conclusion}]";
   for (;;) {
-    const runs = ghJson(["api", runsPath, "--jq", jq]);
-    const latest = runs.reduce((a, b) => (a === null || b.id > a.id ? b : a), null);
-    if (latest?.status === "completed") return latest.conclusion ?? "unknown";
+    const conclusion = protectedCheckConclusion(ghJson(["api", runsPath, "--jq", jq]));
+    if (conclusion !== null) return conclusion;
     if (Date.now() > deadline) {
       throw new Refusal(
-        `check ${PROTECTED_CHECK} did not complete on ${sha.slice(0, 7)} within 15 min`,
+        `check ${PROTECTED_CHECK} did not complete on ${sha.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
         `inspect the Actions tab (workflow ${PROTECTED_CHECK}), then ship again`,
       );
     }
@@ -1266,8 +1276,10 @@ function cmdShip(args, ctx) {
       // Built-in project workflows may overwrite Status after PR linking: verify once more.
       sleep(STATUS_SETTLE_MS);
       board.ensureStatus(n, issue.url, inReview);
+      const hint = humanMergeHint(reviewDecision(repo, pr.number), policy.codeOwner);
       say(`awaiting human merge: ${pr.url}`);
       for (const line of plan.reason.split("\n")) say(`  ${line}`);
+      if (hint !== null) say(`  ${hint}`);
       return;
     }
 
