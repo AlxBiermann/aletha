@@ -1,1 +1,6 @@
 * text=auto eol=lf
+# Parallel PRs append to the queue; a union merge keeps both sides' lines instead of a conflict.
+# Git reads this from the checked-out branch: branches opened before it reached main still
+# conflict once. GitHub's own merges reportedly ignore it (docs/architecture.md, "Repo
+# contracts"); `ship` merges origin/main locally, where it applies.
+.trellis/corrections.jsonl merge=union

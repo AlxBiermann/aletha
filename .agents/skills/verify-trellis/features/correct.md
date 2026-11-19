@@ -16,10 +16,12 @@ status: verified
   `{"date":"YYYY-MM-DD","class":"kebab-case","source":"…","note":"…","rule":null}`.
 - Every command first validates the whole queue with the same rules as the Stage 0 check
   `gate:corrections`: a real `YYYY-MM-DD` date, a kebab-case class, a non-blank source and note,
-  and a `rule` key that is `null` or a string; no empty line; CRLF and a missing final newline are
-  fine; unknown keys are allowed. An invalid queue exits 1 with
-  `correct: <file> is invalid; nothing written`, one `<file>:<line>: <key>: <message>` line per
-  problem and a `fix:` line, and writes nothing.
+  and a `rule` key that is `null` or a string; no empty line; no line identical to an earlier one
+  (`duplicate of line <n>; delete one of them`, what a union merge of two branches that added the
+  same line leaves); CRLF and a missing final newline are fine; unknown keys are allowed. An
+  invalid queue exits 1 with `correct: <file> is invalid; nothing written`, one
+  `<file>:<line>: <key>: <message>` line per problem (no key for a problem of the whole line) and
+  a `fix:` line, and writes nothing.
 - `correct add --class <c> --source <s> --note <n>` appends one entry with today's local date and
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
@@ -91,5 +93,8 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
   like any other file's line.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
+- `add` validates the queue before it appends, not the result: the same class, source and note
+  added twice on one day leave two identical lines, which every later command rejects (#110).
+  `collect` cannot do this, since it never queues a `source` twice.
 - Proofs never touch this repo's own `.trellis/corrections.jsonl`; tests use `--file` in temp
   directories or temp repos, the driver the default path inside its temp copies.

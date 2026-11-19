@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 104,
+  "reviewer": "omp reviewer (Ticket104.Review104; re-reviews Ticket104.ReReview104, Ticket104.ReReview104b)",
+  "changedHash": "e6d75ca81edf3f342546059838f7af0969640e533da352fc38a8bf2931f61c60",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 886,
+      "summary": "`started` now times both the check-start wait (up to 10 min) and `watchVerdict`'s 15-min `sinceStart` pending budget (line 903), so a slow CI start can turn a superseding run still pending after a watch exit 0 into \"ended pending, not green\"; fix by starting a separate clock when the first check is seen and passing that as `sinceStart`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/wait.mjs",
+      "line": 28,
+      "summary": "Once `rerun` keeps transcripts and `upsertPr` skips the edit (`tools/ticket/github.mjs:255`), a re-ship of an unchanged branch fires no GitHub event, so \"then ship again\" here and at `tools/ticket.mjs:928` repeats the same refusal when the workflow never triggered or failed for a reason outside the branch; fix by naming the retrigger in both next steps (`gh run rerun <id> --failed -R <repo>`, or close and reopen the PR).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/evidence.test.mjs",
+      "line": 154,
+      "summary": "The scratch helper hard-codes `.trellis/evidence/7/…` and, at line 131, `.trellis/policy.json` although `bundlePath`/`transcriptPath` and `POLICY_FILE` exist (checklist item 13); fix by building the paths from those exports.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 884,
+      "summary": "Not introduced by this patch: with `required` false any reported check counts as `seen`, and `protected-paths` has always completed by then, so a slow-starting `gate` is still not waited for on the auto-merge path (harmless under `autoMerge.mode: native`); fix, if wanted, by requiring a required check to be seen there as well.",
+      "resolution": "wontfix: pre-existing behaviour outside this ticket; under autoMerge.mode native GitHub's auto-merge itself waits for the required checks"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 172,
+      "summary": "The `watchVerdict` JSDoc still calls `sinceStart` \"ms waited in total\", but line 907 now passes the time since the first check was seen; reword it to \"ms since the first check was reported\".",
+      "resolution": "fixed"
+    }
+  ]
+}
