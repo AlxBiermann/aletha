@@ -63,9 +63,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # The dedupe key: the filter below and `gh issue create` both read it from here.
+          TITLE: ruleset on main differs from .github/ruleset-main.json
         run: |
           open=$(gh issue list --label ruleset-drift --state open --limit 100 --json author,title \
-            --jq '[.[] | select(.author.is_bot and .author.login == "app/github-actions" and .title == "ruleset on main differs from .github/ruleset-main.json")] | length')
+            --jq '[.[] | select(.author.is_bot and .author.login == "app/github-actions" and .title == env.TITLE)] | length')
           if [ "$open" != "0" ]; then
             echo "A ruleset-drift issue filed by this workflow is already open."
             exit 0
@@ -89,5 +91,5 @@ jobs:
             echo "update .github/ruleset-main.json in a human-merged PR (docs/architecture.md,"
             echo "\"Ruleset drift\"). Close this issue once a run of this workflow is green."
           } > "$RUNNER_TEMP/body.md"
-          gh issue create --title "ruleset on main differs from .github/ruleset-main.json" \
+          gh issue create --title "$TITLE" \
             --label ruleset-drift --label needs-human --body-file "$RUNNER_TEMP/body.md"

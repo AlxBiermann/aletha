@@ -31,10 +31,10 @@ in `docs/prd.md`.
    human merges these PRs in the GitHub UI.
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
-   required check `gate` with "branch up to date", CI re-runs every evidence command (job
-   `gate-exec`; it blocks a merge only once the owner makes it a required check, see "Gate
-   architecture"), a WIP limit of 1, unresolved review threads block the merge, and a red main line
-   opens a `main-red` issue that is worked before anything else.
+   required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
+   with "branch up to date", the expected ruleset that `ship` checks before arming (see "Gate
+   architecture", "Ruleset drift"), a WIP limit of 1, unresolved review threads block the merge,
+   and a red main line opens a `main-red` issue that is worked before anything else.
 
 ## Module map
 
