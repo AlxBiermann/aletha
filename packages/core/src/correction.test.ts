@@ -57,6 +57,21 @@ describe("parseCorrectionQueue", () => {
       'line 4: rule: must be null or the enforcer (for example "gate:lint")',
     ]);
   });
+
+  it("P5: names a line equal to an earlier one and the line it repeats", () => {
+    const line = JSON.stringify(valid);
+    const other = JSON.stringify({
+      ...valid,
+      source: "https://github.com/AlxBiermann/trellis/pull/2",
+    });
+    expect(issuesOf(() => parseCorrectionQueue(`${line}\n${other}\n${line}\n`))).toEqual([
+      "line 3: duplicate of line 1; delete one of them",
+    ]);
+    expect(parseCorrectionQueue(`${line}\n${other}\n`)).toEqual([
+      valid,
+      { ...valid, source: "https://github.com/AlxBiermann/trellis/pull/2" },
+    ]);
+  });
 });
 
 describe("serializeCorrection and queueAppendix", () => {

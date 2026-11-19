@@ -87,21 +87,33 @@ export function parseCorrection(input: unknown): Correction {
 }
 
 /**
- * Parses the queue text: one JSON object per line, no empty line; CRLF and a missing final newline
- * are accepted, an empty text is an empty queue. Throws a `CorrectionError` naming every invalid
- * line and key.
+ * Parses the queue text: one JSON object per line, no empty line, no line equal to an earlier one
+ * (a union merge of two branches that added the same line); CRLF and a missing final newline are
+ * accepted, an empty text is an empty queue. Throws a `CorrectionError` naming every invalid line
+ * and key; a duplicate names the line it repeats.
  */
 export function parseCorrectionQueue(text: string): Correction[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   if (lines.at(-1) === "") lines.pop();
   const entries: Correction[] = [];
   const issues: CorrectionIssue[] = [];
+  const firstLine = new Map<string, number>();
   lines.forEach((raw, index) => {
     const line = index + 1;
     if (raw.trim() === "") {
       issues.push({ line, key: null, message: "empty line; one JSON object per line" });
       return;
     }
+    const first = firstLine.get(raw);
+    if (first !== undefined) {
+      issues.push({
+        line,
+        key: null,
+        message: `duplicate of line ${String(first)}; delete one of them`,
+      });
+      return;
+    }
+    firstLine.set(raw, line);
     let input: unknown;
     try {
       input = JSON.parse(raw) as unknown;
