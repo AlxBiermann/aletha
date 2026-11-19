@@ -25,8 +25,8 @@ status: verified
 - Refuses a pattern CODEOWNERS cannot express as the policy means it (whitespace, a control
   character, `#`, `\`, or a trailing `/`, which CODEOWNERS reads as a whole directory): prints
   `codeowners: cannot render <path>` and one line per pattern with its key path and index
-  (`agentPaths.5: CODEOWNERS cannot express …`), the pattern JSON-quoted with every character
-  outside printable ASCII as `\uXXXX`, exit 1.
+  (`agentPaths.5: CODEOWNERS cannot express …`), the pattern JSON-quoted (`\t`, `\n` and the other
+  short escapes stay) with every character still outside printable ASCII as `\uXXXX`, exit 1.
 - Refuses a policy without `codeOwner` and `agentPaths` with a `(root)` line naming both, exit 1.
   One of the two keys alone is an invalid policy: `policy invalid: <path>` with
   `agentPaths: required with codeOwner` (or the reverse), exit 1.
