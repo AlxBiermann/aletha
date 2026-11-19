@@ -1,0 +1,9 @@
+✖ codeowners
+
+✖ codeowners
+.github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 41
+  expected: ""
+  found:    "/tools/"
+fix: regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main
+
+gate: RED (codeowners)

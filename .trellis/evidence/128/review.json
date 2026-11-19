@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "issue": 128,
-  "reviewer": "omp reviewer Ticket128.Review128R1",
-  "changedHash": "a88a3d8b4fcc895cec9aee98601f824917ba263e774c8b404c2d45a584638330",
-  "verdict": "changes-requested",
+  "reviewer": "omp reviewer Ticket128.Review128R2 (round 1: Ticket128.Review128R1)",
+  "changedHash": "42baa60e97ed2fe10e85f84cb0ae820abd334be0bf11e1bada9c27a66ee715d2",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -60,6 +60,20 @@
       "line": 377,
       "summary": "The list of paths newly needing a human omits fixtures/codeowners/CODEOWNERS, which `**/CODEOWNERS` now protects; name it so the shared renderer fixture needing a human merge is documented.",
       "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/codeowners.mjs",
+      "line": 165,
+      "summary": "`--write` throws an uncaught ERR_FS_EISDIR (stack trace, exit 1) when `.github/CODEOWNERS` is a directory, although check() names that case and the gate's fix line points to `--write`; return `{ error }` for a directory (or remove it recursively) and add the directory case to the tests.",
+      "resolution": "wontfix: it already fails closed with exit 1, and a directory at a protected path can only land through a human merge; not worth another round"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/codeowners.mjs",
+      "line": 132,
+      "summary": "The regular-file rule exists only in Stage 0: `trellis gate codeowners --check .github/CODEOWNERS` still follows a symlink and prints `codeowners ok`, and no doc records the difference; add a gotcha to `.agents/skills/verify-trellis/features/gate-codeowners.md` and file the product change as a follow-up so the self-host switch does not drop the rule.",
+      "resolution": "ticket:#139"
     }
   ]
 }
