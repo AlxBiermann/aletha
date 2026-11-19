@@ -1,0 +1,2 @@
+ruleset on main differs from .github/ruleset-main.json:
+  required_status_checks: missing

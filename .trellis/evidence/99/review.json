@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 99,
+  "reviewer": "omp reviewer (Ticket99.Review99; re-reviews Ticket99.ReReview99, ReReview99b, ReReview99c, ReReview99d)",
+  "changedHash": "1dc98e5821d79b500f4d541721d6410e0b7f20d52397406c29239d5e03e1d9c5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/plan.mjs",
+      "line": 57,
+      "summary": "A ruleset-caused human path keeps `wait: \"required\"` and prints its reason only after `waitForChecks` (tools/ticket.mjs:1237-1249), so when the live ruleset has no `required_status_checks` rule (deleted or disabled ruleset, the ticket's headline case) `gh pr checks --required` reports no required checks, ship refuses after 10 min with `no required checks reported on PR #N`, sets the ticket back to In progress and never prints `ruleset on main differs …`; print the reason when the plan settles and wait for all checks (`wait: \"all\"`) on the ruleset human path, with a test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/ruleset-drift.yml",
+      "line": 55,
+      "summary": "At d0829d9 the comment `as for main-red (trustedMainRed)` makes P6's `! grep -q 'main-red'` fail, so the proof criterion is red at the reviewed commit; reword the comment (already done in ee6db3c) and re-capture P6.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 989,
+      "summary": "`rulesetCheck` reads the expected file through the short name `origin/main:…`, which a tag or local branch named `origin/main` shadows (the reason `BASE_REF` in tools/lib/bundle.mjs:17 exists), so ship could compare against a file that is not main's; use `BASE_REF` (`refs/remotes/origin/main`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/ruleset-drift.yml",
+      "line": 9,
+      "summary": "`workflow_dispatch` can be started on any ref and the checkout (line 29) then takes that ref's `tools/` and `.github/ruleset-main.json`, so a green manual run (which the docs tell the owner to wait for before closing the issue) need not judge main's expected file, contrary to the header comment and docs/architecture.md:391; refuse refs other than the default branch or check out the default branch explicitly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/ruleset.test.mjs",
+      "line": 64,
+      "summary": "The validator's non-empty constraints have no rejecting test (removing `checks.length > 0` and `Object.keys(rules).length > 0` from tools/lib/ruleset.mjs:33,49 leaves all 23 tests green, and an expected file with `rules: {}` would let ship arm on any ruleset); add rejecting cases for `rules: {}` and an empty `required_status_checks` list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/plan.mjs",
+      "line": 18,
+      "summary": "`humanReason` is exported but has no importer (checklist item 14; only `shipPlan` and `PROTECTED_CHECK` are imported); drop the `export` or test it directly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/ruleset-drift.yml",
+      "line": 43,
+      "summary": "The branch has two sources of truth: the workflow fetches `rules/branches/main` and plan.mjs:8,10 print `main`, while ship and the CLI take `branch` from the expected file and `parseExpectedRuleset` accepts any name, so a file with another branch is green in the job while ship checks other rules; make `parseExpectedRuleset` require the base branch or derive the workflow's URL from the file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/ruleset-drift.yml",
+      "line": 64,
+      "summary": "The dedupe counts any open bot-authored issue carrying the `ruleset-drift` label, and `main-red` issues have the same author, so labelling one of those suppresses the drift issue (the job itself stays red); also match the issue title this step sets.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 311,
+      "summary": "The docs now say `gate-exec` is a required check while the comment at .github/workflows/gate.yml:117 still says `Advisory until the owner makes it required` (gate.yml is outside this ticket's Scope); correct that comment in a follow-up or extend the Scope.",
+      "resolution": "ticket:#121"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 35,
+      "summary": "The safeguards sentence still says `gate-exec` \"blocks a merge only once the owner makes it a required check\", which contradicts line 311 and Goal item 7 (required-checks text updated to the live state) and is not covered by #121, whose Scope is `.github/workflows/gate.yml` only; reword it to name `gate-exec` as a required check here, or add this line to #121's Scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/ruleset-drift.yml",
+      "line": 68,
+      "summary": "The dedupe now keys on the title literal `ruleset on main differs from .github/ruleset-main.json`, which is repeated in `gh issue create --title` in the same step, so rewording one of them silently files a new issue every day; define it once as `env: TITLE` and use `env.TITLE` in the `--jq` filter and `\"$TITLE\"` in `--title`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 20,
+      "summary": "Principle 4 still says \"the required job executes no PR code beyond protected config\" although `gate-exec` is now a required check that runs the PR's tests and proof commands (lines 311, 324), the same stale required-checks text as the fixed line 35; reword it to name the job `gate` (e.g. \"so the required job `gate` executes no PR code beyond protected config\").",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 291,
+      "summary": "The job description still reads \"**`gate`**, the required status check on `main`\" (singular, definite), which contradicts line 312 (\"It is a required check, next to `gate` and `workflow-lint`\"), line 200 and the reworded principle 4 at lines 20-22; it is the same stale required-checks text as the fixed lines 35 and 20 (Goal item 7). Reword to \"a required status check on `main`\".",
+      "resolution": "fixed"
+    }
+  ]
+}
