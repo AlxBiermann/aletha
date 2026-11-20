@@ -1,0 +1,2 @@
+protected paths touched; this change needs a human merge:
+.agents/skills/verify-trellis/scripts/drive.mjs ← **/scripts/**

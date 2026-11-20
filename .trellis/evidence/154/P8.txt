@@ -1,0 +1,9 @@
+identical: correct (82 lines of stdout, 0 bytes of stderr)
+identical: evidence (134 lines of stdout, 0 bytes of stderr)
+identical: gate-codeowners (69 lines of stdout, 0 bytes of stderr)
+identical: gate-protected-paths (266 lines of stdout, 0 bytes of stderr)
+identical: map-drift (22 lines of stdout, 0 bytes of stderr)
+identical: map-lint (28 lines of stdout, 0 bytes of stderr)
+identical: policy-check (27 lines of stdout, 0 bytes of stderr)
+identical: ratchet (85 lines of stdout, 0 bytes of stderr)
+identical output from origin/main and the driver files: 8 features

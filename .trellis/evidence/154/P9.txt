@@ -1,0 +1,2 @@
+✖ drivers/probe.mjs is a symlink; a driver is a regular file
+usage: drive.mjs doctor|cleanup|list|<feature>; features: correct, evidence, gate-codeowners, gate-protected-paths, map-drift, map-lint, policy-check, ratchet
