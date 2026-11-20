@@ -10,7 +10,7 @@
       "expectOutput": "^session env: TRELLIS_AGENT_SESSION=convention GIT_CONFIG_COUNT=[1-9][0-9]* GIT_AUTHOR_NAME=t\\[bot\\] HOME=/nonexistent-home GH_CONFIG_DIR=/nonexistent-home/\\S+$[\\s\\S]*^✔ test$[\\s\\S]*^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/147/P1.txt",
-      "sourceHash": "d106ab9d1cd1d83cacf9d70461465d37cbd661d05d9a410fbfb9833f85ab11e9"
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
     },
     {
       "id": "P2",
@@ -19,7 +19,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/147/P2.txt",
-      "sourceHash": "d106ab9d1cd1d83cacf9d70461465d37cbd661d05d9a410fbfb9833f85ab11e9"
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
     },
     {
       "id": "P3",
@@ -29,7 +29,7 @@
       "expectOutput": "Tests +1 passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/147/P3.txt",
-      "sourceHash": "d106ab9d1cd1d83cacf9d70461465d37cbd661d05d9a410fbfb9833f85ab11e9"
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
     }
   ]
 }
