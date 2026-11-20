@@ -22,13 +22,13 @@ check_jq() {
 }
 
 # Every jq filter: the word after -q/--jq (also at the end of a short-flag bundle such as -iq),
-# or attached (--jq=…, -q…, -iq…). Checked over all words, whatever option they might belong to.
+# or attached (--jq=…, -q…, -iq…). Checked over all words, whatever option they might belong to;
+# a checked word is read as a flag too (`--jq --jq '$ENV.X'`).
 jq_next=no
 for arg in "$@"; do
   if [ "$jq_next" = yes ]; then
     jq_next=no
     check_jq "$arg"
-    continue
   fi
   case "$arg" in
     -q | --jq) jq_next=yes ;;
@@ -67,13 +67,22 @@ for arg in "$@"; do
   esac
 done
 if [ "$group" = auth ]; then
+  # --show-token in any spelling pflag accepts: long, or a short bundle of only -a and -t.
   for arg in "$@"; do
+    flags=${arg%%=*}
     case "$arg" in
-      --show-token* | -t | -t=* | -at | -ta)
-        say "refuses gh auth $arg: it prints the session's token"
-        exit 1
+      --show-token*) ;;
+      "" | --* | [!-]*) continue ;;
+      -*)
+        case "${flags#-}" in
+          "" | *[!at]*) continue ;;
+          *t*) ;;
+          *) continue ;;
+        esac
         ;;
     esac
+    say "refuses gh auth $arg: it prints the session's token"
+    exit 1
   done
   if [ "$sub" != status ]; then
     say "refuses gh auth ${sub:-<none>}: the session acts as the GitHub App only, and gh auth login, logout, switch, setup-git, token, refresh and git-credential would change or reveal a login. Use gh and git directly; node tools/identity/agent-session.mjs sets them up."

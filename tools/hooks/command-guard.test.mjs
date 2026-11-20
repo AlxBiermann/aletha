@@ -460,6 +460,8 @@ const allowed = [
   "gh issue list --label auth",
   "gh label create auth --description 'refresh tokens'",
   "gh issue create --title auth --body token",
+  'gh auth status -h "$HOST"',
+  "gh auth status --hostname $GH_HOST",
 ];
 
 describe("checkCommand", () => {

@@ -331,12 +331,16 @@ function cobraGroupIndex(args) {
   return -1;
 }
 
-// The `auth` verdict under both readings of the words before the group: GH_VALUE_FLAGS, and cobra's.
+// The `auth` verdict under both readings of the words before the group and the subcommand:
+// GH_VALUE_FLAGS (every later word), and cobra's (only the subcommand word it finds).
 function authVerdict(args, positional) {
   const verdict = checkGhAuth(positional[0] ?? "", positional.slice(1));
   if (verdict !== null) return verdict;
   const index = cobraGroupIndex(args);
-  return index !== -1 && args[index] === "auth" ? checkGhAuth("auth", args.slice(index + 1)) : null;
+  if (index === -1 || args[index] !== "auth") return null;
+  const rest = args.slice(index + 1);
+  const sub = cobraGroupIndex(rest);
+  return sub === -1 ? null : checkGhAuth("auth", [rest[sub]]);
 }
 
 function checkGh(args) {

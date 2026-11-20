@@ -331,12 +331,17 @@ describe("gh wrapper", () => {
 
   it.each([
     [["--show-token=true", "auth", "status"]],
+    [["auth", "status", "-aat"]],
+    [["auth", "status", "-tt"]],
+    [["auth", "status", "-taa"]],
+    [["auth", "status", "-at=true"]],
     [["api", "user", "--jq", "$ENV.GH_TOKEN"]],
     [["api", "user", "-qenv.GH_TOKEN"]],
     [["api", "user", "--jq=.x | env"]],
     [["api", "-iq", "$ENV.GH_TOKEN", "user"]],
     [["api", "user", "-iqenv.GH_TOKEN"]],
     [["secret", "list", "--user", "--jq", "env"]],
+    [["issue", "list", "--json", "number", "--search", "--jq", "--jq", "$ENV.GH_TOKEN"]],
   ])("refuses %j, which would print this call's token", (args) => {
     const result = wrapper(args);
     expect(result.status).toBe(1);
