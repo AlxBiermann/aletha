@@ -46,7 +46,10 @@ export default tseslint.config(
       read: "parsePolicy, then issueFromBranch and branchPattern of @trellis/core",
     },
     {
-      files: [".agents/skills/*/scripts/**/*.{js,mjs,cjs}"],
+      files: [
+        ".agents/skills/*/scripts/**/*.{js,mjs,cjs}",
+        ".agents/skills/*/drivers/**/*.{js,mjs,cjs}",
+      ],
       read: "loadPolicy in tools/lib/policy.mjs, or the policy file of the fixture",
     },
   ].map(({ files, read }) => ({
