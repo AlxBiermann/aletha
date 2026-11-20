@@ -10,7 +10,7 @@
       "expectOutput": "a plain .task. subagent \\(default agent type; never .reviewer., which runs a slower model\\) whose task text is the reviewer brief",
       "exitCode": 0,
       "transcript": ".trellis/evidence/153/P1.txt",
-      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+      "sourceHash": "d651799a9b4c00dfd14c3e1f918e399b7434164d7969ea5278f0f74ee88f2519"
     },
     {
       "id": "P2",
@@ -19,7 +19,7 @@
       "expectExit": 1,
       "exitCode": 1,
       "transcript": ".trellis/evidence/153/P2.txt",
-      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+      "sourceHash": "d651799a9b4c00dfd14c3e1f918e399b7434164d7969ea5278f0f74ee88f2519"
     },
     {
       "id": "P3",
@@ -28,7 +28,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/153/P3.txt",
-      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+      "sourceHash": "d651799a9b4c00dfd14c3e1f918e399b7434164d7969ea5278f0f74ee88f2519"
     },
     {
       "id": "P4",
@@ -38,7 +38,7 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/153/P4.txt",
-      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+      "sourceHash": "d651799a9b4c00dfd14c3e1f918e399b7434164d7969ea5278f0f74ee88f2519"
     }
   ]
 }
