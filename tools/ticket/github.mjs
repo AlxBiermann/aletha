@@ -50,14 +50,27 @@ export function actingAs() {
 }
 
 /**
- * Runs git. `opts.as`: `"remote"` for a call that reaches GitHub (fetch, pull, push), `"commit"`
- * for one that writes a commit; under an actor they carry its header or its bot author. A remote
- * call the App lacks the permission for refuses, naming it.
+ * What a git subcommand of the ticket tools does on GitHub's side: `remote` calls reach it, `commit`
+ * calls write a commit. Every other subcommand is local and runs as before under any identity.
  */
-export function git(args, opts = {}) {
-  const acting = opts.as === undefined ? null : actingAs();
+const GIT_ROLES = new Map([
+  ["fetch", "remote"],
+  ["pull", "remote"],
+  ["push", "remote"],
+  ["commit", "commit"],
+  ["merge", "commit"],
+]);
+
+/**
+ * Runs git. Under an actor, a remote call (fetch, pull, push) carries its header and a commit
+ * (commit, merge) names its bot user; a remote call the App lacks the permission for refuses,
+ * naming it. Without an actor, or for any other subcommand, git runs as before.
+ */
+export function git(args) {
+  const role = GIT_ROLES.get(args[0]);
+  const acting = role === undefined ? null : actingAs();
   if (acting === null) return run("git", args);
-  const remote = opts.as === "remote";
+  const remote = role === "remote";
   const env = remote ? acting.gitEnv(args) : acting.commitEnv();
   const result = run("git", args, { env, replaceEnv: true });
   const denied = remote ? acting.gitDenied(args, result) : null;
@@ -66,16 +79,18 @@ export function git(args, opts = {}) {
 }
 
 /** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
-export function gitOk(
-  args,
-  next = "fix the cause shown above, then run the command again",
-  opts = {},
-) {
-  const result = git(args, opts);
+export function gitOk(args, next = "fix the cause shown above, then run the command again") {
+  const result = git(args);
   if (result.code !== 0) {
     throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
   }
   return result.stdout;
+}
+
+/** `gh pr merge <pr> <flags…>`; an actor adds `--author-email`, so the squash commit names it. */
+export function mergePr(repo, pr, flags) {
+  const author = actingAs()?.mergeFlags() ?? [];
+  return ghOk(["pr", "merge", String(pr), "-R", repo, ...flags, ...author]);
 }
 
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };

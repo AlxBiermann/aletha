@@ -1460,6 +1460,8 @@ function scratchRepo({ oldJudge = false } = {}) {
     NO_COLOR: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
+    // Never the owner's App config: a scratch policy that says "app" must refuse, not mint.
+    TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
   };
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
   git("init", "-q", "-b", "main");

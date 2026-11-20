@@ -2,42 +2,82 @@
 // `tools/identity/app-token.mjs` in a worker thread, see `tools/identity/sync-token.mjs`), its bot
 // user, and the child environments of `gh` and git that carry them. `tools/ticket/github.mjs` asks
 // it for every call; under `shared` there is no actor and every call runs as before.
+import { existsSync } from "node:fs";
 import { CONFIG_ENV, execEnv } from "../identity/app-token.mjs";
 import { syncTokenSource } from "../identity/sync-token.mjs";
-import { Refusal, git, ghJson } from "./github.mjs";
+import { run } from "../lib/sh.mjs";
+import { Refusal, actingAs, ghJson } from "./github.mjs";
 import {
   IDENTITY_ENV,
   appGitEnv,
+  authHeader,
   botCommitEnv,
   botEmail,
   checkAppRemote,
   ghDenied,
   gitDenied,
+  identityLines,
+  requestUrls,
+  selectIdentity,
 } from "./identity.mjs";
+import { MERGE_TIMEOUT_MS } from "./wait.mjs";
 
 const TOKEN_MODULE = new URL("../identity/app-token.mjs", import.meta.url).href;
+const ROLLBACK = `roll back for this invocation with ${IDENTITY_ENV}=shared`;
+/**
+ * A token handed to a child must outlive it: the longest call (`gh pr checks --watch`) runs up to
+ * `MERGE_TIMEOUT_MS`, so the source mints anew once fewer than that plus 5 minutes remain.
+ */
+const TOKEN_MARGIN_MS = MERGE_TIMEOUT_MS + 5 * 60 * 1000;
 
 /** The default token getter: the helper's `appTokenSource` for the config at `configPath`. */
 function defaultTokens(configPath) {
   return syncTokenSource({
     module: TOKEN_MODULE,
     exportName: "appTokenSource",
-    options: { env: { [CONFIG_ENV]: configPath } },
+    options: { env: { [CONFIG_ENV]: configPath }, marginMs: TOKEN_MARGIN_MS },
   });
 }
 
-/** `git remote get-url [--push] origin`, `insteadOf` expanded. */
-function originUrls() {
-  return [[], ["--push"]].map((flag) => {
-    const result = git(["remote", "get-url", ...flag, "origin"]);
-    if (result.code !== 0) {
-      throw new Refusal(
-        `git remote get-url ${flag.join("")} origin failed`,
-        "add an origin remote",
-      );
-    }
-    return result.stdout.trim();
+/** Every fetch and push URL of `origin` (`insteadOf` expanded, all `pushurl`s). */
+function originUrls(env) {
+  return [[], ["--push"]].flatMap((flag) => {
+    const args = ["remote", "get-url", "--all", ...flag, "origin"];
+    const result = run("git", args, { env, replaceEnv: true });
+    if (result.code !== 0)
+      throw new Refusal(`git ${args.join(" ")} failed`, "add an origin remote");
+    return result.stdout.split("\n").filter((line) => line.trim() !== "");
   });
+}
+
+/**
+ * Refuses when a stored `http.<url>.extraheader` more specific than the App's entries would replace
+ * the App's header on a request to `urls` (git keeps only the most specific match). The values are
+ * compared, never printed.
+ */
+function checkHeaderWins(urls, gitEnv, token) {
+  for (const url of urls.flatMap(requestUrls)) {
+    const args = ["config", "--get-urlmatch", "http.extraheader", url];
+    const shown = run("git", args, { env: gitEnv, replaceEnv: true }).stdout.trim();
+    if (shown === authHeader(token)) continue;
+    throw new Refusal(
+      `a stored http.extraheader for ${url} replaces the App's header (git config --get-urlmatch http.extraheader ${url} shows it)`,
+      `remove that entry from your git config, or ${ROLLBACK}`,
+    );
+  }
+}
+
+/** The bot user `{ kind, login, appId, id, email }` of the App with `slug` (`GET /users/…`). */
+function lookupBot(slug, appId) {
+  const login = `${slug}[bot]`;
+  const { id } = ghJson(["api", `users/${encodeURIComponent(login)}`]);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Refusal(
+      `GET /users/${login} answered without a user id, so the App's commit address is unknown`,
+      `check the App's slug and run the command again, or ${ROLLBACK}`,
+    );
+  }
+  return { kind: "app", login, appId, id, email: botEmail({ login, id }) };
 }
 
 /**
@@ -47,42 +87,48 @@ function originUrls() {
  */
 export function appActor({ configPath, tokens = defaultTokens(configPath), env = process.env }) {
   let bot = null;
-  let remoteChecked = false;
+  let urls = null;
   const minted = (call) => {
     try {
       return tokens();
     } catch (error) {
       throw new Refusal(
         `${call} must act as the GitHub App, but no installation token could be minted: ${error.message}`,
-        `fix the cause (node tools/identity/app-token.mjs check shows it; owner checklist on #29), or roll back for this invocation with ${IDENTITY_ENV}=shared`,
+        `fix the cause (node tools/identity/app-token.mjs check shows it; owner checklist on #29), or ${ROLLBACK}`,
       );
     }
   };
+  const login = () => `${minted("the App identity").slug}[bot]`;
   const actor = {
-    kind: "app",
-    login: (call = "the App identity") => `${minted(call).slug}[bot]`,
-    /** `{ kind, login, appId, id, email }` of the bot user (`GET /users/<slug>[bot]`, cached). */
     bot() {
       if (bot === null) {
         const { slug, appId } = minted("the App identity");
-        const login = `${slug}[bot]`;
-        const { id } = ghJson(["api", `users/${encodeURIComponent(login)}`]);
-        bot = { kind: "app", login, appId, id, email: botEmail({ login, id }) };
+        bot = lookupBot(slug, appId);
       }
       return bot;
     },
     ghEnv: (args) => execEnv(env, minted(`gh ${args.slice(0, 2).join(" ")}`).token),
     gitEnv(args) {
-      if (!remoteChecked) checkAppRemote(originUrls());
-      remoteChecked = true;
-      return appGitEnv({ env, token: minted(`git ${args[0]}`).token });
+      const { token } = minted(`git ${args[0]}`);
+      if (urls === null) {
+        const found = originUrls(env);
+        checkAppRemote(found);
+        checkHeaderWins(found, appGitEnv({ env, token, urls: found }), token);
+        urls = found;
+      }
+      return appGitEnv({ env, token, urls });
     },
     commitEnv: () => ({ ...env, ...botCommitEnv(actor.bot()) }),
     mergeFlags: () => ["--author-email", actor.bot().email],
-    ghDenied: (args, result) => ghDenied(args, actor.login(), result),
-    gitDenied: (args, result) => gitDenied(args, actor.login(), result),
+    ghDenied: (args, result) => ghDenied(args, result, login),
+    gitDenied: (args, result) => gitDenied(args, result, login),
   };
   return actor;
+}
+
+/** The identity of `command` under `policy` and this process's environment. */
+export function identityOf(policy, command) {
+  return selectIdentity({ policy, env: process.env, command, configExists: existsSync });
 }
 
 /** The actor `identity` (from `selectIdentity`) acts through: null under `shared`. */
@@ -90,7 +136,13 @@ export function actorFor(identity) {
   return identity.kind === "app" ? appActor({ configPath: identity.configPath }) : null;
 }
 
-/** What `start`, `ship` and the PR body say about the identity: the bot under `app`. */
-export function identityFacts(identity, actor) {
-  return actor === null ? { kind: "shared", reason: identity.reason } : actor.bot();
+/**
+ * Prints what `command` acts as (`identityLines`) and returns the facts the PR body states: the
+ * bot user under `app` (minted and looked up now, so a refusal comes before any change).
+ */
+export function announceIdentity(command, identity, print) {
+  const actor = actingAs();
+  const facts = actor === null ? { kind: "shared", reason: identity.reason } : actor.bot();
+  for (const line of identityLines(command, facts)) print(line);
+  return facts;
 }

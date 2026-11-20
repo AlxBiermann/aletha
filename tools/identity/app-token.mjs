@@ -298,14 +298,14 @@ export async function mintToken({ config, key, repo, now, http = fetchJson }) {
 
 /**
  * A token getter with an in-memory cache: `mint(nowSeconds)` runs on the first call and again once
- * fewer than 10 minutes remain before `expiresAt`, so a long `ship` keeps a valid token. Nothing is
- * written to disk; concurrent calls share one mint.
+ * fewer than `marginMs` (default 10 minutes) remain before `expiresAt`, so a long `ship` keeps a
+ * valid token. Nothing is written to disk; concurrent calls share one mint.
  */
-export function tokenSource({ mint, clock = Date.now }) {
+export function tokenSource({ mint, clock = Date.now, marginMs = REFRESH_MARGIN_MS }) {
   let current = null;
   let pending = null;
   return async function token() {
-    if (current !== null && current.expiresAt - clock() >= REFRESH_MARGIN_MS) return current;
+    if (current !== null && current.expiresAt - clock() >= marginMs) return current;
     pending ??= Promise.resolve(mint(Math.floor(clock() / 1000))).finally(() => {
       pending = null;
     });
@@ -320,10 +320,11 @@ export function appConfigPath(env) {
 }
 
 /**
- * The token getter of this checkout (`tokenSource`): config, key and `policy.board.repo`. Each
- * value also carries the config's `appId`. The only code that reads the App's private key.
+ * The token getter of this checkout (`tokenSource`, refreshed `marginMs` before expiry): config,
+ * key and `policy.board.repo`. Each value also carries the config's `appId`. The only code that
+ * reads the App's private key.
  */
-export function appTokenSource({ env, http }) {
+export function appTokenSource({ env, http, marginMs }) {
   const config = readConfig(appConfigPath(env));
   const key = readPrivateKey(config.privateKeyFile);
   const repo = loadPolicy(ROOT).board.repo;
@@ -331,7 +332,7 @@ export function appTokenSource({ env, http }) {
     ...(await mintToken({ config, key, repo, now, http })),
     appId: config.appId,
   });
-  return tokenSource({ mint });
+  return tokenSource({ mint, marginMs });
 }
 
 async function cmdCheck(args, io) {

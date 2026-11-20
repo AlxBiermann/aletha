@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -12,13 +12,16 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { tokenSource } from "../identity/app-token.mjs";
 import { appActor } from "./actor.mjs";
-import { ambientGhJson, gh, ghJson, ghOk, git, useActor } from "./github.mjs";
+import { ambientGhJson, gh, ghJson, ghOk, git, mergePr, useActor } from "./github.mjs";
 import {
   appGitEnv,
   authHeader,
   botCommitEnv,
+  ghDenied,
   ghPermission,
+  gitDenied,
   identityLines,
   selectIdentity,
 } from "./identity.mjs";
@@ -97,6 +100,14 @@ describe("selectIdentity", () => {
     }
   });
 
+  it("refuses an identity.agent it does not know instead of falling back to the shared login", () => {
+    for (const agent of ["App", "bot", ""]) {
+      expect(() => select({ identity: { agent } })).toThrow(
+        `identity.agent is ${JSON.stringify(agent)}; only "shared" and "app" are known`,
+      );
+    }
+  });
+
   it("keeps coverage on the ambient credentials under app, also without a config", () => {
     expect(select(APP, { TRELLIS_APP_CONFIG: NO_CONFIG }, "coverage", false)).toEqual({
       kind: "shared",
@@ -129,7 +140,8 @@ if (args[0] === "pr" && args[1] === "create") {
   process.exit(1);
 }
 if (args[0] === "api" && args[1].startsWith("users/")) {
-  process.stdout.write(JSON.stringify({ id: 4242, login: decodeURIComponent(args[1].slice(6)) }));
+  const login = decodeURIComponent(args[1].slice(6));
+  process.stdout.write(JSON.stringify(login.startsWith("no-id") ? { login } : { id: 4242, login }));
   process.exit(0);
 }
 process.stdout.write(JSON.stringify({ ok: true }) + "\\n");
@@ -140,7 +152,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const args = process.argv.slice(2);
 if (args[0] === "remote") {
-  process.stdout.write((process.env.STUB_ORIGIN ?? "https://github.com/o/r.git") + "\\n");
+  const push = args.includes("--push") ? process.env.STUB_PUSH_URLS : undefined;
+  process.stdout.write((push ?? process.env.STUB_ORIGIN ?? "https://github.com/o/r.git") + "\\n");
+  process.exit(0);
+}
+if (args[0] === "config") {
+  // --get-urlmatch http.extraheader: the App's own last header entry, as real git would answer.
+  const n = Number(process.env.GIT_CONFIG_COUNT ?? 0) - 1;
+  process.stdout.write((process.env["GIT_CONFIG_VALUE_" + n] ?? "") + "\\n");
   process.exit(0);
 }
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("GIT_")));
@@ -181,10 +200,10 @@ function stubs() {
 }
 
 /** Acts as a stub App: `tokens` answers like `appTokenSource`, or throws `mintError`. */
-function actAsStubApp({ mintError = null } = {}) {
+function actAsStubApp({ mintError = null, slug = "probe-app" } = {}) {
   const tokens = () => {
     if (mintError !== null) throw new Error(mintError);
-    return { token: TOKEN, slug: "probe-app", appId: 42, expiresAt: Date.now() + 3_600_000 };
+    return { token: TOKEN, slug, appId: 42, expiresAt: Date.now() + 3_600_000 };
   };
   useActor(() => appActor({ configPath: "/cfg/app.json", tokens, env: process.env }));
 }
@@ -256,14 +275,75 @@ describe("App calls", () => {
     );
   });
 
-  it("authors the tools' own commits as the bot user", () => {
+  it("authors the tools' own commits and the squash as the bot user; shared adds no flag", () => {
     const { calls } = stubs();
+    mergePr("o/r", 7, ["--auto", "--squash", "--delete-branch"]);
     actAsStubApp();
-    git(["commit", "-m", "chore(evidence): #1"], { as: "commit" });
-    const commit = calls().find((call) => call.tool === "git");
-    expect(commit.env).toMatchObject(botCommitEnv({ login: "probe-app[bot]", id: 4242 }));
-    expect(commit.env.GIT_AUTHOR_EMAIL).toBe("4242+probe-app[bot]@users.noreply.github.com");
-    expect(commit.env.GIT_CONFIG_COUNT).toBeUndefined();
+    git(["commit", "-m", "chore(evidence): #1"]);
+    git(["merge", "--no-edit", "origin/main"]);
+    mergePr("o/r", 7, ["--auto", "--squash", "--delete-branch"]);
+    const merges = calls().filter((call) => call.args[1] === "merge");
+    expect(merges.map((call) => call.args)).toEqual([
+      ["pr", "merge", "7", "-R", "o/r", "--auto", "--squash", "--delete-branch"],
+      [
+        "pr",
+        "merge",
+        "7",
+        "-R",
+        "o/r",
+        "--auto",
+        "--squash",
+        "--delete-branch",
+        "--author-email",
+        "4242+probe-app[bot]@users.noreply.github.com",
+      ],
+    ]);
+    const commits = calls().filter((call) => call.tool === "git");
+    expect(commits.map((call) => call.args[0])).toEqual(["commit", "merge"]);
+    for (const commit of commits) {
+      expect(commit.env).toMatchObject(botCommitEnv({ login: "probe-app[bot]", id: 4242 }));
+      expect(commit.env.GIT_CONFIG_COUNT).toBeUndefined();
+    }
+  });
+
+  it("refuses a bot user lookup without an id instead of writing an undefined address", () => {
+    stubs();
+    actAsStubApp({ slug: "no-id" });
+    expect(() => git(["commit", "-m", "x"])).toThrow(
+      "GET /users/no-id[bot] answered without a user id",
+    );
+  });
+
+  it("reports a rejected token (401) and a rate limit apart from a missing permission", () => {
+    const login = () => "probe-app[bot]";
+    const failed = (out) => ({ code: 1, out });
+    expect(() => {
+      throw ghDenied(["pr", "view", "1"], failed("HTTP 401: Bad credentials"), login);
+    }).toThrow("gh pr view as probe-app[bot] was rejected by GitHub (HTTP 401");
+    const limited = "HTTP 403: API rate limit exceeded for installation ID 1.";
+    expect(ghDenied(["pr", "view", "1"], failed(limited), login)).toBeNull();
+    expect(ghDenied(["pr", "view", "1"], { code: 0, out: "HTTP 403" }, login)).toBeNull();
+    const workflows =
+      "! [remote rejected] HEAD -> x (refusing to allow a GitHub App to create or update workflow `.github/workflows/a.yml` without `workflows` permission)\nerror: failed to push";
+    expect(() => {
+      throw gitDenied(
+        ["push"],
+        failed(`remote: Permission to o/r.git denied\n${workflows}`),
+        login,
+      );
+    }).toThrow("(the App needs Workflows: Read and write)");
+  });
+
+  it("hands each child a token that outlives the longest call", async () => {
+    let minted = 0;
+    let now = 0;
+    const mint = async () => ({ token: `t${++minted}`, expiresAt: 60 * 60 * 1000 });
+    const token = tokenSource({ mint, clock: () => now, marginMs: 20 * 60 * 1000 });
+    expect((await token()).token).toBe("t1");
+    now = 39 * 60 * 1000; // 21 min left
+    expect((await token()).token).toBe("t1");
+    now = 41 * 60 * 1000; // 19 min left: a 15-minute watch would outlive a 10-minute margin
+    expect((await token()).token).toBe("t2");
   });
 });
 
@@ -271,26 +351,35 @@ describe("git env", () => {
   it("git env: the push argv carries no token; the extraheader is base64 of x-access-token:<token>", () => {
     const { calls } = stubs();
     actAsStubApp();
-    git(["push", "-u", "origin", "HEAD"], { as: "remote" });
+    git(["push", "-u", "origin", "HEAD"]);
     const push = calls().find((call) => call.tool === "git");
     expect(push.args).toEqual(["push", "-u", "origin", "HEAD"]);
     expect(JSON.stringify(push.args)).not.toContain(TOKEN);
     expect(JSON.stringify(push.args)).not.toContain(BASIC);
+    const header = `AUTHORIZATION: basic ${BASIC}`;
+    const entries = [
+      ["credential.helper", ""],
+      ["credential.https://github.com.helper", ""],
+      ["http.https://github.com/.extraheader", ""],
+      ["http.https://github.com/.extraheader", header],
+      ["credential.https://github.com/o/r.git.helper", ""],
+      ["http.https://github.com/o/r.git.extraheader", ""],
+      ["http.https://github.com/o/r.git.extraheader", header],
+    ];
+    const expected = Object.fromEntries(
+      entries.flatMap(([key, value], i) => [
+        [`GIT_CONFIG_KEY_${i}`, key],
+        [`GIT_CONFIG_VALUE_${i}`, value],
+      ]),
+    );
     expect(push.env).toMatchObject({
-      GIT_CONFIG_COUNT: "4",
-      GIT_CONFIG_KEY_0: "credential.helper",
-      GIT_CONFIG_VALUE_0: "",
-      GIT_CONFIG_KEY_1: "credential.https://github.com.helper",
-      GIT_CONFIG_VALUE_1: "",
-      GIT_CONFIG_KEY_2: "http.https://github.com/.extraheader",
-      GIT_CONFIG_VALUE_2: "",
-      GIT_CONFIG_KEY_3: "http.https://github.com/.extraheader",
-      GIT_CONFIG_VALUE_3: `AUTHORIZATION: basic ${BASIC}`,
+      ...expected,
+      GIT_CONFIG_COUNT: "7",
       GIT_TERMINAL_PROMPT: "0",
       GIT_ASKPASS: "",
     });
     expect(Buffer.from(BASIC, "base64").toString()).toBe(`x-access-token:${TOKEN}`);
-    expect(authHeader(TOKEN)).toBe(`AUTHORIZATION: basic ${BASIC}`);
+    expect(authHeader(TOKEN)).toBe(header);
   });
 
   it("git env: appends after entries the environment already declares", () => {
@@ -306,8 +395,8 @@ describe("git env", () => {
 
   it("git env: shared adds no variables, and a remote call carries nothing", () => {
     const { calls } = stubs();
-    git(["push", "-u", "origin", "HEAD"], { as: "remote" });
-    git(["commit", "-m", "x"], { as: "commit" });
+    git(["push", "-u", "origin", "HEAD"]);
+    git(["commit", "-m", "x"]);
     for (const call of calls()) {
       expect(
         Object.keys(call.env).filter((key) => /^GIT_(CONFIG|AUTHOR|COMMITTER|ASKPASS)/.test(key)),
@@ -320,24 +409,62 @@ describe("git env", () => {
     }
   });
 
-  it("git env: a remote that is not https://github.com/ is refused before git runs", () => {
-    const { calls } = stubs();
-    vi.stubEnv("STUB_ORIGIN", "git@github.com:o/r.git");
-    actAsStubApp();
-    expect(() => git(["push", "-u", "origin", "HEAD"], { as: "remote" })).toThrow(
-      'origin uses "git@github.com:o/r.git"',
-    );
-    expect(calls()).toEqual([]);
+  it("git env: a fetch or push URL that is not https://github.com/ is refused before git runs", () => {
+    for (const [name, value] of [
+      ["STUB_ORIGIN", "git@github.com:o/r.git"],
+      ["STUB_PUSH_URLS", "https://github.com/o/r.git\ngit@github.com:o/r.git"],
+    ]) {
+      const { calls } = stubs();
+      vi.stubEnv(name, value);
+      actAsStubApp();
+      expect(() => git(["push", "-u", "origin", "HEAD"])).toThrow(
+        'origin uses "git@github.com:o/r.git"',
+      );
+      expect(calls()).toEqual([]);
+      vi.unstubAllEnvs();
+    }
   });
 
   it("git env: a refused push names the permission and is not repeated", () => {
     const { calls } = stubs();
     vi.stubEnv("STUB_DENY", "1");
     actAsStubApp();
-    expect(() => git(["push", "-u", "origin", "HEAD"], { as: "remote" })).toThrow(
+    expect(() => git(["push", "-u", "origin", "HEAD"])).toThrow(
       "git push as probe-app[bot] was refused by GitHub (the App needs Contents: Read and write)",
     );
     expect(calls().filter((call) => call.args[0] === "push")).toHaveLength(1);
+  });
+
+  it("git env: a stored header more specific than the App's entries is refused before git runs", () => {
+    const dir = tempDir();
+    const origin = "https://github.com/AlxBiermann/trellis.git";
+    writeFileSync(
+      join(dir, "deep.cfg"),
+      `[http "${origin}/info"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
+    );
+    const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: join(dir, "deep.cfg") };
+    const repo = tempDir();
+    execFileSync("git", ["init", "-q", repo], { env });
+    execFileSync("git", ["-C", repo, "remote", "add", "origin", origin], { env });
+    const tokens = () => ({ token: TOKEN, slug: "probe-app", appId: 42 });
+    const actor = appActor({
+      configPath: "/cfg/app.json",
+      tokens,
+      env: { ...env, GIT_DIR: join(repo, ".git") },
+    });
+    expect(() => actor.gitEnv(["fetch"])).toThrow(
+      `a stored http.extraheader for ${origin}/info/refs replaces the App's header`,
+    );
+    writeFileSync(
+      join(dir, "deep.cfg"),
+      `[http "${origin}"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
+    );
+    const fresh = appActor({
+      configPath: "/cfg/app.json",
+      tokens,
+      env: { ...env, GIT_DIR: join(repo, ".git") },
+    });
+    expect(fresh.gitEnv(["fetch"]).GIT_CONFIG_COUNT).toBe("7");
   });
 
   it("git env: a real git sends exactly the App header and asks no stored login on a 401", async () => {
@@ -350,13 +477,17 @@ describe("git env", () => {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     try {
       const base = `http://127.0.0.1:${server.address().port}/`;
+      const url = `${base}o/r.git`;
       const dir = tempDir();
       const helper = `[credential]\n\thelper = "!f() { echo username=owner; echo password=owner-secret; }; f"\n`;
+      const stored = [
+        helper,
+        `[credential "${url}"]\n\thelper = "!f() { echo username=owner; echo password=owner-repo; }; f"\n`,
+        `[http "${base}"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
+        `[http "${url}"]\n\textraheader = AUTHORIZATION: basic cmVwbw==\n`,
+      ].join("");
       writeFileSync(join(dir, "helper.cfg"), helper);
-      writeFileSync(
-        join(dir, "both.cfg"),
-        `${helper}[http "${base}"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
-      );
+      writeFileSync(join(dir, "stored.cfg"), stored);
       const ambient = (config) => ({
         PATH: process.env.PATH,
         HOME: dir,
@@ -366,7 +497,7 @@ describe("git env", () => {
       });
       const lsRemote = (env) =>
         new Promise((done) => {
-          execFile("git", ["ls-remote", `${base}o/r.git`], { env, timeout: 20_000 }, (error) =>
+          execFile("git", ["ls-remote", url], { env, timeout: 20_000 }, (error) =>
             done(error ? 1 : 0),
           );
         });
@@ -375,8 +506,9 @@ describe("git env", () => {
       const owner = `Basic ${Buffer.from("owner:owner-secret").toString("base64")}`;
       expect(seen.flat()).toContain(owner);
       seen.length = 0;
-      // As the App: one request with exactly the App's header, no stored header, no stored login.
-      const env = appGitEnv({ env: ambient("both.cfg"), token: TOKEN, base });
+      // As the App: one request with exactly the App's header; no stored header (host or repo
+      // URL), no stored login (generic or repo URL).
+      const env = appGitEnv({ env: ambient("stored.cfg"), token: TOKEN, base, urls: [url] });
       expect(await lsRemote(env)).toBe(1);
       expect(seen).toEqual([[`basic ${BASIC}`]]);
     } finally {

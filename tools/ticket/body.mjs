@@ -1,6 +1,8 @@
 // Ticket markdown: sections, ticket lint, `## Related`, blockers, proof ids, the ticket file of
 // `new`, the branch slug, and the PR title and body `ship` writes. Pure; no IO.
+import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 import { renderReview } from "../review.mjs";
+import { PROTECTED_CHECK } from "./plan.mjs";
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
 /** Playbook → conventional commit type of the PR title. */
@@ -261,7 +263,8 @@ function mergeLine({ facts, hits, autoMerge, codeOwner }) {
       ? `the squash commit is authored by \`${facts.email}\``
       : "the squash commit gets GitHub's default author";
   const when = autoMerge.mode === "poll" ? "merged by" : "armed by";
-  return `${when} ${who} once the \`protected-paths\` check passes and the ruleset on \`main\` matches \`.github/ruleset-main.json\`, otherwise not armed and this PR waits for ${owner}; ${author}`;
+  const conditions = `the \`${PROTECTED_CHECK}\` check passes and the ruleset on \`${RULESET_BRANCH}\` matches \`${EXPECTED_RULESET_FILE}\``;
+  return `${when} ${who} once ${conditions}, otherwise not armed and this PR waits for ${owner}; ${author}`;
 }
 
 /**
@@ -290,9 +293,11 @@ export function renderIdentitySection(inputs) {
   return `${lines.join("\n")}\n`;
 }
 
-/** `body` with `section` (a `## ` section) appended. */
-export function withSection(body, section) {
-  return `${body.trimEnd()}\n\n${section.trimEnd()}\n`;
+/** The PR body `body` with the `## Identity` section of `facts`, `hits` and `policy` appended. */
+export function withIdentity(body, { facts, hits, policy }) {
+  const { autoMerge, codeOwner } = policy;
+  const section = renderIdentitySection({ facts, hits, autoMerge, codeOwner });
+  return `${body.trimEnd()}\n\n${section}`;
 }
 
 /**

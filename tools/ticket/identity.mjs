@@ -11,7 +11,7 @@ export const IDENTITY_ENV = "TRELLIS_IDENTITY";
 const AMBIENT_COMMANDS = new Set(["coverage"]);
 const ROLLBACK = `roll back for this invocation with ${IDENTITY_ENV}=shared`;
 /** The only remote the App's header is sent to. */
-export const GITHUB_URL = "https://github.com/";
+const GITHUB_URL = "https://github.com/";
 
 function overrideRefusal(value) {
   return new Refusal(
@@ -26,10 +26,32 @@ function sharedBecause(agent) {
     : `identity.agent is "shared" in ${POLICY_FILE}`;
 }
 
+/** `identity.agent` of `policy` (undefined when absent); refuses a value it does not know. */
+function knownAgent(policy) {
+  const agent = policy.identity?.agent;
+  if (agent === undefined || agent === "shared" || agent === "app") return agent;
+  throw new Refusal(
+    `identity.agent is ${JSON.stringify(agent)}; only "shared" and "app" are known`,
+    `fix ${POLICY_FILE} (node packages/cli/src/bin.ts policy check names the key)`,
+  );
+}
+
+/** The App identity once its config exists at the helper's path; refuses otherwise. */
+function appIdentity(env, configExists) {
+  const configPath = appConfigPath(env);
+  if (!configExists(configPath)) {
+    throw new Refusal(
+      `identity.agent is "app", but there is no App config at ${configPath}`,
+      `create it (owner checklist step 3 on #29), or ${ROLLBACK}`,
+    );
+  }
+  return { kind: "app", reason: `identity.agent is "app" in ${POLICY_FILE}`, configPath };
+}
+
 /**
  * `{ kind: "app" | "shared", reason }` for `command` under `policy` and `env` (plus `configPath`
  * for `app`). `configExists(path)` tells whether the App config exists. Refuses an unknown
- * `TRELLIS_IDENTITY` value, and `app` without a config.
+ * `TRELLIS_IDENTITY` or `identity.agent` value, and `app` without a config.
  */
 export function selectIdentity({ policy, env, command, configExists }) {
   const override = env[IDENTITY_ENV];
@@ -40,19 +62,12 @@ export function selectIdentity({ policy, env, command, configExists }) {
       reason: `${command} is read-only and keeps the ambient credentials (the workflow token in CI)`,
     };
   }
-  const agent = policy.identity?.agent;
+  const agent = knownAgent(policy);
   if (agent !== "app") return { kind: "shared", reason: sharedBecause(agent) };
   if (override === "shared") {
     return { kind: "shared", reason: `${IDENTITY_ENV}=shared overrides identity.agent "app"` };
   }
-  const configPath = appConfigPath(env);
-  if (!configExists(configPath)) {
-    throw new Refusal(
-      `identity.agent is "app", but there is no App config at ${configPath}`,
-      `create it (owner checklist step 3 on #29), or ${ROLLBACK}`,
-    );
-  }
-  return { kind: "app", reason: `identity.agent is "app" in ${POLICY_FILE}`, configPath };
+  return appIdentity(env, configExists);
 }
 
 /** The HTTP header git sends for an installation token: basic auth as `x-access-token`. */
@@ -67,19 +82,28 @@ function configCount(env) {
   return /^\d+$/.test(count) ? Number(count) : 0;
 }
 
+/** The config scopes of the App's git entries: `base` and every origin URL, once each. */
+function scopes(base, urls) {
+  return [...new Set([base, ...urls])];
+}
+
 /**
  * The child environment of a git call that reaches `base` (default https://github.com/) as the
  * App: config entries appended after those `env` declares, through `GIT_CONFIG_COUNT`, never argv.
- * Both credential-helper lists and the extra headers for `base` are reset (an empty value clears
- * them), so no stored login answers a 401; then the token's header. No prompt, no askpass program.
+ * The credential-helper lists and the extra headers are reset (an empty value clears them) for
+ * `base` and for each of `urls` (origin's URLs, which a stored entry could name more specifically
+ * than `base`), so no stored login answers a 401 or rides along; then the token's header for each.
+ * No prompt, no askpass program.
  */
-export function appGitEnv({ env, token, base = GITHUB_URL }) {
-  const entries = [
-    ["credential.helper", ""],
-    [`credential.${base.replace(/\/$/, "")}.helper`, ""],
-    [`http.${base}.extraheader`, ""],
-    [`http.${base}.extraheader`, authHeader(token)],
-  ];
+export function appGitEnv({ env, token, base = GITHUB_URL, urls = [] }) {
+  const entries = [["credential.helper", ""]];
+  for (const scope of scopes(base, urls)) {
+    entries.push(
+      [`credential.${scope.replace(/\/$/, "")}.helper`, ""],
+      [`http.${scope}.extraheader`, ""],
+      [`http.${scope}.extraheader`, authHeader(token)],
+    );
+  }
   const offset = configCount(env);
   const added = {};
   entries.forEach(([key, value], i) => {
@@ -88,6 +112,12 @@ export function appGitEnv({ env, token, base = GITHUB_URL }) {
   });
   const count = String(offset + entries.length);
   return { ...env, ...added, GIT_CONFIG_COUNT: count, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" };
+}
+
+/** The URLs git requests from a remote `url` over HTTP: a stored header for any of them wins. */
+export function requestUrls(url) {
+  const root = url.replace(/\/+$/, "");
+  return [`${root}/info/refs`, `${root}/git-upload-pack`, `${root}/git-receive-pack`];
 }
 
 /** The noreply address GitHub links to the bot user `{ login, id }`. */
@@ -119,10 +149,13 @@ const GH_PERMISSIONS = [
   [/^api \S*\/rules(ets)?\//, "Metadata: Read (bypass actors need Administration, never granted)"],
 ];
 
-/** GitHub's answers to a call the App's installation lacks the permission for. */
+/** GitHub's answers to a call the App's installation lacks the permission for (not a rate limit). */
 const GH_DENIED = /HTTP 403|Resource not accessible by integration/i;
+const RATE_LIMITED = /rate limit/i;
+/** GitHub's answer to a token it does not accept (expired or revoked). */
+const REJECTED = /HTTP 401|Bad credentials/i;
 const GIT_DENIED =
-  /The requested URL returned error: 40[34]|Permission to \S+ denied|Repository not found|refusing to allow a GitHub App/i;
+  /The requested URL returned error: 40[134]|Permission to \S+ denied|Repository not found|refusing to allow a GitHub App/i;
 const GIT_WORKFLOWS = /refusing to allow a GitHub App to create or update workflow/i;
 
 /** The App permission of a `gh` call, or null when the table does not know the call. */
@@ -132,7 +165,7 @@ export function ghPermission(args) {
 }
 
 /** The App permission a failed git call (`fetch`, `pull`, `push`) lacked, judged by its output. */
-export function gitPermission(args, out) {
+function gitPermission(args, out) {
   if (GIT_WORKFLOWS.test(out)) return "Workflows: Read and write";
   return args[0] === "push" ? "Contents: Read and write" : "Contents: Read";
 }
@@ -144,17 +177,32 @@ function permissionRefusal(call, login, permission, out) {
   );
 }
 
-/** A refusal when the `gh` call `args` as `login` failed for a missing permission, else null. */
-export function ghDenied(args, login, result) {
-  if (result.code === 0 || !GH_DENIED.test(result.out)) return null;
-  const permission = ghPermission(args) ?? "the permission GitHub names above";
-  return permissionRefusal(`gh ${args.slice(0, 2).join(" ")}`, login, permission, result.out);
+function rejectedRefusal(call, login, out) {
+  return new Refusal(
+    `${call} as ${login} was rejected by GitHub (HTTP 401: the installation token expired or was revoked):\n${tail(out, 20)}`,
+    `run the command again (it mints a new token), or ${ROLLBACK}; the ticket tools never retry as the ambient login`,
+  );
 }
 
-/** A refusal when the git call `args` as `login` failed for a missing permission, else null. */
-export function gitDenied(args, login, result) {
+/**
+ * A refusal when the `gh` call `args` failed because GitHub refused the App (a missing permission,
+ * or a token it rejects), else null. `login()` names the App; it is called only for a refusal.
+ */
+export function ghDenied(args, result, login) {
+  if (result.code === 0) return null;
+  const call = `gh ${args.slice(0, 2).join(" ")}`;
+  if (REJECTED.test(result.out)) return rejectedRefusal(call, login(), result.out);
+  if (!GH_DENIED.test(result.out) || RATE_LIMITED.test(result.out)) return null;
+  const permission = ghPermission(args) ?? "the permission GitHub names above";
+  return permissionRefusal(call, login(), permission, result.out);
+}
+
+/** A refusal when the git call `args` failed because GitHub refused the App, else null. */
+export function gitDenied(args, result, login) {
   if (result.code === 0 || !GIT_DENIED.test(result.out)) return null;
-  return permissionRefusal(`git ${args[0]}`, login, gitPermission(args, result.out), result.out);
+  const call = `git ${args[0]}`;
+  if (/returned error: 401/.test(result.out)) return rejectedRefusal(call, login(), result.out);
+  return permissionRefusal(call, login(), gitPermission(args, result.out), result.out);
 }
 
 /** Refuses a fetch or push URL of `origin` that the App's header would not reach. */
