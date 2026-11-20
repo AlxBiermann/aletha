@@ -1,0 +1,4 @@
+session env: TRELLIS_AGENT_SESSION=convention GIT_CONFIG_COUNT=5 GIT_AUTHOR_NAME=t[bot] HOME=/nonexistent-home GH_CONFIG_DIR=/nonexistent-home/.config/trellis/gh-agent
+✔ test
+
+gate: GREEN

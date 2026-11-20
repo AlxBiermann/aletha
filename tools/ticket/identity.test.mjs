@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sessionEnv } from "../identity/agent-session.mjs";
 import { tokenSource } from "../identity/app-token.mjs";
 import { TOKEN_MARGIN_MS, appActor, tokenOptions } from "./actor.mjs";
 import { ambientGhJson, gh, ghJson, ghOk, git, mergePr, useActor } from "./github.mjs";
@@ -127,7 +128,8 @@ describe("selectIdentity", () => {
   });
 });
 
-// A stub `gh` and `git` that log each call (argv and the token-bearing variables) to calls.jsonl.
+// A stub `gh` and `git` that log each call to calls.jsonl: gh its argv and the token-bearing
+// variables, git its argv and its git, `GH_CONFIG_DIR` and `TRELLIS_*` variables.
 const STUB_GH = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
@@ -163,7 +165,7 @@ if (args[0] === "config") {
   process.stdout.write((process.env["GIT_CONFIG_VALUE_" + n] ?? "") + "\\n");
   process.exit(0);
 }
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("GIT_")));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GIT_|GH_CONFIG_DIR$|TRELLIS_)/.test(k)));
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "git", args, env }) + "\\n");
 if (args[0] === "push" && process.env.STUB_DENY === "1") {
   process.stderr.write("remote: Permission to o/r.git denied to probe-app[bot].\\n");
@@ -200,13 +202,30 @@ function stubs() {
   return { bin, calls };
 }
 
-/** Acts as a stub App: `tokens` answers like `appTokenSource`, or throws `mintError`. */
+/**
+ * What an agent session (`tools/identity/agent-session.mjs`) adds that would change what the actor
+ * builds: git config entries, the bot as author and committer, git's prompt settings and the
+ * session's markers (#147).
+ */
+const SESSION_VAR =
+  /^(GIT_CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)|GIT_TERMINAL_PROMPT|GIT_ASKPASS|GH_CONFIG_DIR|TRELLIS_(AGENT_SESSION|REAL_GH|APP_CONFIG))$/;
+
+/** `env` without an agent session's variables: the stub App's environment is explicit, not ambient. */
+function withoutSession(env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SESSION_VAR.test(name)));
+}
+
+/**
+ * Acts as a stub App: `tokens` answers like `appTokenSource`, or throws `mintError`. Its children
+ * start from this process's environment as stubbed so far, without an agent session's variables.
+ */
 function actAsStubApp({ mintError = null, slug = "probe-app" } = {}) {
   const tokens = () => {
     if (mintError !== null) throw new Error(mintError);
     return { token: TOKEN, slug, appId: 42, expiresAt: Date.now() + 3_600_000 };
   };
-  useActor(() => appActor({ configPath: "/cfg/app.json", tokens, env: process.env }));
+  const env = withoutSession(process.env);
+  useActor(() => appActor({ configPath: "/cfg/app.json", tokens, env }));
 }
 
 describe("App calls", () => {
@@ -392,6 +411,41 @@ describe("git env", () => {
     });
     expect(Buffer.from(BASIC, "base64").toString()).toBe(`x-access-token:${TOKEN}`);
     expect(authHeader(TOKEN)).toBe(header);
+  });
+
+  it("git env: the stub App starts from no agent-session variables (#147)", () => {
+    const session = sessionEnv({
+      env: {},
+      root: REPO_ROOT,
+      home: "/nonexistent-home",
+      identity: { login: "session-bot[bot]", id: 1 },
+      gh: "/nonexistent/gh",
+      config: NO_CONFIG,
+      headerUrls: ["https://github.com/o/r.git"],
+      node: process.execPath,
+    });
+    const planted = Object.keys(session).filter((name) => name !== "PATH");
+    expect(planted.filter((name) => !SESSION_VAR.test(name))).toEqual([]);
+    for (const name of planted) vi.stubEnv(name, session[name]);
+    const { calls } = stubs();
+    actAsStubApp();
+    git(["commit", "-m", "x"]);
+    git(["push", "-u", "origin", "HEAD"]);
+    const [commit, push] = calls().filter((call) => call.tool === "git");
+    const sessionVars = (env) =>
+      Object.keys(env)
+        .filter((name) => SESSION_VAR.test(name))
+        .sort();
+    const bot = botCommitEnv({ login: "probe-app[bot]", id: 4242 });
+    expect(commit.env).toMatchObject(bot);
+    expect(sessionVars(commit.env)).toEqual(Object.keys(bot).sort());
+    expect(push.env).toMatchObject({
+      GIT_CONFIG_COUNT: "7",
+      GIT_CONFIG_KEY_0: "credential.helper",
+    });
+    const pushVars = ["GIT_ASKPASS", "GIT_CONFIG_COUNT", "GIT_TERMINAL_PROMPT"];
+    for (let i = 0; i < 7; i++) pushVars.push(`GIT_CONFIG_KEY_${i}`, `GIT_CONFIG_VALUE_${i}`);
+    expect(sessionVars(push.env)).toEqual(pushVars.sort());
   });
 
   it("git env: appends after entries the environment already declares", () => {

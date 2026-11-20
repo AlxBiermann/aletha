@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "issue": 147,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The gate's whole test check passes in the launcher's session environment (fake home, stub token source)",
+      "command": "node --input-type=module -e \"import { sessionEnv } from './tools/identity/agent-session.mjs'; import { ROOT } from './tools/lib/sh.mjs'; import { spawnSync } from 'node:child_process'; const home = '/nonexistent-home'; const env = sessionEnv({ env: { ...process.env, HOME: home }, root: ROOT, home, identity: { login: 't[bot]', id: 1 }, gh: '/nonexistent/gh', config: '/nonexistent/agent-app.json', headerUrls: ['https://github.com/AlxBiermann/trellis.git'], node: process.execPath }); console.log('session env: ' + ['TRELLIS_AGENT_SESSION', 'GIT_CONFIG_COUNT', 'GIT_AUTHOR_NAME', 'HOME', 'GH_CONFIG_DIR'].map((k) => k + '=' + env[k]).join(' ')); process.exit(spawnSync(process.execPath, ['tools/gate/run.mjs', '--only', 'test'], { env, stdio: 'inherit' }).status ?? 1)\"",
+      "expectExit": 0,
+      "expectOutput": "^session env: TRELLIS_AGENT_SESSION=convention GIT_CONFIG_COUNT=[1-9][0-9]* GIT_AUTHOR_NAME=t\\[bot\\] HOME=/nonexistent-home GH_CONFIG_DIR=/nonexistent-home/\\S+$[\\s\\S]*^✔ test$[\\s\\S]*^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/147/P1.txt",
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
+    },
+    {
+      "id": "P2",
+      "claim": "format, lint and test checks are green in the ordinary environment",
+      "command": "pnpm gate --only format,lint,test",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/147/P2.txt",
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
+    },
+    {
+      "id": "P3",
+      "claim": "The ordinary suite plants a session's variables and the stub App's commit and push still start from none",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/identity.test.mjs -t \"starts from no agent-session variables\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/147/P3.txt",
+      "sourceHash": "77349dfd9f4bb5025fa59b05f4fb5640dc60a570b4609f94ccbda0045164744c"
+    }
+  ]
+}
