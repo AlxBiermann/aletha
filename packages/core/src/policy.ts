@@ -9,13 +9,18 @@ const globPattern = z
     "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
   );
 
+/** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
+const TRACKER_ADAPTERS = ["github-labels", "github-project"] as const;
+
 /** Schema of `.trellis/policy.json`, schema version 1. */
 const policySchema = z
   .object({
     schema: z.literal(1),
+    // `owner` and `number` name the GitHub Project; required with `tracker.adapter`
+    // "github-project" (checked below).
     board: z.object({
-      owner: z.string().min(1),
-      number: z.number().int().positive(),
+      owner: z.string().min(1).optional(),
+      number: z.number().int().positive().optional(),
       repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "expected <owner>/<repo>"),
     }),
     branchPrefix: z.string().min(1),
@@ -37,6 +42,8 @@ const policySchema = z
     // Who the ticket tools act as on GitHub (#125): the ambient login ("shared", also when the key
     // is absent) or the agent GitHub App ("app").
     identity: z.object({ agent: z.enum(["shared", "app"]) }).optional(),
+    // Where the ticket tools keep a ticket's status, priority and size (#127).
+    tracker: z.object({ adapter: z.enum(TRACKER_ADAPTERS) }).optional(),
     autoMerge: z.object({
       enabled: z.boolean(),
       mode: z.enum(["native", "poll"]),
@@ -54,6 +61,13 @@ const policySchema = z
     }
     if (policy.agentPaths !== undefined && policy.codeOwner === undefined) {
       ctx.addIssue({ code: "custom", path: ["codeOwner"], message: "required with agentPaths" });
+    }
+    if (policy.tracker?.adapter === "github-project") {
+      for (const key of ["owner", "number"] as const) {
+        if (policy.board[key] !== undefined) continue;
+        const message = 'required with tracker.adapter "github-project"';
+        ctx.addIssue({ code: "custom", path: ["board", key], message });
+      }
     }
   });
 

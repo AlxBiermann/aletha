@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "board": {
+    "repo": "example/app"
+  },
+  "branchPrefix": "agent/",
+  "wip": {
+    "maxInProgress": 1
+  },
+  "protectedPaths": ["tools/**", ".github/**"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2026-01-01",
+      "reason": "Fixture: no tracker key means github-labels, which needs no Project."
+    }
+  }
+}

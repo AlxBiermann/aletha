@@ -285,11 +285,18 @@ function mergeLine({ facts, hits, autoMerge, codeOwner }) {
   return `${when} ${who} once ${conditions}, otherwise not armed and this PR waits for ${owner}; ${author}`;
 }
 
+/** The tracker line of the `## Identity` section under the App (`facts.tracker`, #127). */
+function trackerLine(facts) {
+  return facts.tracker === "github-labels"
+    ? `- Tracker: issue labels, read and written by \`${facts.login}\`.`
+    : "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).";
+}
+
 /**
  * The `## Identity` section of the PR body (#125): who pushed and opened the PR, whether and by
- * whom auto-merge is armed, and, under the App, that the board still uses the ambient login.
- * `facts`: `{ kind: "app", login, appId, email }` or `{ kind: "shared", reason }`; `hits`: the
- * files that need a human; `autoMerge` and `codeOwner` from the policy.
+ * whom auto-merge is armed, and, under the App, who updates the tracker.
+ * `facts`: `{ kind: "app", login, appId, email, tracker }` or `{ kind: "shared", reason }`;
+ * `hits`: the files that need a human; `autoMerge` and `codeOwner` from the policy.
  */
 export function renderIdentitySection(inputs) {
   const { facts } = inputs;
@@ -303,11 +310,7 @@ export function renderIdentitySection(inputs) {
     `- Pushed and opened by ${actor}.`,
     `- Auto-merge: ${mergeLine(inputs)}.`,
   ];
-  if (facts.kind === "app") {
-    lines.push(
-      "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).",
-    );
-  }
+  if (facts.kind === "app") lines.push(trackerLine(facts));
   return `${lines.join("\n")}\n`;
 }
 

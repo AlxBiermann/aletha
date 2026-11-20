@@ -19,6 +19,11 @@ status: verified
 - The optional `identity` key (#125) holds `agent`: `"shared"` (the ticket tools act as the
   ambient login, also when the key is absent) or `"app"` (they act as the agent GitHub App). Any
   other value is invalid, naming `identity.agent`; a non-object `identity` names `identity`.
+- The optional `tracker` key (#127) holds `adapter`: `"github-labels"` (issue labels; also when
+  the key is absent) or `"github-project"` (a GitHub Project). Any other value is invalid, naming
+  `tracker.adapter`; a non-object `tracker` names `tracker`. `board.owner` and `board.number` are
+  checked when present and required only with `"github-project"`, naming the missing key
+  (`board.owner: required with tracker.adapter "github-project"`).
 - Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem
   starting with the dotted key path (for example `protectedPaths: …`), and exits 1.

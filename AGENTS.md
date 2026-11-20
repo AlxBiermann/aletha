@@ -6,8 +6,8 @@ This repo is built by agents under the process it ships.
 
 ## Working a ticket
 
-Work arrives as GitHub issues on the project board. One ticket per session; one ticket in progress
-repo-wide.
+Work arrives as GitHub issues, tracked by the adapter in `.trellis/policy.json` (`tracker`). One
+ticket per session; one ticket in progress repo-wide.
 
 1. `node tools/ticket.mjs start <N>` (no number: `node tools/ticket.mjs next`).
 2. Follow the `work-ticket` skill.
