@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 147,
+  "reviewer": "omp reviewer (Ticket147.Review147, re-review Ticket147.ReReview147)",
+  "changedHash": "c88888609cfa64067bd809bf67ecf655e0552ff78ab4ebbc0ad7c52cd12621af",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/identity.test.mjs",
+      "line": 440,
+      "summary": "The P3 test cannot show that the commit and push environments lack `GH_CONFIG_DIR`, `TRELLIS_AGENT_SESSION`, `TRELLIS_REAL_GH` and `TRELLIS_APP_CONFIG`, because `STUB_GIT` (line 167) records only `GIT_`-prefixed variables, so `sessionVars(commit.env)` and `sessionVars(push.env)` (lines 440, 447) never see them; make the stub git also record those names (for example filter on `/^(GIT_|GH_CONFIG_DIR$|TRELLIS_)/`) or assert on the actor's `commitEnv()` and `gitEnv([\"push\"])` directly.",
+      "resolution": "fixed"
+    }
+  ]
+}
