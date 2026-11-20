@@ -312,7 +312,7 @@ export function renderIdentitySection(inputs) {
 }
 
 /** The PR body `body` with the `## Identity` section of `facts`, `hits` and `policy` appended. */
-export function withIdentity(body, { facts, hits, policy }) {
+function withIdentity(body, { facts, hits, policy }) {
   const { autoMerge, codeOwner } = policy;
   const section = renderIdentitySection({ facts, hits, autoMerge, codeOwner });
   return `${body.trimEnd()}\n\n${section}`;
@@ -323,14 +323,15 @@ export function withIdentity(body, { facts, hits, policy }) {
  * (`renderTop` over `ownerTodos`) and the `## Identity` section. `parts`: `issue`; `summary`, the
  * `{ summary, fallback }` of `summaryDecision`; `evidence`, `hits`, `review` and `criteria` as
  * `renderPrBody` takes them; `frozen`, the validated `criteria.json` (null: none); `facts`, the
- * identity `ship` acts as; `policy`.
+ * identity `ship` acts as; `opener`, the login that opened the PR (null: the shared login);
+ * `policy`.
  */
 export function shipPrBody(parts, plan) {
-  const { issue, summary, hits, review, frozen, facts, policy } = parts;
+  const { issue, summary, hits, review, frozen, facts, opener, policy } = parts;
   const todos = ownerTodos({
     plan,
     hits,
-    identity: facts,
+    opener,
     codeOwner: policy.codeOwner,
     criteriaChanges: frozen?.changes.length ?? 0,
     review,

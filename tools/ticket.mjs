@@ -1271,7 +1271,8 @@ function cmdShip(args, ctx) {
   }
 
   // (6) pull request; protection comes from main's policy and this branch's, never this one alone.
-  // The body is written before the plan is settled; it is rewritten below if the to-dos change.
+  // A new PR shows the to-dos known now and is edited once the plan settles only if they change;
+  // an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
   const hits = shipProtectedHits(changed, basePolicy(), policy);
   const frozen = frozenCriteria(n);
   const parts = {
@@ -1283,11 +1284,12 @@ function cmdShip(args, ctx) {
     criteria: criteriaSection(frozen, liveCriteria(n, issue.body ?? "").text),
     frozen,
     facts,
+    opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
     policy,
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
-  const body = shipPrBody(parts, shipPlan(inputs));
-  const pr = upsertPr(repo, branch, title, body);
+  const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
+  const pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
   say(`ship: PR ${pr.url}`);
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
@@ -1295,10 +1297,7 @@ function cmdShip(args, ctx) {
   try {
     const plan = settlePlan(inputs, repo, head);
     const settled = shipPrBody(parts, plan);
-    if (settled !== body) {
-      upsertPr(repo, branch, title, settled);
-      say(`ship: "What you need to do" updated for the settled plan on ${pr.url}`);
-    }
+    if (settled !== opened) upsertPr(repo, branch, title, settled);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
     const methodFlag = `--${method}`;
     if (plan.arm) {

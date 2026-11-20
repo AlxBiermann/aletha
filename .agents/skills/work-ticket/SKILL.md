@@ -41,8 +41,9 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
      repo. No file lists.
    - `## Changes`: 1–8 bullets, one behaviour each.
    - `## After merge`: steps only the owner can do, one bullet each, with the exact command or UI
-     path (`node tools/setup/github.mjs --apply`), or `none`. `ship` lists them under "What you
-     need to do" after how to merge, which it works out itself: do not repeat that.
+     path (`node tools/setup/github.mjs --apply`), or the bare word `none`. A code block goes
+     indented under its bullet. `ship` lists the steps under "What you need to do" after how to
+     merge, which it works out itself: do not repeat that.
    - `## Risks and deviations`: where you departed from the ticket, what you decided without
      asking, known limits, or `none`.
    - `## Untested until merge`: what could not run before merge (workflows that run from the base

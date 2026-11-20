@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
+import { BASE_REF } from "../../lib/bundle.mjs";
 import {
   bundlePath,
   judgeBundleSource,
@@ -46,7 +47,7 @@ function summaryErrors(root, issue) {
   if (!judgeKnowsSummary(judgeBundleSource(root))) return [];
   let changed;
   try {
-    changed = changedFiles("origin/main", root);
+    changed = changedFiles(BASE_REF, root);
   } catch (error) {
     return [`cannot tell whether ${file} is required: ${error.message}`];
   }

@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { BASE_REF } from "./bundle.mjs";
 import { ROOT, run } from "./sh.mjs";
 
 const ID = /^P\d+$/;
@@ -39,10 +40,10 @@ const JUDGE_MODULE = "tools/lib/evidence-bundle.mjs";
 
 /**
  * Text of this module on origin/main in the checkout at `root` (the judge CI uses), or null when
- * it cannot be read. The full ref: a tag named `origin/main` would win over the short name.
+ * it cannot be read.
  */
 export function judgeBundleSource(root = ROOT) {
-  const shown = run("git", ["show", `refs/remotes/origin/main:${JUDGE_MODULE}`], { cwd: root });
+  const shown = run("git", ["show", `${BASE_REF}:${JUDGE_MODULE}`], { cwd: root });
   return shown.code === 0 ? shown.stdout : null;
 }
 

@@ -28,7 +28,11 @@ const ORDER = SUMMARY_SECTIONS.join(", ");
 const BULLET = /^[-*+] /;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
-const PLACEHOLDER = /\b(TODO|TBD)\b|<[^<>\n]*>/;
+/** `TODO`, `TBD`, or `<…>` with no space after `<` that is no URL autolink. */
+const PLACEHOLDER = /\b(TODO|TBD)\b|<(?!https?:\/\/)[^\s<>][^<>\n]*>/;
+/** Headings GitHub renders that are no `## ` line: indented `#`, or a `=`/`-` underline. */
+const INDENTED_HEADING = /^ {1,3}#{1,6}(\s|$)/;
+const UNDERLINE = /^ {0,3}(=+|-+)\s*$/;
 const ISSUE_REF = String.raw`(?:[\w.-]+\/[\w.-]+#\d+|#\d+|https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+)`;
 const CLOSING = new RegExp(
   String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+${ISSUE_REF}`,
@@ -53,28 +57,43 @@ function nextFence(fence, line) {
   return marker[0] === fence[0] && marker.length >= fence.length ? null : fence;
 }
 
+/** Whether `line` underlines the line `prev` (a scanned entry) into a heading. */
+function underlines(line, prev) {
+  if (prev === undefined || prev.code || prev.h2 !== null) return false;
+  return prev.line.trim() !== "" && UNDERLINE.test(line);
+}
+
+/** One scanned line: `n` 1-based, `h2`, `h1`, `stray` (another heading form) outside code. */
+function classify(line, n, code, prev) {
+  if (code) return { n, line, h2: null, h1: false, stray: false, code };
+  const h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
+  const stray = INDENTED_HEADING.test(line) || underlines(line, prev);
+  return { n, line, h2, h1: /^# /.test(line), stray, code };
+}
+
 /**
- * Lines of `text` as `{ n, line, h2, h1, code }`: `n` 1-based, `h2` the name of a `## ` heading,
- * `h1` a `# ` heading, `code` inside (or opening, or closing) a fenced block.
+ * Lines of `text` as `{ n, line, h2, h1, stray, code }` (`code`: inside, opening or closing a
+ * fenced block), and `unclosed`, the line of a fence still open at the end, or null.
  */
 function scan(text) {
+  const entries = [];
   let fence = null;
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line, i) => {
-      const code = fence !== null || FENCE.test(line);
-      fence = nextFence(fence, line);
-      const h2 = code ? null : (/^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null);
-      return { n: i + 1, line, h2, h1: !code && /^# /.test(line), code };
-    });
+  let opened = null;
+  for (const [i, line] of text.replace(/\r\n?/g, "\n").split("\n").entries()) {
+    const code = fence !== null || FENCE.test(line);
+    const next = nextFence(fence, line);
+    if (fence === null && next !== null) opened = i + 1;
+    fence = next;
+    entries.push(classify(line, i + 1, code, entries.at(-1)));
+  }
+  return { entries, unclosed: fence === null ? null : opened };
 }
 
 /** The lines of `text` grouped under their `## ` heading: `[{ name, n, lines }]`, plus `before`. */
 function blocks(text) {
   const result = { before: [], sections: [] };
   let current = null;
-  for (const entry of scan(text)) {
+  for (const entry of scan(text).entries) {
     if (entry.h2 !== null) {
       current = { name: entry.h2, n: entry.n, lines: [] };
       result.sections.push(current);
@@ -92,18 +111,19 @@ function content(lines) {
     .trim();
 }
 
-/** Top-level bullets of `lines`, each with its indented continuation lines. */
+/** Top-level bullets of `lines`, each with its indented continuation lines and its code lines. */
 function bullets(lines) {
   const items = [];
   for (const entry of lines) {
     if (!entry.code && BULLET.test(entry.line)) items.push({ n: entry.n, lines: [entry.line] });
-    else if (entry.line.trim() !== "" && /^\s/.test(entry.line))
+    else if (entry.code || (entry.line.trim() !== "" && /^\s/.test(entry.line))) {
       items.at(-1)?.lines.push(entry.line);
+    }
   }
   return items;
 }
 
-/** Problems of one line: an HTML comment, a placeholder, a closing keyword. */
+/** Problems of one line: a closing keyword, an HTML comment (also in code), a placeholder. */
 function lineProblems(entry) {
   const problems = [];
   if (CLOSING.test(entry.line)) {
@@ -111,14 +131,21 @@ function lineProblems(entry) {
       `"${CLOSING.exec(entry.line)[0]}" would close an issue when the PR merges; name the issue without the keyword`,
     );
   }
-  if (entry.code) return problems;
-  const prose = entry.line.replace(CODE_SPAN, "");
-  if (prose.includes("<!--"))
+  if (entry.line.includes("<!--")) {
     problems.push("HTML comment; GitHub hides it, write the text instead");
-  else if (PLACEHOLDER.test(prose)) {
+    return problems;
+  }
+  const prose = entry.code ? "" : entry.line.replace(CODE_SPAN, "");
+  if (PLACEHOLDER.test(prose)) {
     problems.push(`placeholder "${PLACEHOLDER.exec(prose)[0]}"; write the real text`);
   }
   return problems;
+}
+
+/** Whether a list-section line stands outside every bullet: unindented text or code. */
+function outsideBullet(entry) {
+  if (entry.line.trim() === "" || /^\s/.test(entry.line)) return false;
+  return entry.code || !BULLET.test(entry.line);
 }
 
 /** Problems of a list section: 1–8 top-level bullets (or `none` where allowed), nothing else. */
@@ -126,12 +153,16 @@ function listProblems(section) {
   const text = content(section.lines);
   if (text === "none" && NONE_SECTIONS.includes(section.name)) return [];
   const items = bullets(section.lines);
-  const problems = section.lines
-    .filter((e) => !e.code && e.line.trim() !== "" && !/^\s/.test(e.line) && !BULLET.test(e.line))
-    .map((e) => [e.n, 'is not a bullet ("- …") or a line indented under one']);
+  const problems = section.lines.filter(outsideBullet).map((e) => {
+    if (e.code) return [e.n, "has code outside a bullet; indent the fence under its bullet"];
+    return [e.n, 'is not a bullet ("- …") or a line indented under one'];
+  });
   if (items.length === 0) problems.push([section.n, `needs 1–${MAX_BULLETS} bullets`]);
   if (items.length > MAX_BULLETS) {
     problems.push([items[MAX_BULLETS].n, `has ${items.length} bullets; at most ${MAX_BULLETS}`]);
+  }
+  for (const item of items.filter((i) => /^[-*+] none\.?$/i.test(i.lines.join("\n").trim()))) {
+    problems.push([item.n, 'has the bullet "none"; write the bare word none instead']);
   }
   return problems;
 }
@@ -176,26 +207,47 @@ function headingProblems(sections, last) {
   return errors;
 }
 
-/** Problems outside the sections' text: `# ` headings, and text before the first section. */
-function outlineProblems({ before, sections }) {
-  const errors = [...before, ...sections.flatMap((s) => s.lines)]
-    .filter((entry) => entry.h1)
-    .map((entry) => `line ${entry.n}: a "# " heading; the file has only "## " sections`);
+/** Where a line sits: `"## <section>" ` of the section holding line `n`, or "" before the first. */
+function within(sections, n) {
+  const section = sections.findLast((s) => s.n <= n);
+  return section === undefined ? "" : `"## ${section.name}" `;
+}
+
+/**
+ * Problems outside the sections' text: `# ` headings, other heading forms (indented `#`, a `=` or
+ * `-` underline), text before the first section, and a code fence never closed (`unclosed`).
+ */
+function outlineProblems({ before, sections }, unclosed) {
+  const only = 'the file has only the five "## " sections';
+  const errors = [...before, ...sections.flatMap((s) => s.lines)].flatMap((entry) => {
+    if (entry.h1) return [`line ${entry.n}: a "# " heading; ${only}`];
+    if (entry.stray) {
+      return [
+        `line ${entry.n}: ${within(sections, entry.n)}has a heading (an indented "#" or a "=" or "-" underline); ${only}`,
+      ];
+    }
+    return [];
+  });
   const text = before.find((e) => !e.h1 && e.line.trim() !== "");
   if (text) errors.push(`line ${text.n}: text before "## ${SUMMARY_SECTIONS[0]}"`);
+  if (unclosed !== null) {
+    errors.push(
+      `line ${unclosed}: ${within(sections, unclosed)}opens a code fence that is never closed; close it, or it swallows the rest of the PR body`,
+    );
+  }
   return errors;
 }
 
 /**
  * Lint errors of a `summary.md` text, each naming the line and the section; empty means valid:
- * exactly the `SUMMARY_SECTIONS`, each once, in order and non-empty; 1–8 bullets in `## Changes`
- * and in `## After merge` (or `none`); a `## Summary` of at most 900 characters; no placeholder
- * (`TODO`, `TBD`, `<…>`) or HTML comment outside code; no closing keyword before an issue
- * reference anywhere.
+ * exactly the `SUMMARY_SECTIONS`, each once, in order and non-empty, and no other heading; 1–8
+ * bullets in `## Changes` and in `## After merge` (or `none`), with code only under a bullet; a
+ * `## Summary` of at most 900 characters; no placeholder (`TODO`, `TBD`, `<…>`) outside code; no
+ * code fence left open; no HTML comment and no closing keyword before an issue reference anywhere.
  */
 export function lintSummary(text) {
   const parsed = blocks(text);
-  const last = scan(text).length;
+  const { entries, unclosed } = scan(text);
   const known = parsed.sections.filter(
     (s, i) =>
       SUMMARY_SECTIONS.includes(s.name) &&
@@ -203,8 +255,8 @@ export function lintSummary(text) {
       content(s.lines) !== "",
   );
   const errors = [
-    ...headingProblems(parsed.sections, last),
-    ...outlineProblems(parsed),
+    ...headingProblems(parsed.sections, entries.length),
+    ...outlineProblems(parsed, unclosed),
     ...known.flatMap(sectionProblems),
   ];
   const lineOf = (error) => Number(/^line (\d+)/.exec(error)?.[1] ?? 0);
@@ -283,18 +335,21 @@ function plural(n, one, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Whether the code owner's own account opened the PR: the shared login is his, the App is not. */
-function openedByCodeOwner(identity, codeOwner) {
+/**
+ * Whether the code owner's own account opened the PR. `opener`: the login that opened it, or null
+ * for the shared login, which is the owner's account (`identity.agent` `shared`).
+ */
+function openedByCodeOwner(opener, codeOwner) {
   if (codeOwner === undefined) return false;
-  return identity.kind === "shared" || identity.login === codeOwner;
+  return opener === null || opener === codeOwner;
 }
 
-function mergeTodo({ plan, hits, identity, codeOwner }) {
+function mergeTodo({ plan, hits, opener, codeOwner }) {
   if (plan.path !== "human") return MERGE_TODOS.auto;
   if (hits.length === 0) {
     return `Merge by hand ("Squash and merge" once the checks are green): ${plan.reason}.`;
   }
-  return openedByCodeOwner(identity, codeOwner) ? MERGE_TODOS.bypass : MERGE_TODOS.approve;
+  return openedByCodeOwner(opener, codeOwner) ? MERGE_TODOS.bypass : MERGE_TODOS.approve;
 }
 
 function hitsTodo(hits) {
@@ -306,21 +361,13 @@ function hitsTodo(hits) {
 
 /**
  * The bullets of `## What you need to do`, in order: how the PR merges (`plan` from `shipPlan`,
- * `hits` the files that need a human, `identity` the facts `ship` acts as, `codeOwner` from the
- * policy); not to update the branch, when a human merges; why a human is needed; the number of
- * recorded criteria changes; review findings not fixed here (`review` null: none recorded); and
- * every `afterMerge` step, verbatim.
+ * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
+ * login, `codeOwner` from the policy); not to update the branch, when a human merges; why a human
+ * is needed; the number of recorded criteria changes; review findings not fixed here (`review`
+ * null: none recorded); and every `afterMerge` step, verbatim.
  */
-export function ownerTodos({
-  plan,
-  hits,
-  identity,
-  codeOwner,
-  criteriaChanges,
-  review,
-  afterMerge,
-}) {
-  const todos = [mergeTodo({ plan, hits, identity, codeOwner })];
+export function ownerTodos({ plan, hits, opener, codeOwner, criteriaChanges, review, afterMerge }) {
+  const todos = [mergeTodo({ plan, hits, opener, codeOwner })];
   if (plan.path === "human") todos.push(NO_UPDATE_TODO);
   if (hits.length > 0) todos.push(hitsTodo(hits));
   if (criteriaChanges > 0) {

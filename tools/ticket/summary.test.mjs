@@ -33,8 +33,10 @@ describe("lintSummary", () => {
   it("lint accepts a valid file, code spans, fenced code and indented continuation lines", () => {
     expect(lintSummary(summary())).toEqual([]);
     const changes =
-      "- One `<placeholder>` in code.\n  continued `TODO` line\n- Two.\n\n```text\n<x> TODO\n```";
+      "- One `<placeholder>` in code.\n  continued `TODO` line\n- Two.\n\n  ```text\n  <x> TODO\n  ```";
     expect(lintSummary(summary({ Changes: changes }))).toEqual([]);
+    const risks = "A block:\n\n```text\n<x> TODO\n```";
+    expect(lintSummary(summary({ "Risks and deviations": risks }))).toEqual([]);
     expect(lintSummary(summary().replaceAll("\n", "\r\n"))).toEqual([]);
   });
 
@@ -69,7 +71,7 @@ describe("lintSummary", () => {
     expect(lintSummary(`intro\n\n${summary()}\n## Notes\n\n# Title\n`)).toEqual([
       'line 1: text before "## Summary"',
       'line 25: "## Notes" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
-      'line 27: a "# " heading; the file has only "## " sections',
+      'line 27: a "# " heading; the file has only the five "## " sections',
     ]);
   });
 
@@ -125,9 +127,47 @@ describe("lintSummary", () => {
     expect(lintSummary(summary({ Summary: "Follows #12; the fix is in #13." }))).toEqual([]);
   });
 
-  it("lint rejects an HTML comment", () => {
+  it("lint rejects an HTML comment, also inside code", () => {
     expect(lintSummary(summary({ "Risks and deviations": "none <!-- hidden -->" }))).toEqual([
       'line 17: "## Risks and deviations" HTML comment; GitHub hides it, write the text instead',
+    ]);
+    const fenced = "Text.\n\n    ```\n<!-- hidden -->\n";
+    expect(lintSummary(summary({ "Untested until merge": fenced }))).toContainEqual(
+      'line 24: "## Untested until merge" HTML comment; GitHub hides it, write the text instead',
+    );
+  });
+
+  it("lint accepts an autolink and a comparison, which are no placeholders", () => {
+    const text = "See <https://github.com/o/r/issues/4>; the count went from a < 3 to b > 2.";
+    expect(lintSummary(summary({ Summary: text }))).toEqual([]);
+  });
+
+  it("lint rejects code outside a bullet, a fence never closed and a none bullet", () => {
+    const loose = "- Run this:\n\n```sh\nnode tools/setup/github.mjs --apply\n```";
+    expect(lintSummary(summary({ "After merge": loose }))).toEqual([
+      'line 14: "## After merge" has code outside a bullet; indent the fence under its bullet',
+      'line 15: "## After merge" has code outside a bullet; indent the fence under its bullet',
+      'line 16: "## After merge" has code outside a bullet; indent the fence under its bullet',
+    ]);
+    const indented = "- Run this:\n\n  ```sh\n  node tools/setup/github.mjs --apply\n  ```";
+    expect(lintSummary(summary({ "After merge": indented }))).toEqual([]);
+    expect(parseSummary(summary({ "After merge": indented })).afterMerge).toEqual([
+      "Run this:\n  ```sh\n  node tools/setup/github.mjs --apply\n  ```",
+    ]);
+    expect(lintSummary(summary({ "Untested until merge": "Text.\n\n```text\nopen" }))).toEqual([
+      'line 23: "## Untested until merge" opens a code fence that is never closed; close it, or it swallows the rest of the PR body',
+    ]);
+    expect(lintSummary(summary({ "After merge": "- none" }))).toEqual([
+      'line 12: "## After merge" has the bullet "none"; write the bare word none instead',
+    ]);
+  });
+
+  it("lint rejects other heading forms: an underline and an indented #", () => {
+    expect(lintSummary(summary({ Summary: "What you need to do\n---" }))).toEqual([
+      'line 4: "## Summary" has a heading (an indented "#" or a "=" or "-" underline); the file has only the five "## " sections',
+    ]);
+    expect(lintSummary(summary({ "Risks and deviations": "  ## Notes\n\nnone" }))).toEqual([
+      'line 17: "## Risks and deviations" has a heading (an indented "#" or a "=" or "-" underline); the file has only the five "## " sections',
     ]);
   });
 });
@@ -148,22 +188,17 @@ describe("parseSummary", () => {
 
 const native = { enabled: true, mode: "native", method: "squash" };
 const shared = { kind: "shared", reason: 'identity.agent is "shared" in .trellis/policy.json' };
-const app = {
-  kind: "app",
-  login: "trellis-ai-workflow-agent[bot]",
-  appId: 5830059,
-  email: "358649588+trellis-ai-workflow-agent[bot]@users.noreply.github.com",
-};
+const BOT = "trellis-ai-workflow-agent[bot]";
 const hits = ["a", "b", "c", "d", "e"].map((name) => ({
   file: `tools/${name}.mjs`,
   pattern: "tools/**",
 }));
 
-/** `ownerTodos` with defaults: no criteria change, no review, no After merge steps. */
+/** `ownerTodos` with defaults: the shared login opened it, no criteria change, review or steps. */
 function todos(input) {
   return ownerTodos({
     hits: [],
-    identity: shared,
+    opener: null,
     codeOwner: "AlxBiermann",
     criteriaChanges: 0,
     review: null,
@@ -198,11 +233,16 @@ describe("owner todos", () => {
       protectedCheck: null,
       armed: false,
     });
-    expect(todos({ plan, hits: hits.slice(0, 1), identity: app })).toEqual([
+    const expected = [
       'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Squash and merge".',
       'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
       "1 file needs a human: `tools/a.mjs` ← `tools/**`.",
-    ]);
+    ];
+    // A new PR the bot opens, and an open one whose author `gh pr list` reports as `app/<slug>`.
+    expect(todos({ plan, hits: hits.slice(0, 1), opener: BOT })).toEqual(expected);
+    expect(
+      todos({ plan, hits: hits.slice(0, 1), opener: "app/trellis-ai-workflow-agent" }),
+    ).toEqual(expected);
   });
 
   it("admin bypass for a PR the code owner's account opened (shared), with five files", () => {
@@ -212,37 +252,33 @@ describe("owner todos", () => {
       'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
       '5 files need a human: `tools/a.mjs` ← `tools/**`, `tools/b.mjs` ← `tools/**`, `tools/c.mjs` ← `tools/**` and 2 more under "Protected paths".',
     ]);
-    // The App acting as the code owner's own login is the code owner too; no code owner: approve.
-    expect(todos({ plan, hits, identity: { ...app, login: "AlxBiermann" } })[0]).toBe(
-      MERGE_TODOS.bypass,
-    );
+    // A PR the owner's account opened and the App re-ships still needs the bypass; without a code
+    // owner in the policy, the approval path.
+    expect(todos({ plan, hits, opener: "AlxBiermann" })[0]).toBe(MERGE_TODOS.bypass);
     expect(todos({ plan, hits, codeOwner: undefined })[0]).toBe(MERGE_TODOS.approve);
   });
 
-  it("ruleset differs: merge by hand with the reason", () => {
-    const ruleset = {
+  it("ruleset differs or is unreadable, auto-merge disabled, protected-paths failed: merge by hand", () => {
+    const settled = (fields) =>
+      shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false, ...fields });
+    const differs = {
       problems: ["pull_request.required_approving_review_count: live 0, expected 1"],
       error: null,
     };
-    const plan = shipPlan({
-      hits: [],
-      autoMerge: native,
-      protectedCheck: "success",
-      armed: false,
-      ruleset,
-    });
-    expect(todos({ plan })).toEqual([
+    expect(todos({ plan: settled({ ruleset: differs }) })).toEqual([
       'Merge by hand ("Squash and merge" once the checks are green): ruleset on main differs from .github/ruleset-main.json: pull_request.required_approving_review_count: live 0, expected 1.',
       NO_UPDATE_TODO,
     ]);
-    const disabled = shipPlan({
-      hits: [],
-      autoMerge: { ...native, enabled: false },
-      protectedCheck: null,
-      armed: false,
-    });
+    const unreadable = { problems: [], error: "HTTP 404" };
+    expect(todos({ plan: settled({ ruleset: unreadable }) })[0]).toBe(
+      'Merge by hand ("Squash and merge" once the checks are green): ruleset on main could not be checked: HTTP 404.',
+    );
+    const disabled = settled({ autoMerge: { ...native, enabled: false }, protectedCheck: null });
     expect(todos({ plan: disabled })[0]).toBe(
       'Merge by hand ("Squash and merge" once the checks are green): autoMerge.enabled is false in .trellis/policy.json.',
+    );
+    expect(todos({ plan: settled({ protectedCheck: "failure" }) })[0]).toBe(
+      'Merge by hand ("Squash and merge" once the checks are green): check protected-paths concluded failure on the PR head.',
     );
   });
 
@@ -372,6 +408,7 @@ describe("PR body order", () => {
       criteria: "Frozen.",
       frozen: { changes: [] },
       facts: shared,
+      opener: null,
       policy,
     };
     return shipPrBody(
