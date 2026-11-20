@@ -508,7 +508,7 @@ function list() {
  * Runs `step`, which imports or runs driver code, with the exit code at 1 until `step` returns:
  * driver code that ends the process first (`process.exit`, a promise that never settles), at
  * import or in `drive()`, exits 1 with `✖ <ended>`. Removes every temp dir from `makeTempDir`
- * afterwards, in every case.
+ * whenever the process ends on its own; `cleanup` removes what a killed run left.
  */
 async function owningExit(ended, step) {
   process.exitCode = 1;
