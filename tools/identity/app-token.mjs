@@ -4,7 +4,8 @@
 // The App's private key stays in a file outside the repository (config at $TRELLIS_APP_CONFIG,
 // default ~/.config/trellis/agent-app.json). Neither the key, the App JWT nor a minted token is
 // printed, written to disk or put into an error message: `check` prints metadata, `exec` hands the
-// token only to its child's environment, and `git-credential` answers git on a pipe. Messages name
+// token only to its child's environment, `git-credential` answers git on a pipe, and
+// `appTokenSource` hands it to the ticket tools in memory (#125, `sync-token.mjs`). Messages name
 // the endpoint and status of a failed request, never a credential. See docs/architecture.md,
 // "Agent identity".
 import { spawnSync } from "node:child_process";
@@ -313,17 +314,29 @@ export function tokenSource({ mint, clock = Date.now }) {
   };
 }
 
-/** The token getter of the CLI: config, key and `policy.board.repo` of this checkout. */
-function cliSource({ env, http }) {
-  const config = readConfig(env[CONFIG_ENV] || DEFAULT_CONFIG);
+/** The App config path: `$TRELLIS_APP_CONFIG`, else `~/.config/trellis/agent-app.json`. */
+export function appConfigPath(env) {
+  return env[CONFIG_ENV] || DEFAULT_CONFIG;
+}
+
+/**
+ * The token getter of this checkout (`tokenSource`): config, key and `policy.board.repo`. Each
+ * value also carries the config's `appId`. The only code that reads the App's private key.
+ */
+export function appTokenSource({ env, http }) {
+  const config = readConfig(appConfigPath(env));
   const key = readPrivateKey(config.privateKeyFile);
   const repo = loadPolicy(ROOT).board.repo;
-  return tokenSource({ mint: (now) => mintToken({ config, key, repo, now, http }) });
+  const mint = async (now) => ({
+    ...(await mintToken({ config, key, repo, now, http })),
+    appId: config.appId,
+  });
+  return tokenSource({ mint });
 }
 
 async function cmdCheck(args, io) {
   if (args.length > 0) throw new UsageError(`check takes no arguments, got "${args[0]}"`);
-  const minted = await cliSource(io)();
+  const minted = await appTokenSource(io)();
   const expires = new Date(minted.expiresAt).toISOString();
   io.stdout.write(
     `app token ok: ${minted.slug}[bot], installation ${minted.installationId}, ` +
@@ -332,15 +345,18 @@ async function cmdCheck(args, io) {
   return 0;
 }
 
-/** The child environment of `exec`: the App token as `GH_TOKEN`, no other GitHub token. */
-function execEnv(env, token) {
+/**
+ * The child environment of `exec` and of the ticket tools' `gh` under `app` (#125): the App token
+ * as `GH_TOKEN`, no other GitHub token.
+ */
+export function execEnv(env, token) {
   const kept = Object.entries(env).filter(([name]) => !GITHUB_TOKEN_VARS.includes(name));
   return { ...Object.fromEntries(kept), GH_TOKEN: token };
 }
 
 async function cmdExec(args, io) {
   if (args[0] !== "--" || args.length < 2) throw new UsageError("exec needs -- <cmd> [args…]");
-  const minted = await cliSource(io)();
+  const minted = await appTokenSource(io)();
   const child = spawnSync(args[1], args.slice(2), {
     stdio: "inherit",
     env: execEnv(io.env, minted.token),
@@ -371,7 +387,7 @@ async function cmdCredential(args, io) {
   if (args.length !== 1) throw new UsageError("git-credential needs one operation (get, …)");
   if (!answersCredential(args[0], parseCredentialRequest(io.stdin()))) return 0;
   if (io.stdout.isTTY) throw new Error("git-credential answers git on a pipe, never a terminal");
-  const minted = await cliSource(io)();
+  const minted = await appTokenSource(io)();
   io.stdout.write(`username=x-access-token\npassword=${minted.token}\n`);
   return 0;
 }

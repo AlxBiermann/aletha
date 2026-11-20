@@ -13,5 +13,11 @@ done
 # Deletions and up-to-date pushes publish nothing.
 [ "$publishes" = 1 ] || exit 0
 # In a linked worktree git exports GIT_DIR to hooks; tests that run git in temp dirs must not see it.
+# The list includes GIT_CONFIG_COUNT.
 unset $(git rev-parse --local-env-vars)
+# Under identity "app" the ticket tools hand git the App's token as GIT_CONFIG_KEY_n/VALUE_n (#125):
+# the gate, its tests and its proofs must not see them.
+for name in $(awk 'BEGIN { for (k in ENVIRON) if (k ~ /^GIT_CONFIG_(KEY|VALUE)_[0-9]+$/) print k }'); do
+  unset "$name"
+done
 exec node tools/gate/run.mjs

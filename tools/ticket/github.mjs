@@ -32,13 +32,46 @@ export function withTempFile(content, fn) {
   }
 }
 
-export function git(args) {
-  return run("git", args);
+// The identity of the calls below (#125): null acts as the ambient login, exactly as before; an
+// actor (`tools/ticket/actor.mjs`) puts the App's token into the child environment of each call
+// that acts as the App. `useActor(provider)` sets it; the provider runs on the first call.
+let actorProvider = () => null;
+let actor;
+
+export function useActor(provider) {
+  actorProvider = provider;
+  actor = undefined;
+}
+
+/** The actor of this process, or null when the calls act as the ambient (shared) login. */
+export function actingAs() {
+  actor ??= actorProvider();
+  return actor;
+}
+
+/**
+ * Runs git. `opts.as`: `"remote"` for a call that reaches GitHub (fetch, pull, push), `"commit"`
+ * for one that writes a commit; under an actor they carry its header or its bot author. A remote
+ * call the App lacks the permission for refuses, naming it.
+ */
+export function git(args, opts = {}) {
+  const acting = opts.as === undefined ? null : actingAs();
+  if (acting === null) return run("git", args);
+  const remote = opts.as === "remote";
+  const env = remote ? acting.gitEnv(args) : acting.commitEnv();
+  const result = run("git", args, { env, replaceEnv: true });
+  const denied = remote ? acting.gitDenied(args, result) : null;
+  if (denied) throw denied;
+  return result;
 }
 
 /** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
-export function gitOk(args, next = "fix the cause shown above, then run the command again") {
-  const result = git(args);
+export function gitOk(
+  args,
+  next = "fix the cause shown above, then run the command again",
+  opts = {},
+) {
+  const result = git(args, opts);
   if (result.code !== 0) {
     throw new Refusal(`git ${args.join(" ")} failed:\n${tail(result.out, 20)}`, next);
   }
@@ -47,13 +80,25 @@ export function gitOk(args, next = "fix the cause shown above, then run the comm
 
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
 
+/**
+ * Runs gh as the actor (its token in `GH_TOKEN`, no other token variable), or as the ambient login
+ * without one or with `opts.ambient` (the tracker's calls). A call the App lacks the permission
+ * for refuses, naming it; it is never repeated as the ambient login.
+ */
 export function gh(args, opts = {}) {
-  return run("gh", args, { ...opts, env: GH_ENV });
+  const { ambient = false, ...rest } = opts;
+  const acting = ambient ? null : actingAs();
+  if (acting === null) return run("gh", args, { ...rest, env: GH_ENV });
+  const env = { ...acting.ghEnv(args), ...GH_ENV };
+  const result = run("gh", args, { ...rest, env, replaceEnv: true });
+  const denied = acting.ghDenied(args, result);
+  if (denied) throw denied;
+  return result;
 }
 
 /** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
-export function ghOk(args) {
-  const result = gh(args);
+export function ghOk(args, opts = {}) {
+  const result = gh(args, opts);
   if (result.code !== 0) {
     throw new Refusal(
       `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
@@ -63,8 +108,8 @@ export function ghOk(args) {
   return result.stdout;
 }
 
-export function ghJson(args) {
-  const out = ghOk(args);
+export function ghJson(args, opts = {}) {
+  const out = ghOk(args, opts);
   try {
     return JSON.parse(out);
   } catch {
@@ -74,6 +119,11 @@ export function ghJson(args) {
     );
   }
 }
+
+/** The tracker's `gh` (the project board): always the ambient login, see `identityLines`. */
+export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true });
+export const ambientGhOk = (args) => ghOk(args, { ambient: true });
+export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
 export function fetchIssue(repo, n) {
   return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);

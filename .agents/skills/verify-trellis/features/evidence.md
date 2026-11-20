@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-19
+last_verified: 2026-11-20
 status: verified
 ---
 
@@ -64,7 +64,8 @@ makes it current again. In the second copy, `run` is refused naming `bot/<N>-…
   temp repo must drop it (and `GITHUB_ACTIONS`), or the CLI writes the bundle of the PR's issue.
 - A temp repo for the CLI needs a valid `.trellis/policy.json`; without it every subcommand is
   refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
-  `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128.
+  `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128, and so is an
+  `identity.agent` other than `shared` or `app` (#125), with the policy's key path in the message.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof

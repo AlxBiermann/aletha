@@ -34,6 +34,9 @@ const policySchema = z
       )
       .optional(),
     agentPaths: z.array(globPattern).min(1, "must list at least one pattern").optional(),
+    // Who the ticket tools act as on GitHub (#125): the ambient login ("shared", also when the key
+    // is absent) or the agent GitHub App ("app").
+    identity: z.object({ agent: z.enum(["shared", "app"]) }).optional(),
     autoMerge: z.object({
       enabled: z.boolean(),
       mode: z.enum(["native", "poll"]),

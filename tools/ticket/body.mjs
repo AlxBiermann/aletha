@@ -250,6 +250,51 @@ export function renderPrBody(
   ].join("\n");
 }
 
+function mergeLine({ facts, hits, autoMerge, codeOwner }) {
+  const owner = codeOwner === undefined ? "a human" : `the code owner \`@${codeOwner}\``;
+  const human = `not armed: this PR waits for an approval and a merge by ${owner}`;
+  if (hits.length > 0) return `${human} (it changes protected paths or paths outside agentPaths)`;
+  if (!autoMerge.enabled) return `${human} (autoMerge.enabled is false)`;
+  const who = facts.kind === "app" ? `\`${facts.login}\`` : "the shared login";
+  const author =
+    facts.kind === "app"
+      ? `the squash commit is authored by \`${facts.email}\``
+      : "the squash commit gets GitHub's default author";
+  const when = autoMerge.mode === "poll" ? "merged by" : "armed by";
+  return `${when} ${who} once the \`protected-paths\` check passes and the ruleset on \`main\` matches \`.github/ruleset-main.json\`, otherwise not armed and this PR waits for ${owner}; ${author}`;
+}
+
+/**
+ * The `## Identity` section of the PR body (#125): who pushed and opened the PR, whether and by
+ * whom auto-merge is armed, and, under the App, that the board still uses the ambient login.
+ * `facts`: `{ kind: "app", login, appId, email }` or `{ kind: "shared", reason }`; `hits`: the
+ * files that need a human; `autoMerge` and `codeOwner` from the policy.
+ */
+export function renderIdentitySection(inputs) {
+  const { facts } = inputs;
+  const actor =
+    facts.kind === "app"
+      ? `\`${facts.login}\` (GitHub App ${facts.appId})`
+      : `the shared login (${facts.reason})`;
+  const lines = [
+    "## Identity",
+    "",
+    `- Pushed and opened by ${actor}.`,
+    `- Auto-merge: ${mergeLine(inputs)}.`,
+  ];
+  if (facts.kind === "app") {
+    lines.push(
+      "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).",
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** `body` with `section` (a `## ` section) appended. */
+export function withSection(body, section) {
+  return `${body.trimEnd()}\n\n${section.trimEnd()}\n`;
+}
+
 /**
  * The PR body `ship` writes over `oldBody` (null for a new PR): the generated body, followed by
  * every `## ` section of the old body that the generated body does not contain, kept verbatim, so

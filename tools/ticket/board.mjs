@@ -1,6 +1,14 @@
 // The GitHub project board of `.trellis/policy.json` (`board.owner`, `board.number`): items,
 // single-select fields, and Status changes, over GraphQL and `gh project`.
-import { Refusal, gh, ghJson, ghOk, tail } from "./github.mjs";
+// The board is a user-owned Project, which a GitHub App cannot use: its calls always act as the
+// ambient login, also under `identity.agent: "app"` (#125; #127 makes it one tracker adapter).
+import {
+  Refusal,
+  ambientGh as gh,
+  ambientGhJson as ghJson,
+  ambientGhOk as ghOk,
+  tail,
+} from "./github.mjs";
 
 /** Value of a project field on a board item (`status`, `priority`). */
 export function fieldValue(item, name) {

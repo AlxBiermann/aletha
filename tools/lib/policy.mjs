@@ -87,6 +87,13 @@ function codeOwnerModel(policy) {
   if (hasPaths && !hasOwner) fail("codeOwner", "is missing (required with agentPaths)");
 }
 
+/** The optional agent identity (#125): `identity.agent` is "shared" (the ambient login) or "app". */
+function identityModel(policy) {
+  if (Object.hasOwn(policy, "identity")) {
+    checkShape(policy.identity, { agent: oneOf("shared", "app") }, "identity");
+  }
+}
+
 /** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
 const SHAPE = {
   schema: oneOf(1),
@@ -132,6 +139,7 @@ function checkShape(value, shape, path) {
 export function validatePolicy(policy) {
   checkShape(policy, SHAPE, "");
   codeOwnerModel(policy);
+  identityModel(policy);
   return policy;
 }
 

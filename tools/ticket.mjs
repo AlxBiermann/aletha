@@ -35,6 +35,7 @@ import {
   reviewRequired,
   reviewedFiles,
 } from "./review.mjs";
+import { actorFor, identityFacts } from "./ticket/actor.mjs";
 import { Board, fieldValue } from "./ticket/board.mjs";
 import {
   PLAYBOOKS,
@@ -49,7 +50,9 @@ import {
   proofIds,
   relatedStatusLines,
   renderPrBody,
+  renderIdentitySection,
   slug,
+  withSection,
 } from "./ticket/body.mjs";
 import {
   criteriaHash,
@@ -62,6 +65,7 @@ import {
 } from "./ticket/criteria.mjs";
 import {
   Refusal,
+  actingAs,
   checkBuckets,
   disarmAutoMerge,
   fetchIssue,
@@ -81,8 +85,10 @@ import {
   ticketPr,
   trustedMainRed,
   upsertPr,
+  useActor,
   withTempFile,
 } from "./ticket/github.mjs";
+import { identityLines, selectIdentity } from "./ticket/identity.mjs";
 import {
   PROTECTED_CHECK,
   humanMergeHint,
@@ -124,6 +130,7 @@ export {
   recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
+  renderIdentitySection,
   shipPlan,
   slug,
   trustedMainRed,
@@ -629,7 +636,11 @@ function freezeOnStart(n, body) {
   mkdirSync(join(ROOT, bundleDir(n)), { recursive: true });
   writeFileSync(join(ROOT, file), `${JSON.stringify(record, null, 2)}\n`);
   gitOk(["add", "--", file]);
-  gitOk(["commit", "--quiet", "-m", `chore(evidence): #${n} freeze proof criteria`, "--", file]);
+  gitOk(
+    ["commit", "--quiet", "-m", `chore(evidence): #${n} freeze proof criteria`, "--", file],
+    undefined,
+    { as: "commit" },
+  );
   return `criteria frozen now: ${record.hash.slice(0, 12)} (${file}, committed)`;
 }
 
@@ -639,6 +650,7 @@ function cmdStart(args, ctx) {
   const n = issueNumber(positional[0]);
   const policy = ctx.policy;
   const repo = policy.board.repo;
+  for (const line of identityLines("start", identityFacts(ctx.identity, actingAs()))) say(line);
   const pickAnother = "pick another ticket: node tools/ticket.mjs next";
 
   const issue = fetchIssue(repo, n);
@@ -718,7 +730,9 @@ function cmdStart(args, ctx) {
   }
 
   const inProgress = board.option("Status", "In progress");
-  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
+  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again", {
+    as: "remote",
+  });
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
   if (decision.disarm) disarmAutoMerge(repo, pr.number);
@@ -969,7 +983,7 @@ function dirtyOutside(exceptDir) {
 /** Step 10 of ship: back on an up-to-date main, ticket branch deleted, ticket Done. */
 function finishMerged(board, n, issueUrl, branch, prUrl, done) {
   gitOk(["checkout", "main"]);
-  gitOk(["pull", "--ff-only", "origin", "main"]);
+  gitOk(["pull", "--ff-only", "origin", "main"], undefined, { as: "remote" });
   git(["branch", "-D", branch]);
   board.ensureStatus(n, issueUrl, done);
   say(`merged: ${prUrl}`);
@@ -1094,6 +1108,8 @@ function cmdShip(args, ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const { mode, method } = policy.autoMerge;
+  const facts = identityFacts(ctx.identity, actingAs());
+  for (const line of identityLines("ship", facts)) say(line);
 
   // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();
@@ -1154,10 +1170,12 @@ function cmdShip(args, ctx) {
   }
 
   // (2) up to date with origin/main
-  gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
+  gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again", {
+    as: "remote",
+  });
   if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code !== 0) {
     say("ship: merging origin/main");
-    const merge = git(["merge", "--no-edit", "origin/main"]);
+    const merge = git(["merge", "--no-edit", "origin/main"], { as: "commit" });
     if (merge.code !== 0) {
       throw new Refusal(
         `merging origin/main failed:\n${tail(merge.out, 20)}`,
@@ -1179,7 +1197,9 @@ function cmdShip(args, ctx) {
   if (criteriaChange !== undefined) recordChange(n, issue.body ?? "", criteriaChange);
   if (gitOk(["status", "--porcelain", "-uall", "--", evidenceDir]).trim()) {
     gitOk(["add", "-A", "--", evidenceDir]);
-    gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir]);
+    gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir], undefined, {
+      as: "commit",
+    });
   }
   const leftovers = dirtyOutside(evidenceDir);
   if (leftovers.length) {
@@ -1223,7 +1243,7 @@ function cmdShip(args, ctx) {
   }
 
   // (5) push
-  const push = git(["push", "-u", "origin", "HEAD"]);
+  const push = git(["push", "-u", "origin", "HEAD"], { as: "remote" });
   if (push.code !== 0) {
     // The hook's gate report is the cause: show it whole, as ship's own gate run would.
     throw new Refusal(
@@ -1250,7 +1270,13 @@ function cmdShip(args, ctx) {
     );
   }
   const criteria = criteriaSection(frozenCriteria(n), liveCriteria(n, issue.body ?? "").text);
-  const body = renderPrBody(n, summary.stdout, hits, review, criteria);
+  const identity = renderIdentitySection({
+    facts,
+    hits,
+    autoMerge: policy.autoMerge,
+    codeOwner: policy.codeOwner,
+  });
+  const body = withSection(renderPrBody(n, summary.stdout, hits, review, criteria), identity);
   const pr = upsertPr(repo, branch, title, body);
   say(`ship: PR ${pr.url}`);
 
@@ -1261,9 +1287,20 @@ function cmdShip(args, ctx) {
     const plan = settlePlan(inputs, repo, head);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
     const methodFlag = `--${method}`;
+    const authorFlags = actingAs()?.mergeFlags() ?? [];
     if (plan.arm) {
       inputs.armed = true;
-      ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+      ghOk([
+        "pr",
+        "merge",
+        String(pr.number),
+        "-R",
+        repo,
+        "--auto",
+        methodFlag,
+        "--delete-branch",
+        ...authorFlags,
+      ]);
     }
     const requiredOnly = plan.wait === "required";
     say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
@@ -1286,7 +1323,16 @@ function cmdShip(args, ctx) {
     // (9) merge once checks are green
     say("ship: checks green, waiting for merge");
     if (mode === "poll") {
-      ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
+      ghOk([
+        "pr",
+        "merge",
+        String(pr.number),
+        "-R",
+        repo,
+        methodFlag,
+        "--delete-branch",
+        ...authorFlags,
+      ]);
     }
     waitForMerge(repo, pr.number);
   } catch (error) {
@@ -1391,6 +1437,7 @@ function main(argv) {
     return 1;
   }
   let policy;
+  let identity;
   const ctx = {
     get policy() {
       if (policy === undefined) {
@@ -1400,7 +1447,17 @@ function main(argv) {
       }
       return policy;
     },
+    get identity() {
+      identity ??= selectIdentity({
+        policy: ctx.policy,
+        env: process.env,
+        command: name,
+        configExists: existsSync,
+      });
+      return identity;
+    },
   };
+  useActor(() => actorFor(ctx.identity));
   try {
     command(args, ctx);
     return 0;
