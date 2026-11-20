@@ -1,0 +1,267 @@
+// Tracker adapter `github-labels` (#127): Status, Priority and Size are issue labels of
+// `board.repo` (`status:ready`, `priority:p0`, `size:s`). Its calls act as the identity of the
+// ticket tools (the App under `identity.agent: "app"`, which needs Issues: Read and write).
+// The label model:
+// - one label per dimension; a write adds the new label first and then removes every other label
+//   of that dimension (REST POST, then DELETE per label), so a label someone else adds meanwhile
+//   is never dropped; a crash in between leaves two labels, which every read refuses, naming the
+//   issue, until a write (the interrupted command run again) repairs it;
+// - an open issue without a `status:` label is Backlog; a closed issue is Done whatever its labels;
+//   writing Done closes the issue and removes its `status:` labels;
+// - names compare case-insensitively, as GitHub's label names do.
+import { Refusal, gh, ghJson, ghOk, tail } from "../github.mjs";
+
+export const NAME = "github-labels";
+
+/** Dimensions in field order: values in board order; `Done` is a closed issue, not a label. */
+const MODEL = [
+  {
+    field: "Status",
+    prefix: "status",
+    values: ["Backlog", "Ready", "In progress", "In review", "Done"],
+    color: "1d76db",
+  },
+  { field: "Priority", prefix: "priority", values: ["P0", "P1", "P2"], color: "d93f0b" },
+  { field: "Size", prefix: "size", values: ["XS", "S", "M", "L", "XL"], color: "c5def5" },
+];
+const DONE = "Done";
+/** Open issues `items()` reads at most; it refuses rather than count from a truncated list. */
+const LIST_LIMIT = 1000;
+
+const lower = (name) => name.toLowerCase();
+
+function dimension(field) {
+  const dim = MODEL.find((d) => d.field === field);
+  if (!dim) throw new Error(`no tracker field "${field}"`);
+  return dim;
+}
+
+/** The label of `value` in `field` (`status:in-progress`), or null for Done. */
+export function labelOf(field, value) {
+  if (field === "Status" && value === DONE) return null;
+  return `${dimension(field).prefix}:${lower(value).replaceAll(" ", "-")}`;
+}
+
+/** Every label of the model with its colour and description, for `gh label create`. */
+export const LABELS = MODEL.flatMap((dim) =>
+  dim.values
+    .filter((value) => labelOf(dim.field, value) !== null)
+    .map((value) => ({
+      name: labelOf(dim.field, value),
+      color: dim.color,
+      description: `Trellis tracker: ${dim.field} ${value}`,
+    })),
+);
+
+/** The labels among `names` that belong to the dimension of `field`. */
+function labelsOf(names, field) {
+  const prefix = `${dimension(field).prefix}:`;
+  return names.filter((name) => lower(name).startsWith(prefix));
+}
+
+/** `{ value, problem }` of one dimension: a value, none (null), or a problem naming the labels. */
+function readDimension(names, dim) {
+  const found = labelsOf(names, dim.field);
+  if (found.length > 1) {
+    return { value: null, problem: `${found.length} ${dim.prefix} labels (${found.join(", ")})` };
+  }
+  if (found.length === 0) return { value: null, problem: null };
+  const value = dim.values.find((v) => lower(labelOf(dim.field, v) ?? "") === lower(found[0]));
+  if (value === undefined) {
+    return { value: null, problem: `${found[0]} is not a ${dim.prefix} of the label model` };
+  }
+  return { value, problem: null };
+}
+
+/**
+ * Status, priority and size of an issue `{ state, labels: [names] }`, with the problems of its
+ * labels (an empty list when it follows the model).
+ */
+export function readLabels(issue) {
+  const values = {};
+  const problems = [];
+  for (const dim of MODEL) {
+    const { value, problem } = readDimension(issue.labels, dim);
+    values[dim.field] = value;
+    if (problem !== null) problems.push(problem);
+  }
+  const status = issue.state === "CLOSED" ? DONE : (values.Status ?? "Backlog");
+  return { status, priority: values.Priority, size: values.Size, problems };
+}
+
+/** The issue as `items()` and `item()` hold it: number, state and label names. */
+function snapshot(issue) {
+  return {
+    number: issue.number,
+    state: issue.state,
+    labels: (issue.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)),
+  };
+}
+
+/** Whether `snap` already shows `option` (Done: closed, no status label; else exactly its label). */
+function holds(snap, option) {
+  const current = labelsOf(snap.labels, option.field).map(lower);
+  if (option.label === null) return snap.state === "CLOSED" && current.length === 0;
+  return current.length === 1 && current[0] === lower(option.label);
+}
+
+/** GitHub issues with labels as the tracker. `ref` is the issue's snapshot (`snapshot`). */
+export class GithubLabels {
+  constructor(policy) {
+    this.name = NAME;
+    this.settleMs = 0;
+    this.repo = policy.board.repo;
+    this.existing = null;
+  }
+
+  fields() {
+    return Object.fromEntries(MODEL.map((dim) => [dim.field, [...dim.values]]));
+  }
+
+  /** `{ field, name, label }`; an unknown name refuses with the names, before any GitHub call. */
+  option(field, name) {
+    const { values } = dimension(field);
+    if (!values.includes(name)) {
+      throw new Refusal(
+        `unknown ${field} "${name}"; existing: ${values.join(", ")}`,
+        `use one of the existing ${field} names`,
+      );
+    }
+    return { field, name, label: labelOf(field, name) };
+  }
+
+  rank(field, name) {
+    const index = dimension(field).values.indexOf(name);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  }
+
+  /** Refusal for issues whose labels break the model (`[{ number, problems }]`). */
+  broken(issues) {
+    const lines = issues.map(({ number, problems }) => `  #${number}: ${problems.join("; ")}`);
+    return new Refusal(
+      `the tracker labels of ${issues.length} issue(s) break the label model (one label per dimension):\n${lines.join("\n")}`,
+      `remove the stale label (gh issue edit <N> -R ${this.repo} --remove-label <label>); a status change that did not finish is completed by running its command again`,
+    );
+  }
+
+  /** Open issues with their labels, unchecked: `[{ number, title, state, labels }]`. */
+  openIssues() {
+    const fields = "number,title,state,labels";
+    const args = ["issue", "list", "-R", this.repo, "--state", "open", "--json", fields];
+    const list = ghJson([...args, "--limit", String(LIST_LIMIT)]);
+    if (list.length >= LIST_LIMIT) {
+      throw new Refusal(
+        `${this.repo} has ${LIST_LIMIT} or more open issues; the label tracker reads at most ${LIST_LIMIT - 1}`,
+        "close stale issues, or use tracker.adapter github-project",
+      );
+    }
+    return list.map((issue) => ({ ...snapshot(issue), title: issue.title }));
+  }
+
+  /** Every open issue of the repo (an unlabelled one is Backlog); refuses on broken labels. */
+  items() {
+    const rows = this.openIssues().map((issue) => ({ issue, read: readLabels(issue) }));
+    const broken = rows.filter((row) => row.read.problems.length > 0);
+    if (broken.length) {
+      throw this.broken(broken.map((row) => ({ ...row.read, number: row.issue.number })));
+    }
+    return rows.map(({ issue, read }) => ({
+      ref: snapshot(issue),
+      number: issue.number,
+      title: issue.title,
+      state: issue.state,
+      status: read.status,
+      priority: read.priority,
+      size: read.size,
+    }));
+  }
+
+  read(n) {
+    const args = ["issue", "view", String(n), "-R", this.repo, "--json", "number,state,labels"];
+    return snapshot(ghJson(args));
+  }
+
+  /** `{ ref, status }` of issue `n`; refuses on broken labels. */
+  item(n) {
+    const ref = this.read(n);
+    const read = readLabels(ref);
+    if (read.problems.length) throw this.broken([{ number: n, problems: read.problems }]);
+    return { ref, status: read.status };
+  }
+
+  /** Every issue of the repo is on this tracker: reads it. */
+  add(issue) {
+    return this.read(issue.number);
+  }
+
+  addCommand(issue) {
+    return `gh issue edit ${issue.number} -R ${this.repo} --add-label status:backlog (or status:ready)`;
+  }
+
+  /** Writes `option` to the issue of `ref` and updates `ref` to match. */
+  set(ref, option) {
+    if (option.label === null) {
+      if (ref.state !== "CLOSED") this.close(ref.number);
+      ref.state = "CLOSED";
+    } else if (!labelsOf(ref.labels, option.field).some((l) => lower(l) === lower(option.label))) {
+      this.addLabel(ref.number, option.label);
+      ref.labels = [...ref.labels, option.label];
+    }
+    const stale = labelsOf(ref.labels, option.field).filter(
+      (l) => option.label === null || lower(l) !== lower(option.label),
+    );
+    for (const label of stale) this.removeLabel(ref.number, label);
+    ref.labels = ref.labels.filter((l) => !stale.includes(l));
+  }
+
+  /** Re-reads issue `n` and writes the status only when it differs; repairs broken labels. */
+  ensureStatus(n, url, option) {
+    const ref = this.read(n);
+    if (!holds(ref, option)) this.set(ref, option);
+  }
+
+  /** Creates `name` (colour and description of `LABELS`) unless the repository has it. */
+  ensureLabel(name) {
+    if (this.existing === null) {
+      const args = ["label", "list", "-R", this.repo, "--json", "name", "--limit", "1000"];
+      this.existing = new Set(ghJson(args).map((label) => lower(label.name)));
+    }
+    if (this.existing.has(lower(name))) return;
+    const label = LABELS.find((l) => l.name === name);
+    ghOk([
+      "label",
+      "create",
+      name,
+      "-R",
+      this.repo,
+      "--color",
+      label.color,
+      "--description",
+      label.description,
+      "--force",
+    ]);
+    this.existing.add(lower(name));
+  }
+
+  addLabel(n, name) {
+    this.ensureLabel(name);
+    const path = `repos/${this.repo}/issues/${n}/labels`;
+    ghOk(["api", path, "--method", "POST", "-f", `labels[]=${name}`]);
+  }
+
+  /** Removes `name` from issue `n`; a label that is already gone counts as removed. */
+  removeLabel(n, name) {
+    const path = `repos/${this.repo}/issues/${n}/labels/${encodeURIComponent(name)}`;
+    const args = ["api", path, "--method", "DELETE"];
+    const result = gh(args);
+    if (result.code === 0 || /HTTP 404/.test(result.out)) return;
+    throw new Refusal(
+      `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
+      "check `gh auth status` and the message above, then run the command again (it completes the change)",
+    );
+  }
+
+  close(n) {
+    ghOk(["issue", "close", String(n), "-R", this.repo, "--reason", "completed"]);
+  }
+}

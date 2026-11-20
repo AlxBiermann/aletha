@@ -4,6 +4,7 @@
   "branchPrefix": "agent/",
   "wip": { "maxInProgress": 1 },
   "identity": { "agent": "shared" },
+  "tracker": { "adapter": "github-project" },
   "protectedPaths": [
     ".github/**",
     ".githooks/**",

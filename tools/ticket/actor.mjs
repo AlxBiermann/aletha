@@ -19,6 +19,7 @@ import {
   identityLines,
   selectIdentity,
 } from "./identity.mjs";
+import { adapterName } from "./tracker/index.mjs";
 import { MERGE_TIMEOUT_MS } from "./wait.mjs";
 
 const TOKEN_MODULE = new URL("../identity/app-token.mjs", import.meta.url).href;
@@ -129,9 +130,10 @@ export function appActor({ configPath, tokens = defaultTokens(configPath), env =
   return actor;
 }
 
-/** The identity of `command` under `policy` and this process's environment. */
+/** The identity of `command` under `policy` and this process's environment, with its tracker. */
 export function identityOf(policy, command) {
-  return selectIdentity({ policy, env: process.env, command, configExists: existsSync });
+  const identity = selectIdentity({ policy, env: process.env, command, configExists: existsSync });
+  return { ...identity, tracker: adapterName(policy) };
 }
 
 /** The actor `identity` (from `selectIdentity`) acts through: null under `shared`. */
@@ -141,11 +143,13 @@ export function actorFor(identity) {
 
 /**
  * Prints what `command` acts as (`identityLines`) and returns the facts the PR body states: the
- * bot user under `app` (minted and looked up now, so a refusal comes before any change).
+ * bot user under `app` (minted and looked up now, so a refusal comes before any change), and the
+ * tracker adapter (`identity.tracker`).
  */
 export function announceIdentity(command, identity, print) {
   const actor = actingAs();
-  const facts = actor === null ? { kind: "shared", reason: identity.reason } : actor.bot();
+  const who = actor === null ? { kind: "shared", reason: identity.reason } : actor.bot();
+  const facts = { ...who, tracker: identity.tracker };
   for (const line of identityLines(command, facts)) print(line);
   return facts;
 }

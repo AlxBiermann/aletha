@@ -39,7 +39,8 @@ import {
   reviewedFiles,
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
-import { Board, fieldValue } from "./ticket/board.mjs";
+import { trackerFor } from "./ticket/tracker/index.mjs";
+import { migrateLabels } from "./ticket/tracker/migrate.mjs";
 import {
   PLAYBOOKS,
   lintTicketBody,
@@ -114,7 +115,6 @@ export {
   criteriaRequired,
   criteriaSection,
   criteriaVerdict,
-  fieldValue,
   freezeCriteria,
   humanMergeHint,
   lintTicketBody,
@@ -147,7 +147,8 @@ const USAGE = `usage:
   node tools/ticket.mjs start <N>
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
-  node tools/ticket.mjs block <N> "<question>"`;
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
 /** How long ship waits for GitHub to report the pushed commit as the PR head. */
 const HEAD_WAIT_MS = 60 * 1000;
@@ -332,13 +333,13 @@ function cmdLint(args, ctx) {
 
 /**
  * `new` once the ticket file is valid, safe to re-run: an open issue with exactly `title` is reused
- * instead of created again (unless work on it has started); then the issue goes on the board with
+ * instead of created again (unless work on it has started); then the issue goes on the tracker with
  * its fields, Status last. A refusal after the issue exists names it and the command that puts it
- * on the board.
- * `ops`: `findOpenIssue(title)` → `{ number, url }` or null; `itemStatus(number)` → board Status
- * or null; `createIssue()` → `{ number, url }`; `addItem(url)` → item id; `set(itemId, option)`;
- * `settle()`; `ensureStatus(number, url, option)`; `itemAddCommand(url)` → the
- * `gh project item-add` command; `say(text)`. Returns the number.
+ * on the tracker.
+ * `ops`: `findOpenIssue(title)` → `{ number, url }` or null; `itemStatus(number)` → tracked Status
+ * or null; `createIssue()` → `{ number, url }`; `addItem(url)` → the tracker's ref;
+ * `set(ref, option)`; `settle()`; `ensureStatus(number, url, option)`; `itemAddCommand(url)` → the
+ * command that adds the issue by hand; `say(text)`. Returns the number.
  */
 export function newTicket({ title, fieldOptions, statusOption }, ops) {
   const existing = ops.findOpenIssue(title);
@@ -376,40 +377,30 @@ export function newTicket({ title, fieldOptions, statusOption }, ops) {
   return issue.number;
 }
 
-function cmdNew(args, ctx) {
-  const { positional, flags } = parseArgs(args, [
-    "status",
-    "priority",
-    "size",
-    "milestone",
-    "label",
-  ]);
-  if (positional.length !== 1) throw new UsageError("new takes exactly one ticket file");
-  const file = resolve(process.cwd(), positional[0]);
-  if (!existsSync(file)) throw new UsageError(`ticket file not found: ${positional[0]}`);
+/** The ticket file of `new`: `{ title, body }`; a Ready ticket must pass the ticket lint. */
+function readTicketFile(path, status) {
+  const file = resolve(process.cwd(), path);
+  if (!existsSync(file)) throw new UsageError(`ticket file not found: ${path}`);
   const ticket = parseTicketFile(readFileSync(file, "utf8"));
   if (!ticket) {
     throw new Refusal(
-      `${positional[0]} does not start with a "# <title>" line`,
+      `${path} does not start with a "# <title>" line`,
       "put the issue title on the first line as a level-1 heading",
     );
   }
-
-  const status = flags.status ?? "Backlog";
-  if (status === "Ready") {
-    const errors = lintTicketBody(ticket.body);
-    if (errors.length) {
-      throw new Refusal(
-        `${positional[0]} is not agent-ready:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
-        "fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog",
-      );
-    }
+  const errors = status === "Ready" ? lintTicketBody(ticket.body) : [];
+  if (errors.length) {
+    throw new Refusal(
+      `${path} is not agent-ready:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
+      "fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog",
+    );
   }
+  return ticket;
+}
 
-  const policy = ctx.policy;
-  const repo = policy.board.repo;
-  const board = new Board(policy);
-  const statusOption = board.option("Status", status);
+/** The tracker values `new` writes; unknown names refuse before anything is created. */
+function newOptions(tracker, status, flags) {
+  const statusOption = tracker.option("Status", status);
   if (!NEW_STATUSES.includes(status)) {
     throw new Refusal(
       `new files tickets as Backlog or Ready, not "${status}"`,
@@ -417,60 +408,72 @@ function cmdNew(args, ctx) {
     );
   }
   const fieldOptions = [];
-  if (flags.priority !== undefined) fieldOptions.push(board.option("Priority", flags.priority));
-  if (flags.size !== undefined) fieldOptions.push(board.option("Size", flags.size));
+  if (flags.priority !== undefined) fieldOptions.push(tracker.option("Priority", flags.priority));
+  if (flags.size !== undefined) fieldOptions.push(tracker.option("Size", flags.size));
+  return { statusOption, fieldOptions };
+}
 
-  const issueUrl = (text) => {
-    const match = /(https:\/\/\S+\/issues\/(\d+))/.exec(text);
-    if (!match) {
-      throw new Refusal(
-        `gh issue create printed no issue URL:\n${tail(text, 20)}`,
-        `find the issue with gh issue list -R ${repo}, then add it to the board`,
-      );
-    }
-    return { number: Number(match[2]), url: match[1] };
-  };
-  const ops = {
+/** `{ number, url }` of the issue URL in `text` (gh's output); refuses without one. */
+function issueUrl(text, repo) {
+  const match = /(https:\/\/\S+\/issues\/(\d+))/.exec(text);
+  if (!match) {
+    throw new Refusal(
+      `gh issue create printed no issue URL:\n${tail(text, 20)}`,
+      `find the issue with gh issue list -R ${repo}, then add it to the tracker`,
+    );
+  }
+  return { number: Number(match[2]), url: match[1] };
+}
+
+/** `gh issue create` of the ticket, with the milestone and labels of the flags. */
+function createIssue(repo, ticket, flags) {
+  const extra = [
+    ...(flags.milestone === undefined ? [] : ["--milestone", flags.milestone]),
+    ...(flags.label === undefined ? [] : ["--label", flags.label]),
+  ];
+  const create = (bodyFile) =>
+    ghOk([
+      "issue",
+      "create",
+      "-R",
+      repo,
+      "--title",
+      ticket.title,
+      "--body-file",
+      bodyFile,
+      ...extra,
+    ]);
+  return issueUrl(withTempFile(ticket.body, create), repo);
+}
+
+/** The `ops` of `newTicket` on GitHub and `tracker`. */
+function newOps(tracker, ticket, flags) {
+  const repo = tracker.repo;
+  const issueOf = (url) => issueUrl(url, repo);
+  const list = ["issue", "list", "-R", repo, "--state", "open", "--json", "number,title,url"];
+  return {
     findOpenIssue: (title) =>
-      ghJson([
-        "issue",
-        "list",
-        "-R",
-        repo,
-        "--state",
-        "open",
-        "--json",
-        "number,title,url",
-        "--limit",
-        "1000",
-      ]).find((issue) => issue.title === title) ?? null,
-    createIssue: () =>
-      issueUrl(
-        withTempFile(ticket.body, (bodyFile) =>
-          ghOk([
-            "issue",
-            "create",
-            "-R",
-            repo,
-            "--title",
-            ticket.title,
-            "--body-file",
-            bodyFile,
-            ...(flags.milestone === undefined ? [] : ["--milestone", flags.milestone]),
-            ...(flags.label === undefined ? [] : ["--label", flags.label]),
-          ]),
-        ),
-      ),
-    itemStatus: (number) => board.item(number)?.status ?? null,
-    addItem: (url) => board.addItem(url),
-    set: (itemId, option) => board.set(itemId, option),
-    settle: () => sleep(STATUS_SETTLE_MS),
-    ensureStatus: (number, url, option) => board.ensureStatus(number, url, option),
-    itemAddCommand: (url) =>
-      `gh project item-add ${board.number} --owner ${board.owner} --url ${url}`,
+      ghJson([...list, "--limit", "1000"]).find((issue) => issue.title === title) ?? null,
+    createIssue: () => createIssue(repo, ticket, flags),
+    itemStatus: (number) => tracker.item(number)?.status ?? null,
+    addItem: (url) => tracker.add(issueOf(url)),
+    set: (ref, option) => tracker.set(ref, option),
+    settle: () => sleep(tracker.settleMs),
+    ensureStatus: (number, url, option) => tracker.ensureStatus(number, url, option),
+    itemAddCommand: (url) => tracker.addCommand(issueOf(url)),
     say,
   };
-  const number = newTicket({ title: ticket.title, fieldOptions, statusOption }, ops);
+}
+
+function cmdNew(args, ctx) {
+  const valueFlags = ["status", "priority", "size", "milestone", "label"];
+  const { positional, flags } = parseArgs(args, valueFlags);
+  if (positional.length !== 1) throw new UsageError("new takes exactly one ticket file");
+  const status = flags.status ?? "Backlog";
+  const ticket = readTicketFile(positional[0], status);
+  const tracker = trackerFor(ctx.policy);
+  const options = newOptions(tracker, status, flags);
+  const number = newTicket({ title: ticket.title, ...options }, newOps(tracker, ticket, flags));
   say(`#${number}`);
 }
 
@@ -487,15 +490,16 @@ function cmdNext(args, ctx) {
     return;
   }
 
-  const board = new Board(policy);
-  const items = board.items();
+  const tracker = trackerFor(policy);
+  const items = tracker.items();
   const byPriority = (a, b) =>
-    board.rank("Priority", a.priority) - board.rank("Priority", b.priority) || a.number - b.number;
+    tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
+    a.number - b.number;
   const cache = new Map();
 
   const ready = items
-    .filter((item) => item.content.state === "OPEN" && fieldValue(item, "Status") === "Ready")
-    .map((item) => ({ number: item.content.number, priority: fieldValue(item, "Priority") }))
+    .filter((item) => item.state === "OPEN" && item.status === "Ready")
+    .map((item) => ({ number: item.number, priority: item.priority }))
     .sort(byPriority);
   for (const candidate of ready) {
     const issue = fetchIssue(repo, candidate.number);
@@ -506,9 +510,7 @@ function cmdNext(args, ctx) {
     return;
   }
 
-  const priorities = new Map(
-    items.map((item) => [item.content.number, fieldValue(item, "Priority")]),
-  );
+  const priorities = new Map(items.map((item) => [item.number, item.priority]));
   const grooming = openIssues(repo, "needs-grooming", "number,title,body,labels")
     .filter((issue) => !hasLabel(issue, "needs-human"))
     .map((issue) => ({ ...issue, priority: priorities.get(issue.number) ?? null }))
@@ -632,20 +634,14 @@ function freezeOnStart(n, body) {
   return `criteria frozen now: ${record.hash.slice(0, 12)} (${file}, committed)`;
 }
 
-function cmdStart(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
-  const n = issueNumber(positional[0]);
-  const policy = ctx.policy;
-  const repo = policy.board.repo;
-  announceIdentity("start", ctx.identity, say);
-  const pickAnother = "pick another ticket: node tools/ticket.mjs next";
+const PICK_ANOTHER = "pick another ticket: node tools/ticket.mjs next";
 
+/** Issue `n` for `start`: open and passing the ticket lint, else a refusal. */
+function startableIssue(repo, n) {
   const issue = fetchIssue(repo, n);
   if (issue.state !== "OPEN") {
-    throw new Refusal(`#${n} is ${issue.state.toLowerCase()}`, pickAnother);
+    throw new Refusal(`#${n} is ${issue.state.toLowerCase()}`, PICK_ANOTHER);
   }
-
   const errors = lintTicketBody(issue.body ?? "");
   if (errors.length) {
     throw new Refusal(
@@ -653,91 +649,117 @@ function cmdStart(args, ctx) {
       `fix the body (gh issue edit ${n} -R ${repo} --body-file <file>) or groom it with the groom-ticket skill`,
     );
   }
+  return issue;
+}
 
-  // main-red issues are filed by CI: they may lack a board item or a status. A label set by
-  // anyone else makes an ordinary ticket.
-  const mainRed = trustedMainRed(issue);
-  const board = new Board(policy);
-  const items = board.items();
-  const item = items.find((candidate) => candidate.content.number === n) ?? null;
-  if (!item && !mainRed) {
-    throw new Refusal(
-      `#${n} is not on the project board`,
-      `add it as Ready (gh project item-add ${board.number} --owner ${board.owner} --url ${issue.url}), or ${pickAnother}`,
-    );
-  }
-  const status = item ? fieldValue(item, "Status") : null;
+/** `startStatusDecision` for the tracked `status` of `issue`, with its PR when In review. */
+function statusDecision(policy, issue, status, mainRed) {
   let pr = null;
   if (status === "In review") {
-    const open = ticketPr(policy, n);
-    pr = open && { ...open, checks: checkBuckets(repo, open.number, true) };
+    const open = ticketPr(policy, issue.number);
+    pr = open && { ...open, checks: checkBuckets(policy.board.repo, open.number, true) };
   }
   const decision = startStatusDecision({ status, pr, mainRed });
   if (!decision.start) {
-    throw new Refusal(
-      `#${n}: ${decision.cause}`,
+    const next =
       status === "Backlog"
-        ? `groom it with the groom-ticket skill, or ${pickAnother}`
-        : pickAnother,
+        ? `groom it with the groom-ticket skill, or ${PICK_ANOTHER}`
+        : PICK_ANOTHER;
+    throw new Refusal(`#${issue.number}: ${decision.cause}`, next);
+  }
+  return { decision, pr };
+}
+
+/**
+ * The tracker's side of `start`: the issue's item (null when untracked; only a CI-filed main-red
+ * issue may start so), its status decision, and the WIP limit. Returns `{ item, decision, pr }`.
+ */
+function trackedStart(policy, tracker, issue) {
+  const n = issue.number;
+  // main-red issues are filed by CI: they may lack a tracker item or a status. A label set by
+  // anyone else makes an ordinary ticket.
+  const mainRed = trustedMainRed(issue);
+  const items = tracker.items();
+  const item = items.find((candidate) => candidate.number === n) ?? null;
+  if (!item && !mainRed) {
+    throw new Refusal(
+      `#${n} is not on the ${tracker.name} tracker`,
+      `add it as Ready (${tracker.addCommand(issue)}), or ${PICK_ANOTHER}`,
     );
   }
-
-  const others = items.filter(
-    (other) => fieldValue(other, "Status") === "In progress" && other.content.number !== n,
-  );
+  const started = statusDecision(policy, issue, item?.status ?? null, mainRed);
+  const others = items.filter((other) => other.status === "In progress" && other.number !== n);
   if (others.length + 1 > policy.wip.maxInProgress) {
     throw new Refusal(
-      `WIP limit ${policy.wip.maxInProgress} reached: ${others.map((o) => `#${o.content.number}`).join(", ")} in progress`,
+      `WIP limit ${policy.wip.maxInProgress} reached: ${others.map((o) => `#${o.number}`).join(", ")} in progress`,
       'finish it on its branch with node tools/ticket.mjs ship, or park it with node tools/ticket.mjs block <N> "<question>"',
     );
   }
+  return { item, ...started };
+}
 
+/** `start`'s refusals outside the tracker: a red main, open blockers, a dirty working tree. */
+function refuseOtherWork(repo, issue) {
   const red = openIssues(repo, "main-red", RED_FIELDS)
     .filter(trustedMainRed)
-    .filter((r) => r.number !== n);
+    .filter((r) => r.number !== issue.number);
   if (red.length) {
     throw new Refusal(
       `main is red (#${red[0].number} ${red[0].title})`,
       `fix main first: node tools/ticket.mjs start ${red[0].number}`,
     );
   }
-
   const blockers = openBlockers(repo, parseBlockers(issue.body ?? ""));
   if (blockers.length) {
     throw new Refusal(
-      `#${n} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
-      `finish the blockers first, or ${pickAnother}`,
+      `#${issue.number} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
+      `finish the blockers first, or ${PICK_ANOTHER}`,
     );
   }
-
   if (gitOk(["status", "--porcelain"]).trim()) {
     throw new Refusal(
       "working tree is not clean",
       "commit or stash your changes, then start again",
     );
   }
+}
 
-  const inProgress = board.option("Status", "In progress");
-  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
-  const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
-  // Resuming a red or pending PR: nothing may merge while the work continues.
-  if (decision.disarm) disarmAutoMerge(repo, pr.number);
-  if (decision.setStatus) board.set(item?.id ?? board.addItem(issue.url), inProgress);
-  rmSync(markerPath(n), { force: true });
-
+/** What `start` prints once the branch is checked out: freeze, ticket, related tickets. */
+function printStarted(tracker, issue, branch, resumed) {
   say(`branch: ${branch}`);
   if (resumed) say(resumeNotice(branch, commitsNotOnMain()));
-  say(freezeOnStart(n, issue.body ?? ""));
+  say(freezeOnStart(issue.number, issue.body ?? ""));
   say("");
   say(`# ${issue.title}`);
   say("");
   say((issue.body ?? "").trim());
-
-  const related = relatedStatusLines(fetchRelated(board, parseRelated(issue.body ?? "")));
+  const related = relatedStatusLines(fetchRelated(tracker, parseRelated(issue.body ?? "")));
   if (related.length) {
     say("");
     say(related.join("\n"));
   }
+}
+
+function cmdStart(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
+  const n = issueNumber(positional[0]);
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  announceIdentity("start", ctx.identity, say);
+  const issue = startableIssue(repo, n);
+  const tracker = trackerFor(policy);
+  const { item, decision, pr } = trackedStart(policy, tracker, issue);
+  refuseOtherWork(repo, issue);
+
+  const inProgress = tracker.option("Status", "In progress");
+  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
+  const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
+  // Resuming a red or pending PR: nothing may merge while the work continues.
+  if (decision.disarm) disarmAutoMerge(repo, pr.number);
+  if (decision.setStatus) tracker.set(item?.ref ?? tracker.add(issue), inProgress);
+  rmSync(markerPath(n), { force: true });
+  printStarted(tracker, issue, branch, resumed);
 }
 
 function evidenceIds(n, root = ROOT) {
@@ -1145,7 +1167,7 @@ function cmdShip(args, ctx) {
       "commit them as small conventional commits (or stash them), then ship again",
     );
   }
-  const board = new Board(policy);
+  const board = trackerFor(policy);
   const inReview = board.option("Status", "In review");
   const done = board.option("Status", "Done");
   const issue = fetchIssue(repo, n);
@@ -1374,7 +1396,7 @@ function cmdBlock(args, ctx) {
   const repo = policy.board.repo;
 
   const issue = fetchIssue(repo, n);
-  const board = new Board(policy);
+  const board = trackerFor(policy);
   const backlog = board.option("Status", "Backlog");
   const comment = [
     "**Blocked: needs a human decision.**",
@@ -1404,6 +1426,19 @@ function cmdBlock(args, ctx) {
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
 }
 
+function cmdMigrateLabels(args, ctx) {
+  const apply = args.includes("--apply");
+  const { positional, flags } = parseArgs(
+    args.filter((arg) => arg !== "--apply"),
+    ["from"],
+  );
+  if (positional.length) {
+    throw new UsageError("migrate-labels takes only --from <board-export.json> and --apply");
+  }
+  const from = flags.from === undefined ? undefined : resolve(process.cwd(), flags.from);
+  migrateLabels({ policy: ctx.policy, from, apply, say });
+}
+
 function readPolicy() {
   try {
     return { policy: loadPolicy() };
@@ -1420,6 +1455,7 @@ const COMMANDS = {
   coverage: cmdCoverage,
   ship: cmdShip,
   block: cmdBlock,
+  "migrate-labels": cmdMigrateLabels,
 };
 
 function main(argv) {

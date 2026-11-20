@@ -1,19 +1,16 @@
-// The GitHub project board of `.trellis/policy.json` (`board.owner`, `board.number`): items,
-// single-select fields, and Status changes, over GraphQL and `gh project`.
-// The board is a user-owned Project, which a GitHub App cannot use: its calls always act as the
-// ambient login, also under `identity.agent: "app"` (#125; #127 makes it one tracker adapter).
+// Tracker adapter `github-project` (#127): a GitHub Project of `.trellis/policy.json`
+// (`board.owner`, `board.number`) holds Status, Priority and Size as single-select fields, read
+// over GraphQL and written with `gh project`. A GitHub App cannot use a user-owned Project, so its
+// calls always act as the ambient login, also under `identity.agent: "app"` (#125).
 import {
   Refusal,
   ambientGh as gh,
   ambientGhJson as ghJson,
   ambientGhOk as ghOk,
   tail,
-} from "./github.mjs";
+} from "../github.mjs";
 
-/** Value of a project field on a board item (`status`, `priority`). */
-export function fieldValue(item, name) {
-  return item[name.toLowerCase()] ?? null;
-}
+export const NAME = "github-project";
 
 const SINGLE_SELECT_NAME = "... on ProjectV2ItemFieldSingleSelectValue { name }";
 
@@ -33,6 +30,7 @@ const BOARD_QUERY = `query($owner: String!, $number: Int!, $cursor: String) {
         content { ... on Issue { number state title repository { nameWithOwner } } }
         status: fieldValueByName(name: "Status") { ${SINGLE_SELECT_NAME} }
         priority: fieldValueByName(name: "Priority") { ${SINGLE_SELECT_NAME} }
+        size: fieldValueByName(name: "Size") { ${SINGLE_SELECT_NAME} }
       }
     }
   } } }
@@ -47,6 +45,11 @@ const ISSUE_ITEMS_QUERY = `query($owner: String!, $name: String!, $number: Int!)
     } }
   } }
 }`;
+
+const FIELD_NAMES = ["Status", "Priority", "Size"];
+
+const QUERY_HINT =
+  "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again; an App token cannot use a user-owned Project: set tracker.adapter to github-labels in .trellis/policy.json, or run with the owner's login";
 
 /** `gh api graphql`; numbers are passed typed, null variables are omitted. Returns `data`. */
 function graphql(query, variables) {
@@ -65,18 +68,36 @@ function graphql(query, variables) {
   if (result.code !== 0 || !parsed?.data) {
     throw new Refusal(
       `GitHub GraphQL query failed (${JSON.stringify(variables)}):\n${tail(result.out, 20)}`,
-      "check `gh auth status` and the GitHub API rate limit (gh api rate_limit), then run the command again",
+      QUERY_HINT,
     );
   }
   return parsed.data;
 }
 
+/** The interface's item of a board node, or null for a draft, a PR or an issue of another repo. */
+function itemOfNode(node, repo) {
+  const content = node.content;
+  if (typeof content?.number !== "number") return null;
+  if (content.repository.nameWithOwner.toLowerCase() !== repo.toLowerCase()) return null;
+  return {
+    ref: node.id,
+    number: content.number,
+    title: content.title,
+    state: content.state,
+    status: node.status?.name ?? null,
+    priority: node.priority?.name ?? null,
+    size: node.size?.name ?? null,
+  };
+}
+
 /**
- * GitHub project board. Project id and single-select fields are read once per process; items are
- * read with minimal GraphQL selections (one point per 100 items).
+ * GitHub Project tracker. Project id and single-select fields are read once per process; items are
+ * read with minimal GraphQL selections (one point per 100 items). `ref` is the board item id.
  */
-export class Board {
+export class GithubProject {
   constructor(policy) {
+    this.name = NAME;
+    this.settleMs = 3000;
     this.owner = policy.board.owner;
     this.number = Number(policy.board.number);
     const [repoOwner, repoName] = policy.board.repo.split("/");
@@ -85,16 +106,18 @@ export class Board {
     this.repoName = repoName;
   }
 
+  notFound() {
+    return new Refusal(
+      `project ${this.owner}/${this.number} not found`,
+      "fix board.owner and board.number in .trellis/policy.json",
+    );
+  }
+
   get project() {
     if (!this.cachedProject) {
       const data = graphql(PROJECT_QUERY, { owner: this.owner, number: this.number });
       const project = data.repositoryOwner?.projectV2;
-      if (!project) {
-        throw new Refusal(
-          `project ${this.owner}/${this.number} not found`,
-          "fix board.owner and board.number in .trellis/policy.json",
-        );
-      }
+      if (!project) throw this.notFound();
       this.cachedProject = {
         id: project.id,
         fields: project.fields.nodes.filter((field) => field.name !== undefined),
@@ -118,6 +141,12 @@ export class Board {
     return field;
   }
 
+  /** `{ Status, Priority, Size }`: option names in board order (empty for a missing field). */
+  fields() {
+    const names = (name) => this.project.fields.find((f) => f.name === name)?.options ?? [];
+    return Object.fromEntries(FIELD_NAMES.map((name) => [name, names(name).map((o) => o.name)]));
+  }
+
   /** `{ fieldId, optionId, field, name }`; an unknown option name refuses with the options. */
   option(fieldName, optionName) {
     const field = this.field(fieldName);
@@ -137,54 +166,33 @@ export class Board {
     return index === -1 ? Number.MAX_SAFE_INTEGER : index;
   }
 
-  /**
-   * Issue items of this repo on the board:
-   * `{ id, status, priority, content: { type, number, state, title, repository } }`.
-   */
+  /** Issue items of this repo on the board, open and closed (see `itemOfNode`). */
   items() {
     const items = [];
     let cursor = null;
     do {
       const variables = { owner: this.owner, number: this.number, cursor };
       const page = graphql(BOARD_QUERY, variables).repositoryOwner?.projectV2?.items;
-      if (!page) {
-        throw new Refusal(
-          `project ${this.owner}/${this.number} not found`,
-          "fix board.owner and board.number in .trellis/policy.json",
-        );
-      }
+      if (!page) throw this.notFound();
       for (const node of page.nodes) {
-        const content = node.content;
-        if (typeof content?.number !== "number") continue;
-        const repo = content.repository.nameWithOwner;
-        if (repo.toLowerCase() !== this.repo.toLowerCase()) continue;
-        items.push({
-          id: node.id,
-          status: node.status?.name ?? null,
-          priority: node.priority?.name ?? null,
-          content: {
-            type: "Issue",
-            number: content.number,
-            state: content.state,
-            title: content.title,
-            repository: repo,
-          },
-        });
+        const item = itemOfNode(node, this.repo);
+        if (item !== null) items.push(item);
       }
       cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
     } while (cursor !== null);
     return items;
   }
 
-  /** The board item of one issue as `{ id, status }`, or null when it is not on the board. */
+  /** The board item of one issue as `{ ref, status }`, or null when it is not on the board. */
   item(n) {
     const variables = { owner: this.repoOwner, name: this.repoName, number: n };
     const nodes = graphql(ISSUE_ITEMS_QUERY, variables).repository?.issue?.projectItems.nodes;
     const node = (nodes ?? []).find((candidate) => candidate.project?.number === this.number);
-    return node ? { id: node.id, status: node.status?.name ?? null } : null;
+    return node ? { ref: node.id, status: node.status?.name ?? null } : null;
   }
 
-  addItem(url) {
+  /** Adds the issue `{ url }` to the board; returns the item id. */
+  add(issue) {
     return ghJson([
       "project",
       "item-add",
@@ -192,17 +200,21 @@ export class Board {
       "--owner",
       this.owner,
       "--url",
-      url,
+      issue.url,
       "--format",
       "json",
     ]).id;
+  }
+
+  addCommand(issue) {
+    return `gh project item-add ${this.number} --owner ${this.owner} --url ${issue.url}`;
   }
 
   /** Re-reads the issue's Status and sets it only if it differs (adds a missing item). */
   ensureStatus(n, url, option) {
     const item = this.item(n);
     if (item && item.status === option.name) return;
-    this.set(item?.id ?? this.addItem(url), option);
+    this.set(item?.ref ?? this.add({ number: n, url }), option);
   }
 
   set(itemId, option) {

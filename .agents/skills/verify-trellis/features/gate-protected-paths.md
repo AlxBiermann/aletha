@@ -85,7 +85,8 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
   (on macOS an empty `input` fails with `EACCES`). Tests write the list to a file; use `/dev/null`
   for an empty list.
 - Error lines for an invalid policy come from zod; assert on the key path only. The whole policy is
-  validated, so an `identity.agent` other than `shared` or `app` (#125) refuses the check too.
+  validated, so an `identity.agent` other than `shared` or `app` (#125) or a `tracker.adapter`
+  other than `github-labels` or `github-project` (#127) refuses the check too.
 - Build the list with `--no-renames -z` and pass `-z`: plain `git diff --name-only` lists only the
   new path of a rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII
   bytes, `"`, `\` or control characters (`"tools/\303\244.mjs"` matches no pattern). Without `-z`
