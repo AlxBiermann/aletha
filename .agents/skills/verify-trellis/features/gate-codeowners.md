@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "packages/cli/src/gate/**"
-last_verified: 2026-11-19
+last_verified: 2026-11-20
 status: verified
 ---
 
