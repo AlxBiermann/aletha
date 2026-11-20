@@ -326,6 +326,12 @@ const forbidden = [
   "env -C /tmp GH_CONFIG_DIR=/tmp/gh gh pr view 1",
   "TRELLIS_REAL_GH=/usr/bin/env gh api user",
   "export TRELLIS_REAL_GH=/bin/sh",
+  // Second review of #126: options before the group as cobra reads them, env's long options
+  "gh --secure-storage -- auth token",
+  "gh --no-refresh -- auth token",
+  "gh --force x --hostname=github.com auth setup-git",
+  "env --chdir /tmp GH_TOKEN=x gh pr view 1",
+  "env -a x GH_TOKEN=y gh pr view 1",
 ];
 
 const allowed = [
@@ -451,6 +457,9 @@ const allowed = [
   'git commit -m "fix(identity): GH_CONFIG_DIR=<home>/.config/trellis/gh-agent"',
   "node tools/identity/agent-session.mjs --check -- omp",
   "gh pr view 1 --json title",
+  "gh issue list --label auth",
+  "gh label create auth --description 'refresh tokens'",
+  "gh issue create --title auth --body token",
 ];
 
 describe("checkCommand", () => {

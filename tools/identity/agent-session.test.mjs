@@ -318,6 +318,9 @@ describe("gh wrapper", () => {
     ["--hostname=github.com", "auth", "login"],
     ["auth", "-u", "X", "switch"],
     ["auth", "--git-protocol", "https", "login"],
+    ["--secure-storage", "--", "auth", "token"],
+    ["--no-refresh", "--", "auth", "token"],
+    ["--force", "x", "--hostname=github.com", "auth", "setup-git"],
     ["auth"],
   ])("refuses gh %s … with options before the group or the subcommand", (...args) => {
     const result = wrapper(args);
@@ -331,6 +334,9 @@ describe("gh wrapper", () => {
     [["api", "user", "--jq", "$ENV.GH_TOKEN"]],
     [["api", "user", "-qenv.GH_TOKEN"]],
     [["api", "user", "--jq=.x | env"]],
+    [["api", "-iq", "$ENV.GH_TOKEN", "user"]],
+    [["api", "user", "-iqenv.GH_TOKEN"]],
+    [["secret", "list", "--user", "--jq", "env"]],
   ])("refuses %j, which would print this call's token", (args) => {
     const result = wrapper(args);
     expect(result.status).toBe(1);
@@ -342,6 +348,8 @@ describe("gh wrapper", () => {
     [["auth", "status", "-hgithub.com"]],
     [["issue", "view", "1", "--json", "body", "--jq", ".body"]],
     [["issue", "create", "-t", "auth", "-b", "token"]],
+    [["api", "repos/o/r/deployments", "--jq", ".[].environment"]],
+    [["api", "x", "--jq", ".env | length"]],
   ])("passes %j on to the token source", (args) => {
     const result = wrapper(args, { TRELLIS_APP_CONFIG: NO_CONFIG });
     expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);

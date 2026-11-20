@@ -27,6 +27,8 @@ const WRAPPERS = new Map([
   ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
 const PNPM_RUNNERS = new Set(["exec", "dlx"]);
+// env's options that take a separate value (BSD and GNU), so the value is not read as the program.
+const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
 const HOOKS_PATH = /core\.hookspath/i;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
@@ -255,7 +257,7 @@ function resolveProgram(argv) {
     const word = argv[i] ?? "";
     const name = basename(word);
     if (RESERVED.has(word)) i++;
-    else if (name === "env") i = skipOptions(argv, i + 1, ["-u", "-P", "-C"]);
+    else if (name === "env") i = skipOptions(argv, i + 1, ENV_VALUE_FLAGS);
     else if (name === "timeout") i = skipOptions(argv, i + 1, []) + 1;
     else if (name === "pnpm" && PNPM_RUNNERS.has(argv[i + 1])) i = skipOptions(argv, i + 2, []);
     else if (WRAPPERS.has(name)) i = skipOptions(argv, i + 1, WRAPPERS.get(name));
@@ -316,13 +318,34 @@ function checkGhAuth(group, words) {
   return null;
 }
 
+// The index of gh's group as cobra finds it: before the group, an option without `=` (other than
+// --help, --version or a bundle of short flags) takes the next word, `--` included, so in
+// `gh --force x --hostname=github.com auth setup-git` the group is `auth`. -1 when there is none.
+function cobraGroupIndex(args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith("-")) return i;
+    const bare = !arg.includes("=") && arg !== "--help" && arg !== "--version";
+    if (bare && (arg.startsWith("--") || arg.length === 2)) i++;
+  }
+  return -1;
+}
+
+// The `auth` verdict under both readings of the words before the group: GH_VALUE_FLAGS, and cobra's.
+function authVerdict(args, positional) {
+  const verdict = checkGhAuth(positional[0] ?? "", positional.slice(1));
+  if (verdict !== null) return verdict;
+  const index = cobraGroupIndex(args);
+  return index !== -1 && args[index] === "auth" ? checkGhAuth("auth", args.slice(index + 1)) : null;
+}
+
 function checkGh(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
   const [group = "", command = ""] = positional;
   const denied = GH_DENIED.get(`${group} ${command}`);
   if (denied !== undefined) return deny(denied);
   if (group === "pr" && DYNAMIC_WORD.test(command)) return deny("merge");
-  const auth = checkGhAuth(group, positional.slice(1));
+  const auth = authVerdict(args, positional);
   if (auth !== null) return auth;
   if (group !== "api") return ALLOW;
   const endpoints = positional.slice(1);

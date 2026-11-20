@@ -664,8 +664,9 @@ correct this paragraph.
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes, `tools/setup/github.mjs --apply` (the owner's step; also behind
   any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, `login`,
-  `logout`, `switch`, `setup-git` and `refresh` (also after auth's own value options or with the
-  group or subcommand built at run time), assignments of `GH_CONFIG_DIR`, `TRELLIS_REAL_GH` and the
+  `logout`, `switch`, `setup-git` and `refresh` (also after auth's own value options, after
+  options before the group as cobra reads them, or with the group or subcommand built at run
+  time), assignments of `GH_CONFIG_DIR`, `TRELLIS_REAL_GH` and the
   GitHub token variables (prefix, also `+=`, `env`, `sudo`, `export`/`declare`; #126), and merges
   through `gh pr merge` or the API, also behind shell keywords, `gh` flags and
   `pnpm exec`/`npx`/`xargs`. It also denies running a
@@ -757,9 +758,10 @@ correct this paragraph.
     `app-token.mjs exec -- "$TRELLIS_REAL_GH"`, so every call gets a fresh token in its own child.
     `TRELLIS_REAL_GH` is the first `gh` on `PATH` outside that directory (none: the launcher
     refuses). Before anything is minted, the wrapper refuses every `gh auth` subcommand but
-    `status`, `--show-token`, and a jq filter that reads the environment (`$ENV`, `env`); it finds
-    the group as the first word that is neither an option nor an option's value, since gh also
-    takes options before the group (`gh --hostname github.com auth token`).
+    `status`, `--show-token`, and a jq filter that reads the environment (`$ENV` or `env` as a
+    word, in any `-q`/`--jq` form, short-flag bundles such as `-iq` included). It finds the group
+    and subcommand as cobra does: before them, an option without `=` takes the next word
+    (`gh --hostname github.com auth token`, `gh --secure-storage -- auth token`).
   - `GH_CONFIG_DIR` is `~/.config/trellis/gh-agent`, created with mode 700 when a harness starts;
     a `hosts.yml` in it (a stored login) is refused. Without an App config `gh` fails; it never
     finds a stored login.
