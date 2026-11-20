@@ -33,16 +33,40 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    output with `--expect-output '<regex>'` (multiline, ANSI stripped) instead of a hand-built
    `grep` wrapper. Prove that a check rejects bad input with `--expect-exit 1`. If a `verify-*`
    skill exists, drive the feature through it.
-6. **Get an independent review** when the branch changes more than Markdown: commit, then follow
-   the `review-pr` skill. A second agent reviews the diff; you record `review.json`, resolve every
-   blocker and major finding, and send changed files back until the gate check `review` is green.
-   A proof that runs the whole `pnpm gate` passes only after this step: capture it last.
-7. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
+6. **Summary for the owner.** When the branch changes more than Markdown, write
+   `.trellis/evidence/<N>/summary.md` before the review. `ship` puts it at the top of the PR; the
+   owner reads only that to decide what to do and to merge. Write for him: plain words, the action
+   first, exact button names and commands. Exactly these sections, in this order:
+   - `## Summary`: 2–5 sentences: what the ticket asked for and what changes for someone using the
+     repo. No file lists.
+   - `## Changes`: 1–8 bullets, one behaviour each.
+   - `## After merge`: steps only the owner can do, one bullet each, with the exact command or UI
+     path (`node tools/setup/github.mjs --apply`), or the bare word `none`. A code block goes
+     indented under its bullet. `ship` lists the steps under "What you need to do" after how to
+     merge, which it works out itself: do not repeat that.
+   - `## Risks and deviations`: where you departed from the ticket, what you decided without
+     asking, known limits, or `none`.
+   - `## Untested until merge`: what could not run before merge (workflows that run from the base
+     branch, live GitHub behaviour), or `none`.
+
+   No `TODO`, `TBD` or `<…>` placeholders, no HTML comments, no "closes/fixes/resolves #n". The
+   gate lints the file; it lives in the evidence folder, so editing it makes neither the review
+   nor the proofs stale. Never add notes to the PR with `gh pr edit` after `ship` (that restarts
+   CI and is lost when you stop): put them here, then ship again. While origin/main's
+   `tools/lib/evidence-bundle.mjs` does not name `summary.md`, CI rejects the file and `ship`
+   refuses it: delete it, and `ship` writes a generated summary instead.
+
+7. **Get an independent review** when the branch changes more than Markdown: commit, then follow
+   the `review-pr` skill. A second agent reviews the diff and `summary.md`; you record
+   `review.json`, resolve every blocker and major finding, and send changed files back until the
+   gate check `review` is green. A proof that runs the whole `pnpm gate` passes only after this
+   step: capture it last.
+8. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again. `ship` re-runs every proof but
    rewrites a transcript only when the source, the exit code or the `--expect-output` verdict
    changed (`node tools/evidence.mjs rerun --refresh` rewrites all), so a re-ship of an unchanged
    branch pushes nothing; it waits up to 10 min for CI to start, printing a line per minute.
-8. **Reflect** (five minutes at most):
+9. **Reflect** (five minutes at most):
    - A human corrected you, or the same gate or tool failure hit you twice: record it with the
      `correct` skill.
    - You needed a repo fact that was slow to find: put it where the next agent looks first (a

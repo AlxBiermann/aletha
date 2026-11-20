@@ -27,7 +27,12 @@ and `git rev-parse HEAD` now: they identify what the reviewer saw. Then give the
 
 1. The ticket: `gh issue view <N> --json body --jq .body`.
 2. The diff: `git diff origin/main...HEAD -- . ':(exclude).trellis/evidence'`.
-3. The checklist: `.agents/skills/review-pr/references/checklist.md`.
+3. The summary for the owner: `.trellis/evidence/<N>/summary.md` (step "Summary for the owner" of
+   the `work-ticket` skill), when the branch has one.
+4. The checklist: `.agents/skills/review-pr/references/checklist.md`.
+
+The summary lives in the evidence folder, outside the hash: fixing it after the review makes the
+review neither stale nor due again, but send the new text along with the next round.
 
 Ask it to check every checklist item against the diff and the ticket's Goal, read surrounding code
 where the diff is not enough, and change nothing. Code it runs that changes files in the repo (a
@@ -72,7 +77,8 @@ in the PR body. Never drop or weaken a criterion to answer a finding.
 
 Any change to a reviewed file after the hash (a fix, a merge of `main` that touched the same files)
 makes `changedHash` stale and the check red. Commit, note the new hash and commit, and send the
-reviewer the ticket, the checklist, the earlier findings with your resolutions, and
+reviewer the ticket, the checklist, the current `summary.md`, the earlier findings with your
+resolutions, and
 `git diff <reviewed commit>..HEAD -- . ':(exclude).trellis/evidence'`. Record its new verdict, its
 new findings and the new hash; keep the answered findings. Repeat until a review needs no further
 code change. A fix you make without sending it back is unreviewed code.

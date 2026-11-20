@@ -178,7 +178,7 @@ export const CHECKS = [
   {
     id: "evidence",
     phase: "static",
-    fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun',
+    fix: 'node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")',
     run: ({ root, env }) => evidence.check(root, env),
   },
   {

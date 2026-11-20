@@ -3,6 +3,14 @@
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 import { renderReview } from "../review.mjs";
 import { PROTECTED_CHECK } from "./plan.mjs";
+import {
+  SUMMARY_SECTIONS,
+  TODO_SECTION,
+  evidenceHead,
+  ownerTodos,
+  renderTop,
+  reviewHead,
+} from "./summary.mjs";
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
 /** Playbook → conventional commit type of the PR title. */
@@ -219,31 +227,41 @@ export function slug(title, max = 40) {
   return words.slice(0, max).replace(/-+$/, "") || "ticket";
 }
 
+/** A `<details>` block titled `label` around `markdown`. */
+function folded(label, markdown) {
+  return `<details><summary>${label}</summary>\n\n${markdown.trim()}\n\n</details>`;
+}
+
+/** The `## Review` section's text: a head line and the folded record, or why there is none. */
+function reviewText(review) {
+  if (review === null) return renderReview(review);
+  return `${reviewHead(review)}\n\n${folded("Reviewer and findings", renderReview(review))}`;
+}
+
 /**
- * Pull request body: closing keyword, proof criteria section (`criteriaSection`; null: none),
- * evidence summary, review record (null: none recorded), protected paths.
+ * Pull request body: closing keyword, the owner's part `top` (`renderTop`; empty: none), proof
+ * criteria section (`criteriaSection`; null: none), evidence (`{ summary, total, failed }`: the
+ * markdown of `evidence.mjs summary`, folded under a count of the runs and the ids that failed),
+ * review record (null: none recorded; folded under its verdict and counts), protected paths.
  */
-export function renderPrBody(
-  issue,
-  evidenceSummary,
-  protectedHits,
-  review = null,
-  criteria = null,
-) {
-  const protectedList = protectedHits.length
-    ? protectedHits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
+export function renderPrBody({ issue, top = "", evidence, hits, review = null, criteria = null }) {
+  const protectedList = hits.length
+    ? hits.map((h) => `- \`${h.file}\` ← \`${h.pattern}\``).join("\n")
     : "none";
   return [
     `Closes #${issue}`,
     "",
+    ...(top === "" ? [] : [top.trim(), ""]),
     ...(criteria === null ? [] : ["## Proof criteria", "", criteria.trim(), ""]),
     "## Evidence",
     "",
-    evidenceSummary.trim(),
+    evidenceHead(evidence.total, evidence.failed),
+    "",
+    folded("Proof table and transcripts", evidence.summary),
     "",
     "## Review",
     "",
-    renderReview(review),
+    reviewText(review),
     "",
     "## Protected paths",
     "",
@@ -294,19 +312,48 @@ export function renderIdentitySection(inputs) {
 }
 
 /** The PR body `body` with the `## Identity` section of `facts`, `hits` and `policy` appended. */
-export function withIdentity(body, { facts, hits, policy }) {
+function withIdentity(body, { facts, hits, policy }) {
   const { autoMerge, codeOwner } = policy;
   const section = renderIdentitySection({ facts, hits, autoMerge, codeOwner });
   return `${body.trimEnd()}\n\n${section}`;
 }
 
 /**
+ * The PR body `ship` writes for `plan` (from `shipPlan`): `renderPrBody` with the owner's part
+ * (`renderTop` over `ownerTodos`) and the `## Identity` section. `parts`: `issue`; `summary`, the
+ * `{ summary, fallback }` of `summaryDecision`; `evidence`, `hits`, `review` and `criteria` as
+ * `renderPrBody` takes them; `frozen`, the validated `criteria.json` (null: none); `facts`, the
+ * identity `ship` acts as; `opener`, the login that opened the PR (null: the shared login);
+ * `policy`.
+ */
+export function shipPrBody(parts, plan) {
+  const { issue, summary, hits, review, frozen, facts, opener, policy } = parts;
+  const todos = ownerTodos({
+    plan,
+    hits,
+    opener,
+    codeOwner: policy.codeOwner,
+    criteriaChanges: frozen?.changes.length ?? 0,
+    review,
+    afterMerge: summary.summary?.afterMerge ?? [],
+  });
+  const top = renderTop({ issue, summary: summary.summary, fallback: summary.fallback, todos });
+  return withIdentity(renderPrBody({ ...parts, top }), { facts, hits, policy });
+}
+
+/**
+ * Sections `ship` writes even when this body lacks them, so a summary dropped later is not kept
+ * as hand-added; `## After merge` never becomes a PR section (its steps are to-dos).
+ */
+const OWN_SECTIONS = [...SUMMARY_SECTIONS.filter((name) => name !== "After merge"), TODO_SECTION];
+
+/**
  * The PR body `ship` writes over `oldBody` (null for a new PR): the generated body, followed by
- * every `## ` section of the old body that the generated body does not contain, kept verbatim, so
- * notes added by hand survive a re-ship.
+ * every `## ` section of the old body that neither the generated body nor `OWN_SECTIONS` contain,
+ * kept verbatim, so notes added by hand survive a re-ship.
  */
 export function mergePrBody(oldBody, generated) {
-  const own = new Set(parseSections(generated).sections.keys());
+  const own = new Set([...parseSections(generated).sections.keys(), ...OWN_SECTIONS]);
   const kept = [];
   let current = null;
   for (const { line, h2 } of markdownLines(oldBody ?? "")) {

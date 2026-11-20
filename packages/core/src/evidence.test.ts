@@ -14,7 +14,7 @@ import { renderEvidenceSummary } from "./evidence-summary.ts";
 const HASH = "a".repeat(64);
 const FILE = ".trellis/evidence/7/evidence.json";
 const STRAY =
-  "a bundle folder holds only evidence.json, review.json, criteria.json and the P<n>.txt transcripts";
+  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts";
 const plain = (text: string) => text;
 const file = (name: string) => ({ name, isFile: true });
 
@@ -180,6 +180,18 @@ describe("parseEvidenceBundle", () => {
       1,
     );
     expect(issues.some((line) => line.includes("unexpected"))).toBe(false);
+  });
+
+  // Mirrors "evidence bundle folder > summary.md" in tools/lib/evidence-bundle.test.mjs.
+  it("accepts summary.md in the folder and still rejects another unknown file or a summary.md directory", () => {
+    const input = bundle([run("P1")]);
+    expect(parseEvidenceBundle(input, 7, [...folder("P1"), file("summary.md")])).toEqual(input);
+    expect(issuesOf(input, [...folder("P1"), file("summary.md"), file("notes.md")])).toEqual([
+      `.trellis/evidence/7/notes.md: unexpected file; ${STRAY} of its runs`,
+    ]);
+    expect(issuesOf(input, [...folder("P1"), { name: "summary.md", isFile: false }])).toEqual([
+      `.trellis/evidence/7/summary.md: unexpected entry; ${STRAY} of its runs`,
+    ]);
   });
 });
 

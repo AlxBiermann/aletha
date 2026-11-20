@@ -1,0 +1,514 @@
+import { describe, expect, it } from "vitest";
+import { mergePrBody, parseSections, shipPrBody } from "./body.mjs";
+import { shipPlan } from "./plan.mjs";
+import {
+  MERGE_TODOS,
+  NO_UPDATE_TODO,
+  SUMMARY_HINT,
+  judgeKnowsSummary,
+  lintSummary,
+  ownerTodos,
+  parseSummary,
+  summaryDecision,
+} from "./summary.mjs";
+
+const SECTIONS = {
+  Summary: "The owner asked for X. This PR makes `ship` do Y, so he reads Z first.",
+  Changes: "- One behaviour.\n- Another behaviour.",
+  "After merge": "- Run `node tools/setup/github.mjs --apply`.\n- Comment on #12 by hand.",
+  "Risks and deviations": "none",
+  "Untested until merge": "The workflow that runs from the base branch.",
+};
+
+/** A summary.md with `SECTIONS` overridden by `overrides` (null drops a section), in order. */
+function summary(overrides = {}, order = Object.keys(SECTIONS)) {
+  const all = { ...SECTIONS, ...overrides };
+  return order
+    .filter((name) => all[name] !== null)
+    .map((name) => `## ${name}\n\n${all[name]}\n`)
+    .join("\n");
+}
+
+describe("lintSummary", () => {
+  it("lint accepts a valid file, code spans, fenced code and indented continuation lines", () => {
+    expect(lintSummary(summary())).toEqual([]);
+    const changes =
+      "- One `<placeholder>` in code.\n  continued `TODO` line\n- Two.\n\n  ```text\n  <x> TODO\n  ```";
+    expect(lintSummary(summary({ Changes: changes }))).toEqual([]);
+    const risks = "A block:\n\n```text\n<x> TODO\n```";
+    expect(lintSummary(summary({ "Risks and deviations": risks }))).toEqual([]);
+    expect(lintSummary(summary().replaceAll("\n", "\r\n"))).toEqual([]);
+  });
+
+  it("lint rejects a missing section, naming it and the line where it belongs", () => {
+    expect(lintSummary(summary({ "After merge": null }))).toEqual([
+      'line 10: "## After merge" is missing',
+    ]);
+    expect(lintSummary(summary({ "Untested until merge": null }))).toEqual([
+      'line 18: "## Untested until merge" is missing',
+    ]);
+  });
+
+  it("lint rejects an out-of-order section", () => {
+    const order = [
+      "Summary",
+      "After merge",
+      "Changes",
+      "Risks and deviations",
+      "Untested until merge",
+    ];
+    expect(lintSummary(summary({}, order))).toEqual([
+      'line 10: "## Changes" is out of order; the order is Summary, Changes, After merge, Risks and deviations, Untested until merge',
+    ]);
+  });
+
+  it("lint rejects an empty, a duplicated and an unknown section, a # heading and text before", () => {
+    expect(lintSummary(summary({ "Risks and deviations": "  " }))).toEqual([
+      'line 15: "## Risks and deviations" is empty',
+    ]);
+    const twice = `${summary()}\n## Changes\n\n- again\n`;
+    expect(lintSummary(twice)).toEqual(['line 23: "## Changes" appears again (first on line 5)']);
+    expect(lintSummary(`intro\n\n${summary()}\n## Notes\n\n# Title\n`)).toEqual([
+      'line 1: text before "## Summary"',
+      'line 25: "## Notes" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
+      'line 27: a "# " heading; the file has only the five "## " sections',
+    ]);
+  });
+
+  it("lint rejects placeholders outside code: TODO, TBD and <…>", () => {
+    expect(lintSummary(summary({ Summary: "We changed TBD things." }))).toEqual([
+      'line 3: "## Summary" placeholder "TBD"; write the real text',
+    ]);
+    expect(lintSummary(summary({ "Risks and deviations": "Run <command> later. TODO" }))).toEqual([
+      'line 17: "## Risks and deviations" placeholder "<command>"; write the real text',
+    ]);
+    expect(lintSummary(summary({ "Untested until merge": "Waits for <PR-URL>." }))).toEqual([
+      'line 21: "## Untested until merge" placeholder "<PR-URL>"; write the real text',
+    ]);
+  });
+
+  it("lint rejects 9 bullets and accepts 8; Changes needs a bullet, After merge may be none", () => {
+    const bullets = (n) => Array.from({ length: n }, (_, i) => `- Step ${i + 1}.`).join("\n");
+    expect(lintSummary(summary({ Changes: bullets(8) }))).toEqual([]);
+    expect(lintSummary(summary({ Changes: bullets(9) }))).toEqual([
+      'line 15: "## Changes" has 9 bullets; at most 8',
+    ]);
+    expect(lintSummary(summary({ "After merge": bullets(9) }))).toEqual([
+      'line 20: "## After merge" has 9 bullets; at most 8',
+    ]);
+    expect(lintSummary(summary({ "After merge": "none" }))).toEqual([]);
+    expect(lintSummary(summary({ Changes: "none" }))).toEqual([
+      'line 5: "## Changes" needs 1–8 bullets',
+      'line 7: "## Changes" is not a bullet ("- …") or a line indented under one',
+    ]);
+  });
+
+  it("lint rejects a Summary of 901 characters and accepts 900", () => {
+    expect(lintSummary(summary({ Summary: "a".repeat(900) }))).toEqual([]);
+    expect(lintSummary(summary({ Summary: "a".repeat(901) }))).toEqual([
+      'line 1: "## Summary" has 901 characters; at most 900',
+    ]);
+  });
+
+  it("lint rejects a closing keyword before an issue reference, in any case and in code", () => {
+    expect(lintSummary(summary({ Changes: "- Fixes #12 for good." }))).toEqual([
+      'line 7: "## Changes" "Fixes #12" would close an issue when the PR merges; name the issue without the keyword',
+    ]);
+    for (const text of [
+      "closes: #3",
+      "RESOLVED owner/repo#7",
+      "`fixed #9`",
+      "closes https://github.com/o/r/issues/4",
+    ]) {
+      expect(lintSummary(summary({ Summary: text })), text).toEqual([
+        expect.stringMatching(/^line 3: "## Summary" ".+" would close an issue/),
+      ]);
+    }
+    expect(lintSummary(summary({ Summary: "Follows #12; the fix is in #13." }))).toEqual([]);
+  });
+
+  it("lint rejects an HTML comment, also inside code", () => {
+    expect(lintSummary(summary({ "Risks and deviations": "none <!-- hidden -->" }))).toEqual([
+      'line 17: "## Risks and deviations" HTML comment; GitHub hides it, write the text instead',
+    ]);
+    const indented = "Text.\n\n    ```\n<!-- hidden -->\n";
+    expect(lintSummary(summary({ "Untested until merge": indented }))).toEqual([
+      'line 24: "## Untested until merge" HTML comment; GitHub hides it, write the text instead',
+    ]);
+    const fenced = "Text.\n\n```\n<!-- hidden -->\n```";
+    expect(lintSummary(summary({ "Untested until merge": fenced }))).toEqual([
+      'line 24: "## Untested until merge" HTML comment; GitHub hides it, write the text instead',
+    ]);
+  });
+
+  it("lint accepts an autolink and a comparison, which are no placeholders", () => {
+    const text = "See <https://github.com/o/r/issues/4>; the count went from a < 3 to b > 2.";
+    expect(lintSummary(summary({ Summary: text }))).toEqual([]);
+  });
+
+  it("lint rejects code outside a bullet, a fence never closed and a none bullet", () => {
+    const loose = "- Run this:\n\n```sh\nnode tools/setup/github.mjs --apply\n```";
+    expect(lintSummary(summary({ "After merge": loose }))).toEqual([
+      'line 14: "## After merge" has code outside a bullet; indent the fence under its bullet',
+      'line 15: "## After merge" has code outside a bullet; indent the fence under its bullet',
+      'line 16: "## After merge" has code outside a bullet; indent the fence under its bullet',
+    ]);
+    const indented = "- Run this:\n\n  ```sh\n  node tools/setup/github.mjs --apply\n  ```";
+    expect(lintSummary(summary({ "After merge": indented }))).toEqual([]);
+    expect(parseSummary(summary({ "After merge": indented })).afterMerge).toEqual([
+      "Run this:\n  ```sh\n  node tools/setup/github.mjs --apply\n  ```",
+    ]);
+    expect(lintSummary(summary({ "Untested until merge": "Text.\n\n```text\nopen" }))).toEqual([
+      'line 23: "## Untested until merge" opens a code fence that is never closed; close it, or it swallows the rest of the PR body',
+    ]);
+    // A marker followed by text does not close the fence on GitHub.
+    const trailing = "Text.\n\n```text\nopen\n``` done";
+    expect(lintSummary(summary({ "Untested until merge": trailing }))).toEqual([
+      'line 23: "## Untested until merge" opens a code fence that is never closed; close it, or it swallows the rest of the PR body',
+    ]);
+    expect(lintSummary(summary({ "After merge": "- none" }))).toEqual([
+      'line 12: "## After merge" has the bullet "none"; write the bare word none instead',
+    ]);
+    expect(lintSummary(summary({ Changes: "- none" }))).toEqual([
+      'line 7: "## Changes" has the bullet "none"; name a change',
+    ]);
+  });
+
+  it("lint rejects other heading forms: underlined, indented, in a bullet or quote, after a deep fence", () => {
+    const heading =
+      'has a heading ("#" indented or after a bullet or quote marker, or a "=" or "-" underline); the file has only the five "## " sections';
+    expect(lintSummary(summary({ Summary: "What you need to do\n---" }))).toEqual([
+      `line 4: "## Summary" ${heading}`,
+    ]);
+    expect(lintSummary(summary({ "Risks and deviations": "  ## Notes\n\nnone" }))).toEqual([
+      `line 17: "## Risks and deviations" ${heading}`,
+    ]);
+    expect(lintSummary(summary({ Changes: "- ## What you need to do" }))).toEqual([
+      `line 7: "## Changes" ${heading}`,
+    ]);
+    expect(lintSummary(summary({ "Risks and deviations": "> ## What you need to do" }))).toEqual([
+      `line 17: "## Risks and deviations" ${heading}`,
+    ]);
+    // Four spaces outside a bullet make an indented code block, not a fence: the lint goes on.
+    const deep = "Text.\n\n    ```\n## What you need to do\n\nTODO";
+    expect(lintSummary(summary({ "Untested until merge": deep }))).toEqual([
+      'line 24: "## What you need to do" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
+    ]);
+  });
+});
+
+describe("parseSummary", () => {
+  it("keeps After merge steps verbatim, continuation lines included, and none as no step", () => {
+    const steps = "- Run `a`.\n  Then check `b`.\n- Comment on #12 by hand.";
+    expect(parseSummary(summary({ "After merge": steps })).afterMerge).toEqual([
+      "Run `a`.\n  Then check `b`.",
+      "Comment on #12 by hand.",
+    ]);
+    expect(parseSummary(summary({ "After merge": "none" })).afterMerge).toEqual([]);
+    expect(parseSummary(summary()).sections.get("Untested until merge")).toBe(
+      SECTIONS["Untested until merge"],
+    );
+  });
+});
+
+const native = { enabled: true, mode: "native", method: "squash" };
+const shared = { kind: "shared", reason: 'identity.agent is "shared" in .trellis/policy.json' };
+const BOT = "trellis-ai-workflow-agent[bot]";
+const hits = ["a", "b", "c", "d", "e"].map((name) => ({
+  file: `tools/${name}.mjs`,
+  pattern: "tools/**",
+}));
+
+/** `ownerTodos` with defaults: the shared login opened it, no criteria change, review or steps. */
+function todos(input) {
+  return ownerTodos({
+    hits: [],
+    opener: null,
+    codeOwner: "AlxBiermann",
+    criteriaChanges: 0,
+    review: null,
+    afterMerge: [],
+    ...input,
+  });
+}
+
+describe("owner todos", () => {
+  it("auto-merge: nothing to do", () => {
+    const plan = shipPlan({
+      hits: [],
+      autoMerge: native,
+      protectedCheck: "success",
+      armed: false,
+      ruleset: { problems: [], error: null },
+    });
+    expect(plan.path).toBe("merge");
+    expect(todos({ plan })).toEqual(["Nothing: merges automatically when the checks are green."]);
+    // Before the plan is settled (protected-paths check pending) ship says the same.
+    expect(
+      todos({
+        plan: shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false }),
+      }),
+    ).toEqual([MERGE_TODOS.auto]);
+  });
+
+  it("code-owner approval of a PR the App's bot opened (app)", () => {
+    const plan = shipPlan({
+      hits: hits.slice(0, 1),
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
+    const expected = [
+      'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Squash and merge".',
+      'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
+      "1 file needs a human: `tools/a.mjs` ← `tools/**`.",
+    ];
+    // A new PR the bot opens, and an open one whose author `gh pr list` reports as `app/<slug>`.
+    expect(todos({ plan, hits: hits.slice(0, 1), opener: BOT })).toEqual(expected);
+    expect(
+      todos({ plan, hits: hits.slice(0, 1), opener: "app/trellis-ai-workflow-agent" }),
+    ).toEqual(expected);
+  });
+
+  it("admin bypass for a PR the code owner's account opened (shared), with five files", () => {
+    const plan = shipPlan({ hits, autoMerge: native, protectedCheck: null, armed: false });
+    expect(todos({ plan, hits })).toEqual([
+      'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
+      'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
+      '5 files need a human: `tools/a.mjs` ← `tools/**`, `tools/b.mjs` ← `tools/**`, `tools/c.mjs` ← `tools/**` and 2 more under "Protected paths".',
+    ]);
+    // A PR the owner's account opened and the App re-ships still needs the bypass; without a code
+    // owner in the policy, the approval path.
+    expect(todos({ plan, hits, opener: "AlxBiermann" })[0]).toBe(MERGE_TODOS.bypass);
+    expect(todos({ plan, hits, codeOwner: undefined })[0]).toBe(MERGE_TODOS.approve);
+  });
+
+  it("compares the opener with the code owner's login without case", () => {
+    const plan = shipPlan({
+      hits: hits.slice(0, 1),
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
+    expect(todos({ plan, hits: hits.slice(0, 1), opener: "alxbiermann" })[0]).toBe(
+      MERGE_TODOS.bypass,
+    );
+  });
+
+  it("ruleset differs or is unreadable, auto-merge disabled, protected-paths failed: merge by hand", () => {
+    const settled = (fields) =>
+      shipPlan({ hits: [], autoMerge: native, protectedCheck: "success", armed: false, ...fields });
+    const differs = {
+      problems: ["pull_request.required_approving_review_count: live 0, expected 1"],
+      error: null,
+    };
+    expect(todos({ plan: settled({ ruleset: differs }) })).toEqual([
+      'Merge by hand ("Squash and merge" once the checks are green): ruleset on main differs from .github/ruleset-main.json: pull_request.required_approving_review_count: live 0, expected 1.',
+      NO_UPDATE_TODO,
+    ]);
+    const unreadable = { problems: [], error: "HTTP 404" };
+    expect(todos({ plan: settled({ ruleset: unreadable }) })[0]).toBe(
+      'Merge by hand ("Squash and merge" once the checks are green): ruleset on main could not be checked: HTTP 404.',
+    );
+    const disabled = settled({ autoMerge: { ...native, enabled: false }, protectedCheck: null });
+    expect(todos({ plan: disabled })[0]).toBe(
+      'Merge by hand ("Squash and merge" once the checks are green): autoMerge.enabled is false in .trellis/policy.json.',
+    );
+    expect(todos({ plan: settled({ protectedCheck: "failure" }) })[0]).toBe(
+      'Merge by hand ("Squash and merge" once the checks are green): check protected-paths concluded failure on the PR head.',
+    );
+  });
+
+  it("criteria changed, open review findings, and two After merge steps verbatim and in order", () => {
+    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const review = {
+      verdict: "approve",
+      findings: [
+        { severity: "major", resolution: "fixed" },
+        { severity: "minor", resolution: "ticket:#141" },
+        { severity: "nit", resolution: "wontfix: style" },
+        { severity: "nit" },
+      ],
+    };
+    const afterMerge = [
+      "Run `node tools/setup/github.mjs --apply`.",
+      "Re-run the `ruleset-drift`\n  workflow.",
+    ];
+    expect(todos({ plan, criteriaChanges: 2, review, afterMerge })).toEqual([
+      MERGE_TODOS.auto,
+      'Proof criteria changed after start: 2 changes, see "Proof criteria".',
+      'Review left 3 findings not fixed in this PR (follow-up ticket, wontfix or no resolution), see "Review".',
+      "After merge: Run `node tools/setup/github.mjs --apply`.",
+      "After merge: Re-run the `ruleset-drift`\n  workflow.",
+    ]);
+    expect(
+      todos({
+        plan,
+        criteriaChanges: 1,
+        review: { ...review, findings: review.findings.slice(1, 2) },
+      }),
+    ).toEqual([
+      MERGE_TODOS.auto,
+      'Proof criteria changed after start: 1 change, see "Proof criteria".',
+      'Review left 1 finding not fixed in this PR (follow-up ticket, wontfix or no resolution), see "Review".',
+    ]);
+  });
+});
+
+describe("summary decision", () => {
+  const read = (text) => ({ text, errors: [] });
+  const code = ["tools/x.mjs", ".trellis/evidence/7/P1.txt"];
+
+  it("names the transition: the judge on origin/main knows summary.md once its module names it", () => {
+    expect(judgeKnowsSummary('export const SUMMARY_FILE = "summary.md";')).toBe(true);
+    expect(judgeKnowsSummary('export const CRITERIA_FILE = "criteria.json";')).toBe(false);
+    expect(judgeKnowsSummary(null)).toBe(true);
+  });
+
+  it("refuses a missing or invalid file when it is required, and a file the judge does not know", () => {
+    expect(
+      summaryDecision({ issue: 7, read: read(null), judgeKnows: true, changed: code }),
+    ).toEqual({
+      refuse: true,
+      cause: ".trellis/evidence/7/summary.md is missing",
+      next: SUMMARY_HINT,
+    });
+    expect(
+      summaryDecision({
+        issue: 7,
+        read: read("## Summary\n\nx\n"),
+        judgeKnows: true,
+        changed: code,
+      }),
+    ).toMatchObject({
+      refuse: true,
+      cause: expect.stringContaining(
+        '.trellis/evidence/7/summary.md is invalid:\n  line 4: "## Changes" is missing',
+      ),
+    });
+    expect(
+      summaryDecision({ issue: 7, read: read(summary()), judgeKnows: false, changed: code }),
+    ).toMatchObject({
+      refuse: true,
+      cause:
+        ".trellis/evidence/7/summary.md: the judge on origin/main does not know summary.md yet, so CI would reject the file",
+    });
+  });
+
+  it("falls back to a generated summary when the file is optional or not yet known", () => {
+    expect(
+      summaryDecision({ issue: 7, read: read(null), judgeKnows: false, changed: code }),
+    ).toEqual({
+      summary: null,
+      fallback:
+        "the judge on origin/main does not know `summary.md` yet, so this branch carries none",
+    });
+    expect(
+      summaryDecision({ issue: 7, read: read(null), judgeKnows: true, changed: ["README.md"] }),
+    ).toEqual({
+      summary: null,
+      fallback:
+        "the diff changes only Markdown, so `summary.md` is optional and this branch has none",
+    });
+    expect(
+      summaryDecision({ issue: 7, read: read(summary()), judgeKnows: true, changed: code }).summary
+        .afterMerge,
+    ).toHaveLength(2);
+  });
+});
+
+describe("PR body order", () => {
+  const policy = { autoMerge: native, codeOwner: "AlxBiermann" };
+  const review = {
+    schema: 1,
+    issue: 7,
+    reviewer: "omp task/reviewer",
+    changedHash: "a".repeat(64),
+    verdict: "approve",
+    findings: [
+      { severity: "major", file: "tools/x.mjs", line: 4, summary: "bug", resolution: "fixed" },
+    ],
+  };
+  const MACHINE = ["Proof criteria", "Evidence", "Review", "Protected paths", "Identity"];
+
+  function body(decision, hitsOf = hits.slice(0, 2)) {
+    const parts = {
+      issue: 7,
+      summary: decision,
+      evidence: {
+        summary: "| id |\n\n<details><summary>P1</summary>\n\nok\n\n</details>\n",
+        total: 2,
+        failed: [],
+      },
+      hits: hitsOf,
+      review,
+      criteria: "Frozen.",
+      frozen: { changes: [] },
+      facts: shared,
+      opener: null,
+      policy,
+    };
+    return shipPrBody(
+      parts,
+      shipPlan({ hits: hitsOf, autoMerge: native, protectedCheck: null, armed: false }),
+    );
+  }
+
+  const written = { summary: parseSummary(summary()), fallback: null };
+
+  it("puts Summary and What you need to do before every machine section, then Changes, Risks, Untested", () => {
+    const text = body(written);
+    const headings = [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(headings).toEqual([
+      "Summary",
+      "What you need to do",
+      "Changes",
+      "Risks and deviations",
+      "Untested until merge",
+      ...MACHINE,
+    ]);
+    expect(
+      text.startsWith(
+        `Closes #7\n\n## Summary\n\n${SECTIONS.Summary}\n\n## What you need to do\n\n- ${MERGE_TODOS.bypass}\n`,
+      ),
+    ).toBe(true);
+    expect(text).toContain(
+      "- After merge: Run `node tools/setup/github.mjs --apply`.\n- After merge: Comment on #12 by hand.\n",
+    );
+    expect(text).not.toContain("## After merge");
+  });
+
+  it("folds the evidence table and transcripts, and the review findings, into <details>", () => {
+    const sections = parseSections(body(written)).sections;
+    expect(sections.get("Evidence")).toBe(
+      "2 proofs, all as expected.\n\n<details><summary>Proof table and transcripts</summary>\n\n| id |\n\n<details><summary>P1</summary>\n\nok\n\n</details>\n\n</details>",
+    );
+    const reviewText = sections.get("Review");
+    expect(reviewText.split("\n")[0]).toBe("approve; 1 major fixed");
+    expect(reviewText).toMatch(
+      /^approve; 1 major fixed\n\n<details><summary>Reviewer and findings<\/summary>\n\nReviewer: .*\| major \|.*\n\n<\/details>$/s,
+    );
+  });
+
+  it("keeps a hand-added section and its text over a second ship, and marks a fallback as generated", () => {
+    const first = body(written);
+    const edited = `${first}\n## Notes\n\nSee the owner checklist.\n`;
+    const second = mergePrBody(edited, body(written));
+    expect(second).toBe(`${first.trimEnd()}\n\n## Notes\n\nSee the owner checklist.\n`);
+    const fallback = body(
+      {
+        summary: null,
+        fallback:
+          "the judge on origin/main does not know `summary.md` yet, so this branch carries none",
+      },
+      [],
+    );
+    expect(parseSections(fallback).sections.get("Summary")).toBe(
+      "_Generated by `ship`, not written by the agent: the judge on origin/main does not know `summary.md` yet, so this branch carries none. The PR title and #7 say what this PR does._",
+    );
+    // A later body without a summary drops the old Changes instead of keeping it as hand-added.
+    const merged = mergePrBody(second, fallback);
+    expect(merged).not.toContain("## Changes");
+    expect(merged.endsWith("## Notes\n\nSee the owner checklist.\n")).toBe(true);
+  });
+});

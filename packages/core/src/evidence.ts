@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 // The evidence bundle of an issue: `.trellis/evidence/<N>/evidence.json`, one `P<n>.txt`
-// transcript per run, the optional `review.json` of the `review-pr` skill, and the
-// `criteria.json` that `tools/ticket.mjs start` freezes (validated by Stage 0 only). The reference
+// transcript per run, the optional `review.json` of the `review-pr` skill, the `criteria.json`
+// that `tools/ticket.mjs start` freezes and the agent's `summary.md` for the owner (both
+// validated by Stage 0 only). The reference
 // is the Stage 0 reader `tools/lib/evidence-bundle.mjs`: every bundle it accepts parses here
 // unchanged, with one deliberate difference: an unknown key is an error here (Stage 0 ignores it),
 // so a misspelt `expectOutput` fails closed instead of dropping its assertion.
@@ -13,6 +14,9 @@ export const EVIDENCE_ROOT = ".trellis/evidence/";
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
 const CRITERIA_FILE = "criteria.json";
+const SUMMARY_FILE = "summary.md";
+/** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
+const FOLDER_FILES: readonly string[] = [BUNDLE_FILE, REVIEW_FILE, CRITERIA_FILE, SUMMARY_FILE];
 const PROOF_ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 /** The issue number and the `-` after it, right after the branch prefix. */
@@ -183,10 +187,17 @@ function crossFieldIssues(input: unknown, issue: number): { issues: string[]; id
   return { issues, ids };
 }
 
+/** Whether a folder entry is allowed: a file named in `FOLDER_FILES`, or a transcript of `ids`. */
+function allowedEntry({ name, isFile }: EvidenceFolderEntry, ids: ReadonlySet<string>): boolean {
+  if (!isFile) return false;
+  const transcriptId = TRANSCRIPT_FILE.exec(name)?.[1];
+  return FOLDER_FILES.includes(name) || (transcriptId !== undefined && ids.has(transcriptId));
+}
+
 /**
  * Problems with the folder of `issue`'s bundle, given its entries and the proof ids of its runs:
- * it holds only `evidence.json`, `review.json`, `criteria.json` and the `P<n>.txt` transcripts of
- * the runs, and every run's transcript.
+ * it holds only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt`
+ * transcripts of the runs, and every run's transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],
@@ -196,19 +207,13 @@ function folderIssues(
   const dir = evidenceDir(issue);
   const present = new Set<string>();
   const issues: string[] = [];
-  for (const { name, isFile } of entries) {
-    const transcriptId = TRANSCRIPT_FILE.exec(name)?.[1];
-    const known =
-      name === BUNDLE_FILE ||
-      name === REVIEW_FILE ||
-      name === CRITERIA_FILE ||
-      (transcriptId !== undefined && ids.has(transcriptId));
-    if (isFile && known) {
-      present.add(name);
+  for (const entry of entries) {
+    if (allowedEntry(entry, ids)) {
+      present.add(entry.name);
       continue;
     }
     issues.push(
-      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only ${BUNDLE_FILE}, ${REVIEW_FILE}, ${CRITERIA_FILE} and the P<n>.txt transcripts of its runs`,
+      `${dir}${entry.name}: unexpected ${entry.isFile ? "file" : "entry"}; a bundle folder holds only ${FOLDER_FILES.join(", ")} and the P<n>.txt transcripts of its runs`,
     );
   }
   for (const id of ids) {

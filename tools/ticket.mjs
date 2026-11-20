@@ -19,8 +19,11 @@ import {
   CRITERIA_FILE,
   bundleDir,
   criteriaPath,
+  judgeBundleSource,
   readBundle,
   readCriteria,
+  readSummary,
+  runFailure,
   textHash,
 } from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
@@ -51,9 +54,10 @@ import {
   relatedStatusLines,
   renderIdentitySection,
   renderPrBody,
+  shipPrBody,
   slug,
-  withIdentity,
 } from "./ticket/body.mjs";
+import { judgeKnowsSummary, summaryDecision } from "./ticket/summary.mjs";
 import {
   criteriaHash,
   criteriaRequired,
@@ -155,8 +159,6 @@ const STATUS_SETTLE_MS = 3000;
 const RED_FIELDS = "number,title,labels,author";
 /** Commits `start` lists when it resumes a branch. */
 const RESUME_COMMITS = 20;
-/** Module of the judge on origin/main whose allowlist decides whether `criteria.json` may exist. */
-const JUDGE_BUNDLE_MODULE = "tools/lib/evidence-bundle.mjs";
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
 const CHECKS_GREEN = ["pass", "skipping"];
@@ -560,15 +562,6 @@ function commitsNotOnMain() {
 
 function today() {
   return new Date().toISOString().slice(0, 10);
-}
-
-/**
- * Text of the evidence-bundle module on origin/main, the judge CI uses; null when unreadable. The
- * full ref: a tag named `origin/main` would win over the short name.
- */
-function judgeBundleSource() {
-  const shown = git(["show", `refs/remotes/origin/main:${JUDGE_BUNDLE_MODULE}`]);
-  return shown.code === 0 ? shown.stdout : null;
 }
 
 /** The issue's normalised proof criteria and their hash; refuses when the section is missing. */
@@ -1050,6 +1043,34 @@ function settlePlan(inputs, repo, head) {
   return plan;
 }
 
+/** The summary of #n for the PR body (`summaryDecision`); refuses when it is missing or invalid. */
+function shipSummary(n) {
+  const decision = summaryDecision({
+    issue: n,
+    read: readSummary(ROOT, n),
+    judgeKnows: judgeKnowsSummary(judgeBundleSource()),
+    changed: changedFiles(),
+  });
+  if (decision.refuse) throw new Refusal(decision.cause, decision.next);
+  return decision;
+}
+
+/** The PR's evidence: the markdown of `evidence.mjs summary`, the run count, the failing ids. */
+function shipEvidence(n) {
+  const summary = run("node", ["tools/evidence.mjs", "summary"]);
+  if (summary.code !== 0) {
+    throw new Refusal(
+      `evidence summary failed:\n${tail(summary.out, 20)}`,
+      "fix the evidence bundle, then ship again",
+    );
+  }
+  const runs = readBundle(ROOT, n).bundle?.runs ?? [];
+  const failed = runs
+    .filter((r) => runFailure(r, readFileSync(join(ROOT, r.transcript), "utf8")) !== null)
+    .map((r) => r.id);
+  return { summary: summary.stdout, total: runs.length, failed };
+}
+
 /** Runs the whole gate and prints its report; refuses when it is red. */
 function runGate() {
   const gate = run("node", ["tools/gate/run.mjs"]);
@@ -1173,6 +1194,7 @@ function cmdShip(args, ctx) {
       );
     }
   }
+  const owned = shipSummary(n);
 
   // (3) evidence re-run, a criteria change recorded, both committed
   say("ship: re-running evidence");
@@ -1248,25 +1270,34 @@ function cmdShip(args, ctx) {
     runGate();
   }
 
-  // (6) pull request; protection comes from main's policy and this branch's, never this one alone
+  // (6) pull request; protection comes from main's policy and this branch's, never this one alone.
+  // A new PR shows the to-dos known now and is edited once the plan settles only if they change;
+  // an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
   const hits = shipProtectedHits(changed, basePolicy(), policy);
-  const summary = run("node", ["tools/evidence.mjs", "summary"]);
-  if (summary.code !== 0) {
-    throw new Refusal(
-      `evidence summary failed:\n${tail(summary.out, 20)}`,
-      "fix the evidence bundle, then ship again",
-    );
-  }
-  const criteria = criteriaSection(frozenCriteria(n), liveCriteria(n, issue.body ?? "").text);
-  const body = renderPrBody(n, summary.stdout, hits, review, criteria);
-  const pr = upsertPr(repo, branch, title, withIdentity(body, { facts, hits, policy }));
+  const frozen = frozenCriteria(n);
+  const parts = {
+    issue: n,
+    summary: owned,
+    evidence: shipEvidence(n),
+    hits,
+    review,
+    criteria: criteriaSection(frozen, liveCriteria(n, issue.body ?? "").text),
+    frozen,
+    facts,
+    opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
+    policy,
+  };
+  const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
+  const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
+  let pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
   say(`ship: PR ${pr.url}`);
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
   board.ensureStatus(n, issue.url, inReview);
-  const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
   try {
     const plan = settlePlan(inputs, repo, head);
+    const settled = shipPrBody(parts, plan);
+    if (settled !== opened) pr = upsertPr(repo, branch, title, settled);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
     const methodFlag = `--${method}`;
     if (plan.arm) {

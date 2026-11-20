@@ -49,9 +49,9 @@ gitignored cache) may run in the working tree. Never build a copy by hand that l
 11. Does each proof command assert its claim (exit code and output) and include a rejecting case?
     Is it free of colour, TTY, time and shared temp directories, and does it leave tracked files
     untouched?
-12. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json` and
-    `criteria.json`, with no secrets in transcripts? Does a change of `criteria.json` come only
-    from `start` or `ship --criteria-changed`, never from a hand edit?
+12. Does the evidence folder hold only `evidence.json`, `P<n>.txt`, `review.json`,
+    `criteria.json` and `summary.md`, with no secrets in transcripts? Does a change of
+    `criteria.json` come only from `start` or `ship --criteria-changed`, never from a hand edit?
 
 ## Boundaries
 
@@ -61,3 +61,10 @@ gitignored cache) may run in the working tree. Never build a copy by hand that l
     `next`, `ship`) fetch data that is already in hand?
 15. Does a new package or module boundary ship with its dependency-cruiser rule and a proof that
     the rule fails on a violating fixture, for all `npm*` dependency types?
+
+## Summary for the owner
+
+16. Do `summary.md` and its `After merge` and `Untested until merge` lists match the diff and the
+    ticket: does every step the owner must take after the merge (a command, a setting, a probe)
+    appear with its exact command or UI path, and does nothing claim more than the proofs show? A
+    wrong or missing owner step is a `major` finding.

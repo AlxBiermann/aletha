@@ -277,7 +277,7 @@ export function checkBuckets(repo, pr, required) {
   );
 }
 
-/** Open pull request from `branch` (`{ number, url, body }`), or null. */
+/** Open pull request from `branch` (`{ number, url, title, body, author: { login } }`), or null. */
 export function openPr(repo, branch) {
   const prs = ghJson([
     "pr",
@@ -289,7 +289,7 @@ export function openPr(repo, branch) {
     "--state",
     "open",
     "--json",
-    "number,url,title,body",
+    "number,url,title,body,author",
     "--limit",
     "1",
   ]);
