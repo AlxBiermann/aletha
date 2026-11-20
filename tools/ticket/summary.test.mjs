@@ -131,10 +131,14 @@ describe("lintSummary", () => {
     expect(lintSummary(summary({ "Risks and deviations": "none <!-- hidden -->" }))).toEqual([
       'line 17: "## Risks and deviations" HTML comment; GitHub hides it, write the text instead',
     ]);
-    const fenced = "Text.\n\n    ```\n<!-- hidden -->\n";
-    expect(lintSummary(summary({ "Untested until merge": fenced }))).toContainEqual(
+    const indented = "Text.\n\n    ```\n<!-- hidden -->\n";
+    expect(lintSummary(summary({ "Untested until merge": indented }))).toEqual([
       'line 24: "## Untested until merge" HTML comment; GitHub hides it, write the text instead',
-    );
+    ]);
+    const fenced = "Text.\n\n```\n<!-- hidden -->\n```";
+    expect(lintSummary(summary({ "Untested until merge": fenced }))).toEqual([
+      'line 24: "## Untested until merge" HTML comment; GitHub hides it, write the text instead',
+    ]);
   });
 
   it("lint accepts an autolink and a comparison, which are no placeholders", () => {
@@ -157,17 +161,38 @@ describe("lintSummary", () => {
     expect(lintSummary(summary({ "Untested until merge": "Text.\n\n```text\nopen" }))).toEqual([
       'line 23: "## Untested until merge" opens a code fence that is never closed; close it, or it swallows the rest of the PR body',
     ]);
+    // A marker followed by text does not close the fence on GitHub.
+    const trailing = "Text.\n\n```text\nopen\n``` done";
+    expect(lintSummary(summary({ "Untested until merge": trailing }))).toEqual([
+      'line 23: "## Untested until merge" opens a code fence that is never closed; close it, or it swallows the rest of the PR body',
+    ]);
     expect(lintSummary(summary({ "After merge": "- none" }))).toEqual([
       'line 12: "## After merge" has the bullet "none"; write the bare word none instead',
     ]);
+    expect(lintSummary(summary({ Changes: "- none" }))).toEqual([
+      'line 7: "## Changes" has the bullet "none"; name a change',
+    ]);
   });
 
-  it("lint rejects other heading forms: an underline and an indented #", () => {
+  it("lint rejects other heading forms: underlined, indented, in a bullet or quote, after a deep fence", () => {
+    const heading =
+      'has a heading ("#" indented or after a bullet or quote marker, or a "=" or "-" underline); the file has only the five "## " sections';
     expect(lintSummary(summary({ Summary: "What you need to do\n---" }))).toEqual([
-      'line 4: "## Summary" has a heading (an indented "#" or a "=" or "-" underline); the file has only the five "## " sections',
+      `line 4: "## Summary" ${heading}`,
     ]);
     expect(lintSummary(summary({ "Risks and deviations": "  ## Notes\n\nnone" }))).toEqual([
-      'line 17: "## Risks and deviations" has a heading (an indented "#" or a "=" or "-" underline); the file has only the five "## " sections',
+      `line 17: "## Risks and deviations" ${heading}`,
+    ]);
+    expect(lintSummary(summary({ Changes: "- ## What you need to do" }))).toEqual([
+      `line 7: "## Changes" ${heading}`,
+    ]);
+    expect(lintSummary(summary({ "Risks and deviations": "> ## What you need to do" }))).toEqual([
+      `line 17: "## Risks and deviations" ${heading}`,
+    ]);
+    // Four spaces outside a bullet make an indented code block, not a fence: the lint goes on.
+    const deep = "Text.\n\n    ```\n## What you need to do\n\nTODO";
+    expect(lintSummary(summary({ "Untested until merge": deep }))).toEqual([
+      'line 24: "## What you need to do" is not a summary section; use exactly: Summary, Changes, After merge, Risks and deviations, Untested until merge',
     ]);
   });
 });
@@ -256,6 +281,18 @@ describe("owner todos", () => {
     // owner in the policy, the approval path.
     expect(todos({ plan, hits, opener: "AlxBiermann" })[0]).toBe(MERGE_TODOS.bypass);
     expect(todos({ plan, hits, codeOwner: undefined })[0]).toBe(MERGE_TODOS.approve);
+  });
+
+  it("compares the opener with the code owner's login without case", () => {
+    const plan = shipPlan({
+      hits: hits.slice(0, 1),
+      autoMerge: native,
+      protectedCheck: null,
+      armed: false,
+    });
+    expect(todos({ plan, hits: hits.slice(0, 1), opener: "alxbiermann" })[0]).toBe(
+      MERGE_TODOS.bypass,
+    );
   });
 
   it("ruleset differs or is unreadable, auto-merge disabled, protected-paths failed: merge by hand", () => {

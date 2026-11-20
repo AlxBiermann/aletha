@@ -1289,7 +1289,7 @@ function cmdShip(args, ctx) {
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
   const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
-  const pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
+  let pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
   say(`ship: PR ${pr.url}`);
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
@@ -1297,7 +1297,7 @@ function cmdShip(args, ctx) {
   try {
     const plan = settlePlan(inputs, repo, head);
     const settled = shipPrBody(parts, plan);
-    if (settled !== opened) upsertPr(repo, branch, title, settled);
+    if (settled !== opened) pr = upsertPr(repo, branch, title, settled);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
     const methodFlag = `--${method}`;
     if (plan.arm) {

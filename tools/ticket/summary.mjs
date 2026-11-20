@@ -26,12 +26,20 @@ const MAX_SUMMARY_CHARS = 900;
 const SHOWN_HITS = 3;
 const ORDER = SUMMARY_SECTIONS.join(", ");
 const BULLET = /^[-*+] /;
-const FENCE = /^\s*(`{3,}|~{3,})/;
+/** A fence marker: a run of 3+ backticks or tildes, with its indentation. */
+const FENCE = /^(\s*)(`{3,}|~{3,})/;
+/** A line that closes a fence: the marker alone. */
+const BARE_FENCE = /^\s*(`{3,}|~{3,})\s*$/;
+/** A list item marker at any indentation: the lines after it may be indented further. */
+const ITEM = /^\s*([-*+]|\d+[.)])\s/;
 const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 /** `TODO`, `TBD`, or `<…>` with no space after `<` that is no URL autolink. */
 const PLACEHOLDER = /\b(TODO|TBD)\b|<(?!https?:\/\/)[^\s<>][^<>\n]*>/;
-/** Headings GitHub renders that are no `## ` line: indented `#`, or a `=`/`-` underline. */
-const INDENTED_HEADING = /^ {1,3}#{1,6}(\s|$)/;
+/**
+ * Headings GitHub renders that are no `## ` line: `#` after indentation or after a bullet or
+ * quote marker, or a `=`/`-` underline.
+ */
+const NESTED_HEADING = /^(\s+|\s*([-*+]|\d+[.)]|>)\s+)#{1,6}(\s|$)/;
 const UNDERLINE = /^ {0,3}(=+|-+)\s*$/;
 const ISSUE_REF = String.raw`(?:[\w.-]+\/[\w.-]+#\d+|#\d+|https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+)`;
 const CLOSING = new RegExp(
@@ -49,12 +57,27 @@ export const MERGE_TODOS = {
 export const NO_UPDATE_TODO =
   'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.';
 
-/** The fence `line` leaves open after `fence` (null: none): opens, keeps or closes it. */
-function nextFence(fence, line) {
-  const marker = FENCE.exec(line)?.[1];
-  if (marker === undefined) return fence;
-  if (fence === null) return marker;
-  return marker[0] === fence[0] && marker.length >= fence.length ? null : fence;
+/**
+ * The fence open after `line`, given the one open before it (`fence`, null: none) and whether the
+ * line sits in a list item (`inItem`). A fence opens at an indentation of at most three spaces, or
+ * deeper under a list item (elsewhere four spaces make an indented code block); only a bare marker
+ * of the same kind and at least the same length closes it.
+ */
+function nextFence(fence, line, inItem) {
+  if (fence !== null) {
+    const marker = BARE_FENCE.exec(line)?.[1];
+    const closes = marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length;
+    return closes ? null : fence;
+  }
+  const match = FENCE.exec(line);
+  if (match === null) return null;
+  return match[1].length <= 3 || inItem ? match[2] : null;
+}
+
+/** Whether a line outside code leaves the list item state `inItem` on. */
+function staysInItem(inItem, line) {
+  if (ITEM.test(line)) return true;
+  return inItem && (line.trim() === "" || /^\s/.test(line));
 }
 
 /** Whether `line` underlines the line `prev` (a scanned entry) into a heading. */
@@ -67,7 +90,7 @@ function underlines(line, prev) {
 function classify(line, n, code, prev) {
   if (code) return { n, line, h2: null, h1: false, stray: false, code };
   const h2 = /^## (?!#)(.+?)\s*$/.exec(line)?.[1] ?? null;
-  const stray = INDENTED_HEADING.test(line) || underlines(line, prev);
+  const stray = NESTED_HEADING.test(line) || underlines(line, prev);
   return { n, line, h2, h1: /^# /.test(line), stray, code };
 }
 
@@ -79,10 +102,12 @@ function scan(text) {
   const entries = [];
   let fence = null;
   let opened = null;
+  let inItem = false;
   for (const [i, line] of text.replace(/\r\n?/g, "\n").split("\n").entries()) {
-    const code = fence !== null || FENCE.test(line);
-    const next = nextFence(fence, line);
+    const next = nextFence(fence, line, inItem);
+    const code = fence !== null || next !== null;
     if (fence === null && next !== null) opened = i + 1;
+    if (!code) inItem = staysInItem(inItem, line);
     fence = next;
     entries.push(classify(line, i + 1, code, entries.at(-1)));
   }
@@ -161,8 +186,11 @@ function listProblems(section) {
   if (items.length > MAX_BULLETS) {
     problems.push([items[MAX_BULLETS].n, `has ${items.length} bullets; at most ${MAX_BULLETS}`]);
   }
+  const none = NONE_SECTIONS.includes(section.name)
+    ? 'has the bullet "none"; write the bare word none instead'
+    : 'has the bullet "none"; name a change';
   for (const item of items.filter((i) => /^[-*+] none\.?$/i.test(i.lines.join("\n").trim()))) {
-    problems.push([item.n, 'has the bullet "none"; write the bare word none instead']);
+    problems.push([item.n, none]);
   }
   return problems;
 }
@@ -223,7 +251,7 @@ function outlineProblems({ before, sections }, unclosed) {
     if (entry.h1) return [`line ${entry.n}: a "# " heading; ${only}`];
     if (entry.stray) {
       return [
-        `line ${entry.n}: ${within(sections, entry.n)}has a heading (an indented "#" or a "=" or "-" underline); ${only}`,
+        `line ${entry.n}: ${within(sections, entry.n)}has a heading ("#" indented or after a bullet or quote marker, or a "=" or "-" underline); ${only}`,
       ];
     }
     return [];
@@ -337,11 +365,12 @@ function plural(n, one, many = `${one}s`) {
 
 /**
  * Whether the code owner's own account opened the PR. `opener`: the login that opened it, or null
- * for the shared login, which is the owner's account (`identity.agent` `shared`).
+ * for the shared login, which is the owner's account (`identity.agent` `shared`). GitHub logins
+ * compare without case.
  */
 function openedByCodeOwner(opener, codeOwner) {
   if (codeOwner === undefined) return false;
-  return opener === null || opener === codeOwner;
+  return opener === null || opener.toLowerCase() === codeOwner.toLowerCase();
 }
 
 function mergeTodo({ plan, hits, opener, codeOwner }) {
