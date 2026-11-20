@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { othersInProgress, readyQueue } from "../../ticket.mjs";
 import { Refusal } from "../github.mjs";
 import { trackerFor } from "./index.mjs";
 import { installStubGh, trackerPolicy, trackerWorld } from "./stub-gh.mjs";
@@ -105,22 +106,20 @@ describe.each(["github-labels", "github-project"])("adapter %s", (adapter) => {
       s.issues[3].labels = ["status:ready"];
       s.items[2].status = "Ready";
     });
-    const byPriority = (a, b) =>
-      tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
-      a.number - b.number;
-    const ready = tracker
-      .items()
-      .filter((item) => item.state === "OPEN" && item.status === "Ready")
-      .sort(byPriority)
-      .map((item) => item.number);
+    const ready = readyQueue(tracker, tracker.items()).map((item) => item.number);
     expect(ready).toEqual([4, 1, 3]);
     expect(tracker.rank("Priority", "P0")).toBeLessThan(tracker.rank("Priority", "P2"));
     expect(tracker.rank("Priority", null)).toBe(Number.MAX_SAFE_INTEGER);
   });
 
-  it("counts work in progress for the WIP limit", () => {
-    const inProgress = tracker.items().filter((item) => item.status === "In progress");
-    expect(inProgress.map((item) => item.number)).toEqual([2]);
+  it("counts work in progress for the WIP limit, the started issue excluded", () => {
+    stub.edit((s) => {
+      s.issues[3].labels = ["status:in-progress"];
+      s.items[2].status = "In progress";
+    });
+    const items = tracker.items();
+    expect(othersInProgress(items, 9).map((item) => item.number)).toEqual([2, 3]);
+    expect(othersInProgress(items, 2).map((item) => item.number)).toEqual([3]);
   });
 
   it("refuses an unknown status or priority with the valid names", () => {

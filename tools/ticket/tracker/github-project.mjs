@@ -98,6 +98,9 @@ export class GithubProject {
   constructor(policy) {
     this.name = NAME;
     this.settleMs = 3000;
+    this.where = "the project board";
+    /** Issue items of other repositories the last `items()` skipped (migrate-labels reports them). */
+    this.foreign = 0;
     this.owner = policy.board.owner;
     this.number = Number(policy.board.number);
     const [repoOwner, repoName] = policy.board.repo.split("/");
@@ -169,6 +172,7 @@ export class GithubProject {
   /** Issue items of this repo on the board, open and closed (see `itemOfNode`). */
   items() {
     const items = [];
+    let foreign = 0;
     let cursor = null;
     do {
       const variables = { owner: this.owner, number: this.number, cursor };
@@ -177,9 +181,11 @@ export class GithubProject {
       for (const node of page.nodes) {
         const item = itemOfNode(node, this.repo);
         if (item !== null) items.push(item);
+        else if (typeof node.content?.number === "number") foreign++;
       }
       cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
     } while (cursor !== null);
+    this.foreign = foreign;
     return items;
   }
 

@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { othersInProgress, readyQueue } from "../../ticket.mjs";
 import { renderIdentitySection } from "../body.mjs";
 import { Refusal } from "../github.mjs";
 import { identityLines } from "../identity.mjs";
@@ -57,7 +59,10 @@ describe("github-labels adapter", () => {
     stub.edit((s) => s.issues[2].labels.push("status:in-review"));
     const listed = refusal(() => labels.items());
     expect(listed.message).toContain("#2: 2 status labels (status:in-progress, status:in-review)");
-    expect(listed.next).toContain("gh issue edit <N> -R example/app --remove-label <label>");
+    expect(listed.next).toContain(
+      "gh issue edit 2 -R example/app --remove-label <one of status:in-progress, status:in-review>",
+    );
+    expect(listed.next).toContain("ship and block finish their own ticket's change when run again");
     expect(refusal(() => labels.item(2)).message).toContain("#2: 2 status labels");
     labels.ensureStatus(2, url(2), labels.option("Status", "In review"));
     expect(labels.item(2).status).toBe("In review");
@@ -113,8 +118,8 @@ describe("github-labels adapter", () => {
 
   it("counts open issues with status:in-progress for the WIP limit, in one call", () => {
     stub.edit((s) => (s.issues[3].labels = ["status:in-progress"]));
-    const inProgress = labels.items().filter((item) => item.status === "In progress");
-    expect(inProgress.map((item) => item.number)).toEqual([2, 3]);
+    const others = othersInProgress(labels.items(), 7);
+    expect(others.map((item) => item.number)).toEqual([2, 3]);
     expect(stub.calls()).toEqual(["issue list"]);
   });
 
@@ -123,15 +128,20 @@ describe("github-labels adapter", () => {
       s.issues[2].labels = ["status:ready", "priority:p1"];
       s.issues[3].labels = ["status:ready"];
     });
-    const ready = labels
-      .items()
-      .filter((item) => item.status === "Ready")
-      .sort(
-        (a, b) =>
-          labels.rank("Priority", a.priority) - labels.rank("Priority", b.priority) ||
-          a.number - b.number,
-      );
-    expect(ready.map((item) => item.number)).toEqual([4, 1, 2, 3]);
+    const ready = readyQueue(labels, labels.items());
+    expect(ready).toEqual([
+      { number: 4, priority: "P0" },
+      { number: 1, priority: "P1" },
+      { number: 2, priority: "P1" },
+      { number: 3, priority: null },
+    ]);
+  });
+
+  it("a failed removal other than a missing label refuses", () => {
+    labels.removeLabel(1, "status:in-review");
+    expect(refusal(() => labels.removeLabel(99, "status:ready")).message).toContain(
+      "gh api repos/example/app/issues/99/labels/status%3Aready --method DELETE failed",
+    );
   });
 });
 
@@ -206,7 +216,7 @@ describe("migrate-labels", () => {
   it("--apply writes the planned labels, and a second run writes nothing", () => {
     const world = { ...trackerWorld(), repo: "AlxBiermann/trellis", labels: [] };
     world.issues = {};
-    for (const n of [101, 102, 103, 104, 105, 106, 107, 109]) {
+    for (const n of [101, 102, 103, 104, 105, 106, 107, 109, 120]) {
       world.issues[n] = { number: n, title: `#${n}`, state: "OPEN", labels: [], url: `u/${n}` };
     }
     world.issues[102].labels = ["status:backlog", "gates"];
@@ -224,6 +234,7 @@ describe("migrate-labels", () => {
     expect(first.lines).toContain(
       "  #105: open on GitHub but Done on the board; close it or give it another status on the board",
     );
+    expect(first.lines).toContain("not on the board (read as Backlog): #120");
     expect(first.lines.at(-1)).toBe("applied: 5 issues");
     const issues = stub.state().issues;
     expect(issues[102].labels.sort()).toEqual(["gates", "priority:p1", "size:s", "status:ready"]);
@@ -246,11 +257,29 @@ describe("migrate-labels", () => {
     expect(lines).toEqual([
       "#3: status Backlog → status:backlog; remove status:ready",
       "up to date: 3",
-      "skipped: 1 closed or Done, 0 in another repository",
+      "skipped: 1 closed or Done, 1 in another repository",
       "unmappable: 0",
       "not on the board (read as Backlog): #6",
       "dry run: 1 issues, nothing written",
     ]);
     expect(writes(stub.calls())).toEqual([]);
+  });
+
+  it("refuses input that is not a board export, or holds no issue of the repository", () => {
+    expect(refusal(() => exportRows({}, "AlxBiermann/trellis")).message).toBe(
+      "the board export has no items list",
+    );
+    const dir = mkdtempSync(join(tmpdir(), "trellis-export-"));
+    try {
+      const other = join(dir, "other.json");
+      writeFileSync(other, JSON.stringify({ items: [] }));
+      const say = () => undefined;
+      const error = refusal(() =>
+        migrateLabels({ policy: TRELLIS, from: other, apply: false, say }),
+      );
+      expect(error.message).toBe(`the board export ${other} holds no issue of AlxBiermann/trellis`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

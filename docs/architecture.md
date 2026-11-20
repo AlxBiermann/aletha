@@ -150,8 +150,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 
 - **Interface.** `trackerFor(policy)` in `tools/ticket/tracker/index.mjs` returns the adapter;
   its registry there is the only code that knows the adapters, and nothing outside that folder
-  imports one. An adapter has `name`, `repo`, `settleMs` and `fields()` (Status, Priority, Size
-  names in board order), `option(field, name)` (an unknown name refuses with
+  imports one. An adapter has `name`, `repo`, `where`, `settleMs` and `fields()` (Status, Priority,
+  Size names in board order), `option(field, name)` (an unknown name refuses with
   `unknown <field> "<name>"; existing: …`), `rank(field, name)` (unset last), `items()` (tracked
   issues of `board.repo` with `ref`, `number`, `title`, `state`, `status`, `priority`, `size`),
   `item(number)`, `add(issue)`, `set(ref, option)`, `ensureStatus(number, url, option)` (re-read,
@@ -182,13 +182,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   description).
 - **One label per dimension.** A write adds the new label
   (`POST /repos/{owner}/{repo}/issues/{n}/labels`), then removes each other label of the dimension
-  (`DELETE …/labels/{name}`; already gone counts as removed). One `PUT …/labels` replacing the set
-  would need a read first and silently drop a label someone added meanwhile (CI's `main-red`, a
-  human's `needs-human`). A crash between the calls leaves two `status:` labels: `items()` and
-  `item()` refuse while any open issue has two labels of a dimension or an unknown `status:`,
-  `priority:` or `size:` label, naming the issue, so `next` and `start`'s WIP count stop instead
-  of counting wrong; `ensureStatus` and `set` repair the issue they write, so running the
-  interrupted command again finishes the change.
+  (`DELETE …/labels/{name}`; GitHub's `Label does not exist` counts as removed). One
+  `PUT …/labels` replacing the set would need a read first and silently drop a label someone added
+  meanwhile (CI's `main-red`, a human's `needs-human`). A crash between the calls leaves two
+  `status:` labels: `items()` and `item()` refuse while any open issue has two labels of a
+  dimension or an unknown `status:`, `priority:` or `size:` label, naming the issue and the
+  `gh issue edit … --remove-label` command, so `next`, `start` (and its WIP count) and `new` stop
+  instead of counting wrong. `ensureStatus` repairs the issue it writes without reading through
+  them, so `ship` and `block` finish their own ticket's interrupted change when run again; for an
+  interrupted `start` or `new`, the stale label is removed by hand, because the labels alone do
+  not show which of the two was added last.
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,
   can set these labels, as anyone with Project access can move a card. Nothing that decides a merge
   reads them (`protected-paths`, the ruleset and `CODEOWNERS` do). `trustedMainRed` keeps counting a
@@ -209,8 +212,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   | `next`  | `main-red` list 1, items ⌈b/100⌉, fields 1, then 1 issue view per Ready candidate | `main-red` list 1, open issues ⌈n/100⌉, then the same candidate loop    |
   | `start` | items ⌈b/100⌉, fields 1, `item-edit` 1                                            | open issues ⌈n/100⌉, label list 1, POST 1, DELETE per stale label       |
   | `new`   | fields 1, `item-add` 1, `item-edit` per field, 3 s wait, item lookup 1            | issue view 1, label list 1, POST per field, DELETE per stale, re-read 1 |
-  | `ship`  | fields 1, item lookup 1 (+ `item-edit`) per status check                          | issue view 1 (+ POST/DELETE or close) per status check                  |
-  | `block` | fields 1, item lookup 1 (+ `item-edit`)                                           | issue view 1 (+ POST/DELETE)                                            |
+  | `ship`  | fields 1, item lookup 1 (+ `item-edit`) per status check                          | issue view 1 per status check, label list 1, POST/DELETE or close       |
+  | `block` | fields 1, item lookup 1 (+ `item-edit`)                                           | issue view 1, label list 1, POST 1, DELETE per stale label              |
 
   Neither `next` nor the WIP check makes a call per issue, and neither adapter uses
   `gh project item-list`, which the board code dropped for its cost against the rate limit.

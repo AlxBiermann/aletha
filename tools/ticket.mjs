@@ -155,7 +155,6 @@ const HEAD_WAIT_MS = 60 * 1000;
 /** Poll interval while no (required) check has started on the PR head. */
 const CHECK_START_POLL_MS = 10_000;
 const FAILED_LOG_LINES = 80;
-const STATUS_SETTLE_MS = 3000;
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
 const RED_FIELDS = "number,title,labels,author";
 /** Commits `start` lists when it resumes a branch. */
@@ -477,6 +476,26 @@ function cmdNew(args, ctx) {
   say(`#${number}`);
 }
 
+/** `next`'s order: by the tracker's Priority rank (unset last), then by issue number. */
+export function priorityOrder(tracker) {
+  return (a, b) =>
+    tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
+    a.number - b.number;
+}
+
+/** The open Ready items of `items()` as `{ number, priority }`, in `next`'s order. */
+export function readyQueue(tracker, items) {
+  return items
+    .filter((item) => item.state === "OPEN" && item.status === "Ready")
+    .map((item) => ({ number: item.number, priority: item.priority }))
+    .sort(priorityOrder(tracker));
+}
+
+/** The items of `items()` in progress other than issue `n`: what `start`'s WIP limit counts. */
+export function othersInProgress(items, n) {
+  return items.filter((item) => item.status === "In progress" && item.number !== n);
+}
+
 function cmdNext(args, ctx) {
   const { positional } = parseArgs(args);
   if (positional.length) throw new UsageError("next takes no arguments");
@@ -492,15 +511,10 @@ function cmdNext(args, ctx) {
 
   const tracker = trackerFor(policy);
   const items = tracker.items();
-  const byPriority = (a, b) =>
-    tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
-    a.number - b.number;
+  const byPriority = priorityOrder(tracker);
   const cache = new Map();
 
-  const ready = items
-    .filter((item) => item.state === "OPEN" && item.status === "Ready")
-    .map((item) => ({ number: item.number, priority: item.priority }))
-    .sort(byPriority);
+  const ready = readyQueue(tracker, items);
   for (const candidate of ready) {
     const issue = fetchIssue(repo, candidate.number);
     if (issue.state !== "OPEN") continue;
@@ -683,12 +697,12 @@ function trackedStart(policy, tracker, issue) {
   const item = items.find((candidate) => candidate.number === n) ?? null;
   if (!item && !mainRed) {
     throw new Refusal(
-      `#${n} is not on the ${tracker.name} tracker`,
+      `#${n} is not on ${tracker.where}`,
       `add it as Ready (${tracker.addCommand(issue)}), or ${PICK_ANOTHER}`,
     );
   }
   const started = statusDecision(policy, issue, item?.status ?? null, mainRed);
-  const others = items.filter((other) => other.status === "In progress" && other.number !== n);
+  const others = othersInProgress(items, n);
   if (others.length + 1 > policy.wip.maxInProgress) {
     throw new Refusal(
       `WIP limit ${policy.wip.maxInProgress} reached: ${others.map((o) => `#${o.number}`).join(", ")} in progress`,
@@ -1335,7 +1349,7 @@ function cmdShip(args, ctx) {
     if (plan.path === "human") {
       gitOk(["checkout", "main"]);
       // Built-in project workflows may overwrite Status after PR linking: verify once more.
-      sleep(STATUS_SETTLE_MS);
+      sleep(board.settleMs);
       board.ensureStatus(n, issue.url, inReview);
       const hint = humanMergeHint(reviewDecision(repo, pr.number), policy.codeOwner);
       say(`awaiting human merge: ${pr.url}`);

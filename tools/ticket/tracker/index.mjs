@@ -3,8 +3,8 @@
 // registry is the only place that knows the adapters, and nothing outside this folder imports one.
 // A further adapter is a file here, an entry in `ADAPTERS`, and its name in both policy validators.
 //
-// Every adapter has `name`, `repo`, `settleMs` (how long `new` waits before re-reading a status it
-// set) and these operations:
+// Every adapter has `name`, `repo`, `where` (how messages name it: "the project board"),
+// `settleMs` (how long `new` waits before re-reading a status it set) and these operations:
 // - `fields()`: `{ Status, Priority, Size }`, the names of each in board order;
 // - `option(field, name)`: a value to write; an unknown name refuses with the existing names;
 // - `rank(field, name)`: position in board order, unset or unknown last;
@@ -19,7 +19,7 @@ import { Refusal } from "../github.mjs";
 import { GithubLabels, NAME as LABELS } from "./github-labels.mjs";
 import { GithubProject, NAME as PROJECT } from "./github-project.mjs";
 
-export const DEFAULT_ADAPTER = LABELS;
+const DEFAULT_ADAPTER = LABELS;
 const ADAPTERS = new Map([
   [LABELS, GithubLabels],
   [PROJECT, GithubProject],

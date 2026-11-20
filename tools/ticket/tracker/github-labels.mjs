@@ -4,8 +4,9 @@
 // The label model:
 // - one label per dimension; a write adds the new label first and then removes every other label
 //   of that dimension (REST POST, then DELETE per label), so a label someone else adds meanwhile
-//   is never dropped; a crash in between leaves two labels, which every read refuses, naming the
-//   issue, until a write (the interrupted command run again) repairs it;
+//   is never dropped; a crash in between leaves two labels, which `items()` and `item()` refuse,
+//   naming the issue, until a write repairs it (`ensureStatus`, which `ship` and `block` use when
+//   run again) or the stale label is removed by hand;
 // - an open issue without a `status:` label is Backlog; a closed issue is Done whatever its labels;
 //   writing Done closes the issue and removes its `status:` labels;
 // - names compare case-insensitively, as GitHub's label names do.
@@ -43,7 +44,7 @@ export function labelOf(field, value) {
 }
 
 /** Every label of the model with its colour and description, for `gh label create`. */
-export const LABELS = MODEL.flatMap((dim) =>
+const LABELS = MODEL.flatMap((dim) =>
   dim.values
     .filter((value) => labelOf(dim.field, value) !== null)
     .map((value) => ({
@@ -59,34 +60,41 @@ function labelsOf(names, field) {
   return names.filter((name) => lower(name).startsWith(prefix));
 }
 
-/** `{ value, problem }` of one dimension: a value, none (null), or a problem naming the labels. */
+/**
+ * `{ value, problem, labels }` of one dimension: a value, none (null), or a problem naming the
+ * labels that break the model (`labels`).
+ */
 function readDimension(names, dim) {
   const found = labelsOf(names, dim.field);
   if (found.length > 1) {
-    return { value: null, problem: `${found.length} ${dim.prefix} labels (${found.join(", ")})` };
+    const problem = `${found.length} ${dim.prefix} labels (${found.join(", ")})`;
+    return { value: null, problem, labels: found };
   }
-  if (found.length === 0) return { value: null, problem: null };
+  if (found.length === 0) return { value: null, problem: null, labels: [] };
   const value = dim.values.find((v) => lower(labelOf(dim.field, v) ?? "") === lower(found[0]));
   if (value === undefined) {
-    return { value: null, problem: `${found[0]} is not a ${dim.prefix} of the label model` };
+    const problem = `${found[0]} is not a ${dim.prefix} of the label model`;
+    return { value: null, problem, labels: found };
   }
-  return { value, problem: null };
+  return { value, problem: null, labels: [] };
 }
 
 /**
  * Status, priority and size of an issue `{ state, labels: [names] }`, with the problems of its
- * labels (an empty list when it follows the model).
+ * labels and the labels involved (empty lists when it follows the model).
  */
-export function readLabels(issue) {
+function readLabels(issue) {
   const values = {};
   const problems = [];
+  const involved = [];
   for (const dim of MODEL) {
-    const { value, problem } = readDimension(issue.labels, dim);
+    const { value, problem, labels } = readDimension(issue.labels, dim);
     values[dim.field] = value;
     if (problem !== null) problems.push(problem);
+    involved.push(...labels);
   }
   const status = issue.state === "CLOSED" ? DONE : (values.Status ?? "Backlog");
-  return { status, priority: values.Priority, size: values.Size, problems };
+  return { status, priority: values.Priority, size: values.Size, problems, involved };
 }
 
 /** The issue as `items()` and `item()` hold it: number, state and label names. */
@@ -110,6 +118,7 @@ export class GithubLabels {
   constructor(policy) {
     this.name = NAME;
     this.settleMs = 0;
+    this.where = "the label tracker";
     this.repo = policy.board.repo;
     this.existing = null;
   }
@@ -135,12 +144,19 @@ export class GithubLabels {
     return index === -1 ? Number.MAX_SAFE_INTEGER : index;
   }
 
-  /** Refusal for issues whose labels break the model (`[{ number, problems }]`). */
+  /**
+   * Refusal for issues whose labels break the model (`[{ number, problems, involved }]`): names
+   * each issue, its problem and the command that removes one of the labels involved.
+   */
   broken(issues) {
     const lines = issues.map(({ number, problems }) => `  #${number}: ${problems.join("; ")}`);
+    const fixes = issues.map(
+      ({ number, involved }) =>
+        `gh issue edit ${number} -R ${this.repo} --remove-label <one of ${involved.join(", ")}>`,
+    );
     return new Refusal(
-      `the tracker labels of ${issues.length} issue(s) break the label model (one label per dimension):\n${lines.join("\n")}`,
-      `remove the stale label (gh issue edit <N> -R ${this.repo} --remove-label <label>); a status change that did not finish is completed by running its command again`,
+      `the tracker labels of ${issues.length} issue(s) break the label model (one label per dimension, only its names):\n${lines.join("\n")}`,
+      `keep the label each issue should have and remove the others: ${fixes.join("; ")}. A crash between adding and removing a status label leaves two; ship and block finish their own ticket's change when run again, every other command refuses until the label is removed`,
     );
   }
 
@@ -185,7 +201,7 @@ export class GithubLabels {
   item(n) {
     const ref = this.read(n);
     const read = readLabels(ref);
-    if (read.problems.length) throw this.broken([{ number: n, problems: read.problems }]);
+    if (read.problems.length) throw this.broken([{ ...read, number: n }]);
     return { ref, status: read.status };
   }
 
@@ -254,7 +270,7 @@ export class GithubLabels {
     const path = `repos/${this.repo}/issues/${n}/labels/${encodeURIComponent(name)}`;
     const args = ["api", path, "--method", "DELETE"];
     const result = gh(args);
-    if (result.code === 0 || /HTTP 404/.test(result.out)) return;
+    if (result.code === 0 || /Label does not exist/i.test(result.out)) return;
     throw new Refusal(
       `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
       "check `gh auth status` and the message above, then run the command again (it completes the change)",

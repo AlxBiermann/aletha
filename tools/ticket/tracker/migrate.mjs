@@ -35,10 +35,17 @@ function rowOf(item, content) {
 
 /**
  * Rows of a board export for `repo`: `{ number, state, status, priority, size, labels }`. Drafts
- * and pull requests are dropped; items of another repository are counted in `otherRepo`.
+ * and pull requests are dropped; items of another repository are counted in `otherRepo`. Refuses
+ * JSON that is not an export (no `items` list).
  */
 export function exportRows(json, repo) {
-  const items = Array.isArray(json) ? json : (json?.items ?? []);
+  const items = Array.isArray(json) ? json : json?.items;
+  if (!Array.isArray(items)) {
+    throw new Refusal(
+      "the board export has no items list",
+      "save it with gh project item-list <number> --owner <owner> --format json --limit 1000",
+    );
+  }
   const rows = [];
   let otherRepo = 0;
   for (const item of items) {
@@ -149,8 +156,9 @@ function liveRows(policy, open) {
       "add them to .trellis/policy.json, or pass a saved export with --from <board-export.json>",
     );
   }
-  const rows = withLiveState(trackerFor(policy, PROJECT).items(), open);
-  return { rows, otherRepo: 0 };
+  const project = trackerFor(policy, PROJECT);
+  const rows = withLiveState(project.items(), open);
+  return { rows, otherRepo: project.foreign };
 }
 
 /** Writes one planned change through the label adapter (`ref`: the issue's snapshot). */
@@ -186,6 +194,12 @@ function fileRows(from, repo, open) {
     );
   }
   const exported = exportRows(json, repo);
+  if (exported.rows.length === 0) {
+    throw new Refusal(
+      `the board export ${from} holds no issue of ${repo}`,
+      "export the board that tracks this repository, with --limit above its item count",
+    );
+  }
   return open === null ? exported : { ...exported, rows: withLiveState(exported.rows, open) };
 }
 
@@ -195,7 +209,7 @@ export function migrateLabels({ policy, from, apply, say }) {
   const live = from === undefined || apply;
   const open = live ? new Map(labels.openIssues().map((issue) => [issue.number, issue])) : null;
   const source = from === undefined ? liveRows(policy, open) : fileRows(from, labels.repo, open);
-  const plan = planMigration(source.rows, labels.fields(), from === undefined ? open : null);
+  const plan = planMigration(source.rows, labels.fields(), open);
   for (const line of renderPlan(plan, source.otherRepo)) say(line);
   if (apply) applyPlan(labels, plan, open);
   say(summaryLine(plan, apply));
