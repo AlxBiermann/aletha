@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 93,
+  "hash": "1cbeaa4d6667a338b367b164746573d06ffcbd08d4b88a4ac0cbeddba13d7d8e",
+  "criteria": "- [ ] **P1** `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'export TMPDIR=$(mktemp -d) && pnpm vitest run packages/cli/src/gate/protected-paths.test.ts -t \"policy floor\" >/dev/null; n=$(find \"$TMPDIR\" -maxdepth 1 -name \"trellis-protected-paths-*\" | wc -l); rm -rf \"$TMPDIR\"; echo \"left: $n\"; [ \"$n\" -eq 0 ]'` exits 0 and prints `left: 0`.\n- [ ] **P2** `pnpm vitest run packages/cli/src/gate` passes (`Tests +[1-9][0-9]* passed`).",
+  "frozenAt": "2026-11-20",
+  "changes": []
+}
