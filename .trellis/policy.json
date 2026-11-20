@@ -3,6 +3,7 @@
   "board": { "owner": "AlxBiermann", "number": 1, "repo": "AlxBiermann/trellis" },
   "branchPrefix": "agent/",
   "wip": { "maxInProgress": 1 },
+  "identity": { "agent": "shared" },
   "protectedPaths": [
     ".github/**",
     ".githooks/**",

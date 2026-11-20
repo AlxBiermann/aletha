@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-19
+last_verified: 2026-11-20
 status: verified
 ---
 
@@ -16,6 +16,9 @@ status: verified
   letters, digits or inner single hyphens) and `agentPaths` (a non-empty list of globs with the
   restrictions of `protectedPaths`). One without the other is invalid, naming the missing key
   (`agentPaths: required with codeOwner`).
+- The optional `identity` key (#125) holds `agent`: `"shared"` (the ticket tools act as the
+  ambient login, also when the key is absent) or `"app"` (they act as the agent GitHub App). Any
+  other value is invalid, naming `identity.agent`; a non-object `identity` names `identity`.
 - Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem
   starting with the dotted key path (for example `protectedPaths: …`), and exits 1.

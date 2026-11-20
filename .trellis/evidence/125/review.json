@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "issue": 125,
+  "reviewer": "omp reviewer (Ticket125.Review125; re-reviewed by the same agent in rounds 2 and 3)",
+  "changedHash": "05d83b8655301605a5f064a5623177285d57c4d5bca2e4b727f61f21fdd13205",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/identity.mjs",
+      "line": 80,
+      "summary": "Under `app`, a stored `http.<more specific URL>.extraheader` (e.g. `http.https://github.com/<owner>/<repo>.git.extraheader` in `.git/config` or the global config) beats the App's `http.https://github.com/.extraheader` entries, so the request carries only the stored header while `ship` and the PR body name the App (reproduced with `appGitEnv` and `git ls-remote` against a local server); set the reset and header on the exact origin URL as well, or refuse when `git config --get-urlmatch http.extraheader <origin>` finds a more specific entry, and add that case to the P2 test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/actor.mjs",
+      "line": 32,
+      "summary": "`originUrls` reads only the first URL (`git remote get-url [--push] origin`), so a second push URL such as `git@github.com:…` passes `checkAppRemote` and `git push` also pushes there with the owner's key (confirmed: `--push` prints one URL, `--push --all` both); use `--all` and check every line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.test.mjs",
+      "line": 1457,
+      "summary": "`scratchRepo` copies the repo's `.trellis/policy.json` and passes the real `HOME` without `TRELLIS_APP_CONFIG`, so once #130 sets `identity.agent: \"app\"` every existing stub-gh test of `start`/`ship` selects the App, mints a real token from the owner's config and fails; pin the scratch environment now (`TRELLIS_APP_CONFIG` to a path that cannot exist, or `identity.agent: \"shared\"` in the scratch policy).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/actor.mjs",
+      "line": 75,
+      "summary": "The token is put into the child environment once per call and refreshed only below 10 minutes, but `gh pr checks --watch` may run 15 minutes (`MERGE_TIMEOUT_MS`), so a watch started with 10 to 15 minutes left gets a 401 and `ship` refuses with `a check failed`; require a remaining lifetime above the longest call for such calls, or report a 401 as an expired App token.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1101,
+      "summary": "Two touched functions already over the ratchet limits grow instead of shrinking (`cmdShip` 197 to 229 lines and complexity 42 to 45, `cmdStart` 93 to 96 and 27 to 28, file 1192 to 1249 counted lines; the baseline counts stay equal, so the gate is green); move the identity announcement and the two `gh pr merge` calls into helpers so neither function grows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 82,
+      "summary": "`ghDenied`/`gitDenied` evaluate `actor.login()` before looking at the result, so every App call asks the token worker a second time, and a failed refresh there turns a call that succeeded (e.g. `gh pr create`) into a refusal; resolve the login only when the call failed with a denial.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 69,
+      "summary": "The `id` from `gh api users/<slug>[bot]` is used unchecked, so a response without it yields the author address `undefined+<slug>[bot]@users.noreply.github.com` on commits and `--author-email`; refuse unless `id` is a positive integer.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.mjs",
+      "line": 121,
+      "summary": "`GH_DENIED` treats every `HTTP 403` as a missing App permission, so a rate-limit 403 is reported as `the App needs <permission>` with the next step to grant it; exclude rate-limit answers or name both causes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.mjs",
+      "line": 44,
+      "summary": "`selectIdentity` returns `shared` for any `identity.agent` other than `\"app\"` (only the validator upstream prevents e.g. `\"App\"`), which fails open to the owner's login; refuse values other than `undefined`, `\"shared\"` and `\"app\"`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/body.mjs",
+      "line": 264,
+      "summary": "`mergeLine` hard-codes `protected-paths`, `main` and `.github/ruleset-main.json`, which exist as `PROTECTED_CHECK`, `RULESET_BRANCH` and `EXPECTED_RULESET_FILE` (checklist 13); import the constants.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.mjs",
+      "line": 14,
+      "summary": "`GITHUB_URL`, `gitPermission` and `ANSWER_TIMEOUT_MS` (`tools/identity/sync-token.mjs:16`) are exported without an importer (checklist 14); drop the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/identity.mjs",
+      "line": 204,
+      "summary": "The new 401 branch of `gitDenied` matches `returned error: 401`, but with the App's env (no helper, no prompt) real git answers a 401 with `fatal: could not read Username for '…': terminal prompts disabled` (seen against a local server), so an expired or revoked token on `fetch`/`pull`/`push` still ends as the generic `git … failed` with the next step `check the network`; match that message (and `Authentication failed`) as the rejected-token case and add a `gitDenied` test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 58,
+      "summary": "`checkHeaderWins` asks `--get-urlmatch` for `<origin>/info/refs`, `/git-upload-pack` and `/git-receive-pack`, but git matches `http.<url>.*` once against the remote URL: a stored `http.<origin>/info.extraheader` is never sent (probe: no header without the App env, only the App's with it), so the check refuses a harmless config with `replaces the App's header` and the test at `tools/ticket/identity.test.mjs:438` pins that case; query the origin URL itself and correct the sentence in `docs/architecture.md:719` and in the ticket.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 64,
+      "summary": "The refusal tells the reader that `git config --get-urlmatch http.extraheader <url>` shows the entry, a command that prints the stored Authorization header into the terminal or an agent transcript; name a command that shows only key and origin (e.g. `git config --show-origin --name-only --get-regexp '^http\\..*\\.extraheader$'`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.test.mjs",
+      "line": 337,
+      "summary": "The margin test calls `tokenSource` with a literal 20 minutes, so nothing fails if `defaultTokens` stops passing `TOKEN_MARGIN_MS` or the constant drops below `MERGE_TIMEOUT_MS` (checklist 9: a private copy, not the real artifact); export the constant or assert the `options` `defaultTokens` builds.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/actor.mjs",
+      "line": 26,
+      "summary": "`ROLLBACK` is now defined with the same text in `tools/ticket/actor.mjs:26` and `tools/ticket/identity.mjs:12` (checklist 13); export it from `identity.mjs` and import it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.mjs",
+      "line": 9,
+      "summary": "`IDENTITY_ENV` is still exported, but `tools/ticket/actor.mjs` no longer imports it now that `ROLLBACK` is shared, so the export has no importer (checklist 14); drop the `export`.",
+      "resolution": "wontfix: an unused export with no behaviour; dropping it now would open a fourth review round for one keyword, and #130 (the rollback docs and the identity-aware precheck) is the natural importer."
+    }
+  ]
+}

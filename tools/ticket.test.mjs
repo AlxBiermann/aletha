@@ -38,6 +38,7 @@ import {
   protectedCheckConclusion,
   recordCriteriaChange,
   relatedStatusLines,
+  renderIdentitySection,
   renderPrBody,
   resumeNotice,
   shipPlan,
@@ -1459,6 +1460,8 @@ function scratchRepo({ oldJudge = false } = {}) {
     NO_COLOR: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
+    // Never the owner's App config: a scratch policy that says "app" must refuse, not mint.
+    TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
   };
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
   git("init", "-q", "-b", "main");
@@ -1681,6 +1684,154 @@ describe("start and ship against a stub gh", () => {
       );
       expect(refrozen.stderr).toContain("restore it: git checkout ");
       expect(refrozen.status).toBe(1);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 60_000);
+});
+
+describe("identity section", () => {
+  const autoMerge = { enabled: true, mode: "native", method: "squash" };
+  const app = {
+    kind: "app",
+    login: "trellis-ai-workflow-agent[bot]",
+    appId: 5830059,
+    id: 358649588,
+    email: "358649588+trellis-ai-workflow-agent[bot]@users.noreply.github.com",
+  };
+
+  it("an auto-merge PR as the App: the App pushed, opened and arms it, and authors the squash", () => {
+    const text = renderIdentitySection({
+      facts: app,
+      hits: [],
+      autoMerge,
+      codeOwner: "AlxBiermann",
+    });
+    expect(text).toBe(
+      [
+        "## Identity",
+        "",
+        "- Pushed and opened by `trellis-ai-workflow-agent[bot]` (GitHub App 5830059).",
+        "- Auto-merge: armed by `trellis-ai-workflow-agent[bot]` once the `protected-paths` check passes and the ruleset on `main` matches `.github/ruleset-main.json`, otherwise not armed and this PR waits for the code owner `@AlxBiermann`; the squash commit is authored by `358649588+trellis-ai-workflow-agent[bot]@users.noreply.github.com`.",
+        "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).",
+        "",
+      ].join("\n"),
+    );
+    const poll = renderIdentitySection({
+      facts: app,
+      hits: [],
+      autoMerge: { ...autoMerge, mode: "poll" },
+      codeOwner: "AlxBiermann",
+    });
+    expect(poll).toContain("- Auto-merge: merged by `trellis-ai-workflow-agent[bot]` once");
+  });
+
+  it("a human-merge PR as the App waits for an approval and a merge by the code owner", () => {
+    const hits = [{ file: "tools/x.mjs", pattern: "tools/**" }];
+    const text = renderIdentitySection({ facts: app, hits, autoMerge, codeOwner: "AlxBiermann" });
+    expect(text).toContain(
+      "- Pushed and opened by `trellis-ai-workflow-agent[bot]` (GitHub App 5830059).\n",
+    );
+    expect(text).toContain(
+      "- Auto-merge: not armed: this PR waits for an approval and a merge by the code owner `@AlxBiermann` (it changes protected paths or paths outside agentPaths).\n",
+    );
+    expect(text).not.toContain("armed by");
+    const disabled = { ...autoMerge, enabled: false };
+    expect(
+      renderIdentitySection({
+        facts: app,
+        hits: [],
+        autoMerge: disabled,
+        codeOwner: "AlxBiermann",
+      }),
+    ).toContain("merge by the code owner `@AlxBiermann` (autoMerge.enabled is false).");
+  });
+
+  it("the shared login: named with its reason, no App, no board line", () => {
+    const facts = { kind: "shared", reason: 'identity.agent is "shared" in .trellis/policy.json' };
+    expect(renderIdentitySection({ facts, hits: [], autoMerge, codeOwner: undefined })).toBe(
+      [
+        "## Identity",
+        "",
+        '- Pushed and opened by the shared login (identity.agent is "shared" in .trellis/policy.json).',
+        "- Auto-merge: armed by the shared login once the `protected-paths` check passes and the ruleset on `main` matches `.github/ruleset-main.json`, otherwise not armed and this PR waits for a human; the squash commit gets GitHub's default author.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("replaces the identity section of an earlier ship and keeps hand-added sections", () => {
+    const facts = {
+      kind: "shared",
+      reason: 'TRELLIS_IDENTITY=shared overrides identity.agent "app"',
+    };
+    const section = renderIdentitySection({ facts, hits: [], autoMerge, codeOwner: "AlxBiermann" });
+    const generated = `${renderPrBody(3, "| id |\n", []).trimEnd()}\n\n${section}`;
+    const earlier = `${renderPrBody(3, "| id |\n", []).trimEnd()}\n\n${renderIdentitySection({ facts: app, hits: [], autoMerge, codeOwner: "AlxBiermann" })}\n## Notes\n\nkept\n`;
+    const merged = mergePrBody(earlier, generated);
+    expect(merged.match(/^## Identity$/gm)).toHaveLength(1);
+    expect(merged).toContain("TRELLIS_IDENTITY=shared overrides");
+    expect(merged).not.toContain("GitHub App 5830059");
+    expect(merged.endsWith("## Notes\n\nkept\n")).toBe(true);
+  });
+});
+
+describe("start identity against a stub gh", () => {
+  it("prints the shared line, refuses a bad override and an App without config, rolls back", () => {
+    const scratch = scratchRepo();
+    const ticketWith = (extra, ...args) =>
+      spawnSync(process.execPath, [join(scratch.repo, "tools", "ticket.mjs"), ...args], {
+        cwd: scratch.repo,
+        encoding: "utf8",
+        env: {
+          PATH: `${join(scratch.repo, "..", "bin")}${delimiter}${process.env.PATH}`,
+          HOME: process.env.HOME,
+          NO_COLOR: "1",
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_NOSYSTEM: "1",
+          TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
+          ...extra,
+        },
+      });
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.items = [{ number: 7, status: "Ready" }];
+      });
+      const shared = scratch.ticket("start", "7");
+      expect(shared.stderr).toBe("");
+      expect(shared.stdout.split("\n")[0]).toBe(
+        'start: acting as the shared login (identity.agent is "shared" in .trellis/policy.json)',
+      );
+      expect(shared.status).toBe(0);
+
+      const bad = ticketWith({ TRELLIS_IDENTITY: "bot" }, "start", "7");
+      expect(bad.stderr).toContain('TRELLIS_IDENTITY="bot" is not a valid override');
+      expect(bad.status).toBe(1);
+
+      const policyFile = join(scratch.repo, ".trellis", "policy.json");
+      const policy = JSON.parse(readFileSync(policyFile, "utf8"));
+      writeFileSync(policyFile, JSON.stringify({ ...policy, identity: { agent: "app" } }));
+      scratch.git("commit", "-qam", "chore: act as the App");
+      const app = ticketWith({}, "start", "7");
+      expect(app.stdout).toBe("");
+      expect(app.stderr).toContain(
+        'ticket start: identity.agent is "app", but there is no App config at /nonexistent/agent-app.json',
+      );
+      expect(app.stderr).toContain("roll back for this invocation with TRELLIS_IDENTITY=shared");
+      expect(app.status).toBe(1);
+
+      const rollback = ticketWith({ TRELLIS_IDENTITY: "shared" }, "start", "7");
+      expect(rollback.stderr).toBe("");
+      expect(rollback.stdout.split("\n")[0]).toBe(
+        'start: acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")',
+      );
+      expect(rollback.status).toBe(0);
+
+      // coverage keeps the ambient credentials: no App config needed.
+      const coverage = ticketWith({}, "coverage");
+      expect(coverage.stderr).not.toContain("App config");
+      expect(coverage.stderr).toContain("no evidence for P1, P2 of #7");
     } finally {
       scratch.cleanup();
     }

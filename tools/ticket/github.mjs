@@ -32,8 +32,50 @@ export function withTempFile(content, fn) {
   }
 }
 
+// The identity of the calls below (#125): null acts as the ambient login, exactly as before; an
+// actor (`tools/ticket/actor.mjs`) puts the App's token into the child environment of each call
+// that acts as the App. `useActor(provider)` sets it; the provider runs on the first call.
+let actorProvider = () => null;
+let actor;
+
+export function useActor(provider) {
+  actorProvider = provider;
+  actor = undefined;
+}
+
+/** The actor of this process, or null when the calls act as the ambient (shared) login. */
+export function actingAs() {
+  actor ??= actorProvider();
+  return actor;
+}
+
+/**
+ * What a git subcommand of the ticket tools does on GitHub's side: `remote` calls reach it, `commit`
+ * calls write a commit. Every other subcommand is local and runs as before under any identity.
+ */
+const GIT_ROLES = new Map([
+  ["fetch", "remote"],
+  ["pull", "remote"],
+  ["push", "remote"],
+  ["commit", "commit"],
+  ["merge", "commit"],
+]);
+
+/**
+ * Runs git. Under an actor, a remote call (fetch, pull, push) carries its header and a commit
+ * (commit, merge) names its bot user; a remote call the App lacks the permission for refuses,
+ * naming it. Without an actor, or for any other subcommand, git runs as before.
+ */
 export function git(args) {
-  return run("git", args);
+  const role = GIT_ROLES.get(args[0]);
+  const acting = role === undefined ? null : actingAs();
+  if (acting === null) return run("git", args);
+  const remote = role === "remote";
+  const env = remote ? acting.gitEnv(args) : acting.commitEnv();
+  const result = run("git", args, { env, replaceEnv: true });
+  const denied = remote ? acting.gitDenied(args, result) : null;
+  if (denied) throw denied;
+  return result;
 }
 
 /** Runs git; refuses on failure with its output, returns stdout only (stderr is never data). */
@@ -45,15 +87,33 @@ export function gitOk(args, next = "fix the cause shown above, then run the comm
   return result.stdout;
 }
 
+/** `gh pr merge <pr> <flags…>`; an actor adds `--author-email`, so the squash commit names it. */
+export function mergePr(repo, pr, flags) {
+  const author = actingAs()?.mergeFlags() ?? [];
+  return ghOk(["pr", "merge", String(pr), "-R", repo, ...flags, ...author]);
+}
+
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
 
+/**
+ * Runs gh as the actor (its token in `GH_TOKEN`, no other token variable), or as the ambient login
+ * without one or with `opts.ambient` (the tracker's calls). A call the App lacks the permission
+ * for refuses, naming it; it is never repeated as the ambient login.
+ */
 export function gh(args, opts = {}) {
-  return run("gh", args, { ...opts, env: GH_ENV });
+  const { ambient = false, ...rest } = opts;
+  const acting = ambient ? null : actingAs();
+  if (acting === null) return run("gh", args, { ...rest, env: GH_ENV });
+  const env = { ...acting.ghEnv(args), ...GH_ENV };
+  const result = run("gh", args, { ...rest, env, replaceEnv: true });
+  const denied = acting.ghDenied(args, result);
+  if (denied) throw denied;
+  return result;
 }
 
 /** Runs gh; refuses on failure with its output, returns stdout only (stderr is never data). */
-export function ghOk(args) {
-  const result = gh(args);
+export function ghOk(args, opts = {}) {
+  const result = gh(args, opts);
   if (result.code !== 0) {
     throw new Refusal(
       `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
@@ -63,8 +123,8 @@ export function ghOk(args) {
   return result.stdout;
 }
 
-export function ghJson(args) {
-  const out = ghOk(args);
+export function ghJson(args, opts = {}) {
+  const out = ghOk(args, opts);
   try {
     return JSON.parse(out);
   } catch {
@@ -74,6 +134,11 @@ export function ghJson(args) {
     );
   }
 }
+
+/** The tracker's `gh` (the project board): always the ambient login, see `identityLines`. */
+export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true });
+export const ambientGhOk = (args) => ghOk(args, { ambient: true });
+export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
 export function fetchIssue(repo, n) {
   return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);

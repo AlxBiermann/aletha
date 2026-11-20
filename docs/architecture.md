@@ -699,6 +699,45 @@ correct this paragraph.
   to the owner of `policy.board.repo`. `proofEnv` points `TRELLIS_APP_CONFIG` at a path that
   cannot exist, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_` tokens
   and private-key headers in anything git would commit.
+- **Ticket tools' identity (#125).** `identity.agent` in `.trellis/policy.json` (`"shared"`, also
+  when the key is absent, or `"app"`; both validators accept only these) selects who
+  `tools/ticket.mjs` acts as on GitHub; `selectIdentity` in `tools/ticket/identity.mjs` decides per
+  command. `TRELLIS_IDENTITY=shared` in the environment is the rollback lever: that one invocation
+  acts as the ambient login and says so; any other value is refused. `coverage` always keeps the
+  ambient credentials: it is read-only, and in CI only the workflow token exists, no App config.
+  `start` and `ship` print `acting as <slug>[bot] (GitHub App <id>)` or
+  `acting as the shared login (<reason>)`, and the PR body's `## Identity` section says who pushed
+  and opened the PR and whether and by whom auto-merge is armed. Under `shared` every call is the
+  one it was before. Under `app` (`tools/ticket/actor.mjs`): every `gh` call except the tracker's
+  gets the installation token as `GH_TOKEN`, the other token variables removed; `git fetch`,
+  `pull` and `push` get it as an HTTP header through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/
+  `GIT_CONFIG_VALUE_n` (never argv, so neither `ps` nor an error message shows it): the
+  credential-helper lists (`credential.helper`, and per URL for `https://github.com/` and each of
+  origin's URLs) reset to empty, so no stored login answers a 401, and for the same URLs the extra
+  headers reset and set to `AUTHORIZATION: basic <base64 of x-access-token:<token>>`; no prompt, no
+  askpass program. git sends only the most specific `http.<url>.extraheader` list for the remote
+  URL, and command-line config (`GIT_CONFIG_PARAMETERS`) comes after these entries, so before the
+  first such call `git config --get-urlmatch http.extraheader` must show exactly the App's header
+  for every origin URL; anything else is refused. Every fetch and push URL of `origin` (`--all`)
+  must be an `https://github.com/` URL (an SSH remote would push with the owner's key). git
+  subcommands get this by role, so no call site can forget it: `fetch`, `pull`, `push` carry the
+  header, `commit` and `merge` name the bot user (`<id>+<slug>[bot]@users.noreply.github.com`,
+  from `GET /users/<slug>[bot]`; `start`'s criteria freeze, `ship`'s evidence commit and its merge
+  of `origin/main`), and auto-merge is armed with `--author-email` of that address. The tools are
+  synchronous, so `tools/identity/sync-token.mjs` runs `appTokenSource`
+  (`tools/identity/app-token.mjs`, still the only code that reads the key) in a worker thread and
+  waits with `Atomics.wait`: the token stays in the process's memory, cached by `tokenSource` and
+  minted anew once fewer than 20 minutes remain (the longest call, `gh pr checks --watch`, runs up
+  to 15), and never enters `process.env`, so the gate and evidence runs `ship` starts cannot see
+  it. git hands its environment to the pre-push hook, so `.githooks/pre-push` removes every
+  `GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` before it runs the gate. A call that must act as the App
+  and cannot (no config, a refused mint, GitHub's 403 other than a rate limit, a 401 for an expired
+  or revoked token) is a refusal naming the call and, for a 403, the App permission it needs;
+  nothing is retried as the ambient login. Two things stay on the ambient login, stated in the
+  output: the project board, because an App cannot use a user-owned Project (#127 makes labels the
+  default tracker), and `coverage`. `ship`'s ruleset precheck cannot see bypass actors with an App
+  token, so under `app` it errs and the PR takes the human path until #130 compares the ruleset by
+  identity.
 
 ## Maturity levels
 

@@ -103,4 +103,18 @@ describe("parsePolicy", () => {
     ]);
     expect(issuesOf({ ...owned, agentPaths: [""] })[0]).toMatch(/^agentPaths\.0: /);
   });
+
+  it("accepts identity.agent shared or app, keeps it optional, and names it otherwise", () => {
+    expect(parsePolicy({ ...policy, identity: { agent: "app" } }).identity).toEqual({
+      agent: "app",
+    });
+    expect(parsePolicy({ ...policy, identity: { agent: "shared" } }).identity?.agent).toBe(
+      "shared",
+    );
+    expect(parsePolicy(policy).identity).toBeUndefined();
+    for (const agent of ["bot", "App", "", undefined]) {
+      expect(issuesOf({ ...policy, identity: { agent } })[0]).toMatch(/^identity\.agent: /);
+    }
+    expect(issuesOf({ ...policy, identity: "app" })[0]).toMatch(/^identity: /);
+  });
 });

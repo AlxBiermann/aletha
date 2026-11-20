@@ -1,6 +1,8 @@
 // Ticket markdown: sections, ticket lint, `## Related`, blockers, proof ids, the ticket file of
 // `new`, the branch slug, and the PR title and body `ship` writes. Pure; no IO.
+import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 import { renderReview } from "../review.mjs";
+import { PROTECTED_CHECK } from "./plan.mjs";
 
 const SECTIONS = ["Goal", "Proof criteria", "Scope", "PRD", "Blocked by", "Playbook"];
 /** Playbook → conventional commit type of the PR title. */
@@ -248,6 +250,54 @@ export function renderPrBody(
     protectedList,
     "",
   ].join("\n");
+}
+
+function mergeLine({ facts, hits, autoMerge, codeOwner }) {
+  const owner = codeOwner === undefined ? "a human" : `the code owner \`@${codeOwner}\``;
+  const human = `not armed: this PR waits for an approval and a merge by ${owner}`;
+  if (hits.length > 0) return `${human} (it changes protected paths or paths outside agentPaths)`;
+  if (!autoMerge.enabled) return `${human} (autoMerge.enabled is false)`;
+  const who = facts.kind === "app" ? `\`${facts.login}\`` : "the shared login";
+  const author =
+    facts.kind === "app"
+      ? `the squash commit is authored by \`${facts.email}\``
+      : "the squash commit gets GitHub's default author";
+  const when = autoMerge.mode === "poll" ? "merged by" : "armed by";
+  const conditions = `the \`${PROTECTED_CHECK}\` check passes and the ruleset on \`${RULESET_BRANCH}\` matches \`${EXPECTED_RULESET_FILE}\``;
+  return `${when} ${who} once ${conditions}, otherwise not armed and this PR waits for ${owner}; ${author}`;
+}
+
+/**
+ * The `## Identity` section of the PR body (#125): who pushed and opened the PR, whether and by
+ * whom auto-merge is armed, and, under the App, that the board still uses the ambient login.
+ * `facts`: `{ kind: "app", login, appId, email }` or `{ kind: "shared", reason }`; `hits`: the
+ * files that need a human; `autoMerge` and `codeOwner` from the policy.
+ */
+export function renderIdentitySection(inputs) {
+  const { facts } = inputs;
+  const actor =
+    facts.kind === "app"
+      ? `\`${facts.login}\` (GitHub App ${facts.appId})`
+      : `the shared login (${facts.reason})`;
+  const lines = [
+    "## Identity",
+    "",
+    `- Pushed and opened by ${actor}.`,
+    `- Auto-merge: ${mergeLine(inputs)}.`,
+  ];
+  if (facts.kind === "app") {
+    lines.push(
+      "- Project board: updated with the ambient `gh` login (an App cannot use a user-owned Project).",
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** The PR body `body` with the `## Identity` section of `facts`, `hits` and `policy` appended. */
+export function withIdentity(body, { facts, hits, policy }) {
+  const { autoMerge, codeOwner } = policy;
+  const section = renderIdentitySection({ facts, hits, autoMerge, codeOwner });
+  return `${body.trimEnd()}\n\n${section}`;
 }
 
 /**

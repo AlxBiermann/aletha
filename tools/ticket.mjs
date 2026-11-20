@@ -35,6 +35,7 @@ import {
   reviewRequired,
   reviewedFiles,
 } from "./review.mjs";
+import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
 import { Board, fieldValue } from "./ticket/board.mjs";
 import {
   PLAYBOOKS,
@@ -48,8 +49,10 @@ import {
   prTitle,
   proofIds,
   relatedStatusLines,
+  renderIdentitySection,
   renderPrBody,
   slug,
+  withIdentity,
 } from "./ticket/body.mjs";
 import {
   criteriaHash,
@@ -72,6 +75,7 @@ import {
   git,
   gitOk,
   hasLabel,
+  mergePr,
   openBlockers,
   openIssues,
   openPr,
@@ -81,6 +85,7 @@ import {
   ticketPr,
   trustedMainRed,
   upsertPr,
+  useActor,
   withTempFile,
 } from "./ticket/github.mjs";
 import {
@@ -124,6 +129,7 @@ export {
   recordCriteriaChange,
   relatedStatusLines,
   renderPrBody,
+  renderIdentitySection,
   shipPlan,
   slug,
   trustedMainRed,
@@ -639,6 +645,7 @@ function cmdStart(args, ctx) {
   const n = issueNumber(positional[0]);
   const policy = ctx.policy;
   const repo = policy.board.repo;
+  announceIdentity("start", ctx.identity, say);
   const pickAnother = "pick another ticket: node tools/ticket.mjs next";
 
   const issue = fetchIssue(repo, n);
@@ -1094,6 +1101,7 @@ function cmdShip(args, ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const { mode, method } = policy.autoMerge;
+  const facts = announceIdentity("ship", ctx.identity, say);
 
   // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();
@@ -1251,7 +1259,7 @@ function cmdShip(args, ctx) {
   }
   const criteria = criteriaSection(frozenCriteria(n), liveCriteria(n, issue.body ?? "").text);
   const body = renderPrBody(n, summary.stdout, hits, review, criteria);
-  const pr = upsertPr(repo, branch, title, body);
+  const pr = upsertPr(repo, branch, title, withIdentity(body, { facts, hits, policy }));
   say(`ship: PR ${pr.url}`);
 
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
@@ -1263,7 +1271,7 @@ function cmdShip(args, ctx) {
     const methodFlag = `--${method}`;
     if (plan.arm) {
       inputs.armed = true;
-      ghOk(["pr", "merge", String(pr.number), "-R", repo, "--auto", methodFlag, "--delete-branch"]);
+      mergePr(repo, pr.number, ["--auto", methodFlag, "--delete-branch"]);
     }
     const requiredOnly = plan.wait === "required";
     say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
@@ -1286,7 +1294,7 @@ function cmdShip(args, ctx) {
     // (9) merge once checks are green
     say("ship: checks green, waiting for merge");
     if (mode === "poll") {
-      ghOk(["pr", "merge", String(pr.number), "-R", repo, methodFlag, "--delete-branch"]);
+      mergePr(repo, pr.number, [methodFlag, "--delete-branch"]);
     }
     waitForMerge(repo, pr.number);
   } catch (error) {
@@ -1391,6 +1399,7 @@ function main(argv) {
     return 1;
   }
   let policy;
+  let identity;
   const ctx = {
     get policy() {
       if (policy === undefined) {
@@ -1400,7 +1409,12 @@ function main(argv) {
       }
       return policy;
     },
+    get identity() {
+      identity ??= identityOf(ctx.policy, name);
+      return identity;
+    },
   };
+  useActor(() => actorFor(ctx.identity));
   try {
     command(args, ctx);
     return 0;
