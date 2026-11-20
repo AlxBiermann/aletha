@@ -1,0 +1,2 @@
+policy invalid: p.json
+  identity.agent: Invalid option: expected one of "shared"|"app"
