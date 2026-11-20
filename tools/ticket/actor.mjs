@@ -8,7 +8,7 @@ import { syncTokenSource } from "../identity/sync-token.mjs";
 import { run } from "../lib/sh.mjs";
 import { Refusal, actingAs, ghJson } from "./github.mjs";
 import {
-  IDENTITY_ENV,
+  ROLLBACK,
   appGitEnv,
   authHeader,
   botCommitEnv,
@@ -17,25 +17,28 @@ import {
   ghDenied,
   gitDenied,
   identityLines,
-  requestUrls,
   selectIdentity,
 } from "./identity.mjs";
 import { MERGE_TIMEOUT_MS } from "./wait.mjs";
 
 const TOKEN_MODULE = new URL("../identity/app-token.mjs", import.meta.url).href;
-const ROLLBACK = `roll back for this invocation with ${IDENTITY_ENV}=shared`;
 /**
  * A token handed to a child must outlive it: the longest call (`gh pr checks --watch`) runs up to
  * `MERGE_TIMEOUT_MS`, so the source mints anew once fewer than that plus 5 minutes remain.
  */
-const TOKEN_MARGIN_MS = MERGE_TIMEOUT_MS + 5 * 60 * 1000;
+export const TOKEN_MARGIN_MS = MERGE_TIMEOUT_MS + 5 * 60 * 1000;
+
+/** The options of the default token getter for the config at `configPath`. */
+export function tokenOptions(configPath) {
+  return { env: { [CONFIG_ENV]: configPath }, marginMs: TOKEN_MARGIN_MS };
+}
 
 /** The default token getter: the helper's `appTokenSource` for the config at `configPath`. */
 function defaultTokens(configPath) {
   return syncTokenSource({
     module: TOKEN_MODULE,
     exportName: "appTokenSource",
-    options: { env: { [CONFIG_ENV]: configPath }, marginMs: TOKEN_MARGIN_MS },
+    options: tokenOptions(configPath),
   });
 }
 
@@ -51,18 +54,18 @@ function originUrls(env) {
 }
 
 /**
- * Refuses when a stored `http.<url>.extraheader` more specific than the App's entries would replace
- * the App's header on a request to `urls` (git keeps only the most specific match). The values are
- * compared, never printed.
+ * Refuses when the App's header is not the one git would send to `urls`: a stored
+ * `http.<url>.extraheader` git ranks above the App's entries, or one added after them (for example
+ * through `GIT_CONFIG_PARAMETERS`). The values are compared, never printed.
  */
 function checkHeaderWins(urls, gitEnv, token) {
-  for (const url of urls.flatMap(requestUrls)) {
+  for (const url of urls) {
     const args = ["config", "--get-urlmatch", "http.extraheader", url];
     const shown = run("git", args, { env: gitEnv, replaceEnv: true }).stdout.trim();
     if (shown === authHeader(token)) continue;
     throw new Refusal(
-      `a stored http.extraheader for ${url} replaces the App's header (git config --get-urlmatch http.extraheader ${url} shows it)`,
-      `remove that entry from your git config, or ${ROLLBACK}`,
+      `another http.extraheader would go to ${url} instead of the App's (git config --show-origin --name-only --get-regexp '^http\\..*\\.extraheader$' lists where; GIT_CONFIG_PARAMETERS can hold one too)`,
+      `remove that entry, or ${ROLLBACK}`,
     );
   }
 }

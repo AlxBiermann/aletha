@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tokenSource } from "../identity/app-token.mjs";
-import { appActor } from "./actor.mjs";
+import { TOKEN_MARGIN_MS, appActor, tokenOptions } from "./actor.mjs";
 import { ambientGhJson, gh, ghJson, ghOk, git, mergePr, useActor } from "./github.mjs";
 import {
   appGitEnv,
@@ -25,6 +25,7 @@ import {
   identityLines,
   selectIdentity,
 } from "./identity.mjs";
+import { MERGE_TIMEOUT_MS } from "./wait.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 // Not a GitHub token format: gate:secrets must find nothing here.
@@ -332,17 +333,28 @@ describe("App calls", () => {
         login,
       );
     }).toThrow("(the App needs Workflows: Read and write)");
+    const unread =
+      "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
+    expect(() => {
+      throw gitDenied(["fetch", "origin"], failed(unread), login);
+    }).toThrow("git fetch as probe-app[bot] was rejected by GitHub (HTTP 401");
+    expect(gitDenied(["fetch", "origin"], failed("fatal: unable to connect"), login)).toBeNull();
   });
 
   it("hands each child a token that outlives the longest call", async () => {
+    expect(TOKEN_MARGIN_MS).toBeGreaterThan(MERGE_TIMEOUT_MS);
+    expect(tokenOptions("/cfg/app.json")).toEqual({
+      env: { TRELLIS_APP_CONFIG: "/cfg/app.json" },
+      marginMs: TOKEN_MARGIN_MS,
+    });
     let minted = 0;
     let now = 0;
     const mint = async () => ({ token: `t${++minted}`, expiresAt: 60 * 60 * 1000 });
-    const token = tokenSource({ mint, clock: () => now, marginMs: 20 * 60 * 1000 });
+    const token = tokenSource({ mint, clock: () => now, marginMs: TOKEN_MARGIN_MS });
     expect((await token()).token).toBe("t1");
-    now = 39 * 60 * 1000; // 21 min left
+    now = 60 * 60 * 1000 - TOKEN_MARGIN_MS; // exactly the margin left
     expect((await token()).token).toBe("t1");
-    now = 41 * 60 * 1000; // 19 min left: a 15-minute watch would outlive a 10-minute margin
+    now += 1000; // a call of MERGE_TIMEOUT_MS would no longer fit with room to spare
     expect((await token()).token).toBe("t2");
   });
 });
@@ -435,36 +447,33 @@ describe("git env", () => {
     expect(calls().filter((call) => call.args[0] === "push")).toHaveLength(1);
   });
 
-  it("git env: a stored header more specific than the App's entries is refused before git runs", () => {
+  it("git env: a header that would replace the App's is refused before git runs", () => {
     const dir = tempDir();
     const origin = "https://github.com/AlxBiermann/trellis.git";
-    writeFileSync(
-      join(dir, "deep.cfg"),
-      `[http "${origin}/info"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
-    );
-    const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: join(dir, "deep.cfg") };
+    const env = { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_GLOBAL: join(dir, "stored.cfg") };
     const repo = tempDir();
     execFileSync("git", ["init", "-q", repo], { env });
     execFileSync("git", ["-C", repo, "remote", "add", "origin", origin], { env });
     const tokens = () => ({ token: TOKEN, slug: "probe-app", appId: 42 });
-    const actor = appActor({
-      configPath: "/cfg/app.json",
-      tokens,
-      env: { ...env, GIT_DIR: join(repo, ".git") },
-    });
-    expect(() => actor.gitEnv(["fetch"])).toThrow(
-      `a stored http.extraheader for ${origin}/info/refs replaces the App's header`,
-    );
+    const gitEnv = (extra) =>
+      appActor({
+        configPath: "/cfg/app.json",
+        tokens,
+        env: { ...env, GIT_DIR: join(repo, ".git"), ...extra },
+      }).gitEnv(["fetch"]);
+    // Stored entries for the host, the remote and a deeper path: the App's entries win.
     writeFileSync(
-      join(dir, "deep.cfg"),
-      `[http "${origin}"]\n\textraheader = AUTHORIZATION: basic b2xk\n`,
+      join(dir, "stored.cfg"),
+      ["https://github.com/", origin, `${origin}/info`]
+        .map((url) => `[http "${url}"]\n\textraheader = AUTHORIZATION: basic b2xk\n`)
+        .join(""),
     );
-    const fresh = appActor({
-      configPath: "/cfg/app.json",
-      tokens,
-      env: { ...env, GIT_DIR: join(repo, ".git") },
-    });
-    expect(fresh.gitEnv(["fetch"]).GIT_CONFIG_COUNT).toBe("7");
+    expect(gitEnv({}).GIT_CONFIG_COUNT).toBe("7");
+    // A header added after the App's (GIT_CONFIG_PARAMETERS) would ride along: refused.
+    const parameters = `'http.${origin}.extraheader'='AUTHORIZATION: basic b2xk'`;
+    expect(() => gitEnv({ GIT_CONFIG_PARAMETERS: parameters })).toThrow(
+      `another http.extraheader would go to ${origin} instead of the App's`,
+    );
   });
 
   it("git env: a real git sends exactly the App header and asks no stored login on a 401", async () => {

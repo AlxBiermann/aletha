@@ -715,15 +715,15 @@ correct this paragraph.
   credential-helper lists (`credential.helper`, and per URL for `https://github.com/` and each of
   origin's URLs) reset to empty, so no stored login answers a 401, and for the same URLs the extra
   headers reset and set to `AUTHORIZATION: basic <base64 of x-access-token:<token>>`; no prompt, no
-  askpass program. git keeps only the most specific matching `http.<url>.extraheader`, so before
-  the first such call `git config --get-urlmatch` must show the App's header for every URL git
-  requests from origin (`info/refs`, `git-upload-pack`, `git-receive-pack`); a stored, more
-  specific entry is refused. Every fetch and push URL of `origin` (`--all`) must be an
-  `https://github.com/` URL (an SSH remote would push with the owner's key). git subcommands get
-  this by role, so no call site can forget it: `fetch`, `pull`, `push` carry the header, `commit`
-  and `merge` name the bot user (`<id>+<slug>[bot]@users.noreply.github.com`, from
-  `GET /users/<slug>[bot]`; `start`'s criteria freeze, `ship`'s evidence commit and its merge of
-  `origin/main`), and auto-merge is armed with `--author-email` of that address. The tools are
+  askpass program. git sends only the most specific `http.<url>.extraheader` list for the remote
+  URL, and command-line config (`GIT_CONFIG_PARAMETERS`) comes after these entries, so before the
+  first such call `git config --get-urlmatch http.extraheader` must show exactly the App's header
+  for every origin URL; anything else is refused. Every fetch and push URL of `origin` (`--all`)
+  must be an `https://github.com/` URL (an SSH remote would push with the owner's key). git
+  subcommands get this by role, so no call site can forget it: `fetch`, `pull`, `push` carry the
+  header, `commit` and `merge` name the bot user (`<id>+<slug>[bot]@users.noreply.github.com`,
+  from `GET /users/<slug>[bot]`; `start`'s criteria freeze, `ship`'s evidence commit and its merge
+  of `origin/main`), and auto-merge is armed with `--author-email` of that address. The tools are
   synchronous, so `tools/identity/sync-token.mjs` runs `appTokenSource`
   (`tools/identity/app-token.mjs`, still the only code that reads the key) in a worker thread and
   waits with `Atomics.wait`: the token stays in the process's memory, cached by `tokenSource` and

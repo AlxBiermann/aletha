@@ -9,7 +9,8 @@ import { Refusal, tail } from "./github.mjs";
 export const IDENTITY_ENV = "TRELLIS_IDENTITY";
 /** Read-only commands that keep the ambient credentials: in CI only the workflow token exists. */
 const AMBIENT_COMMANDS = new Set(["coverage"]);
-const ROLLBACK = `roll back for this invocation with ${IDENTITY_ENV}=shared`;
+/** The next step of every refusal that a broken App path causes. */
+export const ROLLBACK = `roll back for this invocation with ${IDENTITY_ENV}=shared`;
 /** The only remote the App's header is sent to. */
 const GITHUB_URL = "https://github.com/";
 
@@ -114,12 +115,6 @@ export function appGitEnv({ env, token, base = GITHUB_URL, urls = [] }) {
   return { ...env, ...added, GIT_CONFIG_COUNT: count, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" };
 }
 
-/** The URLs git requests from a remote `url` over HTTP: a stored header for any of them wins. */
-export function requestUrls(url) {
-  const root = url.replace(/\/+$/, "");
-  return [`${root}/info/refs`, `${root}/git-upload-pack`, `${root}/git-receive-pack`];
-}
-
 /** The noreply address GitHub links to the bot user `{ login, id }`. */
 export function botEmail({ login, id }) {
   return `${id}+${login}@users.noreply.github.com`;
@@ -154,8 +149,14 @@ const GH_DENIED = /HTTP 403|Resource not accessible by integration/i;
 const RATE_LIMITED = /rate limit/i;
 /** GitHub's answer to a token it does not accept (expired or revoked). */
 const REJECTED = /HTTP 401|Bad credentials/i;
+/**
+ * git's answers to a refused App: a 403 or a missing repository for a missing permission, and for
+ * a token GitHub rejects a 401, which git (no helper, no prompt) reports as unreadable credentials.
+ */
 const GIT_DENIED =
-  /The requested URL returned error: 40[134]|Permission to \S+ denied|Repository not found|refusing to allow a GitHub App/i;
+  /The requested URL returned error: 40[34]|Permission to \S+ denied|Repository not found|refusing to allow a GitHub App/i;
+const GIT_REJECTED =
+  /returned error: 401|^fatal: (could not read (Username|Password)|Authentication failed)/im;
 const GIT_WORKFLOWS = /refusing to allow a GitHub App to create or update workflow/i;
 
 /** The App permission of a `gh` call, or null when the table does not know the call. */
@@ -199,9 +200,10 @@ export function ghDenied(args, result, login) {
 
 /** A refusal when the git call `args` failed because GitHub refused the App, else null. */
 export function gitDenied(args, result, login) {
-  if (result.code === 0 || !GIT_DENIED.test(result.out)) return null;
+  if (result.code === 0) return null;
   const call = `git ${args[0]}`;
-  if (/returned error: 401/.test(result.out)) return rejectedRefusal(call, login(), result.out);
+  if (GIT_REJECTED.test(result.out)) return rejectedRefusal(call, login(), result.out);
+  if (!GIT_DENIED.test(result.out)) return null;
   return permissionRefusal(call, login(), gitPermission(args, result.out), result.out);
 }
 
