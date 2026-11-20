@@ -1,0 +1,33 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > names its fields' values in board order 2ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > lists the open issues with status, priority and size, in one call 192ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > reads one issue's status; a closed issue is Done 203ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > an open issue the tracker never saw: Backlog for labels, untracked for the Project 197ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > sets a status, and ensureStatus writes only when it differs 362ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > sets a status through the ref items() returns 284ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > sets Done 267ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > adds a new issue with its fields, status last 387ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > orders Ready issues for next by priority, unset last, then number 188ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > counts work in progress for the WIP limit, the started issue excluded 193ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > refuses an unknown status or priority with the valid names 1ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-labels > names the command that adds an issue by hand 1ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > names its fields' values in board order 207ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > lists the open issues with status, priority and size, in one call 191ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > reads one issue's status; a closed issue is Done 223ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > an open issue the tracker never saw: Backlog for labels, untracked for the Project 201ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > sets a status, and ensureStatus writes only when it differs 312ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > sets a status through the ref items() returns 254ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > sets Done 256ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > adds a new issue with its fields, status last 337ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > orders Ready issues for next by priority, unset last, then number 230ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > counts work in progress for the WIP limit, the started issue excluded 187ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > refuses an unknown status or priority with the valid names 198ms
+ ✓ tools/ticket/tracker/contract.test.mjs > adapter github-project > names the command that adds an issue by hand 1ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  15:38:33
+   Duration  4.96s (tests 99%)
+

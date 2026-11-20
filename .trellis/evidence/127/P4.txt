@@ -1,0 +1,2 @@
+ticket new: unknown Status "Sideways"; existing: Backlog, Ready, In progress, In review, Done
+next: use one of the existing Status names

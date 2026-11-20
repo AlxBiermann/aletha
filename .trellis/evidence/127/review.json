@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 127,
+  "reviewer": "omp task Ticket127.Review127",
+  "changedHash": "ae1f2b350c34ee24c6cbdd43d48c0edffad0b95803505be2d2086924095470d3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket.mjs",
+      "line": 682,
+      "summary": "If `start` is interrupted between the label POST and the DELETE, the issue keeps two `status:` labels, and running `start` again cannot finish the change: `trackedStart` calls `tracker.items()`, which refuses on the issue being started before anything repairs it (the reuse path of `new` hits the same refusal through `item()`), while the refusal hint at `tools/ticket/tracker/github-labels.mjs:143` says running the command again completes it. The Goal promises that a rerun finishes the change. Fix: let `start` and `new` repair or skip the broken labels of their own issue, counting WIP only over the other issues; or drop the promise and name which label to remove.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/127/summary.md",
+      "line": 17,
+      "summary": "The summary (lines 17 and 43) and `docs/architecture.md:191` tell the owner that running the interrupted command again repairs two status labels, which is true only for `ship` and `block`. Fix: correct the text together with the finding above.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/migrate.mjs",
+      "line": 198,
+      "summary": "`--from <export> --apply` already reads the open issues but passes `null` for them, so it never lists the open issues the board does not hold. An export saved without `--limit` (gh's default is 30 items) therefore leaves issues unmigrated without a word. Fix: pass `open` whenever it is known.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/migrate.mjs",
+      "line": 41,
+      "summary": "Input that is not a board export (no `items` array, `{}`, or a `gh issue list` dump) yields zero rows and prints `dry run: 0 issues, nothing written` or `applied: 0 issues` with exit 0, so the command passes on input it does not recognise. Fix: refuse when the export has no `items` array or no issue rows for `board.repo`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/migrate.mjs",
+      "line": 153,
+      "summary": "The live run hard-codes `otherRepo: 0` because the Project adapter's `items()` drops other-repository items without counting them, so the `skipped … in another repository` count the ticket asks for is always 0. The test at `tools/ticket/tracker/github-labels.test.mjs:249` pins that wrong 0 although its stub world holds #9 of `example/other`. Fix: count the dropped items, or have the adapter expose them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/contract.test.mjs",
+      "line": 103,
+      "summary": "The `next` ordering and WIP-count tests (here and in `github-labels.test.mjs` lines 114-135) re-implement the comparator and the In-progress filter instead of running the code in `cmdNext` and `trackedStart`, so they test a private copy. Fix: export pure `readyOrder` and `wipOthers` helpers from `tools/ticket.mjs` and test those.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/index.mjs",
+      "line": 22,
+      "summary": "Three new exports have no importer: `DEFAULT_ADAPTER` here, and `readLabels` (line 80) and `LABELS` (line 46) in `github-labels.mjs`. Fix: make them module-private.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/identity.mjs",
+      "line": 231,
+      "summary": "`identity.mjs` and `tools/ticket/body.mjs:290` hard-code the string `\"github-labels\"` although the adapter name is already defined as a constant. Fix: compare against a name exported from `tools/ticket/tracker/index.mjs`.",
+      "resolution": "wontfix: identity.mjs and body.mjs compare the adapter name as the policy spells it; importing a constant from tools/ticket/tracker/ would add an import from body.mjs (which github.mjs imports) into the tracker folder (whose adapters import github.mjs), an import cycle for two string comparisons"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 257,
+      "summary": "`removeLabel` treats any HTTP 404 as \"already removed\", including a missing issue or a repository the token cannot see. Fix: also require GitHub's `Label does not exist` message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1338,
+      "summary": "`ship`'s human path still sleeps a fixed 3 s (`STATUS_SETTLE_MS`) before re-checking the status, which the label tracker does not need. Fix: use `board.settleMs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 212,
+      "summary": "In the API-cost table, the `github-labels` cells for `ship` and `block` leave out the one `gh label list` before the first label write. Fix: add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 686,
+      "summary": "Under `github-project` the refusal text of `start` changed from `is not on the project board` to `is not on the github-project tracker`, a visible change where the ticket asks for unchanged behaviour. Fix: keep the old wording for the Project adapter, or note the change in the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".dependency-cruiser.cjs",
+      "line": null,
+      "summary": "No dependency-cruiser rule enforces the new boundary \"nothing outside `tools/ticket/tracker/` imports an adapter\"; P8 only greps two files for strings. Fix: in a follow-up, since this file is outside the ticket's scope, add a rule that forbids importing `tools/ticket/tracker/github-*.mjs` from outside that folder, with a fixture that breaks it.",
+      "resolution": "ticket:#177"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 155,
+      "summary": "`broken()` gathers the problem labels of every dimension into one `--remove-label <one of …>` list, so an issue with two `status:` labels and an unknown `priority:` label gets the hint to remove one label from the whole mixed list, when it needs one status label removed and the priority label removed. Fix: build one `gh issue edit` hint per broken dimension.",
+      "resolution": "wontfix: the message line above the hint already names each broken dimension and its labels separately; two broken dimensions on one issue need two crashes or a hand edit, so a per-dimension hint is not worth another round"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 159,
+      "summary": "The refusal hint says every command other than `ship` and `block` refuses until the label is removed, but `migrate-labels --apply` reads through the unchecked `openIssues()` and removes stale labels itself, and `lint` and `coverage` never read the tracker. Fix: limit the wording to `next`, `start` and `new`.",
+      "resolution": "wontfix: the hint is printed only inside a command that read through items() or item() (next, start, new, start's related lines), where it is accurate; docs/architecture.md and summary.md name next, start and new exactly"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 480,
+      "summary": "The new export `priorityOrder` has no importer outside `tools/ticket.mjs`; only `readyQueue` and `othersInProgress` are imported, by the tests. Fix: drop the `export`.",
+      "resolution": "wontfix: it sits with the other exported pure helpers of tools/ticket.mjs that tests import, and #105 splits the file; an unused export costs nothing until then"
+    }
+  ]
+}

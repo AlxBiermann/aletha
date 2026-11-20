@@ -1,0 +1,2 @@
+policy invalid: p.json
+  tracker.adapter: Invalid option: expected one of "github-labels"|"github-project"

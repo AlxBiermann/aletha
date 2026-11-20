@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 127,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The label adapter: status changes add then remove, conflicts refuse and repair, Done closes, labels created once, unknown names refused offline, ranking, WIP, identity lines, migration plan and idempotent apply",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]+ passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/127/P1.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P2",
+      "claim": "Both adapters satisfy one interface: the same scenarios run against github-labels and github-project",
+      "command": "pnpm exec vitest run --config vitest.config.ts --reporter=verbose tools/ticket/tracker/contract.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "(?=[\\s\\S]*adapter github-labels)(?=[\\s\\S]*adapter github-project)[\\s\\S]*Tests +[1-9][0-9]+ passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/127/P2.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P3",
+      "claim": "An unknown tracker adapter is a Stage 1 validation error naming tracker.adapter",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'jq \".tracker.adapter = \\\"linear\\\"\" .trellis/policy.json > p.json && node packages/cli/src/bin.ts policy check p.json'",
+      "expectExit": 1,
+      "expectOutput": "tracker\\.adapter",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/127/P3.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P4",
+      "claim": "Under github-labels an unknown status is refused with the valid names before any gh call",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'mkdir -p nogh && printf '\"'\"'#!/bin/sh\\necho \"$*\" >> %s/nogh/called\\nexit 99\\n'\"'\"' \"$PWD\" > nogh/gh && chmod +x nogh/gh && jq '\"'\"'.tracker.adapter = \"github-labels\"'\"'\"' .trellis/policy.json > p.json && mv p.json .trellis/policy.json && printf '\"'\"'# probe\\n'\"'\"' > t.md || exit 2; PATH=\"$PWD/nogh:$PATH\" node tools/ticket.mjs new t.md --status Sideways; code=$?; if test -e nogh/called; then echo \"gh was called: $(cat nogh/called)\"; exit 3; fi; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "unknown Status \"Sideways\"; existing: Backlog, Ready, In progress, In review, Done",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/127/P4.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P5",
+      "claim": "migrate-labels is a dry run by default: one line per issue to change, then the summary line",
+      "command": "node tools/ticket.mjs migrate-labels --from tools/fixtures/board-items.json",
+      "expectExit": 0,
+      "expectOutput": "^#[0-9]+: status Ready → status:ready[\\s\\S]*^dry run: [0-9]+ issues, nothing written$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/127/P5.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P6",
+      "claim": "An unknown tracker adapter is a Stage 0 validation error naming tracker.adapter",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'jq \".tracker.adapter = \\\"linear\\\"\" .trellis/policy.json > p.json && mv p.json .trellis/policy.json && node tools/ticket.mjs next'",
+      "expectExit": 1,
+      "expectOutput": "\"tracker\\.adapter\" must be one of \"github-labels\", \"github-project\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/127/P6.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P7",
+      "claim": "Behaviour unchanged under github-project: the existing ticket and identity tests lose no line and pass",
+      "command": "! git diff refs/remotes/origin/main...HEAD -- tools/ticket.test.mjs tools/ticket/identity.test.mjs | grep '^-[^-]' && pnpm exec vitest run --config vitest.config.ts tools/ticket.test.mjs tools/ticket/identity.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files +2 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/127/P7.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    },
+    {
+      "id": "P8",
+      "claim": "Only adapters talk to a tracker, and the whole gate is green",
+      "command": "! grep -rn 'projectV2\\|gh project\\|status:ready\\|ticket/board' tools/ticket.mjs tools/ticket/github.mjs && pnpm gate",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/127/P8.txt",
+      "sourceHash": "fc0cfa5b66e96c9c5cd4504cbc2b10662343268f79ae52f5751187cd652cea2a"
+    }
+  ]
+}
