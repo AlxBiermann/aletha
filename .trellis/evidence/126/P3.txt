@@ -1,0 +1,1 @@
+gh (Trellis agent session): refuses gh auth token: the session acts as the GitHub App only, and gh auth login, logout, switch, setup-git, token, refresh and git-credential would change or reveal a login. Use gh and git directly; node tools/identity/agent-session.mjs sets them up.

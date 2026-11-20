@@ -60,7 +60,7 @@
       "complexity": 2
     },
     "tools/hooks/command-guard.mjs": {
-      "complexity": 8,
+      "complexity": 6,
       "max-depth": 9,
       "max-lines": 1,
       "max-lines-per-function": 1

@@ -1,0 +1,103 @@
+#!/bin/sh
+# `gh` of a Trellis agent session (#126, tier "convention"), first on the session's PATH. Every call
+# runs the real gh ($TRELLIS_REAL_GH, set by tools/identity/agent-session.mjs) through
+# `tools/identity/app-token.mjs exec`, which mints an installation token of the GitHub App for this
+# one call and puts it into that child's GH_TOKEN only: no stored login and no long-lived token is
+# used. Without an App config the call fails; it never falls back. `gh auth` subcommands that
+# would change or reveal a login are refused; `gh auth status` without --show-token is allowed.
+# See docs/architecture.md, "Agent sessions".
+set -u
+
+say() {
+  printf 'gh (Trellis agent session): %s\n' "$*" >&2
+}
+
+# A jq filter that reads the environment (`env`, `$ENV`; not a `.env` field) would print the token
+# this call holds.
+check_jq() {
+  if printf '%s\n' "$1" | grep -Eq '(^|[^.[:alnum:]_])[$]?(ENV|env)([^[:alnum:]_]|$)'; then
+    say "refuses the jq filter '$1': it reads the environment, which holds this call's token"
+    exit 1
+  fi
+}
+
+# Every jq filter: the word after -q/--jq (also at the end of a short-flag bundle such as -iq),
+# or attached (--jq=…, -q…, -iq…). Checked over all words, whatever option they might belong to;
+# a checked word is read as a flag too (`--jq --jq '$ENV.X'`).
+jq_next=no
+for arg in "$@"; do
+  if [ "$jq_next" = yes ]; then
+    jq_next=no
+    check_jq "$arg"
+  fi
+  case "$arg" in
+    -q | --jq) jq_next=yes ;;
+    --jq=*) check_jq "${arg#--jq=}" ;;
+    --*) ;;
+    -*q*)
+      rest=${arg#*q}
+      if [ -z "$rest" ]; then jq_next=yes; else check_jq "$rest"; fi
+      ;;
+  esac
+done
+
+# The group and its subcommand as cobra finds them: before them, an option without `=` (other than
+# --help and --version, or a bundle of short flags) takes the next word, `--` included
+# (`gh --hostname github.com auth token`, `gh --secure-storage -- auth token`).
+group=""
+sub=""
+skip=no
+for arg in "$@"; do
+  if [ "$skip" = yes ]; then
+    skip=no
+    continue
+  fi
+  case "$arg" in
+    -- | --*=* | --help | --version) ;;
+    --* | -?) skip=yes ;;
+    -*) ;;
+    *)
+      if [ -z "$group" ]; then
+        group=$arg
+      else
+        sub=$arg
+        break
+      fi
+      ;;
+  esac
+done
+if [ "$group" = auth ]; then
+  # --show-token in any spelling pflag accepts: long, or a short bundle of only -a and -t.
+  for arg in "$@"; do
+    flags=${arg%%=*}
+    case "$arg" in
+      --show-token*) ;;
+      "" | --* | [!-]*) continue ;;
+      -*)
+        case "${flags#-}" in
+          "" | *[!at]*) continue ;;
+          *t*) ;;
+          *) continue ;;
+        esac
+        ;;
+    esac
+    say "refuses gh auth $arg: it prints the session's token"
+    exit 1
+  done
+  if [ "$sub" != status ]; then
+    say "refuses gh auth ${sub:-<none>}: the session acts as the GitHub App only, and gh auth login, logout, switch, setup-git, token, refresh and git-credential would change or reveal a login. Use gh and git directly; node tools/identity/agent-session.mjs sets them up."
+    exit 1
+  fi
+fi
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
+real=${TRELLIS_REAL_GH-}
+if [ -z "$real" ] || [ ! -f "$real" ] || [ ! -x "$real" ]; then
+  say "TRELLIS_REAL_GH is not an executable file; start the session with node tools/identity/agent-session.mjs -- <harness>"
+  exit 1
+fi
+if [ "$(CDPATH='' cd -- "$(dirname -- "$real")" && pwd -P)" = "$here" ]; then
+  say "TRELLIS_REAL_GH names this wrapper; it must name the real gh"
+  exit 1
+fi
+exec node "$here/../app-token.mjs" exec -- "$real" "$@"

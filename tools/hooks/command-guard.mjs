@@ -1,4 +1,5 @@
-// Advisory guard against shell commands that bypass the Trellis ship path or reveal a token.
+// Advisory guard against shell commands that bypass the Trellis ship path, reveal a token, or
+// switch `gh` to a stored login (#126).
 // Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on
 // stdout); hook input it cannot read or parse is denied.
 //
@@ -26,9 +27,11 @@ const WRAPPERS = new Map([
   ["xargs", ["-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-S", "-s"]],
 ]);
 const PNPM_RUNNERS = new Set(["exec", "dlx"]);
+// env's options that take a separate value (BSD and GNU), so the value is not read as the program.
+const ENV_VALUE_FLAGS = ["-u", "--unset", "-P", "-C", "--chdir", "-a", "--argv0"];
 const DECLARATIONS = new Set(["export", "declare", "typeset", "local", "readonly"]);
 const HOOKS_PATH = /core\.hookspath/i;
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 const API_MERGE = /pulls\/[^/\s]+\/merge\b|\b(mergePullRequest|enablePullRequestAutoMerge)\b/;
 // Stands in for a command substitution inside a word, so a word built at run time stays visible.
 const SUBSTITUTION = "$(…)";
@@ -40,6 +43,8 @@ const REASONS = {
   merge: `\`gh pr merge\` and API merges are reserved for ${SHIP}; it enables auto-merge only when policy allows, and protected-path PRs wait for a human merge.`,
   settings: `changing rulesets, branch protection, workflows or repository settings is a human decision. Ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
   token: `\`gh auth token\` hands out the credential that can merge outside the ship path. Use \`gh\` commands directly and finish with ${SHIP}.`,
+  authLogin: `\`gh auth login|logout|switch|setup-git|refresh\` changes which login \`gh\` and git act as; an agent session acts as the GitHub App, set up by \`node tools/identity/agent-session.mjs\`. Use \`gh\` and \`git\` directly and finish with ${SHIP}.`,
+  identityEnv: `assigning GH_CONFIG_DIR, TRELLIS_REAL_GH or a GitHub token variable (GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN) changes which login or which binary \`gh\` acts with; \`node tools/identity/agent-session.mjs\` sets the session's identity. Use \`gh\` directly and finish with ${SHIP}.`,
   force: `force-pushing is blocked. Integrate with \`git merge origin/main\`, then finish with ${SHIP}.`,
   pushNoVerify: `skipping the pre-push gate is blocked. Fix what the gate reports, then finish with ${SHIP}.`,
   pushMain: `pushing to main is blocked. Work on the ticket branch and finish with ${SHIP}.`,
@@ -252,7 +257,7 @@ function resolveProgram(argv) {
     const word = argv[i] ?? "";
     const name = basename(word);
     if (RESERVED.has(word)) i++;
-    else if (name === "env") i = skipOptions(argv, i + 1, ["-u"]);
+    else if (name === "env") i = skipOptions(argv, i + 1, ENV_VALUE_FLAGS);
     else if (name === "timeout") i = skipOptions(argv, i + 1, []) + 1;
     else if (name === "pnpm" && PNPM_RUNNERS.has(argv[i + 1])) i = skipOptions(argv, i + 2, []);
     else if (WRAPPERS.has(name)) i = skipOptions(argv, i + 1, WRAPPERS.get(name));
@@ -285,14 +290,67 @@ const GH_VALUE_FLAGS = new Set([
 ]);
 const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
 const GH_SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
+// `<group> <command>` pairs and the reason they are denied with.
+const GH_DENIED = new Map([
+  ["pr merge", "merge"],
+  ["workflow disable", "settings"],
+  ["repo edit", "settings"],
+]);
+// `gh auth` subcommands that reveal or change the login gh and git act as (#126).
+const AUTH_DENIED = new Map([
+  ["token", "token"],
+  ...["login", "logout", "switch", "setup-git", "refresh"].map((command) => [command, "authLogin"]),
+]);
+
+function isExpanded(word) {
+  return DYNAMIC_WORD.test(word) || REAL_BRACE.test(word);
+}
+
+// After `auth`, or a group the shell expands, any word naming a denied subcommand: auth's own
+// value options (`-u`, `-s`, `-r`, `--git-protocol`) are not in GH_VALUE_FLAGS, so a subcommand
+// may follow their value (`gh auth -u X switch`). After `auth`, also any word the shell expands.
+function checkGhAuth(group, words) {
+  if (group !== "auth" && !isExpanded(group)) return null;
+  for (const word of words) {
+    if (AUTH_DENIED.has(word)) return deny(AUTH_DENIED.get(word));
+    if (group === "auth" && isExpanded(word)) return deny("authLogin");
+  }
+  return null;
+}
+
+// The index of gh's group as cobra finds it: before the group, an option without `=` (other than
+// --help, --version or a bundle of short flags) takes the next word, `--` included, so in
+// `gh --force x --hostname=github.com auth setup-git` the group is `auth`. -1 when there is none.
+function cobraGroupIndex(args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith("-")) return i;
+    const bare = !arg.includes("=") && arg !== "--help" && arg !== "--version";
+    if (bare && (arg.startsWith("--") || arg.length === 2)) i++;
+  }
+  return -1;
+}
+
+// The `auth` verdict under both readings of the words before the group and the subcommand:
+// GH_VALUE_FLAGS (every later word), and cobra's (only the subcommand word it finds).
+function authVerdict(args, positional) {
+  const verdict = checkGhAuth(positional[0] ?? "", positional.slice(1));
+  if (verdict !== null) return verdict;
+  const index = cobraGroupIndex(args);
+  if (index === -1 || args[index] !== "auth") return null;
+  const rest = args.slice(index + 1);
+  const sub = cobraGroupIndex(rest);
+  return sub === -1 ? null : checkGhAuth("auth", [rest[sub]]);
+}
 
 function checkGh(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
   const [group = "", command = ""] = positional;
-  if (group === "pr" && (command === "merge" || DYNAMIC_WORD.test(command))) return deny("merge");
-  if (group === "auth" && command === "token") return deny("token");
-  if (group === "workflow" && command === "disable") return deny("settings");
-  if (group === "repo" && command === "edit") return deny("settings");
+  const denied = GH_DENIED.get(`${group} ${command}`);
+  if (denied !== undefined) return deny(denied);
+  if (group === "pr" && DYNAMIC_WORD.test(command)) return deny("merge");
+  const auth = authVerdict(args, positional);
+  if (auth !== null) return auth;
   if (group !== "api") return ALLOW;
   const endpoints = positional.slice(1);
   if (endpoints.some((endpoint) => GH_SETTINGS_ENDPOINT.test(endpoint))) return deny("settings");
@@ -444,15 +502,27 @@ function checkGit(args) {
   }
 }
 
+// Variables that select the login gh acts as, or the gh the session's wrapper runs (#126); the
+// agent-session launcher sets them, nothing else.
+const IDENTITY_ASSIGNMENT =
+  /^(GH_CONFIG_DIR|GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|TRELLIS_REAL_GH)\+?=/;
+
+// The assignments before the program and, for `export`/`declare`/…, among its arguments: a
+// `core.hooksPath` change or an identity variable is denied.
+function assignmentDenied({ assignments, program, args }) {
+  const declared = DECLARATIONS.has(program) ? args.filter((arg) => ASSIGNMENT.test(arg)) : [];
+  const all = [...assignments, ...declared];
+  if (all.some((assignment) => HOOKS_PATH.test(assignment))) return deny("hooksPath");
+  return all.some((assignment) => IDENTITY_ASSIGNMENT.test(assignment))
+    ? deny("identityEnv")
+    : null;
+}
+
 function checkArgv(argv, depth) {
-  const { assignments, program, args } = resolveProgram(argv);
-  if (assignments.some((assignment) => HOOKS_PATH.test(assignment))) return deny("hooksPath");
-  if (
-    DECLARATIONS.has(program) &&
-    args.some((arg) => ASSIGNMENT.test(arg) && HOOKS_PATH.test(arg))
-  ) {
-    return deny("hooksPath");
-  }
+  const resolved = resolveProgram(argv);
+  const { program, args } = resolved;
+  const assigned = assignmentDenied(resolved);
+  if (assigned !== null) return assigned;
   if (SHELLS.has(program)) {
     const flag = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
     return flag !== -1 && flag + 1 < args.length ? inspect(args[flag + 1], depth + 1) : ALLOW;

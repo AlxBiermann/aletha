@@ -15,6 +15,9 @@ repo-wide.
 
 Done means `ship` printed `merged` or `awaiting human merge`. Never report done on your own judgment.
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
+Once `identity.agent` is `app` in `.trellis/policy.json`, sessions start through the launcher,
+`node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see
+`docs/architecture.md`, "Agent sessions".
 
 ## Ask only for the irreversible
 
@@ -58,6 +61,7 @@ skills, not here.
 | A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                         | `hook:stop`                                                                                                |
 | No push on a red gate; no direct push to main                                                            | `.githooks/pre-push` `ci:gate`                                                                             |
 | No force-push, `--no-verify`, or manual `gh pr merge`                                                    | `hook:command-guard`                                                                                       |
+| No `gh auth` login, logout, switch, setup-git, token, refresh; no setting `GH_CONFIG_DIR` or tokens      | `hook:command-guard` `tools/identity/bin/gh`                                                               |
 | PRs touching protected paths or anything outside `agentPaths` wait for the code owner or a human merge   | `ci:protected-paths` `gate:codeowners` `.github/CODEOWNERS` `.github/ruleset-main.json` `tools/ticket.mjs` |
 | `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                | `ci:ruleset-drift` `tools/ticket.mjs`                                                                      |
 | Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner | `hook:command-guard` `.github/repo-settings.json`                                                          |

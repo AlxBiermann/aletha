@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "issue": 126,
+  "reviewer": "omp reviewer Ticket126.Review126",
+  "changedHash": "60231fdfb04bf9b6b807a24464397466a02f05ae012785928bf82bde4eec0399",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/identity/agent-session.mjs",
+      "line": 103,
+      "summary": "A `~/.netrc` entry for github.com makes git in the session act as the owner without ever calling the App's helper (git sets `CURLOPT_NETRC` optional; in a local 401 test git sent the netrc login and skipped the env-configured helper), and `--check` neither reports it nor fails; fix by refusing to start, or at least reporting it in `--check` as an owner credential and in the docs, when `<home>/.netrc` (or `$NETRC`) has a `machine github.com` or `default` entry.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/identity/bin/gh",
+      "line": 15,
+      "summary": "The wrapper only recognises `auth` as `$1`, so `gh --hostname github.com auth token`, `gh -h github.com auth token`, `gh --show-token=true auth status` and `gh --hostname=github.com auth login` skip the refusal and go on to mint (run with a nonexistent App config: `no App config`, not `refuses`), and cobra accepts flags before the group, so the real `gh` would print the installation token; fix by finding the group as the first positional after skipping options and their values, and add these forms as rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 308,
+      "summary": "The new `gh auth` rules miss flag-reordered forms whose value flag is not in `GH_VALUE_FLAGS`: `gh auth -u X switch`, `gh auth --user X switch`, `gh auth -u X logout`, `gh auth -s project refresh`, `gh auth --scopes project refresh`, `gh auth -r x refresh` and `gh auth --git-protocol https login` are all allowed by `checkCommand` (and so is `gh auth -u X token`); fix by scanning the `auth` group with its own value flags (`-u/--user`, `-s/--scopes`, `-r/--remove-scopes`, `--git-protocol`) or denying when any positional after `auth` is a denied or dynamic subcommand, with a test per form.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/identity/session-check.mjs",
+      "line": 50,
+      "summary": "`probeGhLogin` fails open: a `gh auth status` that exits 0 with an account line the regex does not match (gh ≤ 2.39 prints `Logged in to github.com as <login> (keyring)`; confirmed with a stub) or a probe timeout gives `stored gh login: no` and `reachable: no`, and `gitScope` (line 59) likewise reads any git error as `no`; fix by reporting `yes (unrecognised)` or failing the check when the probe exits 0 without a match, times out, or git exits with anything other than 0 or 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/agent-session.mjs",
+      "line": 72,
+      "summary": "The extra-header reset covers only `https://github.com/` and origin's exact URLs, so a stored `http.https://github.com/<owner>/.extraheader` is still sent to the same repo without `.git` and to other repos (confirmed with `git config --get-urlmatch` in the session env), while `--check` reports `git extra header … outside the session: no`; fix by adding a reset for every `http.<github.com URL>.extraheader` key found in git's config files and reporting those keys in `observeOwner`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/agent-session.mjs",
+      "line": 246,
+      "summary": "`--check` calls `openSession`, whose `prepareConfigDir` creates and chmods `~/.config/trellis/gh-agent`, although the Goal says `--check` changes nothing outside its own child processes; fix by only refusing an existing `hosts.yml` under `--check` and creating the directory when a harness is actually launched.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 468,
+      "summary": "The identity-variable rule misses the append prefix `GH_TOKEN+=x gh pr view 1` and the wrapped form `env -P /usr/bin GH_TOKEN=x gh pr view 1` (macOS `env -P <altpath>` is read as the program), both allowed by `checkCommand`; fix by accepting `+=` in `IDENTITY_ASSIGNMENT`/`ASSIGNMENT` and adding `-P` (and GNU `-C`, `-S`) to `env`'s value options, with tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 303,
+      "summary": "`GH_DYNAMIC_DENIED` covers only a run-time subcommand word, so the variable-indirected group `g=auth; gh $g login` (and `gh auth {login,}`) is allowed; fix by denying a dynamic group word followed by a denied `auth` subcommand, or name these forms as out of scope for #135 in the docs and tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/bin/gh",
+      "line": 50,
+      "summary": "Every wrapped `gh` is an `app-token.mjs exec` child, but none of the guard's exec restrictions apply to it: `TRELLIS_REAL_GH=/usr/bin/env gh` (any executable outside the wrapper directory is accepted) and `gh api user --jq '$ENV.GH_TOKEN'` would print the fresh installation token and both pass `checkCommand`; fix by adding `TRELLIS_REAL_GH` to the denied assignments and listing the jq `env` path under what the tier does not stop in `docs/architecture.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/bin/gh",
+      "line": 28,
+      "summary": "The `-*t*` pattern also refuses an attached short value containing `t`, so `gh auth status -hgithub.com` is refused as printing the token; fix by matching `t` only in a bundle of the boolean short flags (`-t`, `-at`, `-ta`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/agent-session.mjs",
+      "line": 36,
+      "summary": "`SESSION_ENV`, `REAL_GH_ENV` and `probeGhLogin` (`session-check.mjs:44`) are exported without any importer (checklist 14); fix by dropping the `export` or importing them in the test in place of the literal names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/session-check.mjs",
+      "line": 13,
+      "summary": "`GITHUB_URL`, `checkOrigin`, `originUrls` and `withGitConfig` re-implement `GITHUB_URL`, `checkAppRemote`, `configCount`/`appGitEnv` in `tools/ticket/identity.mjs` and `originUrls` in `tools/ticket/actor.mjs` (checklist 13); fix by exporting and reusing the existing ones.",
+      "resolution": "wontfix: the ticket tools' versions throw `Refusal`s whose next step is the `TRELLIS_IDENTITY=shared` rollback and `appGitEnv` adds the App's header rather than a helper, so sharing them means reshaping #125's code outside this ticket's Scope for a few lines each"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/bin/gh",
+      "line": 38,
+      "summary": "The wrapper skips a value only after a fixed option list and stops at `--`, while cobra lets every unknown `--long` (no `=`) and two-character `-x` before the subcommand consume the next word, `--` included, so `gh --secure-storage -- auth token`, `gh --no-refresh -- auth token` and `gh --force x --hostname=github.com auth setup-git` reach the token source instead of the refusal (setup-git accepts stray arguments); fix by mirroring cobra's `stripFlags` until group and subcommand are found, with these forms as rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 319,
+      "summary": "`checkGh` reads the word after an unknown boolean option as the group, so `gh --force x --hostname=github.com auth setup-git` is allowed by `checkCommand` although gh runs `auth setup-git`; fix by treating an unknown option without `=` before the group as taking a value, as cobra does, and add the form to the forbidden tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/bin/gh",
+      "line": 41,
+      "summary": "The new jq refusal misses a bundled short flag, so `gh api -iq '$ENV.GH_TOKEN' user` and `gh api user -iqenv.GH_TOKEN` pass, and a listed value option that is boolean in a command swallows the flag (`gh secret list --user --jq env`), while the docs say the wrapper refuses a jq filter reading the environment; fix by matching `q` inside a short bundle (`-[!-]*q*`) and checking a pending value that is itself `-q`/`--jq`, or word the docs as plain forms only.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/bin/gh",
+      "line": 18,
+      "summary": "`*[Ee][Nn][Vv]*` refuses any filter containing the letters, so legitimate ones such as `gh api repos/o/r/deployments --jq '.[].environment'` fail; fix by matching `$ENV` and `env` only as a whole word that is not a `.field` access, or name the limitation in the refusal message and docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 258,
+      "summary": "`env`'s value options now cover `-u`, `-P` and `-C` but not GNU's long `--chdir <dir>`, so `env --chdir /tmp GH_TOKEN=x gh pr view` is still read as program `tmp` and allowed; fix by adding `--chdir` (and `-a`/`--argv0`) to the list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/identity/bin/gh",
+      "line": 72,
+      "summary": "The show-token scan now matches only `--show-token*`, `-t`, `-t=*`, `-at` and `-ta`, so `gh auth status -aat`, `-tt`, `-taa` and `-at=true` (all refused at e51bdda, all read by pflag as `--show-token`) reach the token source again; fix by refusing any single-dash word whose part before `=` consists only of `a` and `t` and contains `t`, with these four as rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 335,
+      "summary": "`authVerdict`'s cobra reading passes every raw word after `auth` to `checkGhAuth`, option values included, so `gh auth status -h \"$HOST\"` and `gh auth status --hostname $GH_HOST` are now denied as `authLogin` although e51bdda allowed them; fix by locating the subcommand with the same cobra rule (an option without `=` takes the next word) and judging only that word, with both forms as allowed tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/identity/bin/gh",
+      "line": 31,
+      "summary": "The jq pass does `continue` after checking the word behind `-q`/`--jq`, so when that word is itself `--jq` and gh reads the first one as another option's value (`gh issue list --json number --search --jq --jq '$ENV.GH_TOKEN'`), the real filter is never checked; fix by also running the checked word through the flag `case` instead of skipping it.",
+      "resolution": "fixed"
+    }
+  ]
+}
