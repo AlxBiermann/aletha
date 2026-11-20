@@ -94,12 +94,32 @@ function identityModel(policy) {
   }
 }
 
+/** The tracker adapters (#127); an absent `tracker` means the first one. */
+const TRACKER_ADAPTERS = ["github-labels", "github-project"];
+
+/**
+ * The optional tracker (#127): `tracker.adapter` is one of `TRACKER_ADAPTERS`. `board.owner` and
+ * `board.number` (the Project) are checked when present and required with `github-project`.
+ */
+function trackerModel(policy) {
+  if (Object.hasOwn(policy, "tracker")) {
+    checkShape(policy.tracker, { adapter: oneOf(...TRACKER_ADAPTERS) }, "tracker");
+  }
+  const project = policy.tracker?.adapter === "github-project";
+  for (const [key, check] of [
+    ["owner", nonEmptyString],
+    ["number", positiveInteger],
+  ]) {
+    if (Object.hasOwn(policy.board, key)) check(policy.board[key], `board.${key}`);
+    else if (project)
+      fail(`board.${key}`, 'is missing (required with tracker.adapter "github-project")');
+  }
+}
+
 /** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
 const SHAPE = {
   schema: oneOf(1),
   board: {
-    owner: nonEmptyString,
-    number: positiveInteger,
     repo: leaf(
       "<owner>/<repo>",
       (value) => typeof value === "string" && /^[^/\s]+\/[^/\s]+$/.test(value),
@@ -140,6 +160,7 @@ export function validatePolicy(policy) {
   checkShape(policy, SHAPE, "");
   codeOwnerModel(policy);
   identityModel(policy);
+  trackerModel(policy);
   return policy;
 }
 

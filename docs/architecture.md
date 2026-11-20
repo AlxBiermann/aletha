@@ -140,6 +140,84 @@ through the union driver without a conflict. The gain is the manual resolution, 
 `ship` and CI run. If that PR stays mergeable on GitHub instead, GitHub honours the attribute:
 correct this paragraph.
 
+## Ticket tracker
+
+The ticket tools (`tools/ticket.mjs`: `new`, `next`, `start`, `ship`, `block`, `migrate-labels`)
+keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
+`.trellis/policy.json` names (#127, owner decision D1 on #29). Both validators accept exactly
+`github-labels` (also when the key is absent) and `github-project`, and require `board.owner` and
+`board.number` only for `github-project`.
+
+- **Interface.** `trackerFor(policy)` in `tools/ticket/tracker/index.mjs` returns the adapter;
+  its registry there is the only code that knows the adapters, and nothing outside that folder
+  imports one. An adapter has `name`, `repo`, `where`, `settleMs` and `fields()` (Status, Priority,
+  Size names in board order), `option(field, name)` (an unknown name refuses with
+  `unknown <field> "<name>"; existing: …`), `rank(field, name)` (unset last), `items()` (tracked
+  issues of `board.repo` with `ref`, `number`, `title`, `state`, `status`, `priority`, `size`),
+  `item(number)`, `add(issue)`, `set(ref, option)`, `ensureStatus(number, url, option)` (re-read,
+  write only when different) and `addCommand(issue)`. A further adapter (Linear, Jira, a hosted
+  hub) is a file in that folder, an entry in the registry, and its name in both validators;
+  `tools/ticket/tracker/contract.test.mjs` runs the same scenarios against every adapter.
+- **`github-project`** (`github-project.mjs`): a GitHub Project's single-select fields, read over
+  GraphQL (one point per 100 items) and written with `gh project item-add`/`item-edit`, always as
+  the ambient login. An App cannot use a user-owned Project: GitHub's REST endpoints for items of
+  a user-owned project do not accept App installation or user tokens or fine-grained tokens
+  ([GitHub: project items](https://docs.github.com/en/rest/projects/items)), Apps get only an
+  organization "Projects" permission
+  ([GitHub: App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps)),
+  and a user-owned project with private-repository items needs a classic token with `project` and
+  `repo` ([gh-aw: projects](https://github.github.com/gh-aw/reference/auth-projects/)). It suits
+  organization-owned Projects and the owner's token; a failed query's hint names
+  `tracker.adapter`.
+- **`github-labels`** (`github-labels.mjs`): labels on the issues of `board.repo`, written as the
+  identity of the ticket tools (the App under `identity.agent: "app"`; Issues: Read and write).
+  Status `status:backlog`, `status:ready`, `status:in-progress`, `status:in-review`; `Done` is a
+  closed issue, whatever its labels; an open issue without a `status:` label is `Backlog`; writing
+  `Done` closes an open issue and removes its `status:` labels. Priority `priority:p0`…`p2` (rank
+  P0 < P1 < P2 < unset), Size `size:xs`…`size:xl`. Names compare case-insensitively, as GitHub's
+  do; none collides with the other labels (`needs-grooming`, `needs-human`, `tracker` for parent
+  tickets, `main-red`, `protected-paths`, `correction`, the module labels). An unknown name is
+  refused before any GitHub call. A label the repository lacks is created on its first write
+  (`gh label list` once per writing process, then `gh label create --force` with a fixed colour and
+  description).
+- **One label per dimension.** A write adds the new label
+  (`POST /repos/{owner}/{repo}/issues/{n}/labels`), then removes each other label of the dimension
+  (`DELETE …/labels/{name}`; GitHub's `Label does not exist` counts as removed). One
+  `PUT …/labels` replacing the set would need a read first and silently drop a label someone added
+  meanwhile (CI's `main-red`, a human's `needs-human`). A crash between the calls leaves two
+  `status:` labels: `items()` and `item()` refuse while any open issue has two labels of a
+  dimension or an unknown `status:`, `priority:` or `size:` label, naming the issue and the
+  `gh issue edit … --remove-label` command, so `next`, `start` (and its WIP count) and `new` stop
+  instead of counting wrong. `ensureStatus` repairs the issue it writes without reading through
+  them, so `ship` and `block` finish their own ticket's interrupted change when run again; for an
+  interrupted `start` or `new`, the stale label is removed by hand, because the labels alone do
+  not show which of the two was added last.
+- **Process state, not a security boundary.** Anyone with Issues write access, the App included,
+  can set these labels, as anyone with Project access can move a card. Nothing that decides a merge
+  reads them (`protected-paths`, the ruleset and `CODEOWNERS` do). `trustedMainRed` keeps counting a
+  `main-red` label only on an issue the Actions bot filed.
+- **Migration.** `node tools/ticket.mjs migrate-labels [--from <export.json>] [--apply]` reads the
+  Project through `github-project` (or a saved `gh project item-list --format json` export) and
+  the open issues' labels, and plans the labels: one line per issue to change
+  (`#12: status Ready → status:ready; priority P0 → priority:p0; remove status:backlog`), counts of
+  up-to-date, skipped (closed, `Done`, another repository) and unmappable issues with their
+  reasons (an open issue that is `Done` on the board, a name outside the label model), open issues
+  the board does not hold (they read as `Backlog`), then `dry run: <n> issues, nothing written`.
+  `--from` alone makes no GitHub call. `--apply` writes through `github-labels`, changes only what
+  differs, never closes or reopens an issue, and exits 1 while unmappable issues remain.
+- **API cost**, gh calls per command (`n` open issues, `b` board items, 100 per GraphQL page):
+
+  | Command | `github-project`                                                                  | `github-labels`                                                         |
+  | ------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | `next`  | `main-red` list 1, items ⌈b/100⌉, fields 1, then 1 issue view per Ready candidate | `main-red` list 1, open issues ⌈n/100⌉, then the same candidate loop    |
+  | `start` | items ⌈b/100⌉, fields 1, `item-edit` 1                                            | open issues ⌈n/100⌉, label list 1, POST 1, DELETE per stale label       |
+  | `new`   | fields 1, `item-add` 1, `item-edit` per field, 3 s wait, item lookup 1            | issue view 1, label list 1, POST per field, DELETE per stale, re-read 1 |
+  | `ship`  | fields 1, item lookup 1 (+ `item-edit`) per status check                          | issue view 1 per status check, label list 1, POST/DELETE or close       |
+  | `block` | fields 1, item lookup 1 (+ `item-edit`)                                           | issue view 1, label list 1, POST 1, DELETE per stale label              |
+
+  Neither `next` nor the WIP check makes a call per issue, and neither adapter uses
+  `gh project item-list`, which the board code dropped for its cost against the rate limit.
+
 ## Gate architecture
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
@@ -758,10 +836,10 @@ correct this paragraph.
   and cannot (no config, a refused mint, GitHub's 403 other than a rate limit, a 401 for an expired
   or revoked token) is a refusal naming the call and, for a 403, the App permission it needs;
   nothing is retried as the ambient login. Two things stay on the ambient login, stated in the
-  output: the project board, because an App cannot use a user-owned Project (#127 makes labels the
-  default tracker), and `coverage`. `ship`'s ruleset precheck cannot see bypass actors with an App
-  token, so under `app` it errs and the PR takes the human path until #130 compares the ruleset by
-  identity.
+  output: the `github-project` tracker, because an App cannot use a user-owned Project (the
+  `github-labels` tracker acts as the App; "Ticket tracker"), and `coverage`. `ship`'s ruleset
+  precheck cannot see bypass actors with an App token, so under `app` it errs and the PR takes
+  the human path until #130 compares the ruleset by identity.
 - **Agent sessions (#126).** `node tools/identity/agent-session.mjs -- omp` and
   `node tools/identity/agent-session.mjs -- claude` start the harness from the repository root;
   run `node tools/identity/agent-session.mjs --check` first (`--check -- <cmd>` starts `<cmd>`
@@ -851,7 +929,7 @@ Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is n
 
 ## This repo vs. the product
 
-This repo runs Trellis on itself, with five deliberate differences.
+This repo runs Trellis on itself, with six deliberate differences.
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
   from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
@@ -864,6 +942,9 @@ This repo runs Trellis on itself, with five deliberate differences.
   bypass. While agents hold his token they can use that bypass and edit the ruleset too, so the
   rule bites only after the App authors the PRs (#130) and the owner's token is out of the
   sessions' reach (#132). A team keeps `bypass_actors: []`.
+- **Project tracker.** The product's default tracker is `github-labels`; this repo keeps
+  `tracker.adapter: "github-project"` (its board `AlxBiermann/1`) until #130 switches it after
+  `migrate-labels --apply`, because the App cannot use that user-owned Project.
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
   which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.

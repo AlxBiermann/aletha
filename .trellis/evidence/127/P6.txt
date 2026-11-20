@@ -1,0 +1,2 @@
+ticket next: .trellis/policy.json: "tracker.adapter" must be one of "github-labels", "github-project", got "linear"
+next: fix .trellis/policy.json

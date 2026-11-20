@@ -134,7 +134,10 @@ export function botCommitEnv(bot) {
 /** The App permission each `gh` call of the ticket tools needs, by its argument list. */
 const GH_PERMISSIONS = [
   [/^issue (view|list)\b/, "Issues: Read"],
-  [/^issue (create|edit|comment)\b/, "Issues: Read and write"],
+  [/^issue (create|edit|comment|close)\b/, "Issues: Read and write"],
+  [/^label list\b/, "Issues: Read"],
+  [/^label create\b/, "Issues: Read and write"],
+  [/^api \S*\/issues\/\d+\/labels\b/, "Issues: Read and write"],
   [/^pr (view|list)\b/, "Pull requests: Read"],
   [/^pr (create|edit)\b/, "Pull requests: Read and write"],
   [/^pr merge\b/, "Pull requests: Read and write, Contents: Read and write"],
@@ -217,11 +220,16 @@ export function checkAppRemote(urls) {
   );
 }
 
-/** The lines `start` and `ship` print about who they act as. */
+/**
+ * The lines `start` and `ship` print about who they act as; under the App also who reads and
+ * writes the tracker (`facts.tracker`: the label tracker acts as the App, the Project as the
+ * ambient login).
+ */
 export function identityLines(command, facts) {
   if (facts.kind === "shared") return [`${command}: acting as the shared login (${facts.reason})`];
-  return [
-    `${command}: acting as ${facts.login} (GitHub App ${facts.appId})`,
-    `${command}: the project board is read and written with the ambient gh login (an App cannot use a user-owned Project; #127)`,
-  ];
+  const tracker =
+    facts.tracker === "github-labels"
+      ? `${command}: the tracker (issue labels) is read and written as ${facts.login}`
+      : `${command}: the project board is read and written with the ambient gh login (an App cannot use a user-owned Project; #127)`;
+  return [`${command}: acting as ${facts.login} (GitHub App ${facts.appId})`, tracker];
 }
