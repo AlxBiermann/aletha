@@ -1,0 +1,8 @@
+✔ P1 exit 0 → .trellis/evidence/999/P1.txt
+✖ evidence
+
+✖ evidence
+.trellis/evidence/999/summary.md is missing; the diff changes more than Markdown, so write it as the work-ticket skill says (.agents/skills/work-ticket/SKILL.md, step "Summary for the owner")
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+gate: RED (evidence)

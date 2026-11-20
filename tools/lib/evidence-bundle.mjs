@@ -1,12 +1,15 @@
 // The only module that knows the evidence bundle layout: `.trellis/evidence/<N>/evidence.json`,
 // one `P<n>.txt` transcript per run, the optional `review.json` of the `review-pr` skill
-// (validated by `tools/review.mjs`), and `criteria.json`, the proof criteria `ticket.mjs start`
-// froze. Everything that reads a bundle goes through `readBundle`, the criteria through
-// `readCriteria`.
+// (validated by `tools/review.mjs`), `criteria.json`, the proof criteria `ticket.mjs start`
+// froze, and `summary.md`, the agent's summary for the owner (linted by `tools/ticket/summary.mjs`).
+// Everything that reads a bundle goes through `readBundle`, the criteria through `readCriteria`,
+// the summary through `readSummary`.
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { BASE_REF } from "./bundle.mjs";
+import { ROOT, run } from "./sh.mjs";
 
 const ID = /^P\d+$/;
 const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
@@ -23,6 +26,27 @@ const REVIEW_FILE = "review.json";
 /** File name of the frozen proof criteria inside a bundle folder. */
 export const CRITERIA_FILE = "criteria.json";
 
+/** File name of the agent's summary for the owner inside a bundle folder. */
+export const SUMMARY_FILE = "summary.md";
+
+/** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
+const FOLDER_FILES = ["evidence.json", REVIEW_FILE, CRITERIA_FILE, SUMMARY_FILE];
+
+/**
+ * This module's path. CI judges a PR with origin/main's copy of it, whose folder allowlist
+ * rejects a file it does not name: a new bundle file is required only once that copy names it.
+ */
+const JUDGE_MODULE = "tools/lib/evidence-bundle.mjs";
+
+/**
+ * Text of this module on origin/main in the checkout at `root` (the judge CI uses), or null when
+ * it cannot be read.
+ */
+export function judgeBundleSource(root = ROOT) {
+  const shown = run("git", ["show", `${BASE_REF}:${JUDGE_MODULE}`], { cwd: root });
+  return shown.code === 0 ? shown.stdout : null;
+}
+
 /** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
 export function bundleDir(issue) {
   return `${EVIDENCE_ROOT}${issue}/`;
@@ -36,6 +60,11 @@ export function reviewPath(issue) {
 /** Repo-relative POSIX path of the frozen proof criteria for an issue. */
 export function criteriaPath(issue) {
   return `${bundleDir(issue)}${CRITERIA_FILE}`;
+}
+
+/** Repo-relative POSIX path of the agent's summary for the owner. */
+export function summaryPath(issue) {
+  return `${bundleDir(issue)}${SUMMARY_FILE}`;
 }
 
 /** Lowercase hex sha256 of a UTF-8 text: the `hash` of a criteria text. */
@@ -164,10 +193,17 @@ export function validateBundle(bundle, issue) {
   return errors;
 }
 
+/** Whether a folder entry is allowed: a file named in `FOLDER_FILES`, or a transcript of `ids`. */
+function allowedEntry({ name, isFile }, ids) {
+  if (!isFile) return false;
+  const transcript = TRANSCRIPT_FILE.exec(name);
+  return FOLDER_FILES.includes(name) || (transcript !== null && ids.has(transcript[1]));
+}
+
 /**
  * Error strings for the folder of `issue`'s bundle, given its entries (`{ name, isFile }`): it holds
- * only `evidence.json`, `review.json`, `criteria.json` and the `P<n>.txt` transcripts of its runs,
- * and every run's transcript. Pure.
+ * only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt` transcripts
+ * of its runs, and every run's transcript. Pure.
  */
 export function validateFolder(entries, bundle, issue) {
   const dir = bundleDir(issue);
@@ -175,15 +211,13 @@ export function validateFolder(entries, bundle, issue) {
   const ids = new Set(runs.map((r) => r?.id).filter(isProofId));
   const errors = [];
   const present = new Set();
-  for (const { name, isFile } of entries) {
-    const transcript = TRANSCRIPT_FILE.exec(name);
-    const known = name === "evidence.json" || name === REVIEW_FILE || name === CRITERIA_FILE;
-    if (isFile && (known || (transcript && ids.has(transcript[1])))) {
-      present.add(name);
+  for (const entry of entries) {
+    if (allowedEntry(entry, ids)) {
+      present.add(entry.name);
       continue;
     }
     errors.push(
-      `${dir}${name}: unexpected ${isFile ? "file" : "entry"}; a bundle folder holds only evidence.json, ${REVIEW_FILE}, ${CRITERIA_FILE} and the P<n>.txt transcripts of its runs`,
+      `${dir}${entry.name}: unexpected ${entry.isFile ? "file" : "entry"}; a bundle folder holds only ${FOLDER_FILES.join(", ")} and the P<n>.txt transcripts of its runs`,
     );
   }
   for (const id of ids) {
@@ -271,6 +305,25 @@ export function readCriteria(root, issue) {
   }
   const errors = validateCriteria(record, issue);
   return errors.length === 0 ? { criteria: record, errors } : { criteria: null, errors };
+}
+
+/**
+ * Reads the agent's summary of `issue` under `root` (linted by `tools/ticket/summary.mjs`).
+ * Returns `{ text, errors }`: `text` is null when the file is missing or not a regular file.
+ */
+export function readSummary(root, issue) {
+  const file = join(root, summaryPath(issue));
+  let stat;
+  try {
+    stat = lstatSync(file);
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return { text: null, errors: [] };
+    throw error;
+  }
+  if (!stat.isFile()) {
+    return { text: null, errors: [`${summaryPath(issue)}: must be a regular file`] };
+  }
+  return { text: readFileSync(file, "utf8"), errors: [] };
 }
 
 /**

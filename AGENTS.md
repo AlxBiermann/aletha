@@ -48,6 +48,7 @@ skills, not here.
 | `core` is pure; packages import each other only through their entry                                      | `gate:boundaries`                                                                                          |
 | Every proof criterion has a captured, current, re-runnable proof                                         | `gate:evidence` `ci:gate-exec`                                                                             |
 | Code changes are reviewed by a second agent before ship                                                  | `gate:review`                                                                                              |
+| Code PRs open with the agent's linted `summary.md`; the owner's to-dos are generated, never written      | `gate:evidence` `tools/ticket.mjs`                                                                         |
 | Skills follow the Agent Skills spec                                                                      | `gate:skills`                                                                                              |
 | Feature maps follow their format and change with the files they cover                                    | `gate:feature-map` `gate:map-drift`                                                                        |
 | No new size or complexity violation per file; baseline only shrinks                                      | `gate:ratchet`                                                                                             |

@@ -69,8 +69,10 @@ makes it current again. In the second copy, `run` is refused naming `bot/<N>-…
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
-  criteria `ticket.mjs start` froze; Stage 0 validates it, the CLI only allows it) and the run
-  transcripts, also for Stage 0; artifact files therefore live outside `.trellis/evidence/<N>/`.
+  criteria `ticket.mjs start` froze), `summary.md` (the agent's summary for the owner that
+  `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
+  them) and the run transcripts, also for Stage 0; artifact files therefore live outside
+  `.trellis/evidence/<N>/`.
 - An unknown key in `evidence.json` is an error here; Stage 0 ignores it. A misspelt
   `expectOutput` would otherwise drop its assertion silently.
 - `run` needs `--` before the command: options are positional throughout the CLI, so the command's

@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "issue": 146,
+  "reviewer": "omp task/reviewer Ticket146.Review146",
+  "changedHash": "97a686404ec59204987325f277a6f506d716493d63e01e81973055276afc3578",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket.mjs",
+      "line": 1290,
+      "summary": "On every re-ship of an unchanged PR on a merge-by-hand path (no protected file, but the ruleset differs or is unreadable, or `protected-paths` did not pass), `ship` first overwrites the stored body with the pre-settle to-do \"Nothing: merges automatically…\" and then edits it back, so each re-ship makes two `gh pr edit` calls that each restart `gate` and `protected-paths` (both listen to `edited`) where it made none before; when the PR already exists, settle the plan first and upsert once.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/summary.mjs",
+      "line": 96,
+      "summary": "`lintSummary` accepts a fenced block at column 0 in `## After merge`, but `bullets()` keeps only indented continuation lines, so `- Run this:` followed by a fenced `node tools/setup/github.mjs --apply` reaches the PR as \"After merge: Run this:\" with the command dropped and shown nowhere else; either attach non-indented code lines to the preceding bullet or have `listProblems` reject non-indented code in `After merge`, and add the test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/summary.mjs",
+      "line": 60,
+      "summary": "`lintSummary` accepts a fence left open in `## Untested until merge` (the last section), so in the PR body it swallows Proof criteria, Evidence, Review, Protected paths and Identity into one code block, `parseSections` no longer sees them, and `mergePrBody` drops a hand-added `## Notes` on the next ship; reject a fence still open at the end of a section and add the rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 68,
+      "summary": "The heading and fence scan is narrower than GitHub's rendering: a setext heading (`What you need to do` over `---`) or an ATX heading indented 1–3 spaces passes lint and renders as a second H2 in the agent's words, and a fence indented four spaces switches the lint off for the lines after it (an HTML comment there is accepted); reject setext underlines and indented `#` headings, and treat only fences indented at most three spaces as fences.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 287,
+      "summary": "`openedByCodeOwner` takes the opener from the identity of the current `ship` run (as the ticket words it), so a PR opened under `shared` and re-shipped under `app` tells the owner to approve a PR GitHub will not let him approve, and the reverse sends an approvable PR through the bypass; when a PR already exists, read its author (add `author` to `openPr`'s fields) and decide from that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1332,
+      "summary": "When `ship` refuses after the PR went In review (red check, timeout), the catch block disarms auto-merge but leaves the body saying \"Nothing: merges automatically when the checks are green.\", which is then false; either make the pre-merge wording not promise an armed merge or re-render the to-do on the refusal path.",
+      "resolution": "wontfix: a refusal sends the ticket back to In progress and the agent must ship again, which re-renders the to-dos; the owner still has nothing to do meanwhile, and an extra edit on the refusal path would restart CI on a PR that is already failing"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.test.mjs",
+      "line": 222,
+      "summary": "The owner-todo tests pin the merge-by-hand bullet for \"ruleset differs\" and \"auto-merge disabled\" but not for \"ruleset could not be checked\" or \"`protected-paths` concluded failure\"; add both cases so every `humanReason` branch has a pinned bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/evidence.mjs",
+      "line": 49,
+      "summary": "`summaryErrors` diffs against the short name `origin/main` (which a tag of that name shadows) while `judgeBundleSource` beside it uses the full ref and hard-codes it again although `BASE_REF` exists in `tools/lib/bundle.mjs`; use `BASE_REF` in both places (the `review` check has the same older pattern).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/body.mjs",
+      "line": 315,
+      "summary": "`withIdentity` lost its only outside importer and `MERGE_TODOS` and `NO_UPDATE_TODO` in `summary.mjs` are exported for tests only; drop the `export` on `withIdentity` and have the tests pin literal strings or keep one exported constant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 31,
+      "summary": "The placeholder pattern `<[^<>\\n]*>` also rejects autolinks (`<https://…>`) and prose such as \"a < 3 and b > 2\" as placeholders; exclude URL autolinks and require no space after `<`, or say in the message to put such text in a code span.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 125,
+      "summary": "`- none` as a bullet in `## After merge` passes lint and becomes the owner to-do \"After merge: none\"; treat a lone `none` bullet as `none` or reject it with a message to write the bare word.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 83,
+      "summary": "Fence detection still differs from GitHub in two ways: a fence line indented four or more spaces with no bullet above it (GitHub: indented code, not a fence) makes the lint skip the lines after it, so a real `## What you need to do` heading, `<details>` or `TODO` there passes, and a closing fence followed by text (\"``` done\") counts as closed while GitHub keeps the block open to the end of the PR body; count a fence indented four or more spaces only under a bullet, require a closing fence to be bare, and add both rejecting tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 69,
+      "summary": "A heading inside a bullet or a blockquote (`- ## What you need to do`, `> ## …`, or `## …` indented four spaces under a bullet) still passes the heading rule and renders as a heading; reject a `#{1,6} ` run after a bullet or `>` marker and after any indentation outside code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1292,
+      "summary": "For an open PR, `pr` is now the `earlier` object read at the start of `ship`, minutes before the gate and push, and the PR that the settled `upsertPr` returns is ignored, so if that PR is closed meanwhile `upsertPr` creates a new one while disarm, checks and the final line still use the old number and URL; assign `pr` from the settled `upsertPr` call.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1291,
+      "summary": "The rule that fixes the re-ship edits (no pre-settle write for an open PR, one write after settling, a second only if the text changed) sits between spawns in `cmdShip` with no test; move it into a small pure function that returns the bodies to write and pin the new-PR and open-PR cases.",
+      "resolution": "wontfix: the rule is two expressions around the two upsertPr calls, whose no-edit-when-unchanged behaviour prNeedsEdit already pins; a wrapper would move them without removing a spawn or a branch"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 164,
+      "summary": "The `- none` rejection also fires in `## Changes`, where its advice \"write the bare word none instead\" leads straight to \"needs 1–8 bullets\"; give that advice only for sections in `NONE_SECTIONS` and say \"needs a real bullet\" for `Changes`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 344,
+      "summary": "`opener === codeOwner` compares logins case-sensitively, so a `codeOwner` written in another case than GitHub's canonical login (GitHub treats them as equal) yields \"Approve as code owner\" on a PR the owner opened; compare both lower-cased.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 74,
+      "summary": "Three fence layouts still pass the lint but render differently on GitHub: a tab before the marker counts as one character of indentation, so a tab-indented \"fence\" hides a real `## What you need to do`, `<details>` or `TODO` after it; in `## Risks and deviations` and `## Untested until merge` a fence under a bullet whose content sits at column 0 (or a fence indented eight spaces under a bullet) is taken as one closed block, while GitHub ends the list at the column-0 line and treats the indented closer as a new fence that stays open to the end of the PR body; and a closer indented four spaces after a column-0 opener counts as closing. One rule covers all three: the opener is indented with spaces only and sits at column 0–3 or at most three spaces beyond its bullet's text, the closer has the opener's indentation, and every non-blank line between them is indented at least that far in every section; add one rejecting test per layout.",
+      "resolution": "ticket:#151"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/summary.mjs",
+      "line": 42,
+      "summary": "`NESTED_HEADING` allows only one marker before the `#`, so `- - ## What you need to do`, `> > ## Evidence` and `- > # X` still pass and render as headings; allow a run of markers, for example `^(\\s*([-*+]|\\d+[.)]|>)\\s*)+#{1,6}(\\s|$)` beside the plain-indentation case.",
+      "resolution": "ticket:#151"
+    }
+  ]
+}

@@ -24,9 +24,6 @@
       "max-depth": 1,
       "max-params": 1
     },
-    "packages/core/src/evidence.ts": {
-      "complexity": 1
-    },
     "packages/core/src/feature-map.ts": {
       "complexity": 2,
       "max-lines-per-function": 1
@@ -45,9 +42,6 @@
       "complexity": 2
     },
     "tools/gate/checks/corrections.mjs": {
-      "complexity": 1
-    },
-    "tools/gate/checks/evidence.mjs": {
       "complexity": 1
     },
     "tools/gate/checks/protected-paths.mjs": {
@@ -69,7 +63,7 @@
       "complexity": 1
     },
     "tools/lib/evidence-bundle.mjs": {
-      "complexity": 3
+      "complexity": 2
     },
     "tools/lib/glob.mjs": {
       "complexity": 1
@@ -90,8 +84,7 @@
       "complexity": 1
     },
     "tools/ticket/body.mjs": {
-      "complexity": 2,
-      "max-params": 1
+      "complexity": 2
     },
     "tools/ticket/github.mjs": {
       "max-depth": 1
