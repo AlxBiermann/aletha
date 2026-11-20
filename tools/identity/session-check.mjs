@@ -4,7 +4,8 @@
 // nothing themselves; the verdicts are pure. No probe reads a token, a key or a keychain item, and
 // no line names a credential's value: a stored `gh` login is reported by login and storage as
 // `gh auth status` prints them, a git helper or header by its config scope.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { run } from "../lib/sh.mjs";
 
 /** The variables a GitHub token is read from (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, …). */
@@ -16,8 +17,11 @@ export const TIER_LINE =
   "agent session: tier convention: plain gh and git act as the App; a process that runs the real gh by path with the default config dir, reads the keychain, sets its own git config or uses an SSH key still reaches the owner's login (tier isolated: #132)";
 const PROBE_TIMEOUT_MS = 30_000;
 const LINE_LIMIT = 200;
-/** A stored login in `gh auth status`: `… account <login> (<storage>)`. */
-const GH_ACCOUNT = /account (\S+) \(([^)\n]+)\)/;
+/** A stored login in `gh auth status`: `… account <login> (<storage>)`, before gh 2.40 `as <login>`. */
+const GH_ACCOUNT = /\b(?:account|as) (\S+) \(([^)\n]+)\)/;
+const NOT_LOGGED_IN = /not logged in/i;
+/** The URL of an `http.<url>.extraheader` key that git would match against github.com. */
+const GITHUB_KEY_URL = /^https?:\/\/([^/@]*@)?github\.com(:\d+)?([/]|$)/i;
 /** gh's answer to `GET /user` with an installation token. */
 const INTEGRATION = /Resource not accessible by integration|HTTP 403/;
 const QUIET = { NO_COLOR: "1", CLICOLOR: "0", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
@@ -38,59 +42,132 @@ function fileConfigEnv(env) {
 
 /**
  * The stored `gh` login the real `gh` reaches with the owner's config dir (the session's own
- * `agentDir` and every token variable taken away): `{ login, storage }` or null. Only the account
- * line of `gh auth status` is read; its token line (masked by gh) is discarded.
+ * `agentDir` and every token variable taken away): a finding, or null when gh says it is not
+ * logged in. Only the account line of `gh auth status` is read (`account <login> (<storage>)`, or
+ * `as <login> (<storage>)` before gh 2.40); its token line (masked by gh) is discarded. Any other
+ * answer, a timeout included, is reported as unrecognised, never as no.
  */
-export function probeGhLogin({ env, gh, agentDir }) {
+function probeGhLogin({ env, gh, agentDir }) {
   const kept = Object.entries(env).filter(([name]) => !TOKEN_VAR.test(name));
   const probeEnv = { ...Object.fromEntries(kept), ...QUIET };
   if (probeEnv.GH_CONFIG_DIR === agentDir) delete probeEnv.GH_CONFIG_DIR;
   const args = ["auth", "status", "--hostname", "github.com"];
   const result = run(gh, args, { env: probeEnv, replaceEnv: true, timeout: PROBE_TIMEOUT_MS });
   const match = GH_ACCOUNT.exec(result.out);
-  return match === null ? null : { login: match[1], storage: match[2] };
+  if (match !== null) return `${match[1]}, ${match[2]}; the real gh reaches it`;
+  if (result.code === 1 && NOT_LOGGED_IN.test(result.out)) return null;
+  return `unrecognised: gh auth status exited ${result.code}`;
 }
 
-/** The config scope of git's effective `key` for https://github.com/ outside the session, or null. */
-function gitScope({ env, root, key }) {
-  const args = ["config", "--show-scope", "--get-urlmatch", key, GITHUB_URL];
+/** git's effective `credential.helper` for https://github.com/ in git's config files: a finding or null. */
+function gitHelperFinding({ env, root }) {
+  const args = ["config", "--show-scope", "--get-urlmatch", "credential.helper", GITHUB_URL];
   const result = run("git", args, { cwd: root, env: fileConfigEnv(env), replaceEnv: true });
+  if (result.code !== 0 && result.code !== 1) return `unknown: git exited ${result.code}`;
   const [scope = "", value = ""] = result.stdout.replace(/\n$/, "").split("\t");
-  return result.code === 0 && value.trim() !== "" ? scope : null;
+  return result.code === 0 && value.trim() !== "" ? `${scope} config; reset inside` : null;
 }
 
 /**
- * What the owner's environment `env` holds that can act as him on GitHub: a stored `gh` login, a
- * git credential helper or extra header for https://github.com/ in git's config files, an SSH
- * agent socket, and token variables (names only).
+ * The `http.<url>.extraheader` keys of git's config files whose URL is on github.com, by name
+ * only (values are never read): `{ urls, scopes, failed }`, `failed` being git's exit code when
+ * it could not list them. The session resets each of these URLs.
  */
-export function observeOwner({ env, gh, agentDir, root }) {
+export function githubHeaders({ env, root }) {
+  const args = [
+    "config",
+    "--show-scope",
+    "--name-only",
+    "--get-regexp",
+    "^http\\..+\\.extraheader$",
+  ];
+  const result = run("git", args, { cwd: root, env: fileConfigEnv(env), replaceEnv: true });
+  const failed = result.code === 0 || result.code === 1 ? null : result.code;
+  const found = result.stdout
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .map(([scope, key = ""]) => ({ scope, url: key.slice("http.".length, -".extraheader".length) }))
+    .filter(({ url }) => GITHUB_KEY_URL.test(url));
+  return {
+    urls: [...new Set(found.map(({ url }) => url))],
+    scopes: [...new Set(found.map(({ scope }) => scope))],
+    failed,
+  };
+}
+
+function headerFinding({ urls, scopes, failed }) {
+  if (failed !== null) return `unknown: git exited ${failed}`;
+  return urls.length > 0 ? `${urls.length} in ${scopes.join(", ")} config; reset inside` : null;
+}
+
+/**
+ * The netrc file with an entry git's curl would use for github.com (`machine github.com` or
+ * `default`): `$NETRC`, `<home>/.netrc` or `<home>/_netrc`; null when none. The file is parsed for
+ * those two tokens only and never printed.
+ */
+export function netrcFinding({ env, home }) {
+  const files = [env.NETRC, join(home, ".netrc"), join(home, "_netrc")].filter(Boolean);
+  return (
+    files.find((file) => existsSync(file) && netrcNamesGithub(readOrNull(file) ?? "default")) ??
+    null
+  );
+}
+
+/** The text of `file`, or null when it cannot be read (then counted as naming github.com). */
+function readOrNull(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** True when netrc `text` has a `default` entry or a `machine github.com` entry. Pure. */
+export function netrcNamesGithub(text) {
+  const words = text.split(/\s+/);
+  return words.some(
+    (word, i) =>
+      word === "default" || (word === "machine" && words[i + 1]?.toLowerCase() === "github.com"),
+  );
+}
+
+/**
+ * What the owner's environment `env` holds that can act as him on GitHub, each a finding or null:
+ * a stored `gh` login, a git credential helper or extra headers for github.com in git's config
+ * files, a netrc entry for github.com, an SSH agent socket, and token variables (names only).
+ */
+export function observeOwner({ env, gh, agentDir, root, home }) {
   return {
     ghLogin: probeGhLogin({ env, gh, agentDir }),
-    gitHelper: gitScope({ env, root, key: "credential.helper" }),
-    gitHeader: gitScope({ env, root, key: "http.extraheader" }),
+    gitHelper: gitHelperFinding({ env, root }),
+    gitHeaders: headerFinding(githubHeaders({ env, root })),
+    netrc: netrcFinding({ env, home }),
     sshAgent: Boolean(env.SSH_AUTH_SOCK) && existsSync(env.SSH_AUTH_SOCK),
     tokenVars: Object.keys(env).filter((name) => TOKEN_VAR.test(name) && env[name] !== ""),
   };
 }
 
-function yesNo(value, detail) {
-  return value ? `yes (${detail})` : "no";
+function yesNo(finding) {
+  return finding ? `yes (${finding})` : "no";
 }
 
 /** The `owner credential:` lines and whether any of them is reachable. Pure. */
 export function ownerVerdict(owner) {
-  const { ghLogin, gitHelper, gitHeader, sshAgent, tokenVars } = owner;
-  const login = ghLogin && `${ghLogin.login}, ${ghLogin.storage}; the real gh reaches it`;
+  const { ghLogin, gitHelper, gitHeaders, netrc, sshAgent, tokenVars } = owner;
+  const ssh = sshAgent
+    ? "SSH_AUTH_SOCK is removed inside, the socket stays on disk; key files under ~/.ssh are not inspected"
+    : null;
+  const tokens = tokenVars.length > 0 ? `${tokenVars.join(", ")}; removed inside` : null;
   const lines = [
-    `stored gh login outside the session: ${yesNo(ghLogin, login)}`,
-    `git credential helper for ${GITHUB_URL} outside the session: ${yesNo(gitHelper, `${gitHelper} config; reset inside`)}`,
-    `git extra header for ${GITHUB_URL} outside the session: ${yesNo(gitHeader, `${gitHeader} config; reset inside`)}`,
-    `ssh agent socket: ${yesNo(sshAgent, "SSH_AUTH_SOCK is removed inside, the socket stays on disk; key files under ~/.ssh are not inspected")}`,
-    `token variables in the launcher's environment: ${tokenVars.length > 0 ? `${tokenVars.join(", ")} (removed inside)` : "none"}`,
+    `stored gh login outside the session: ${yesNo(ghLogin)}`,
+    `git credential helper for ${GITHUB_URL} outside the session: ${yesNo(gitHelper)}`,
+    `git extra headers for github.com URLs outside the session: ${yesNo(gitHeaders)}`,
+    `netrc entry for github.com: ${yesNo(netrc && `${netrc}; the launcher refuses to start`)}`,
+    `ssh agent socket: ${yesNo(ssh)}`,
+    `token variables in the launcher's environment: ${yesNo(tokens)}`,
   ].map((line) => `owner credential: ${line}`);
-  const reachable = Boolean(ghLogin || gitHelper || gitHeader || sshAgent || tokenVars.length);
-  return { lines, reachable };
+  const found = [ghLogin, gitHelper, gitHeaders, netrc, ssh, tokens];
+  return { lines, reachable: found.some((finding) => finding !== null) };
 }
 
 /**

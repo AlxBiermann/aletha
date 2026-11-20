@@ -12,29 +12,62 @@ say() {
   printf 'gh (Trellis agent session): %s\n' "$*" >&2
 }
 
-if [ "${1-}" = auth ]; then
-  shift
-  sub=""
-  value=no
-  for arg in "$@"; do
-    if [ "$value" = yes ]; then
-      value=no
-      continue
-    fi
-    case "$arg" in
-      --show-token*) say "refuses gh auth $arg: it prints the session's token"; exit 1 ;;
-      -h | --hostname | -u | --user | -p | --git-protocol | -s | --scopes | -r | --remove-scopes) value=yes ;;
-      --*) ;;
-      -*t*) say "refuses gh auth $arg: it prints the session's token"; exit 1 ;;
-      -*) ;;
-      *) [ -n "$sub" ] || sub=$arg ;;
-    esac
-  done
-  if [ "$sub" != status ]; then
-    say "refuses gh auth $sub: the session acts as the GitHub App only, and gh auth login, logout, switch, setup-git, token, refresh and git-credential would change or reveal a login. Use gh and git directly; node tools/identity/agent-session.mjs sets them up."
+# A jq filter that reads the environment would print the token this call holds.
+check_jq() {
+  case "$1" in
+    *[Ee][Nn][Vv]*)
+      say "refuses the jq filter '$1': it reads the environment, which holds this call's token"
+      exit 1
+      ;;
+  esac
+}
+
+# The group and its subcommand are the first two words that are neither options nor the value of
+# an option gh takes a value for; cobra also accepts options before the group
+# (`gh --hostname github.com auth token`).
+group=""
+sub=""
+showtoken=""
+pending=""
+for arg in "$@"; do
+  case "$pending" in
+    jq) pending="" && check_jq "$arg" && continue ;;
+    value) pending="" && continue ;;
+  esac
+  case "$arg" in
+    --) break ;;
+    -q | --jq) pending=jq ;;
+    --jq=*) check_jq "${arg#--jq=}" ;;
+    -q?*) check_jq "${arg#-q}" ;;
+    --show-token*) showtoken=$arg ;;
+    -t | -t?* | -a*t*)
+      if [ -z "$group" ] || [ "$group" = auth ]; then
+        showtoken=$arg
+      elif [ "$arg" = -t ]; then
+        pending=value
+      fi
+      ;;
+    -h | --hostname | -u | --user | -p | --git-protocol | -s | --scopes | -r | --remove-scopes) pending=value ;;
+    -R | --repo | -X | --method | -H | --header | -f | --raw-field | -F | --field | --input | --template | --cache) pending=value ;;
+    -*) ;;
+    *)
+      if [ -z "$group" ]; then
+        group=$arg
+      elif [ -z "$sub" ]; then
+        sub=$arg
+      fi
+      ;;
+  esac
+done
+if [ "$group" = auth ]; then
+  if [ -n "$showtoken" ]; then
+    say "refuses gh auth $showtoken: it prints the session's token"
     exit 1
   fi
-  set -- auth "$@"
+  if [ "$sub" != status ]; then
+    say "refuses gh auth ${sub:-<none>}: the session acts as the GitHub App only, and gh auth login, logout, switch, setup-git, token, refresh and git-credential would change or reveal a login. Use gh and git directly; node tools/identity/agent-session.mjs sets them up."
+    exit 1
+  fi
 fi
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 1

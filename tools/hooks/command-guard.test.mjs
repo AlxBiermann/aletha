@@ -310,6 +310,22 @@ const forbidden = [
   "readonly GH_CONFIG_DIR=/tmp/gh",
   "true && GH_TOKEN=$(cat t) gh pr view 1",
   "sh -c 'GH_CONFIG_DIR=/tmp/gh gh pr view 1'",
+  // First review of #126: flag-reordered, expanded and appended forms
+  "gh auth -u X switch",
+  "gh auth --user X switch",
+  "gh auth -u X logout",
+  "gh auth -s project refresh",
+  "gh auth --scopes project refresh",
+  "gh auth -r x refresh",
+  "gh auth --git-protocol https login",
+  "gh auth -u X token",
+  "g=auth; gh $g login",
+  "gh auth {login,}",
+  "GH_TOKEN+=x gh pr view 1",
+  "env -P /usr/bin GH_TOKEN=x gh pr view 1",
+  "env -C /tmp GH_CONFIG_DIR=/tmp/gh gh pr view 1",
+  "TRELLIS_REAL_GH=/usr/bin/env gh api user",
+  "export TRELLIS_REAL_GH=/bin/sh",
 ];
 
 const allowed = [

@@ -25,6 +25,8 @@ import {
   TOKEN_VAR,
   checkReport,
   firstLine,
+  githubHeaders,
+  netrcFinding,
   observeOwner,
   observeSession,
   ownerVerdict,
@@ -33,9 +35,9 @@ import {
 /** The directory of the `gh` wrapper, relative to the checkout. */
 export const BIN_DIR = join("tools", "identity", "bin");
 /** Marker of a session this launcher started; #132's doctor reads it. */
-export const SESSION_ENV = "TRELLIS_AGENT_SESSION";
+const SESSION_ENV = "TRELLIS_AGENT_SESSION";
 /** The real `gh` the wrapper runs; set by the launcher only. */
-export const REAL_GH_ENV = "TRELLIS_REAL_GH";
+const REAL_GH_ENV = "TRELLIS_REAL_GH";
 /** Variables the session never inherits besides the token variables. */
 const DROPPED = new Set(["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"]);
 const API_TIMEOUT_MS = 30_000;
@@ -60,15 +62,15 @@ export function appHelper({ root, node }) {
 
 /**
  * The session's git config entries, in order: both credential-helper lists reset (an empty value
- * empties the list), the extra headers reset for https://github.com/ and each of `originUrls`
+ * empties the list), the extra headers reset for https://github.com/ and each of `headerUrls`
  * (git sends only the most specific list), then the App's helper for https://github.com.
  */
-function gitEntries({ root, node, originUrls }) {
+function gitEntries({ root, node, headerUrls }) {
   const entries = [
     ["credential.helper", ""],
     ["credential.https://github.com.helper", ""],
   ];
-  for (const scope of new Set([GITHUB_URL, ...originUrls])) {
+  for (const scope of new Set([GITHUB_URL, ...headerUrls])) {
     entries.push([`http.${scope}.extraheader`, ""]);
   }
   entries.push(["credential.https://github.com.helper", appHelper({ root, node })]);
@@ -96,11 +98,12 @@ function sessionPath(path, bin) {
  * The session environment, pure: `env` (the launcher's) without token variables,
  * `GIT_CONFIG_PARAMETERS` and `SSH_AUTH_SOCK`; the wrapper directory of `root` first on `PATH`;
  * `gh` (the real binary) for the wrapper; an empty `GH_CONFIG_DIR` under `home`; the App config
- * path `config`; git's helpers replaced by the App's helper run with `node` (`originUrls` for the
- * header resets); and `identity` (`{ login, id }`, the App's bot user) as commit author and
+ * path `config`; git's helpers replaced by the App's helper run with `node`, and the extra headers
+ * reset for `headerUrls` (origin's URLs and every github.com URL git's config files name in an
+ * extra-header key); and `identity` (`{ login, id }`, the App's bot user) as commit author and
  * committer.
  */
-export function sessionEnv({ env, root, home, identity, gh, config, originUrls, node }) {
+export function sessionEnv({ env, root, home, identity, gh, config, headerUrls, node }) {
   const kept = Object.entries(env).filter(([name]) => !TOKEN_VAR.test(name) && !DROPPED.has(name));
   const base = {
     ...Object.fromEntries(kept),
@@ -113,7 +116,7 @@ export function sessionEnv({ env, root, home, identity, gh, config, originUrls, 
     GIT_ASKPASS: "",
     ...botCommitEnv(identity),
   };
-  return withGitConfig(base, gitEntries({ root, node, originUrls }));
+  return withGitConfig(base, gitEntries({ root, node, headerUrls }));
 }
 
 function realDir(dir) {
@@ -173,13 +176,38 @@ function originUrls(root, env) {
   });
 }
 
-/** Creates the empty `gh` config dir (mode 700); refuses one that holds a stored login. */
-function prepareConfigDir(dir) {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  chmodSync(dir, 0o700);
+/**
+ * The empty `gh` config dir: refused when it holds a stored login; created with mode 700 only
+ * when `create` (a launch), so `--check` alone changes nothing.
+ */
+function prepareConfigDir(dir, create) {
   if (existsSync(join(dir, "hosts.yml"))) {
     throw new Error(`${dir} holds a stored gh login (hosts.yml); remove that file and start again`);
   }
+  if (!create) return;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+}
+
+/**
+ * The URLs whose extra headers the session resets: origin's and every github.com URL that git's
+ * config files name in an `http.<url>.extraheader` key. Refuses a netrc entry for github.com
+ * (git's curl would send its login before asking the App's helper) and a config git cannot list.
+ */
+function headerUrls({ root, env, home, urls }) {
+  const netrc = netrcFinding({ env, home });
+  if (netrc !== null) {
+    throw new Error(
+      `${netrc} has an entry for github.com (or a default entry), which git would use instead of the App; remove that entry and start again`,
+    );
+  }
+  const headers = githubHeaders({ env, root });
+  if (headers.failed !== null) {
+    throw new Error(
+      `git config --get-regexp exited ${headers.failed}; the extra headers to reset are unknown`,
+    );
+  }
+  return [...urls, ...headers.urls];
 }
 
 /**
@@ -214,16 +242,29 @@ function sessionBasics(io) {
   return { root, home, tokens, gh, config: appConfigPath(io.env) };
 }
 
-/** Checks origin and the config dir, mints once (slug and bot user), builds the environment. */
-async function openSession(io, basics) {
+/**
+ * Checks origin, netrc and the config dir (`create`: make it), mints once (slug and bot user),
+ * and builds the environment.
+ */
+async function openSession(io, basics, create) {
   const { root, home, tokens, gh, config } = basics;
   const urls = originUrls(root, io.env);
   checkOrigin(urls);
+  const resets = headerUrls({ root, env: io.env, home, urls });
   const agentDir = agentConfigDir(home);
-  prepareConfigDir(agentDir);
+  prepareConfigDir(agentDir, create);
   const identity = botIdentity(await tokens(), { env: io.env, gh, agentDir });
   const node = io.node ?? process.execPath;
-  const env = sessionEnv({ env: io.env, root, home, identity, gh, config, originUrls: urls, node });
+  const env = sessionEnv({
+    env: io.env,
+    root,
+    home,
+    identity,
+    gh,
+    config,
+    headerUrls: resets,
+    node,
+  });
   return { env, identity, helper: appHelper({ root, node }) };
 }
 
@@ -235,15 +276,15 @@ function sharedWarning(policy) {
 
 /**
  * `--check`: the owner findings first (printed before anything is minted), then the session's
- * identity; returns the exit code and the session.
+ * identity; returns the exit code and the session. `create` makes the config dir for a launch.
  */
-async function runCheck(io, basics, policy) {
+async function runCheck(io, basics, { policy, create }) {
   const { root, home, gh } = basics;
   const agentDir = agentConfigDir(home);
-  const owner = (io.observeOwner ?? observeOwner)({ env: io.env, gh, agentDir, root });
+  const owner = (io.observeOwner ?? observeOwner)({ env: io.env, gh, agentDir, root, home });
   const { lines, reachable } = ownerVerdict(owner);
   io.stdout.write(`${lines.join("\n")}\n`);
-  const session = await openSession(io, basics);
+  const session = await openSession(io, basics, create);
   const observed = (io.observeSession ?? observeSession)({ env: session.env, root });
   const expected = {
     repo: policy.board.repo,
@@ -299,13 +340,14 @@ async function session(args, io) {
   notes.write(`${TIER_LINE}\n`);
   const warning = sharedWarning(policy);
   if (warning !== null) notes.write(`${warning}\n`);
+  const create = args.command.length > 0;
   let opened;
   if (args.check) {
-    const checked = await runCheck(io, basics, policy);
-    if (checked.code !== 0 || args.command.length === 0) return checked.code;
+    const checked = await runCheck(io, basics, { policy, create });
+    if (checked.code !== 0 || !create) return checked.code;
     opened = checked.session;
   } else {
-    opened = await openSession(io, basics);
+    opened = await openSession(io, basics, create);
   }
   const { login, appId } = opened.identity;
   io.stderr.write(

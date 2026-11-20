@@ -28,6 +28,7 @@ import {
 import {
   TIER_LINE,
   checkReport,
+  netrcNamesGithub,
   observeOwner,
   observeSession,
   ownerVerdict,
@@ -62,22 +63,28 @@ function writeExec(file, text) {
   return file;
 }
 
-/** A stand-in for the real gh that records each run in `<dir>/ran` and answers a few calls. */
-function stubGh(name) {
-  const bin = dir(name);
-  writeExec(
-    join(bin, "gh"),
-    `#!/bin/sh
-echo "$*" >> "${bin}/ran"
-if [ "$1 $2" = "auth status" ]; then
-  if [ -f "\${GH_CONFIG_DIR:-$HOME/.config/gh}/hosts.yml" ]; then
+/** `gh auth status` of a stub: logged in when the config dir holds `hosts.yml` (gh ≥ 2.40 wording). */
+const LOGGED_IN_WHEN_HOSTS = `if [ -f "\${GH_CONFIG_DIR:-$HOME/.config/gh}/hosts.yml" ]; then
     echo "github.com"
     echo "  ✓ Logged in to github.com account owner (keyring)"
     echo "  - Token: ${OWNER_SECRET}"
     exit 0
   fi
   echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2
-  exit 1
+  exit 1`;
+
+/**
+ * A stand-in for the real gh that records each run in `<dir>/ran` and answers a few calls;
+ * `authStatus` is the shell body of its `gh auth status`.
+ */
+function stubGh(name, authStatus = LOGGED_IN_WHEN_HOSTS) {
+  const bin = dir(name);
+  writeExec(
+    join(bin, "gh"),
+    `#!/bin/sh
+echo "$*" >> "${bin}/ran"
+if [ "$1 $2" = "auth status" ]; then
+  ${authStatus}
 fi
 case "$2" in
   users/*) echo 4242 ;;
@@ -134,7 +141,7 @@ describe("sessionEnv", () => {
     identity: IDENTITY,
     gh: "/opt/homebrew/bin/gh",
     config: "/home/a/.config/trellis/agent-app.json",
-    originUrls: [origin],
+    headerUrls: [origin],
     node: "/usr/local/bin/node",
   });
   const helper =
@@ -257,7 +264,7 @@ describe("git in the session", () => {
       identity: IDENTITY,
       gh: "/nonexistent/gh",
       config: NO_CONFIG,
-      originUrls: [],
+      headerUrls: [],
       node: NODE,
     });
     const result = fill(env);
@@ -304,6 +311,41 @@ describe("gh wrapper", () => {
       expect(result.ran).toBe(false);
     },
   );
+
+  it.each([
+    ["--hostname", "github.com", "auth", "token"],
+    ["-h", "github.com", "auth", "token"],
+    ["--hostname=github.com", "auth", "login"],
+    ["auth", "-u", "X", "switch"],
+    ["auth", "--git-protocol", "https", "login"],
+    ["auth"],
+  ])("refuses gh %s … with options before the group or the subcommand", (...args) => {
+    const result = wrapper(args);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("refuses gh auth");
+    expect(result.ran).toBe(false);
+  });
+
+  it.each([
+    [["--show-token=true", "auth", "status"]],
+    [["api", "user", "--jq", "$ENV.GH_TOKEN"]],
+    [["api", "user", "-qenv.GH_TOKEN"]],
+    [["api", "user", "--jq=.x | env"]],
+  ])("refuses %j, which would print this call's token", (args) => {
+    const result = wrapper(args);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/refuses .*token/);
+    expect(result.ran).toBe(false);
+  });
+
+  it.each([
+    [["auth", "status", "-hgithub.com"]],
+    [["issue", "view", "1", "--json", "body", "--jq", ".body"]],
+    [["issue", "create", "-t", "auth", "-b", "token"]],
+  ])("passes %j on to the token source", (args) => {
+    const result = wrapper(args, { TRELLIS_APP_CONFIG: NO_CONFIG });
+    expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
+  });
 
   it("never runs the real gh without an App config, gh auth status included", () => {
     for (const args of [
@@ -440,6 +482,36 @@ describe("main", () => {
     });
     expect(run.code).toBe(3);
   });
+
+  it("refuses a netrc entry for github.com before it mints", async () => {
+    const home = dir("netrc-home");
+    writeFileSync(
+      join(home, ".netrc"),
+      `machine github.com login owner password ${OWNER_SECRET}\n`,
+    );
+    const run = await launchWith({ name: "netrc", argv: ["--", "omp"], extraEnv: { HOME: home } });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain("has an entry for github.com");
+    expect(run.err).not.toContain(OWNER_SECRET);
+    expect(run.minted()).toBe(0);
+  });
+
+  it("resets every github.com extra header git's config files name, so none reaches any repository", async () => {
+    const home = dir("header-home");
+    writeFileSync(
+      join(home, ".gitconfig"),
+      `[http "https://github.com/Owner/"]\n\textraheader = X: ${OWNER_SECRET}\n`,
+    );
+    const run = await launchWith({ name: "header", argv: ["--", "omp"], extraEnv: { HOME: home } });
+    expect(run.code).toBe(0);
+    for (const url of ["https://github.com/Owner/other.git", "https://github.com/Owner/r"]) {
+      const shown = git(["config", "--get-urlmatch", "http.extraheader", url], {
+        cwd: run.root,
+        env: run.launched.env,
+      });
+      expect(shown.stdout.trim()).toBe("");
+    }
+  });
 });
 
 /** The observations of a session whose gh holds an installation token for exactly `REPO`. */
@@ -454,64 +526,86 @@ function appSession(helper, overrides = {}) {
 }
 
 describe("--check: owner credential", () => {
-  it("owner credential reachable: names a stored gh login, git helper and header, ssh agent, token variable", () => {
-    const home = dir("reach-home");
-    dir("reach-home", ".config", "gh");
-    writeFileSync(join(home, ".config", "gh", "hosts.yml"), "github.com:\n");
-    writeFileSync(
-      join(home, ".gitconfig"),
-      `[credential]\n\thelper = store\n[http "https://github.com/"]\n\textraheader = X: ${OWNER_SECRET}\n`,
+  /** The owner findings of `env` (PATH and HOME added) with a stub gh answering `authStatus`. */
+  function ownerOf(name, { files = {}, env = {}, authStatus } = {}) {
+    const home = dir(`${name}-home`);
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(home, file, ".."), { recursive: true });
+      writeFileSync(join(home, file), text);
+    }
+    const real = stubGh(`${name}-gh`, authStatus);
+    const agentDir = agentConfigDir(home);
+    const full = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1", ...env };
+    if (full.GH_CONFIG_DIR === "AGENT") full.GH_CONFIG_DIR = agentDir;
+    return ownerVerdict(
+      observeOwner({ env: full, gh: join(real, "gh"), agentDir, root: home, home }),
     );
-    const socket = join(home, "agent.sock");
+  }
+
+  it("owner credential reachable: names a stored gh login, git helper and headers, netrc, ssh agent, token variable", () => {
+    const socket = join(dir("reach-sock"), "agent.sock");
     writeFileSync(socket, "");
-    const real = stubGh("reach-gh");
-    const env = {
-      PATH: process.env.PATH,
-      HOME: home,
-      GIT_CONFIG_NOSYSTEM: "1",
-      SSH_AUTH_SOCK: socket,
-      GH_TOKEN: OWNER_SECRET,
-      GH_CONFIG_DIR: agentConfigDir(home),
-    };
-    const owner = observeOwner({
-      env,
-      gh: join(real, "gh"),
-      agentDir: agentConfigDir(home),
-      root: home,
+    const { lines, reachable } = ownerOf("reach", {
+      files: {
+        ".config/gh/hosts.yml": "github.com:\n",
+        ".gitconfig": `[credential]\n\thelper = store\n[http "https://github.com/Owner/"]\n\textraheader = X: ${OWNER_SECRET}\n`,
+        ".netrc": `machine GitHub.com login owner password ${OWNER_SECRET}\n`,
+      },
+      env: { SSH_AUTH_SOCK: socket, GH_TOKEN: OWNER_SECRET, GH_CONFIG_DIR: "AGENT" },
     });
-    const { lines, reachable } = ownerVerdict(owner);
     const text = lines.join("\n");
     expect(text).toContain("stored gh login outside the session: yes (owner, keyring;");
     expect(text).toContain(
       "git credential helper for https://github.com/ outside the session: yes (global config",
     );
     expect(text).toContain(
-      "git extra header for https://github.com/ outside the session: yes (global config",
+      "git extra headers for github.com URLs outside the session: yes (1 in global config",
     );
+    expect(text).toContain("netrc entry for github.com: yes (");
     expect(text).toContain("ssh agent socket: yes");
-    expect(text).toContain(
-      "token variables in the launcher's environment: GH_TOKEN (removed inside)",
-    );
+    expect(text).toContain("token variables in the launcher's environment: yes (GH_TOKEN;");
     expect(text).not.toContain(OWNER_SECRET);
     expect(reachable).toBe(true);
   });
 
   it("owner credential unreachable: a home without any says no", () => {
-    const home = dir("empty-home");
-    const real = stubGh("empty-gh");
-    const env = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
-    const owner = observeOwner({
-      env,
-      gh: join(real, "gh"),
-      agentDir: agentConfigDir(home),
-      root: home,
+    const { lines, reachable } = ownerOf("empty", {
+      files: { ".netrc": "machine example.com login x password y\n" },
     });
-    const { lines, reachable } = ownerVerdict(owner);
-    expect(lines.filter((line) => line.includes(": yes"))).toEqual([]);
-    expect(lines.at(-1)).toBe(
-      "owner credential: token variables in the launcher's environment: none",
-    );
+    expect(lines.filter((line) => !line.endsWith(": no"))).toEqual([]);
+    expect(lines).toHaveLength(6);
     expect(reachable).toBe(false);
+  });
+
+  it.each([
+    [
+      "gh before 2.40",
+      'echo "  ✓ Logged in to github.com as owner (keyring)"; exit 0',
+      "yes (owner, keyring;",
+    ],
+    [
+      "an unknown answer",
+      'echo "something else"; exit 0',
+      "yes (unrecognised: gh auth status exited 0)",
+    ],
+    ["a failing gh", 'echo "boom" >&2; exit 4', "yes (unrecognised: gh auth status exited 4)"],
+  ])(
+    "owner credential: a stored-login probe on %s is never read as no",
+    (_name, authStatus, expected) => {
+      const { lines, reachable } = ownerOf(`probe-${_name.replace(/\W/g, "_")}`, { authStatus });
+      expect(lines[0]).toContain(`stored gh login outside the session: ${expected}`);
+      expect(reachable).toBe(true);
+    },
+  );
+
+  it.each([
+    ["default login x password y", true],
+    ["machine github.com login x", true],
+    ["machine GITHUB.COM\nlogin x", true],
+    ["machine example.com login x password y", false],
+    ["", false],
+  ])("owner credential: netrc %j names github.com: %s", (text, expected) => {
+    expect(netrcNamesGithub(text)).toBe(expected);
   });
 
   it("owner credential: --check end to end reports ok, the tier and the verdict, and no secret", async () => {
@@ -530,9 +624,10 @@ describe("--check: owner credential", () => {
     expect(run.code).toBe(0);
     expect(run.launched).toBe(null);
     expect(observedEnv.TRELLIS_AGENT_SESSION).toBe("convention");
+    expect(existsSync(agentConfigDir(run.home))).toBe(false);
     expect(run.out.split("\n")[0]).toBe(TIER_LINE);
     expect(run.out).toContain(
-      "owner credential: token variables in the launcher's environment: GH_TOKEN",
+      "owner credential: token variables in the launcher's environment: yes (GH_TOKEN; removed inside)",
     );
     expect(run.out.trim().split("\n").at(-1)).toBe(
       "agent session ok: trellis-test[bot]; gh and git act as the App; tier convention; owner-capable credential reachable: yes",
