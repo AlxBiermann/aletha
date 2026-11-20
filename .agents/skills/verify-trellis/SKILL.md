@@ -6,7 +6,8 @@ description: Drive the Trellis CLI end to end from sources against temp copies o
 # Verify the Trellis CLI
 
 Every command below runs from the repo root. Features and the source files they cover are listed in
-`features/README.md`; each feature has one file there and one driver in `scripts/drive.mjs`.
+`features/README.md`; each feature has one map file there and one driver file
+`drivers/<feature>.mjs`, which the runner `scripts/drive.mjs` loads by name.
 
 ## Launch
 
@@ -24,11 +25,12 @@ the copying for you; launch by hand only to explore, and then from a temp copy t
 
 Checks Node >= 24, that every workspace link (a workspace package's name under
 `packages/*/node_modules/`, such as `@trellis/core`) resolves into this repo, that the CLI's
-dependencies are installed, that `trellis --version` exits 0, and that the fixtures exist. Exit 0
-means ready; otherwise each missing piece is printed with its fix (usually
-`pnpm install`). A workspace link that points out of the repo (left by a pnpm install in a copy
-that linked this repo's `node_modules`) is not repaired by `pnpm install`, which reports "Already up
-to date"; doctor prints the repair: remove the link, then
+dependencies are installed, that `trellis --version` exits 0, that every driver keeps the contract
+and has its feature map and every map its driver, that `drivers/` holds nothing else, and that
+each driver's fixtures exist. Exit 0 means ready; otherwise each missing piece is printed with its
+fix (usually `pnpm install`). A workspace link that points out of the repo (left by a pnpm install
+in a copy that linked this repo's `node_modules`) is not repaired by `pnpm install`, which reports
+"Already up to date"; doctor prints the repair: remove the link, then
 `pnpm install --frozen-lockfile --config.optimistic-repeat-install=false`.
 
 ## Drive
@@ -39,9 +41,33 @@ Drives one feature end to end: copies its fixtures, runs the real CLI in each co
 command with its output and exit code, and asserts the expected exit code and output. Any
 unexpected result exits 1 and names the case. `drive.mjs list` prints the features with a driver.
 
-A new feature gets three things in the same PR: a fixture under `fixtures/<area>/`, a driver in
-`FEATURES` in `scripts/drive.mjs`, and a feature-map file in `features/` (format in
-`features/README.md`). Set `last_verified` to the date of your drive run.
+A new feature gets four things in the same PR, all agent paths (no human merge): a fixture under
+`fixtures/<area>/`, a driver file `drivers/<feature>.mjs`, a feature-map file
+`features/<feature>.md` (format in `features/README.md`) and its row there. Set `last_verified` to
+the date of your drive run. `drive.mjs` itself is protected: a helper that several drivers share
+goes there in a ticket of its own; one that only your driver uses stays in your driver.
+
+**Driver contract.** `<feature>` matches `^[a-z0-9]+(-[a-z0-9]+)*$` and is not `doctor`,
+`cleanup` or `list`. The file is a regular file (no symlink), imports its helpers from
+`../scripts/drive.mjs` (list under Helpers) and exports:
+
+- `fixtures`: the paths under `fixtures/` it reads, relative to `fixtures/` (no `..`); `doctor`
+  checks that they exist;
+- `default`: `drive()`, sync or async. It drives the feature through the helpers, which print the
+  transcript, and throws `DriveFailure` naming the case when a case fails. Make temp dirs only
+  with `makeTempDir`, `copyFixture` or `withFixtures`.
+
+The runner owns the verdict: it refuses an invalid name, a missing or symlinked file and a module
+without the contract (exit 1, naming the cause), prints `✖ <message>` and exits 1 when `drive()`
+throws, prints `drive <feature>: ok` and exits 0 only once `drive()` resolved, exits 1 when the
+process ends while `drive()` is pending (`process.exit`, a promise that never settles), and
+removes every temp dir `makeTempDir` made in either case.
+
+**What a driver can do.** A driver is PR code like a test file under `packages/`: it runs only
+through `drive.mjs` in proof commands, locally (`evidence.mjs run|rerun`, also inside `ship`,
+with GitHub tokens stripped) and in CI's `gate-exec` job (no token, read-only contents), never in
+the `gate` job that decides the merge. It can run any code there and could print the `ok` line
+itself or assert less than its claim; the reviewer checks that its cases match the feature map.
 
 ## Evidence
 
@@ -107,21 +133,31 @@ copy:
   is clean. To prove behaviour under another prefix, edit the policy in a `--git` copy and switch
   branches there, or call `with-copy.mjs --git` again from inside it.
 
-`scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports:
+`scripts/drive.mjs` is dependency-free ESM (Node builtins only) and exports for drivers:
 
+- `DriveFailure`: the error a driver throws for a failed case.
+- `ROOT`, `FIXTURES`, `BIN`: this repo, its `fixtures/` folder, the CLI entry `bin.ts`.
+- `ENV`: the environment for git and the CLI: no inherited `GIT_*`, `GITHUB_ACTIONS`,
+  `GITHUB_HEAD_REF`; a fixed git identity.
 - `makeTempDir()`: creates a fresh `trellis-verify-*` temp dir with the owner marker.
 - `copyFixture(name)`: copies `fixtures/<name>/` into `makeTempDir()` and returns its path.
 - `withFixtures(names, callback)`: calls `callback(...dirs)` with temp copies, removes them after.
 - `trellis(args, cwd)`: runs the CLI from sources in `cwd`, returns `{ code, out }`.
+- `node(args, cwd)`: runs `node <args>` in `cwd` with `ENV`, returns `{ code, stdout, stderr }`.
 - `git(args, cwd)`: runs git in `cwd` with a fixed identity and without inherited `GIT_*`
   variables; throws on a non-zero exit.
+- `gitAt(args, cwd, date)`: like `git` with author and committer date `date`; returns stdout.
 - `initRepo(dir, excluded)`: makes `dir` an empty repo on `main` with auto-maintenance off and the
   root-anchored `excluded` paths in `.git/info/exclude`.
 - `initGitRepo(dir)`: commits everything in `dir` but the marker on `main`, then checks out branch
   `feature`.
 - `commitChange(dir, paths)`: appends a line to each path and commits.
+- `commitAt(dir, message, date, files)`: writes `files` and commits them at `date`; returns the SHA.
 - `expectRun({ label, args, cwd, exit, includes })`: runs, prints the transcript, and fails the
   drive unless the exit code matches and the output contains every `includes` string.
+- `expectExact({ label, args, cwd, exit, out })`: like `expectRun`, but the whole output must
+  equal `out`.
 
-Subcommands: `doctor`, `cleanup`, `list`, and one per feature. `scripts/doctor.test.mjs` tests
-`doctor` on scratch layouts: `pnpm exec vitest run --root .agents/skills/verify-trellis/scripts`.
+Subcommands: `doctor`, `cleanup`, `list`, and one per driver file. `scripts/doctor.test.mjs` tests
+`doctor`, driver discovery and the runner's verdict on scratch layouts:
+`pnpm exec vitest run --root .agents/skills/verify-trellis/scripts`.
