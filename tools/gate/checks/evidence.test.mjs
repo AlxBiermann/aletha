@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
+import { sourceHash } from "../../lib/source-hash.mjs";
+import { SUMMARY_HINT } from "../../ticket/summary.mjs";
 import { check, checkRuns } from "./evidence.mjs";
 
 const HASH = "a".repeat(64);
@@ -155,6 +157,106 @@ describe("check", () => {
     expect(check(root, {}, policyRoot)).toEqual({
       status: "fail",
       output: '.trellis/policy.json: "branchPrefix" is missing',
+    });
+  });
+});
+
+describe("check: summary.md", () => {
+  const PREFIX = loadPolicy().branchPrefix;
+  const DIR = ".trellis/evidence/999";
+  // No inherited GIT_* variable may point git at another repository or identity.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+  );
+  const VALID = [
+    "## Summary\n\nThe owner reads this first.\n",
+    "## Changes\n\n- One behaviour.\n",
+    "## After merge\n\nnone\n",
+    "## Risks and deviations\n\nnone\n",
+    "## Untested until merge\n\nnone\n",
+  ].join("\n");
+  let root;
+
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  function git(...args) {
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+      cwd: root,
+      env,
+      stdio: "ignore",
+    });
+  }
+
+  /**
+   * A ticket branch of #999 whose origin/main has a bundle module that does or does not name
+   * summary.md, changing `changed`, with a current one-run bundle and `summary` (null: none).
+   */
+  function summaryRepo({ judgeKnows, changed, summary }) {
+    root = mkdtempSync(join(tmpdir(), "trellis-evidence-summary-"));
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(root, "tools/lib"), { recursive: true });
+    const judge = judgeKnows ? 'const SUMMARY_FILE = "summary.md";\n' : "// criteria.json\n";
+    writeFileSync(join(root, "tools/lib/evidence-bundle.mjs"), judge);
+    writeFileSync(join(root, changed), "one\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("switch", "-q", "-c", `${PREFIX}999-probe`);
+    writeFileSync(join(root, changed), "two\n");
+    git("commit", "-q", "-am", "change");
+    mkdirSync(join(root, DIR), { recursive: true });
+    writeFileSync(join(root, DIR, "P1.txt"), "ok\n");
+    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, sourceHash: sourceHash(root) };
+    writeFileSync(
+      join(root, DIR, "evidence.json"),
+      JSON.stringify({ ...bundle(), issue: 999, runs: [run] }),
+    );
+    if (summary !== null) writeFileSync(join(root, DIR, "summary.md"), summary);
+    return root;
+  }
+
+  it("requires summary.md once the judge names it and the diff changes more than Markdown", () => {
+    const result = check(summaryRepo({ judgeKnows: true, changed: "a.mjs", summary: null }), {});
+    expect(result).toEqual({
+      status: "fail",
+      output: `${DIR}/summary.md is missing; the diff changes more than Markdown, so ${SUMMARY_HINT}`,
+    });
+  });
+
+  it("passes with a valid summary.md and names section and line of an invalid one", () => {
+    expect(check(summaryRepo({ judgeKnows: true, changed: "a.mjs", summary: VALID }), {})).toEqual({
+      status: "pass",
+      output: "1 proof runs current",
+    });
+    writeFileSync(join(root, DIR, "summary.md"), VALID.replace("- One behaviour.", "TODO"));
+    expect(check(root, {})).toEqual({
+      status: "fail",
+      output: [
+        `${DIR}/summary.md: line 5: "## Changes" needs 1–8 bullets`,
+        `${DIR}/summary.md: line 7: "## Changes" placeholder "TODO"; write the real text`,
+        `${DIR}/summary.md: line 7: "## Changes" is not a bullet ("- …") or a line indented under one`,
+      ].join("\n"),
+    });
+  });
+
+  it("does not require it while the judge does not name it, but lints one that exists", () => {
+    expect(check(summaryRepo({ judgeKnows: false, changed: "a.mjs", summary: null }), {})).toEqual({
+      status: "pass",
+      output: "1 proof runs current",
+    });
+    writeFileSync(join(root, DIR, "summary.md"), "## Summary\n\nx\n");
+    const result = check(root, {});
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(`${DIR}/summary.md: line 4: "## Changes" is missing`);
+  });
+
+  it("does not require it on a diff that changes only Markdown", () => {
+    expect(check(summaryRepo({ judgeKnows: true, changed: "a.md", summary: null }), {})).toEqual({
+      status: "pass",
+      output: "1 proof runs current",
     });
   });
 });

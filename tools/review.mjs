@@ -15,7 +15,8 @@ import { EVIDENCE_ROOT, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
 
-const SEVERITIES = ["blocker", "major", "minor", "nit"];
+/** Finding severities, most severe first. */
+export const SEVERITIES = ["blocker", "major", "minor", "nit"];
 const VERDICTS = ["approve", "changes-requested"];
 /** Severities whose findings need a resolution before ship. */
 const MUST_RESOLVE = new Set(["blocker", "major"]);

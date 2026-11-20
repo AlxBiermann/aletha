@@ -7,12 +7,17 @@ import {
   criteriaPath,
   readBundle,
   readCriteria,
+  readSummary,
   runFailure,
+  summaryPath,
   textHash,
   transcriptPath,
   validateBundle,
   validateCriteria,
 } from "./evidence-bundle.mjs";
+
+const STRAY =
+  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts of its runs";
 
 const HASH = "a".repeat(64);
 
@@ -140,6 +145,32 @@ describe("evidence bundle folder", () => {
     expect(readBundle(root, 7)).toEqual({
       bundle: null,
       errors: [expect.stringContaining(`${bundlePath(7)}: invalid JSON`)],
+    });
+  });
+
+  // Mirrors the summary.md case of parseEvidenceBundle in packages/core/src/evidence.test.ts.
+  it("accepts summary.md, still rejects another unknown file, and reads the summary", () => {
+    const files = { "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" };
+    writeFolder({ ...files, "summary.md": "## Summary\n" });
+    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
+    expect(readSummary(root, 7)).toEqual({ text: "## Summary\n", errors: [] });
+    writeFileSync(join(root, ".trellis/evidence/7/notes.md"), "x\n");
+    expect(readBundle(root, 7)).toEqual({
+      bundle: null,
+      errors: [`.trellis/evidence/7/notes.md: unexpected file; ${STRAY}`],
+    });
+  });
+
+  it("rejects a summary.md that is a directory, and reads a missing summary as none", () => {
+    writeFolder({ "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" });
+    expect(readSummary(root, 7)).toEqual({ text: null, errors: [] });
+    mkdirSync(join(root, summaryPath(7)));
+    expect(readBundle(root, 7).errors).toEqual([
+      `.trellis/evidence/7/summary.md: unexpected entry; ${STRAY}`,
+    ]);
+    expect(readSummary(root, 7)).toEqual({
+      text: null,
+      errors: [`${summaryPath(7)}: must be a regular file`],
     });
   });
 });

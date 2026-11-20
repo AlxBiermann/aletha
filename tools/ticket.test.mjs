@@ -250,16 +250,29 @@ describe("parsePorcelainZ", () => {
   });
 });
 
+/** `renderPrBody` with one passing proof whose evidence summary is `evidence`. */
+function prBody(issue, evidence, hits, review = null, criteria = null) {
+  return renderPrBody({
+    issue,
+    evidence: { summary: evidence, total: 1, failed: [] },
+    hits,
+    review,
+    criteria,
+  });
+}
+
 describe("renderPrBody", () => {
-  it("closes the issue and lists protected paths", () => {
-    const text = renderPrBody(3, "| id |\n", [{ file: "tools/x.mjs", pattern: "tools/**" }]);
+  it("closes the issue, folds the evidence under its count and lists protected paths", () => {
+    const text = prBody(3, "| id |\n", [{ file: "tools/x.mjs", pattern: "tools/**" }]);
     expect(text.startsWith("Closes #3\n")).toBe(true);
-    expect(text).toContain("## Evidence\n\n| id |\n");
+    expect(text).toContain(
+      "## Evidence\n\n1 proof, all as expected.\n\n<details><summary>Proof table and transcripts</summary>\n\n| id |\n\n</details>\n",
+    );
     expect(text).toContain("## Protected paths\n\n- `tools/x.mjs` ← `tools/**`\n");
-    expect(renderPrBody(3, "", [])).toContain("## Protected paths\n\nnone\n");
+    expect(prBody(3, "", [])).toContain("## Protected paths\n\nnone\n");
   });
 
-  it("renders the review section with reviewer, verdict and findings", () => {
+  it("renders the review section: verdict and counts, then reviewer and findings folded", () => {
     const review = {
       schema: 1,
       issue: 3,
@@ -278,10 +291,14 @@ describe("renderPrBody", () => {
         { severity: "nit", file: "docs/a.md", line: null, summary: "typo" },
       ],
     };
-    const text = renderPrBody(3, "", [], review);
+    const text = prBody(3, "", [], review);
     expect(text).toContain(
       [
         "## Review",
+        "",
+        "approve; 1 major fixed, 1 minor ticket:#9, 1 nit no resolution",
+        "",
+        "<details><summary>Reviewer and findings</summary>",
         "",
         "Reviewer: `omp task/reviewer`. Verdict: **approve**.",
         "",
@@ -291,14 +308,16 @@ describe("renderPrBody", () => {
         "| minor | `` a`b.mjs:1 `` | `fixes #12` | `ticket:#9` |",
         "| nit | `docs/a.md` | `typo` | – |",
         "",
+        "</details>",
+        "",
         "## Protected paths",
       ].join("\n"),
     );
     expect(text.indexOf("## Evidence")).toBeLessThan(text.indexOf("## Review"));
-    expect(renderPrBody(3, "", [], { ...review, findings: [] })).toContain(
-      "Verdict: **approve**.\n\nNo findings.\n",
+    expect(prBody(3, "", [], { ...review, findings: [] })).toContain(
+      "approve; no findings\n\n<details><summary>Reviewer and findings</summary>\n\nReviewer: `omp task/reviewer`. Verdict: **approve**.\n\nNo findings.\n\n</details>\n",
     );
-    expect(renderPrBody(3, "", [])).toContain("## Review\n\nNo review recorded");
+    expect(prBody(3, "", [])).toContain("## Review\n\nNo review recorded");
   });
 });
 
@@ -934,22 +953,22 @@ describe("rerun safety", () => {
 });
 
 describe("pr body notes", () => {
-  const generated = renderPrBody(3, "| id |\n", []);
+  const generated = prBody(3, "| id |\n", []);
 
   it("a body without extra sections renders exactly like renderPrBody", () => {
     expect(mergePrBody(null, generated)).toBe(generated);
-    expect(mergePrBody(renderPrBody(3, "| old |\n", []), generated)).toBe(generated);
+    expect(mergePrBody(prBody(3, "| old |\n", []), generated)).toBe(generated);
   });
 
   it("keeps a hand-added Notes section after the generated sections", () => {
-    const old = `${renderPrBody(3, "| old |\n", [])}\n## Notes\n\nCloses #44\n\n- token note\n`;
+    const old = `${prBody(3, "| old |\n", [])}\n## Notes\n\nCloses #44\n\n- token note\n`;
     const merged = mergePrBody(old, generated);
     expect(merged).toBe(`${generated.trimEnd()}\n\n## Notes\n\nCloses #44\n\n- token note\n`);
     expect(merged.indexOf("## Protected paths")).toBeLessThan(merged.indexOf("## Notes"));
   });
 
   it("replaces old Evidence, Review and Protected paths sections instead of duplicating them", () => {
-    const stale = renderPrBody(3, "| stale |\n", [{ file: "a", pattern: "a" }]);
+    const stale = prBody(3, "| stale |\n", [{ file: "a", pattern: "a" }]);
     const old = stale.replace("## Review", "## Notes\n\nkeep\n\n## Review");
     const merged = mergePrBody(old, generated);
     for (const heading of ["## Evidence", "## Review", "## Protected paths", "## Notes"]) {
@@ -1364,9 +1383,9 @@ describe("criteria section", () => {
 
   it("is part of the PR body before the evidence and replaces an old one on re-ship", () => {
     const section = criteriaSection(frozen, text);
-    const generated = renderPrBody(7, "| id |\n", [], null, section);
+    const generated = prBody(7, "| id |\n", [], null, section);
     expect(generated).toContain(`Closes #7\n\n## Proof criteria\n\n${section}\n\n## Evidence`);
-    const stale = renderPrBody(7, "| id |\n", [], null, "stale criteria");
+    const stale = prBody(7, "| id |\n", [], null, "stale criteria");
     const merged = mergePrBody(`${stale}\n## Notes\n\nkeep\n`, generated);
     expect(merged.split("## Proof criteria")).toHaveLength(2);
     expect(merged).not.toContain("stale criteria");
@@ -1766,8 +1785,8 @@ describe("identity section", () => {
       reason: 'TRELLIS_IDENTITY=shared overrides identity.agent "app"',
     };
     const section = renderIdentitySection({ facts, hits: [], autoMerge, codeOwner: "AlxBiermann" });
-    const generated = `${renderPrBody(3, "| id |\n", []).trimEnd()}\n\n${section}`;
-    const earlier = `${renderPrBody(3, "| id |\n", []).trimEnd()}\n\n${renderIdentitySection({ facts: app, hits: [], autoMerge, codeOwner: "AlxBiermann" })}\n## Notes\n\nkept\n`;
+    const generated = `${prBody(3, "| id |\n", []).trimEnd()}\n\n${section}`;
+    const earlier = `${prBody(3, "| id |\n", []).trimEnd()}\n\n${renderIdentitySection({ facts: app, hits: [], autoMerge, codeOwner: "AlxBiermann" })}\n## Notes\n\nkept\n`;
     const merged = mergePrBody(earlier, generated);
     expect(merged.match(/^## Identity$/gm)).toHaveLength(1);
     expect(merged).toContain("TRELLIS_IDENTITY=shared overrides");
