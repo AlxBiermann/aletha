@@ -10,7 +10,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/146/P1.txt",
-      "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/146/P2.txt",
-      "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/146/P3.txt",
-      "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "^\\.trellis/evidence/999/summary\\.md is missing; the diff changes more than Markdown",
       "exitCode": 1,
       "transcript": ".trellis/evidence/146/P4.txt",
-      "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "Test Files +2 passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/146/P5.txt",
-      "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     },
     {
       "id": "P6",
