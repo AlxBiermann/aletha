@@ -51,6 +51,16 @@
       "exitCode": 0,
       "transcript": ".trellis/evidence/146/P5.txt",
       "sourceHash": "9b10a6c9d9346d4070c8f14463a194fed445abae5d8046aedec45e501b4b7732"
+    },
+    {
+      "id": "P6",
+      "claim": "Format, lint, typecheck, test, boundaries, skills, feature-map and ratchet are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,skills,feature-map,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/146/P6.txt",
+      "sourceHash": "ad088c449719ed567cbaf1261b5bd9e77116ad6a6f49e296b5d76e0a0ff6dd9f"
     }
   ]
 }
