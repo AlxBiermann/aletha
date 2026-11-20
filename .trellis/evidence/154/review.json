@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 154,
+  "reviewer": "omp task Ticket154.Rereview154c",
+  "changedHash": "2bd1a2a0a60633feffc7cba5dec5a20484bbe4b52a7dfc15705c7b280ba23c4d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 548,
+      "summary": "The runner only takes charge of the exit code after the driver is imported (the exit handler is registered at line 514, after loadDriver), so a driver whose top-level code calls process.exit(0) or awaits a promise that never settles makes `drive.mjs <f>` exit 0 with no output, and makes `doctor` exit 0 without `doctor: ready` (reproduced via with-copy). Fix: set process.exitCode = 1 and install the 'ended the process' exit guard in main before any driver import, for both drive and doctor, and add those two cases to doctor.test.mjs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 507,
+      "summary": "Temp dirs that a driver's top-level code makes are never removed when loadDriver then fails (e.g. a missing default export; I reproduced a left trellis-verify-* dir), nor after doctor imports drivers (line 408), although the ticket requires removing every makeTempDir dir. Fix: call removeTempDirs in a finally around loadDriver and around driverProblems in doctor.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/154/summary.md",
+      "line": 13,
+      "summary": "The summary overclaims: a malformed driver is refused only after its top-level code has run (the contract check needs an import), and line 14's 'any … early exit of the driver into exit 1' is false for an exit or hang at import time. Fix: reword to 'before drive() runs' and correct line 14 (or fix the major finding).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/review-pr/references/checklist.md",
+      "line": 8,
+      "summary": "The checklist lists `drive.mjs doctor` as a read-only check reviewers may run in the working tree, but doctor now imports, and so executes, every driver in drivers/, which are unprotected PR files; the SKILL.md Doctor section (line 28) doesn't say so either. Fix: state in both places that doctor runs every driver's top-level code and must run in a with-copy copy when the PR touches drivers.",
+      "resolution": "ticket:#180"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 496,
+      "summary": "`list` prints an empty line and exits 0 when drivers/ is missing, a symlink or a file, so a `for f in $(drive.mjs list)` loop silently does nothing. Fix: report the drivers/ problem and exit 1 when readDrivers finds a 'drivers/' entry or no driver at all.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 269,
+      "summary": "FEATURE_NAME is a new export that no file imports. Fix: drop the export.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/SKILL.md",
+      "line": 136,
+      "summary": "The list of exports for drivers omits OWNER_MARKER, which drivers/correct.mjs imports. Fix: add it to the list.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/154/summary.md",
+      "line": 27,
+      "summary": "'no longer starts with a top-level await' is wrong (origin/main's drive.mjs set process.exitCode = main(...) synchronously, without any top-level await), and line 25 presents as a deviation a narrowing that the ticket already contains. Fix: say main is started without a top-level await so drivers can import the runner, and drop or reword the deviation item.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/154/summary.md",
+      "line": 14,
+      "summary": "The summary says a hang of the driver ends in exit 1 and that temp folders are removed in every case, but only a promise that never settles with an empty event loop exits 1: a driver awaiting a promise held open by a live timer (`setInterval`) runs until killed (probe in a with-copy copy: `timeout 5` returned 124, no ✖ line), and then no temp folder is removed; reword to \"an error, an early exit, or a promise that never settles (while loading or while driving) ends in exit 1\" and \"removes the driver's temp folders whenever the process ends normally\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/154/summary.md",
+      "line": 27,
+      "summary": "The summary says a top-level `await` \"would hang\", but the ticket records the reproduction as a deadlock that exits 13 with no output; say \"would deadlock (the run exits 13 with no output)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/doctor.test.mjs",
+      "line": 268,
+      "summary": "The test title says `list` exits 1 when `drivers/` is \"missing, empty, or no folder\", but the test covers only a missing folder and a symlinked one; add an empty `drivers/` case or drop \"empty\" from the title.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "line": 510,
+      "summary": "The JSDoc of `owningExit` still says it removes every `makeTempDir` temp dir \"afterwards, in every case\". That is the same overclaim this round removed from SKILL.md and summary.md: a killed run, or a driver that keeps the process alive, leaves its dirs for `cleanup`. Reword it to match SKILL.md: dirs are removed whenever the process ends on its own, and `cleanup` removes what a killed run left.",
+      "resolution": "fixed"
+    }
+  ]
+}
