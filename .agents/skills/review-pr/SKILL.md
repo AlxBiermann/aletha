@@ -16,7 +16,7 @@ Required when the branch changes a file outside `.trellis/evidence/` that does n
 
 Never the session that wrote the code, and never you writing findings for your own diff.
 
-- **omp:** a `task` subagent with agent type `reviewer`.
+- **omp:** a plain `task` subagent (default agent type; never `reviewer`, which runs a slower model) whose task text is the reviewer brief: the inputs under "What the reviewer gets", the instructions after them, and the return format under "What it returns".
 - **Claude Code:** a subagent through the Task tool.
 - **No subagent mechanism:** a fresh session that gets only the three inputs below.
 
@@ -38,7 +38,8 @@ Ask it to check every checklist item against the diff and the ticket's Goal, rea
 where the diff is not enough, and change nothing. Code it runs that changes files in the repo (a
 proof, a repro) runs only through `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`,
 never in a copy it builds by hand that links this repo's `node_modules`: a `pnpm` command there
-rewrites this repo's install (#102).
+rewrites this repo's install (#102). Ask it to return its verdict and findings in the format under
+"What it returns".
 
 ## What it returns
 
