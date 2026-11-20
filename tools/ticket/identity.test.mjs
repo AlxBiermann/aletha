@@ -128,7 +128,8 @@ describe("selectIdentity", () => {
   });
 });
 
-// A stub `gh` and `git` that log each call (argv and the token-bearing variables) to calls.jsonl.
+// A stub `gh` and `git` that log each call to calls.jsonl: gh its argv and the token-bearing
+// variables, git its argv and its git, `GH_CONFIG_DIR` and `TRELLIS_*` variables.
 const STUB_GH = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
@@ -164,7 +165,7 @@ if (args[0] === "config") {
   process.stdout.write((process.env["GIT_CONFIG_VALUE_" + n] ?? "") + "\\n");
   process.exit(0);
 }
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("GIT_")));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GIT_|GH_CONFIG_DIR$|TRELLIS_)/.test(k)));
 fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "git", args, env }) + "\\n");
 if (args[0] === "push" && process.env.STUB_DENY === "1") {
   process.stderr.write("remote: Permission to o/r.git denied to probe-app[bot].\\n");
