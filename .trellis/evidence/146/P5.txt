@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis
+
+
+ Test Files  2 passed (2)
+      Tests  3 passed | 73 skipped (76)
+   Start at  13:25:40
+   Duration  86ms (import 65%, tests 15%, transform 15%, worker 6%)
+
