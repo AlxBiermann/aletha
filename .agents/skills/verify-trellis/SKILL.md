@@ -66,7 +66,9 @@ importing anything, and a module without the contract before `drive()` runs (exi
 cause). It prints `✖ <message>` and exits 1 when `drive()` throws, and prints
 `drive <feature>: ok` and exits 0 only once `drive()` resolved. Until then the exit code is 1: a
 driver that ends the process first, at import or in `drive()` (`process.exit`, a promise that
-never settles), exits 1. Every temp dir `makeTempDir` made is removed in every case.
+never settles), exits 1. Every temp dir `makeTempDir` made is removed whenever the process ends on
+its own; a driver that keeps the process alive (an open timer or server) runs until it is killed,
+and `cleanup` removes what a killed run left.
 
 **What a driver can do.** A driver is PR code like a test file under `packages/`: it runs only
 through `drive.mjs` in proof commands, locally (`evidence.mjs run|rerun`, also inside `ship`,

@@ -267,11 +267,12 @@ describe("the runner decides the result", () => {
 
   test("P13: list exits 1 when drivers/ is missing, empty, or no folder", () => {
     const { dir } = skill({ "elsewhere/a.mjs": driver() });
-    expect(drive(dir, "list")).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: "✖ drivers/ holds no driver\n",
-    });
+    const noDriver = { code: 1, stdout: "", stderr: "✖ drivers/ holds no driver\n" };
+    expect(drive(dir, "list")).toEqual(noDriver);
+    mkdirSync(join(dir, "drivers"));
+    writeFileSync(join(dir, "drivers/notes.txt"), "");
+    expect(drive(dir, "list")).toEqual(noDriver);
+    rmSync(join(dir, "drivers"), { recursive: true });
     symlinkSync("elsewhere", join(dir, "drivers"));
     expect(drive(dir, "list")).toEqual({
       code: 1,
