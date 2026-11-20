@@ -1,0 +1,1 @@
+19:- **omp:** a plain `task` subagent (default agent type; never `reviewer`, which runs a slower model) whose task text is the reviewer brief: the inputs under "What the reviewer gets", the instructions after them, and the return format under "What it returns".

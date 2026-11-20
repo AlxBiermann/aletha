@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 153,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The omp bullet names a plain task subagent with the reviewer brief",
+      "command": "grep -n -- '- \\*\\*omp:\\*\\*' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "expectOutput": "a plain .task. subagent \\(default agent type; never .reviewer., which runs a slower model\\) whose task text is the reviewer brief",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/153/P1.txt",
+      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+    },
+    {
+      "id": "P2",
+      "claim": "No line tells a session to use agent type reviewer",
+      "command": "grep -n 'agent type .reviewer.' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/153/P2.txt",
+      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+    },
+    {
+      "id": "P3",
+      "claim": "The Claude Code wording is unchanged",
+      "command": "grep -Fx -- '- **Claude Code:** a subagent through the Task tool.' .agents/skills/review-pr/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/153/P3.txt",
+      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+    },
+    {
+      "id": "P4",
+      "claim": "Skills and format gate checks are green",
+      "command": "pnpm gate --only skills,format",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/153/P4.txt",
+      "sourceHash": "5673364e7383f73c5839dd81f7d079c43bd56e4cb519d37e03cf35974b57a33d"
+    }
+  ]
+}

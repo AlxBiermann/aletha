@@ -1,0 +1,1 @@
+- **Claude Code:** a subagent through the Task tool.
