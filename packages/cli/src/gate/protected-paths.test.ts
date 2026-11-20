@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
@@ -18,10 +18,14 @@ const { lists: sharedLists } = JSON.parse(
 ) as { lists: { name: string; nul: boolean; list: string }[] };
 
 // Lists are written to files: `/dev/stdin` fails when Node spawns the child with `input`, which
-// on Linux is a socket (ENXIO), not a pipe.
-const LISTS = mkdtempSync(join(tmpdir(), "trellis-protected-paths-"));
+// on Linux is a socket (ENXIO), not a pipe. Created in beforeAll, so a filtered run that skips
+// every test here leaves nothing behind.
+let listDir = "";
+beforeAll(() => {
+  listDir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-"));
+});
 afterAll(() => {
-  rmSync(LISTS, { recursive: true, force: true });
+  rmSync(listDir, { recursive: true, force: true });
 });
 
 /** Runs `node <script> <args>` in the repo root. */
@@ -42,7 +46,7 @@ let lists = 0;
 
 /** Writes `list` to a fresh file for `--files-from` and returns its path. */
 function listFile(list: string): string {
-  const file = join(LISTS, `list-${String(++lists)}.txt`);
+  const file = join(listDir, `list-${String(++lists)}.txt`);
   writeFileSync(file, list);
   return file;
 }
