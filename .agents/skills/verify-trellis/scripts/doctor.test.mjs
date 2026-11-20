@@ -230,6 +230,56 @@ describe("the runner decides the result", () => {
     return { code: result.status, stdout: result.stdout, stderr: result.stderr };
   }
 
+  /** A driver whose top-level code makes a temp dir, then runs `tail`; no `drive()`. */
+  const atImport = (tail) =>
+    `import { makeTempDir } from "../scripts/drive.mjs";\nconsole.log("dir " + makeTempDir());\n` +
+    `${tail}\nexport const fixtures = [];\n`;
+  const ended = "✖ drivers/probe.mjs ended the process before drive() settled";
+  const noDrive = "drivers/probe.mjs: the default export must be the function drive()";
+
+  test.each([
+    ["exits", "process.exit(0);", ended, "✖ a driver ended the process before doctor finished"],
+    [
+      "never settles",
+      "await new Promise(() => {});",
+      ended,
+      "✖ a driver ended the process before doctor finished",
+    ],
+    ["exports no drive()", "", `✖ ${noDrive}`, `✖ ${noDrive}`],
+  ])(
+    "P13: a driver that %s at import: drive and doctor exit 1, temp dir removed",
+    (_, tail, driveText, doctorText) => {
+      const { dir } = skill({ "drivers/probe.mjs": atImport(tail) });
+      for (const [command, text] of [
+        ["probe", driveText],
+        ["doctor", doctorText],
+      ]) {
+        const result = drive(dir, command);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(text);
+        expect(result.stdout).not.toContain(": ok");
+        expect(result.stdout).not.toContain("doctor: ready");
+        expect(leftDir(result.stdout)).not.toBe("");
+        expect(existsSync(leftDir(result.stdout))).toBe(false);
+      }
+    },
+  );
+
+  test("P13: list exits 1 when drivers/ is missing, empty, or no folder", () => {
+    const { dir } = skill({ "elsewhere/a.mjs": driver() });
+    expect(drive(dir, "list")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "✖ drivers/ holds no driver\n",
+    });
+    symlinkSync("elsewhere", join(dir, "drivers"));
+    expect(drive(dir, "list")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "✖ drivers/ is a symlink or a file, not a folder\n",
+    });
+  });
+
   const leaving = (tail) =>
     `import { DriveFailure, makeTempDir } from "../scripts/drive.mjs";\nexport const fixtures = [];\n` +
     `export default async function drive() {\n  console.log("dir " + makeTempDir());\n  ${tail}\n}\n`;

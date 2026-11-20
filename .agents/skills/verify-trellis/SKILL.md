@@ -27,10 +27,13 @@ Checks Node >= 24, that every workspace link (a workspace package's name under
 `packages/*/node_modules/`, such as `@trellis/core`) resolves into this repo, that the CLI's
 dependencies are installed, that `trellis --version` exits 0, that every driver keeps the contract
 and has its feature map and every map its driver, that `drivers/` holds nothing else, and that
-each driver's fixtures exist. Exit 0 means ready; otherwise each missing piece is printed with its
-fix (usually `pnpm install`). A workspace link that points out of the repo (left by a pnpm install
-in a copy that linked this repo's `node_modules`) is not repaired by `pnpm install`, which reports
-"Already up to date"; doctor prints the repair: remove the link, then
+each driver's fixtures exist. To read a driver's contract it imports it, so doctor runs every
+driver's top-level code, like `drive.mjs <feature>` does for one; when a branch changes a driver
+you have not read, run it in a copy (`scripts/with-copy.mjs`, under Helpers). Exit 0 means ready;
+otherwise each missing piece is printed with its fix (usually `pnpm install`). A workspace link
+that points out of the repo (left by a pnpm install in a copy that linked this repo's
+`node_modules`) is not repaired by `pnpm install`, which reports "Already up to date"; doctor
+prints the repair: remove the link, then
 `pnpm install --frozen-lockfile --config.optimistic-repeat-install=false`.
 
 ## Drive
@@ -39,7 +42,8 @@ in a copy that linked this repo's `node_modules`) is not repaired by `pnpm insta
 
 Drives one feature end to end: copies its fixtures, runs the real CLI in each copy, prints every
 command with its output and exit code, and asserts the expected exit code and output. Any
-unexpected result exits 1 and names the case. `drive.mjs list` prints the features with a driver.
+unexpected result exits 1 and names the case. `drive.mjs list` prints the features with a driver,
+without importing them; it exits 1 when `drivers/` is missing, no folder, or holds no driver.
 
 A new feature gets four things in the same PR, all agent paths (no human merge): a fixture under
 `fixtures/<area>/`, a driver file `drivers/<feature>.mjs`, a feature-map file
@@ -57,11 +61,12 @@ goes there in a ticket of its own; one that only your driver uses stays in your 
   transcript, and throws `DriveFailure` naming the case when a case fails. Make temp dirs only
   with `makeTempDir`, `copyFixture` or `withFixtures`.
 
-The runner owns the verdict: it refuses an invalid name, a missing or symlinked file and a module
-without the contract (exit 1, naming the cause), prints `✖ <message>` and exits 1 when `drive()`
-throws, prints `drive <feature>: ok` and exits 0 only once `drive()` resolved, exits 1 when the
-process ends while `drive()` is pending (`process.exit`, a promise that never settles), and
-removes every temp dir `makeTempDir` made in either case.
+The runner owns the verdict: it refuses an invalid name and a missing or symlinked file before
+importing anything, and a module without the contract before `drive()` runs (exit 1, naming the
+cause). It prints `✖ <message>` and exits 1 when `drive()` throws, and prints
+`drive <feature>: ok` and exits 0 only once `drive()` resolved. Until then the exit code is 1: a
+driver that ends the process first, at import or in `drive()` (`process.exit`, a promise that
+never settles), exits 1. Every temp dir `makeTempDir` made is removed in every case.
 
 **What a driver can do.** A driver is PR code like a test file under `packages/`: it runs only
 through `drive.mjs` in proof commands, locally (`evidence.mjs run|rerun`, also inside `ship`,
@@ -137,6 +142,7 @@ copy:
 
 - `DriveFailure`: the error a driver throws for a failed case.
 - `ROOT`, `FIXTURES`, `BIN`: this repo, its `fixtures/` folder, the CLI entry `bin.ts`.
+- `OWNER_MARKER`: the owner-marker file name in every temp dir, to exclude it from a temp repo.
 - `ENV`: the environment for git and the CLI: no inherited `GIT_*`, `GITHUB_ACTIONS`,
   `GITHUB_HEAD_REF`; a fixed git identity.
 - `makeTempDir()`: creates a fresh `trellis-verify-*` temp dir with the owner marker.

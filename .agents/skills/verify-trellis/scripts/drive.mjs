@@ -266,7 +266,7 @@ export function workspaceLinkProblems(root) {
 }
 
 /** A feature name: the stem of its driver file `drivers/<name>.mjs` and its map `features/<name>.md`. */
-export const FEATURE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const FEATURE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** This runner's own subcommands; never a feature name. */
 const SUBCOMMANDS = ["doctor", "cleanup", "list"];
 const USAGE = "usage: drive.mjs doctor|cleanup|list|<feature>";
@@ -492,35 +492,53 @@ function cleanup() {
   return 0;
 }
 
+/** Prints the features with a driver; exit 1 when `drivers/` is no folder or holds no driver. */
 function list() {
-  console.log(driverFiles(join(SKILL, "drivers")).join("\n"));
+  const { names, strays } = readDrivers(join(SKILL, "drivers"));
+  const folder = strays.find((entry) => entry.file === "drivers/");
+  if (folder !== undefined || names.length === 0) {
+    console.error(`✖ drivers/ ${folder === undefined ? "holds no driver" : `is ${folder.why}`}`);
+    return 1;
+  }
+  console.log(names.join("\n"));
   return 0;
 }
 
 /**
- * Drives feature `name` and alone decides the result: `✖` and exit 1 on any error of `drive()`,
- * `drive <name>: ok` and exit 0 only once it resolved. Removes every temp dir from `makeTempDir`
- * afterwards; exits 1 when the process ends while `drive()` is pending (`process.exit`, a promise
- * that never settles).
+ * Runs `step`, which imports or runs driver code, with the exit code at 1 until `step` returns:
+ * driver code that ends the process first (`process.exit`, a promise that never settles), at
+ * import or in `drive()`, exits 1 with `✖ <ended>`. Removes every temp dir from `makeTempDir`
+ * afterwards, in every case.
+ */
+async function owningExit(ended, step) {
+  process.exitCode = 1;
+  const onExit = () => {
+    removeTempDirs();
+    console.error(`✖ ${ended}`);
+    process.exitCode = 1;
+  };
+  process.on("exit", onExit);
+  try {
+    return await step();
+  } finally {
+    process.off("exit", onExit);
+    removeTempDirs();
+  }
+}
+
+/**
+ * Drives feature `name`: `✖` and exit 1 on any error of `drive()`, `drive <name>: ok` and exit 0
+ * only once it resolved. Runs inside `owningExit`.
  */
 async function driveFeature(name) {
   const drive = await loadDriver(SKILL, name);
-  const file = `drivers/${name}.mjs`;
-  const ended = () => {
-    removeTempDirs();
-    console.error(`✖ ${file} ended the process before drive() settled`);
-    process.exitCode = 1;
-  };
-  process.on("exit", ended);
   try {
     await drive();
   } catch (error) {
     if (error instanceof DriveFailure) console.error(`✖ ${error.message}`);
-    else console.error(`✖ ${file} threw: ${error instanceof Error ? error.stack : error}`);
+    else
+      console.error(`✖ drivers/${name}.mjs threw: ${error instanceof Error ? error.stack : error}`);
     return 1;
-  } finally {
-    process.off("exit", ended);
-    removeTempDirs();
   }
   console.log(`drive ${name}: ok`);
   return 0;
@@ -528,12 +546,15 @@ async function driveFeature(name) {
 
 async function main(argv) {
   const [command] = argv;
-  if (command === "doctor") return doctor();
   if (command === "cleanup") return cleanup();
   if (command === "list") return list();
+  if (command === "doctor") {
+    return owningExit("a driver ended the process before doctor finished", doctor);
+  }
   try {
     if (command === undefined) throw new DriveFailure("no feature given");
-    return await driveFeature(command);
+    const ended = `drivers/${command}.mjs ended the process before drive() settled`;
+    return await owningExit(ended, () => driveFeature(command));
   } catch (error) {
     if (!(error instanceof DriveFailure)) throw error;
     console.error(`✖ ${error.message}`);
