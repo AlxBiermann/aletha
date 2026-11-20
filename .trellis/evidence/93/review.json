@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 93,
+  "reviewer": "omp reviewer Ticket93.ReReview93 (re-review of 4bafe87..1b60fea; first review omp reviewer Ticket93.Review93 at 4bafe87: approve, 0 findings)",
+  "changedHash": "4c5837201a348bc39c2f2a744bced65c7a9f37c745c0e5bb811b3bad3b50b1ea",
+  "verdict": "approve",
+  "findings": []
+}
