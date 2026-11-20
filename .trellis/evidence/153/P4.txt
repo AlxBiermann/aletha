@@ -1,0 +1,5 @@
+$ node tools/gate/run.mjs --only skills,format
+✔ format
+✔ skills
+
+gate: GREEN
