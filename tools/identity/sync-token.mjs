@@ -13,7 +13,7 @@ import {
 
 const ROLE = "trellis-sync-token";
 /** Longest wait for one answer: a mint is three HTTPS requests of at most 30 s each. */
-export const ANSWER_TIMEOUT_MS = 100_000;
+const ANSWER_TIMEOUT_MS = 100_000;
 
 /** Worker side: answers each request with `{ value }` or `{ error }` (the error's message only). */
 function serve({ port, signal, module, exportName, options }) {
