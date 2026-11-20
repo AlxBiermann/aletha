@@ -663,9 +663,11 @@ correct this paragraph.
 - **Harness guard.** `tools/hooks/command-guard.mjs` blocks force-pushes, `--no-verify`, pushes to
   `main`, `core.hooksPath` changes (also via `GIT_CONFIG_*`), ruleset, branch-protection, workflow
   and repository-settings changes, `tools/setup/github.mjs --apply` (the owner's step; also behind
-  any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, and merges
-  through `gh pr merge` or the API, also behind shell keywords, `gh` flags and
-  `pnpm exec`/`npx`/`xargs`. It also denies running a
+  any runner or wrapper, with an expanded argument or under `xargs`), `gh auth token`, `login`,
+  `logout`, `switch`, `setup-git` and `refresh` (also with the subcommand in a variable),
+  assignments of `GH_CONFIG_DIR` and the GitHub token variables (prefix, `env`, `sudo`,
+  `export`/`declare`; #126), and merges through `gh pr merge` or the API, also behind shell
+  keywords, `gh` flags and `pnpm exec`/`npx`/`xargs`. It also denies running a
   credential helper by hand (`app-token.mjs git-credential` and `git credential fill`, also behind
   other runners, wrappers, `xargs`, case variants and expanded words where they are run), and
   lets `app-token.mjs exec` run only plain `gh api|issue|label|pr|release|repo|run|search|workflow`
@@ -738,6 +740,62 @@ correct this paragraph.
   default tracker), and `coverage`. `ship`'s ruleset precheck cannot see bypass actors with an App
   token, so under `app` it errs and the PR takes the human path until #130 compares the ruleset by
   identity.
+- **Agent sessions (#126).** `node tools/identity/agent-session.mjs -- omp` and
+  `node tools/identity/agent-session.mjs -- claude` start the harness from the repository root;
+  run `node tools/identity/agent-session.mjs --check` first (`--check -- <cmd>` starts `<cmd>`
+  after a green check). The launcher is tier **convention** (owner decision D2 on #29): it
+  prevents accidents, so that a skill's `gh` call, a commit or a push inside the session acts as
+  the App, and a broken App path fails instead of falling back to the owner's login. It does not
+  stop a process that deliberately runs the real `gh` by absolute path with the default config
+  directory, reads the owner's keychain, sets its own git config (`git -c credential.helper=…`)
+  or uses an SSH key: tier **isolated** (#132), a container with only the App's token source,
+  closes that. At start the launcher mints one installation token to learn the App's slug and
+  bot user and drops it; the session's environment never holds a token, because a session
+  outlives the 1-hour token. The environment, variable by variable:
+  - `PATH` starts with `tools/identity/bin`, once; its `gh` runs
+    `app-token.mjs exec -- "$TRELLIS_REAL_GH"`, so every call gets a fresh token in its own child.
+    `TRELLIS_REAL_GH` is the first `gh` on `PATH` outside that directory (none: the launcher
+    refuses). The wrapper refuses every `gh auth` subcommand but `status` without
+    `--show-token`, before anything is minted.
+  - `GH_CONFIG_DIR` is `~/.config/trellis/gh-agent`, created with mode 700; a `hosts.yml` in it
+    (a stored login) is refused. Without an App config `gh` fails; it never finds a stored login.
+  - Removed: every `GH_*TOKEN` and `GITHUB_*TOKEN` variable, `GIT_CONFIG_PARAMETERS` (git reads
+    it after `GIT_CONFIG_COUNT`, so it could add a helper back) and `SSH_AUTH_SOCK`.
+  - git config through `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`, after the
+    entries the environment already declares and never in a config file: `credential.helper` and
+    `credential.https://github.com.helper` reset to empty, `http.<url>.extraheader` reset for
+    `https://github.com/` and each of origin's URLs, then the App's helper
+    (`app-token.mjs git-credential`, run with the launcher's `node`) for `https://github.com`;
+    `GIT_TERMINAL_PROMPT=0` and an empty `GIT_ASKPASS`. A test runs `git credential fill` with a
+    home whose git config names owner helpers: none of them is called.
+  - `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` name the bot
+    user (`<id>+<slug>[bot]@users.noreply.github.com`); `TRELLIS_APP_CONFIG` is the config the
+    launcher used; `TRELLIS_AGENT_SESSION=convention` marks the session for #132's doctor.
+  - **SSH:** every fetch and push URL of `origin` (`insteadOf` expanded) must be an
+    `https://github.com/` URL, or the launcher refuses and names `git remote set-url`: an SSH
+    remote would push with the owner's key. Key files under `~/.ssh` are neither read nor
+    blocked.
+
+  `--check` prints one line per finding and never a secret: the tier and what it does not stop;
+  whether an owner-capable credential is reachable by ordinary means (a stored `gh` login in the
+  default config directory, by login and storage as `gh auth status` prints them, for example
+  `keyring`; a git credential helper or extra header for `https://github.com/` in git's config
+  files, by scope; an SSH agent socket; a token variable in the launcher's environment); then,
+  inside the session, `gh api /user` must be refused as an integration,
+  `gh api /installation/repositories` must list exactly `board.repo`, git's effective helper
+  must be the App's, and `git ls-remote origin HEAD` must succeed. The last line ends
+  `owner-capable credential reachable: yes` or `no`; a reachable credential is reported, not
+  failed, because this tier allows it. **Not controlled**, in both harnesses: what does not run
+  through the session's environment, such as MCP servers and plugins with credentials of their
+  own configuration (a GitHub MCP server with a personal token acts as that token's user), and
+  shell start-up files that a harness's shell tool sources (Claude Code's Bash tool replays a
+  snapshot of the user's shell configuration): one that rebuilds `PATH` puts the real `gh` first,
+  which then finds no login and fails, but one that exports `GH_TOKEN` acts as that token's
+  owner. Inside a session `command -v gh` must name `tools/identity/bin/gh`. `.claude/settings.json`
+  and `.omp/hooks/pre/trellis.ts` need no change: both harnesses hand their shell tools the
+  launched environment. Under `identity.agent: shared` the launcher warns that the ticket tools'
+  board calls still need the owner's login (#127, #130); sessions started without it are
+  unchanged.
 
 ## Maturity levels
 

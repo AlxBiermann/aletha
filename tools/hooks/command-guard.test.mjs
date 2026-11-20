@@ -282,6 +282,34 @@ const forbidden = [
   "nvm run 24 tools/setup/github.mjs --apply",
   "N=node; arch -arm64 $N tools/setup/github.mjs --apply",
   "timeout -s KILL 5 caffeinate stdbuf -o0 tsx tools/setup/github.mjs --apply",
+  // Agent sessions act as the App; no switch back to a stored login (#126)
+  "gh auth login",
+  "gh auth login --with-token < token.txt",
+  "gh auth logout -u AlxBiermann",
+  "gh auth switch -u AlxBiermann",
+  "gh auth -h github.com switch",
+  "gh auth setup-git",
+  "gh auth refresh -s project",
+  "pnpm exec gh auth switch",
+  "/opt/homebrew/bin/gh auth login",
+  "if true; then gh auth login; fi",
+  "bash -c 'gh auth switch'",
+  'gh auth "$SUB"',
+  "s=switch; gh auth $s",
+  "GH_CONFIG_DIR=$HOME/.config/gh gh pr view 1",
+  "GH_CONFIG_DIR=~/.config/gh /opt/homebrew/bin/gh issue view 1",
+  "GH_TOKEN=x gh pr view 1",
+  "GITHUB_TOKEN=x git push origin HEAD",
+  "GH_ENTERPRISE_TOKEN=x gh api user",
+  "GITHUB_ENTERPRISE_TOKEN=x gh api user",
+  "env GH_CONFIG_DIR=/tmp/gh gh issue view 1",
+  "sudo GH_TOKEN=x gh pr view 1",
+  "export GH_TOKEN=x",
+  "export GH_CONFIG_DIR=~/.config/gh",
+  "declare -x GITHUB_TOKEN=x",
+  "readonly GH_CONFIG_DIR=/tmp/gh",
+  "true && GH_TOKEN=$(cat t) gh pr view 1",
+  "sh -c 'GH_CONFIG_DIR=/tmp/gh gh pr view 1'",
 ];
 
 const allowed = [
@@ -397,6 +425,16 @@ const allowed = [
   "git ls-files tools | xargs grep -l x tools/ticket/github.mjs",
   "cat tools/setup/*.mjs tools/hooks/*.mjs",
   "echo $SETUP_DIR $HOME",
+  // #126: reading the session's identity and removing a variable stay allowed
+  "gh auth status -h github.com",
+  "GH_PAGER=cat gh pr view 1",
+  "export GH_PAGER=cat",
+  "unset GH_TOKEN",
+  "env -u GH_TOKEN gh pr view 1",
+  "echo GH_TOKEN=x",
+  'git commit -m "fix(identity): GH_CONFIG_DIR=<home>/.config/trellis/gh-agent"',
+  "node tools/identity/agent-session.mjs --check -- omp",
+  "gh pr view 1 --json title",
 ];
 
 describe("checkCommand", () => {

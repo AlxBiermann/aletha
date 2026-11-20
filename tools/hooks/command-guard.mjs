@@ -1,4 +1,5 @@
-// Advisory guard against shell commands that bypass the Trellis ship path or reveal a token.
+// Advisory guard against shell commands that bypass the Trellis ship path, reveal a token, or
+// switch `gh` to a stored login (#126).
 // Library: checkCommand(cmd). CLI: Claude Code PreToolUse hook (JSON on stdin, deny JSON on
 // stdout); hook input it cannot read or parse is denied.
 //
@@ -40,6 +41,8 @@ const REASONS = {
   merge: `\`gh pr merge\` and API merges are reserved for ${SHIP}; it enables auto-merge only when policy allows, and protected-path PRs wait for a human merge.`,
   settings: `changing rulesets, branch protection, workflows or repository settings is a human decision. Ask with \`node tools/ticket.mjs block <N> "<question>"\`; ship work with ${SHIP}.`,
   token: `\`gh auth token\` hands out the credential that can merge outside the ship path. Use \`gh\` commands directly and finish with ${SHIP}.`,
+  authLogin: `\`gh auth login|logout|switch|setup-git|refresh\` changes which login \`gh\` and git act as; an agent session acts as the GitHub App, set up by \`node tools/identity/agent-session.mjs\`. Use \`gh\` and \`git\` directly and finish with ${SHIP}.`,
+  identityEnv: `assigning GH_CONFIG_DIR or a GitHub token variable (GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN) changes which login \`gh\` acts as; \`node tools/identity/agent-session.mjs\` sets the session's identity. Use \`gh\` directly and finish with ${SHIP}.`,
   force: `force-pushing is blocked. Integrate with \`git merge origin/main\`, then finish with ${SHIP}.`,
   pushNoVerify: `skipping the pre-push gate is blocked. Fix what the gate reports, then finish with ${SHIP}.`,
   pushMain: `pushing to main is blocked. Work on the ticket branch and finish with ${SHIP}.`,
@@ -285,14 +288,31 @@ const GH_VALUE_FLAGS = new Set([
 ]);
 const GH_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
 const GH_SETTINGS_ENDPOINT = /rulesets|branches\/\S+\/protection/;
+// `<group> <command>` pairs and the reason they are denied with.
+const GH_DENIED = new Map([
+  ["pr merge", "merge"],
+  ["auth token", "token"],
+  ...["login", "logout", "switch", "setup-git", "refresh"].map((command) => [
+    `auth ${command}`,
+    "authLogin",
+  ]),
+  ["workflow disable", "settings"],
+  ["repo edit", "settings"],
+]);
+// Groups whose command may not be a word built at run time, and the reason.
+const GH_DYNAMIC_DENIED = new Map([
+  ["pr", "merge"],
+  ["auth", "authLogin"],
+]);
 
 function checkGh(args) {
   const { positional, options } = scanArgs(args, GH_VALUE_FLAGS);
   const [group = "", command = ""] = positional;
-  if (group === "pr" && (command === "merge" || DYNAMIC_WORD.test(command))) return deny("merge");
-  if (group === "auth" && command === "token") return deny("token");
-  if (group === "workflow" && command === "disable") return deny("settings");
-  if (group === "repo" && command === "edit") return deny("settings");
+  const denied = GH_DENIED.get(`${group} ${command}`);
+  if (denied !== undefined) return deny(denied);
+  if (GH_DYNAMIC_DENIED.has(group) && DYNAMIC_WORD.test(command)) {
+    return deny(GH_DYNAMIC_DENIED.get(group));
+  }
   if (group !== "api") return ALLOW;
   const endpoints = positional.slice(1);
   if (endpoints.some((endpoint) => GH_SETTINGS_ENDPOINT.test(endpoint))) return deny("settings");
@@ -444,15 +464,26 @@ function checkGit(args) {
   }
 }
 
+// Variables that select the login gh acts as (#126); an agent session sets them, nothing else.
+const IDENTITY_ASSIGNMENT =
+  /^(GH_CONFIG_DIR|GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN)=/;
+
+// The assignments before the program and, for `export`/`declare`/…, among its arguments: a
+// `core.hooksPath` change or an identity variable is denied.
+function assignmentDenied({ assignments, program, args }) {
+  const declared = DECLARATIONS.has(program) ? args.filter((arg) => ASSIGNMENT.test(arg)) : [];
+  const all = [...assignments, ...declared];
+  if (all.some((assignment) => HOOKS_PATH.test(assignment))) return deny("hooksPath");
+  return all.some((assignment) => IDENTITY_ASSIGNMENT.test(assignment))
+    ? deny("identityEnv")
+    : null;
+}
+
 function checkArgv(argv, depth) {
-  const { assignments, program, args } = resolveProgram(argv);
-  if (assignments.some((assignment) => HOOKS_PATH.test(assignment))) return deny("hooksPath");
-  if (
-    DECLARATIONS.has(program) &&
-    args.some((arg) => ASSIGNMENT.test(arg) && HOOKS_PATH.test(arg))
-  ) {
-    return deny("hooksPath");
-  }
+  const resolved = resolveProgram(argv);
+  const { program, args } = resolved;
+  const assigned = assignmentDenied(resolved);
+  if (assigned !== null) return assigned;
   if (SHELLS.has(program)) {
     const flag = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
     return flag !== -1 && flag + 1 < args.length ? inspect(args[flag + 1], depth + 1) : ALLOW;
