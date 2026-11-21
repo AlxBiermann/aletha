@@ -30,7 +30,7 @@ export function humanMergeHint(reviewDecision, codeOwner) {
 }
 
 /** The line (after `ship: `) that says what the App's ruleset precheck leaves out (#130). */
-export const APP_BYPASS_NOTE =
+const APP_BYPASS_NOTE =
   "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
 
 /**

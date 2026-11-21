@@ -843,7 +843,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   cannot exist, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_` tokens
   and private-key headers in anything git would commit.
   **Workflows probe** (#130 step 0, recorded on #29): without the Workflows permission GitHub
-  judges a newly pushed branch by its tree against the default branch. As the App, a branch
+  appears to judge a newly pushed branch by its tree against the default branch (inferred from
+  these two pushes, not documented). As the App, a branch
   `probe/workflows-130` at the commit before #129's merge (no commit of its own, but an older
   `.github/workflows/protected-paths.yml` than `main`) was refused with
   `refusing to allow a GitHub App to create or update workflow … without workflows permission`;

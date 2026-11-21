@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHECK_START_LIMIT_MS,
   Refusal,
@@ -54,6 +54,8 @@ import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
 import { textHash } from "./lib/evidence-bundle.mjs";
 import { loadPolicy } from "./lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
+import { appActor } from "./ticket/actor.mjs";
+import { readLiveRuleset, useActor } from "./ticket/github.mjs";
 
 const SECTIONS = {
   Goal: "Add a README that points to the PRD.",
@@ -501,10 +503,24 @@ describe("ship plan", () => {
   });
 });
 
+const RULESET = expectedRulesetFromText(
+  readFileSync(join(import.meta.dirname, "..", ".github", "ruleset-main.json"), "utf8"),
+);
+const APP_NOTE =
+  "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
+
+/** Live rules holding exactly the expected file's rules, `override` merged into their parameters. */
+function liveRules(override = {}) {
+  return Object.entries(RULESET.rules).map(([type, parameters]) => ({
+    type,
+    parameters: { ...parameters, ...override[type] },
+    ruleset_id: 1,
+  }));
+}
+
 describe("ruleset by identity", () => {
-  const expected = expectedRulesetFromText(
-    readFileSync(join(import.meta.dirname, "..", ".github", "ruleset-main.json"), "utf8"),
-  );
+  const expected = RULESET;
+  const NOTE = APP_NOTE;
   const green = {
     hits: [],
     autoMerge: { enabled: true, mode: "native" },
@@ -512,17 +528,6 @@ describe("ruleset by identity", () => {
     armed: false,
   };
   const integration = { actor_type: "Integration", actor_id: 5830059, bypass_mode: "always" };
-  const NOTE =
-    "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
-
-  /** Live rules holding exactly the expected file's rules, `override` merged into their parameters. */
-  function liveRules(override = {}) {
-    return Object.entries(expected.rules).map(([type, parameters]) => ({
-      type,
-      parameters: { ...parameters, ...override[type] },
-      ruleset_id: 1,
-    }));
-  }
 
   /**
    * A reader as `rulesetVerdict` calls it, recording what it was asked. A request for bypass
@@ -582,6 +587,69 @@ describe("ruleset by identity", () => {
       arm: false,
       reason: `ruleset on main differs from .github/ruleset-main.json: ${problem}`,
     });
+  });
+});
+
+describe("ruleset read as the App", () => {
+  afterEach(() => {
+    useActor(() => null);
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * A stub `gh` first on PATH that logs each call's arguments and token and answers as GitHub
+   * answers the App: the live rules, and ruleset 1 without `bypass_actors`. Then acts as a stub
+   * App (its token minted by `tokens`, no config).
+   */
+  function actAsAppAgainstStub() {
+    const bin = mkdtempSync(join(tmpdir(), "trellis-ruleset-"));
+    writeFileSync(join(bin, "rules.json"), JSON.stringify(liveRules()));
+    const script = [
+      "#!/usr/bin/env node",
+      'const { appendFileSync, readFileSync } = require("node:fs");',
+      'const { join } = require("node:path");',
+      "const args = process.argv.slice(2);",
+      "const log = { args, GH_TOKEN: process.env.GH_TOKEN ?? null };",
+      'appendFileSync(join(__dirname, "calls.jsonl"), JSON.stringify(log) + "\\n");',
+      'if (/\\/rules\\/branches\\//.test(args[1])) process.stdout.write(readFileSync(join(__dirname, "rules.json"), "utf8"));',
+      'else if (/\\/rulesets\\/\\d+$/.test(args[1])) process.stdout.write(JSON.stringify({ id: 1, name: "main" }));',
+      "else process.exit(1);",
+    ].join("\n");
+    writeFileSync(join(bin, "gh"), script);
+    chmodSync(join(bin, "gh"), 0o755);
+    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
+    const token = "app-installation-token-for-tests";
+    const tokens = () => ({
+      token,
+      slug: "probe-app",
+      appId: 42,
+      expiresAt: Date.now() + 3_600_000,
+    });
+    useActor(() => appActor({ configPath: "/cfg/app.json", tokens, env: { ...process.env } }));
+    const calls = () =>
+      readFileSync(join(bin, "calls.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+    return { bin, token, calls };
+  }
+
+  it("reads only the rules with the App token and never fetches a ruleset", () => {
+    const { bin, token, calls } = actAsAppAgainstStub();
+    try {
+      const read = (options) => readLiveRuleset("o/r", "main", options);
+      const verdict = rulesetVerdict({ kind: "app", expected: RULESET, read });
+      expect(verdict).toEqual({ problems: [], error: null, note: APP_NOTE });
+      expect(calls()).toEqual([
+        { args: ["api", "repos/o/r/rules/branches/main?per_page=100"], GH_TOKEN: token },
+      ]);
+      // Asked for them, GitHub's answer to the App holds no bypass actors, which never passes.
+      expect(() => readLiveRuleset("o/r", "main", { bypassActors: true })).toThrow(
+        "ruleset 1 shows no bypass_actors; only a token with write access to the ruleset sees them",
+      );
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
   });
 });
 

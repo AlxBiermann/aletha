@@ -7,10 +7,10 @@
 // it sees only the command line. Scripts a command runs (`bash x.sh`, `node x.mjs`) are not
 // inspected and stay allowed. The real controls: agents act as the GitHub App
 // `trellis-ai-workflow-agent` (no Administration permission, never a bypass actor); the `main`
-// ruleset (`.github/ruleset-main.json`: required checks `gate`, `gate-exec`, `workflow-lint` from
-// base-branch CI, and the code owner's approval for everything the `protected-paths` job does not
-// approve); and `tools/setup/github.mjs`, through which only the owner changes that ruleset and
-// the repository settings, and which alone checks the bypass list.
+// ruleset (`.github/ruleset-main.json`: required checks `gate`, `gate-exec`, `workflow-lint`, and
+// the code owner's approval for everything the `protected-paths` job, which runs base-branch code,
+// does not approve); and `tools/setup/github.mjs`, through which only the owner changes that
+// ruleset and the repository settings, and which alone checks the bypass list.
 import fs from "node:fs";
 
 const SHIP = "`node tools/ticket.mjs ship`";
