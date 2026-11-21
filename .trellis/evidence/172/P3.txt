@@ -1,0 +1,2 @@
+gate config invalid: fixtures/gate/invalid.json
+  checks.1.run: Invalid input: expected string, received undefined
