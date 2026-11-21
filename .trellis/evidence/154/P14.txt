@@ -1,0 +1,12 @@
+$ node tools/gate/run.mjs --only format,lint,codeowners,skills,agents-md,feature-map,map-drift,test,review
+✔ format
+✔ lint
+✔ test
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ feature-map
+✔ map-drift
+✔ review
+
+gate: GREEN

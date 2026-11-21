@@ -41,6 +41,7 @@
     "docs/**",
     ".agents/skills/*/features/**",
     ".agents/skills/*/references/**",
+    ".agents/skills/verify-trellis/drivers/*.mjs",
     ".trellis/evidence/**",
     ".trellis/corrections.jsonl",
     ".trellis/baseline.json",

@@ -1,0 +1,2 @@
+✖ drivers/probe.mjs: the default export must be the function drive()
+usage: drive.mjs doctor|cleanup|list|<feature>; features: correct, evidence, gate-codeowners, gate-protected-paths, map-drift, map-lint, policy-check, probe, ratchet

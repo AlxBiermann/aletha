@@ -19,12 +19,14 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const ROOT = resolve(import.meta.dirname, "../../../..");
-const BIN = join(ROOT, "packages/cli/src/bin.ts");
-const FIXTURES = join(ROOT, "fixtures");
+export const BIN = join(ROOT, "packages/cli/src/bin.ts");
+export const FIXTURES = join(ROOT, "fixtures");
+/** The skill folder, home of `drivers/<feature>.mjs` and `features/<feature>.md`. */
+const SKILL = resolve(import.meta.dirname, "..");
 const TEMP_PREFIX = "trellis-verify-";
 /** File in every temp dir holding the PID of the process that owns it; `cleanup` reads it. */
 export const OWNER_MARKER = ".trellis-verify-pid";
@@ -50,13 +52,24 @@ export const ENV = {
   GIT_COMMITTER_EMAIL: "trellis-verify@example.invalid",
 };
 
-class DriveFailure extends Error {}
+/** A failed case of a drive; the runner prints its message and exits 1. */
+export class DriveFailure extends Error {}
+
+/** Temp dirs `makeTempDir` created in this process; the runner removes them after a drive. */
+const tempDirs = new Set();
 
 /** Creates a fresh `trellis-verify-*` temp dir with an owner marker holding this process's PID. */
 export function makeTempDir() {
   const dir = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
+  tempDirs.add(dir);
   writeFileSync(join(dir, OWNER_MARKER), String(process.pid));
   return dir;
+}
+
+/** Removes every temp dir `makeTempDir` created in this process, also those a driver left. */
+function removeTempDirs() {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+  tempDirs.clear();
 }
 
 /** Copies `fixtures/<name>/` into a fresh `trellis-verify-*` temp dir and returns its path. */
@@ -140,133 +153,15 @@ export function expectRun({ label, args, cwd, exit, includes = [] }) {
   console.log("ok\n");
 }
 
-/** Fixture files the drivers below rely on; `doctor` checks that each exists. */
-const FIXTURE_FILES = [
-  "policy/valid/.trellis/policy.json",
-  "policy/invalid/.trellis/policy.json",
-  "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
-  "feature-map/repo/src/greet/index.js",
-  "feature-map/repo/src/other.js",
-  "feature-map/missing-section/no-gotchas.md",
-  "feature-map/placeholder/todo.md",
-  "feature-map/bad-status/bad-status.md",
-  "evidence/repo/src/app.js",
-  "evidence/repo/.trellis/policy.json",
-  "protected-paths/repo/.trellis/policy.json",
-  "protected-paths/repo/lists/hits.txt",
-  "protected-paths/repo/lists/clean.txt",
-  "protected-paths/repo/policies/no-protected-paths.json",
-  "protected-paths/repo/policies/unsupported-glob.json",
-  "protected-paths/lists.json",
-  "protected-paths/agent-paths-policy.json",
-  "codeowners/policy.json",
-  "codeowners/CODEOWNERS",
-  "ratchet/two-violations.json",
-  "ratchet/three-violations.json",
-  "ratchet/one-violation.json",
-  "ratchet/parse-error.json",
-  "corrections/queue/.trellis/corrections.jsonl",
-  "corrections/invalid/.trellis/corrections.jsonl",
-  "corrections/repo/src/app.js",
-];
-
-/**
- * Reads a bundle with the Stage 0 modules; runs in a child process with `ENV`, so an inherited
- * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, hash }` as JSON.
- */
-const STAGE0_READ = `
-const [bundleModule, hashModule, dir, issue] = process.argv.slice(1);
-const { readBundle } = await import(bundleModule);
-const { sourceHash } = await import(hashModule);
-const { bundle, errors } = readBundle(dir, Number(issue));
-const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash }));
-process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir) }));
-`;
-
-/**
- * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
- * wrote for `issue` in `dir`, and that every run's `sourceHash` equals Stage 0's `sourceHash`.
- */
-function expectStage0Accepts(dir, issue) {
-  console.log(`## Stage 0 reads the bundle the CLI wrote`);
-  const modules = ["tools/lib/evidence-bundle.mjs", "tools/lib/source-hash.mjs"].map(
-    (path) => pathToFileURL(join(ROOT, path)).href,
-  );
-  const result = spawnSync(
-    process.execPath,
-    ["--input-type=module", "-e", STAGE0_READ, ...modules, dir, String(issue)],
-    { cwd: dir, encoding: "utf8", env: ENV },
-  );
-  if (result.error) throw result.error;
-  let read;
-  try {
-    read = JSON.parse(result.stdout);
-  } catch {
-    throw new DriveFailure(`Stage 0 read failed (exit ${result.status}): ${result.stderr.trim()}`);
-  }
-  if (read.runs === null) {
-    throw new DriveFailure(`Stage 0 rejects the bundle: ${read.errors.join("; ") || "missing"}`);
-  }
-  const differing = read.runs.filter((r) => r.sourceHash !== read.hash).map((r) => r.id);
-  if (differing.length > 0) {
-    throw new DriveFailure(`sourceHash differs from tools/lib/source-hash.mjs: ${differing}`);
-  }
-  console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
-  console.log(`tools/lib/source-hash.mjs: ${read.hash} = sourceHash of every run\nok\n`);
-}
-
 /** Runs `node <args>` in `cwd` with `ENV`; returns `{ code, stdout, stderr }`. */
-function node(args, cwd) {
+export function node(args, cwd) {
   const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8", env: ENV });
   if (result.error) throw result.error;
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
 
-/**
- * Runs Stage 0's `tools/gate/checks/protected-paths.mjs` (which always reads this repo's policy)
- * and `trellis gate protected-paths` with a copy of that policy on the same file list in `dir`
- * (`-z`: NUL-separated); asserts that exit code, stdout and stderr are identical byte for byte,
- * and the exit code is `exit` (`null`: 0 or 1, the two result shapes).
- */
-function expectSameAsStage0(dir, list, exit, nul = false) {
-  const stage0Script = "tools/gate/checks/protected-paths.mjs";
-  const policy = "repo-policy.json";
-  const z = nul ? ["-z"] : [];
-  const shownZ = nul ? " -z" : "";
-  cpSync(join(ROOT, ".trellis/policy.json"), join(dir, policy));
-  const runs = [
-    {
-      shown: `node ${stage0Script} --files-from ${list}${shownZ}   (cwd: temp copy)`,
-      result: node([join(ROOT, stage0Script), "--files-from", list, ...z], dir),
-    },
-    {
-      shown: `trellis gate protected-paths --files-from ${list}${shownZ} --policy ${policy}   (cwd: temp copy, ${policy} = this repo's .trellis/policy.json)`,
-      result: node(
-        [BIN, "gate", "protected-paths", "--files-from", list, ...z, "--policy", policy],
-        dir,
-      ),
-    },
-  ];
-  console.log(`## Stage 0 and trellis agree on ${list}${shownZ} with this repo's policy`);
-  for (const { shown, result } of runs) {
-    console.log(`$ ${shown}`);
-    process.stdout.write(result.stdout + result.stderr);
-    console.log(`exit ${result.code}`);
-  }
-  const [stage0, product] = runs.map((run) => run.result);
-  const problems = [];
-  if (exit === null ? product.code !== 0 && product.code !== 1 : product.code !== exit) {
-    problems.push(`expected exit ${exit ?? "0 or 1"}, got ${product.code}`);
-  }
-  for (const key of ["code", "stdout", "stderr"]) {
-    if (stage0[key] !== product[key]) problems.push(`${key} differs from Stage 0`);
-  }
-  if (problems.length > 0) throw new DriveFailure(`${list}: ${problems.join("; ")}`);
-  console.log("ok\n");
-}
-
 /** Runs git in `cwd` with author and committer date `date` (fixed SHAs); returns trimmed stdout. */
-function gitAt(args, cwd, date) {
+export function gitAt(args, cwd, date) {
   const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
     cwd,
     encoding: "utf8",
@@ -278,7 +173,7 @@ function gitAt(args, cwd, date) {
 }
 
 /** Writes `files` (path → content) in `dir` and commits everything at `date`; returns the SHA. */
-function commitAt(dir, message, date, files) {
+export function commitAt(dir, message, date, files) {
   for (const [path, content] of Object.entries(files)) writeFileSync(join(dir, path), content);
   gitAt(["add", "-A"], dir, date);
   gitAt(["commit", "-q", "-m", message], dir, date);
@@ -286,7 +181,7 @@ function commitAt(dir, message, date, files) {
 }
 
 /** Like `expectRun`, but the whole output (stdout, then stderr) must equal `out`. */
-function expectExact({ label, args, cwd, exit, out: expected }) {
+export function expectExact({ label, args, cwd, exit, out: expected }) {
   const { code, out } = trellis(args, cwd);
   console.log(`## ${label}`);
   console.log(`$ trellis ${args.join(" ")}   (cwd: temp copy)`);
@@ -299,760 +194,6 @@ function expectExact({ label, args, cwd, exit, out: expected }) {
   }
   console.log("ok\n");
 }
-
-/** Lints a queue file with Stage 0's `lintCorrections`; prints the errors as JSON. */
-const STAGE0_LINT_QUEUE = `
-const [module, file] = process.argv.slice(1);
-const { lintCorrections } = await import(module);
-const { readFileSync } = await import("node:fs");
-process.stdout.write(JSON.stringify(lintCorrections(readFileSync(file, "utf8"))));
-`;
-
-/** Asserts that the Stage 0 check `tools/gate/checks/corrections.mjs` accepts the queue at `file`. */
-function expectStage0AcceptsQueue(dir, file) {
-  console.log(`## Stage 0 accepts the queue the CLI wrote`);
-  const module = pathToFileURL(join(ROOT, "tools/gate/checks/corrections.mjs")).href;
-  const result = node(["--input-type=module", "-e", STAGE0_LINT_QUEUE, module, file], dir);
-  let errors;
-  try {
-    errors = JSON.parse(result.stdout);
-  } catch {
-    throw new DriveFailure(`Stage 0 lint failed (exit ${result.code}): ${result.stderr.trim()}`);
-  }
-  if (errors.length > 0) throw new DriveFailure(`Stage 0 rejects ${file}: ${errors.join("; ")}`);
-  const lines = readFileSync(join(dir, file), "utf8").split("\n").length - 1;
-  console.log(`tools/gate/checks/corrections.mjs: ${file} ok (${lines} lines)\nok\n`);
-}
-
-const POLICY_FILE = ".trellis/policy.json";
-
-/**
- * `branchPrefix` of the policy in `dir`, the prefix of its ticket branches; a non-empty string.
- * `source` names the policy in messages (a temp copy is gone once the drive fails).
- */
-function branchPrefixOf(dir, source) {
-  let prefix;
-  try {
-    prefix = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8"))?.branchPrefix;
-  } catch (error) {
-    throw new DriveFailure(`${source}: cannot read the policy (${error.message})`);
-  }
-  if (typeof prefix !== "string" || prefix === "") {
-    throw new DriveFailure(`${source}: branchPrefix must be a non-empty string`);
-  }
-  return prefix;
-}
-
-const evidenceTranscript = (id) => `→ .trellis/evidence/1/${id}.txt`;
-
-/** On a ticket branch of issue 1: captures runs, then checks, summarizes and reads them back. */
-function driveEvidenceCapture(repo) {
-  expectRun({
-    label: "run records a passing run and its transcript",
-    args: ["evidence", "run", "P1", "true succeeds", "--", "true"],
-    cwd: repo,
-    exit: 0,
-    includes: [`✔ P1 exit 0 ${evidenceTranscript("P1")}`],
-  });
-  if (!existsSync(join(repo, ".trellis/evidence/1/P1.txt"))) {
-    throw new DriveFailure("run: transcript .trellis/evidence/1/P1.txt was not written");
-  }
-  expectRun({
-    label: "--expect-exit 1 on a failing command records a passing run",
-    args: ["evidence", "run", "P2", "false fails", "--expect-exit", "1", "--", "false"],
-    cwd: repo,
-    exit: 0,
-    includes: [`✔ P2 exit 1 ${evidenceTranscript("P2")}`],
-  });
-  expectRun({
-    label: "an output assertion that does not match fails the run",
-    args: ["evidence", "run", "P3", "greets", "--expect-output", "^bye$", "--", "echo hello"],
-    cwd: repo,
-    exit: 1,
-    includes: ["✖ P3 output does not match /^bye$/", "hello"],
-  });
-  expectRun({
-    label: "capturing the same id again replaces the run",
-    args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
-    cwd: repo,
-    exit: 0,
-    includes: [`✔ P3 exit 0, output matches /^hello$/ ${evidenceTranscript("P3")}`],
-  });
-  expectStage0Accepts(repo, 1);
-  expectRun({
-    label: "rerun --check passes on unchanged sources",
-    args: ["evidence", "rerun", "--check"],
-    cwd: repo,
-    exit: 0,
-    includes: ["✔ P1", "✔ P2", "✔ P3"],
-  });
-  expectRun({
-    label: "summary lists every run",
-    args: ["evidence", "summary"],
-    cwd: repo,
-    exit: 0,
-    includes: ["| P1 | true succeeds |", "| P2 | false fails |", "| P3 | greets |"],
-  });
-}
-
-/** After a source change: every run is stale until `rerun` captures it again. */
-function driveEvidenceStale(repo) {
-  commitChange(repo, ["src/app.js"]);
-  expectRun({
-    label: "rerun --check after a source change reports every run as stale",
-    args: ["evidence", "rerun", "--check"],
-    cwd: repo,
-    exit: 1,
-    includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
-  });
-  expectRun({
-    label: "rerun captures again on the current sources",
-    args: ["evidence", "rerun"],
-    cwd: repo,
-    exit: 0,
-    includes: ["✔ P1", "✔ P2", "✔ P3"],
-  });
-  expectRun({
-    label: "rerun --check passes again",
-    args: ["evidence", "rerun", "--check"],
-    cwd: repo,
-    exit: 0,
-  });
-  expectStage0Accepts(repo, 1);
-}
-
-/**
- * Off a ticket branch of the policy's `prefix` (on `feature`, then on a branch with this repo's
- * `ownPrefix`), and without a `branchPrefix` in the policy: refused, `rerun --check` excepted.
- */
-function driveEvidenceRefusals(dir, prefix, ownPrefix) {
-  const offBranch = `not on a ticket branch (${prefix}<N>-…)`;
-  const run = ["evidence", "run", "P1", "true succeeds", "--", "true"];
-  expectRun({
-    label: "run off a ticket branch is refused with the policy's branch pattern and the next step",
-    args: run,
-    cwd: dir,
-    exit: 1,
-    includes: [`evidence run: ${offBranch}`, "node tools/ticket.mjs start <N>"],
-  });
-  expectRun({
-    label: "rerun --check off a ticket branch has nothing to re-run",
-    args: ["evidence", "rerun", "--check"],
-    cwd: dir,
-    exit: 0,
-    includes: [`evidence: ${offBranch}, nothing to re-run`],
-  });
-  git(["switch", "-q", "-c", `${ownPrefix}1-probe`], dir);
-  expectRun({
-    label: `run on ${ownPrefix}1-probe is refused: the fixture's policy says ${prefix}`,
-    args: run,
-    cwd: dir,
-    exit: 1,
-    includes: [`evidence run: ${offBranch}`],
-  });
-  const policy = JSON.parse(readFileSync(join(dir, POLICY_FILE), "utf8"));
-  delete policy.branchPrefix;
-  writeFileSync(join(dir, POLICY_FILE), `${JSON.stringify(policy, null, 2)}\n`);
-  expectRun({
-    label: "rerun --check is refused when the policy has no branchPrefix",
-    args: ["evidence", "rerun", "--check"],
-    cwd: dir,
-    exit: 1,
-    includes: [
-      `evidence rerun: the ticket branch prefix (branchPrefix) comes from ${POLICY_FILE}, which cannot be used:\n  branchPrefix: `,
-    ],
-  });
-}
-
-/** One driver per feature-map file in `features/` (file name without `.md`). */
-const FEATURES = {
-  correct: () =>
-    withFixtures(
-      ["corrections/queue", "corrections/invalid", "corrections/repo"],
-      (queue, invalid, repo) => {
-        const tag = "HACK";
-        const pad = (n) => String(n).padStart(2, "0");
-        const localToday = (d = new Date()) =>
-          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        // Sampled on both sides of the run, so a drive across local midnight passes too.
-        const dateBefore = localToday();
-        for (const dir of [queue, invalid, repo]) initRepo(dir, [OWNER_MARKER]);
-        expectExact({
-          label:
-            "report lists the class with two unenforced entries, not the enforced or single one",
-          args: ["correct", "report"],
-          cwd: queue,
-          exit: 0,
-          out: "missing-evidence 2\n",
-        });
-        expectRun({
-          label: "add appends a second flaky-test entry with today's date",
-          args: [
-            "correct",
-            "add",
-            "--class",
-            "flaky-test",
-            "--source",
-            "https://github.com/acme/widgets/pull/8",
-            "--note",
-            "A test raced its own temp directory.",
-          ],
-          cwd: queue,
-          exit: 0,
-          includes: ["correct add: appended flaky-test (", ") to .trellis/corrections.jsonl\n"],
-        });
-        const dates = new Set([dateBefore, localToday()]);
-        const last = readFileSync(join(queue, ".trellis/corrections.jsonl"), "utf8")
-          .trimEnd()
-          .split("\n")
-          .at(-1);
-        const expected = [...dates].map((date) =>
-          JSON.stringify({
-            date,
-            class: "flaky-test",
-            source: "https://github.com/acme/widgets/pull/8",
-            note: "A test raced its own temp directory.",
-            rule: null,
-          }),
-        );
-        if (!expected.includes(last)) {
-          throw new DriveFailure(`add wrote ${last}, expected ${expected.join(" or ")}`);
-        }
-        expectStage0AcceptsQueue(queue, ".trellis/corrections.jsonl");
-        expectExact({
-          label: "report now lists both classes, by name at equal counts",
-          args: ["correct", "report"],
-          cwd: queue,
-          exit: 0,
-          out: "flaky-test 2\nmissing-evidence 2\n",
-        });
-
-        // Fixed identity and dates give the same SHAs on every drive.
-        commitAt(repo, "base", "2020-01-01T10:00:00Z", {});
-        const hack = commitAt(repo, "feat: retry", "2026-11-01T10:00:00Z", {
-          "src/app.js": `const a = 1;\n  retry(); // ${tag}: the API drops the first call\nexport { a };\n`,
-        });
-        const cache = commitAt(repo, "feat: cache", "2026-11-02T10:00:00Z", { "cache.txt": "x\n" });
-        gitAt(["revert", "--no-edit", cache], repo, "2026-11-03T10:00:00Z");
-        const reverted = gitAt(["rev-parse", "HEAD"], repo, "2026-11-03T10:00:00Z");
-        const shownSince = "main since 2026-01-01";
-        expectExact({
-          label: "collect adds the workaround comment and the revert since the date",
-          args: ["correct", "collect", "--since", "2026-01-01"],
-          cwd: repo,
-          exit: 0,
-          out: [
-            `+ workaround-comment ${hack}:src/app.js:2`,
-            `+ revert ${reverted}`,
-            `correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
-            "",
-          ].join("\n"),
-        });
-        expectStage0AcceptsQueue(repo, ".trellis/corrections.jsonl");
-        expectExact({
-          label: "a second collect adds nothing: the sources are already queued",
-          args: ["correct", "collect", "--since", "2026-01-01"],
-          cwd: repo,
-          exit: 0,
-          out: `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround-comment), 2 already queued; ${shownSince}\n`,
-        });
-        expectExact({
-          label: "a later --since leaves out the older comment commit",
-          args: ["correct", "collect", "--since", "2026-11-02", "--file", "later.jsonl"],
-          cwd: repo,
-          exit: 0,
-          out: [
-            `+ revert ${reverted}`,
-            "correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround-comment), 0 already queued; main since 2026-11-02",
-            "",
-          ].join("\n"),
-        });
-        gitAt(["remote", "add", "origin", "git@github.com:acme/widgets.git"], repo, "2026-11-04");
-        expectExact({
-          label: "with a GitHub origin the sources are blob and commit URLs",
-          args: ["correct", "collect", "--since", "2026-01-01", "--file", "github.jsonl"],
-          cwd: repo,
-          exit: 0,
-          out: [
-            `+ workaround-comment https://github.com/acme/widgets/blob/${hack}/src/app.js#L2`,
-            `+ revert https://github.com/acme/widgets/commit/${reverted}`,
-            `correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
-            "",
-          ].join("\n"),
-        });
-        expectExact({
-          label: "an impossible --since date is rejected",
-          args: ["correct", "collect", "--since", "2026-02-30"],
-          cwd: repo,
-          exit: 1,
-          out: 'correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"\n',
-        });
-
-        const invalidQueue = readFileSync(join(invalid, ".trellis/corrections.jsonl"), "utf8");
-        const named = [
-          "correct: .trellis/corrections.jsonl is invalid; nothing written",
-          "  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)",
-          "fix: correct each named line; the line format is in the `correct` skill",
-          "",
-        ].join("\n");
-        expectExact({
-          label: "report refuses an invalid queue, naming line and key",
-          args: ["correct", "report"],
-          cwd: invalid,
-          exit: 1,
-          out: named,
-        });
-        expectExact({
-          label: "add refuses to append to an invalid queue",
-          args: ["correct", "add", "--class", "flaky-test", "--source", "s", "--note", "n"],
-          cwd: invalid,
-          exit: 1,
-          out: named,
-        });
-        if (readFileSync(join(invalid, ".trellis/corrections.jsonl"), "utf8") !== invalidQueue) {
-          throw new DriveFailure("add changed the invalid queue");
-        }
-        console.log("## the invalid queue is unchanged\nok\n");
-      },
-    ),
-  evidence: () =>
-    withFixtures(["evidence/repo", "evidence/repo"], (repo, offBranch) => {
-      const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
-      const ownPrefix = branchPrefixOf(ROOT, POLICY_FILE);
-      if (prefix === ownPrefix) {
-        throw new DriveFailure(
-          `fixtures/evidence/repo/.trellis/policy.json: branchPrefix must differ from this repo's ` +
-            `(${JSON.stringify(ownPrefix)}), or the drive cannot tell that the CLI reads it`,
-        );
-      }
-      console.log(`## the fixture's branchPrefix is ${prefix}, this repo's ${ownPrefix}\n`);
-      initGitRepo(repo);
-      git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
-      driveEvidenceCapture(repo);
-      driveEvidenceStale(repo);
-      initGitRepo(offBranch);
-      driveEvidenceRefusals(offBranch, prefix, ownPrefix);
-    }),
-  "gate-codeowners": () =>
-    withFixtures(["codeowners"], (dir) => {
-      const expected = readFileSync(join(dir, "CODEOWNERS"), "utf8");
-      expectRun({
-        label: "prints the CODEOWNERS file the policy implies",
-        args: ["gate", "codeowners", "--policy", "policy.json"],
-        cwd: dir,
-        exit: 0,
-        includes: [expected],
-      });
-      mkdirSync(join(dir, ".trellis"));
-      cpSync(join(dir, "policy.json"), join(dir, ".trellis/policy.json"));
-      expectRun({
-        label: "--check without --policy reads .trellis/policy.json and accepts the rendering",
-        args: ["gate", "codeowners", "--check", "CODEOWNERS"],
-        cwd: dir,
-        exit: 0,
-        includes: ["codeowners ok: CODEOWNERS\n"],
-      });
-      writeFileSync(join(dir, "stale"), `${expected}/docs/ @someone\n`);
-      expectRun({
-        label: "--check names the first line of a stale file",
-        args: ["gate", "codeowners", "--policy", "policy.json", "--check", "stale"],
-        cwd: dir,
-        exit: 1,
-        includes: [
-          `codeowners: stale differs from the rendering of policy.json at line ${expected.split("\n").length}\n`,
-          '  found:    "/docs/ @someone"\n',
-          "  fix: trellis gate codeowners --policy policy.json > stale\n",
-        ],
-      });
-      writeFileSync(
-        join(dir, "unowned"),
-        expected.replace("/tools/** @example-owner", "/tools/**"),
-      );
-      expectRun({
-        label: "--check rejects a protected line whose owner was removed",
-        args: ["gate", "codeowners", "--policy", "policy.json", "--check", "unowned"],
-        cwd: dir,
-        exit: 1,
-        includes: ['  expected: "/tools/** @example-owner"\n', '  found:    "/tools/**"\n'],
-      });
-      const policy = JSON.parse(readFileSync(join(dir, "policy.json"), "utf8"));
-      const { codeOwner, agentPaths, ...withoutModel } = policy;
-      writeFileSync(join(dir, "no-model.json"), JSON.stringify(withoutModel));
-      expectRun({
-        label: "a policy without codeOwner and agentPaths cannot be rendered",
-        args: ["gate", "codeowners", "--policy", "no-model.json"],
-        cwd: dir,
-        exit: 1,
-        includes: ["  (root): codeOwner and agentPaths are required to render CODEOWNERS\n"],
-      });
-      writeFileSync(join(dir, "owner-only.json"), JSON.stringify({ ...withoutModel, codeOwner }));
-      expectRun({
-        label: "codeOwner without agentPaths is an invalid policy",
-        args: ["gate", "codeowners", "--policy", "owner-only.json"],
-        cwd: dir,
-        exit: 1,
-        includes: ["policy invalid: owner-only.json\n", "  agentPaths: required with codeOwner\n"],
-      });
-      const spaced = { ...policy, agentPaths: [...agentPaths, "docs/a b.md"] };
-      writeFileSync(join(dir, "space.json"), JSON.stringify(spaced));
-      expectRun({
-        label: "a pattern CODEOWNERS cannot express is refused with its index",
-        args: ["gate", "codeowners", "--policy", "space.json"],
-        cwd: dir,
-        exit: 1,
-        includes: [`  agentPaths.${agentPaths.length}: CODEOWNERS cannot express whitespace`],
-      });
-    }),
-  "gate-protected-paths": () =>
-    withFixtures(["protected-paths/repo"], (repo) => {
-      expectRun({
-        label: "protected files are listed with their first matching pattern, ignoring case",
-        args: ["gate", "protected-paths", "--files-from", "lists/hits.txt"],
-        cwd: repo,
-        exit: 1,
-        includes: [
-          "protected paths touched; this change needs a human merge:\n",
-          ".github/workflows/gate.yml ← .github/**\n",
-          "Tools/hooks/stop.mjs ← tools/**\n",
-          "a/.hidden/tsconfig.json ← **/tsconfig*.json\n",
-        ],
-      });
-      expectRun({
-        label: "no protected file: the checked files are counted, blank lines skipped",
-        args: ["gate", "protected-paths", "--files-from", "lists/clean.txt"],
-        cwd: repo,
-        exit: 0,
-        includes: ["no protected paths touched (2 files checked)\n"],
-      });
-      expectRun({
-        label: "policy without protectedPaths is rejected with its key path",
-        args: [
-          "gate",
-          "protected-paths",
-          "--files-from",
-          "lists/clean.txt",
-          "--policy",
-          "policies/no-protected-paths.json",
-        ],
-        cwd: repo,
-        exit: 1,
-        includes: ["policy invalid: policies/no-protected-paths.json", "\n  protectedPaths: "],
-      });
-      expectRun({
-        label: "policy with unsupported glob syntax is rejected with the item's key path",
-        args: [
-          "gate",
-          "protected-paths",
-          "--files-from",
-          "lists/clean.txt",
-          "--policy",
-          "policies/unsupported-glob.json",
-        ],
-        cwd: repo,
-        exit: 1,
-        includes: ["\n  protectedPaths.1: unsupported glob syntax"],
-      });
-      expectRun({
-        label: "missing --files-from is rejected",
-        args: ["gate", "protected-paths"],
-        cwd: repo,
-        exit: 1,
-        includes: ["--files-from"],
-      });
-      // NUL-separated lists (`-z`) are written here: their names hold line terminators. A file
-      // name never does, so the lists live in files with plain names. The clean names stay inside
-      // this repo's `agentPaths`, so the Stage 0 comparison below finds them clean too.
-      writeFileSync(join(repo, "lists/hits.nul"), "tools/x\r\0.github/a\nb.yml\0 README.md \0");
-      writeFileSync(join(repo, "lists/clean.nul"), "README.md\0docs/ x.md \0docs/a\nb.md\0");
-      expectRun({
-        label: "-z: names are verbatim; one with a control character is printed JSON-quoted",
-        args: ["gate", "protected-paths", "--files-from", "lists/hits.nul", "-z"],
-        cwd: repo,
-        exit: 1,
-        includes: [
-          "protected paths touched; this change needs a human merge:\n",
-          '"tools/x\\r" ← tools/**\n',
-          '".github/a\\nb.yml" ← .github/**\n',
-        ],
-      });
-      expectRun({
-        label: "-z: no protected file, records are counted, not lines",
-        args: ["gate", "protected-paths", "--files-from", "lists/clean.nul", "-z"],
-        cwd: repo,
-        exit: 0,
-        includes: ["no protected paths touched (3 files checked)\n"],
-      });
-      expectRun({
-        label: "a NUL-separated list without -z is rejected, not read as one name",
-        args: ["gate", "protected-paths", "--files-from", "lists/hits.nul"],
-        cwd: repo,
-        exit: 1,
-        includes: [
-          "protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated\n",
-        ],
-      });
-      expectSameAsStage0(repo, "lists/hits.txt", 1);
-      expectSameAsStage0(repo, "lists/clean.txt", 0);
-      expectSameAsStage0(repo, "lists/missing.txt", 1);
-      expectSameAsStage0(repo, "lists/hits.nul", 1, true);
-      expectSameAsStage0(repo, "lists/clean.nul", 0, true);
-      expectSameAsStage0(repo, "lists/missing.txt", 1, true);
-      const { lists } = JSON.parse(
-        readFileSync(join(FIXTURES, "protected-paths/lists.json"), "utf8"),
-      );
-      lists.forEach(({ nul, list }, index) => {
-        const file = `lists/shared-${index + 1}`;
-        writeFileSync(join(repo, file), list);
-        expectSameAsStage0(repo, file, null, nul);
-      });
-      cpSync(
-        join(FIXTURES, "protected-paths/agent-paths-policy.json"),
-        join(repo, "policies/agent-paths.json"),
-      );
-      writeFileSync(
-        join(repo, "lists/agent-paths.txt"),
-        "Packages/a.ts\npackages/core/src/a.ts\n.gitignore\npackages/cli/tsconfig.json\n",
-      );
-      expectRun({
-        label: "agentPaths: a case variant and an unlisted root file are outside; protected wins",
-        args: [
-          "gate",
-          "protected-paths",
-          "--files-from",
-          "lists/agent-paths.txt",
-          "--policy",
-          "policies/agent-paths.json",
-        ],
-        cwd: repo,
-        exit: 1,
-        includes: [
-          "protected paths touched; this change needs a human merge:\n" +
-            "Packages/a.ts ← (outside agentPaths)\n" +
-            ".gitignore ← (outside agentPaths)\n" +
-            "packages/cli/tsconfig.json ← **/tsconfig*.json\n",
-        ],
-      });
-      writeFileSync(join(repo, "lists/agent-paths-clean.txt"), "packages/core/src/a.ts\n");
-      expectRun({
-        label: "agentPaths: a file inside the allowlist passes",
-        args: [
-          "gate",
-          "protected-paths",
-          "--files-from",
-          "lists/agent-paths-clean.txt",
-          "--policy",
-          "policies/agent-paths.json",
-        ],
-        cwd: repo,
-        exit: 0,
-        includes: ["no protected paths touched (1 files checked)\n"],
-      });
-    }),
-  "map-drift": () => {
-    const map = ".agents/skills/verify-demo/features/greet.md";
-    const covered = "src/greet/index.js";
-    const uncovered = "src/other.js";
-    withFixtures(
-      ["feature-map/repo", "feature-map/repo", "feature-map/repo"],
-      (coveredOnly, withMap, outside) => {
-        for (const dir of [coveredOnly, withMap, outside]) initGitRepo(dir);
-        commitChange(coveredOnly, [covered, uncovered]);
-        expectRun({
-          label: "covered file changed without its map drifts: map and path named",
-          args: ["map", "drift", "--base", "main"],
-          cwd: coveredOnly,
-          exit: 1,
-          includes: [`${map}: covered files changed since main`, `  ${covered}\n`, "fix: "],
-        });
-        commitChange(withMap, [covered, map]);
-        expectRun({
-          label: "covered file changed together with its map is accepted",
-          args: ["map", "drift", "--base", "main"],
-          cwd: withMap,
-          exit: 0,
-          includes: ["map drift ok: 1 map file(s), 2 changed file(s) since main"],
-        });
-        commitChange(outside, [uncovered]);
-        expectRun({
-          label: "change outside every covers is accepted",
-          args: ["map", "drift", "--base", "main"],
-          cwd: outside,
-          exit: 0,
-          includes: ["map drift ok: 1 map file(s), 1 changed file(s) since main"],
-        });
-      },
-    );
-  },
-  "map-lint": () =>
-    withFixtures(
-      [
-        "feature-map/repo",
-        "feature-map/missing-section",
-        "feature-map/placeholder",
-        "feature-map/bad-status",
-      ],
-      (repo, missingSection, placeholder, badStatus) => {
-        expectRun({
-          label: "valid feature map of a verify skill is accepted, README.md skipped",
-          args: ["map", "lint"],
-          cwd: repo,
-          exit: 0,
-          includes: ["map lint ok: 1 file(s)"],
-        });
-        expectRun({
-          label: "missing section is named with the file",
-          args: ["map", "lint", "."],
-          cwd: missingSection,
-          exit: 1,
-          includes: ['no-gotchas.md:21 missing section "## Gotchas"'],
-        });
-        expectRun({
-          label: "placeholder is named with its line",
-          args: ["map", "lint", "."],
-          cwd: placeholder,
-          exit: 1,
-          includes: ['todo.md:13 placeholder "TODO"'],
-        });
-        expectRun({
-          label: "invalid status is named by its key",
-          args: ["map", "lint", "."],
-          cwd: badStatus,
-          exit: 1,
-          includes: ["bad-status.md:5 status: "],
-        });
-      },
-    ),
-  "policy-check": () =>
-    withFixtures(["policy/valid", "policy/invalid"], (valid, invalid) => {
-      expectRun({
-        label: "valid policy is accepted",
-        args: ["policy", "check"],
-        cwd: valid,
-        exit: 0,
-        includes: ["policy ok: .trellis/policy.json"],
-      });
-      expectRun({
-        label: "policy without protectedPaths is rejected",
-        args: ["policy", "check"],
-        cwd: invalid,
-        exit: 1,
-        includes: ["policy invalid: .trellis/policy.json", "protectedPaths"],
-      });
-      const owned = JSON.parse(readFileSync(join(FIXTURES, "codeowners/policy.json"), "utf8"));
-      writeFileSync(join(valid, "code-owner.json"), JSON.stringify(owned));
-      expectRun({
-        label: "policy with codeOwner and agentPaths is accepted",
-        args: ["policy", "check", "code-owner.json"],
-        cwd: valid,
-        exit: 0,
-        includes: ["policy ok: code-owner.json"],
-      });
-      delete owned.agentPaths;
-      writeFileSync(join(valid, "owner-only.json"), JSON.stringify(owned));
-      expectRun({
-        label: "policy with codeOwner but without agentPaths is rejected",
-        args: ["policy", "check", "owner-only.json"],
-        cwd: valid,
-        exit: 1,
-        includes: ["policy invalid: owner-only.json\n", "  agentPaths: required with codeOwner\n"],
-      });
-    }),
-  ratchet: () =>
-    withFixtures(["ratchet"], (dir) => {
-      const baseline = join(dir, ".trellis/baseline.json");
-      const expectBaseline = (label, expected) => {
-        const actual = readFileSync(baseline, "utf8");
-        if (actual !== expected) {
-          throw new DriveFailure(`${label}: baseline changed:\n${actual}`);
-        }
-        console.log(`## ${label}\nok\n`);
-      };
-      expectRun({
-        label: "update --init writes the default baseline from the two-violation fixture",
-        args: ["ratchet", "update", "--init", "--eslint-json", "two-violations.json"],
-        cwd: dir,
-        exit: 0,
-        includes: ["wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)"],
-      });
-      const initial = readFileSync(baseline, "utf8");
-      process.stdout.write(`$ cat .trellis/baseline.json\n${initial}\n`);
-      expectRun({
-        label: "check accepts the counts the baseline was made from",
-        args: ["ratchet", "check", "--eslint-json", "two-violations.json"],
-        cwd: dir,
-        exit: 0,
-        includes: ["ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline"],
-      });
-      expectRun({
-        label: "check rejects a new violation and names its file, rule and counts",
-        args: ["ratchet", "check", "--eslint-json", "three-violations.json"],
-        cwd: dir,
-        exit: 1,
-        includes: [
-          "src/c.ts: prefer-const 1 > 0 allowed",
-          "fix: fix the new violation at its cause; the baseline only shrinks",
-        ],
-      });
-      expectRun({
-        label: "update refuses a grown count",
-        args: ["ratchet", "update", "--eslint-json", "three-violations.json"],
-        cwd: dir,
-        exit: 1,
-        includes: ["nothing written to .trellis/baseline.json"],
-      });
-      expectBaseline("the refused update left the baseline byte-identical", initial);
-      expectRun({
-        label: "check fails on a parse error (no rule id)",
-        args: ["ratchet", "check", "--eslint-json", "parse-error.json"],
-        cwd: dir,
-        exit: 1,
-        includes: ["src/c.ts:4:12 no rule id: Parsing error", "fix: a message without a rule id"],
-      });
-      expectRun({
-        label: "update --init refuses an existing baseline",
-        args: ["ratchet", "update", "--init", "--eslint-json", "one-violation.json"],
-        cwd: dir,
-        exit: 1,
-        includes: [".trellis/baseline.json exists"],
-      });
-      // ESLint writes absolute paths under its working directory, symlinks resolved.
-      const real = realpathSync(dir);
-      const absolute = (name, outside = "") =>
-        JSON.stringify(
-          JSON.parse(readFileSync(join(dir, name), "utf8")).map((result) => ({
-            ...result,
-            filePath: join(outside || real, result.filePath),
-          })),
-        );
-      writeFileSync(join(dir, "absolute-one.json"), absolute("one-violation.json"));
-      writeFileSync(join(dir, "outside.json"), absolute("one-violation.json", "/elsewhere"));
-      expectRun({
-        label: "absolute paths outside the working directory are rejected",
-        args: ["ratchet", "check", "--eslint-json", "outside.json"],
-        cwd: dir,
-        exit: 1,
-        includes: ["file(s) outside the working directory", '  "/elsewhere/src/a.ts"'],
-      });
-      expectRun({
-        label: "absolute paths under the working directory count as repo-relative ones",
-        args: ["ratchet", "check", "--eslint-json", "absolute-one.json"],
-        cwd: dir,
-        exit: 0,
-        includes: ["1 violation(s) within the baseline", "1 count(s) below it"],
-      });
-      expectRun({
-        label: "update lowers the baseline to the fixed state",
-        args: ["ratchet", "update", "--eslint-json", "absolute-one.json"],
-        cwd: dir,
-        exit: 0,
-        includes: ["lowered: src/a.ts: no-unused-vars 1 → 0", "1 count(s) lowered"],
-      });
-      expectBaseline(
-        "the baseline now holds only the remaining violation",
-        '{\n  "schema": 1,\n  "counts": {\n    "src/b.ts": {\n      "eqeqeq": 1\n    }\n  }\n}\n',
-      );
-    }),
-};
 
 /**
  * Repairs a workspace link that points out of this repo once the link is removed; a plain
@@ -1124,7 +265,158 @@ export function workspaceLinkProblems(root) {
   return problems;
 }
 
-function doctor() {
+/** A feature name: the stem of its driver file `drivers/<name>.mjs` and its map `features/<name>.md`. */
+const FEATURE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** This runner's own subcommands; never a feature name. */
+const SUBCOMMANDS = ["doctor", "cleanup", "list"];
+const USAGE = "usage: drive.mjs doctor|cleanup|list|<feature>";
+
+/** Why the `drivers/` entry `entry` (a Dirent) is no driver file, or `null` when it is one. */
+function strayReason(entry) {
+  const stem = entry.name.endsWith(".mjs") ? entry.name.slice(0, -".mjs".length) : "";
+  if (!FEATURE_NAME.test(stem)) {
+    return `not named <feature>.mjs with <feature> matching ${FEATURE_NAME.source}`;
+  }
+  if (SUBCOMMANDS.includes(stem)) return `named after the subcommand "${stem}"`;
+  if (entry.isSymbolicLink()) return "a symlink; a driver is a regular file";
+  if (!entry.isFile()) return "not a regular file";
+  return null;
+}
+
+/**
+ * Reads a skill's `drivers/` folder `dir` without importing anything: `names`, the features with
+ * a driver file, sorted, and `strays`, every other entry as `{ file, why }` (dotfiles skipped).
+ * A missing `dir` holds no driver; a `dir` that is a symlink or a file is itself a stray.
+ */
+export function readDrivers(dir) {
+  let stat;
+  try {
+    stat = lstatSync(dir);
+  } catch (error) {
+    if (error.code === "ENOENT") return { names: [], strays: [] };
+    throw error;
+  }
+  if (!stat.isDirectory()) {
+    return { names: [], strays: [{ file: "drivers/", why: "a symlink or a file, not a folder" }] };
+  }
+  const names = [];
+  const strays = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    const why = strayReason(entry);
+    if (why === null) names.push(entry.name.slice(0, -".mjs".length));
+    else strays.push({ file: `drivers/${entry.name}`, why });
+  }
+  const byFile = (a, b) => (a.file < b.file ? -1 : 1);
+  return { names: names.sort(), strays: strays.sort(byFile) };
+}
+
+/** The features with a driver in `dir` (a skill's `drivers/`), sorted. */
+export function driverFiles(dir) {
+  return readDrivers(dir).names;
+}
+
+/** A `fixtures` entry: a path relative to `fixtures/`, without a `..` segment. */
+function isFixturePath(path) {
+  return (
+    typeof path === "string" &&
+    path !== "" &&
+    !isAbsolute(path) &&
+    !path.split(/[/\\]/).includes("..")
+  );
+}
+
+/** Imports `dir/<name>.mjs` and checks the driver contract; `{ drive, fixtures }` or a DriveFailure. */
+async function importDriver(dir, name) {
+  const file = `drivers/${name}.mjs`;
+  let module;
+  try {
+    module = await import(pathToFileURL(join(dir, `${name}.mjs`)).href);
+  } catch (error) {
+    throw new DriveFailure(`${file} cannot be imported: ${error.message}`);
+  }
+  if (typeof module.default !== "function") {
+    throw new DriveFailure(`${file}: the default export must be the function drive()`);
+  }
+  if (!Array.isArray(module.fixtures) || !module.fixtures.every(isFixturePath)) {
+    throw new DriveFailure(
+      `${file}: it must export fixtures, an array of paths relative to fixtures/ (no "..")`,
+    );
+  }
+  return { drive: module.default, fixtures: module.fixtures };
+}
+
+/**
+ * The `drive()` of feature `name` from `skillDir/drivers/`. Fails closed with a DriveFailure that
+ * names the cause: a name outside FEATURE_NAME before any file is read, a missing driver or one
+ * that is a symlink or no regular file before anything is imported, and a broken contract.
+ */
+export async function loadDriver(skillDir, name) {
+  if (!FEATURE_NAME.test(name) || SUBCOMMANDS.includes(name)) {
+    throw new DriveFailure(
+      `unknown feature "${name}": a feature name matches ${FEATURE_NAME.source}`,
+    );
+  }
+  const dir = join(skillDir, "drivers");
+  const { names, strays } = readDrivers(dir);
+  const file = `drivers/${name}.mjs`;
+  const stray = strays.find((entry) => entry.file === file || entry.file === "drivers/");
+  if (stray !== undefined) throw new DriveFailure(`${stray.file} is ${stray.why}`);
+  if (!names.includes(name)) throw new DriveFailure(`unknown feature "${name}": no ${file}`);
+  return (await importDriver(dir, name)).drive;
+}
+
+/** Feature ids of the map files in `dir` (`<id>.md` but README.md), sorted; none without `dir`. */
+function mapNames(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".md") && file !== "README.md")
+    .map((file) => file.slice(0, -".md".length))
+    .sort();
+}
+
+/** Contract problems of the driver `name` in `dir`, or the files of its `fixtures` that are missing. */
+async function fixtureProblems(dir, name, fixturesDir) {
+  let fixtures;
+  try {
+    ({ fixtures } = await importDriver(dir, name));
+  } catch (error) {
+    if (error instanceof DriveFailure) return [error.message];
+    throw error;
+  }
+  return fixtures
+    .filter((path) => !existsSync(join(fixturesDir, path)))
+    .map((path) => `fixture missing: fixtures/${path} (drivers/${name}.mjs); restore it from git`);
+}
+
+/**
+ * Problems with the drivers of the skill in `skillDir`, each with its fix: an entry of `drivers/`
+ * that is no driver, a driver without its feature map or a map without its driver, a broken
+ * contract, and a missing file of a driver's `fixtures` (under `fixturesDir`).
+ */
+export async function driverProblems(skillDir, fixturesDir) {
+  const dir = join(skillDir, "drivers");
+  const { names, strays } = readDrivers(dir);
+  const maps = mapNames(join(skillDir, "features"));
+  const problems = strays.map(({ file, why }) => `${file} is ${why}; rename or remove it`);
+  for (const name of names) {
+    if (!maps.includes(name)) {
+      problems.push(
+        `drivers/${name}.mjs has no features/${name}.md; add the map (format in features/README.md) or remove the driver`,
+      );
+    }
+    problems.push(...(await fixtureProblems(dir, name, fixturesDir)));
+  }
+  for (const name of maps.filter((map) => !names.includes(map))) {
+    problems.push(
+      `features/${name}.md has no drivers/${name}.mjs; add the driver (contract in SKILL.md, "Drive") or remove the map`,
+    );
+  }
+  return problems;
+}
+
+/** Node, workspace links, the CLI's dependencies and `trellis --version`; prints the version. */
+function environmentProblems() {
   const problems = [];
   const major = Number(process.versions.node.split(".")[0]);
   if (major < MIN_NODE_MAJOR) {
@@ -1146,11 +438,11 @@ function doctor() {
     if (code === 0) console.log(`trellis --version: ${out.trim()}`);
     else problems.push(`\`trellis --version\` exited ${code}: ${out.trim()}`);
   }
-  for (const file of FIXTURE_FILES) {
-    if (!existsSync(join(FIXTURES, file))) {
-      problems.push(`fixture missing: fixtures/${file}; restore it from git`);
-    }
-  }
+  return problems;
+}
+
+async function doctor() {
+  const problems = [...environmentProblems(), ...(await driverProblems(SKILL, FIXTURES))];
   if (problems.length > 0) {
     for (const problem of problems) console.error(`✖ ${problem}`);
     return 1;
@@ -1200,30 +492,81 @@ function cleanup() {
   return 0;
 }
 
-function main(argv) {
-  const [command] = argv;
-  if (command === "doctor") return doctor();
-  if (command === "cleanup") return cleanup();
-  if (command === "list") {
-    console.log(Object.keys(FEATURES).join("\n"));
-    return 0;
-  }
-  const feature = command === undefined ? undefined : FEATURES[command];
-  if (feature === undefined) {
-    console.error(
-      `usage: drive.mjs doctor|cleanup|list|<feature>; features: ${Object.keys(FEATURES).join(", ")}`,
-    );
+/** Prints the features with a driver; exit 1 when `drivers/` is no folder or holds no driver. */
+function list() {
+  const { names, strays } = readDrivers(join(SKILL, "drivers"));
+  const folder = strays.find((entry) => entry.file === "drivers/");
+  if (folder !== undefined || names.length === 0) {
+    console.error(`✖ drivers/ ${folder === undefined ? "holds no driver" : `is ${folder.why}`}`);
     return 1;
   }
-  try {
-    feature();
-  } catch (error) {
-    if (!(error instanceof DriveFailure)) throw error;
-    console.error(`✖ ${error.message}`);
-    return 1;
-  }
-  console.log(`drive ${command}: ok`);
+  console.log(names.join("\n"));
   return 0;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+/**
+ * Runs `step`, which imports or runs driver code, with the exit code at 1 until `step` returns:
+ * driver code that ends the process first (`process.exit`, a promise that never settles), at
+ * import or in `drive()`, exits 1 with `✖ <ended>`. Removes every temp dir from `makeTempDir`
+ * whenever the process ends on its own; `cleanup` removes what a killed run left.
+ */
+async function owningExit(ended, step) {
+  process.exitCode = 1;
+  const onExit = () => {
+    removeTempDirs();
+    console.error(`✖ ${ended}`);
+    process.exitCode = 1;
+  };
+  process.on("exit", onExit);
+  try {
+    return await step();
+  } finally {
+    process.off("exit", onExit);
+    removeTempDirs();
+  }
+}
+
+/**
+ * Drives feature `name`: `✖` and exit 1 on any error of `drive()`, `drive <name>: ok` and exit 0
+ * only once it resolved. Runs inside `owningExit`.
+ */
+async function driveFeature(name) {
+  const drive = await loadDriver(SKILL, name);
+  try {
+    await drive();
+  } catch (error) {
+    if (error instanceof DriveFailure) console.error(`✖ ${error.message}`);
+    else
+      console.error(`✖ drivers/${name}.mjs threw: ${error instanceof Error ? error.stack : error}`);
+    return 1;
+  }
+  console.log(`drive ${name}: ok`);
+  return 0;
+}
+
+async function main(argv) {
+  const [command] = argv;
+  if (command === "cleanup") return cleanup();
+  if (command === "list") return list();
+  if (command === "doctor") {
+    return owningExit("a driver ended the process before doctor finished", doctor);
+  }
+  try {
+    if (command === undefined) throw new DriveFailure("no feature given");
+    const ended = `drivers/${command}.mjs ended the process before drive() settled`;
+    return await owningExit(ended, () => driveFeature(command));
+  } catch (error) {
+    if (!(error instanceof DriveFailure)) throw error;
+    console.error(`✖ ${error.message}`);
+    console.error(`${USAGE}; features: ${driverFiles(join(SKILL, "drivers")).join(", ")}`);
+    return 1;
+  }
+}
+
+// Not a top-level await: drivers import this module, which would then wait for `main` while
+// `main` waits for the driver, a deadlock.
+if (import.meta.main) {
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}

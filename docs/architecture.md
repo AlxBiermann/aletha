@@ -464,6 +464,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file).
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too.
+  - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
+    one driver per feature of the `verify-trellis` skill, which the protected runner
+    `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:
+    a nested file, another extension, another skill's `drivers/` and a case variant stay with the
+    owner, and so does the runner with its shared helpers (`**/scripts/**`). So a ticket that adds a
+    CLI command (driver, feature map, fixtures, code under `packages/`) merges without a human.
+    A driver is PR code like a test file under `packages/` and adds no new exposure: the judging
+    `gate` job (static phase) reads `.agents/**` only as data (`format`, `lint`, `skills`,
+    `feature-map`, `map-drift`) and never executes `drive.mjs` or a driver; drivers run only in
+    proof commands, locally under `evidence.mjs` (tokens stripped) and in `gate-exec`'s
+    `evidence.mjs rerun --check` (no token, read-only contents), which decides nothing about
+    protection ("Still exposed"). There a driver can run any code, print `drive <f>: ok` or assert
+    less than its claim, as a test can; the reviewer checks its cases against the feature map. The
+    runner owns what proofs match on: name and file checks before import, the contract check, the
+    `ok` line only after `drive()` resolved, the exit code, and the removal of temp dirs.
+    `.agents/**` stays outside the ratchet's files.
   - **Where the rule runs.** CI's `protected-paths` job (base branch's Stage 0 and policy, so a PR
     that changes the lists is judged by the old ones), `ship` (`shipProtectedHits`: the union of
     `origin/main`'s and the branch's `protectedPaths` first, then `(outside agentPaths)` for a file

@@ -1,0 +1,2 @@
+trellis --version: 0.0.0
+✖ drivers/ratchet.mjs has no features/ratchet.md; add the map (format in features/README.md) or remove the driver

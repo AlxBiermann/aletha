@@ -1,0 +1,713 @@
+## report lists the class with two unenforced entries, not the enforced or single one
+$ trellis correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ trellis correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-11-20) to .trellis/corrections.jsonl
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (6 lines)
+ok
+
+## report now lists both classes, by name at equal counts
+$ trellis correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
++ workaround-comment 1dbf823b41cb1b69018469f94ba337593d7743c7:src/app.js:2
++ revert df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround-comment), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (2 lines)
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround-comment), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ trellis correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ revert df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround-comment), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ trellis correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ workaround-comment https://github.com/acme/widgets/blob/1dbf823b41cb1b69018469f94ba337593d7743c7/src/app.js#L2
++ revert https://github.com/acme/widgets/commit/df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround-comment), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ trellis correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ trellis correct report   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ trellis correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+drive correct: ok
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## run records a passing run and its transcript
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ trellis evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ trellis evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .trellis/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ trellis evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: 85880c694ecb8c48da9a34cf6840f26cb23b82170845ffcbb22b1a0c74f8cbfa = sourceHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## summary lists every run
+$ trellis evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after a source change reports every run as stale
+$ trellis evidence rerun --check   (cwd: temp copy)
+stale: P1, sources changed since it ran (sourceHash differs)
+stale: P2, sources changed since it ran (sourceHash differs)
+stale: P3, sources changed since it ran (sourceHash differs)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+evidence: 3 run(s) stale; capture again: trellis evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources
+$ trellis evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## rerun --check passes again
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: b71b71066b140c0c89eadfbbde53e3f029cd9bdcdbce4cb102d17ffca11c4659 = sourceHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: trellis policy check
+exit 1
+ok
+
+drive evidence: ok
+## prints the CODEOWNERS file the policy implies
+$ trellis gate codeowners --policy policy.json   (cwd: temp copy)
+# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.
+# Regenerate: trellis gate codeowners > .github/CODEOWNERS
+# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.
+* @example-owner
+/packages/**
+/docs/**
+/.agents/skills/**
+/README.md
+**/*.md
+/.github/** @example-owner
+/tools/** @example-owner
+**/tsconfig*.json @example-owner
+/.prettierrc* @example-owner
+/AGENTS.md @example-owner
+/.agents/skills/*/SKILL.md @example-owner
+**/scripts/** @example-owner
+/P?.txt @example-owner
+/**.txt @example-owner
+exit 0
+ok
+
+## --check without --policy reads .trellis/policy.json and accepts the rendering
+$ trellis gate codeowners --check CODEOWNERS   (cwd: temp copy)
+codeowners ok: CODEOWNERS
+exit 0
+ok
+
+## --check names the first line of a stale file
+$ trellis gate codeowners --policy policy.json --check stale   (cwd: temp copy)
+codeowners: stale differs from the rendering of policy.json at line 19
+  expected: ""
+  found:    "/docs/ @someone"
+  fix: trellis gate codeowners --policy policy.json > stale
+exit 1
+ok
+
+## --check rejects a protected line whose owner was removed
+$ trellis gate codeowners --policy policy.json --check unowned   (cwd: temp copy)
+codeowners: unowned differs from the rendering of policy.json at line 11
+  expected: "/tools/** @example-owner"
+  found:    "/tools/**"
+  fix: trellis gate codeowners --policy policy.json > unowned
+exit 1
+ok
+
+## a policy without codeOwner and agentPaths cannot be rendered
+$ trellis gate codeowners --policy no-model.json   (cwd: temp copy)
+codeowners: cannot render no-model.json
+  (root): codeOwner and agentPaths are required to render CODEOWNERS
+exit 1
+ok
+
+## codeOwner without agentPaths is an invalid policy
+$ trellis gate codeowners --policy owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+## a pattern CODEOWNERS cannot express is refused with its index
+$ trellis gate codeowners --policy space.json   (cwd: temp copy)
+codeowners: cannot render space.json
+  agentPaths.5: CODEOWNERS cannot express whitespace, a control character, # or \, or a trailing / in "docs/a b.md"
+exit 1
+ok
+
+drive gate-codeowners: ok
+## protected files are listed with their first matching pattern, ignoring case
+$ trellis gate protected-paths --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## no protected file: the checked files are counted, blank lines skipped
+$ trellis gate protected-paths --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## policy without protectedPaths is rejected with its key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/no-protected-paths.json   (cwd: temp copy)
+policy invalid: policies/no-protected-paths.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with unsupported glob syntax is rejected with the item's key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/unsupported-glob.json   (cwd: temp copy)
+policy invalid: policies/unsupported-glob.json
+  protectedPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported
+exit 1
+ok
+
+## missing --files-from is rejected
+$ trellis gate protected-paths   (cwd: temp copy)
+error: required option '--files-from <file>' not specified
+exit 1
+ok
+
+## -z: names are verbatim; one with a control character is printed JSON-quoted
+$ trellis gate protected-paths --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+ok
+
+## -z: no protected file, records are counted, not lines
+$ trellis gate protected-paths --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## a NUL-separated list without -z is rejected, not read as one name
+$ trellis gate protected-paths --files-from lists/hits.nul   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt -z   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-1 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-1 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-1 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-2 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-2 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-2 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-3 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-3 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-3 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-4 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-4 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-4 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-5 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-5 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-5 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-6 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-6 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-6 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-7 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-7 -z   (cwd: temp copy)
+no protected paths touched (0 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-7 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (0 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-8 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-8   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-8 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-9 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-9   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-9 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-10 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-10   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-10 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-11 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-11   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-11 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## agentPaths: a case variant and an unlisted root file are outside; protected wins
+$ trellis gate protected-paths --files-from lists/agent-paths.txt --policy policies/agent-paths.json   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+Packages/a.ts ← (outside agentPaths)
+.gitignore ← (outside agentPaths)
+packages/cli/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## agentPaths: a file inside the allowlist passes
+$ trellis gate protected-paths --files-from lists/agent-paths-clean.txt --policy policies/agent-paths.json   (cwd: temp copy)
+no protected paths touched (1 files checked)
+exit 0
+ok
+
+drive gate-protected-paths: ok
+## covered file changed without its map drifts: map and path named
+$ trellis map drift --base main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## covered file changed together with its map is accepted
+$ trellis map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 2 changed file(s) since main
+exit 0
+ok
+
+## change outside every covers is accepted
+$ trellis map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 1 changed file(s) since main
+exit 0
+ok
+
+drive map-drift: ok
+## valid feature map of a verify skill is accepted, README.md skipped
+$ trellis map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## missing section is named with the file
+$ trellis map lint .   (cwd: temp copy)
+no-gotchas.md:21 missing section "## Gotchas"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## placeholder is named with its line
+$ trellis map lint .   (cwd: temp copy)
+todo.md:13 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## invalid status is named by its key
+$ trellis map lint .   (cwd: temp copy)
+bad-status.md:5 status: Invalid option: expected one of "verified"|"draft"|"stale"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+drive map-lint: ok
+## valid policy is accepted
+$ trellis policy check   (cwd: temp copy)
+policy ok: .trellis/policy.json
+exit 0
+ok
+
+## policy without protectedPaths is rejected
+$ trellis policy check   (cwd: temp copy)
+policy invalid: .trellis/policy.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with codeOwner and agentPaths is accepted
+$ trellis policy check code-owner.json   (cwd: temp copy)
+policy ok: code-owner.json
+exit 0
+ok
+
+## policy with codeOwner but without agentPaths is rejected
+$ trellis policy check owner-only.json   (cwd: temp copy)
+policy invalid: owner-only.json
+  agentPaths: required with codeOwner
+exit 1
+ok
+
+drive policy-check: ok
+## update --init writes the default baseline from the two-violation fixture
+$ trellis ratchet update --init --eslint-json two-violations.json   (cwd: temp copy)
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+exit 0
+ok
+
+$ cat .trellis/baseline.json
+{
+  "schema": 1,
+  "counts": {
+    "src/a.ts": {
+      "no-unused-vars": 1
+    },
+    "src/b.ts": {
+      "eqeqeq": 1
+    }
+  }
+}
+
+## check accepts the counts the baseline was made from
+$ trellis ratchet check --eslint-json two-violations.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline .trellis/baseline.json
+exit 0
+ok
+
+## check rejects a new violation and names its file, rule and counts
+$ trellis ratchet check --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## update refuses a grown count
+$ trellis ratchet update --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .trellis/baseline.json
+exit 1
+ok
+
+## the refused update left the baseline byte-identical
+ok
+
+## check fails on a parse error (no rule id)
+$ trellis ratchet check --eslint-json parse-error.json   (cwd: temp copy)
+src/c.ts:4:12 no rule id: Parsing error: Unexpected token )
+ratchet check failed: 0 count(s) above the baseline, 1 message(s) without a rule id
+fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the unused disable directive, or stop passing ignored files
+exit 1
+ok
+
+## update --init refuses an existing baseline
+$ trellis ratchet update --init --eslint-json one-violation.json   (cwd: temp copy)
+ratchet update --init: .trellis/baseline.json exists; run `trellis ratchet update` to lower it
+exit 1
+ok
+
+## absolute paths outside the working directory are rejected
+$ trellis ratchet check --eslint-json outside.json   (cwd: temp copy)
+eslint json invalid: outside.json: file(s) outside the working directory; run trellis from the directory ESLint ran in
+  "/elsewhere/src/a.ts"
+  "/elsewhere/src/b.ts"
+  "/elsewhere/src/c.ts"
+exit 1
+ok
+
+## absolute paths under the working directory count as repo-relative ones
+$ trellis ratchet check --eslint-json absolute-one.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline .trellis/baseline.json; 1 count(s) below it, run `trellis ratchet update` to lower it
+exit 0
+ok
+
+## update lowers the baseline to the fixed state
+$ trellis ratchet update --eslint-json absolute-one.json   (cwd: temp copy)
+lowered: src/a.ts: no-unused-vars 1 → 0
+ratchet update: wrote .trellis/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+exit 0
+ok
+
+## the baseline now holds only the remaining violation
+ok
+
+drive ratchet: ok

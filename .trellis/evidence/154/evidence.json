@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "issue": 154,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "drive.mjs list reads the driver files",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs list",
+      "expectExit": 0,
+      "expectOutput": "^correct\\nevidence\\ngate-codeowners\\ngate-protected-paths\\nmap-drift\\nmap-lint\\npolicy-check\\nratchet$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P1.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P2",
+      "claim": "every feature still drives green from its own driver file",
+      "command": "for f in $(node .agents/skills/verify-trellis/scripts/drive.mjs list); do node .agents/skills/verify-trellis/scripts/drive.mjs \"$f\" || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P2.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P3",
+      "claim": "a new driver file is picked up without touching drive.mjs",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"export const fixtures = [];\\nexport default function drive() {}\\n\" > .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs probe'",
+      "expectExit": 0,
+      "expectOutput": "^drive probe: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P3.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P4",
+      "claim": "a name outside the pattern is refused before any import",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs ../scripts/with-copy",
+      "expectExit": 1,
+      "expectOutput": "unknown feature \"\\.\\./scripts/with-copy\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P4.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P5",
+      "claim": "doctor reports a driver without its feature map",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm .agents/skills/verify-trellis/features/ratchet.md && node .agents/skills/verify-trellis/scripts/drive.mjs doctor'",
+      "expectExit": 1,
+      "expectOutput": "drivers/ratchet\\.mjs has no features/ratchet\\.md",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P5.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P6",
+      "claim": "a driver file needs no human under the repo policy",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \".agents/skills/verify-trellis/drivers/x.mjs\\n\" > files.txt && node tools/gate/checks/protected-paths.mjs --files-from files.txt'",
+      "expectExit": 0,
+      "expectOutput": "^no protected paths touched \\(1 files checked\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P6.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P7",
+      "claim": "the runner stays protected",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \".agents/skills/verify-trellis/scripts/drive.mjs\\n\" > files.txt && node tools/gate/checks/protected-paths.mjs --files-from files.txt'",
+      "expectExit": 1,
+      "expectOutput": "drive\\.mjs ← \\*\\*/scripts/\\*\\*",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P7.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P8",
+      "claim": "every driver file prints byte-identical output to origin/main's FEATURES entry",
+      "command": "DRIVE_MAIN=\"$(git show origin/main:.agents/skills/verify-trellis/scripts/drive.mjs)\" node .agents/skills/verify-trellis/scripts/with-copy.mjs -- '\nset -euo pipefail\ns=.agents/skills/verify-trellis/scripts\nprintf \"%s\\n\" \"$DRIVE_MAIN\" > \"$s/drive-main.mjs\"\nbefore=$(node \"$s/drive-main.mjs\" list)\nafter=$(node \"$s/drive.mjs\" list)\nif [ \"$before\" != \"$after\" ]; then\n  echo \"feature lists differ: origin/main [$before], driver files [$after]\"\n  exit 1\nfi\nn=0\nfor f in $after; do\n  node \"$s/drive-main.mjs\" \"$f\" > \"before-$f.out\" 2> \"before-$f.err\" || { echo \"origin/main: drive $f failed\"; exit 1; }\n  node \"$s/drive.mjs\" \"$f\" > \"after-$f.out\" 2> \"after-$f.err\" || { echo \"drivers/$f.mjs failed\"; exit 1; }\n  if ! cmp -s \"before-$f.out\" \"after-$f.out\" || ! cmp -s \"before-$f.err\" \"after-$f.err\"; then\n    echo \"output differs for $f:\"\n    diff \"before-$f.out\" \"after-$f.out\" || true\n    diff \"before-$f.err\" \"after-$f.err\" || true\n    exit 1\n  fi\n  echo \"identical: $f ($(wc -l < \"after-$f.out\" | tr -d \" \") lines of stdout, $(wc -c < \"after-$f.err\" | tr -d \" \") bytes of stderr)\"\n  n=$((n + 1))\ndone\necho \"identical output from origin/main and the driver files: $n features\"\n'",
+      "expectExit": 0,
+      "expectOutput": "^identical output from origin/main and the driver files: 8 features$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P8.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P9",
+      "claim": "a symlinked driver file is refused without import",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'ln -s ratchet.mjs .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs probe'",
+      "expectExit": 1,
+      "expectOutput": "drivers/probe\\.mjs is a symlink",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P9.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P10",
+      "claim": "a driver without the contract is refused before drive() runs",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"export const fixtures = [];\\nexport function drive() {}\\n\" > .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs probe'",
+      "expectExit": 1,
+      "expectOutput": "drivers/probe\\.mjs: the default export must be the function drive\\(\\)",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P10.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P11",
+      "claim": "doctor reports a feature map without a driver",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm .agents/skills/verify-trellis/drivers/ratchet.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs doctor'",
+      "expectExit": 1,
+      "expectOutput": "features/ratchet\\.md has no drivers/ratchet\\.mjs",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P11.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P12",
+      "claim": "the runner, not the driver, decides the result",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"export const fixtures = [];\\nexport default function drive() { process.exit(0); }\\n\" > .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs probe'",
+      "expectExit": 1,
+      "expectOutput": "drivers/probe\\.mjs ended the process before drive\\(\\) settled",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P12.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P13",
+      "claim": "discovery, contract, doctor checks and the runner's verdict are tested on scratch layouts",
+      "command": "pnpm exec vitest run --root .agents/skills/verify-trellis/scripts",
+      "expectExit": 0,
+      "expectOutput": "Test Files +1 passed \\(1\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P13.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P14",
+      "claim": "the gate's static and test checks are green after the review",
+      "command": "pnpm gate --only format,lint,codeowners,skills,agents-md,feature-map,map-drift,test,review",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/154/P14.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P15",
+      "claim": "a driver that ends the process while it is imported is exit 1",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"process.exit(0);\\n\" > .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs probe'",
+      "expectExit": 1,
+      "expectOutput": "drivers/probe\\.mjs ended the process before drive\\(\\) settled",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P15.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    },
+    {
+      "id": "P16",
+      "claim": "doctor is exit 1 when a driver ends the process while doctor imports it",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"process.exit(0);\\n\" > .agents/skills/verify-trellis/drivers/probe.mjs && node .agents/skills/verify-trellis/scripts/drive.mjs doctor'",
+      "expectExit": 1,
+      "expectOutput": "a driver ended the process before doctor finished",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/154/P16.txt",
+      "sourceHash": "dd1771504a92829759baed575d091ad8191f7833ede811368f598a0238493c27"
+    }
+  ]
+}

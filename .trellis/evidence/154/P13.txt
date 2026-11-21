@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis/.agents/skills/verify-trellis/scripts
+
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  16:31:59
+   Duration  604ms (tests 96%, transform 2%, import 1%)
+

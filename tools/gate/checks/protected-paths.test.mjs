@@ -135,6 +135,13 @@ describe("instruction surface", () => {
     ];
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);
   });
+
+  it("the real .trellis/policy.json lets a verify-trellis driver merge alone, not its runner (#154)", () => {
+    const runner = ".agents/skills/verify-trellis/scripts/drive.mjs";
+    expect(
+      humanMergeFiles([".agents/skills/verify-trellis/drivers/ratchet.mjs", runner], loadPolicy()),
+    ).toEqual([{ file: runner, pattern: "**/scripts/**" }]);
+  });
 });
 
 describe("shared agent-paths cases", () => {

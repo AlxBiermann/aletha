@@ -2,7 +2,9 @@
 
 The feature map lists what the `trellis` CLI does from a user's point of view, which source files
 implement each feature, and how to drive it with the `verify-trellis` skill. One file per feature;
-the file name (without `.md`) is the feature id and the `scripts/drive.mjs` subcommand.
+the file name (without `.md`) is the feature id, the name of its driver `../drivers/<id>.mjs` and
+the `scripts/drive.mjs` subcommand that runs it. `drive.mjs doctor` reports a map without a
+driver and a driver without a map.
 
 ## File format
 

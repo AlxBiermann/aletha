@@ -1,0 +1,2 @@
+✖ unknown feature "../scripts/with-copy": a feature name matches ^[a-z0-9]+(-[a-z0-9]+)*$
+usage: drive.mjs doctor|cleanup|list|<feature>; features: correct, evidence, gate-codeowners, gate-protected-paths, map-drift, map-lint, policy-check, ratchet

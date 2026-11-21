@@ -64,7 +64,37 @@
     {
       "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
       "needs": "**/scripts/**",
-      "why": "a skill script"
+      "why": "a skill script: the drive.mjs runner stays protected (#154)"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/drivers/ratchet.mjs",
+      "needs": null,
+      "why": "a verify-trellis driver file, which drive.mjs loads by name (#154)"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/drivers/sub/x.mjs",
+      "needs": "(outside agentPaths)",
+      "why": "a nested file below drivers/: the runner loads only drivers/<feature>.mjs"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/drivers/x.js",
+      "needs": "(outside agentPaths)",
+      "why": "a driver folder file that is not .mjs"
+    },
+    {
+      "file": ".agents/skills/work-ticket/drivers/x.mjs",
+      "needs": "(outside agentPaths)",
+      "why": "drivers/ of another skill"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/Drivers/x.mjs",
+      "needs": "(outside agentPaths)",
+      "why": "a case variant of the driver folder"
+    },
+    {
+      "file": ".agents/skills/verify-trellis/drivers/scripts/x.mjs",
+      "needs": "**/scripts/**",
+      "why": "a protected folder name below drivers/"
     },
     {
       "file": ".Agents/skills/x/features/y.md",
