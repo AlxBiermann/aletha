@@ -4,7 +4,8 @@
 // GET /repos/{owner}/{repo}/rules/branches/{branch}, from a file or `-` for stdin) with
 // .github/ruleset-main.json. Exit 1 naming every problem; exit 0 with the last line
 // `ruleset ok: <n> rules`. Bypass actors are not compared: the workflow token cannot see them
-// (docs/architecture.md, "Ruleset drift"); `tools/ticket.mjs ship` compares them.
+// (docs/architecture.md, "Ruleset drift"); nor can the App `tools/ticket.mjs ship` acts as under
+// `identity.agent: "app"`, so then the owner's `node tools/setup/github.mjs` is their only check.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
