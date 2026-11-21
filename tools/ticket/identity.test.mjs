@@ -456,14 +456,32 @@ describe("refused merge call", () => {
     expect(error.next).not.toContain("app-token.mjs");
   });
 
-  it("under app a merge call GitHub denies the App is a merge refusal too", () => {
+  it("under app a merge call GitHub denies or rejects the App names the App's check too", () => {
     refusingStubs();
-    vi.stubEnv("STUB_MERGE_REFUSAL", "HTTP 403: Resource not accessible by integration");
-    actAsStubApp();
-    const error = refusal(["--auto", "--squash", "--delete-branch"]);
+    const denials = [
+      ["HTTP 403: Resource not accessible by integration", "was refused by GitHub"],
+      ["HTTP 401: Bad credentials", "was rejected by GitHub"],
+    ];
+    for (const [answer, cause] of denials) {
+      vi.stubEnv("STUB_MERGE_REFUSAL", answer);
+      actAsStubApp(); // the stub App's children start from the environment as stubbed now
+      const error = refusal(["--auto", "--squash", "--delete-branch"]);
+      expect(error).toBeInstanceOf(MergeRefusal);
+      expect(error.message).toContain(`gh pr merge as probe-app[bot] ${cause}`);
+      expect(error.next).toContain("PR #187 is open and auto-merge is not armed");
+      expect(error.next).toContain("node tools/identity/app-token.mjs check");
+      expect(`${error.message}\n${error.next}`).not.toContain("gh auth");
+    }
+  });
+
+  it("under app a failed mint before the merge call names the App's check once", () => {
+    const { calls } = refusingStubs();
+    actAsStubApp({ mintError: "POST /app/installations/1/access_tokens: HTTP 401" });
+    const error = refusal(["--squash", "--delete-branch"]);
     expect(error).toBeInstanceOf(MergeRefusal);
-    expect(error.message).toContain("gh pr merge as probe-app[bot] was refused by GitHub");
-    expect(error.next).toContain("PR #187 is open and auto-merge is not armed");
+    expect(error.next).toContain("PR #187 is open and not merged");
+    expect(error.next.split("app-token.mjs check")).toHaveLength(2);
+    expect(calls()).toEqual([]);
   });
 });
 
