@@ -3,8 +3,9 @@ covers:
   - "packages/core/src/codeowners*"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-  - "packages/cli/src/gate/**"
-last_verified: 2026-11-20
+  - "packages/cli/src/gate/codeowners*"
+  - "packages/cli/src/gate/index.ts"
+last_verified: 2026-11-21
 status: verified
 ---
 
