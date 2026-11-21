@@ -25,14 +25,17 @@ in `docs/prd.md`.
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
    `.ts` sources through Node type stripping (`erasableSyntaxOnly`, `.ts` import paths); there is no
    build step.
-6. **Shared GitHub identity.** Agent and human act as the same GitHub account until #130, so a
-   CODEOWNERS approval cannot separate them yet. Protected paths are secured by the CI job
-   `protected-paths` (runs on `pull_request_target` with base-branch code), which turns red and
-   labels the PR, approves as `github-actions[bot]` only PRs that need no human, and withdraws
-   that approval otherwise; by the `main` ruleset, which requires one approval and the code
-   owner's review (#129); by `tools/ticket.mjs ship`, which never enables auto-merge for such a
-   PR; and by harness hooks that forbid `gh pr merge`. The owner merges protected PRs he authored
-   through the pull-request-only admin bypass ("Code-owner enforcement" below).
+6. **Separate agent identity.** Agents act as the GitHub App `trellis-ai-workflow-agent[bot]`
+   (`identity.agent: "app"`, #130): the App authors the commits, pushes, opens the PRs and arms
+   auto-merge; it has no Administration permission and is never a bypass actor. The owner
+   approves code-owned PRs as code owner and merges them, or merges his own protected PRs through
+   the pull-request-only admin bypass ("Code-owner enforcement" below). The `main` ruleset
+   enforces it: one approval and the code owner's review (#129), so a protected PR cannot merge
+   on the App's word. The CI job `protected-paths` (runs on `pull_request_target` with
+   base-branch code) turns red and labels such a PR, approves as `github-actions[bot]` only PRs
+   that need no human, and withdraws that approval otherwise; `tools/ticket.mjs ship` never
+   enables auto-merge for such a PR; harness hooks forbid `gh pr merge` (advisory). What this does
+   not cover yet is under "Still exposed" and "Rollback" below.
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
    required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
@@ -412,11 +415,25 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - A PR that edits a protected file executed by `gate` (`eslint.config.js`,
     `eslint.config.ratchet.js`, `.dependency-cruiser.cjs`, the lockfile, or the workflow itself,
     since `pull_request` workflows run from the PR's merge with its target branch) can make its own
-    `gate` green. Those PRs wait for a human merge; #29 removes the shared token. The same holds
-    for a PR into another branch whose `gate.yml` was changed there; retargeting it to `main`
-    re-runs `gate` (`edited`).
+    `gate` green. Those PRs wait for the code owner's approval, which the App that authors them
+    cannot give (#130). The same holds for a PR into another branch whose `gate.yml` was changed
+    there; retargeting it to `main` re-runs `gate` (`edited`).
   - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
     hash. The exit codes are re-verified in `gate-exec`.
+  - The agent identity (#29), at tier convention: the owner's stored `gh` login, keychain, git
+    helpers and SSH key stay reachable to a process in an agent session that bypasses the
+    launcher on purpose, and to MCP servers or shell start-up files with credentials of their own
+    ("Agent sessions"). With that token an agent could still merge through the admin bypass, edit
+    the ruleset or approve as the code owner. Tier isolated (#132) closes it.
+  - Bypass actors of the `main` ruleset: no automated check sees them. Neither the App token
+    (`ship`'s precheck) nor the workflow token (the `ruleset-drift` job) is shown
+    `bypass_actors`; only the owner's `node tools/setup/github.mjs` diff compares them, after
+    every ruleset change and whenever he runs it.
+  - Once the owner grants the App `Workflows: Read and write`, an agent can push workflow files
+    to any branch: a `pull_request` workflow there runs with its own token and can forge a
+    `github-actions[bot]` approval ("Who can forge it" below). Such a push to a PR is protected and
+    needs the code owner. Whether the workflow token may dismiss reviews on `main` is still
+    untested (#29).
 - **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out
   the base branch only. It reads the PR's file list from the API and matches it against
   `protectedPaths` in `.trellis/policy.json`; PR code is never executed. Matching ignores case,
@@ -539,12 +556,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
       with `pull-requests: write` approves as the same bot once the setting is on, so whoever can
       push a workflow file to any branch can forge a bot approval; it fills only the count, which
-      matters only for the case-variant exception (#141). Until #130 agents hold the owner's
-      token: they can merge any PR through the admin bypass with the merge API (`gh pr merge`
-      without `--auto`; the command guard is advisory), edit or delete the ruleset and the Actions
-      setting, and, once the App authors PRs, approve them as the code owner. #129 closes none of
-      that; it prepares the rule so that #130's identity switch and #132's isolated tier make it
-      bite.
+      matters only for the case-variant exception (#141). Since #130 agents act as the App,
+      which can neither merge past the review requirement, edit the ruleset or the Actions
+      setting, nor approve a PR it authored. At tier convention the owner's token stays reachable
+      to a session that bypasses the launcher on purpose ("Still exposed"): with it an agent can
+      merge any PR through the admin bypass with the merge API (`gh pr merge` without `--auto`;
+      the command guard is advisory), edit or delete the ruleset and the Actions setting, and
+      approve the App's PRs as the code owner. #132's isolated tier closes that.
     - **Presets.** Solo (this repo, owner decision D4 on #29): the owner cannot approve his own PR
       ([required reviews](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews):
       "Pull request authors cannot approve their own pull requests"), so the expected ruleset lists
@@ -637,8 +655,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     ([REST: repositories](https://docs.github.com/en/rest/repos/repos?apiVersion=2022-11-28#get-a-repository));
     the job has `contents: read` only. So the scheduled job sees the active rules of `main` and
     nothing about bypass actors or repo settings, and says so in its output
-    (`bypass actors: not checked …`). `ship` runs with the developer's token (the owner's, an
-    admin today) and also compares the bypass actors.
+    (`bypass actors: not checked …`). `ship` has the same limit under `identity.agent: "app"`
+    (the App has no Administration permission); under `shared` (the owner's token, an admin) it
+    also compares the bypass actors.
   - **Drift job.** `.github/workflows/ruleset-drift.yml` (job `ruleset-drift`, daily and on
     `workflow_dispatch`; `contents: read`, plus `issues: write` for the job) checks out `main`
     (also when dispatched on another ref), fetches the rules with the workflow token and runs
@@ -652,18 +671,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     expected file must name `"branch": "main"`, the branch both the job and `ship` read.
   - **Ship precondition.** Only when the plan would arm or merge (no protected file,
     `autoMerge.enabled`, a green `protected-paths` check), `ship` reads the expected file from
-    `refs/remotes/origin/main` (never the branch's copy), the live rules and each ruleset they
-    come from (REST, no GraphQL), and arms only when nothing differs, bypass actors included.
-    Otherwise, or when anything cannot be read (a token that does not see `bypass_actors`
-    included), it prints and takes the human path with
+    `refs/remotes/origin/main` (never the branch's copy) and the live rules (REST, no GraphQL),
+    and arms only when nothing differs. What it compares depends on the identity it acts as
+    (`rulesetVerdict` in `tools/ticket/plan.mjs`, #130): as the App it compares the rules and
+    their parameters (required checks with `integration_id`, the `pull_request` parameters, the
+    rest of the file), never asks for the bypass actors, and prints
+    `ship: bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs`;
+    as the shared login (or with `TRELLIS_IDENTITY=shared`) it also reads each ruleset the rules
+    come from, and a live bypass actor the file does not list is a difference. Otherwise, or when
+    anything cannot be read, it prints and takes the human path with
     `ruleset on main differs from .github/ruleset-main.json: <problems>` or
     `ruleset on main could not be checked: <error>`, waiting for all checks rather than the
     required ones (the ruleset that names them is in doubt). The human path for any other reason
     reads nothing. The decision is `shipPlan` in `tools/ticket/plan.mjs`. **Limit:** the check
     runs once, before arming; a ruleset weakened while auto-merge is armed is caught only by the
-    next daily run. A separate agent identity (#29) without admin rights could not see bypass
-    actors, so every `ship` would take the human path until this check gets another source for
-    them.
+    next daily run, and a bypass actor added live only by the owner's next
+    `node tools/setup/github.mjs`: nothing automated covers the bypass list.
   - **Changing the ruleset on purpose.** `.github/ruleset-main.json` changes only in a
     human-merged PR, and the live ruleset is applied from it with `tools/setup/github.mjs --apply`
     (below), run from an up-to-date `main` after the merge, so the owner's admin token only ever
@@ -701,10 +724,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     nothing. A ruleset named `main` with another target, or an answer without the fields a write is
     built from, fails closed naming the call. `--offline-check`
     validates both files without network. The owner runs it in his own terminal (not an agent
-    session), after every merge that changes either file and now and then: after the App cutover
-    (#130) its diff is the only check of the bypass actors, which an App token cannot see. Agents
-    may run the diff; the command guard denies them `--apply` (advisory), and the App has no
-    Administration permission, so its token cannot write these settings anyway.
+    session), after every merge that changes either file and now and then: since the App cutover
+    (#130) its diff is the only check of the bypass actors, which neither an App token nor the
+    workflow token can see; nothing automated covers them. Agents may run the diff; the command
+    guard denies them `--apply` (advisory), and the App has no Administration permission, so its
+    token cannot write these settings anyway.
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed
   script) turns the step red: the gate steps of `gate` and `gate-exec` require `gate: GREEN` as
@@ -734,7 +758,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `hash` or to the last change; `ship --criteria-changed "<reason>"` appends
   `{ at, hash, reason }`, and the PR body's `## Proof criteria` section shows the frozen hash, each
   reason, and the lines removed and added since the freeze. The gate's `evidence` check validates
-  the file. **Limit:** with the shared identity the file can be rewritten by hand; the aim is that
+  the file. **Limit:** the agent can still rewrite the file by hand in a commit; the aim is that
   a change is visible in the PR, not that it is impossible. **Transition:** while the evidence
   module on origin/main does not name `criteria.json` (its allowlist would reject the file), `start`
   freezes nothing and `coverage` accepts a missing file; a branch started before then freezes on
@@ -797,8 +821,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   as data, except a brace whose members make up a whole helper call or that opens an option word
   under `exec`; a quote-aware parser is #135), not git hooks or config, and not the
   environment (an editor, pager or ssh variable exported earlier still reaches the child of
-  `exec`). The real controls are the base-branch CI checks above and a separate,
-  least-privilege agent identity (#29).
+  `exec`). The real controls are the base-branch CI checks above, the App identity agents act as
+  (no Administration permission, never a bypass actor), the `main` ruleset, and
+  `tools/setup/github.mjs`, through which only the owner changes that ruleset (#130).
 - **Agent identity.** Agent sessions act as the GitHub App `trellis-ai-workflow-agent` (#29),
   installed on selected repositories only. `tools/identity/app-token.mjs` (Node builtins only)
   reads a config outside the repo (`$TRELLIS_APP_CONFIG`, default
@@ -817,6 +842,18 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   to the owner of `policy.board.repo`. `proofEnv` points `TRELLIS_APP_CONFIG` at a path that
   cannot exist, so proofs (local and in CI) cannot mint, and `gate:secrets` finds `ghs_` tokens
   and private-key headers in anything git would commit.
+  **Workflows probe** (#130 step 0, recorded on #29): without the Workflows permission GitHub
+  appears to judge a newly pushed branch by its tree against the default branch (inferred from
+  these two pushes, not documented). As the App, a branch
+  `probe/workflows-130` at the commit before #129's merge (no commit of its own, but an older
+  `.github/workflows/protected-paths.yml` than `main`) was refused with
+  `refusing to allow a GitHub App to create or update workflow … without workflows permission`;
+  the same branch with a commit of its own and then `git merge origin/main` (a merge commit whose
+  workflows equal `main`'s) was accepted. So a ticket branch cut from an up-to-date `main` that
+  merges a newer `main` pushes fine as a new branch; one whose workflow files differ from
+  `main`'s does not. Not probed: updating an already pushed branch with a merge that brings in a
+  newer `main`'s workflow change. The owner then grants `Workflows: Read and write` (checklist on
+  #29), after which workflow tickets ship as the App too.
 - **Ticket tools' identity (#125).** `identity.agent` in `.trellis/policy.json` (`"shared"`, also
   when the key is absent, or `"app"`; both validators accept only these) selects who
   `tools/ticket.mjs` acts as on GitHub; `selectIdentity` in `tools/ticket/identity.mjs` decides per
@@ -854,8 +891,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   nothing is retried as the ambient login. Two things stay on the ambient login, stated in the
   output: the `github-project` tracker, because an App cannot use a user-owned Project (the
   `github-labels` tracker acts as the App; "Ticket tracker"), and `coverage`. `ship`'s ruleset
-  precheck cannot see bypass actors with an App token, so under `app` it errs and the PR takes
-  the human path until #130 compares the ruleset by identity.
+  precheck compares by identity: as the App it leaves out the bypass actors, which an App token
+  cannot see, and says so ("Ruleset drift", "Ship precondition").
 - **Agent sessions (#126).** `node tools/identity/agent-session.mjs -- omp` and
   `node tools/identity/agent-session.mjs -- claude` start the harness from the repository root;
   run `node tools/identity/agent-session.mjs --check` first (`--check -- <cmd>` starts `<cmd>`
@@ -924,6 +961,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   environment. Under `identity.agent: shared` the launcher warns that the ticket tools' board
   calls still need the owner's login (#127, #130); sessions started without it are unchanged.
 
+- **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
+  sessions without the launcher. The ticket tools then use the ambient login again and say so,
+  in their output (`acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")`)
+  and in the PR body's `## Identity` section. Then the owner authors a PR that sets
+  `identity.agent` back to `"shared"` and `tracker.adapter` back to `"github-project"` in
+  `.trellis/policy.json` and merges it through the admin bypass ("Merge without waiting for
+  requirements to be met"); the ruleset need not be relaxed. The label tracker never wrote the
+  Project, so the board's Status of open items is as old as the cutover: set it on the board
+  before the next `next`.
+
 ## Maturity levels
 
 Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is not in this repo.
@@ -945,22 +992,20 @@ Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is n
 
 ## This repo vs. the product
 
-This repo runs Trellis on itself, with six deliberate differences.
+This repo runs Trellis on itself, with five deliberate differences.
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
   from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
   Turn it off with `autoMerge.enabled: false`. Revisited by the ticket "K-1 `trellis level` with
   criteria and measured values", which measures this repo's actual level.
-- **Shared identity, solo preset.** Agent and owner share one GitHub account until #130. The
-  `main` ruleset already requires one approval and the code owner's review (#129); the
-  `protected-paths` job's bot approval fills the count for PRs that need no human, and the owner,
-  who cannot approve PRs he authored, merges protected ones through the pull-request-only admin
-  bypass. While agents hold his token they can use that bypass and edit the ruleset too, so the
-  rule bites only after the App authors the PRs (#130) and the owner's token is out of the
-  sessions' reach (#132). A team keeps `bypass_actors: []`.
-- **Project tracker.** The product's default tracker is `github-labels`; this repo keeps
-  `tracker.adapter: "github-project"` (its board `AlxBiermann/1`) until #130 switches it after
-  `migrate-labels --apply`, because the App cannot use that user-owned Project.
+- **Solo preset with an admin bypass.** Agents act as the App `trellis-ai-workflow-agent[bot]`
+  through the `github-labels` tracker (#130; the tools no longer write the board `AlxBiermann/1`,
+  only its built-in "Item closed → Done" still runs). The `main` ruleset requires one approval and the
+  code owner's review (#129): the `protected-paths` job's bot approval fills the count for PRs
+  that need no human, the owner approves the App's protected PRs as code owner and merges them,
+  and he merges protected PRs he authored himself through the pull-request-only admin bypass. A
+  team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
+  agent that bypasses the launcher on purpose can still use it ("Still exposed").
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
   which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.

@@ -1,5 +1,5 @@
 // What `tools/ticket.mjs ship` does once the PR exists: pure decisions, no IO.
-import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
+import { EXPECTED_RULESET_FILE, RULESET_BRANCH, rulesetProblems } from "../lib/ruleset.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
@@ -27,6 +27,28 @@ export function humanMergeHint(reviewDecision, codeOwner) {
   if (reviewDecision !== "REVIEW_REQUIRED") return null;
   const owner = codeOwner === undefined ? "a code owner" : `@${codeOwner}`;
   return `waiting for: an approving review by ${owner} (code owner); a PR ${owner} opened merges through the admin bypass ("Merge without waiting for requirements to be met")`;
+}
+
+/** The line (after `ship: `) that says what the App's ruleset precheck leaves out (#130). */
+const APP_BYPASS_NOTE =
+  "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
+
+/**
+ * The ruleset precheck by identity, as `shipPlan`'s `ruleset` input plus a `note` for `ship` to
+ * print. `kind`: the identity `ship` acts as (`app` or `shared`); `expected`: the parsed
+ * `.github/ruleset-main.json`; `read({ bypassActors })` returns the live `{ rules, bypassActors }`
+ * and throws on any failure (the caller turns that into `error`). GitHub returns a ruleset's
+ * `bypass_actors` only to a caller with write access to it, and the App has no Administration
+ * permission by design, so under `app` they are never asked for and never compared: the rules and
+ * their parameters are, and the owner checks the bypass list with `tools/setup/github.mjs`. Any
+ * other identity reads them, and a live actor the file does not list is a problem.
+ */
+export function rulesetVerdict({ kind, expected, read }) {
+  const app = kind === "app";
+  const live = read({ bypassActors: !app });
+  const compared = app ? { rules: live.rules, bypassActors: null } : live;
+  const note = app ? APP_BYPASS_NOTE : null;
+  return { problems: rulesetProblems(expected, compared), error: null, note };
 }
 
 function rulesetReason({ problems, error }) {
@@ -57,7 +79,7 @@ function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
  * - `protectedCheck`: conclusion of the `protected-paths` check on the PR head (it runs
  *   base-branch code), null while it has not completed;
  * - `ruleset`: the live ruleset of `main` against `.github/ruleset-main.json` as
- *   `{ problems, error }` (`error` when it could not be read), null while unread;
+ *   `{ problems, error }` (`rulesetVerdict`; `error` when it could not be read), null while unread;
  * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
  * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
  * Returns `{ path, disarm, arm, wait, status, reason }`: `path` is `human` (a human merges once

@@ -1,0 +1,10 @@
+#101: status Backlog → status:backlog; priority P2 → priority:p2
+#102: status Ready → status:ready; priority P1 → priority:p1; size S → size:s; remove status:backlog
+#103: status In progress → status:in-progress; priority P0 → priority:p0; size M → size:m
+#104: status In review → status:in-review; priority P1 → priority:p1; size XS → size:xs
+#106: status (none) → status:backlog
+up to date: 1
+skipped: 1 closed or Done, 1 in another repository
+unmappable: 1
+  #109: Priority "P3" is not in the label model (P0, P1, P2)
+dry run: 5 issues, nothing written

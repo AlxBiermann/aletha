@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 130,
+  "reviewer": "omp task Ticket130.Review130",
+  "changedHash": "733c0f40eb588b48f6a2431a709f26a74cfe517f9a9475092bbbfd2a5c963fa0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/130/summary.md",
+      "line": 26,
+      "summary": "`gh pr list --state merged --author app/trellis-ai-workflow-agent --limit 1` returns the latest merged App PR. Once the next unprotected ticket has auto-merged, that is the other PR, so the author/mergedBy check reads the wrong PR. Search by this PR's branch instead (`gh pr list --state merged --head agent/130-app-identity-cutover-identity-agent-app --json number,author,mergedBy`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/130/summary.md",
+      "line": 26,
+      "summary": "The 'Record the Verify after merge results' step lists only two of the ticket's four post-merge checks: it leaves out that the squash commit of the next unprotected ticket must be authored by the bot address, and the probe that `gh pr merge <protected PR> --squash` run through the launcher's `gh` fails with a review-required error. Add both, with the exact command (e.g. `node tools/identity/agent-session.mjs -- gh pr merge <n> --squash`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/130/summary.md",
+      "line": 15,
+      "summary": "The summary asks the owner to grant the App `Workflows: Read and write` without saying what the grant opens up, which docs/architecture.md 'Still exposed' records: the App can then push workflow files to any branch, and such a workflow can forge a `github-actions[bot]` approval. Add that to 'Risks and deviations' so the owner decides knowingly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/github.mjs",
+      "line": 307,
+      "summary": "No test covers how the App actually reads the ruleset, neither the `readLiveRuleset(..., { bypassActors: false })` call (no ruleset fetch) nor the note line `settlePlan` prints. P2 tests `rulesetVerdict` only, through a hand-written reader. Add a stub-gh ship test under `app` asserting that no `rulesets/{id}` call is made and that the `ship: bypass actors not visible…` line is printed, or name this gap explicitly in 'Untested until merge'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/plan.mjs",
+      "line": 33,
+      "summary": "`APP_BYPASS_NOTE` is exported but nothing imports it (the test keeps its own copy of the literal, which is correct). Drop the `export` (checklist item 14).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 846,
+      "summary": "The sentence 'GitHub judges a newly pushed branch by its tree against the default branch' is a conclusion drawn from two probe pushes but reads as documented GitHub behaviour. Mark it as inferred from the probe.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/command-guard.mjs",
+      "line": 10,
+      "summary": "The header calls `gate`, `gate-exec` and `workflow-lint` 'base-branch CI', but they run on `pull_request` from the PR's merge ref, and docs/architecture.md says a PR can make its own `gate` green. Reword so it does not overstate the control, e.g. 'required checks … (the `protected-paths` job runs base-branch code)'.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -297,12 +297,14 @@ export function openPr(repo, branch) {
 }
 
 /**
- * The live rules of `branch` and the bypass actors of the rulesets they come from, through REST
- * (`gh api`, no GraphQL). Throws when a call fails or a ruleset hides its bypass actors (the token
- * lacks write access to it).
+ * The live rules of `branch` and, with `bypassActors` (default), the bypass actors of the
+ * rulesets they come from, through REST (`gh api`, no GraphQL); without it `bypassActors` is null
+ * and no ruleset is fetched (`rulesetVerdict`: the App cannot see them). Throws when a call fails
+ * or a ruleset hides its bypass actors (the token lacks write access to it).
  */
-export function readLiveRuleset(repo, branch) {
+export function readLiveRuleset(repo, branch, { bypassActors: withActors = true } = {}) {
   const rules = ghJson(["api", `repos/${repo}/rules/branches/${branch}?per_page=100`]);
+  if (!withActors) return { rules, bypassActors: null };
   const rulesets = rulesetIds(rules).map((id) => ghJson(["api", `repos/${repo}/rulesets/${id}`]));
   return { rules, bypassActors: bypassActors(rulesets) };
 }

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHECK_START_LIMIT_MS,
   Refusal,
@@ -41,6 +41,7 @@ import {
   renderIdentitySection,
   renderPrBody,
   resumeNotice,
+  rulesetVerdict,
   shipPlan,
   shipProtectedHits,
   shipRunsGate,
@@ -52,6 +53,9 @@ import {
 import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
 import { textHash } from "./lib/evidence-bundle.mjs";
 import { loadPolicy } from "./lib/policy.mjs";
+import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
+import { appActor } from "./ticket/actor.mjs";
+import { readLiveRuleset, useActor } from "./ticket/github.mjs";
 
 const SECTIONS = {
   Goal: "Add a README that points to the PRD.",
@@ -496,6 +500,156 @@ describe("ship plan", () => {
       expect(shipRunsGate({ ...active, hookExecutable: false })).toBe(true);
       expect(shipRunsGate({ ...active, publishes: false })).toBe(true);
     });
+  });
+});
+
+const RULESET = expectedRulesetFromText(
+  readFileSync(join(import.meta.dirname, "..", ".github", "ruleset-main.json"), "utf8"),
+);
+const APP_NOTE =
+  "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
+
+/** Live rules holding exactly the expected file's rules, `override` merged into their parameters. */
+function liveRules(override = {}) {
+  return Object.entries(RULESET.rules).map(([type, parameters]) => ({
+    type,
+    parameters: { ...parameters, ...override[type] },
+    ruleset_id: 1,
+  }));
+}
+
+describe("ruleset by identity", () => {
+  const expected = RULESET;
+  const NOTE = APP_NOTE;
+  const green = {
+    hits: [],
+    autoMerge: { enabled: true, mode: "native" },
+    protectedCheck: "success",
+    armed: false,
+  };
+  const integration = { actor_type: "Integration", actor_id: 5830059, bypass_mode: "always" };
+
+  /**
+   * A reader as `rulesetVerdict` calls it, recording what it was asked. A request for bypass
+   * actors gets ruleset 1 as GitHub answers it: with `actors`, or, for the App (`actors` null),
+   * without `bypass_actors`, which `bypassActors` refuses.
+   */
+  function reader(rules, actors) {
+    const calls = [];
+    const read = (options) => {
+      calls.push(options);
+      if (!options.bypassActors) return { rules, bypassActors: null };
+      const ruleset = actors === null ? { id: 1 } : { id: 1, bypass_actors: actors };
+      return { rules, bypassActors: bypassActors([ruleset]) };
+    };
+    return { read, calls };
+  }
+
+  it("under app compares the rules, never asks for bypass actors, and names the owner's check", () => {
+    const { read, calls } = reader(liveRules(), null);
+    const verdict = rulesetVerdict({ kind: "app", expected, read });
+    expect(calls).toEqual([{ bypassActors: false }]);
+    expect(verdict).toEqual({ problems: [], error: null, note: NOTE });
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({ path: "merge", arm: true });
+  });
+
+  it("under app a weakened pull_request parameter still takes the human path", () => {
+    const weakened = { pull_request: { required_approving_review_count: 0 } };
+    const { read } = reader(liveRules(weakened), null);
+    const verdict = rulesetVerdict({ kind: "app", expected, read });
+    expect(verdict.problems).toEqual([
+      "pull_request.required_approving_review_count: expected 1, got 0",
+    ]);
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({
+      path: "human",
+      arm: false,
+      reason:
+        "ruleset on main differs from .github/ruleset-main.json: pull_request.required_approving_review_count: expected 1, got 0",
+    });
+  });
+
+  it("under shared the expected admin entry passes and the plan arms", () => {
+    const { read, calls } = reader(liveRules(), expected.bypass_actors);
+    const verdict = rulesetVerdict({ kind: "shared", expected, read });
+    expect(calls).toEqual([{ bypassActors: true }]);
+    expect(verdict).toEqual({ problems: [], error: null, note: null });
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({ path: "merge", arm: true });
+  });
+
+  it("under shared an extra Integration bypass actor takes the human path", () => {
+    const { read } = reader(liveRules(), [...expected.bypass_actors, integration]);
+    const verdict = rulesetVerdict({ kind: "shared", expected, read });
+    const problem =
+      'bypass_actors: {"actor_id":5830059,"actor_type":"Integration","bypass_mode":"always"} not expected';
+    expect(verdict.problems).toEqual([problem]);
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({
+      path: "human",
+      arm: false,
+      reason: `ruleset on main differs from .github/ruleset-main.json: ${problem}`,
+    });
+  });
+});
+
+describe("ruleset read as the App", () => {
+  afterEach(() => {
+    useActor(() => null);
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * A stub `gh` first on PATH that logs each call's arguments and token and answers as GitHub
+   * answers the App: the live rules, and ruleset 1 without `bypass_actors`. Then acts as a stub
+   * App (its token minted by `tokens`, no config).
+   */
+  function actAsAppAgainstStub() {
+    const bin = mkdtempSync(join(tmpdir(), "trellis-ruleset-"));
+    writeFileSync(join(bin, "rules.json"), JSON.stringify(liveRules()));
+    const script = [
+      "#!/usr/bin/env node",
+      'const { appendFileSync, readFileSync } = require("node:fs");',
+      'const { join } = require("node:path");',
+      "const args = process.argv.slice(2);",
+      "const log = { args, GH_TOKEN: process.env.GH_TOKEN ?? null };",
+      'appendFileSync(join(__dirname, "calls.jsonl"), JSON.stringify(log) + "\\n");',
+      'if (/\\/rules\\/branches\\//.test(args[1])) process.stdout.write(readFileSync(join(__dirname, "rules.json"), "utf8"));',
+      'else if (/\\/rulesets\\/\\d+$/.test(args[1])) process.stdout.write(JSON.stringify({ id: 1, name: "main" }));',
+      "else process.exit(1);",
+    ].join("\n");
+    writeFileSync(join(bin, "gh"), script);
+    chmodSync(join(bin, "gh"), 0o755);
+    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
+    const token = "app-installation-token-for-tests";
+    const tokens = () => ({
+      token,
+      slug: "probe-app",
+      appId: 42,
+      expiresAt: Date.now() + 3_600_000,
+    });
+    useActor(() => appActor({ configPath: "/cfg/app.json", tokens, env: { ...process.env } }));
+    const calls = () =>
+      readFileSync(join(bin, "calls.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+    return { bin, token, calls };
+  }
+
+  it("reads only the rules with the App token and never fetches a ruleset", () => {
+    const { bin, token, calls } = actAsAppAgainstStub();
+    try {
+      const read = (options) => readLiveRuleset("o/r", "main", options);
+      const verdict = rulesetVerdict({ kind: "app", expected: RULESET, read });
+      expect(verdict).toEqual({ problems: [], error: null, note: APP_NOTE });
+      expect(calls()).toEqual([
+        { args: ["api", "repos/o/r/rules/branches/main?per_page=100"], GH_TOKEN: token },
+      ]);
+      // Asked for them, GitHub's answer to the App holds no bypass actors, which never passes.
+      expect(() => readLiveRuleset("o/r", "main", { bypassActors: true })).toThrow(
+        "ruleset 1 shows no bypass_actors; only a token with write access to the ruleset sees them",
+      );
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
   });
 });
 
@@ -1471,7 +1625,19 @@ function scratchRepo({ oldJudge = false } = {}) {
     recursive: true,
     filter: (path) => !skip.test(path),
   });
-  cpSync(join(source, ".trellis", "policy.json"), join(repo, ".trellis", "policy.json"));
+  // This repo's policy with the identity and tracker the stub gh models (the shared login, Project
+  // items), whatever this repo itself selects.
+  const repoPolicy = JSON.parse(readFileSync(join(source, ".trellis", "policy.json"), "utf8"));
+  const scratchPolicy = {
+    ...repoPolicy,
+    identity: { agent: "shared" },
+    tracker: { adapter: "github-project" },
+  };
+  mkdirSync(join(repo, ".trellis"), { recursive: true });
+  writeFileSync(
+    join(repo, ".trellis", "policy.json"),
+    `${JSON.stringify(scratchPolicy, null, 2)}\n`,
+  );
   const policy = loadPolicy(repo);
   const env = {
     PATH: `${bin}${delimiter}${process.env.PATH}`,
