@@ -92,6 +92,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | File                                        | Owning module                  | Schema                               | Stage 0 check                                 |
 | ------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
 | `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
+| `.trellis/gate.json`                        | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
 | `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
 | `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
 | `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |

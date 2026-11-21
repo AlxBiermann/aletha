@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "always-green", "run": "node -e \"process.exit(0)\"" },
+    { "id": "no-command", "fix": "the check has no run key" }
+  ]
+}
