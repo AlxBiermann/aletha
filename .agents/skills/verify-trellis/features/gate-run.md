@@ -28,7 +28,8 @@ status: verified
   `gate: RED (<ids>)` (exit 1).
 - A check that cannot start (the shell cannot be spawned, for example in a working directory that
   no longer exists) is red with `cannot run: <error>`; one killed by a signal is red with
-  `killed by <signal>` after its output.
+  `killed by <signal>` after its output. A check whose output exceeds 256 MiB is stopped by Node
+  and also reads `cannot run: spawnSync /bin/sh ENOBUFS`, after the output captured so far.
 - Refusals on stderr, exit 1, nothing run: no config file
   (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or invalid
   file (`gate config invalid: <path>`, then one indented line per problem, `<key.path>: <message>`

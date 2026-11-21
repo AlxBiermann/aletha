@@ -4,6 +4,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "packages/cli/src/gate/codeowners*"
+  - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
 last_verified: 2026-11-21
 status: verified

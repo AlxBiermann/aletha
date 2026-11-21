@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { GateRefusal, runGate } from "./index.ts";
 
@@ -213,5 +214,65 @@ describe("runGate", () => {
     expect(spawnSync("test", ["-e", marker]).status).toBe(1);
     expect(runGate(file, { only: ["touch"] }).green).toBe(true);
     expect(spawnSync("test", ["-e", marker]).status).toBe(0);
+  });
+});
+
+// Stage 0 imported by URL, as agent-paths-cases.test.ts does: tools/ is untyped ESM outside the
+// TypeScript project (and never imports packages/), so a static import cannot be typed.
+interface Stage0Check {
+  id: string;
+  fix: string | null;
+  run: () => { status: "pass" | "fail"; output: string };
+}
+const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
+  runGate: (options: { checks: Stage0Check[]; root: string }) => { report: string; green: boolean };
+};
+
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, i) => `line ${String(i + 1)}`).join("\n");
+/** Check outputs and exit codes that exercise every branch of the report. */
+const PARITY_CASES: { id: string; code: number; output: string; fix?: string }[] = [
+  { id: "green", code: 0, output: "printed, but green\n" },
+  { id: "silent", code: 1, output: "" },
+  { id: "blank", code: 1, output: " \r\n\n" },
+  { id: "ansi", code: 2, output: "\u001b[1mbold\u001b[0m\r\n  kept indent\r\n\n", fix: "fix it" },
+  { id: "forty", code: 1, output: `${numbered(40)}\n` },
+  { id: "forty-one", code: 1, output: numbered(41), fix: "split it" },
+  { id: "many", code: 1, output: numbered(120) },
+];
+
+describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
+  /** The product's result for `cases`, each check printing its output with `cat`. */
+  function product(name: string, cases: typeof PARITY_CASES) {
+    const checks = cases.map(({ id, code, output, fix }) => {
+      writeFileSync(join(SCRATCH, `${id}.out`), output);
+      return {
+        id,
+        run: `cat ${id}.out; exit ${String(code)}`,
+        ...(fix === undefined ? {} : { fix }),
+      };
+    });
+    return runGate(config(name, checks), { cwd: SCRATCH });
+  }
+
+  /** Stage 0's result for the same outputs. */
+  function stage0Report(cases: typeof PARITY_CASES) {
+    const checks = cases.map(({ id, code, output, fix }): Stage0Check => ({
+      id,
+      fix: fix ?? null,
+      run: () => ({ status: code === 0 ? "pass" : "fail", output }),
+    }));
+    return stage0.runGate({ checks, root: SCRATCH });
+  }
+
+  it("renders a red gate byte for byte like Stage 0", () => {
+    const result = product("parity-red", PARITY_CASES);
+    expect(result.green).toBe(false);
+    expect(result).toEqual(stage0Report(PARITY_CASES));
+  });
+
+  it("renders a green gate byte for byte like Stage 0", () => {
+    const green = PARITY_CASES.filter(({ code }) => code === 0);
+    expect(product("parity-green", green)).toEqual(stage0Report(green));
   });
 });
