@@ -15,7 +15,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionEnv } from "../identity/agent-session.mjs";
 import { tokenSource } from "../identity/app-token.mjs";
 import { TOKEN_MARGIN_MS, appActor, tokenOptions } from "./actor.mjs";
-import { ambientGhJson, gh, ghJson, ghOk, git, mergePr, useActor } from "./github.mjs";
+import {
+  MergeRefusal,
+  ambientGhJson,
+  gh,
+  ghJson,
+  ghOk,
+  git,
+  mergePr,
+  useActor,
+} from "./github.mjs";
 import {
   appGitEnv,
   authHeader,
@@ -26,6 +35,7 @@ import {
   identityLines,
   selectIdentity,
 } from "./identity.mjs";
+import { mergeCallFlags } from "./plan.mjs";
 import { MERGE_TIMEOUT_MS } from "./wait.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -140,6 +150,10 @@ fs.appendFileSync(path.join(__dirname, "calls.jsonl"), JSON.stringify({ tool: "g
   GH_PROMPT_DISABLED: env.GH_PROMPT_DISABLED ?? null }) + "\\n");
 if (args[0] === "pr" && args[1] === "create") {
   process.stderr.write("HTTP 403: Resource not accessible by integration (https://api.github.com/graphql)\\n");
+  process.exit(1);
+}
+if (args[0] === "pr" && args[1] === "merge" && env.STUB_MERGE_REFUSAL) {
+  process.stderr.write(env.STUB_MERGE_REFUSAL + "\\n");
   process.exit(1);
 }
 if (args[0] === "api" && args[1].startsWith("users/")) {
@@ -295,29 +309,11 @@ describe("App calls", () => {
     );
   });
 
-  it("authors the tools' own commits and the squash as the bot user; shared adds no flag", () => {
+  it("authors the tools' own commits as the bot user", () => {
     const { calls } = stubs();
-    mergePr("o/r", 7, ["--auto", "--squash", "--delete-branch"]);
     actAsStubApp();
     git(["commit", "-m", "chore(evidence): #1"]);
     git(["merge", "--no-edit", "origin/main"]);
-    mergePr("o/r", 7, ["--auto", "--squash", "--delete-branch"]);
-    const merges = calls().filter((call) => call.args[1] === "merge");
-    expect(merges.map((call) => call.args)).toEqual([
-      ["pr", "merge", "7", "-R", "o/r", "--auto", "--squash", "--delete-branch"],
-      [
-        "pr",
-        "merge",
-        "7",
-        "-R",
-        "o/r",
-        "--auto",
-        "--squash",
-        "--delete-branch",
-        "--author-email",
-        "4242+probe-app[bot]@users.noreply.github.com",
-      ],
-    ]);
     const commits = calls().filter((call) => call.tool === "git");
     expect(commits.map((call) => call.args[0])).toEqual(["commit", "merge"]);
     for (const commit of commits) {
@@ -375,6 +371,99 @@ describe("App calls", () => {
     expect((await token()).token).toBe("t1");
     now += 1000; // a call of MERGE_TIMEOUT_MS would no longer fit with room to spare
     expect((await token()).token).toBe("t2");
+  });
+});
+
+describe("merge flags by identity", () => {
+  // What ship passes in each mode, and what the call was before #125 added an author address.
+  const NATIVE = mergeCallFlags({ mode: "native", method: "squash" });
+  const POLL = mergeCallFlags({ mode: "poll", method: "squash" });
+  const BEFORE = {
+    native: ["pr", "merge", "7", "-R", "o/r", "--auto", "--squash", "--delete-branch"],
+    poll: ["pr", "merge", "7", "-R", "o/r", "--squash", "--delete-branch"],
+  };
+  const mergeArgs = (calls) =>
+    calls()
+      .filter((call) => call.args[1] === "merge")
+      .map((call) => call.args);
+
+  it("under app the merge call carries no author address in native and in poll mode", () => {
+    const { calls } = stubs();
+    actAsStubApp();
+    mergePr("o/r", 7, NATIVE);
+    mergePr("o/r", 7, POLL);
+    expect(mergeArgs(calls)).toEqual([BEFORE.native, BEFORE.poll]);
+    expect(JSON.stringify(calls())).not.toContain("--author-email");
+    const merges = calls().filter((call) => call.args[1] === "merge");
+    expect(merges.map((call) => call.GH_TOKEN)).toEqual([TOKEN, TOKEN]);
+  });
+
+  it("under shared the merge call is what it was in both modes", () => {
+    const { calls } = stubs();
+    mergePr("o/r", 7, NATIVE);
+    mergePr("o/r", 7, POLL);
+    expect(mergeArgs(calls)).toEqual([BEFORE.native, BEFORE.poll]);
+  });
+});
+
+describe("refused merge call", () => {
+  // GitHub's answer on PR #187 (#188), word for word.
+  const REFUSED =
+    "GraphQL: trellis-ai-workflow-agent[bot] does not have a verified email, which is required to enable auto-merging. (enablePullRequestAutoMerge)";
+
+  function refusal(flags) {
+    try {
+      mergePr("o/r", 187, flags);
+    } catch (error) {
+      return error;
+    }
+    throw new Error("mergePr did not refuse");
+  }
+
+  function refusingStubs() {
+    const stubbed = stubs();
+    vi.stubEnv("STUB_MERGE_REFUSAL", REFUSED);
+    return stubbed;
+  }
+
+  it("under app names GitHub's message and the App's check, never gh auth", () => {
+    refusingStubs();
+    actAsStubApp();
+    const error = refusal(["--auto", "--squash", "--delete-branch"]);
+    expect(error).toBeInstanceOf(MergeRefusal);
+    expect(error.message).toContain(REFUSED);
+    expect(error.next).toContain("node tools/identity/app-token.mjs check");
+    expect(error.next).toContain("PR #187 is open and auto-merge is not armed");
+    expect(`${error.message}\n${error.next}`).not.toContain("gh auth");
+  });
+
+  it("under app in poll mode says the PR is open and not merged", () => {
+    refusingStubs();
+    actAsStubApp();
+    const error = refusal(["--squash", "--delete-branch"]);
+    expect(error).toBeInstanceOf(MergeRefusal);
+    expect(error.next).toContain("PR #187 is open and not merged");
+    expect(error.next).toContain("node tools/identity/app-token.mjs check");
+  });
+
+  it("under shared names the shared login's check", () => {
+    refusingStubs();
+    const error = refusal(["--auto", "--squash", "--delete-branch"]);
+    expect(error).toBeInstanceOf(MergeRefusal);
+    expect(error.message).toContain(REFUSED);
+    expect(error.next).toContain("PR #187 is open and auto-merge is not armed");
+    expect(error.next).toContain("gh auth status");
+    expect(error.next).not.toContain("app-token.mjs");
+  });
+
+  it("under app a merge call GitHub denies the App is a merge refusal too", () => {
+    refusingStubs();
+    vi.stubEnv("STUB_MERGE_REFUSAL", "HTTP 403: Resource not accessible by integration");
+    actAsStubApp();
+    const error = refusal(["--auto", "--squash", "--delete-branch"]);
+    expect(error).toBeInstanceOf(MergeRefusal);
+    expect(error.message).toContain("gh pr merge as probe-app[bot] was refused by GitHub");
+    expect(error.next).toContain("PR #187 is open and auto-merge is not armed");
   });
 });
 

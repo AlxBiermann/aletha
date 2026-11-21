@@ -69,6 +69,7 @@ import {
   recordCriteriaChange,
 } from "./ticket/criteria.mjs";
 import {
+  MergeRefusal,
   Refusal,
   checkBuckets,
   disarmAutoMerge,
@@ -96,6 +97,7 @@ import {
 import {
   PROTECTED_CHECK,
   humanMergeHint,
+  mergeCallFlags,
   protectedCheckConclusion,
   rulesetVerdict,
   shipPlan,
@@ -1162,7 +1164,7 @@ function cmdShip(args, ctx) {
   if (criteriaChange === "") throw new UsageError("--criteria-changed needs a reason");
   const policy = ctx.policy;
   const repo = policy.board.repo;
-  const { mode, method } = policy.autoMerge;
+  const { mode } = policy.autoMerge;
   const facts = announceIdentity("ship", ctx.identity, say);
 
   // (1) agent branch, clean except this ticket's evidence
@@ -1333,17 +1335,17 @@ function cmdShip(args, ctx) {
   let pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
   say(`ship: PR ${pr.url}`);
 
-  // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
+  // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress,
+  // except a refused merge call: the PR stays open for a merge, so the ticket stays In review.
   board.ensureStatus(n, issue.url, inReview);
   try {
     const plan = settlePlan(inputs, repo, head, facts.kind);
     const settled = shipPrBody(parts, plan);
     if (settled !== opened) pr = upsertPr(repo, branch, title, settled);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
-    const methodFlag = `--${method}`;
     if (plan.arm) {
       inputs.armed = true;
-      mergePr(repo, pr.number, ["--auto", methodFlag, "--delete-branch"]);
+      mergePr(repo, pr.number, mergeCallFlags(policy.autoMerge));
     }
     const requiredOnly = plan.wait === "required";
     say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
@@ -1366,12 +1368,16 @@ function cmdShip(args, ctx) {
     // (9) merge once checks are green
     say("ship: checks green, waiting for merge");
     if (mode === "poll") {
-      mergePr(repo, pr.number, [methodFlag, "--delete-branch"]);
+      mergePr(repo, pr.number, mergeCallFlags(policy.autoMerge));
     }
     waitForMerge(repo, pr.number);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
-    const plan = shipPlan({ ...inputs, refused: true });
+    const plan = shipPlan({
+      ...inputs,
+      refused: true,
+      mergeRefused: error instanceof MergeRefusal,
+    });
     const followUps = [];
     try {
       if (plan.disarm) disarmAutoMerge(repo, pr.number);

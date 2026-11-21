@@ -87,10 +87,34 @@ export function gitOk(args, next = "fix the cause shown above, then run the comm
   return result.stdout;
 }
 
-/** `gh pr merge <pr> <flags…>`; an actor adds `--author-email`, so the squash commit names it. */
+/** A `gh pr merge` call GitHub refused: the PR stays open, nothing merged or armed (#188). */
+export class MergeRefusal extends Refusal {}
+
+/**
+ * `gh pr merge <pr> <flags…>` with no author address: GitHub authors a squash commit as the PR's
+ * opener and accepts an address only if the acting account verified it, which a bot cannot (#188).
+ * Any failure is a `MergeRefusal` whose next step names the PR's state and, under an actor, the
+ * App's own check instead of the ambient login's.
+ */
 export function mergePr(repo, pr, flags) {
-  const author = actingAs()?.mergeFlags() ?? [];
-  return ghOk(["pr", "merge", String(pr), "-R", repo, ...flags, ...author]);
+  const args = ["pr", "merge", String(pr), "-R", repo, ...flags];
+  const state = `PR #${pr} is open and ${flags.includes("--auto") ? "auto-merge is not armed" : "not merged"}`;
+  let result;
+  try {
+    result = gh(args);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    throw new MergeRefusal(error.message, `${state}; ${error.next}`);
+  }
+  if (result.code === 0) return result.stdout;
+  const check =
+    actingAs() === null
+      ? "check `gh auth status` and the message above"
+      : "node tools/identity/app-token.mjs check shows whether the App can act (owner checklist on #29); fix the cause GitHub names above";
+  throw new MergeRefusal(
+    `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
+    `${state}; ${check}, then ship again`,
+  );
 }
 
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };

@@ -123,7 +123,6 @@ export function appActor({ configPath, tokens = defaultTokens(configPath), env =
       return appGitEnv({ env, token, urls });
     },
     commitEnv: () => ({ ...env, ...botCommitEnv(actor.bot()) }),
-    mergeFlags: () => ["--author-email", actor.bot().email],
     ghDenied: (args, result) => ghDenied(args, result, login),
     gitDenied: (args, result) => gitDenied(args, result, login),
   };
