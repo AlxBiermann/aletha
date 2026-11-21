@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 188,
+  "hash": "203be6a188c1e59c6fc554258fdcfb4afdbc35cf85211e71351f32afba25c72f",
+  "criteria": "- [ ] **P1** No author flag under the App: `pnpm exec vitest run --config vitest.config.ts tools/ticket -t \"merge flags by identity\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; cases: under `app` the recorded `gh pr merge` arguments contain no `--author-email` in `native` and in `poll` mode; under `shared` the arguments are what they were.\n- [ ] **P2** A refused merge call is reported for the identity: `pnpm exec vitest run --config vitest.config.ts tools/ticket -t \"refused merge call\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; cases: under `app` the refusal contains GitHub's message and `app-token.mjs check` and does not contain `gh auth`; the ship plan for a refused merge call keeps the status In review, while other refusals after In review still move back to In progress.\n- [ ] **P3** The docs no longer promise the flag: `! grep -q -- '--author-email' docs/architecture.md && ! grep -q 'once #154 lands' AGENTS.md` exits 0.\n- [ ] **P4** `pnpm gate` exits 0.",
+  "frozenAt": "2026-11-21",
+  "changes": []
+}
