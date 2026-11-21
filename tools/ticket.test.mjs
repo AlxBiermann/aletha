@@ -41,6 +41,7 @@ import {
   renderIdentitySection,
   renderPrBody,
   resumeNotice,
+  rulesetVerdict,
   shipPlan,
   shipProtectedHits,
   shipRunsGate,
@@ -52,6 +53,7 @@ import {
 import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
 import { textHash } from "./lib/evidence-bundle.mjs";
 import { loadPolicy } from "./lib/policy.mjs";
+import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
 
 const SECTIONS = {
   Goal: "Add a README that points to the PRD.",
@@ -495,6 +497,90 @@ describe("ship plan", () => {
       expect(shipRunsGate({ ...active, hooksPath: "/elsewhere/.githooks" })).toBe(true);
       expect(shipRunsGate({ ...active, hookExecutable: false })).toBe(true);
       expect(shipRunsGate({ ...active, publishes: false })).toBe(true);
+    });
+  });
+});
+
+describe("ruleset by identity", () => {
+  const expected = expectedRulesetFromText(
+    readFileSync(join(import.meta.dirname, "..", ".github", "ruleset-main.json"), "utf8"),
+  );
+  const green = {
+    hits: [],
+    autoMerge: { enabled: true, mode: "native" },
+    protectedCheck: "success",
+    armed: false,
+  };
+  const integration = { actor_type: "Integration", actor_id: 5830059, bypass_mode: "always" };
+  const NOTE =
+    "bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs";
+
+  /** Live rules holding exactly the expected file's rules, `override` merged into their parameters. */
+  function liveRules(override = {}) {
+    return Object.entries(expected.rules).map(([type, parameters]) => ({
+      type,
+      parameters: { ...parameters, ...override[type] },
+      ruleset_id: 1,
+    }));
+  }
+
+  /**
+   * A reader as `rulesetVerdict` calls it, recording what it was asked. A request for bypass
+   * actors gets ruleset 1 as GitHub answers it: with `actors`, or, for the App (`actors` null),
+   * without `bypass_actors`, which `bypassActors` refuses.
+   */
+  function reader(rules, actors) {
+    const calls = [];
+    const read = (options) => {
+      calls.push(options);
+      if (!options.bypassActors) return { rules, bypassActors: null };
+      const ruleset = actors === null ? { id: 1 } : { id: 1, bypass_actors: actors };
+      return { rules, bypassActors: bypassActors([ruleset]) };
+    };
+    return { read, calls };
+  }
+
+  it("under app compares the rules, never asks for bypass actors, and names the owner's check", () => {
+    const { read, calls } = reader(liveRules(), null);
+    const verdict = rulesetVerdict({ kind: "app", expected, read });
+    expect(calls).toEqual([{ bypassActors: false }]);
+    expect(verdict).toEqual({ problems: [], error: null, note: NOTE });
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({ path: "merge", arm: true });
+  });
+
+  it("under app a weakened pull_request parameter still takes the human path", () => {
+    const weakened = { pull_request: { required_approving_review_count: 0 } };
+    const { read } = reader(liveRules(weakened), null);
+    const verdict = rulesetVerdict({ kind: "app", expected, read });
+    expect(verdict.problems).toEqual([
+      "pull_request.required_approving_review_count: expected 1, got 0",
+    ]);
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({
+      path: "human",
+      arm: false,
+      reason:
+        "ruleset on main differs from .github/ruleset-main.json: pull_request.required_approving_review_count: expected 1, got 0",
+    });
+  });
+
+  it("under shared the expected admin entry passes and the plan arms", () => {
+    const { read, calls } = reader(liveRules(), expected.bypass_actors);
+    const verdict = rulesetVerdict({ kind: "shared", expected, read });
+    expect(calls).toEqual([{ bypassActors: true }]);
+    expect(verdict).toEqual({ problems: [], error: null, note: null });
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({ path: "merge", arm: true });
+  });
+
+  it("under shared an extra Integration bypass actor takes the human path", () => {
+    const { read } = reader(liveRules(), [...expected.bypass_actors, integration]);
+    const verdict = rulesetVerdict({ kind: "shared", expected, read });
+    const problem =
+      'bypass_actors: {"actor_id":5830059,"actor_type":"Integration","bypass_mode":"always"} not expected';
+    expect(verdict.problems).toEqual([problem]);
+    expect(shipPlan({ ...green, ruleset: verdict })).toMatchObject({
+      path: "human",
+      arm: false,
+      reason: `ruleset on main differs from .github/ruleset-main.json: ${problem}`,
     });
   });
 });
@@ -1471,7 +1557,19 @@ function scratchRepo({ oldJudge = false } = {}) {
     recursive: true,
     filter: (path) => !skip.test(path),
   });
-  cpSync(join(source, ".trellis", "policy.json"), join(repo, ".trellis", "policy.json"));
+  // This repo's policy with the identity and tracker the stub gh models (the shared login, Project
+  // items), whatever this repo itself selects.
+  const repoPolicy = JSON.parse(readFileSync(join(source, ".trellis", "policy.json"), "utf8"));
+  const scratchPolicy = {
+    ...repoPolicy,
+    identity: { agent: "shared" },
+    tracker: { adapter: "github-project" },
+  };
+  mkdirSync(join(repo, ".trellis"), { recursive: true });
+  writeFileSync(
+    join(repo, ".trellis", "policy.json"),
+    `${JSON.stringify(scratchPolicy, null, 2)}\n`,
+  );
   const policy = loadPolicy(repo);
   const env = {
     PATH: `${bin}${delimiter}${process.env.PATH}`,

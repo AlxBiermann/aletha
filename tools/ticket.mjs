@@ -28,7 +28,7 @@ import {
 } from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
-import { EXPECTED_RULESET_FILE, expectedRulesetFromText, rulesetProblems } from "./lib/ruleset.mjs";
+import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import {
   REVIEW_HINT,
@@ -97,6 +97,7 @@ import {
   PROTECTED_CHECK,
   humanMergeHint,
   protectedCheckConclusion,
+  rulesetVerdict,
   shipPlan,
 } from "./ticket/plan.mjs";
 import {
@@ -134,6 +135,7 @@ export {
   relatedStatusLines,
   renderPrBody,
   renderIdentitySection,
+  rulesetVerdict,
   shipPlan,
   slug,
   trustedMainRed,
@@ -1045,25 +1047,27 @@ function waitForProtectedCheck(repo, sha) {
 /**
  * The live ruleset of `main` against `.github/ruleset-main.json` on origin/main (never the branch's
  * copy; spelled as a full ref, so a tag named `origin/main` cannot stand in), as `shipPlan`'s
- * `ruleset` input. REST only, with the caller's token, which also sees the rulesets' bypass
- * actors. Any failure is an `error`, so the plan takes the human path.
+ * `ruleset` input with a `note`. REST only, with the caller's token; whether the rulesets' bypass
+ * actors are read depends on the identity `kind` (`rulesetVerdict`). Any failure is an `error`,
+ * so the plan takes the human path.
  */
-function rulesetCheck(repo) {
+function rulesetCheck(repo, kind) {
   const ref = `${BASE_REF}:${EXPECTED_RULESET_FILE}`;
   try {
     const expected = expectedRulesetFromText(gitOk(["show", ref]), ref);
-    const live = readLiveRuleset(repo, expected.branch);
-    return { problems: rulesetProblems(expected, live), error: null };
+    const read = (options) => readLiveRuleset(repo, expected.branch, options);
+    return rulesetVerdict({ kind, expected, read });
   } catch (error) {
-    return { problems: [], error: tail(error.message, 1) };
+    return { problems: [], error: tail(error.message, 1), note: null };
   }
 }
 
 /**
- * The plan once the inputs it waits for are in: the protected-paths check, then the ruleset. A
- * ruleset that sends the PR to a human is named now, before the wait for checks.
+ * The plan once the inputs it waits for are in: the protected-paths check, then the ruleset, read
+ * as identity `kind`. A ruleset that sends the PR to a human is named now, before the wait for
+ * checks.
  */
-function settlePlan(inputs, repo, head) {
+function settlePlan(inputs, repo, head, kind) {
   let plan = shipPlan(inputs);
   if (plan.path === "await-check") {
     say(`ship: waiting for the ${PROTECTED_CHECK} check on ${head.slice(0, 7)}`);
@@ -1072,7 +1076,8 @@ function settlePlan(inputs, repo, head) {
   }
   if (plan.path === "read-ruleset") {
     say(`ship: checking the ruleset on main against ${EXPECTED_RULESET_FILE}`);
-    inputs.ruleset = rulesetCheck(repo);
+    inputs.ruleset = rulesetCheck(repo, kind);
+    if (inputs.ruleset.note !== null) say(`ship: ${inputs.ruleset.note}`);
     plan = shipPlan(inputs);
     say(`ship: ${plan.reason ?? "ruleset as expected"}`);
   }
@@ -1331,7 +1336,7 @@ function cmdShip(args, ctx) {
   // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress
   board.ensureStatus(n, issue.url, inReview);
   try {
-    const plan = settlePlan(inputs, repo, head);
+    const plan = settlePlan(inputs, repo, head, facts.kind);
     const settled = shipPrBody(parts, plan);
     if (settled !== opened) pr = upsertPr(repo, branch, title, settled);
     if (plan.disarm) disarmAutoMerge(repo, pr.number);
