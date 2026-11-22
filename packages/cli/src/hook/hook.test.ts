@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { STOP_STATE_PATH } from "@trellis/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { CODECS } from "./codecs.ts";
+import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
 import { POLICY_NEXT, ticketNext } from "./reason.ts";
 import { stopHook } from "./stop.ts";
@@ -440,6 +440,121 @@ describe("hook stop: cursor and codex", () => {
       expect(await out("codex", dir, codexStop(true), red)).toBe(continueWith);
       expect(await out("codex", dir, codexStop(true), red)).toBe("{}\n");
       expect(await out("codex", dir, codexStop(false), green)).toBe("{}\n");
+    },
+  );
+});
+
+describe("hook stop: stop.next", () => {
+  /** The report of the fixture's `red.json` as the real runner prints it. */
+  const FIXTURE_REPORT = [
+    "✔ always-green",
+    "✖ always-red",
+    "",
+    "✖ always-red",
+    "red on purpose",
+    "fix: make it green",
+    "",
+    "gate: RED (always-red)",
+  ].join("\n");
+
+  /** The reason in a harness's stdout, or null on an allow. */
+  function reasonIn(harness: Harness, stdout: string): string | null {
+    const verdict = JSON.parse(stdout === "" ? "{}" : stdout) as Record<string, unknown>;
+    const reason = harness === "cursor" ? verdict.followup_message : verdict.reason;
+    return typeof reason === "string" ? reason : null;
+  }
+
+  /** Writes the fixture's `red.json` with `stop` as `name` in `dir`; returns `name`. */
+  function redWithStop(dir: string, name: string, stop: unknown): string {
+    const red = JSON.parse(readFileSync(join(dir, "red.json"), "utf8")) as object;
+    writeFileSync(join(dir, name), JSON.stringify({ ...red, stop }));
+    return name;
+  }
+
+  it(
+    "stop.next: ends the reason with the configured text, every {issue} replaced, under claude, omp, cursor and codex",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const next =
+        'Finish with `ticket ship`. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
+      const config = redWithStop(dir, "next.json", { next });
+      const expected = `${FIXTURE_REPORT}\n\nFinish with \`ticket ship\`. Blocked: \`ticket block 7 "<question>"\` (#7).`;
+      for (const harness of HARNESSES) {
+        rmSync(statePath(dir), { force: true });
+        const { stdout } = await stopHook({ harness, stdin: "{}", cwd: dir, env: ENV, config });
+        expect([harness, reasonIn(harness, stdout)]).toEqual([harness, expected]);
+      }
+    },
+  );
+
+  it("stop.next: without a stop key the reason keeps today's next step", SLOW, async () => {
+    const { reason } = await stop(repo(), FRESH, undefined, { config: "red.json" });
+    expect(reason).toBe(`${FIXTURE_REPORT}\n\n${ticketNext(7)}`);
+  });
+
+  it(
+    "stop.next: a blank stop.next blocks with the config's refusal naming it and today's next step",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const config = redWithStop(dir, "blank.json", { next: "  " });
+      const { reason } = await stop(dir, FRESH, undefined, { config });
+      expect(reason).toBe(
+        `gate config invalid: blank.json\n  stop.next: must not be blank\n\n${ticketNext(7)}`,
+      );
+    },
+  );
+
+  it(
+    "stop.next: also ends a refusal of a valid config (a base that does not resolve)",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const config = redWithStop(dir, "next.json", { next: "Park #{issue}." });
+      const { reason } = await stop(dir, FRESH, undefined, { config, base: "origin/nope" });
+      expect(reason).toMatch(
+        /^gate: base origin\/nope does not resolve to a commit[^]*\n\nPark #7\.$/,
+      );
+    },
+  );
+
+  it(
+    "stop.next: after a 100-line report the report keeps 60 lines and a long text stays whole",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const text = `${"step ".repeat(1000)}{issue}`;
+      const config = redWithStop(dir, "long.json", { next: text });
+      const lines = Array.from({ length: 99 }, (_, i) => `l${String(i)}`);
+      const long: GateRunner = () =>
+        Promise.resolve({ report: [...lines, "gate: RED (x)"].join("\n"), green: false });
+      const shown = ((await stop(dir, FRESH, long, { config })).reason ?? "").split("\n");
+      expect(shown).toHaveLength(62);
+      expect(shown.slice(57, 62)).toEqual([
+        "l57",
+        "… 41 more lines",
+        "gate: RED (x)",
+        "",
+        `${"step ".repeat(1000)}7`,
+      ]);
+    },
+  );
+
+  it(
+    "stop.next: a text with $(…), backticks and $& ends the reason verbatim and nothing in it runs",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const next = "Run `touch ran-backtick`, $(touch ran-subst), $& and $HOME for {issue}.";
+      const config = redWithStop(dir, "shell.json", { next });
+      const { reason } = await stop(dir, FRESH, undefined, { config });
+      const tail = "Run `touch ran-backtick`, $(touch ran-subst), $& and $HOME for 7.";
+      expect(reason).toBe(`${FIXTURE_REPORT}\n\n${tail}`);
+      expect([existsSync(join(dir, "ran-backtick")), existsSync(join(dir, "ran-subst"))]).toEqual([
+        false,
+        false,
+      ]);
     },
   );
 });

@@ -12,13 +12,22 @@ status: verified
 
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }] }`;
-  each check has `run` or `use` (below); `budgetSeconds`, `fix`, `files`, `changed`, `dir` and
-  `base` optional. At least one check, unique ids, no
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>" } }`;
+  each check has `run` or `use` (below); `budgetSeconds`, `fix`, `files`, `changed`, `dir`,
+  `base` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix` and `changed` not blank and without a NUL byte; `files` at least one
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
   the pure planning (`planCheck`) are in `packages/core/src/gate-config.ts`.
+- `stop` is for `trellis hook stop` (feature map `hook-stop`), which ends the reason of a blocked
+  stop with `stop.next`; `gate run` validates it and otherwise ignores it. `stop` is an object with
+  the one key `next`: not blank, no NUL byte, one line (a `\n` or `\r` is refused with
+  `stop.next: must be one line`), and no `{name}` (word characters, `.`, `-` between braces) but
+  `{issue}` (`stop.next: unknown placeholder {pr}; only {issue} is replaced`); braces around other
+  text, and `<question>`, stay text. An unknown key under `stop` is refused at `stop`, a `stop`
+  that is not an object at `stop`. `stopNext(config, issue)` (core) returns the text with every
+  `{issue}` replaced by the number, literally (`$&` stays `$&`). A refused `stop` refuses the
+  whole run before any check, like every other config problem.
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
   `use` is `trellis/map-lint` or `trellis/map-drift`; any other value is refused at

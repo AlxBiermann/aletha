@@ -83,6 +83,7 @@ export {
   GateConfigError,
   parseGateConfig,
   planCheck,
+  stopNext,
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
