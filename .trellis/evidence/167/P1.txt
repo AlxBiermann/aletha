@@ -1,0 +1,4 @@
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 167,
+  "reviewer": "omp task (Ticket167.Review167; re-review rounds 2-5 by the same agent)",
+  "changedHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 56,
+      "summary": "The ticket says the output has no ANSI codes and one line per message, but message text is only cleaned of CR/LF, so an ESC sequence (`\\x1b[31m`) or a U+2028/U+2029 line separator from a plugin's message reaches the output unchanged (seen with a probe JSON in a temp dir); remove C0 control characters, ESC sequences and Unicode line separators (turning separators into a space), and add a test case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 56,
+      "summary": "A message ending in a newline prints with a trailing space (`x.ts:3 trailing newline `, seen in the probe); trim the text after replacing line breaks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 28,
+      "summary": "`indexMessages` copies the rule's whole array for every message, which is quadratic per file and rule (a generated file with thousands of messages of one rule pays for it); push into the existing array instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 41,
+      "summary": "`located` drops a missing line or column on its own, so a message that has a column but no line (the schema allows it) prints `file:5`, which reads as line 5; print the column only when the line is present.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/167/summary.md",
+      "line": 20,
+      "summary": "The first 'Risks and deviations' bullet says the ticket left the driver unchanged, but the ticket as frozen in criteria.json already requires the driver and lists it in Scope, so the diff does not deviate; reword it as a note on how the ticket changed before `start`, or drop it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 7,
+      "summary": "ANSI_SEQUENCE starts with \\p{Cc} instead of ESC, so any control character followed by `[` counts as an escape sequence: probe output (temp dir) shows `Expected one of:\\n[x] or [y]` printed as `Expected one of:] or [y]` and `col\\t[error] here` as `colrror] here`, which drops ESLint's text and the line-break space; anchor it on ESC (`/\\u001b\\[[0-?]*[ -/]*[@-~]/g`) and add a test with a line break or tab right before `[`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 34,
+      "summary": "\"(also for rule-less messages)\" followed by \"Each message is one line: ... control characters ... are dropped\" reads as if rule-less lines are cleaned too, but ratchet.ts still prints their text raw; say the one-line cleaning applies only to the message lines under an offender.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/messages.ts",
+      "line": 6,
+      "summary": "The JSDoc `/** An ANSI escape sequence: ... */` now sits above `const ESC` instead of `ANSI_SEQUENCE`, so it documents the wrong constant; move `ESC` above the comment (or give it its own comment).",
+      "resolution": "fixed"
+    }
+    ,{
+      "severity": "nit",
+      "file": ".trellis/evidence/167/summary.md",
+      "line": null,
+      "summary": "The diff now also appends a `test-timeout-under-load` line to `.trellis/corrections.jsonl`, which is outside the ticket's Scope, and summary.md does not mention it; add a bullet under Changes or Risks and deviations saying the correction record rides along (allowed by the correct skill).",
+      "resolution": "fixed"
+    }
+  ]
+}
