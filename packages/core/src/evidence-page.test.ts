@@ -6,6 +6,7 @@ import {
   PAGE_CSP,
   chapterTime,
   checkedMedia,
+  checkedPage,
   evidencePagePath,
   pageSizeRefusal,
   plannedPage,
@@ -44,14 +45,17 @@ const png = (name: string): EvidenceArtifact => ({ kind: "screenshot", path: `${
 const webm = (name: string): EvidenceArtifact => ({ kind: "video", path: `${DIR}/${name}` });
 
 /** A probe over in-memory files: path → first bytes and size, or text for a chapter file. */
-function probe(files: Record<string, { head?: number[]; bytes?: number; text?: string }>) {
+function probe(files: Record<string, { head?: number[] | null; bytes?: number; text?: string }>) {
   return {
     state: (path: string): ArtifactFileState => {
       const file = files[path];
       if (file === undefined) return { kind: "missing" };
       return { kind: "file", bytes: file.bytes ?? file.text?.length ?? 8 };
     },
-    head: (path: string) => Uint8Array.from(files[path]?.head ?? []),
+    head: (path: string) => {
+      const head = files[path]?.head;
+      return head === null ? null : Uint8Array.from(head ?? []);
+    },
     text: (path: string) => files[path]?.text ?? null,
   } satisfies PageProbe;
 }
@@ -178,7 +182,6 @@ describe("plannedPage", () => {
       run("P3"),
       run("P4", []),
     ]);
-    if ("refusal" in plan) throw new Error(plan.refusal);
     expect(plan.media.map((m) => `${m.run.id} ${m.artifact.path}`)).toEqual([
       `P2 ${DIR}/walk.webm`,
       `P2 ${DIR}/a.png`,
@@ -188,16 +191,46 @@ describe("plannedPage", () => {
     expect(NO_PAGE).toBe("page: none (no run registered artifacts)");
     expect(evidencePagePath(12)).toBe(".trellis/.cache/evidence/12/evidence-12.html");
   });
+});
+
+describe("checkedPage", () => {
+  const pageRefusal = (runs: EvidenceRun[], p: PageProbe = probe({})): string => {
+    const result = checkedPage(plannedPage(runs).media, p);
+    if (!("refusal" in result)) throw new Error("expected a refusal");
+    return result.refusal;
+  };
+  const files = { [`${DIR}/a.png`]: { head: PNG } };
 
   it("refuses an extension that does not fit the kind", () => {
-    expect(plannedPage([run("P1", [{ kind: "video", path: `${DIR}/walk.png` }])])).toEqual({
-      refusal: `P1 video ${DIR}/walk.png does not end in .webm; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (trellis evidence artifacts P1)`,
-    });
+    expect(pageRefusal([run("P1", [{ kind: "video", path: `${DIR}/walk.png` }])])).toBe(
+      `P1 video ${DIR}/walk.png does not end in .webm; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (trellis evidence artifacts P1)`,
+    );
   });
 
-  it("refuses a path registered by two runs", () => {
-    expect(plannedPage([run("P1", [png("a.png")]), run("P2", [png("a.png")])])).toEqual({
-      refusal: `P2 screenshot ${DIR}/a.png is registered by P1 too; each run registers its own files: let one proof write it under another --name and register again`,
+  it("refuses a path registered by two runs, or listed twice in one", () => {
+    expect(pageRefusal([run("P1", [png("a.png")]), run("P2", [png("a.png")])], probe(files))).toBe(
+      `P2 screenshot ${DIR}/a.png is registered by P1 too; each run registers its own files: let one proof write it under another --name and register again`,
+    );
+    expect(pageRefusal([run("P1", [png("a.png"), png("a.png")])], probe(files))).toBe(
+      `P1 screenshot ${DIR}/a.png is listed twice in P1; register the files the proof wrote again (trellis evidence artifacts P1)`,
+    );
+  });
+
+  it("reports the first problem in run and stored order, whatever its kind", () => {
+    const runs = [run("P1", [png("gone.png")]), run("P2", [{ kind: "trace", path: "x.png" }])];
+    expect(pageRefusal(runs)).toMatch(
+      new RegExp(`^P1 screenshot ${DIR}/gone\\.png does not exist`),
+    );
+  });
+
+  it("checks the page limit after every file, and passes what fits", () => {
+    const big = { head: PNG, bytes: 20 * MIB };
+    const p = probe({ [`${DIR}/a.png`]: big, [`${DIR}/b.png`]: big, [`${DIR}/c.png`]: big });
+    expect(pageRefusal([run("P1", [png("a.png"), png("b.png"), png("c.png")])], p)).toMatch(
+      /^the embedded files total 60\.0 MiB/,
+    );
+    expect(checkedPage(plannedPage([run("P1", [png("a.png")])]).media, p)).toMatchObject({
+      media: [{ bytes: 20 * MIB }],
     });
   });
 });
@@ -261,6 +294,23 @@ describe("checkedMedia", () => {
     const other = CHAPTERS.replace("walk.webm", "other.webm");
     expect(refusal(video, probe({ ...head, [chapters]: { text: other } }))).toBe(
       `P1 video ${DIR}/walk.webm: its chapter file ${chapters} names video other.webm; ${fix}`,
+    );
+  });
+
+  it("gives a chapter file in any refused state the chapter fix", () => {
+    const p = {
+      ...probe({ [`${DIR}/walk.webm`]: { head: WEBM } }),
+      state: (path: string): ArtifactFileState =>
+        path === chapters ? { kind: "symlink" } : { kind: "file", bytes: 8 },
+    };
+    expect(refusal(video, p)).toBe(
+      `P1 video ${DIR}/walk.webm: its chapter file ${chapters} is a symbolic link; record the video with trellis drive web video start|stop, which writes the chapter file beside it, and re-run the proof`,
+    );
+  });
+
+  it("refuses a file whose first bytes cannot be read", () => {
+    expect(refusal(shot, probe({ [`${DIR}/home.png`]: { head: null } }))).toBe(
+      `P1 screenshot ${DIR}/home.png cannot be read; re-run the proof (node tools/evidence.mjs rerun), which must write the same path, so that it writes a readable file`,
     );
   });
 });

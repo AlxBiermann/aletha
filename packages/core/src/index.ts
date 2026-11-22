@@ -70,13 +70,13 @@ export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.t
 export {
   NO_PAGE,
   SIGNATURE_BYTES,
-  checkedMedia,
+  checkedPage,
   evidencePagePath,
-  pageSizeRefusal,
   plannedPage,
   renderEvidencePage,
+  unreadableRefusal,
 } from "./evidence-page.ts";
-export type { CheckedMedia, PageMedia, PageProbe, PageRun } from "./evidence-page.ts";
+export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {

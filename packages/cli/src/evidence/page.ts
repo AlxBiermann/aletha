@@ -13,11 +13,11 @@ import { dirname, join } from "node:path";
 import {
   NO_PAGE,
   SIGNATURE_BYTES,
-  checkedMedia,
+  checkedPage,
   evidencePagePath,
-  pageSizeRefusal,
   plannedPage,
   renderEvidencePage,
+  unreadableRefusal,
 } from "@trellis/core";
 import type { CheckedMedia, EvidenceRun, PageMedia, PageProbe } from "@trellis/core";
 import { fileState, readText } from "./artifacts.ts";
@@ -27,18 +27,31 @@ import { EvidenceFailure } from "./repo.ts";
 // `core/src/evidence-page.ts`; this reads the files through a probe, encodes them as base64 and
 // writes the page only once every artifact passed.
 
-/** The first `SIGNATURE_BYTES` bytes of `file` (fewer when it is shorter). */
-function readHead(file: string): Uint8Array {
+/** The first `SIGNATURE_BYTES` bytes of `file` (fewer when it is shorter), or null when unreadable. */
+function readHead(file: string): Uint8Array | null {
   const head = Buffer.alloc(SIGNATURE_BYTES);
-  const fd = openSync(file, "r");
+  let fd;
   try {
+    fd = openSync(file, "r");
     return head.subarray(0, readSync(fd, head, 0, SIGNATURE_BYTES, 0));
+  } catch {
+    return null;
   } finally {
-    closeSync(fd);
+    if (fd !== undefined) closeSync(fd);
   }
 }
 
-/** Reads the files of the repo at `root` for `checkedMedia`. */
+/** The base64 contents of the file of `media` in the repo at `root`, or an `EvidenceFailure`. */
+function base64Of(root: string, media: CheckedMedia): string {
+  try {
+    return readFileSync(join(root, media.artifact.path)).toString("base64");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "read failed";
+    throw new EvidenceFailure(unreadableRefusal(media, code));
+  }
+}
+
+/** Reads the files of the repo at `root` for `checkedPage`. */
 function probeOf(root: string): PageProbe {
   const realRoot = realpathSync(root);
   return {
@@ -51,11 +64,16 @@ function probeOf(root: string): PageProbe {
 /** The checked media grouped by run, in order, each file read in full and base64-encoded. */
 function embedded(root: string, checked: readonly CheckedMedia[]): Map<EvidenceRun, PageMedia[]> {
   const runs = new Map<EvidenceRun, PageMedia[]>();
-  for (const { run, artifact, chapters } of checked) {
-    const base64 = readFileSync(join(root, artifact.path)).toString("base64");
-    const media = runs.get(run) ?? [];
-    media.push({ kind: artifact.kind, path: artifact.path, base64, chapters });
-    runs.set(run, media);
+  for (const media of checked) {
+    const { run, artifact, chapters } = media;
+    const list = runs.get(run) ?? [];
+    list.push({
+      kind: artifact.kind,
+      path: artifact.path,
+      base64: base64Of(root, media),
+      chapters,
+    });
+    runs.set(run, list);
   }
   return runs;
 }
@@ -80,17 +98,10 @@ export function writePage(
   commit: string,
 ): string {
   const plan = plannedPage(runs);
-  if ("refusal" in plan) throw new EvidenceFailure(plan.refusal);
   if (plan.media.length === 0) return NO_PAGE;
-  const probe = probeOf(root);
-  const checked = plan.media.map((media) => {
-    const result = checkedMedia(media, probe);
-    if ("refusal" in result) throw new EvidenceFailure(result.refusal);
-    return result;
-  });
-  const tooBig = pageSizeRefusal(checked);
-  if (tooBig !== null) throw new EvidenceFailure(tooBig);
-  const pageRuns = [...embedded(root, checked)].map(([run, media]) => ({ run, media }));
+  const checked = checkedPage(plan.media, probeOf(root));
+  if ("refusal" in checked) throw new EvidenceFailure(checked.refusal);
+  const pageRuns = [...embedded(root, checked.media)].map(([run, media]) => ({ run, media }));
   const html = renderEvidencePage({
     issue,
     commit,

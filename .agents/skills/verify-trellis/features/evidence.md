@@ -62,10 +62,12 @@ status: verified
   script, every `src`/`href` a `data:` URI, a CSP meta tag
   `default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'`, every text from
   the bundle and chapter files HTML-escaped; same bundle, files and `HEAD` give the same bytes.
-  A page left by an earlier build is removed first, so neither `page: none (no run registered
-artifacts)` (exit 0, nothing written) nor a refusal leaves one. It checks every guarantee of
+  A page left by an earlier build is removed first, so neither
+  `page: none (no run registered artifacts)` (exit 0, nothing written) nor a refusal leaves one.
+  It checks every guarantee of
   `evidence artifacts` again, since CI builds it after re-running the proofs: extension fits the
-  kind, no path registered twice, a regular file inside the repo and no symlink, at most 25 MiB,
+  kind, no path registered twice (across runs or within one), a readable regular file inside the
+  repo and no symlink, at most 25 MiB,
   the kind's first bytes (PNG signature, EBML `1A 45 DF A3`, zip `PK 03 04` or `PK 05 06`), a
   video's chapter file checked, parsed and naming the video; then all embedded files together at
   most 50 MiB (raw bytes before base64; the page is about a third larger). Each refusal is exit 1

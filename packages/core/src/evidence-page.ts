@@ -19,7 +19,7 @@ import type { VideoChapter } from "./video-chapters.ts";
 const MIB = 1024 * 1024;
 
 /** The most raw bytes (before base64) all embedded files of one page may have together: 50 MiB. */
-export const PAGE_MAX_BYTES = 50 * MIB;
+const PAGE_MAX_BYTES = 50 * MIB;
 
 /** What the command prints when no run registered artifacts; it writes no page then. */
 export const NO_PAGE = "page: none (no run registered artifacts)";
@@ -61,10 +61,10 @@ export interface PlannedMedia {
   artifact: EvidenceArtifact;
 }
 
-/** What the command reads for the checks: a file's state, its first bytes, its text. */
+/** What the command reads for the checks: a file's state, its first bytes (null: unreadable), its text. */
 export interface PageProbe {
   state(path: string): ArtifactFileState;
-  head(path: string): Uint8Array;
+  head(path: string): Uint8Array | null;
   text(path: string): string | null;
 }
 
@@ -123,62 +123,75 @@ function nameRefusal(media: PlannedMedia, earlier: readonly PlannedMedia[]): str
   }
   const first = earlier.find((m) => m.artifact.path === path);
   if (first === undefined) return null;
+  if (first.run === media.run) {
+    return `${where(media)} is listed twice in ${media.run.id}; register the files the proof wrote again (trellis evidence artifacts ${media.run.id})`;
+  }
   return `${where(media)} is registered by ${first.run.id} too; each run registers its own files: let one proof write it under another --name and register again`;
 }
 
 /**
  * The artifacts of `runs` in run order (`P2` before `P10`) and stored order, and the ids of the
- * runs without artifacts; or the first refusal by name: an extension that does not fit the kind,
- * a path registered twice.
+ * runs without artifacts.
  */
-export function plannedPage(
-  runs: readonly EvidenceRun[],
-): { media: PlannedMedia[]; withoutMedia: string[] } | { refusal: string } {
+export function plannedPage(runs: readonly EvidenceRun[]): {
+  media: PlannedMedia[];
+  withoutMedia: string[];
+} {
   const media: PlannedMedia[] = [];
   const withoutMedia: string[] = [];
   for (const run of [...runs].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) {
     const artifacts = run.artifacts ?? [];
     if (artifacts.length === 0) withoutMedia.push(run.id);
-    for (const artifact of artifacts) {
-      const planned = { run, artifact };
-      const refusal = nameRefusal(planned, media);
-      if (refusal !== null) return { refusal };
-      media.push(planned);
-    }
+    for (const artifact of artifacts) media.push({ run, artifact });
   }
   return { media, withoutMedia };
 }
 
-/** The size of a file in `state` (`what` names it), or why it cannot be embedded; `fix` ends a missing one. */
+/** The default next step after each refused file state of an artifact. */
+const STATE_FIXES: Readonly<Record<Exclude<ArtifactFileState["kind"], "file">, string>> = {
+  missing: `${RERUN}, then build the page again`,
+  symlink: `let the proof write the file itself at that path, then ${RERUN}`,
+  other: RERUN,
+  outside: `write the file inside the repository, then ${RERUN}`,
+};
+
+const STATE_CAUSES: Readonly<Record<Exclude<ArtifactFileState["kind"], "file">, string>> = {
+  missing: "does not exist",
+  symlink: "is a symbolic link",
+  other: "is not a regular file",
+  outside: "resolves outside the repository through a symbolic link",
+};
+
+/**
+ * The size of a file in `state` (`what` names it), or why it cannot be embedded; `fix`, when
+ * given, is the next step for every refusal (a chapter file's), else each state has its own.
+ */
 function fileBytes(
   what: string,
   state: ArtifactFileState,
-  fix: string,
+  fix?: string,
 ): { bytes: number } | { refusal: string } {
-  switch (state.kind) {
-    case "missing":
-      return { refusal: `${what} does not exist; ${fix}` };
-    case "symlink":
-      return {
-        refusal: `${what} is a symbolic link; let the proof write the file itself at that path, then ${RERUN}`,
-      };
-    case "other":
-      return { refusal: `${what} is not a regular file; ${RERUN}` };
-    case "outside":
-      return {
-        refusal: `${what} resolves outside the repository through a symbolic link; write the file inside the repository, then ${RERUN}`,
-      };
-    case "file":
-      if (state.bytes <= ARTIFACT_MAX_BYTES) return { bytes: state.bytes };
-      return {
-        refusal: `${what} is ${sizeText(state.bytes)}, over the limit of ${LIMIT_TEXT} per file; record a shorter video or a smaller screenshot, re-run the proof and register again`,
-      };
+  if (state.kind !== "file") {
+    return { refusal: `${what} ${STATE_CAUSES[state.kind]}; ${fix ?? STATE_FIXES[state.kind]}` };
   }
+  if (state.bytes <= ARTIFACT_MAX_BYTES) return { bytes: state.bytes };
+  const next =
+    fix ?? "record a shorter video or a smaller screenshot, re-run the proof and register again";
+  return {
+    refusal: `${what} is ${sizeText(state.bytes)}, over the limit of ${LIMIT_TEXT} per file; ${next}`,
+  };
+}
+
+/** The refusal for the file of `media` when reading it fails, with the error code when known. */
+export function unreadableRefusal(media: PlannedMedia, code?: string): string {
+  const reason = code === undefined ? "" : ` (${code})`;
+  return `${where(media)} cannot be read${reason}; ${RERUN}, so that it writes a readable file`;
 }
 
 /** Why `head`, the first bytes of the file of `media`, are not those of its kind, or null. */
-function signatureRefusal(media: PlannedMedia, head: Uint8Array): string | null {
+function signatureRefusal(media: PlannedMedia, head: Uint8Array | null): string | null {
   const { kind } = media.artifact;
+  if (head === null) return unreadableRefusal(media);
   const fits = SIGNATURES[kind].some((signature) => signature.every((b, i) => head[i] === b));
   if (fits) return null;
   return `${where(media)} is not ${SIGNATURE_NAMES[kind]}; ${RERUN}, so that it writes the file trellis drive web wrote`;
@@ -215,11 +228,7 @@ export function checkedMedia(
   media: PlannedMedia,
   probe: PageProbe,
 ): CheckedMedia | { refusal: string } {
-  const file = fileBytes(
-    where(media),
-    probe.state(media.artifact.path),
-    `${RERUN}, then build the page again`,
-  );
+  const file = fileBytes(where(media), probe.state(media.artifact.path));
   if ("refusal" in file) return file;
   const signature = signatureRefusal(media, probe.head(media.artifact.path));
   if (signature !== null) return { refusal: signature };
@@ -238,6 +247,27 @@ export function pageSizeRefusal(media: readonly CheckedMedia[]): string | null {
   return `the embedded files total ${sizeText(total)}, over the limit of ${limit} per page (raw bytes before base64; the largest is ${where(largest)} at ${sizeText(largest.bytes)}); register fewer or smaller files`;
 }
 
+/**
+ * Every artifact of `media` (from `plannedPage`) checked in that order, by name (extension, path
+ * registered twice) and through `probe` (`checkedMedia`), then all of them against the page limit.
+ * The first refusal in run and stored order wins.
+ */
+export function checkedPage(
+  media: readonly PlannedMedia[],
+  probe: PageProbe,
+): { media: CheckedMedia[] } | { refusal: string } {
+  const checked: CheckedMedia[] = [];
+  for (const [index, item] of media.entries()) {
+    const named = nameRefusal(item, media.slice(0, index));
+    if (named !== null) return { refusal: named };
+    const result = checkedMedia(item, probe);
+    if ("refusal" in result) return result;
+    checked.push(result);
+  }
+  const tooBig = pageSizeRefusal(checked);
+  return tooBig === null ? { media: checked } : { refusal: tooBig };
+}
+
 const ESCAPES: Readonly<Record<string, string>> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -247,7 +277,7 @@ const ESCAPES: Readonly<Record<string, string>> = {
 };
 
 /** `text` safe as HTML text and as a double-quoted attribute value. */
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 }
 
