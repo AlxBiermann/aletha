@@ -23,7 +23,8 @@
       "severity": "minor",
       "file": ".github/workflows/gate.yml",
       "line": 121,
-      "summary": "gate-exec keeps `timeout-minutes: 10` but now also runs apt-get through `--with-deps` and two browser downloads on top of a 4–6 minute baseline, so a slow mirror can time out a required check for every PR. Fix: raise the limit (e.g. to 15) in this PR, or record why 10 still fits once this PR's run is measured."
+      "summary": "gate-exec keeps `timeout-minutes: 10` but now also runs apt-get through `--with-deps` and two browser downloads on top of a 4–6 minute baseline, so a slow mirror can time out a required check for every PR. Fix: raise the limit (e.g. to 15) in this PR, or record why 10 still fits once this PR's run is measured.",
+      "resolution": "wontfix: measured on run 45003544010, the browser step took 25 s and gate-exec 2 min 47 s, far from the 10-minute limit; summary.md records the numbers and why the limit stays"
     },
     {
       "severity": "minor",
@@ -78,7 +79,8 @@
       "severity": "minor",
       "file": ".trellis/evidence/156/review.json",
       "line": null,
-      "summary": "Round-1 major (browser step and gate-exec duration in summary.md) is recorded as `fixed`, but summary.md still says 'this PR's own run is the first measurement' and gives no time. Fix: mark it `fixed` only after this PR's gate-exec run, once summary.md names the measured step and job times and, if the job is within 3 minutes of the limit, says so under Risks. Any timeout-minutes change that follows is a code change and needs another review round."
+      "summary": "Round-1 major (browser step and gate-exec duration in summary.md) is recorded as `fixed`, but summary.md still says 'this PR's own run is the first measurement' and gives no time. Fix: mark it `fixed` only after this PR's gate-exec run, once summary.md names the measured step and job times and, if the job is within 3 minutes of the limit, says so under Risks. Any timeout-minutes change that follows is a code change and needs another review round.",
+      "resolution": "fixed"
     },
     {
       "severity": "nit",
