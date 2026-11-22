@@ -20,6 +20,9 @@ const MAX_OUTPUT_CHARS = 256 * 1024 * 1024;
 /** The `fix` line of a check that ran out of the gate's budget, instead of its own. */
 const BUDGET_FIX =
   'make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)';
+/** The same for a built-in check, which takes no `files` or `changed` and always runs in full. */
+const BUILTIN_BUDGET_FIX =
+  'raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full';
 
 /** What a check needs to run: where, with which environment, and until when. */
 interface ExecContext {
@@ -81,7 +84,8 @@ function resultOf(
   }
   if (ending.timedOut) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
-    return { id, status: "fail", output, reason, fix: BUDGET_FIX };
+    const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
+    return { id, status: "fail", output, reason, fix: budgetFix };
   }
   if (ending.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;

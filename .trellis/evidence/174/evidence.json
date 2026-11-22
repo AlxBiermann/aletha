@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 174,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "trellis/map-lint judges this repo's feature map green",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/builtins.json",
+      "expectExit": 0,
+      "expectOutput": "^✔ feature-map\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/174/P1.txt",
+      "sourceHash": "069466b75feb6642a5ae239e52c791ed046ab8c284f99286bc41075255f00bc8",
+      "changeHash": "1f1d8374288113497bd99422b3ba8b6fc0901eb90428178c5a04b59308668ea0"
+    },
+    {
+      "id": "P2",
+      "claim": "trellis/map-lint turns red on a placeholder in a map file",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"\\nTODO\\n\" >> .agents/skills/verify-trellis/features/ratchet.md && node packages/cli/src/bin.ts gate run --config fixtures/gate/builtins.json'",
+      "expectExit": 1,
+      "expectOutput": "ratchet\\.md[\\s\\S]*^gate: RED \\(feature-map\\)$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/174/P2.txt",
+      "sourceHash": "069466b75feb6642a5ae239e52c791ed046ab8c284f99286bc41075255f00bc8",
+      "changeHash": "1f1d8374288113497bd99422b3ba8b6fc0901eb90428178c5a04b59308668ea0"
+    },
+    {
+      "id": "P3",
+      "claim": "trellis/map-drift turns red on a committed change to a covered file without its map",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"\\n\" >> packages/cli/src/map/files.ts && git -c user.name=probe -c user.email=probe@example.invalid commit -qam probe && node packages/cli/src/bin.ts gate run --config fixtures/gate/drift.json'",
+      "expectExit": 1,
+      "expectOutput": "map-drift\\.md[\\s\\S]*^gate: RED \\(map-drift\\)$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/174/P3.txt",
+      "sourceHash": "069466b75feb6642a5ae239e52c791ed046ab8c284f99286bc41075255f00bc8",
+      "changeHash": "1f1d8374288113497bd99422b3ba8b6fc0901eb90428178c5a04b59308668ea0"
+    },
+    {
+      "id": "P4",
+      "claim": "Schema, execution, fail-closed and Stage 0 parity of built-in checks are tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/gate/run-builtin.test.ts packages/core/src/gate-config.test.ts -t \"built-in\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/174/P4.txt",
+      "sourceHash": "069466b75feb6642a5ae239e52c791ed046ab8c284f99286bc41075255f00bc8",
+      "changeHash": "1f1d8374288113497bd99422b3ba8b6fc0901eb90428178c5a04b59308668ea0"
+    },
+    {
+      "id": "P5",
+      "claim": "The gate-run driver covers the built-in checks",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/174/P5.txt",
+      "sourceHash": "069466b75feb6642a5ae239e52c791ed046ab8c284f99286bc41075255f00bc8",
+      "changeHash": "1f1d8374288113497bd99422b3ba8b6fc0901eb90428178c5a04b59308668ea0"
+    }
+  ]
+}

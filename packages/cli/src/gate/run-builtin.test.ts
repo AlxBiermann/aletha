@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { GateRefusal, runGate } from "./index.ts";
@@ -215,8 +215,18 @@ describe("built-in checks through runGate", SPAWNS, () => {
     const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry, budgetSeconds: 1 });
     expect(performance.now() - started).toBeLessThan(10_000);
     expect(result.green).toBe(false);
-    expect(result.report).toContain("✖ feature-map\ntimed out after the gate's budget of 1 s\n");
+    expect(result.report).toContain(
+      '✖ feature-map\ntimed out after the gate\'s budget of 1 s\nfix: raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full\n',
+    );
     expect(result.report).toContain("✖ map-drift\nnot run: the gate's budget of 1 s was spent\n");
+  });
+
+  it("a relative cliEntry of a built-in resolves against the caller's directory, not cwd", async () => {
+    const dir = demoRepo("relative-entry", [MAP_LINT]);
+    const cliEntry = relative(process.cwd(), BIN);
+    expect(cliEntry.startsWith("/")).toBe(false);
+    const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry });
+    expect(result).toEqual({ report: "✔ feature-map\n\ngate: GREEN", green: true });
   });
 
   it("refuses a built-in check when no CLI entry script is known", async () => {

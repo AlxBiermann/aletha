@@ -12,8 +12,9 @@ status: verified
 
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }] }`;
-  `budgetSeconds`, `fix`, `files` and `changed` optional. At least one check, unique ids, no
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }] }`;
+  each check has `run` or `use` (below); `budgetSeconds`, `fix`, `files`, `changed`, `dir` and
+  `base` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix` and `changed` not blank and without a NUL byte; `files` at least one
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
@@ -29,7 +30,9 @@ status: verified
 - A built-in runs `map lint [<dir>]` or `map drift --base <base>` with the running CLI:
   `process.execPath` and the entry script (`process.argv[1]`, or `runGate`'s `cliEntry`), every
   word single-quoted, never a `trellis` on `PATH`. It goes through the same executor as a `run`
-  check: own process group, the budget's kill, the output cap, a crash is a red check. The drift
+  check: own process group, the budget's kill (its fix line then reads
+  `fix: raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full`), the
+  output cap, a crash is a red check. The drift
   base is `--base` (with `--changed`), else the check's `base`, else `refs/remotes/origin/main`.
   Its red report is the command's own output (stdout and stderr interleaved). Green only on exit 0
   with the command's result line (`^map lint ok: [1-9]\d* file\(s\)$`,
@@ -39,7 +42,8 @@ status: verified
   `--changed` a built-in runs in full and is never skipped.
 - Runs every selected check in file order with `/bin/sh -c` in the working directory, stderr
   interleaved into stdout, with `NO_COLOR=1` and `FORCE_COLOR=0` added to the inherited
-  environment. A check is green on exit 0; every check runs, also after a red one.
+  environment. A check is green on exit 0 (a built-in also needs its result line); every check
+  runs, also after a red one.
 - `--only a,b` runs only the named checks, still in file order; ids are trimmed and empty entries
   dropped.
 - `--changed [--base <ref>]` (base default `refs/remotes/origin/main`): the changed files are

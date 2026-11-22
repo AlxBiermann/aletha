@@ -36,13 +36,17 @@ export interface GateRunOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** Run each check on the files changed since the merge base with `base` (`--changed`). */
   readonly changed?: boolean;
-  /** The ref `changed` measures from; only with `changed`. Default: `refs/remotes/origin/main`. */
+  /**
+   * The ref `changed` measures from, also the base of every `trellis/map-drift` check (over its
+   * own `base`); only with `changed`. Default: `refs/remotes/origin/main`.
+   */
   readonly base?: string;
   /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
   readonly budgetSeconds?: number;
   /**
    * The CLI script built-in checks (`use`) run with `process.execPath`, never a `trellis` on
-   * `PATH`. Default: the running entry script, `process.argv[1]`.
+   * `PATH`; a relative path resolves against the process's working directory, not `cwd`.
+   * Default: the running entry script, `process.argv[1]`.
    */
   readonly cliEntry?: string;
 }
@@ -116,7 +120,8 @@ function changedFilesOf(options: GateRunOptions, cwd: string, env: NodeJS.Proces
  * is a built-in and no entry script is known (a runner started by `node -e`).
  */
 function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonly string[] {
-  if (entry !== undefined) return [process.execPath, entry];
+  // Resolved against the caller's working directory, not the checks' `cwd`.
+  if (entry !== undefined) return [process.execPath, resolve(entry)];
   const builtin = checks.find((check) => "use" in check);
   if (builtin === undefined) return [];
   throw new GateRefusal(
@@ -232,7 +237,10 @@ export function addRunCommand(gate: Command): void {
     .option("--config <path>", "gate config", GATE_CONFIG_PATH)
     .option("--only <ids>", "comma-separated ids of the checks to run")
     .option("--changed", "run checks with files on the changed files only; skip those with none")
-    .option("--base <ref>", `the ref --changed measures from (default: ${DEFAULT_BASE})`)
+    .option(
+      "--base <ref>",
+      `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`,
+    )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);
