@@ -18,6 +18,25 @@ status: verified
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
   the pure planning (`planCheck`) are in `packages/core/src/gate-config.ts`.
+- Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
+  `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
+  `use` is `trellis/map-lint` or `trellis/map-drift`; any other value is refused at
+  `checks.<i>.use` (`unknown built-in check "<name>"; known: trellis/map-drift, trellis/map-lint`).
+  Options: `dir` (only with `trellis/map-lint`, the `[dir]` of `trellis map lint`; default: every
+  `.agents/skills/verify-*/features/*.md`) and `base` (only with `trellis/map-drift`, the `--base`
+  of `trellis map drift`), each refused elsewhere (`only with use <name>`), not blank and not
+  starting with `-`. `files` and `changed` are refused with `use`; `fix` is allowed.
+- A built-in runs `map lint [<dir>]` or `map drift --base <base>` with the running CLI:
+  `process.execPath` and the entry script (`process.argv[1]`, or `runGate`'s `cliEntry`), every
+  word single-quoted, never a `trellis` on `PATH`. It goes through the same executor as a `run`
+  check: own process group, the budget's kill, the output cap, a crash is a red check. The drift
+  base is `--base` (with `--changed`), else the check's `base`, else `refs/remotes/origin/main`.
+  Its red report is the command's own output (stdout and stderr interleaved). Green only on exit 0
+  with the command's result line (`^map lint ok: [1-9]\d* file\(s\)$`,
+  `^map drift ok: [1-9]\d* map file\(s\), `); exit 0 without it is red with
+  `trellis map lint exited 0 without its result line (<pattern>)` (or `map drift`). Without its
+  own `fix` it shows the fix text of Stage 0's `feature-map` or `map-drift` check. Under
+  `--changed` a built-in runs in full and is never skipped.
 - Runs every selected check in file order with `/bin/sh -c` in the working directory, stderr
   interleaved into stdout, with `NO_COLOR=1` and `FORCE_COLOR=0` added to the inherited
   environment. A check is green on exit 0; every check runs, also after a red one.
@@ -64,8 +83,9 @@ status: verified
   base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner for the `hook` module:
-  `runGate(configPath, { cwd, only, env, changed, base, budgetSeconds })` returns a promise of
-  `{ report, green }` and rejects with `GateRefusal` carrying the refusal text.
+  `runGate(configPath, { cwd, only, env, changed, base, budgetSeconds, cliEntry })` returns a
+  promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal text, also
+  when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]` names the CLI.
 
 ## How to get to it (user POV)
 
@@ -94,7 +114,14 @@ its output and `killed by SIGKILL`. Then `slow.json`: `slow` timed out after 1 s
 fix, `after` not run. Last, in a second copy: `--changed` refused outside a git work tree; then,
 made a git repo with `refs/remotes/origin/main` at its first commit, a changed `README.md` and an
 untracked `it's a note.md` are printed by `docs` while `code` is skipped; a base that does not
-resolve (`--base refs/remotes/origin/nope`) is refused.
+resolve (`--base refs/remotes/origin/nope`) is refused. Then built-ins, each next to its standalone
+command on a copy of `fixtures/feature-map/repo` (one map `greet.md` covering `src/greet/**`)
+with `builtins.json` and `drift.json` copied in: `map lint` and `trellis/map-lint` green; after a
+`TODO` in `greet.md` both red, the report holding exactly the standalone output and Stage 0's
+fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drift` and
+`trellis/map-drift` green, also with `--changed` (run, not skipped); after a committed change to
+`src/greet/index.js` both red, the same way. In the first copy it also asserts the refusals of
+`run` with `use`, an unknown `use`, `dir` on `trellis/map-drift` and `files` with `use`.
 
 ## Gotchas
 
@@ -121,3 +148,11 @@ resolve (`--base refs/remotes/origin/nope`) is refused.
   macOS and Linux.
 - Adopting repos list `.trellis/gate.json` in `protectedPaths`; this repo keeps Stage 0's
   `tools/gate/run.mjs` until #25 and has no `.trellis/gate.json`.
+- Stage 0's `feature-map` and `map-drift` (`tools/gate/checks/feature-map.mjs`) run the same
+  commands through the vendored bundle; `run-builtin.test.ts` renders both gates on the same repo,
+  green and red, and compares the reports byte for byte. Once #25 makes this repo run
+  `trellis gate run` from the bundle, the running CLI is that bundle.
+- A built-in is a child process, not an in-process call: only a child can be killed at the
+  budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
+- `trellis/map-drift` judges `git diff <base>...HEAD`, committed changes only, like
+  `trellis map drift`: an uncommitted change to a covered file does not drift until committed.
