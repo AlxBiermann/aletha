@@ -1,5 +1,13 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,19 +22,34 @@ afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
+/** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
+const ENV: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "probe",
+  GIT_AUTHOR_EMAIL: "probe@example.invalid",
+  GIT_COMMITTER_NAME: "probe",
+  GIT_COMMITTER_EMAIL: "probe@example.invalid",
+};
+
+const BUDGET_FIX =
+  'fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)';
+
 /** Runs `trellis gate run <args>` in `cwd` (default: the repo root). */
 function gateRun(args: string[], cwd = REPO_ROOT) {
   const result = spawnSync(process.execPath, [BIN, "gate", "run", ...args], {
     cwd,
     encoding: "utf8",
+    env: ENV,
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** Writes a gate config with `checks` to a scratch file and returns its path. */
-function config(name: string, checks: unknown[]): string {
+/** Writes a gate config with `checks` (and `extra` root keys) to a scratch file; returns its path. */
+function config(name: string, checks: unknown[], extra: object = {}): string {
   const file = join(SCRATCH, `${name}.json`);
-  writeFileSync(file, JSON.stringify({ schema: 1, checks }));
+  writeFileSync(file, JSON.stringify({ schema: 1, ...extra, checks }));
   return file;
 }
 
@@ -35,14 +58,73 @@ function nodeCheck(id: string, script: string, fix?: string) {
   return { id, run: `node -e ${JSON.stringify(script)}`, ...(fix === undefined ? {} : { fix }) };
 }
 
-function refusalOf(configPath: string, options: Parameters<typeof runGate>[1] = {}): string {
+async function refusalOf(
+  configPath: string,
+  options: Parameters<typeof runGate>[1] = {},
+): Promise<string> {
   try {
-    runGate(configPath, options);
+    await runGate(configPath, options);
   } catch (error) {
     if (error instanceof GateRefusal) return error.message;
     throw error;
   }
   throw new Error("expected runGate to refuse");
+}
+
+function git(dir: string, ...args: string[]): string {
+  const result = spawnSync("git", args, { cwd: dir, env: ENV, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+/** Writes `files` (path → content) under `dir`, creating directories. */
+function writeFiles(dir: string, files: Record<string, string>): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(resolve(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  }
+}
+
+/** A git repo with `files` committed on `main`, `refs/remotes/origin/main` at it, on `feature`. */
+function makeRepo(name: string, files: Record<string, string>): string {
+  const dir = join(SCRATCH, name);
+  mkdirSync(dir);
+  git(dir, "init", "-q", "-b", "main");
+  writeFiles(dir, files);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(dir, "switch", "-q", "-c", "feature");
+  return dir;
+}
+
+/**
+ * Resolves true once no process `pid` exists (or only its zombie, in a container whose PID 1 does
+ * not reap orphans), false when it still lives after 5 s. It polls: an orphan is reaped on its
+ * own schedule, and no event signals that to this process.
+ */
+async function gone(pid: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+      throw error;
+    }
+    const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+    if (stat.stdout.trim().startsWith("Z")) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return false;
+}
+
+/** The PID a check writes to `file`, once it is there. Polls: the check writes on its own schedule. */
+async function pidFrom(file: string): Promise<number> {
+  for (;;) {
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    if (/^\d+\n$/.test(text)) return Number(text);
+    await new Promise((done) => setTimeout(done, 50));
+  }
 }
 
 describe("trellis gate run", () => {
@@ -131,7 +213,7 @@ describe("trellis gate run", () => {
 });
 
 describe("runGate", () => {
-  it("runs every check after a red one, through sh in the cwd with colour off", () => {
+  it("runs every check after a red one, through sh in the cwd with colour off", async () => {
     const file = config("env", [
       nodeCheck("first-red", "process.exit(3)"),
       { id: "shell", run: "test -n \"$0\" && printf 'sh ok'; exit 1" },
@@ -141,7 +223,7 @@ describe("runGate", () => {
       ),
       nodeCheck("last-green", "process.exit(0)"),
     ]);
-    const { report, green } = runGate(file, {
+    const { report, green } = await runGate(file, {
       cwd: SCRATCH,
       env: { ...process.env, NO_COLOR: "", FORCE_COLOR: "3" },
     });
@@ -167,18 +249,20 @@ describe("runGate", () => {
     );
   });
 
-  it("interleaves stderr, strips ANSI codes and normalises CRLF", () => {
+  it("interleaves stderr, strips ANSI codes and normalises CRLF", async () => {
     const script =
       "process.stdout.write('\\u001b[31mone\\u001b[0m\\r\\n'); console.error('two'); process.stdout.write('three\\r\\n'); process.exit(1)";
-    const { report } = runGate(config("ansi", [nodeCheck("ansi", script, "fix it")]), {
+    const { report } = await runGate(config("ansi", [nodeCheck("ansi", script, "fix it")]), {
       cwd: SCRATCH,
     });
     expect(report).toBe("✖ ansi\n\n✖ ansi\none\ntwo\nthree\nfix: fix it\n\ngate: RED (ansi)");
   });
 
-  it("caps a red check's output at 40 lines", () => {
+  it("caps a red check's output at 40 lines", async () => {
     const script = "for (let i = 1; i <= 45; i++) console.log('line ' + i); process.exit(1)";
-    const { report } = runGate(config("long", [nodeCheck("long", script)]), { cwd: SCRATCH });
+    const { report } = await runGate(config("long", [nodeCheck("long", script)]), {
+      cwd: SCRATCH,
+    });
     const lines = report.split("\n");
     expect(lines.slice(2, 4)).toEqual(["✖ long", "line 1"]);
     expect(lines.slice(42, 46)).toEqual([
@@ -190,39 +274,302 @@ describe("runGate", () => {
     expect(lines).toHaveLength(46);
   });
 
-  it("reports a check that cannot start or is killed as red with the reason", () => {
+  it("reports a check that cannot start or is killed as red with the reason", async () => {
     const file = config("start", [nodeCheck("never", "process.exit(0)")]);
     const missing = join(SCRATCH, "no-such-dir");
-    expect(runGate(file, { cwd: missing })).toEqual({
-      report: "✖ never\n\n✖ never\ncannot run: spawnSync /bin/sh ENOENT\n\ngate: RED (never)",
+    expect(await runGate(file, { cwd: missing })).toEqual({
+      report: "✖ never\n\n✖ never\ncannot run: spawn /bin/sh ENOENT\n\ngate: RED (never)",
       green: false,
     });
     const killed = config("killed", [{ id: "killed", run: "echo before; kill -9 $$" }]);
-    expect(runGate(killed, { cwd: SCRATCH }).report).toBe(
+    expect((await runGate(killed, { cwd: SCRATCH })).report).toBe(
       "✖ killed\n\n✖ killed\nbefore\nkilled by SIGKILL\n\ngate: RED (killed)",
     );
   });
 
-  it("refuses before running anything", () => {
+  it("refuses before running anything", async () => {
     const marker = join(SCRATCH, "ran");
     const file = config("refuse", [{ id: "touch", run: `touch ${JSON.stringify(marker)}` }]);
-    expect(refusalOf(file, { only: [] })).toBe("unknown check id(s): (none given); valid: touch");
-    expect(refusalOf(file, { only: ["nope"] })).toBe("unknown check id(s): nope; valid: touch");
-    expect(refusalOf("missing.json", { cwd: SCRATCH })).toBe(
+    expect(await refusalOf(file, { only: [] })).toBe(
+      "unknown check id(s): (none given); valid: touch",
+    );
+    expect(await refusalOf(file, { only: ["nope"] })).toBe(
+      "unknown check id(s): nope; valid: touch",
+    );
+    expect(await refusalOf("missing.json", { cwd: SCRATCH })).toBe(
       "gate: no config at missing.json; create it or pass --config",
     );
-    expect(spawnSync("test", ["-e", marker]).status).toBe(1);
-    expect(runGate(file, { only: ["touch"] }).green).toBe(true);
-    expect(spawnSync("test", ["-e", marker]).status).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+    expect((await runGate(file, { only: ["touch"] })).green).toBe(true);
+    expect(existsSync(marker)).toBe(true);
+  });
+});
+
+/** Prints each argument on its own line and exits 1, so the report shows what `{files}` became. */
+const PRINT_ARGS =
+  'node -e "for (const file of process.argv.slice(1)) console.log(file); process.exit(1)" {files}';
+
+/**
+ * These tests start many processes and wait for real budgets: vitest's 5-second default fails
+ * them on a loaded machine without any defect. Their assertions do not depend on speed.
+ */
+const SLOW_TESTS = { timeout: 60_000 };
+
+describe("--changed", SLOW_TESTS, () => {
+  const repo = makeRepo("changed", {
+    ".gitignore": "ignored.md\n",
+    "a.md": "a\n",
+    "b.md": "b\n",
+    "gone.md": "gone\n",
+    "old.md": "old\n",
+    "keep.md": "keep\n",
+    "src/code.ts": "export {};\n",
+  });
+  // A commit on main after the branch point: changed on main only, so never listed.
+  git(repo, "switch", "-q", "main");
+  writeFiles(repo, { "keep.md": "keep, changed on main\n" });
+  git(repo, "commit", "-q", "-am", "main moves on");
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(repo, "switch", "-q", "feature");
+  writeFiles(repo, { "a.md": "a, committed\n" });
+  git(repo, "rm", "-q", "gone.md");
+  git(repo, "commit", "-q", "-am", "feature work");
+  git(repo, "mv", "old.md", "renamed.md");
+  writeFiles(repo, {
+    "b.md": "b, not staged\n",
+    "it's here.md": "untracked\n",
+    "-dash.md": "untracked\n",
+    "$' odd.md": "untracked\n",
+    "ignored.md": "ignored\n",
+  });
+  const checks = config("changed", [
+    { id: "list", files: ["**/*.md"], run: "exit 1", changed: PRINT_ARGS },
+    { id: "ts", files: ["**/*.ts"], run: "exit 1" },
+    { id: "always", run: "exit 0" },
+    { id: "whole", files: ["*.md"], run: "echo whole run; exit 1" },
+  ]);
+
+  it("changed: hands committed, uncommitted and untracked files to {files}, skips checks with none", () => {
+    expect(gateRun(["--changed", "--config", checks], repo)).toEqual({
+      code: 1,
+      stdout: [
+        "✖ list",
+        "– ts (no changed files)",
+        "✔ always",
+        "✖ whole",
+        "",
+        "✖ list",
+        "$' odd.md",
+        "./-dash.md",
+        "a.md",
+        "b.md",
+        "it's here.md",
+        "renamed.md",
+        "",
+        "✖ whole",
+        "whole run",
+        "",
+        "gate: RED (list, whole)",
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+  });
+
+  it("changed: --only selects first; a run with every check skipped is green", () => {
+    expect(gateRun(["--changed", "--only", "always,ts", "--config", checks], repo).stdout).toBe(
+      "– ts (no changed files)\n✔ always\n\ngate: GREEN\n",
+    );
+    expect(gateRun(["--changed", "--only", "ts", "--config", checks], repo)).toEqual({
+      code: 0,
+      stdout: "– ts (no changed files)\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    expect(gateRun(["--only", "ts", "--config", checks], repo).stdout).toMatch(/^✖ ts\n/);
+  });
+
+  it("changed: measures from --base, so earlier commits drop out", () => {
+    const result = gateRun(
+      ["--changed", "--base", "HEAD", "--only", "list", "--config", checks],
+      repo,
+    );
+    expect(result.stdout).toBe(
+      "✖ list\n\n✖ list\n$' odd.md\n./-dash.md\nb.md\nit's here.md\nrenamed.md\n\ngate: RED (list)\n",
+    );
+  });
+
+  it("changed: refuses on stderr, running nothing, when the changed files cannot be listed", async () => {
+    const marker = join(SCRATCH, "changed-ran");
+    const touch = config("changed-touch", [{ id: "touch", run: `touch '${marker}'` }]);
+    const refused = (args: string[], cwd: string, message: string) => {
+      expect(gateRun([...args, "--config", touch], cwd)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${message}\n`,
+      });
+    };
+    refused(
+      ["--changed"],
+      SCRATCH,
+      "gate: --changed needs a git work tree; the working directory is not in one",
+    );
+    refused(
+      ["--changed"],
+      join(repo, "src"),
+      "gate: --changed runs from the work tree's top level; the working directory is src/ below it",
+    );
+    refused(
+      ["--changed", "--base", "refs/remotes/origin/nope"],
+      repo,
+      "gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>",
+    );
+    const unrelated = git(repo, "commit-tree", git(repo, "mktree"), "-m", "unrelated");
+    refused(
+      ["--changed", "--base", unrelated],
+      repo,
+      `gate: ${unrelated} and HEAD have no merge base; fetch more history or pass another --base`,
+    );
+    refused(["--base", "HEAD"], repo, "gate: --base needs --changed");
+    expect(await refusalOf(touch, { cwd: repo, env: ENV, changed: true, base: "-h" })).toBe(
+      "gate: base -h does not resolve to a commit; run git fetch or pass --base <ref>",
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe("budget", SLOW_TESTS, () => {
+  const dir = join(SCRATCH, "budget");
+  mkdirSync(dir);
+
+  it("budget: a check still running at the end is killed with its process group; the rest is not run", async () => {
+    const file = config("budget-slow", [
+      { id: "slow", run: "echo started; sleep 30 & echo $! > child.pid; wait" },
+      { id: "skippable", files: ["*.nothing"], run: "exit 0" },
+      { id: "after", run: "exit 0", fix: "never shown" },
+    ]);
+    const started = performance.now();
+    const { report, green } = await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 3 });
+    expect(performance.now() - started).toBeLessThan(25_000); // well below the 30 s sleep
+    expect(green).toBe(false);
+    expect(report).toBe(
+      [
+        "✖ slow",
+        "✖ skippable",
+        "✖ after",
+        "",
+        "✖ slow",
+        "started",
+        "timed out after the gate's budget of 3 s",
+        BUDGET_FIX,
+        "",
+        "✖ skippable",
+        "not run: the gate's budget of 3 s was spent",
+        "",
+        "✖ after",
+        "not run: the gate's budget of 3 s was spent",
+        "",
+        "gate: RED (slow, skippable, after)",
+      ].join("\n"),
+    );
+    expect(await gone(Number(readFileSync(join(dir, "child.pid"), "utf8")))).toBe(true);
+  });
+
+  it("budget: what a finished check leaves running in its process group is killed", async () => {
+    const file = config("budget-leftover", [
+      { id: "leaves", run: "sleep 30 & echo $! > leftover.pid" },
+      { id: "next", run: "exit 0" },
+    ]);
+    const started = performance.now();
+    expect(await runGate(file, { cwd: dir, env: ENV })).toEqual({
+      report: "✔ leaves\n✔ next\n\ngate: GREEN",
+      green: true,
+    });
+    expect(performance.now() - started).toBeLessThan(25_000); // well below the 30 s sleep
+    expect(await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")))).toBe(true);
+  });
+
+  it("budget: --budget overrides budgetSeconds, both ways", () => {
+    const short = config("budget-short", [{ id: "nap", run: "sleep 1.5" }], { budgetSeconds: 1 });
+    expect(gateRun(["--config", short, "--budget", "60"], dir)).toEqual({
+      code: 0,
+      stdout: "✔ nap\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    const long = config("budget-long", [{ id: "nap", run: "sleep 30" }], { budgetSeconds: 600 });
+    const result = gateRun(["--config", long, "--budget", "1"], dir);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toMatch(/^✖ nap\n\n✖ nap\ntimed out after the gate's budget of 1 s\n/);
+  });
+
+  it("budget: refuses a --budget that is not a whole number of seconds of at least 1", async () => {
+    const file = config("budget-refuse", [{ id: "ok", run: "exit 0" }]);
+    const message = (shown: string) =>
+      `gate: --budget must be a whole number of seconds, at least 1, not ${shown}\n`;
+    for (const [value, shown] of [
+      ["0", '"0"'],
+      ["1.5", '"1.5"'],
+      ["abc", '"abc"'],
+      ["", '""'],
+      ["-1", '"-1"'],
+    ] as const) {
+      expect(gateRun(["--config", file, `--budget=${value}`], dir)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: message(shown),
+      });
+    }
+    expect(await refusalOf(file, { budgetSeconds: 2.5 })).toBe(message("2.5").trimEnd());
+  });
+
+  it("budget: a process that leaves the check's group does not hold the gate", async () => {
+    const escape =
+      "const c = require('node:child_process').spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }); require('node:fs').writeFileSync('escaped.pid', String(c.pid) + '\\n'); c.unref()";
+    const file = config("budget-escape", [
+      nodeCheck("escapes", escape),
+      { id: "next", run: "exit 0" },
+    ]);
+    const started = performance.now();
+    try {
+      expect(await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 })).toEqual({
+        report: "✔ escapes\n✔ next\n\ngate: GREEN",
+        green: true,
+      });
+      expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
+    } finally {
+      process.kill(await pidFrom(join(dir, "escaped.pid")), "SIGKILL");
+    }
+  });
+
+  it("budget: a gate ended by SIGTERM kills the running check's group first", async () => {
+    const pidFile = join(dir, "signal.pid");
+    const file = config("budget-signal", [
+      { id: "waits", run: "sleep 30 & echo $! > signal.pid; wait" },
+    ]);
+    const gate = spawn(process.execPath, [BIN, "gate", "run", "--config", file], {
+      cwd: dir,
+      env: ENV,
+      stdio: "ignore",
+    });
+    const exited = new Promise<NodeJS.Signals | null>((done) => {
+      gate.on("exit", (_code, signal) => {
+        done(signal);
+      });
+    });
+    const pid = await pidFrom(pidFile);
+    gate.kill("SIGTERM");
+    expect(await exited).toBe("SIGTERM");
+    expect(await gone(pid)).toBe(true);
   });
 });
 
 // Stage 0 imported by URL, as agent-paths-cases.test.ts does: tools/ is untyped ESM outside the
 // TypeScript project (and never imports packages/), so a static import cannot be typed.
+type Stage0Result =
+  { status: "pass" } | { status: "skip"; reason: string } | { status: "fail"; output: string };
 interface Stage0Check {
   id: string;
   fix: string | null;
-  run: () => { status: "pass" | "fail"; output: string };
+  run: () => Stage0Result;
 }
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
   runGate: (options: { checks: Stage0Check[]; root: string }) => { report: string; green: boolean };
@@ -260,19 +607,55 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     const checks = cases.map(({ id, code, output, fix }): Stage0Check => ({
       id,
       fix: fix ?? null,
-      run: () => ({ status: code === 0 ? "pass" : "fail", output }),
+      run: () => (code === 0 ? { status: "pass" } : { status: "fail", output }),
     }));
     return stage0.runGate({ checks, root: SCRATCH });
   }
 
-  it("renders a red gate byte for byte like Stage 0", () => {
-    const result = product("parity-red", PARITY_CASES);
+  it("renders a red gate byte for byte like Stage 0", async () => {
+    const result = await product("parity-red", PARITY_CASES);
     expect(result.green).toBe(false);
     expect(result).toEqual(stage0Report(PARITY_CASES));
   });
 
-  it("renders a green gate byte for byte like Stage 0", () => {
+  it("renders a green gate byte for byte like Stage 0", async () => {
     const green = PARITY_CASES.filter(({ code }) => code === 0);
-    expect(product("parity-green", green)).toEqual(stage0Report(green));
+    expect(await product("parity-green", green)).toEqual(stage0Report(green));
   });
+
+  it(
+    "renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0",
+    SLOW_TESTS,
+    async () => {
+      const repo = makeRepo("parity-changed", { "a.md": "a\n" });
+      const file = config("parity-budget", [
+        { id: "green", run: "exit 0" },
+        { id: "skipped", files: ["nothing/**"], run: "exit 1" },
+        { id: "slow", run: "printf 'partial\\n'; sleep 30", fix: "own fix, replaced" },
+        { id: "unrun", run: "exit 0", fix: "own fix, not shown" },
+      ]);
+      const result = await runGate(file, { cwd: repo, env: ENV, changed: true, budgetSeconds: 3 });
+      const reason = (text: string) => () => ({ status: "fail" as const, output: text });
+      expect(result).toEqual(
+        stage0.runGate({
+          root: repo,
+          checks: [
+            { id: "green", fix: null, run: () => ({ status: "pass" }) },
+            {
+              id: "skipped",
+              fix: null,
+              run: () => ({ status: "skip", reason: "no changed files" }),
+            },
+            {
+              id: "slow",
+              fix: BUDGET_FIX.slice("fix: ".length),
+              run: reason("partial\ntimed out after the gate's budget of 3 s"),
+            },
+            { id: "unrun", fix: null, run: reason("not run: the gate's budget of 3 s was spent") },
+          ],
+        }),
+      );
+      expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
+    },
+  );
 });

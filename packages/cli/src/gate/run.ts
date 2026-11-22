@@ -1,16 +1,23 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { GATE_CONFIG_PATH, GateConfigError, parseGateConfig } from "@trellis/core";
+import {
+  DEFAULT_BUDGET_SECONDS,
+  GATE_CONFIG_PATH,
+  GateConfigError,
+  parseGateConfig,
+  planCheck,
+} from "@trellis/core";
 import type { GateCheck, GateConfig } from "@trellis/core";
 import type { Command } from "commander";
+import { DEFAULT_BASE, listChangedFiles } from "./run-changed.ts";
+import { executeCheck, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { CheckResult } from "./run-report.ts";
 
-/** Added to every check's environment, so tools print plain text (Stage 0's `TOOL_ENV`). */
-const COLOR_OFF = { NO_COLOR: "1", FORCE_COLOR: "0" };
-
-/** The gate ran nothing: no config, an invalid one, or an `--only` list naming no known check. */
+/**
+ * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, a bad
+ * `--budget`, or a `--changed` run whose changed files cannot be listed.
+ */
 export class GateRefusal extends Error {
   constructor(message: string) {
     super(message);
@@ -23,8 +30,14 @@ export interface GateRunOptions {
   readonly cwd?: string;
   /** Ids of the checks to run, in any order; they still run in file order. Default: all. */
   readonly only?: readonly string[];
-  /** Environment of the checks, before colour is turned off. Default: `process.env`. */
+  /** Environment of the checks and of git, before colour is turned off. Default: `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
+  /** Run each check on the files changed since the merge base with `base` (`--changed`). */
+  readonly changed?: boolean;
+  /** The ref `changed` measures from; only with `changed`. Default: `refs/remotes/origin/main`. */
+  readonly base?: string;
+  /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
+  readonly budgetSeconds?: number;
 }
 
 function invalidConfig(configPath: string, problems: readonly string[]): GateRefusal {
@@ -67,55 +80,113 @@ function selectChecks(
   return checks.filter((check) => only.includes(check.id));
 }
 
+function budgetRefusal(shown: string): GateRefusal {
+  return new GateRefusal(
+    `gate: --budget must be a whole number of seconds, at least 1, not ${shown}`,
+  );
+}
+
+/** The run's budget: `--budget`, else the config's, else 120 s; refuses anything but a whole positive number. */
+function budgetOf(config: GateConfig, override: number | undefined): number {
+  if (override === undefined) return config.budgetSeconds ?? DEFAULT_BUDGET_SECONDS;
+  if (Number.isSafeInteger(override) && override > 0) return override;
+  throw budgetRefusal(String(override));
+}
+
+/** The changed files of a `--changed` run (`undefined` without it); refuses when git cannot list them. */
+function changedFilesOf(options: GateRunOptions, cwd: string, env: NodeJS.ProcessEnv) {
+  if (options.changed !== true) {
+    if (options.base !== undefined) throw new GateRefusal("gate: --base needs --changed");
+    return undefined;
+  }
+  const listed = listChangedFiles(cwd, options.base ?? DEFAULT_BASE, env);
+  if ("refusal" in listed) throw new GateRefusal(listed.refusal);
+  return listed.files;
+}
+
 /**
- * Runs one check with `/bin/sh` in `cwd`, stderr interleaved into stdout. Green on exit 0; a check
- * that cannot start or is killed by a signal is red with the reason appended to its output.
+ * Runs the checks one after another within `budgetSeconds`, which starts with the first check.
+ * Once a check times out or the budget is spent, every later check is red as not run.
  */
-function executeCheck(check: GateCheck, cwd: string, env: NodeJS.ProcessEnv): CheckResult {
-  const result = spawnSync("/bin/sh", ["-c", `exec 2>&1\n${check.run}`], {
-    cwd,
-    env: { ...env, ...COLOR_OFF },
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  // @types/node types both as strings, but they are null when the shell could not be spawned.
-  const streams: { stdout: string | null; stderr: string | null } = result;
-  const output = (streams.stdout ?? "") + (streams.stderr ?? "");
-  const sep = output === "" || output.endsWith("\n") ? "" : "\n";
-  if (result.error) {
-    return { check, green: false, output: `${output}${sep}cannot run: ${result.error.message}` };
+async function runChecks(
+  checks: readonly GateCheck[],
+  changedFiles: readonly string[] | undefined,
+  context: { cwd: string; env: NodeJS.ProcessEnv; budgetSeconds: number },
+): Promise<CheckResult[]> {
+  const deadline = performance.now() + context.budgetSeconds * 1000;
+  const results: CheckResult[] = [];
+  let spent = false;
+  for (const check of checks) {
+    spent ||= performance.now() >= deadline;
+    const plan = planCheck(check, changedFiles);
+    if (spent) results.push(notRun(check.id, context.budgetSeconds));
+    else if ("skip" in plan) results.push({ id: check.id, status: "skip", reason: plan.skip });
+    else {
+      const run = await executeCheck(check, plan.command, { ...context, deadline });
+      spent = run.timedOut;
+      results.push(run.result);
+    }
   }
-  if (result.status === null) {
-    return { check, green: false, output: `${output}${sep}killed by ${String(result.signal)}` };
-  }
-  return { check, green: result.status === 0, output };
+  return results;
 }
 
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict.
- * Throws a `GateRefusal`, before running anything, when the config is missing or invalid or
- * `options.only` names no known check.
+ * Rejects with a `GateRefusal`, before running anything, when the config is missing or invalid,
+ * `options.only` names no known check, the budget is not a positive whole number, `base` comes
+ * without `changed`, or the changed files of a `changed` run cannot be listed.
  */
-export function runGate(
+export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
   options: GateRunOptions = {},
-): { report: string; green: boolean } {
+): Promise<{ report: string; green: boolean }> {
   const cwd = options.cwd ?? process.cwd();
-  const checks = selectChecks(readConfig(configPath, cwd).checks, options.only);
   const env = options.env ?? process.env;
-  const results = checks.map((check) => executeCheck(check, cwd, env));
-  return { report: renderReport(results), green: results.every((result) => result.green) };
+  const config = readConfig(configPath, cwd);
+  const checks = selectChecks(config.checks, options.only);
+  const budgetSeconds = budgetOf(config, options.budgetSeconds);
+  const changedFiles = changedFilesOf(options, cwd, env);
+  const results = await runChecks(checks, changedFiles, { cwd, env, budgetSeconds });
+  return {
+    report: renderReport(results),
+    green: results.every((result) => result.status !== "fail"),
+  };
 }
 
-/** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
-function runCommand(config: string, only: string | undefined): number {
+interface RunFlags {
+  readonly config: string;
+  readonly only?: string | undefined;
+  readonly changed?: true | undefined;
+  readonly base?: string | undefined;
+  readonly budget?: string | undefined;
+}
+
+/** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
+function budgetFlag(budget: string): number {
+  const seconds = Number(budget);
+  if (/^[0-9]+$/.test(budget) && Number.isSafeInteger(seconds) && seconds > 0) return seconds;
+  throw budgetRefusal(JSON.stringify(budget));
+}
+
+/** The `runGate` options of the command line flags. */
+function optionsOf({ only, changed, base, budget }: RunFlags): GateRunOptions {
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
     .map((id) => id.trim())
     .filter((id) => id !== "");
+  return {
+    ...(ids === undefined ? {} : { only: ids }),
+    ...(changed === undefined ? {} : { changed: true }),
+    ...(base === undefined ? {} : { base }),
+    ...(budget === undefined ? {} : { budgetSeconds: budgetFlag(budget) }),
+  };
+}
+
+/** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
+async function runCommand(flags: RunFlags): Promise<number> {
   try {
-    const { report, green } = runGate(config, ids === undefined ? {} : { only: ids });
+    const { report, green } = await runGate(flags.config, optionsOf(flags));
     console.log(report);
     return green ? 0 : 1;
   } catch (error) {
@@ -125,14 +196,17 @@ function runCommand(config: string, only: string | undefined): number {
   }
 }
 
-/** Adds `trellis gate run [--config <path>] [--only a,b]` to the `gate` command. */
+/** Adds `trellis gate run [--config <path>] [--only a,b] [--changed [--base <ref>]] [--budget <s>]`. */
 export function addRunCommand(gate: Command): void {
   gate
     .command("run")
     .description("run the checks of the gate config in file order; exit 1 when one is red")
     .option("--config <path>", "gate config", GATE_CONFIG_PATH)
     .option("--only <ids>", "comma-separated ids of the checks to run")
-    .action(({ config, only }: { config: string; only?: string | undefined }) => {
-      process.exitCode = runCommand(config, only);
+    .option("--changed", "run checks with files on the changed files only; skip those with none")
+    .option("--base <ref>", `the ref --changed measures from (default: ${DEFAULT_BASE})`)
+    .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
+    .action(async (flags: RunFlags) => {
+      process.exitCode = await runCommand(flags);
     });
 }

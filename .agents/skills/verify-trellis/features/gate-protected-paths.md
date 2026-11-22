@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/gate/protected-paths*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-21
+last_verified: 2026-11-22
 status: verified
 ---
 
@@ -105,3 +105,7 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
   `packages/cli/TSCONFIG.json` is protected while `Packages/a.ts` is merely outside the allowlist;
   both need a human. CODEOWNERS (`trellis gate codeowners`) cannot ignore case, so for a case
   variant of a protected file inside the allowlist this verdict is stricter than code-owner review.
+- The matcher in `packages/core/src/policy-paths.ts` is shared: `matchingFiles` (case sensitive,
+  as `agentPaths`) also decides which changed files a gate check's `files` globs select in
+  `trellis gate run --changed` (`features/gate-run.md`). A change to the glob semantics changes
+  both features; drive both.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GATE_CONFIG_PATH, GateConfigError, parseGateConfig } from "./index.ts";
+import {
+  DEFAULT_BUDGET_SECONDS,
+  GATE_CONFIG_PATH,
+  GateConfigError,
+  parseGateConfig,
+  planCheck,
+} from "./index.ts";
 
 const lint = { id: "lint", run: "pnpm lint", fix: "pnpm lint --fix" };
 const test = { id: "unit-tests", run: "pnpm test" };
@@ -60,5 +66,93 @@ describe("parseGateConfig", () => {
   it("refuses another schema version and a non-object", () => {
     expect(issuesOf({ schema: 2, checks: [lint] })[0]).toMatch(/^schema: /);
     expect(issuesOf([])[0]).toMatch(/^\(root\): /);
+  });
+});
+
+describe("parseGateConfig: files, changed and budgetSeconds", () => {
+  const docs = {
+    id: "docs",
+    run: "lint .",
+    files: ["**/*.md", "docs/?.txt"],
+    changed: "lint {files}",
+  };
+
+  it("accepts files, changed and budgetSeconds, all optional", () => {
+    const config = { schema: 1, budgetSeconds: 300, checks: [docs, { ...lint, files: ["*.ts"] }] };
+    expect(parseGateConfig(config)).toEqual(config);
+    expect(DEFAULT_BUDGET_SECONDS).toBe(120);
+  });
+
+  it("refuses changed without files and without the {files} placeholder", () => {
+    expect(issuesOf({ schema: 1, checks: [{ ...lint, changed: "lint {files}" }] })).toEqual([
+      "checks.0.files: required with changed",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...docs, changed: "lint ." }] })).toEqual([
+      "checks.0.changed: must contain the placeholder {files}",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...docs, changed: " " }] })).toContain(
+      "checks.0.changed: must not be blank",
+    );
+  });
+
+  it("refuses an empty files list and glob syntax the changed-files matcher lacks", () => {
+    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: [] }] })).toEqual([
+      "checks.0.files: must list at least one glob",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: ["*.md", "{a,b}.ts"] }] })).toEqual([
+      "checks.0.files.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...docs, files: "*.md" }] })[0]).toMatch(
+      /^checks\.0\.files: /,
+    );
+  });
+
+  it("refuses a budgetSeconds of 0, 1.5 or a string", () => {
+    expect(issuesOf({ schema: 1, budgetSeconds: 0, checks: [lint] })).toEqual([
+      "budgetSeconds: must be at least 1",
+    ]);
+    expect(issuesOf({ schema: 1, budgetSeconds: 1.5, checks: [lint] })).toEqual([
+      "budgetSeconds: must be a whole number of seconds",
+    ]);
+    expect(issuesOf({ schema: 1, budgetSeconds: "120", checks: [lint] })[0]).toMatch(
+      /^budgetSeconds: /,
+    );
+  });
+});
+
+describe("planCheck for --changed", () => {
+  const docs = parseGateConfig({
+    schema: 1,
+    checks: [
+      { id: "docs", run: "lint .", files: ["**/*.md"], changed: "lint {files} && x {files}" },
+    ],
+  }).checks[0];
+  if (docs === undefined) throw new Error("fixture check missing");
+
+  it("runs run without --changed or without files, and when files match but changed is absent", () => {
+    expect(planCheck(docs, undefined)).toEqual({ command: "lint ." });
+    expect(planCheck(lint, ["a.md"])).toEqual({ command: "pnpm lint" });
+    const noChanged = { id: docs.id, run: docs.run, files: ["**/*.md"] };
+    expect(planCheck(noChanged, ["a.md"])).toEqual({ command: "lint ." });
+  });
+
+  it("skips a check whose globs match no changed file, matching case-sensitively", () => {
+    expect(planCheck(docs, [])).toEqual({ skip: "no changed files" });
+    expect(planCheck(docs, ["a.ts", "README.MD"])).toEqual({ skip: "no changed files" });
+  });
+
+  it("hands the matching changed files sorted and shell-quoted to every {files}", () => {
+    const files = ["z.md", "src/a.ts", "it's here.md", "-rf.md", "$' $& odd.md", "docs/b.md"];
+    const words = `'$'\\'' $& odd.md' './-rf.md' 'docs/b.md' 'it'\\''s here.md' 'z.md'`;
+    expect(planCheck(docs, files)).toEqual({ command: `lint ${words} && x ${words}` });
+  });
+
+  it("falls back to run when the changed command would pass 64 KiB (Linux E2BIG)", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `docs/long-directory/file-${String(i)}.md`);
+    expect(planCheck(docs, many)).toEqual({ command: "lint ." });
+    expect(planCheck(docs, many.slice(0, 2))).toEqual({
+      command:
+        "lint 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md' && x 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md'",
+    });
   });
 });

@@ -1,11 +1,20 @@
-import type { GateCheck } from "@trellis/core";
+/**
+ * One check's result, the shapes of Stage 0's check results: green, skipped for `reason`, or red
+ * with its output (stdout and stderr interleaved), an optional `reason` line the runner adds (the
+ * check timed out, was not run, was killed or could not start), and the `fix` line to print.
+ */
+export type CheckResult =
+  | { readonly id: string; readonly status: "pass" }
+  | { readonly id: string; readonly status: "skip"; readonly reason: string }
+  | {
+      readonly id: string;
+      readonly status: "fail";
+      readonly output: string;
+      readonly reason?: string | undefined;
+      readonly fix?: string | undefined;
+    };
 
-/** One check's result: green on exit 0; `output` is stdout and stderr interleaved. */
-export interface CheckResult {
-  readonly check: GateCheck;
-  readonly green: boolean;
-  readonly output: string;
-}
+type FailResult = Extract<CheckResult, { status: "fail" }>;
 
 const MAX_OUTPUT_LINES = 40;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
@@ -25,17 +34,33 @@ function outputExcerpt(output: string): string[] {
 }
 
 /**
- * The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check, then each red
- * check's output and `fix:` line, then `gate: GREEN` or `gate: RED (<ids>)`.
+ * The detail lines of a red check: its output excerpt, then the runner's reason, which the
+ * 40-line cap never hides; a check with a reason and no output shows only the reason.
+ */
+function failLines({ output, reason, fix }: FailResult): string[] {
+  const lines =
+    reason === undefined
+      ? outputExcerpt(output)
+      : [...(output.trim() === "" ? [] : outputExcerpt(output)), reason];
+  return fix === undefined ? lines : [...lines, `fix: ${fix}`];
+}
+
+function statusLine(result: CheckResult): string {
+  if (result.status === "pass") return `✔ ${result.id}`;
+  if (result.status === "skip") return `– ${result.id} (${result.reason})`;
+  return `✖ ${result.id}`;
+}
+
+/**
+ * The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔`, `✖`, or
+ * `– id (reason)` for a skip), then each red check's output and `fix:` line, then `gate: GREEN`
+ * or `gate: RED (<ids>)`, naming the red checks only.
  */
 export function renderReport(results: readonly CheckResult[]): string {
-  const lines = results.map(({ check, green }) => `${green ? "✔" : "✖"} ${check.id}`);
-  const red = results.filter((result) => !result.green);
-  for (const { check, output } of red) {
-    lines.push("", `✖ ${check.id}`, ...outputExcerpt(output));
-    if (check.fix !== undefined) lines.push(`fix: ${check.fix}`);
-  }
-  const ids = red.map(({ check }) => check.id).join(", ");
+  const lines = results.map(statusLine);
+  const red = results.filter((result): result is FailResult => result.status === "fail");
+  for (const result of red) lines.push("", `✖ ${result.id}`, ...failLines(result));
+  const ids = red.map(({ id }) => id).join(", ");
   lines.push("", red.length === 0 ? "gate: GREEN" : `gate: RED (${ids})`);
   return lines.join("\n");
 }

@@ -82,6 +82,14 @@ export function protectedFiles(
 }
 
 /**
+ * The `files` that match one of `patterns`, in input order, matched case-sensitively as
+ * `agentPaths` is. The `files` and `changed` keys of a gate check (`gate-config.ts`) use it.
+ */
+export function matchingFiles(files: readonly string[], patterns: readonly string[]): string[] {
+  return files.filter((file) => firstMatch(file, patterns, true) !== undefined);
+}
+
+/**
  * The `files` that need a human merge under `policy`, in input order: a file matching a
  * `protectedPaths` pattern (case ignored) with its first such pattern; otherwise, when the policy
  * has `agentPaths`, a file matching none of them (case sensitive) with `OUTSIDE_AGENT_PATHS`.
