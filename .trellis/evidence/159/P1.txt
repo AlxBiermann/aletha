@@ -1,0 +1,91 @@
+## open without an installed browser exits 1 with one line naming the install
+$ PLAYWRIGHT_BROWSERS_PATH=<empty temp dir> trellis drive web open <origin>/ --session <session>
+drive web: browser "chromium" is not installed; run `pnpm exec playwright install --only-shell --no-remove chromium`
+exit 1
+ok
+
+## open starts a session at the fixture page
+$ trellis drive web open <origin>/ --session <session>
+opened: <origin>/ (session <session>)
+exit 0
+ok
+
+## open on an open session closes it first
+$ trellis drive web open <origin>/ --session <session>
+drive web: closed stale session "<session>" before opening
+opened: <origin>/ (session <session>)
+exit 0
+ok
+
+## snapshot prints the ARIA tree with refs
+$ trellis drive web snapshot --session <session>
+- generic [active] [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]
+  - button "Greet" [ref=e4]
+  - status
+exit 0
+ok
+
+## fill by snapshot ref
+$ trellis drive web fill e3 Ada --session <session>
+ok: fill e3 Ada
+exit 0
+ok
+
+## click by CSS selector
+$ trellis drive web click #greet --session <session>
+ok: click #greet
+exit 0
+ok
+
+## the page shows the greeting
+$ trellis drive web snapshot --session <session>
+- generic [ref=e1]:
+  - heading "Greeter" [level=1] [ref=e2]
+  - text: Name
+  - textbox "Name" [ref=e3]: Ada
+  - button "Greet" [active] [ref=e4]
+  - status [ref=e5]: Hello, Ada
+exit 0
+ok
+
+## console lists the page's messages
+$ trellis drive web console --session <session>
+Total messages: 2 (Errors: 0, Warnings: 1)
+
+[WARNING] fixture loaded @ <origin>/:13
+[LOG] greeted Ada @ <origin>/:17
+exit 0
+ok
+
+## screenshot writes a PNG under the git-ignored cache
+$ trellis drive web screenshot --session <session>
+artifact: screenshot .trellis/.cache/drive/<session>/screenshot-1.png
+exit 0
+ok
+
+screenshot-1.png starts with 89504e47: PNG
+
+## a click on a missing target exits 1 with one line
+$ trellis drive web click #missing --session <session>
+drive web: "#missing" does not match any elements; run `trellis drive web snapshot --session <session>` and use a ref or selector from it
+exit 1
+ok
+
+## close ends the session
+$ trellis drive web close --session <session>
+closed: session <session>
+exit 0
+ok
+
+playwright cli list: the session is gone
+
+## an action after close exits 1 with one line
+$ trellis drive web click #greet --session <session>
+drive web: session "<session>" is not open; run `trellis drive web open <url> --session <session>`
+exit 1
+ok
+
+drive drive-web: ok

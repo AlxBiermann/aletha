@@ -8,6 +8,7 @@ import { gateCommand } from "./gate/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { policyCommand } from "./policy/index.ts";
 import { ratchetCommand } from "./ratchet/index.ts";
+import { driveCommand } from "./verify/index.ts";
 
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
 export function createProgram(): Command {
@@ -17,6 +18,7 @@ export function createProgram(): Command {
     .version(version)
     .enablePositionalOptions()
     .addCommand(correctCommand())
+    .addCommand(driveCommand())
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())
     .addCommand(mapCommand())
