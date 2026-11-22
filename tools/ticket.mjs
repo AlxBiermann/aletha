@@ -37,6 +37,7 @@ import {
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
+import { branchFiles } from "./lib/source-hash.mjs";
 import {
   REVIEW_HINT,
   changedHash,
@@ -46,6 +47,7 @@ import {
   reviewedFiles,
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
+import { ArmedRefusal, shipWait, syncBranch } from "./ticket/catch-up.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
 import {
@@ -1189,19 +1191,6 @@ function waitForChecks(repo, pr, sha, required) {
   }
 }
 
-/** Waits until the armed PR merged; `mergeWaitDecision` decides each poll. */
-function waitForMerge(repo, pr) {
-  const started = Date.now();
-  const fields = "state,mergeStateStatus,reviewDecision";
-  for (;;) {
-    const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", fields]);
-    const decision = mergeWaitDecision({ view, elapsedMs: Date.now() - started, pr, repo });
-    if (decision.action === "merged") return;
-    if (decision.action === "refuse") throw new Refusal(decision.cause, decision.next);
-    sleep(10_000);
-  }
-}
-
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
 function reviewDecision(repo, pr) {
   const view = gh(["pr", "view", String(pr), "-R", repo, "--json", "reviewDecision"]);
@@ -1462,9 +1451,14 @@ function shipTitle(s) {
   return title;
 }
 
-/** (2) up to date with origin/main */
-function catchUpWithMain() {
+/**
+ * (2) up to date with origin/<branch> (GitHub may have updated it: `syncBranch`), then with
+ * origin/main
+ */
+function catchUpWithMain(branch) {
   gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
+  const synced = syncBranch(git, branch);
+  if (synced !== null) say(synced);
   if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code !== 0) {
     say("ship: merging origin/main");
     const merge = git(["merge", "--no-edit", "origin/main"]);
@@ -1626,6 +1620,33 @@ function awaitHumanMerge(s, plan) {
   for (const line of keptLines(place)) say(line);
 }
 
+/** `gate --only evidence,review` in this checkout as `{ green, failed }`; prints the report when red. */
+function localChecks() {
+  const gate = run("node", ["tools/gate/run.mjs", "--only", "evidence,review"]);
+  if (gate.code === 0) return { green: true, failed: [] };
+  process.stdout.write(gate.out);
+  const red = /^gate: RED \(([^)]*)\)$/m.exec(gate.out);
+  return { green: false, failed: red ? red[1].split(", ") : ["gate"] };
+}
+
+/** The IO `shipWait` runs on for this ship (`tools/ticket/catch-up.mjs`). */
+function shipWaitOps(s, plan) {
+  const { repo, policy } = s;
+  const pr = s.pr.number;
+  return {
+    git,
+    sleep,
+    now: Date.now,
+    say,
+    branchFiles: () => branchFiles(ROOT),
+    waitForChecks: (sha) => waitForChecks(repo, pr, sha, plan.wait === "required"),
+    staticChecks: localChecks,
+    rerunProofs: () => rerunEvidence(s),
+    disarm: () => disarmAutoMerge(repo, pr),
+    mergeNow: () => mergePr(repo, pr, mergeCallFlags(policy.autoMerge)),
+  };
+}
+
 /** (7)–(9): settle the plan, arm or disarm, wait for checks; returns "human" or "merged". */
 function settleAndWait(s) {
   const { repo, policy, inputs } = s;
@@ -1637,31 +1658,32 @@ function settleAndWait(s) {
     inputs.armed = true;
     mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
   }
-  const requiredOnly = plan.wait === "required";
-  say(`ship: waiting for checks on ${s.pr.url}${requiredOnly ? " (required checks only)" : ""}`);
-  waitForChecks(repo, s.pr.number, s.head, requiredOnly);
-  if (plan.path === "human") {
-    awaitHumanMerge(s, plan);
-    return "human";
-  }
-  // (9) merge once checks are green
-  say("ship: checks green, waiting for merge");
-  if (policy.autoMerge.mode === "poll") {
-    mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
-  }
-  waitForMerge(repo, s.pr.number);
-  return "merged";
+  const { pr, branch, head } = s;
+  const waited = {
+    repo,
+    pr: pr.number,
+    url: pr.url,
+    branch,
+    head,
+    plan,
+    mode: policy.autoMerge.mode,
+  };
+  if (shipWait(waited, shipWaitOps(s, plan)).path === "merged") return "merged";
+  awaitHumanMerge(s, plan);
+  return "human";
 }
 
 /**
  * A refusal after the PR exists: cancel auto-merge and move back to In progress, except after a
- * refused merge call (the PR stays open for a merge, so the ticket stays In review). Rethrows.
+ * refused merge call (the PR stays open for a merge, so the ticket stays In review) or a refusal
+ * that keeps auto-merge armed (the catch-up limit). Rethrows.
  */
 function refuseAfterPr(s, error) {
   const plan = shipPlan({
     ...s.inputs,
     refused: true,
     mergeRefused: error instanceof MergeRefusal,
+    keepArmed: error instanceof ArmedRefusal,
   });
   const followUps = [];
   try {
@@ -1697,7 +1719,7 @@ function cmdShip(args, ctx) {
     return;
   }
   s.title = shipTitle(s);
-  catchUpWithMain();
+  catchUpWithMain(s.branch);
   s.owned = shipSummary(s.n);
   rerunEvidence(s, criteriaChange);
   Object.assign(s, gateBeforePush(s));

@@ -48,25 +48,56 @@ function refuse(cause, next) {
   return { action: "refuse", cause, next };
 }
 
+/** Updates of a behind PR one `ship` makes on GitHub's side before it gives up (#157). */
+export const CATCH_UP_LIMIT = 3;
+
+/** How long `ship` waits for GitHub to show the head its update-branch call made. */
+export const UPDATE_HEAD_WAIT_MS = 2 * MINUTE_MS;
+
+const SHIP = "node tools/ticket.mjs ship";
+
+/**
+ * The decision on a PR that `main` left behind (`BEHIND`) or in conflict (`DIRTY`), else null.
+ * With `catchUp` (native auto-merge armed by this `ship`) a behind PR is updated while fewer than
+ * `CATCH_UP_LIMIT` updates were made; at the limit the refusal keeps auto-merge armed
+ * (`keepArmed`): every check is required and the strict ruleset merges it only once a later push
+ * made it up to date, so it may merge without a session watching.
+ */
+function staleDecision({ view, pr, updates, catchUp }) {
+  const status = view.mergeStateStatus;
+  if (status === "BEHIND" && catchUp) {
+    if (updates < CATCH_UP_LIMIT) return { action: "update" };
+    return {
+      ...refuse(
+        `PR #${pr} fell behind main again after ${CATCH_UP_LIMIT} updates by this ship`,
+        `auto-merge stays armed and the ticket In review: PR #${pr} merges by itself once it is up to date and its checks are green (the owner may click "Update branch" on it); to watch it again once the other merges landed: ${SHIP}`,
+      ),
+      keepArmed: true,
+    };
+  }
+  if (status !== "BEHIND" && status !== "DIRTY") return null;
+  return refuse(
+    "main moved: run `node tools/ticket.mjs ship` again",
+    `PR #${pr} merge state is ${status}; ship merges origin/main and pushes again`,
+  );
+}
+
 /**
  * What `ship` does while it waits for an armed PR to merge. `view`: `gh pr view --json
- * state,mergeStateStatus,reviewDecision`; `elapsedMs`: time since its checks went green; `pr`,
- * `repo` name it in messages. Returns `{ action: "merged" }`, `{ action: "wait" }` or
- * `{ action: "refuse", cause, next }`. A review still required after `REVIEW_GRACE_MS` means the
- * approval that native auto-merge waits for will not come: the `protected-paths` run did not give
- * it, or GitHub does not count it.
+ * state,mergeStateStatus,reviewDecision`; `elapsedMs`: time since the checks of the current head
+ * went green; `pr`, `repo` name it in messages; `updates`: catch-ups this `ship` made; `catchUp`:
+ * a behind PR may be updated on GitHub's side (`staleDecision`). Returns `{ action: "merged" }`,
+ * `{ action: "wait" }`, `{ action: "update" }` or `{ action: "refuse", cause, next, keepArmed? }`.
+ * A review still required after `REVIEW_GRACE_MS` means the approval that native auto-merge waits
+ * for will not come: the `protected-paths` run did not give it, or GitHub does not count it.
  */
-export function mergeWaitDecision({ view, elapsedMs, pr, repo }) {
+export function mergeWaitDecision({ view, elapsedMs, pr, repo, updates = 0, catchUp = false }) {
   if (view.state === "MERGED") return { action: "merged" };
   if (view.state === "CLOSED") {
     return refuse(`PR #${pr} was closed without merging`, "reopen it, then ship again");
   }
-  if (view.mergeStateStatus === "BEHIND" || view.mergeStateStatus === "DIRTY") {
-    return refuse(
-      "main moved: run `node tools/ticket.mjs ship` again",
-      `PR #${pr} merge state is ${view.mergeStateStatus}; ship merges origin/main and pushes again`,
-    );
-  }
+  const stale = staleDecision({ view, pr, updates, catchUp });
+  if (stale !== null) return stale;
   if (view.reviewDecision === "REVIEW_REQUIRED" && elapsedMs >= REVIEW_GRACE_MS) {
     return refuse(
       `PR #${pr} still needs an approving review ${REVIEW_GRACE_MS / MINUTE_MS} min after its checks went green`,
@@ -80,4 +111,108 @@ export function mergeWaitDecision({ view, elapsedMs, pr, repo }) {
     );
   }
   return { action: "wait" };
+}
+
+/** The paths in both lists, sorted and once each. */
+export function overlapOf(a, b) {
+  const other = new Set(b);
+  return [...new Set(a)].filter((path) => other.has(path)).sort();
+}
+
+/** Up to `max` paths for a message, then `and <n> more`. */
+export function fileList(paths, max = 5) {
+  const shown = paths.slice(0, max).join(", ");
+  return paths.length > max ? `${shown} and ${paths.length - max} more` : shown;
+}
+
+/**
+ * How `ship` catches up a behind PR, decided locally after `git fetch origin`. `upToDate`:
+ * origin/main is already in `HEAD` (GitHub lags behind its own merge); `branchFiles`: the files
+ * the branch changes (`branchFiles` of `tools/lib/source-hash.mjs`, which key proofs and review);
+ * `mainFiles`: the files origin/main changed since the merge base. Returns `{ action: "wait" }`,
+ * `{ action: "update" }` (main changed none of the branch's files: update on GitHub's side, proofs
+ * and review stay current) or `{ action: "merge-here", overlap }` (both changed `overlap`).
+ */
+export function catchUpDecision({ upToDate, branchFiles, mainFiles }) {
+  if (upToDate) return { action: "wait" };
+  const overlap = overlapOf(branchFiles, mainFiles);
+  return overlap.length > 0 ? { action: "merge-here", overlap } : { action: "update" };
+}
+
+const STALE_NEXT = `${SHIP} re-runs the proofs; when gate:review is red, do a re-review round first (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks that came from main)`;
+
+/**
+ * After GitHub updated the PR to `sha`: `checks` is the local `gate --only evidence,review` on it
+ * (`{ green, failed }`), `overlap` the files of the branch that the update changed (main moved again
+ * between the fetch and GitHub's merge). Returns `{ action: "wait" }` or a refusal: the merge on
+ * the PR made proofs or review stale.
+ */
+export function recheckDecision({ checks, overlap, pr, sha }) {
+  if (checks.green && overlap.length === 0) return { action: "wait" };
+  const parts = [
+    overlap.length > 0 ? fileList(overlap) : null,
+    checks.green ? null : `${checks.failed.join(", ")} red`,
+  ];
+  return refuse(
+    `main changed files this branch changes while PR #${pr} was updated to ${sha.slice(0, 7)} (${parts.filter(Boolean).join("; ")}); auto-merge is cancelled`,
+    STALE_NEXT,
+  );
+}
+
+/**
+ * The refusal after `ship` merged origin/main locally because main changed `overlap`, re-ran the
+ * proofs and ran `gate --only evidence,review` (`checks`); nothing was pushed.
+ */
+export function mergedHereRefusal({ overlap, checks, pr }) {
+  const files = fileList(overlap);
+  const cause = `main changed files this branch changes while PR #${pr} waited (${files}); merged origin/main here (not pushed) and re-ran the proofs; auto-merge is cancelled`;
+  if (checks.failed.includes("review")) {
+    return refuse(
+      cause,
+      `the review record is stale: do a re-review round (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks from main in ${files}), then ${SHIP}`,
+    );
+  }
+  if (!checks.green) {
+    return refuse(cause, `fix ${checks.failed.join(", ")} (pnpm gate names the fix), then ${SHIP}`);
+  }
+  return refuse(cause, `${SHIP} pushes the merge`);
+}
+
+/** gh's error line (`gh: … (HTTP 422)`) in `out`, else its last line. */
+function ghErrorLine(out) {
+  const lines = out
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.find((line) => line.startsWith("gh: ")) ?? lines.at(-1) ?? "no output";
+}
+
+/** The refusal for a failed update-branch call on PR `pr` with `expected_head_sha` `head`. */
+export function updateRefusal({ out, pr, head }) {
+  const line = ghErrorLine(out);
+  const status = /HTTP (\d{3})/.exec(line)?.[1] ?? null;
+  if (status === "422" && /expected head sha/i.test(line)) {
+    return refuse(
+      `GitHub refused to update PR #${pr}: its head is no longer ${head.slice(0, 7)} (${line})`,
+      `someone pushed to the branch: fetch it and look at the new commits, then ${SHIP}`,
+    );
+  }
+  if (status === "403") {
+    return refuse(
+      `GitHub refused to update PR #${pr} (${line})`,
+      `the acting identity may not update the branch (an App needs Pull requests and Contents: Read and write); ${SHIP} merges origin/main here and pushes instead`,
+    );
+  }
+  return refuse(
+    `GitHub refused to update PR #${pr} (${line})`,
+    `${SHIP} merges origin/main here and names any conflict`,
+  );
+}
+
+/** The refusal when GitHub accepted the update of PR `pr` but its head stayed `head`. */
+export function updateHeadRefusal({ pr, repo, head }) {
+  return refuse(
+    `GitHub accepted the update of PR #${pr} but its head is still ${head.slice(0, 7)} after ${UPDATE_HEAD_WAIT_MS / MINUTE_MS} min`,
+    `inspect gh pr view ${pr} -R ${repo} (a conflict GitHub finds after accepting shows as DIRTY), then ${SHIP}`,
+  );
 }

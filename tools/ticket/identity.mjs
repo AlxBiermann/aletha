@@ -144,6 +144,10 @@ const GH_PERMISSIONS = [
   [/^pr checks\b/, "Checks: Read, Commit statuses: Read"],
   [/^run view\b/, "Actions: Read"],
   [/^api \S*\/check-runs/, "Checks: Read"],
+  [
+    /^api \S*\/pulls\/\d+\/update-branch\b/,
+    "Pull requests: Read and write, Contents: Read and write, possibly Workflows: Read and write when main changed a workflow file",
+  ],
   [/^api \S*\/rules(ets)?\//, "Metadata: Read (bypass actors need Administration, never granted)"],
 ];
 

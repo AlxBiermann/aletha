@@ -69,7 +69,12 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    `--expect-output` verdict changed, or the run has no `changeHash` yet
    (`node tools/evidence.mjs rerun --refresh` rewrites all). So a re-ship of an unchanged branch
    pushes nothing, and a merge of `main` that changes none of your files keeps every proof and the
-   review current. `ship` waits up to 10 min for CI to start, printing a line per minute.
+   review current. `ship` waits up to 10 min for CI to start, printing a line per minute. When
+   `main` moves while an armed PR waits, `ship` updates the PR on GitHub's side and keeps waiting
+   (`ship: main moved; updated PR #<n> to <sha7> (<k>/3)`), as long as `main` changed none of your
+   files. If it did, `ship` merges `origin/main` here without pushing, re-runs the proofs and
+   stops: do the re-review round it names, then ship again. After three updates it stops with
+   auto-merge still armed; ship again once the other merges landed.
 9. **Reflect** (five minutes at most):
    - A human corrected you, or the same gate or tool failure hit you twice: record it with the
      `correct` skill.

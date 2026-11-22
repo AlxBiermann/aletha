@@ -1,0 +1,441 @@
+// `shipWait` and `syncBranch` (#157) against a stub `gh` and real git: a bare `origin`, the ship's
+// checkout (`local`), a clone that moves `main` (`seed`) and one that plays GitHub's update-branch
+// merge (`server`). The clock is fake: no test sleeps.
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { run } from "../lib/sh.mjs";
+import { branchFiles } from "../lib/source-hash.mjs";
+import { ArmedRefusal, shipWait, syncBranch } from "./catch-up.mjs";
+import { Refusal, disarmAutoMerge, gh } from "./github.mjs";
+import { ghPermission } from "./identity.mjs";
+
+const REPO = "o/r";
+const PR = 12;
+const BRANCH = "ticket-12-probe";
+const TIMEOUT = 60_000;
+const MERGE_PLAN = { path: "merge", arm: true, wait: "all" };
+
+// GitHub as far as `shipWait` sees it: `pr view` computed from the bare origin (behind = main not in
+// the head; merged once armed, up to date and green), `update-branch` merging main in the server
+// clone, `pr merge --disable-auto`. Every call is logged; an unknown one fails.
+const STUB_GH = `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync, spawnSync } = require("node:child_process");
+const file = path.join(__dirname, "state.json");
+const state = JSON.parse(fs.readFileSync(file, "utf8"));
+const args = process.argv.slice(2);
+state.calls.push(args.join(" "));
+const flag = (name) => args[args.indexOf(name) + 1];
+const git = (cwd, ...a) => execFileSync("git", a, { cwd, encoding: "utf8" }).trim();
+const done = (code, out, err) => {
+  fs.writeFileSync(file, JSON.stringify(state));
+  if (out) process.stdout.write(out + "\\n");
+  if (err) process.stderr.write(err + "\\n");
+  process.exit(code);
+};
+const ref = "refs/heads/" + state.branch;
+if (args[0] === "pr" && args[1] === "view") {
+  const head = git(state.origin, "rev-parse", ref);
+  const contained = spawnSync("git", ["merge-base", "--is-ancestor", "refs/heads/main", head], { cwd: state.origin }).status === 0;
+  const lagging = state.lagViews > 0;
+  if (lagging) state.lagViews -= 1;
+  const behind = lagging || !contained;
+  if (!state.merged && state.armed && !behind && state.green.includes(head)) state.merged = true;
+  const view = {
+    state: state.merged ? "MERGED" : "OPEN",
+    mergeStateStatus: behind ? "BEHIND" : "CLEAN",
+    reviewDecision: "APPROVED",
+    headRefOid: head,
+    autoMergeRequest: state.armed ? { enabledAt: "now" } : null,
+  };
+  done(0, JSON.stringify(Object.fromEntries(flag("--json").split(",").map((k) => [k, view[k]]))));
+}
+if (args[0] === "api" && args[1].endsWith("/pulls/" + state.pr + "/update-branch") && flag("-X") === "PUT") {
+  if (state.updateError) done(1, '{"message":"refused"}', state.updateError);
+  const head = git(state.origin, "rev-parse", ref);
+  if (flag("-f") !== "expected_head_sha=" + head) {
+    done(1, '{"message":"expected head sha"}', "gh: expected head sha didn’t match current head ref. (HTTP 422)");
+  }
+  git(state.server, "fetch", "-q", "origin");
+  git(state.server, "checkout", "-q", "-B", state.branch, "origin/" + state.branch);
+  git(state.server, "merge", "-q", "--no-edit", "origin/main");
+  git(state.server, "push", "-q", "origin", state.branch);
+  done(0, JSON.stringify({ message: "Updating pull request branch.", url: "https://example.invalid" }));
+}
+if (args[0] === "pr" && args[1] === "merge" && args.includes("--disable-auto")) {
+  state.armed = false;
+  done(0);
+}
+done(1, "", "stub gh: unexpected call: " + args.join(" "));
+`;
+
+const LINES = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
+
+/** A fresh world: main with `a.txt` and `docs.txt`, the ticket branch changing line 1 of `a.txt`, pushed. */
+function world() {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-catch-up-"));
+  const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const origin = join(dir, "origin.git");
+  git(dir, "init", "-q", "--bare", "-b", "main", origin);
+  const seed = join(dir, "seed");
+  mkdirSync(seed);
+  git(seed, "init", "-q", "-b", "main");
+  writeFileSync(join(seed, "a.txt"), `${LINES.join("\n")}\n`);
+  writeFileSync(join(seed, "docs.txt"), "docs\n");
+  git(seed, "add", "-A");
+  git(seed, "commit", "-qm", "main");
+  git(seed, "remote", "add", "origin", origin);
+  git(seed, "push", "-q", "origin", "main");
+  const local = join(dir, "local");
+  git(dir, "clone", "-q", origin, local);
+  git(local, "switch", "-q", "-c", BRANCH);
+  writeFileSync(join(local, "a.txt"), `ONE\n${LINES.slice(1).join("\n")}\n`);
+  git(local, "commit", "-qam", "branch");
+  git(local, "push", "-q", "-u", "origin", BRANCH);
+  const server = join(dir, "server");
+  git(dir, "clone", "-q", origin, server);
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "gh"), STUB_GH);
+  chmodSync(join(bin, "gh"), 0o755);
+  const stateFile = join(bin, "state.json");
+  const initial = { origin, server, branch: BRANCH, pr: PR, armed: true, merged: false };
+  writeFileSync(stateFile, JSON.stringify({ ...initial, green: [], calls: [], lagViews: 0 }));
+  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH}`);
+  const read = () => JSON.parse(readFileSync(stateFile, "utf8"));
+  let moves = 0;
+  return {
+    local,
+    head: git(local, "rev-parse", "HEAD"),
+    git,
+    read,
+    state(edit) {
+      const state = read();
+      edit(state);
+      writeFileSync(stateFile, JSON.stringify(state));
+    },
+    updateCalls: () => read().calls.filter((call) => call.includes("/update-branch")),
+    /** Commits `content` to `path` on main and pushes it. */
+    moveMain(path = `main-${(moves += 1)}.txt`, content = "main\n") {
+      git(seed, "pull", "-q", "--ff-only", "origin", "main");
+      writeFileSync(join(seed, path), content);
+      git(seed, "add", "-A");
+      git(seed, "commit", "-qm", `main: ${path}`);
+      git(seed, "push", "-q", "origin", "main");
+    },
+    remoteHead: () => git(origin, "rev-parse", `refs/heads/${BRANCH}`),
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+/** The ops of `shipWait` on world `w`, with a fake clock and a record of what ran. */
+function opsFor(w, { onChecks = () => {}, checks = { green: true, failed: [] } } = {}) {
+  const record = { checks: [], rerun: 0, disarm: 0, said: [], clock: 0 };
+  const ops = {
+    git: (args) => run("git", args, { cwd: w.local }),
+    sleep: (ms) => (record.clock += ms),
+    now: () => record.clock,
+    say: (line) => record.said.push(line),
+    branchFiles: () => branchFiles(w.local),
+    waitForChecks: (sha) => {
+      record.checks.push(sha);
+      w.state((state) => state.green.push(sha));
+      onChecks(sha);
+    },
+    staticChecks: () => checks,
+    rerunProofs: () => (record.rerun += 1),
+    disarm: () => {
+      record.disarm += 1;
+      disarmAutoMerge(REPO, PR);
+    },
+    mergeNow: () => {
+      throw new Error("poll mode merges before the wait; not reached here");
+    },
+  };
+  return { ops, record };
+}
+
+function waitOf(w, plan = MERGE_PLAN) {
+  const url = `https://example.invalid/pull/${PR}`;
+  return { repo: REPO, pr: PR, url, branch: BRANCH, head: w.head, plan, mode: "native" };
+}
+
+/** The error `fn` throws (fails the test when it returns). */
+function thrown(fn) {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected a refusal");
+}
+
+let w;
+beforeEach(() => {
+  for (const key of Object.keys(process.env)) {
+    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+  }
+  vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  for (const role of ["AUTHOR", "COMMITTER"]) {
+    vi.stubEnv(`GIT_${role}_NAME`, "probe");
+    vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
+  }
+  w = world();
+});
+
+afterEach(() => {
+  w.cleanup();
+  vi.unstubAllEnvs();
+});
+
+describe("shipWait: catch-up on the auto-merge path", () => {
+  it(
+    "main moves once: one update on GitHub, the local branch at the new head, merged",
+    () => {
+      w.moveMain("docs.txt", "docs changed on main\n");
+      const { ops, record } = opsFor(w);
+      const result = shipWait(waitOf(w), ops);
+      const head = w.remoteHead();
+      expect(head).not.toBe(w.head);
+      expect(result).toEqual({ path: "merged", head });
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
+      expect(w.git(w.local, "status", "--porcelain")).toBe("");
+      expect(w.updateCalls()).toEqual([
+        `api repos/${REPO}/pulls/${PR}/update-branch -X PUT -f expected_head_sha=${w.head}`,
+      ]);
+      expect(record.checks).toEqual([w.head, head]);
+      expect(record.said).toContain(
+        `ship: main moved; updated PR #${PR} to ${head.slice(0, 7)} (1/3)`,
+      );
+      expect(w.read().armed).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "GitHub lags (BEHIND, but main is already in): waits on the fake clock, no update",
+    () => {
+      w.state((state) => (state.lagViews = 1));
+      const { ops, record } = opsFor(w);
+      expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: w.head });
+      expect(w.updateCalls()).toEqual([]);
+      expect(record.clock).toBe(10_000);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "main changes a file the branch changes: no update call, disarmed, merged here, not pushed",
+    () => {
+      w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+      const { ops, record } = opsFor(w, { checks: { green: false, failed: ["review"] } });
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error).toBeInstanceOf(Refusal);
+      expect(error).not.toBeInstanceOf(ArmedRefusal);
+      expect(error.message).toBe(
+        `main changed files this branch changes while PR #${PR} waited (a.txt); merged origin/main here (not pushed) and re-ran the proofs; auto-merge is cancelled`,
+      );
+      expect(error.next).toContain("the review record is stale: do a re-review round");
+      expect(w.updateCalls()).toEqual([]);
+      expect(record).toMatchObject({ disarm: 1, rerun: 1 });
+      expect(w.read().armed).toBe(false);
+      expect(record.said).toContain(
+        `ship: main changed a.txt, which this branch changes too; cancelling auto-merge on PR #${PR} and merging origin/main here`,
+      );
+      // Merged locally: main's commit is in HEAD; the PR's branch on origin is untouched.
+      const main = w.git(w.local, "rev-parse", "refs/remotes/origin/main");
+      expect(w.git(w.local, "merge-base", "HEAD", main)).toBe(main);
+      expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\n[\s\S]*\nEIGHT\n$/);
+      expect(w.remoteHead()).toBe(w.head);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "an overlapping change that conflicts: the local merge is aborted and named",
+    () => {
+      w.moveMain("a.txt", `uno\n${LINES.slice(1).join("\n")}\n`);
+      const { ops, record } = opsFor(w);
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error.message).toMatch(
+        new RegExp(`^merging origin/main failed \\(auto-merge on PR #${PR} is cancelled\\):`),
+      );
+      expect(error.next).toContain("resolve the conflicts");
+      expect(record).toMatchObject({ disarm: 1, rerun: 0 });
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+      expect(w.git(w.local, "status", "--porcelain")).toBe("");
+      expect(w.updateCalls()).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "the catch-up limit: three updates, then a refusal that keeps auto-merge armed",
+    () => {
+      // main moves again whenever the checks of a head went green
+      const { ops, record } = opsFor(w, { onChecks: () => w.moveMain() });
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error).toBeInstanceOf(ArmedRefusal);
+      expect(error.message).toBe(`PR #${PR} fell behind main again after 3 updates by this ship`);
+      expect(error.next).toContain("auto-merge stays armed and the ticket In review");
+      expect(w.updateCalls()).toHaveLength(3);
+      expect(record.checks).toHaveLength(4);
+      expect(record.said.filter((line) => line.startsWith("ship: main moved;"))).toHaveLength(3);
+      expect(record.said.at(-1)).toMatch(/\(3\/3\)$/);
+      expect(w.read().armed).toBe(true);
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.remoteHead());
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "the update made evidence or review red: refused (disarmed by ship), after the fast-forward",
+    () => {
+      w.moveMain();
+      const red = { green: false, failed: ["evidence"] };
+      const { ops, record } = opsFor(w, { checks: red });
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error).not.toBeInstanceOf(ArmedRefusal);
+      const head = w.remoteHead();
+      expect(error.message).toBe(
+        `main changed files this branch changes while PR #${PR} was updated to ${head.slice(0, 7)} (evidence red); auto-merge is cancelled`,
+      );
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
+      expect(record.checks).toEqual([w.head]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "the update call refused with 422 (the head moved): refused, local branch unchanged",
+    () => {
+      w.moveMain();
+      // someone else pushes to the PR's branch after ship watched its checks
+      const other = join(w.local, "..", "other");
+      w.git(
+        join(w.local, ".."),
+        "clone",
+        "-q",
+        "-b",
+        BRANCH,
+        join(w.local, "..", "origin.git"),
+        other,
+      );
+      writeFileSync(join(other, "other.txt"), "other\n");
+      w.git(other, "add", "-A");
+      w.git(other, "commit", "-qm", "other");
+      w.git(other, "push", "-q", "origin", BRANCH);
+      const pushed = w.remoteHead();
+      const { ops } = opsFor(w);
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error.message).toBe(
+        `GitHub refused to update PR #${PR}: its head is no longer ${w.head.slice(0, 7)} (gh: expected head sha didn’t match current head ref. (HTTP 422))`,
+      );
+      expect(error.next).toContain("someone pushed to the branch");
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+      expect(w.remoteHead()).toBe(pushed);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "the update call refused with 403: refused, local and remote branch unchanged",
+    () => {
+      w.moveMain();
+      w.state(
+        (state) => (state.updateError = "gh: Resource not accessible by integration (HTTP 403)"),
+      );
+      const { ops } = opsFor(w);
+      const error = thrown(() => shipWait(waitOf(w), ops));
+      expect(error.message).toBe(
+        `GitHub refused to update PR #${PR} (gh: Resource not accessible by integration (HTTP 403))`,
+      );
+      expect(error.next).toContain("an App needs Pull requests and Contents: Read and write");
+      expect(w.updateCalls()).toHaveLength(1);
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+      expect(w.remoteHead()).toBe(w.head);
+      // Under the App, gh's 403 is refused before this message, naming the permissions.
+      const args = ["api", `repos/${REPO}/pulls/${PR}/update-branch`, "-X", "PUT"];
+      expect(ghPermission(args)).toMatch(
+        /^Pull requests: Read and write, Contents: Read and write/,
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "the human path returns after the checks: no gh call at all, even when main moved",
+    () => {
+      w.moveMain();
+      const { ops, record } = opsFor(w);
+      const human = { path: "human", arm: false, wait: "required" };
+      expect(shipWait(waitOf(w, human), ops)).toEqual({ path: "human" });
+      expect(w.read().calls).toEqual([]);
+      expect(record.checks).toEqual([w.head]);
+      expect(record.said).toEqual([
+        `ship: waiting for checks on https://example.invalid/pull/${PR} (required checks only)`,
+      ]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("syncBranch: a second ship on a branch GitHub updated", () => {
+  const gitIn = () => (args) => run("git", args, { cwd: w.local });
+  const updateOnGitHub = () => {
+    const call = gh([
+      "api",
+      `repos/${REPO}/pulls/${PR}/update-branch`,
+      "-X",
+      "PUT",
+      "-f",
+      `expected_head_sha=${w.head}`,
+    ]);
+    expect(call.code).toBe(0);
+    return w.remoteHead();
+  };
+
+  it(
+    "fast-forwards to origin/<branch> and leaves nothing of main to merge",
+    () => {
+      w.moveMain();
+      const updated = updateOnGitHub();
+      w.git(w.local, "fetch", "-q", "origin");
+      const git = gitIn();
+      expect(syncBranch(git, BRANCH)).toBe(
+        `ship: fast-forwarded ${BRANCH} to origin/${BRANCH} (${updated.slice(0, 7)}), which GitHub updated`,
+      );
+      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(updated);
+      expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
+      expect(syncBranch(git, BRANCH)).toBeNull();
+      // the push ship makes next offers nothing new
+      expect(w.git(w.local, "rev-list", "--count", `origin/${BRANCH}..HEAD`)).toBe("0");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "merges origin/<branch> when the local branch has new commits too",
+    () => {
+      w.moveMain();
+      const updated = updateOnGitHub();
+      writeFileSync(join(w.local, "fix.txt"), "fix\n");
+      w.git(w.local, "add", "-A");
+      w.git(w.local, "commit", "-qm", "fix");
+      w.git(w.local, "fetch", "-q", "origin");
+      const git = gitIn();
+      expect(syncBranch(git, BRANCH)).toBe(
+        `ship: merged origin/${BRANCH} (${updated.slice(0, 7)}) into ${BRANCH}: GitHub changed it since the last push`,
+      );
+      expect(git(["merge-base", "--is-ancestor", updated, "HEAD"]).code).toBe(0);
+      expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
+      expect(syncBranch(git, BRANCH)).toBeNull();
+    },
+    TIMEOUT,
+  );
+});

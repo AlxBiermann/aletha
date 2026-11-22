@@ -83,7 +83,9 @@ function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
  * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
  * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY);
  * - `mergeRefused`: with `refused`, it was the `gh pr merge` call GitHub refused, so the PR stays
- *   open, ready for a merge: the ticket stays In review (#188).
+ *   open, ready for a merge: the ticket stays In review (#188);
+ * - `keepArmed`: with `refused`, a refusal that leaves auto-merge armed (the catch-up limit, #157):
+ *   nothing is disarmed and the ticket stays In review.
  * Returns `{ path, disarm, arm, wait, status, reason }`: `path` is `human` (a human merges once
  * the checks are green; `reason` says why), `await-check` (wait for `protected-paths`, then plan
  * again), `read-ruleset` (read the ruleset, then plan again), `merge` (merge when checks are
@@ -97,12 +99,12 @@ export function shipPlan({
   protectedCheck,
   armed,
   refused = false,
-  mergeRefused = false,
+  mergeRefused,
+  keepArmed,
   ruleset = null,
 }) {
   const plan = { disarm: armed, arm: false, wait: null, status: "In review", reason: null };
-  if (refused)
-    return { ...plan, path: "refuse", status: mergeRefused ? "In review" : "In progress" };
+  if (refused) return refusedPlan(plan, { armed, mergeRefused, keepArmed });
   const reason = humanReason({ hits, autoMerge, protectedCheck, ruleset });
   if (reason !== null) {
     // protected-paths is red by design on protected files; the required checks must still be
@@ -115,6 +117,12 @@ export function shipPlan({
   if (protectedCheck === null) return { ...plan, path: "await-check" };
   if (ruleset === null) return { ...plan, path: "read-ruleset" };
   return { ...plan, path: "merge", disarm: false, arm: autoMerge.mode === "native", wait: "all" };
+}
+
+/** `shipPlan` after a refusal: what stays armed and the status the ticket goes to. */
+function refusedPlan(plan, { armed, mergeRefused = false, keepArmed = false }) {
+  const status = mergeRefused || keepArmed ? "In review" : "In progress";
+  return { ...plan, path: "refuse", disarm: armed && !keepArmed, status };
 }
 
 /**
