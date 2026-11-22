@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
+  chapterFileRefusal,
   evidenceBundlePath,
   fileRefusal,
   noRunRefusal,
@@ -57,8 +58,10 @@ function checkedLine(
   if (refusal !== null) throw new EvidenceFailure(refusal);
   const line = `artifact: ${id} ${artifact.kind} ${artifact.path}`;
   if (artifact.kind !== "video") return line;
-  const text = readText(join(root, videoChaptersPath(artifact.path)));
-  const chapters = videoChapters(id, artifact.path, text);
+  const file = videoChaptersPath(artifact.path);
+  const fileProblem = chapterFileRefusal(id, artifact.path, fileState(root, realRoot, file));
+  if (fileProblem !== null) throw new EvidenceFailure(fileProblem);
+  const chapters = videoChapters(id, artifact.path, readText(join(root, file)));
   if ("refusal" in chapters) throw new EvidenceFailure(chapters.refusal);
   return `${line} (${String(chapters.chapters)} chapter${chapters.chapters === 1 ? "" : "s"})`;
 }

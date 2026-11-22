@@ -283,4 +283,15 @@ describe("evidence artifacts: refusals leave evidence.json byte-identical", () =
     if (chapters !== null) put(repo, `${DIR}/walk.chapters.json`, chapters);
     expect(expectRefusal(repo, "P1")).toContain(cause);
   });
+
+  it("refuses a chapter file that is a symlink out of the repository, without reading it", () => {
+    const repo = printedRepo([line("video", `${DIR}/walk.webm`)]);
+    put(repo, `${DIR}/walk.webm`);
+    const outside = tempDir();
+    writeFileSync(join(outside, "secret.json"), "not json: secret");
+    symlinkSync(join(outside, "secret.json"), join(repo, DIR, "walk.chapters.json"));
+    const out = expectRefusal(repo, "P1");
+    expect(out).toContain(`its chapter file ${DIR}/walk.chapters.json is a symbolic link`);
+    expect(out).not.toContain("secret");
+  });
 });

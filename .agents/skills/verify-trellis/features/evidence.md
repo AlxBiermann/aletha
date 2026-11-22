@@ -47,7 +47,8 @@ status: verified
   through a symlinked directory, a missing file, a directory, a symlink, an auto-numbered name
   (`screenshot-<k>`, `video-<k>`, `trace-<k>`), a path another run registered, an extension that
   does not fit the kind (`.png`, `.webm`, `.zip`), a file over 25 MiB, and a video whose
-  `<stem>.chapters.json` is missing, invalid or names another video. The first refusal in
+  `<stem>.chapters.json` is missing, a symlink, no regular file, outside the repo, over 25 MiB,
+  invalid, or names another video (the file is checked before it is read). The first refusal in
   transcript order wins; nothing is written unless every entry passes.
 - Refusals, each with exit 1: off a `<branchPrefix><N>-…` branch (with the hint
   `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
@@ -85,7 +86,9 @@ a 12-byte WebM header with its chapter file of two chapters and a 22-byte empty 
 names into `.trellis/.cache/drive/demo/` and prints their lines), asserts the exact output of
 `evidence artifacts P1` and the three entries in `evidence.json`, that the Stage 0 reader accepts
 the bundle and reads the entries, and that `node tools/evidence.mjs rerun` rewrites P1 and keeps
-them. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
+them. On that Stage 0 bundle `evidence artifacts P1` registers again and keeps P1's
+`changeHash`, the product's `evidence rerun` keeps the list, and a new `evidence run P1` drops
+it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
 `evidence artifacts P2` is refused and `evidence.json` stays byte-identical.
 
 ## Gotchas

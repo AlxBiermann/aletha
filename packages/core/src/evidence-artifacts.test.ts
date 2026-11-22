@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EvidenceRun } from "./evidence.ts";
 import {
   ARTIFACT_MAX_BYTES,
+  chapterFileRefusal,
   fileRefusal,
   plannedArtifacts,
   printedArtifacts,
@@ -72,17 +73,20 @@ describe("printedArtifacts", () => {
     ]);
   });
 
-  it("keeps a path printed twice once, at its first line", () => {
+  it("keeps a path printed twice once, at its first line, whatever kind the repeat names", () => {
     const text = [
       `artifact: screenshot ${DIR}/home.png`,
       `artifact: trace ${DIR}/flow.zip`,
       `artifact: screenshot ${DIR}/home.png`,
-      `artifact: video ${DIR}/home.png`,
+      `artifact: video ./${DIR}/home.png`,
     ].join("\n");
-    expect(printed(text)).toEqual([
-      { kind: "screenshot", path: `${DIR}/home.png` },
-      { kind: "trace", path: `${DIR}/flow.zip` },
-    ]);
+    expect(printed(text)).toHaveLength(4);
+    expect(plannedArtifacts("P1", TRANSCRIPT, printed(text), [run("P1")])).toEqual({
+      artifacts: [
+        { kind: "screenshot", path: `${DIR}/home.png` },
+        { kind: "trace", path: `${DIR}/flow.zip` },
+      ],
+    });
   });
 
   it("keeps a path with inner spaces whole", () => {
@@ -195,6 +199,26 @@ describe("fileRefusal", () => {
   });
 });
 
+describe("chapterFileRefusal", () => {
+  const path = `${DIR}/walk.webm`;
+  const file = `${DIR}/walk.chapters.json`;
+
+  it("lets a regular file up to 25 MiB be read", () => {
+    expect(chapterFileRefusal("P1", path, { kind: "file", bytes: 200 })).toBeNull();
+  });
+
+  it.each([
+    [{ kind: "missing" }, `P1 prints video ${path} without its chapter file ${file}`],
+    [{ kind: "symlink" }, `but its chapter file ${file} is a symbolic link`],
+    [{ kind: "other" }, `but its chapter file ${file} is not a regular file`],
+    [{ kind: "outside" }, `but its chapter file ${file} resolves outside the repository`],
+    [{ kind: "file", bytes: ARTIFACT_MAX_BYTES + 1 }, "is 25.0 MiB, over the limit of 25 MiB"],
+  ] as const)("refuses %j", (state, cause) => {
+    const text = chapterFileRefusal("P1", path, state);
+    expect(text).toContain(cause);
+    expect(text).toMatch(/^[^\n]+; record the video with trellis drive web video start\|stop/);
+  });
+});
 describe("videoChapters", () => {
   const path = `${DIR}/walk.webm`;
   const file = `${DIR}/walk.chapters.json`;

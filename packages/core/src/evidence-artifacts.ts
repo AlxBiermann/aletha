@@ -31,17 +31,13 @@ const DRIVE_NAME_HINT =
 /**
  * The artifacts `transcript` names, in transcript order: every line that is exactly
  * `artifact: screenshot|video|trace <path>` once control sequences and a trailing `\r` are
- * stripped. A path printed again is skipped, whatever kind the later line names.
+ * stripped. Repeats stay; `plannedArtifacts` keeps the first line of each normalised path.
  */
 export function printedArtifacts(transcript: string, strip: ControlStripper): EvidenceArtifact[] {
-  const seen = new Set<string>();
   const artifacts: EvidenceArtifact[] = [];
   for (const raw of transcript.split("\n")) {
-    const match = ARTIFACT_LINE.exec(strip(raw).replace(/\r$/, ""));
-    const [, kind, path] = match ?? [];
-    if (path === undefined || seen.has(path)) continue;
-    seen.add(path);
-    artifacts.push({ kind: kind as ArtifactKind, path });
+    const [, kind, path] = ARTIFACT_LINE.exec(strip(raw).replace(/\r$/, "")) ?? [];
+    if (path !== undefined) artifacts.push({ kind: kind as ArtifactKind, path });
   }
   return artifacts;
 }
@@ -118,6 +114,7 @@ export function plannedArtifacts(
   for (const entry of printed) {
     const normalized = normalizedPath(id, entry.path);
     if ("refusal" in normalized) return normalized;
+    if (artifacts.some((a) => a.path === normalized.path)) continue;
     const artifact = { kind: entry.kind, path: normalized.path };
     const refusal = nameRefusal(id, artifact);
     if (refusal !== null) return { refusal };
@@ -127,7 +124,7 @@ export function plannedArtifacts(
         refusal: `${id} prints ${artifact.path}, which ${owner} already registered; each run registers its own files: let this proof write the file under another --name`,
       };
     }
-    if (!artifacts.some((a) => a.path === artifact.path)) artifacts.push(artifact);
+    artifacts.push(artifact);
   }
   return { artifacts };
 }
@@ -174,6 +171,36 @@ export function videoChaptersPath(videoPath: string): string {
   return `${videoPath.slice(0, -ARTIFACT_EXTENSIONS.video.length)}${VIDEO_CHAPTERS_SUFFIX}`;
 }
 
+const CHAPTERS_FIX =
+  "record the video with trellis drive web video start|stop, which writes the chapter file beside it";
+
+/**
+ * The refusal for the chapter file of the video at `videoPath` of run `id` given its file
+ * `state`, or null when it may be read: it must be a regular file inside the repository, at most
+ * `ARTIFACT_MAX_BYTES`, like the artifacts themselves.
+ */
+export function chapterFileRefusal(
+  id: string,
+  videoPath: string,
+  state: ArtifactFileState,
+): string | null {
+  const where = `${id} prints video ${videoPath}`;
+  const file = videoChaptersPath(videoPath);
+  switch (state.kind) {
+    case "missing":
+      return `${where} without its chapter file ${file}; ${CHAPTERS_FIX}`;
+    case "symlink":
+      return `${where}, but its chapter file ${file} is a symbolic link; ${CHAPTERS_FIX}`;
+    case "other":
+      return `${where}, but its chapter file ${file} is not a regular file; ${CHAPTERS_FIX}`;
+    case "outside":
+      return `${where}, but its chapter file ${file} resolves outside the repository through a symbolic link; ${CHAPTERS_FIX}`;
+    case "file":
+      if (state.bytes <= ARTIFACT_MAX_BYTES) return null;
+      return `${where}, but its chapter file ${file} is ${(state.bytes / MIB).toFixed(1)} MiB, over the limit of ${String(ARTIFACT_MAX_BYTES / MIB)} MiB; ${CHAPTERS_FIX}`;
+  }
+}
+
 /** `text` parsed as a chapter file; throws a `VideoChaptersError` with one line per problem. */
 function parseChapterText(text: string): VideoChapters {
   let input: unknown;
@@ -197,8 +224,7 @@ export function videoChapters(
   text: string | null,
 ): { chapters: number } | { refusal: string } {
   const file = videoChaptersPath(videoPath);
-  const fix =
-    "record the video with trellis drive web video start|stop, which writes the chapter file beside it";
+  const fix = CHAPTERS_FIX;
   if (text === null)
     return { refusal: `${id} prints video ${videoPath} without its chapter file ${file}; ${fix}` };
   try {

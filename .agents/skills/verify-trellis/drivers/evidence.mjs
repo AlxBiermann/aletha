@@ -225,7 +225,7 @@ function expectArtifacts(dir, id, expected, who) {
   if (actual !== JSON.stringify(expected)) {
     throw new DriveFailure(`${who}: ${id} lists ${actual}, expected ${JSON.stringify(expected)}`);
   }
-  console.log(`evidence.json: ${id} lists ${expected.length} artifact(s) after ${who}`);
+  console.log(`evidence.json: ${id} lists ${(expected ?? []).length} artifact(s) after ${who}`);
 }
 
 /**
@@ -292,6 +292,50 @@ function expectAutoNumberedRefused(repo) {
   console.log("evidence.json: unchanged by the refusal\n");
 }
 
+/** The exact output of `evidence artifacts P1` for the media proof's three files. */
+const MEDIA_REPORT = [
+  `artifact: P1 screenshot ${MEDIA}/home.png`,
+  `artifact: P1 video ${MEDIA}/walk.webm (2 chapters)`,
+  `artifact: P1 trace ${MEDIA}/flow.zip`,
+  "",
+].join("\n");
+
+/**
+ * On the bundle Stage 0's `rerun` just wrote (P1 now has its `changeHash`): `artifacts P1`
+ * registers again and keeps `changeHash`, the product's `rerun` keeps the list, and a new `run`
+ * of P1 drops it.
+ */
+function expectProductKeepsAndRunDrops(repo) {
+  expectExact({
+    label: "artifacts registers again on the bundle Stage 0 wrote",
+    args: ["evidence", "artifacts", "P1"],
+    cwd: repo,
+    exit: 0,
+    out: MEDIA_REPORT,
+  });
+  const bundle = JSON.parse(readFileSync(join(repo, ".trellis/evidence/1/evidence.json"), "utf8"));
+  if (typeof bundle.runs[0]?.changeHash !== "string") {
+    throw new DriveFailure("evidence artifacts dropped the changeHash Stage 0 wrote for P1");
+  }
+  console.log("evidence.json: P1 keeps the changeHash Stage 0 wrote\n");
+  expectRun({
+    label: "the product's rerun keeps the list",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P1 exit 0 ${evidenceTranscript("P1")}`],
+  });
+  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "trellis evidence rerun");
+  expectRun({
+    label: "a new run of P1 drops the list",
+    args: ["evidence", "run", "P1", "prints its media", "--", "node media/demo.mjs"],
+    cwd: repo,
+    exit: 0,
+  });
+  expectArtifacts(repo, "P1", undefined, "trellis evidence run P1");
+  console.log("");
+}
+
 /** The media proof's files become P1's `artifacts`, which both writers keep; numbered names fail. */
 function driveEvidenceArtifacts(repo, prefix) {
   prepareMediaRepo(repo, prefix);
@@ -307,12 +351,7 @@ function driveEvidenceArtifacts(repo, prefix) {
     args: ["evidence", "artifacts", "P1"],
     cwd: repo,
     exit: 0,
-    out: [
-      `artifact: P1 screenshot ${MEDIA}/home.png`,
-      `artifact: P1 video ${MEDIA}/walk.webm (2 chapters)`,
-      `artifact: P1 trace ${MEDIA}/flow.zip`,
-      "",
-    ].join("\n"),
+    out: MEDIA_REPORT,
   });
   expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "trellis evidence artifacts P1");
   const read = expectStage0Accepts(repo, 1);
@@ -321,6 +360,7 @@ function driveEvidenceArtifacts(repo, prefix) {
   }
   console.log("tools/lib/evidence-bundle.mjs: reads P1's artifacts as written\n");
   expectStage0RerunKeeps(repo);
+  expectProductKeepsAndRunDrops(repo);
   expectAutoNumberedRefused(repo);
 }
 
