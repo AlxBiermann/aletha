@@ -13,8 +13,8 @@ status: verified
 - `@trellis/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export) is an ESLint 10
   plugin: `meta` (`name`, `version` from its `package.json`), `rules`, and `configs.node`, a flat
   config named `trellis/node` that registers the plugin as `trellis` and sets
-  `trellis/no-imperative-timers` to `error`. The preset has no `files` and no `ignores`: it applies
-  to every file the consumer's config lints, tests included.
+  `trellis/no-comments` and `trellis/no-imperative-timers` to `error`. The preset has no `files`
+  and no `ignores`: it applies to every file the consumer's config lints, tests included.
 - `trellis/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
   `window` (dot, bracket, destructuring in a declaration, assignment or parameter default), a call
@@ -32,6 +32,22 @@ status: verified
 - Message, with the timer (or `globalThis.setTimeout`, or the module for a whole-module import):
   "`setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that
   signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits."
+- `trellis/no-comments` (no options, no autofix, no suggestion: deleting a comment loses its
+  information) reports every line and block comment, JSDoc included, once per comment at the whole
+  comment (start and end; a multi-line block is one report), so the ratchet's count per rule and
+  file is the file's number of comments. Comments inside JSX (`{/* … */}`) and inside a template
+  literal's `${}` are comments; strings, template text, regular expressions and JSX text that look
+  like comments are not. A shebang has type `Shebang` in `getAllComments()` and is never reported.
+  Allowed, each only in the form TypeScript reads it: a `/// <reference …/>` before the first token
+  (after code it is an ordinary comment), and a `@ts-expect-error` comment (`//` or `///` line
+  starting with it, or a block whose last line starts with it after `/` and `*`; TypeScript's own
+  patterns), with or without a description. Reported, since the PRD names no exception and each
+  has a home outside the file: `eslint-` directives, `/* global */`, `@ts-ignore`, `@ts-nocheck`,
+  `@ts-check`, `/// <amd-module …/>`, `// @vitest-environment …`, `/*! … */` licence headers and
+  JSDoc on exports. A file that needs them gets the rule `off` in a config entry after the preset.
+- Message: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an
+  extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's
+  config; record the reason for a decision in the commit message or the architecture doc."
 - `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
   `. Fix: ` and text after it, every rule without `meta.messages`, every `configs.node` rule id
   that is not one of the plugin's rules under the prefix the preset registers it as, and a preset
@@ -53,10 +69,12 @@ stripping (a relative path, or `@trellis/eslint-plugin` as a workspace dependenc
     ];
 
 From the repo root, `pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/timers.ts`
-prints four errors, each ending in `trellis/no-imperative-timers`, and exits 1; the same on
-`fixtures/eslint-plugin/node/clean.ts` prints nothing and exits 0. A layer that may use timers is a
-config entry after the preset (`ignores`, or the rule `off` for its `files`). This repo's own lint
-does not load the plugin yet: #171 turns the preset on through the ratchet from the bundle of #170.
+prints four errors, each ending in `trellis/no-imperative-timers`, and exits 1; on
+`fixtures/eslint-plugin/node/comments.ts` it prints three errors ending in `trellis/no-comments`
+and exits 1; on `fixtures/eslint-plugin/node/clean.ts` it prints nothing and exits 0. A layer that
+may use timers or comments is a config entry after the preset (`ignores`, or the rule `off` for
+its `files`). This repo's own lint does not load the plugin yet: #171 turns the preset on through
+the ratchet from the bundle of #170, with `trellis/no-comments` off until the owner decides on #16.
 
 ## Driving it with the CLI harness
 
@@ -68,8 +86,11 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
 (namespace import of `timers`), `7:18 setInterval` (bare global) and
 `16:3 globalThis.setTimeout`, all `trellis/no-imperative-timers`, each message containing
 `. Fix: `; `timers.setImmediate(run)` through the imported namespace is not reported again.
+`fixtures/eslint-plugin/node/comments.ts` exits 1 with exactly `2:1`, `5:1` and `7:31`, all
+`trellis/no-comments` (a line comment, a JSDoc block, a trailing block); the top
+`/// <reference types="node" />` and the `// @ts-expect-error` line are not reported.
 `fixtures/eslint-plugin/node/clean.ts` (`AbortSignal.timeout`, `clearTimeout`, a parameter named
-`setTimeout`) exits 0 with no message.
+`setTimeout`, no comment) exits 0 with no message.
 
 ## Gotchas
 
@@ -82,5 +103,7 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
 - The rule tests run ESLint's `RuleTester` inside vitest (`RuleTester.describe`, `it`, `itOnly`
   set from vitest); TS cases use `typescript-eslint`'s parser. A new rule's test copies those three
   lines.
-- Both `.ts` fixtures are comment-free, so a later `no-comments` rule in the preset keeps
-  `clean.ts` passing.
+- `timers.ts` and `clean.ts` are comment-free, so `no-comments` reports nothing there; a comment
+  added to either changes the driver's expected reports.
+- The fixtures are never type-checked: the `@ts-expect-error` line in `comments.ts` only shows
+  that the rule lets the directive through.
