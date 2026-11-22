@@ -1,0 +1,14 @@
+## the preset reports every imperative timer form in timers.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10 trellis/no-imperative-timers setTimeout
+2:8 trellis/no-imperative-timers timers
+7:18 trellis/no-imperative-timers setInterval
+16:3 trellis/no-imperative-timers globalThis.setTimeout
+exit 1
+
+## the preset passes clean.ts (AbortSignal.timeout, clearTimeout, a shadowed setTimeout)
+$ eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+drive eslint-node-preset: ok

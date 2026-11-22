@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "issue": 162,
+  "reviewer": "omp task Ticket162.Review162",
+  "changedHash": "3055ed3d134e6b279bc6452731529abd0443d41e89034be46792a85ee9442d74",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".dependency-cruiser.cjs",
+      "line": 51,
+      "summary": "`eslint-plugin-pure` only checks imports by type (builtin, npm, unresolved), so relative imports get through: `../../cli/src/index.ts`, `../../../tools/lib/policy.mjs` and `../../../node_modules/vitest/dist/index.js` were all allowed; forbid any import outside `^packages/(eslint-plugin|core)/` plus any `node_modules/` path that is not a type-only import of eslint, and add a P5-style proof.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 147,
+      "summary": "`import { default as timers } from \"node:timers\"`, `export { default } from \"timers\"` and `export { default as t } from …` are default imports but not reported; treat a `default` specifier as the module and add a test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".dependency-cruiser.cjs",
+      "line": 57,
+      "summary": "`import … from \"@trellis/core\"` is resolved as `unknown` and rejected, contradicting the ticket and `docs/architecture.md`; exempt `@trellis/core` / `packages/core/src/index.ts` or correct the docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".dependency-cruiser.cjs",
+      "line": 67,
+      "summary": "`import { type Linter } from \"eslint\"` counts as type-only and passes, but under `verbatimModuleSyntax` / type stripping it still loads `eslint` at run time; forbid inline `type` specifiers on value imports or document it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 77,
+      "summary": "Destructuring from `globalThis` / `global` / `window` is only caught in a `VariableDeclarator`; also handle `AssignmentExpression` and `AssignmentPattern` with an `ObjectPattern` on the left.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 39,
+      "summary": "Module specifiers are only read from `Literal` nodes, so template-literal `import()` and `require()` are not reported; accept a `TemplateLiteral` with no expressions in `stringValue`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 124,
+      "summary": "`import { promises } from \"node:timers\"` is not reported, so `promises.setTimeout(ms)` gets around the rule; report the `promises` specifier of `timers` / `node:timers` with the module as `name`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 141,
+      "summary": "TypeScript's `import timers = require(\"node:timers\")` is not reported; add a `TSImportEqualsDeclaration` handler for `TSExternalModuleReference`, skipping `importKind: \"type\"`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/162/summary.md",
+      "line": null,
+      "summary": "The summary claims more than the code does (no npm package; default imports reported); correct the claims or fix the code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-node-preset.mjs",
+      "line": 32,
+      "summary": "`JSON.parse(stdout)` is unguarded, so non-JSON output ends the drive with a bare `SyntaxError`; wrap it and throw `DriveFailure` with the exit code and stderr.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/README.md",
+      "line": null,
+      "summary": "P5 proves only the Node-builtin case; add a proof that the boundary rejects an npm package and a value import of `eslint`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.ts",
+      "line": 53,
+      "summary": "`isInert` reports `delete globalThis.setTimeout` and the type-only `typeof setTimeout.__promisify__`; treat `delete` and identifiers inside a `TSTypeQuery`'s `TSQualifiedName` as inert.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-imperative-timers.test.ts",
+      "line": 107,
+      "summary": "Only `setTimeout` is tested via `languageOptions.globals` and only `window` with bracket access; add `setInterval` / `setImmediate` via globals and `globalThis[…]` / `global[…]` cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/message-contract.ts",
+      "line": 11,
+      "summary": "`PREFIX = \"trellis/\"` hard-codes the namespace that `index.ts` registers; take the prefix from the keys of `configs.node.plugins`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".dependency-cruiser.cjs",
+      "line": 57,
+      "summary": "`pathNot: \"^packages/(eslint-plugin|core)/\"` allows any file in either package, so a non-checked file (`packages/eslint-plugin/lib/fs.ts`, `src/helper.test.ts`, `packages/core/scripts/x.ts`) can bring in `node:fs`; allow only the plugin's non-test `src` files, its `package.json`, `packages/core/src/index.ts`, `@trellis/core` and `node_modules/eslint/`, and add one route to P8.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/plugin.test.ts",
+      "line": 24,
+      "summary": "The `import type` scan only matches `import … from`, so `export { type Linter } from \"eslint\"` passes both dependency-cruiser and the scan though it loads `eslint`; match `import` and `export`, require `type ` for both, and add the re-export to the rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/162/summary.md",
+      "line": 10,
+      "summary": "\"Node builtins, npm packages (also reached by a relative path) and other repo files are rejected\" overclaims while the boundary hole stands; correct it after narrowing the rule.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/tsconfig.json",
+      "line": 4,
+      "summary": "`types: [\"node\"]` applies to the whole package, so plugin sources can use `process` or `Buffer` without a type error; read the sources in the scan test through `import.meta.glob(..., { query: \"?raw\" })` and drop `types`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/plugin.test.ts",
+      "line": 7,
+      "summary": "The `declare global { interface ImportMeta { glob … } }` in the test applies to the whole package, so non-test sources could call `import.meta.glob` without a type error; optionally narrow it with a local cast in the test.",
+      "resolution": "wontfix: optional nit; a stray `import.meta.glob` in plugin source fails on its first ESLint run (P3, P4, P7) and in the #170 bundle build, so another code round is not worth it"
+    }
+  ]
+}

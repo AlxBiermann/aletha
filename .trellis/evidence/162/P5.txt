@@ -1,0 +1,11 @@
+$ node tools/gate/run.mjs --only boundaries
+✖ boundaries
+
+✖ boundaries
+error eslint-plugin-pure: packages/eslint-plugin/src/index.ts → fs
+
+x 1 dependency violations (1 errors, 0 warnings). 188 modules, 771 dependencies cruised.
+fix: keep the dependency direction described in docs/architecture.md
+
+gate: RED (boundaries)
+[ELIFECYCLE] Command failed with exit code 1.
