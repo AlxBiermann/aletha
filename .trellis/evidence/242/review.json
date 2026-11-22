@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 242,
+  "reviewer": "omp task Ticket242.Review242",
+  "changedHash": "a0036bc67c75243adb0d1e9770d0adc415bc0e6bf391596c4e0e073893745e95",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 111,
+      "summary": "`nextStep` and `isConfigProblem` copy the read, JSON.parse and parseGateConfig steps and the error sorting that `readConfig` in `packages/cli/src/gate/run.ts` already does, so the hook's way of loading the config can drift from the gate's; fix: export `readConfig` (or a small loader) from the gate module, use it in the hook, and treat any `GateRefusal` as \"no stop.next\" so `isConfigProblem` can go.",
+      "resolution": "wontfix: packages/cli/src/gate/run.ts is outside #242's Scope and #243/#244 change the runner next; handed to them in the report"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/hook-stop.md",
+      "line": 38,
+      "summary": "\"The config is read once before the checks run\" is wrong: the hook reads it for `stop.next` and `runGate` reads it again (summary.md says so correctly); fix: say the hook reads it once more, before the checks run, to get `stop.next`.",
+      "resolution": "fixed"
+    }
+  ]
+}
