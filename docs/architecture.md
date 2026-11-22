@@ -1293,7 +1293,12 @@ This repo runs Trellis on itself, with five deliberate differences.
   helpers, package scripts), and `pnpm-lock.yaml`, so every dependency change. Skill references and
   feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
   the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
-  changes the protected lockfile, and CI no longer runs their scripts (#45).
+  changes the protected lockfile, and CI no longer runs their scripts (#45). Since #216 every
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `.pnpmfile.*` at any depth is protected, and so is
+  each reference fixture's `fixtures/reference/*/package.json`: a fixture is its own pnpm
+  workspace, and the `fixtures` job (#161) installs it and runs its `smoke` script. The fixture's
+  source, `vite.config.*` and `smoke.mjs` stay agent paths: that job runs them as PR code with a
+  read-only token and no secret.
 - **Required checks bound to GitHub Actions.** The `main` ruleset binds the required check `gate`
   to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
   of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with

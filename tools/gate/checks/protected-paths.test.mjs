@@ -66,9 +66,10 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    // Agent instructions (at any depth, #128), skill entry files and scripts, and the lockfile (#55).
+    // Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm
+    // lockfile (#55, at any depth since #216: reference fixtures bring their own).
     "**/AGENTS.md",
-    "pnpm-lock.yaml",
+    "**/pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
   ];
@@ -86,6 +87,10 @@ describe("policy floor", () => {
       ".npmrc",
       "packages/cli/.npmrc",
       ".pnpmfile.cjs",
+      "fixtures/reference/x/.pnpmfile.cjs",
+      "fixtures/reference/x/.npmrc",
+      "fixtures/reference/x/pnpm-workspace.yaml",
+      "fixtures/reference/vite-react/package.json",
       "packages/cli/eslint.config.js",
       "eslint.config.mjs",
       ".prettierrc",
@@ -115,6 +120,7 @@ describe("instruction surface", () => {
       "AGENTS.md",
       "packages/cli/AGENTS.md",
       "pnpm-lock.yaml",
+      "fixtures/reference/vite-react/pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
       ".agents/skills/verify-trellis/scripts/drive.mjs",
       "packages/cli/scripts/build.mjs",
@@ -131,6 +137,7 @@ describe("instruction surface", () => {
       ".agents/skills/verify-trellis/features/x.md",
       ".agents/skills/work-ticket/references/feature.md",
       "packages/cli/package.json",
+      "fixtures/reference/vite-react/src/App.jsx",
       "docs/architecture.md",
     ];
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);

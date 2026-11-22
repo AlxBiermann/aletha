@@ -78,11 +78,13 @@ skills, not here.
 
 Listed in `.trellis/policy.json`: gates, hooks, workflows, lint and TS config, `tools/`; agent
 instructions (`AGENTS.md`, at any depth); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
-`**/scripts/**`); the lockfile (`pnpm-lock.yaml`), so every dependency change; `docs/prd.md` and
-any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human too: the allowlist
-(`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, the `verify-trellis`
-driver files `drivers/*.mjs`, evidence, `.trellis/corrections.jsonl`, `.trellis/baseline.json`,
-`README.md`) matches case-sensitively, and protected names inside it stay protected.
+`**/scripts/**`); every pnpm lockfile, workspace file, pnpmfile and `.npmrc` at any depth (so every
+dependency change) and each reference fixture's manifest (`fixtures/reference/*/package.json`);
+`docs/prd.md` and any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human
+too: the allowlist (`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, the
+`verify-trellis` driver files `drivers/*.mjs`, evidence, `.trellis/corrections.jsonl`,
+`.trellis/baseline.json`, `README.md`) matches case-sensitively, and protected names inside it stay
+protected.
 `.github/CODEOWNERS` is generated from the policy. Change these paths only when the ticket is about
 them; such tickets end with `awaiting human merge`. If a gate is wrong, file a ticket; do not work
 around it.
