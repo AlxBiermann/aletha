@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -93,6 +94,22 @@ const BASE_FIX =
   "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
   "instead; raising the baseline is an owner decision\n";
 
+/** The line `check` prints under `src/c.ts: prefer-const 1 > 0 allowed` for the fixture. */
+const C_MESSAGE = "  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.\n";
+
+interface Message {
+  ruleId: string | null;
+  message: string;
+  line?: number;
+  column?: number;
+}
+
+/** Writes `name` in `dir`: ESLint JSON with one result per `[filePath, messages]` entry. */
+function writeResults(dir: string, name: string, results: [string, Message[]][]): void {
+  const json = results.map(([filePath, messages]) => ({ filePath, messages }));
+  writeFileSync(join(dir, name), JSON.stringify(json));
+}
+
 describe("trellis ratchet", () => {
   it("P1: update --init writes the baseline of the two-violation fixture, which check accepts", () => {
     const dir = workspace();
@@ -117,6 +134,7 @@ describe("trellis ratchet", () => {
     expect(code).toBe(1);
     expect(out).toBe(
       "src/c.ts: prefer-const 1 > 0 allowed\n" +
+        C_MESSAGE +
         "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
         "fix: fix the new violation at its cause; the baseline only shrinks\n",
     );
@@ -330,6 +348,169 @@ describe("trellis ratchet", () => {
       expect(ratchet(link, "update", "eslint.json", "--init").code).toBe(0);
       expect(JSON.parse(read(dir))).toEqual(expected);
     });
+
+    it("messages: a count above the baseline shows ESLint's own message, line and column", () => {
+      const dir = project();
+      expect(lint(dir)).toBe(1);
+      writeFileSync(join(dir, BASELINE), '{ "schema": 1, "counts": {} }');
+      const { code, out } = ratchet(dir, "check", "eslint.json");
+      expect(code).toBe(1);
+      expect(out).toContain(
+        "src/a.js: eqeqeq 1 > 0 allowed\n  src/a.js:3:7 Expected '===' and instead saw '=='.\n",
+      );
+      expect(out).toContain(
+        "src/a.js: no-console 1 > 0 allowed\n  src/a.js:4:1 Unexpected console statement.\n",
+      );
+    });
+  });
+
+  describe("messages under each count above the baseline", () => {
+    const prefer = (line: number, column: number): Message => ({
+      ruleId: "prefer-const",
+      message: `'v${String(line)}_${String(column)}' is never reassigned. Use 'const' instead.`,
+      line,
+      column,
+    });
+
+    it("messages: at most five, in file order (line, then column), then how many more", () => {
+      const dir = initialised();
+      const spots = [
+        [9, 1],
+        [2, 5],
+        [7, 3],
+        [2, 1],
+        [11, 2],
+        [4, 8],
+        [13, 1],
+      ] as const;
+      writeResults(dir, "seven.json", [
+        ["src/c.ts", spots.map(([line, column]) => prefer(line, column))],
+      ]);
+      expect(ratchet(dir, "check", "seven.json")).toEqual({
+        code: 1,
+        out:
+          "src/c.ts: prefer-const 7 > 0 allowed\n" +
+          "  src/c.ts:2:1 'v2_1' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:2:5 'v2_5' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:4:8 'v4_8' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:7:3 'v7_3' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:9:1 'v9_1' is never reassigned. Use 'const' instead.\n" +
+          "  … 2 more\n" +
+          "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n",
+      });
+    });
+
+    it("messages: five print without a more line; equal positions keep ESLint's order", () => {
+      const dir = initialised();
+      const tie = { ...prefer(3, 1), message: "second at 3:1" };
+      writeResults(dir, "five.json", [
+        ["src/c.ts", [prefer(5, 1), prefer(3, 1), tie, prefer(1, 9), prefer(1, 2)]],
+      ]);
+      const { code, out } = ratchet(dir, "check", "five.json");
+      expect(code).toBe(1);
+      expect(out).toContain(
+        "src/c.ts: prefer-const 5 > 0 allowed\n" +
+          "  src/c.ts:1:2 'v1_2' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:1:9 'v1_9' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:3:1 'v3_1' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:3:1 second at 3:1\n" +
+          "  src/c.ts:5:1 'v5_1' is never reassigned. Use 'const' instead.\n" +
+          "ratchet check failed",
+      );
+    });
+
+    it("messages: every message of the rule in the file, not only the ones above the baseline", () => {
+      const dir = initialised();
+      const unused = (line: number): Message => ({
+        ruleId: "no-unused-vars",
+        message: `'u${String(line)}' is assigned a value but never used.`,
+        line,
+        column: 7,
+      });
+      writeResults(dir, "grown.json", [
+        ["src/a.ts", [unused(8), unused(3), { ruleId: "eqeqeq", message: "other rule", line: 1 }]],
+        ["src/b.ts", [{ ruleId: "eqeqeq", message: "within the baseline", line: 5, column: 9 }]],
+      ]);
+      const { code, out } = ratchet(dir, "check", "grown.json");
+      expect(code).toBe(1);
+      expect(out).toBe(
+        "src/a.ts: eqeqeq 1 > 0 allowed\n" +
+          "  src/a.ts:1 other rule\n" +
+          "src/a.ts: no-unused-vars 2 > 1 allowed\n" +
+          "  src/a.ts:3:7 'u3' is assigned a value but never used.\n" +
+          "  src/a.ts:8:7 'u8' is assigned a value but never used.\n" +
+          "ratchet check failed: 2 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n",
+      );
+    });
+
+    it("messages: a message without a position shows the path; a line break becomes a space", () => {
+      const dir = initialised();
+      const message = "File has too many lines (500).\n  Maximum allowed is 400.";
+      writeResults(dir, "odd.json", [["src/c.ts", [{ ruleId: "max-lines", message }]]]);
+      const { code, out } = ratchet(dir, "check", "odd.json");
+      expect(code).toBe(1);
+      expect(out).toContain(
+        "src/c.ts: max-lines 1 > 0 allowed\n" +
+          "  src/c.ts File has too many lines (500). Maximum allowed is 400.\n" +
+          "ratchet check failed",
+      );
+    });
+
+    it("messages: ANSI sequences and control characters go, every line break is a space, a column needs a line", () => {
+      const dir = initialised();
+      const coloured = "\u001b[31mred\u001b[0m text\u2028second\u0007 part\r\n  third\u2029\n";
+      writeResults(dir, "raw.json", [
+        [
+          "src/c.ts",
+          [
+            { ruleId: "max-lines", message: coloured, line: 3 },
+            { ruleId: "max-lines", message: "column only", column: 5 },
+            { ruleId: "max-lines", message: "Expected one of:\n[x] or [y]", line: 4 },
+            { ruleId: "max-lines", message: "col\t[error] here", line: 5 },
+          ],
+        ],
+      ]);
+      const { code, out } = ratchet(dir, "check", "raw.json");
+      expect(code).toBe(1);
+      expect(out).toContain(
+        "src/c.ts: max-lines 4 > 0 allowed\n" +
+          "  src/c.ts column only\n" +
+          "  src/c.ts:3 red text second part third\n" +
+          "  src/c.ts:4 Expected one of: [x] or [y]\n" +
+          "  src/c.ts:5 col\t[error] here\n" +
+          "ratchet check failed",
+      );
+    });
+
+    it("messages: a file listed twice adds up, absolute paths print repo-relative, update shows them", () => {
+      const dir = initialised();
+      const absolute = join(realpathSync(dir), "src/c.ts");
+      writeResults(dir, "twice.json", [
+        [absolute, [prefer(4, 2)]],
+        ["src/c.ts", [prefer(1, 1)]],
+      ]);
+      const before = read(dir);
+      expect(ratchet(dir, "update", "twice.json")).toEqual({
+        code: 1,
+        out:
+          "src/c.ts: prefer-const 2 > 0 allowed\n" +
+          "  src/c.ts:1:1 'v1_1' is never reassigned. Use 'const' instead.\n" +
+          "  src/c.ts:4:2 'v4_2' is never reassigned. Use 'const' instead.\n" +
+          "ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          `ratchet update: nothing written to ${BASELINE}\n`,
+      });
+      expect(read(dir)).toBe(before);
+    });
+
+    it("messages: a passing check prints none", () => {
+      expect(ratchet(initialised(), "check", TWO)).toEqual({
+        code: 0,
+        out: `ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline ${BASELINE}\n`,
+      });
+    });
   });
 
   describe("check --base", () => {
@@ -370,6 +551,7 @@ describe("trellis ratchet", () => {
         code: 1,
         out:
           "src/c.ts: prefer-const 1 > 0 allowed\n" +
+          C_MESSAGE +
           "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
           "fix: fix the new violation at its cause; the baseline only shrinks\n" +
           `src/d.ts: eqeqeq 1 > 0 allowed on ${BASE}\n` +
@@ -554,6 +736,7 @@ describe("trellis ratchet", () => {
       expect(code).toBe(1);
       expect(out).toBe(
         "src/c.ts: prefer-const 1 > 0 allowed\n" +
+          C_MESSAGE +
           "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
           "fix: fix the new violation at its cause; the baseline only shrinks\n" +
           "ratchet: base ref nope is not a commit\n",
