@@ -18,13 +18,6 @@ import { expect } from "vitest";
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 
 /**
- * Options for every `describe` of these tests: each test runs the CLI (and the fake Playwright) as
- * child processes, which on a loaded machine outlasts vitest's 5 s default (as in
- * tools/evidence.test.mjs).
- */
-export const SPAWNS = { timeout: 30_000 };
-
-/**
  * A stand-in for the Playwright executable: logs each call (arguments, environment, the config
  * file `--config=` names) as a JSON line to `FAKE_PW_LOG` and answers with the reply that
  * `FAKE_PW_REPLIES` (JSON, action → { out, code }) holds for the action. Without one it answers

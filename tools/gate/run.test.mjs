@@ -151,3 +151,18 @@ describe("the required gate job in .github/workflows/gate.yml", () => {
     expect(job).not.toMatch(/uses:\s*actions\/cache/);
   });
 });
+
+describe("test worker cap: the test check", () => {
+  it("is red on a bad TRELLIS_TEST_WORKERS before vitest starts", () => {
+    const empty = mkdtempSync(join(tmpdir(), "gate-workers-"));
+    try {
+      const test = CHECKS.find((c) => c.id === "test");
+      // `empty` has no node_modules: had vitest been looked up, the output would say so.
+      const result = test.run({ root: empty, env: { TRELLIS_TEST_WORKERS: "zero" } });
+      expect(result.status).toBe("fail");
+      expect(result.output).toMatch(/^TRELLIS_TEST_WORKERS="zero" is not a positive whole number/);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+});

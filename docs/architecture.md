@@ -1204,6 +1204,29 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       ticket waits for the named one to merge; `--allow-overlap` only when the owner wants both
       now. A Ready ticket whose Scope is still prose waits for an empty board: rewrite it as
       bullets to run it beside others.
+    - **Gates side by side (#200).** Each session runs the whole gate on its own: every stop, the
+      pre-push hook, and up to three test-suite runs per `ship` (proof re-run, a whole-gate proof,
+      the pre-push gate; #206 cuts that down). vitest alone starts cores − 1 workers per run, so
+      outside CI the gate's `test` check passes `--maxWorkers` with half the cores, at least 2
+      (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
+      `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
+      there vitest keeps its default. `TRELLIS_TEST_WORKERS=<n>`, a positive whole number,
+      overrides the cap in and outside CI (a lone session on a quiet machine:
+      `TRELLIS_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
+      `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
+      many of them spawn `git` and `node`. Measured once on 2026-11-22 on the 10-core machine
+      beside other agents (load average 10 to 75), each suite's time and the slowest test,
+      uncapped → capped: alone 54–57 s → 75–82 s (about 40 % slower); two suites at once
+      95 s → 107 s, slowest test 18 s → 10 s; three 128 s → 153–155 s, 23 s → 15 s; four
+      197–199 s → 180–182 s, 36 s → 17 s. The other agents' load rose between the uncapped and the
+      capped runs of two and three suites, which weighs against the cap there. So the cap trades
+      suite time for headroom against timeouts and is faster only from four suites on. What one
+      machine carries: four gates' test suites at once, with the slowest test at less than a
+      third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
+      under that load (#210).
+      The stop hook ends its gate after 150 s; three capped suites at once took 153–155 s (128 s
+      uncapped, at lower load), so a stop while two other gates run ends on `gate: timed out`
+      (#209).
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
       changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
