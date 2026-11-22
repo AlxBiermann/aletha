@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 165,
   "reviewer": "omp task Ticket165.Review165",
-  "changedHash": "c9c4afd5d05ea9666ad41e322cbbb1945b5399967539fec9cb163975b45f061b",
+  "changedHash": "6729e774b33c4cf4f4cacde5d9b3a3b4470cca0d98e9ba294767ce99586c4788",
   "verdict": "approve",
   "findings": [
     {
@@ -95,6 +95,13 @@
       "line": 59,
       "summary": "removeStateFile retries with rmdirSync after any rmSync failure except ENOTDIR, so a plain file that cannot be removed (EACCES/EPERM) is reported with rmdirSync's ENOTDIR reason instead of the real one. Fix: fall through to rmdirSync only on ERR_FS_EISDIR and otherwise refuse with the rmSync error; readState's ENOENT check could reuse hasCode too.",
       "resolution": "wontfix: such a file still refuses with one line naming its path and 'remove it by hand'; only the quoted reason differs, and the fix would cost another review round for an edge of an edge case."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/drive-web.test.ts",
+      "line": null,
+      "summary": "The sibling drive-web.test.ts also spawns the CLI and the fake Playwright for every test but keeps vitest's 5 s default, so the same timeout can hit it under load. Fix: give its describe blocks the same 30 s timeout (a follow-up is fine; it predates this ticket).",
+      "resolution": "fixed"
     }
   ]
 }
