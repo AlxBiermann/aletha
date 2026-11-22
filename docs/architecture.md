@@ -1105,8 +1105,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       ``Started with overlapping Scope: #<f> `<a>` ∩ `<b>`[; …]`` / `Reason: <reason>`, and `ship`
       turns the newest such comment by the code owner or by the login that runs `start` (the
       App's bot, or the ambient login under the shared identity) into an owner to-do (whichever
-      PR merges second may need another `ship`). `start --worktree` checks in the main checkout and hands the flag on to the
-      worktree's own `start`, which comments once.
+      PR merges second may need another `ship`). `start --worktree` checks in the main checkout
+      and hands the flag on to the worktree's own `start`, which comments once.
     - **The overlap rule.** `globsOverlap` in `tools/ticket/scope.mjs`: two globs overlap when
       some path matches both. For the policy's glob subset this is decided by a search over pairs
       of positions in the two patterns, memoised: first over segments (a `**` segment matches zero
