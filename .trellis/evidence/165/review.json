@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 165,
+  "reviewer": "omp task Ticket165.Review165",
+  "changedHash": "c9c4afd5d05ea9666ad41e322cbbb1945b5399967539fec9cb163975b45f061b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/media-state.ts",
+      "line": 20,
+      "summary": "readState treats every read error (EACCES, EISDIR), not only ENOENT, as 'no state', and the ticket says a state file that cannot be read names `open`. When media-state.json is a directory, takeState's rmSync then throws a raw stack trace inside `open`. Fix: return {} only for ENOENT, turn other errors into the `open` refusal, and make takeState's removal tolerant.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/media-state.ts",
+      "line": 41,
+      "summary": "writeState's writeFileSync/renameSync errors are not DriveWebErrors, so a failed write prints a stack trace instead of one `drive web:` line. After a successful `video-start`, Playwright is then recording with no Trellis state. Fix: wrap the write in a DriveWebError that names `close`/`open`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/media.ts",
+      "line": 124,
+      "summary": "videoStop clears the state before it checks the file and writes the chapter file, so a failed chapter-file write (a raw stack trace, not a DriveWebError) loses the recorded chapters for good. Fix: write the chapter file before dropping the state, or wrap the write in a DriveWebError.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/media.ts",
+      "line": 83,
+      "summary": "When Trellis's state is missing but Playwright still records (another `--out` was used, or the state file was removed), `video start` and `trace start` pass on Playwright's raw 'Video recording has already been started' / 'Tracing has been already started' with no fix, while `video stop` refuses for lack of state. Fix: recognise these answers and name `trellis drive web close --session <s>` as the way out.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/media.ts",
+      "line": 29,
+      "summary": "The next-step commands in refusals (`video stop`, `video start`, `trace start`) drop a non-default `--out`. Running the suggested command then reads the default directory and refuses with 'no video is recording'. Fix: append `--out <dir>` to the suggested command when it was given.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/drive-web.mjs",
+      "line": 183,
+      "summary": "The ticket asks the driver to cover 'the refusals above that need no browser state', but driveMediaRefusals leaves out the blank and the multi-line chapter title, which are refused before any state or Playwright call. Fix: add both steps to the driver and the feature map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/video-chapters.ts",
+      "line": 15,
+      "summary": "DRIVE_NAME (and the name part of VIDEO_FILE) copies NAME_PATTERN from packages/cli/src/verify/web.ts:42 (checklist 13), so the two can drift apart. Fix: export one constant from @trellis/core and have web.ts import it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 71,
+      "summary": "Nothing imports the type exports VideoChapter and VideoChapters, and parseMediaState puts a schema private to the CLI into the shared core API, beyond the ticket's 'export of the chapter schema' (checklist 14). Fix: drop the unused type exports until V-5 needs them, or note why they stay.",
+      "resolution": "wontfix: core exports each parser's result type with it (GateConfig, Policy) and V-5 will use VideoChapters; the media-state schema is zod, which the CLI cannot depend on without changing the protected lockfile, and the feature playbook puts schemas in core."
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/165/summary.md",
+      "line": 35,
+      "summary": "The 'Deviation from the ticket's first draft' bullet describes behaviour the frozen ticket already prescribes (`trace start --name`, the chapter file as an object), so it reads to the owner as a deviation that is not one. Fix: drop the bullet or reword it as 'as specified'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/drive-web-media.test.ts",
+      "line": 287,
+      "summary": "The test that cannot write the state file relies on chmod 0o555, which does not stop root, so it fails when run as root. Fix: skip it under root with `it.skipIf(process.getuid?.() === 0)`, as correct.test.ts:524 and secrets.test.mjs:132 already do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/drive-web.mjs",
+      "line": 88,
+      "summary": "step() joins argv with spaces, so the new title steps print `video chapter   --session <session>` and a command broken across two lines (`two` / `lines --session <session>`), which cannot be read back or rerun. Fix: quote arguments that hold whitespace (for example with JSON.stringify) in the printed `$` line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/media-state.ts",
+      "line": 63,
+      "summary": "takeState now removes `<out>/media-state.json` recursively, whatever it is. With an arbitrary `--out` (say the repo root), `open` or `close` would silently delete a user directory of that name. Fix: remove a directory only when it is empty, or refuse naming the path, and delete recursively only below the default cache directory.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/media-state.ts",
+      "line": 59,
+      "summary": "removeStateFile retries with rmdirSync after any rmSync failure except ENOTDIR, so a plain file that cannot be removed (EACCES/EPERM) is reported with rmdirSync's ENOTDIR reason instead of the real one. Fix: fall through to rmdirSync only on ERR_FS_EISDIR and otherwise refuse with the rmSync error; readState's ENOENT check could reuse hasCode too.",
+      "resolution": "wontfix: such a file still refuses with one line naming its path and 'remove it by hand'; only the quoted reason differs, and the fix would cost another review round for an edge of an edge case."
+    }
+  ]
+}
