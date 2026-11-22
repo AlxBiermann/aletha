@@ -93,3 +93,14 @@ export function changedFiles(base = "origin/main", root = ROOT) {
   ]);
   return [...files].sort();
 }
+
+/**
+ * Committer date (ISO 8601) of the oldest commit on `ref` that added `path`, in the checkout at
+ * `root`; null when no commit on `ref` added it or `ref` is unknown.
+ */
+export function addedAt(path, ref, root = ROOT) {
+  const args = ["log", "--diff-filter=A", "--format=%cI", ref, "--", path];
+  const result = run("git", args, { cwd: root });
+  if (result.code !== 0) return null;
+  return result.stdout.trim().split("\n").at(-1) || null;
+}

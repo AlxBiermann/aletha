@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { UNSUPPORTED_GLOB } from "./glob.mjs";
 import { ROOT } from "./sh.mjs";
 
 export const POLICY_FILE = ".trellis/policy.json";
@@ -46,9 +47,6 @@ const isoDate = leaf("a valid YYYY-MM-DD date", (value) => {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 });
-
-// `tools/lib/glob.mjs` treats these literally, so a pattern using them silently matches nothing.
-const UNSUPPORTED_GLOB = /[{}[\]!]/;
 
 function globPattern(value, path) {
   nonEmptyString(value, path);

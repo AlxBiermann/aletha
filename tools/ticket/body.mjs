@@ -3,6 +3,7 @@
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH } from "../lib/ruleset.mjs";
 import { renderReview } from "../review.mjs";
 import { PROTECTED_CHECK } from "./plan.mjs";
+import { parseScope } from "./scope.mjs";
 import {
   SUMMARY_SECTIONS,
   TODO_SECTION,
@@ -87,8 +88,47 @@ export function parseSections(body) {
   return { sections: content, duplicates };
 }
 
-/** Lint errors for an agent-workable ticket body; empty means valid. */
-export function lintTicketBody(body) {
+/** Errors of a `## Proof criteria` section's text. */
+function proofErrors(proof) {
+  const errors = [];
+  const ids = [];
+  // Top-level bullets must be proof lines; any other line naming **P<n>** (indented, numbered)
+  // is a malformed criterion that `proofIds` and `coverage` would silently skip.
+  for (const line of proof.split("\n")) {
+    if (!/^[-*] /.test(line) && !/\*\*P\d+\*\*/.test(line)) continue;
+    const match = PROOF_LINE.exec(line);
+    if (!match) {
+      errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
+      continue;
+    }
+    if (ids.includes(match[1])) errors.push(`proof id ${match[1]} is used twice`);
+    ids.push(match[1]);
+  }
+  if (ids.length === 0) {
+    errors.push(`"## Proof criteria" needs at least one line like "- [ ] **P1** <behavior>"`);
+  }
+  return errors;
+}
+
+/** Errors of an optional `## Related` section's text. */
+function relatedErrors(related) {
+  const kinds = `kind is one of ${RELATED_KINDS.join(", ")}`;
+  const lines = related.split("\n").filter((line) => /^[-*] /.test(line));
+  const errors = lines
+    .filter((line) => !RELATED_LINE.test(line))
+    .map((line) => `"## Related" line "${line}" does not match ${RELATED_FORMAT}; ${kinds}`);
+  if (lines.length === 0) {
+    errors.unshift(`"## Related" needs at least one line like ${RELATED_FORMAT}; ${kinds}`);
+  }
+  return errors;
+}
+
+/**
+ * Lint errors for an agent-workable ticket body; empty means valid. `legacyScope`: the issue was
+ * filed before the Scope grammar reached `main` (#158), so its `## Scope` only has to be present
+ * and non-empty.
+ */
+export function lintTicketBody(body, { legacyScope = false } = {}) {
   const { sections, duplicates } = parseSections(body);
   const errors = [];
   for (const name of new Set(duplicates)) {
@@ -103,24 +143,10 @@ export function lintTicketBody(body) {
   }
 
   const proof = sections.get("Proof criteria");
-  if (proof) {
-    const ids = [];
-    // Top-level bullets must be proof lines; any other line naming **P<n>** (indented, numbered)
-    // is a malformed criterion that `proofIds` and `coverage` would silently skip.
-    for (const line of proof.split("\n")) {
-      if (!/^[-*] /.test(line) && !/\*\*P\d+\*\*/.test(line)) continue;
-      const match = PROOF_LINE.exec(line);
-      if (!match) {
-        errors.push(`"## Proof criteria" line "${line}" does not match ${PROOF_FORMAT}`);
-        continue;
-      }
-      if (ids.includes(match[1])) errors.push(`proof id ${match[1]} is used twice`);
-      ids.push(match[1]);
-    }
-    if (ids.length === 0) {
-      errors.push(`"## Proof criteria" needs at least one line like "- [ ] **P1** <behavior>"`);
-    }
-  }
+  if (proof) errors.push(...proofErrors(proof));
+
+  const scope = sections.get("Scope");
+  if (scope && !legacyScope) errors.push(...parseScope(scope).errors);
 
   const blocked = sections.get("Blocked by");
   if (blocked && blocked !== "none" && !BLOCKED_BY.test(blocked)) {
@@ -133,18 +159,7 @@ export function lintTicketBody(body) {
   }
 
   const related = sections.get("Related");
-  if (related !== undefined) {
-    const kinds = `kind is one of ${RELATED_KINDS.join(", ")}`;
-    const lines = related.split("\n").filter((line) => /^[-*] /.test(line));
-    if (lines.length === 0) {
-      errors.push(`"## Related" needs at least one line like ${RELATED_FORMAT}; ${kinds}`);
-    }
-    for (const line of lines) {
-      if (!RELATED_LINE.test(line)) {
-        errors.push(`"## Related" line "${line}" does not match ${RELATED_FORMAT}; ${kinds}`);
-      }
-    }
-  }
+  if (related !== undefined) errors.push(...relatedErrors(related));
   return errors;
 }
 

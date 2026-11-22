@@ -261,7 +261,7 @@ jobs:
             echo
             echo "## Scope"
             echo
-            echo "Whatever the failing run names."
+            echo "- \`**\` whatever the failing run names"
             echo
             echo "## PRD"
             echo
