@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 156,
+  "reviewer": "omp task Ticket156.Review156",
+  "changedHash": "76db3d6edd32cbd69388ab41f34bae6aff2b3e4551989073ff9bc871896db3b2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/156/summary.md",
+      "line": 52,
+      "summary": "The ticket asks for the browser step's duration from this PR's own gate-exec run, plus a line under Risks if the job comes within 3 minutes of its 10-minute limit; the summary only says the run will be 'the first measurement' and doesn't list it under 'Untested until merge'. No PR is open yet, so after ship's first gate-exec run, add the step time and the job time. The last run already took 5:37 (run 45000965227, which I checked), so the Risks line is likely needed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 142,
+      "summary": "The browser is installed before 'Gate, exec phase', and that phase runs only the `test` check (vitest). So a unit test that launches a browser passes the required gate-exec on PRs and first fails on the push run to main, which opens a main-red issue, or on machines without a browser. Nothing enforces the rule 'Unit tests never launch a browser' (also stated in docs/architecture.md:406). Fix: move the step to between 'Gate, exec phase' and 'Re-run evidence', which CI then enforces; this differs from the ticket's literal step order, so record it as a deviation.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/gate.yml",
+      "line": 121,
+      "summary": "gate-exec keeps `timeout-minutes: 10` but now also runs apt-get through `--with-deps` and two browser downloads on top of a 4–6 minute baseline, so a slow mirror can time out a required check for every PR. Fix: raise the limit (e.g. to 15) in this PR, or record why 10 still fits once this PR's run is measured.",
+      "resolution": "wontfix: measured on run 45003544010, the browser step took 25 s and gate-exec 2 min 47 s, far from the 10-minute limit; summary.md records the numbers and why the limit stays"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/playwright/probe.mjs",
+      "line": 32,
+      "summary": "P2 never sees the probe's `scripts` branch fail: a typo in the property lookup would still print 'no lifecycle script' and pass. Fix: let `scripts` take an optional package directory and capture a rejecting run against a fixture package.json that declares `postinstall`. My `npm view` run confirms the claim itself holds for 1.65.1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/playwright/probe.mjs",
+      "line": 105,
+      "summary": "`video` passes only launch errors through `missingBrowser`. When the headless shell is present but FFmpeg is missing (I reproduced this with a browsers path holding only chromium_headless_shell-1255), it exits 1 with Playwright's full stack trace instead of the one-line setup message. Fix: also map the `Executable doesn't exist` error raised inside `recordPage` to a one-line ProbeError that names SETUP.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/playwright/probe.mjs",
+      "line": 45,
+      "summary": "`Executable doesn't exist at \\S+` cuts the path at the first space (e.g. a home directory with a space in it), so the one-line message shows a wrong path. Fix: match up to the end of the line, e.g. `[^\\n]+`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/156/summary.md",
+      "line": 20,
+      "summary": "'(two Microsoft mirrors as fallback)' is inaccurate: `playwright install --dry-run` shows the headless shell has no fallback, and FFmpeg's two fallbacks are playwright.download.prss.microsoft.com and cdn.playwright.dev. Fix: say 'FFmpeg has two fallback mirrors, the browser none'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/156/summary.md",
+      "line": 26,
+      "summary": "'the headless browser starts offline' claims more than P3 shows: the probe makes no network request (it uses `setContent`) but doesn't block the network. Fix: say 'starts without loading any page from the network', or block the network in the probe.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/playwright/probe.mjs",
+      "line": 15,
+      "summary": "The setup command is written out three times (SETUP here, the AGENTS.md row, docs/architecture.md), and only the probe's copy is checked (by P5), so the docs could drift unnoticed. Fix: keep the copies in sync by hand, or have P5 also grep the AGENTS.md row.",
+      "resolution": "wontfix: the probe's message is what an agent without a browser reads, and P5 pins it; the AGENTS.md row and the architecture text are prose kept in sync by hand, and a grep over prose would prove little more"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/gate.yml",
+      "line": null,
+      "summary": "P7's awk pattern `^  [a-z-]+:$` only recognises job names made of lowercase letters and hyphens, so a future job named with a digit or underscore would have its lines credited to the job before it. Fix: widen the pattern to `[A-Za-z0-9_-]+`. All current job names match, so P7 is valid today.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/156/review.json",
+      "line": null,
+      "summary": "Round-1 major (browser step and gate-exec duration in summary.md) is recorded as `fixed`, but summary.md still says 'this PR's own run is the first measurement' and gives no time. Fix: mark it `fixed` only after this PR's gate-exec run, once summary.md names the measured step and job times and, if the job is within 3 minutes of the limit, says so under Risks. Any timeout-minutes change that follows is a code change and needs another review round.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/gate.yml",
+      "line": 152,
+      "summary": "'a unit test that launches a browser fails here' is broader than what the step order enforces: only Playwright's bundled builds are missing before the step, so a test using `channel: 'chrome'` or an `executablePath` could still find a browser preinstalled on the runner [INFERENCE: not checked on the runner]. Fix: say 'launches Playwright's bundled browser' here and in docs/architecture.md and summary.md.",
+      "resolution": "fixed"
+    }
+  ]
+}
