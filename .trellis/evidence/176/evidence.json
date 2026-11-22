@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 176,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Cursor gets a follow-up message on a red gate",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"{\\\"status\\\":\\\"completed\\\",\\\"loop_count\\\":0}\" | node packages/cli/src/bin.ts hook stop --harness cursor --config fixtures/gate/red.json'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"followup_message\":\"[^\"]*always-red",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P1.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P2",
+      "claim": "A Cursor stop the user aborted is never held",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"{\\\"status\\\":\\\"aborted\\\",\\\"loop_count\\\":0}\" | node packages/cli/src/bin.ts hook stop --harness cursor --config fixtures/gate/red.json'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\\}$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P2.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P3",
+      "claim": "Cursor's loop_count drives the loop guard",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'h=\"node packages/cli/src/bin.ts hook stop --harness cursor --config fixtures/gate/red.json\"; printf \"{\\\"status\\\":\\\"completed\\\",\\\"loop_count\\\":0}\" | $h > /dev/null && printf \"{\\\"status\\\":\\\"completed\\\",\\\"loop_count\\\":1}\" | $h > /dev/null && printf \"{\\\"status\\\":\\\"completed\\\",\\\"loop_count\\\":2}\" | $h'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\\}$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P3.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P4",
+      "claim": "Codex gets a continuation on a red gate and JSON on a green one",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'h=\"node packages/cli/src/bin.ts hook stop --harness codex\"; printf \"{\\\"stop_hook_active\\\":false}\" | $h --config fixtures/gate/red.json && printf \"{\\\"stop_hook_active\\\":false}\" | $h --config fixtures/gate/green.json'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"decision\":\"block\",\"reason\":\"[^\"]*always-red[^\\n]*\\n\\{\\}$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P4.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P5",
+      "claim": "The codecs are unit-tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/hook/hook.test.ts -t \"cursor|codex\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P5.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P6",
+      "claim": "The driver covers both",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P6.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    },
+    {
+      "id": "P7",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/176/P7.txt",
+      "sourceHash": "eb44eb928372e6a3aeed3ff1bb26ec952754765826e9a64495abc084f73cc05b",
+      "changeHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3"
+    }
+  ]
+}
