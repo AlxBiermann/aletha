@@ -244,7 +244,7 @@ describe("read decisions: a failed call is no failed check (#190)", () => {
     const unarmed = { ...read, armed: false, limitMs: 90_000 };
     expect(readFailureDecision({ read: unarmed, error: "boom", now: 60_000 })).toMatchObject({
       cause: "could not read PR #12 within 90 s: gh pr view failed (boom)",
-      next: "nothing was cancelled and the ticket stays In review; once GitHub answers again: node tools/ticket.mjs ship",
+      next: "this ship leaves the PR as it is and the ticket In review; once GitHub answers again: node tools/ticket.mjs ship",
     });
   });
 

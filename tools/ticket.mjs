@@ -136,7 +136,6 @@ import {
   checkStartDecision,
   checksState,
   mergeWaitDecision,
-  watchVerdict,
 } from "./ticket/wait.mjs";
 import {
   GIT_DIRS,
@@ -158,7 +157,6 @@ export {
   CHECK_START_LIMIT_MS,
   Refusal,
   checkStartDecision,
-  checksState,
   criteriaHash,
   criteriaRequired,
   criteriaSection,
@@ -186,7 +184,6 @@ export {
   shipPlan,
   slug,
   trustedMainRed,
-  watchVerdict,
 };
 
 const USAGE = `usage:

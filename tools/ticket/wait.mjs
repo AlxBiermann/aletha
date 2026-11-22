@@ -69,7 +69,7 @@ export function readFailureDecision({ read, error, now }) {
   }
   const stays = read.armed
     ? `auto-merge on PR #${String(read.pr)} stays armed and the ticket In review`
-    : "nothing was cancelled and the ticket stays In review";
+    : "this ship leaves the PR as it is and the ticket In review";
   return {
     ...refuse(
       `could not read ${read.subject} within ${duration(read.limitMs)}: ${read.what} (${error})`,

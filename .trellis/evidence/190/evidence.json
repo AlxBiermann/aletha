@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 190,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A dying watch or list call is not a failed check; a failed check still refuses and disarms; at the deadline ship keeps auto-merge armed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs -t \"watch call failure\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/190/P1.txt",
+      "sourceHash": "aa8bda4312478fcbe2492bb07960d3e58560c3698a0ed917b0edd3a742d4315d",
+      "changeHash": "12bc96ebdfaae3a4d8028151df656ac3238cdca0af323a09849915567350251a"
+    },
+    {
+      "id": "P2",
+      "claim": "A failed gh pr view or check-runs read in the head, protected-paths, new-head and merge waits is read again; at the merge deadline auto-merge stays armed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs tools/ticket/catch-up.test.mjs -t \"read failure\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/190/P2.txt",
+      "sourceHash": "aa8bda4312478fcbe2492bb07960d3e58560c3698a0ed917b0edd3a742d4315d",
+      "changeHash": "12bc96ebdfaae3a4d8028151df656ac3238cdca0af323a09849915567350251a"
+    }
+  ]
+}

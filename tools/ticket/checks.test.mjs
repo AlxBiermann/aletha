@@ -165,7 +165,8 @@ describe("waitForChecks: watch call failure (#190)", () => {
     expect(error.message).toBe("a check failed (log above)");
     expect(record.said.join("\n")).toContain("failed checks: gate-exec (fail)");
     expect(record.said.join("\n")).toContain("the failing step");
-    const plan = shipPlan({ hits: [], armed: true, refused: true, keepArmed: false });
+    const keepArmed = error instanceof ArmedRefusal;
+    const plan = shipPlan({ hits: [], armed: true, refused: true, keepArmed });
     expect(plan.disarm).toBe(true);
   });
 
@@ -188,6 +189,21 @@ describe("waitForChecks: watch call failure (#190)", () => {
     const keepArmed = error instanceof ArmedRefusal;
     const plan = shipPlan({ hits: [], armed: true, refused: true, keepArmed });
     expect(plan).toMatchObject({ disarm: false, status: "In review" });
+  });
+
+  it("the deadline counts from the first reported check, also when the watch call failed", () => {
+    const noChecks = { code: 1, err: "no checks reported on the 'agent/12-x' branch" };
+    script({
+      view: [head],
+      watch: [noChecks, fail(NETWORK, PENDING_TABLE)],
+      list: [checks("pending", "pending")],
+    });
+    // every pause takes 5 min: checks appear after the first, so the deadline is at 20 min, not 15
+    const { ops, record } = opsWith({ tick: 5 * MINUTE });
+    const error = thrown(() => waitForChecks(watchOf(), ops));
+    expect(error).toBeInstanceOf(ArmedRefusal);
+    expect(record.said.filter((line) => line.includes("watching again"))).toHaveLength(3);
+    expect(record.clock).toBe(20 * MINUTE);
   });
 
   it("the human path's required-checks wait: --required on both calls, retried the same way", () => {
@@ -229,7 +245,7 @@ describe("waitForChecks and waitForProtectedCheck: read failure (#190)", () => {
     ]);
   });
 
-  it("a protected-paths read that keeps failing ends at 15 min, nothing cancelled", () => {
+  it("a protected-paths read that keeps failing ends at 15 min and leaves the PR as it is", () => {
     script({ api: [fail(NETWORK)] });
     const { ops } = opsWith({ tick: 8 * MINUTE });
     const error = thrown(() => waitForProtectedCheck({ repo: REPO, sha: SHA }, ops));
@@ -238,7 +254,7 @@ describe("waitForChecks and waitForProtectedCheck: read failure (#190)", () => {
       `could not read the protected-paths check on ${SHA.slice(0, 7)} within 15 min: gh api …/check-runs failed (${NETWORK})`,
     );
     expect(error.next).toBe(
-      "nothing was cancelled and the ticket stays In review; once GitHub answers again: node tools/ticket.mjs ship",
+      "this ship leaves the PR as it is and the ticket In review; once GitHub answers again: node tools/ticket.mjs ship",
     );
   });
 });

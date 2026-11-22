@@ -29,7 +29,7 @@ const NO_CHECKS = /no (required )?checks reported/i;
  * A failed read (`read`, see `readFailureDecision`) with the error line `error`: prints the line
  * and pauses before the deadline; at it, throws an `ArmedRefusal`.
  */
-export function unread(read, error, ops) {
+function unread(read, error, ops) {
   const decision = readFailureDecision({ read, error, now: ops.now() });
   if (decision.action === "refuse") throw new ArmedRefusal(decision.cause, decision.next);
   ops.say(decision.line);
@@ -184,6 +184,11 @@ function requiredWord({ required }) {
   return required ? "required " : "";
 }
 
+/** Checks were reported: the watch ended, or the list shows some although the watch failed. */
+function checksReported(result, listed) {
+  return result.code === 0 || (listed.buckets ?? []).length > 0;
+}
+
 /**
  * One watch call and what follows it (`waitForChecks`); true once the checks are green. After the
  * call the check list decides (`watchCallDecision`): a failed check refuses (and `ship` disarms); a
@@ -204,7 +209,7 @@ function watchStep(c, clock, ops) {
   }
   const listed = listChecks(c);
   const decision = watchCallDecision({ code: result.code, listed });
-  if (result.code === 0 || decision !== "unread") clock.watchStarted ??= called;
+  if (checksReported(result, listed)) clock.watchStarted ??= called;
   if (decision === "unread") {
     unread(checksRead(c, clock), listed.error ?? errorLine(result), ops);
     return false;
