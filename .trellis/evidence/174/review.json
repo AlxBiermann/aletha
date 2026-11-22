@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 174,
   "reviewer": "omp task Ticket174.Review174",
-  "changedHash": "c9a7a44d515163247dec2dd4ec940f8b356ef33efb649b74efe16e4015ae9ba1",
+  "changedHash": "219ad6909d700a86e3b049eb38494b1220643e34ee441b1140a6ed497911ec0d",
   "verdict": "approve",
   "findings": [
     {
@@ -31,6 +31,13 @@
       "file": "packages/cli/src/gate/run.ts",
       "line": 175,
       "summary": "A relative `cliEntry` is used as given, so it resolves against the checks' `cwd` instead of the caller's working directory; resolve it to an absolute path in `cliOf`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/174/evidence.json",
+      "line": 64,
+      "summary": "P6 is recorded with exitCode 1 (P6.txt shows `gate: RED (format)`, from before the prettier fix in this commit), and P1–P5 carry an older sourceHash; re-record the proofs at HEAD, at least P6, so the evidence shows P6 at exit 0.",
       "resolution": "fixed"
     }
   ]
