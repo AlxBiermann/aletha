@@ -1,0 +1,11 @@
+ticket start: --allow-overlap needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]

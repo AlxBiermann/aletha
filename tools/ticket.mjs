@@ -65,8 +65,23 @@ import {
   shipPrBody,
   slug,
 } from "./ticket/body.mjs";
+import {
+  checksOverlap,
+  inFlightItems,
+  nextChoice,
+  nextOverlapRefusal,
+  startOverlap,
+  withScopes,
+  worktreeStartArgs,
+} from "./ticket/overlap.mjs";
 import { SCOPE_GRAMMAR_FILE, legacyScopeNotice, predatesScopeGrammar } from "./ticket/scope.mjs";
-import { judgeKnowsSummary, summaryDecision } from "./ticket/summary.mjs";
+import {
+  OVERLAP_COMMENT,
+  judgeKnowsSummary,
+  overlapAuthors,
+  overlapTodo,
+  summaryDecision,
+} from "./ticket/summary.mjs";
 import {
   criteriaHash,
   criteriaRequired,
@@ -91,12 +106,14 @@ import {
   hasLabel,
   mergePr,
   openBlockers,
+  openIssueBodies,
   openIssues,
   openPr,
   parsePorcelainZ,
   readLiveRuleset,
   tail,
   ticketPr,
+  ticketPrUrls,
   trustedMainRed,
   upsertPr,
   useActor,
@@ -170,7 +187,7 @@ const USAGE = `usage:
   node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
                                       [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
   node tools/ticket.mjs next
-  node tools/ticket.mjs start <N> [--worktree]
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
@@ -571,39 +588,21 @@ export function othersInProgress(items, n) {
   return items.filter((item) => item.status === "In progress" && item.number !== n);
 }
 
-function cmdNext(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length) throw new UsageError("next takes no arguments");
-  const policy = ctx.policy;
-  const repo = policy.board.repo;
+/** `next`'s queue: the open Ready issues of `bodies` in `next`'s order, and the tickets in flight. */
+function nextQueue(tracker, items, bodies) {
+  const ready = readyQueue(tracker, items)
+    .filter((candidate) => bodies.has(candidate.number))
+    .map((candidate) => bodies.get(candidate.number));
+  return { ready, flights: withScopes(inFlightItems(items), bodies) };
+}
 
-  const red = openIssues(repo, "main-red", RED_FIELDS).filter(trustedMainRed);
-  if (red.length) {
-    say(`#${red[0].number} ${red[0].title}`);
-    say(`main is red; start: node tools/ticket.mjs start ${red[0].number}`);
-    return;
-  }
-
-  const tracker = trackerFor(policy);
-  const items = tracker.items();
-  const byPriority = priorityOrder(tracker);
-  const cache = new Map();
-
-  const ready = readyQueue(tracker, items);
-  for (const candidate of ready) {
-    const issue = fetchIssue(repo, candidate.number);
-    if (issue.state !== "OPEN") continue;
-    if (openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length) continue;
-    say(`#${issue.number} ${issue.title}`);
-    say(`start: node tools/ticket.mjs start ${issue.number}`);
-    return;
-  }
-
+/** `next` with nothing Ready to start: names the ticket to groom, else refuses. Always throws. */
+function refuseNothingReady(repo, tracker, items, cache) {
   const priorities = new Map(items.map((item) => [item.number, item.priority]));
   const grooming = openIssues(repo, "needs-grooming", "number,title,body,labels")
     .filter((issue) => !hasLabel(issue, "needs-human"))
     .map((issue) => ({ ...issue, priority: priorities.get(issue.number) ?? null }))
-    .sort(byPriority);
+    .sort(priorityOrder(tracker));
   for (const issue of grooming) {
     if (openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length) continue;
     throw new Refusal(
@@ -615,6 +614,38 @@ function cmdNext(args, ctx) {
     "nothing Ready and nothing to groom with closed blockers",
     "file new work with node tools/ticket.mjs new <file.md>, or ask the owner for priorities",
   );
+}
+
+function cmdNext(args, ctx) {
+  const { positional } = parseArgs(args);
+  if (positional.length) throw new UsageError("next takes no arguments");
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  const tracker = trackerFor(policy);
+  const cache = new Map();
+  let items = [];
+  const choice = nextChoice({
+    red: openIssues(repo, "main-red", RED_FIELDS).find(trustedMainRed) ?? null,
+    queue: () => {
+      items = tracker.items();
+      return nextQueue(tracker, items, openIssueBodies(repo));
+    },
+    blocked: (issue) => openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length > 0,
+    prUrl: ticketPrUrls(policy),
+    repo,
+  });
+  for (const line of choice.lines) say(line);
+  if (choice.pick !== null) {
+    const { number, title } = choice.pick;
+    say(`#${number} ${title}`);
+    say(`${choice.red ? "main is red; start" : "start"}: node tools/ticket.mjs start ${number}`);
+    return;
+  }
+  if (choice.skipped.length > 0) {
+    const refusal = nextOverlapRefusal(choice.skipped);
+    throw new Refusal(refusal.cause, refusal.next);
+  }
+  refuseNothingReady(repo, tracker, items, cache);
 }
 
 /**
@@ -761,7 +792,8 @@ function statusDecision(policy, issue, status, mainRed) {
 
 /**
  * The tracker's side of `start`: the issue's item (null when untracked; only a CI-filed main-red
- * issue may start so), its status decision, and the WIP limit. Returns `{ item, decision, pr }`.
+ * issue may start so), its status decision, and the WIP limit. Returns
+ * `{ item, items, status, mainRed, decision, pr }` (`items`: every tracker item).
  */
 function trackedStart(policy, tracker, issue) {
   const n = issue.number;
@@ -776,7 +808,8 @@ function trackedStart(policy, tracker, issue) {
       `add it as Ready (${tracker.addCommand(issue)}), or ${PICK_ANOTHER}`,
     );
   }
-  const started = statusDecision(policy, issue, item?.status ?? null, mainRed);
+  const status = item?.status ?? null;
+  const started = statusDecision(policy, issue, status, mainRed);
   const others = othersInProgress(items, n);
   if (others.length + 1 > policy.wip.maxInProgress) {
     throw new Refusal(
@@ -784,7 +817,31 @@ function trackedStart(policy, tracker, issue) {
       'finish it on its branch with node tools/ticket.mjs ship, or park it with node tools/ticket.mjs block <N> "<question>"',
     );
   }
-  return { item, ...started };
+  return { item, items, status, mainRed, ...started };
+}
+
+/**
+ * `start`'s overlap check (#160), before any state changes: on a Ready ticket that is no trusted
+ * main-red issue, refuses when `issue`'s Scope overlaps a ticket in flight (`started`: from
+ * `trackedStart`), unless `reason` is given. Returns the issue comment to post (null: none).
+ */
+function refuseOverlap(policy, issue, started, reason) {
+  if (!checksOverlap(started)) return null;
+  const others = inFlightItems(started.items, issue.number);
+  if (others.length === 0) return null;
+  const repo = policy.board.repo;
+  const flights = withScopes(others, openIssueBodies(repo));
+  const verdict = startOverlap({ issue, flights, reason, prUrl: ticketPrUrls(policy), repo });
+  for (const line of verdict.warnings) say(line);
+  if (verdict.refusal) throw new Refusal(verdict.refusal.cause, verdict.refusal.next);
+  return verdict.comment;
+}
+
+/** Posts `text` as a comment on issue `n` of `repo`. */
+function postComment(repo, n, text) {
+  withTempFile(text, (bodyFile) =>
+    ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
+  );
 }
 
 /**
@@ -849,10 +906,9 @@ function installIn(dir) {
 }
 
 /** `start --worktree` step 5: the worktree's own `start <n>`, run there, its output shown. */
-function startIn(dir, n) {
-  const result = run(process.execPath, [join(dir, "tools", "ticket.mjs"), "start", String(n)], {
-    cwd: dir,
-  });
+function startIn(dir, n, reason) {
+  const args = [join(dir, "tools", "ticket.mjs"), ...worktreeStartArgs(n, reason)];
+  const result = run(process.execPath, args, { cwd: dir });
   process.stdout.write(result.out);
   if (result.code !== 0) {
     throw new Refusal(
@@ -864,10 +920,11 @@ function startIn(dir, n) {
 
 /**
  * `start <n> --worktree`: ticket `n` in its own linked worktree beside the main checkout (the
- * first of `list`), added or resumed, with its dependencies and its own `start`; prints the
- * worktree and the line that starts a session there.
+ * first of `list`), added or resumed, with its dependencies and its own `start` (which gets
+ * `reason`, the `--allow-overlap` text, and posts its comment); prints the worktree and the line
+ * that starts a session there.
  */
-function startInWorktree(ctx, n, list) {
+function startInWorktree(ctx, n, list, reason) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
   const dir = realDir(worktreeDir(list[0].path, n));
@@ -876,30 +933,39 @@ function startInWorktree(ctx, n, list) {
   if (plan.refusal) throw new Refusal(plan.refusal.cause, plan.refusal.next);
   announceIdentity("start", ctx.identity, say);
   const issue = startableIssue(repo, n);
-  trackedStart(policy, trackerFor(policy), issue);
+  const started = trackedStart(policy, trackerFor(policy), issue);
   refuseOtherWork(repo, issue, { clean: false });
+  refuseOverlap(policy, issue, started, reason);
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   say(`start: ${plan.create ? "adding" : "resuming"} the worktree ${dir}`);
   startWorktree(plan, {
     add: (path) => gitOk(["worktree", "add", "--detach", path, BASE_REF]),
     install: installIn,
-    start: (path) => startIn(path, n),
+    start: (path) => startIn(path, n, reason),
     remove: (path) => run("git", ["worktree", "remove", path]),
   });
   say(`worktree: ${dir}`);
   say(sessionLine(dir, ctx.identity.kind));
 }
 
-function cmdStart(args, ctx) {
-  const { positional, flags } = parseArgs(args, [], ["worktree"]);
+/** start's arguments: `{ n, worktree, reason }`, `reason` the `--allow-overlap` text or undefined. */
+function startArgs(args) {
+  const { positional, flags } = parseArgs(args, ["allow-overlap"], ["worktree"]);
   if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
-  const n = issueNumber(positional[0]);
+  // One line: the comment's second line carries it, and ship's owner to-do reads that line.
+  const reason = flags["allow-overlap"]?.replace(/\s+/g, " ").trim();
+  if (reason === "") throw new UsageError("--allow-overlap needs a value");
+  return { n: issueNumber(positional[0]), worktree: flags.worktree === true, reason };
+}
+
+function cmdStart(args, ctx) {
+  const { n, worktree, reason } = startArgs(args);
   const policy = ctx.policy;
   // First, offline and before the identity mints: a branch checked out in another worktree cannot
   // be checked out here.
   const list = worktrees();
-  if (flags.worktree) {
-    startInWorktree(ctx, n, list);
+  if (worktree) {
+    startInWorktree(ctx, n, list, reason);
     return;
   }
   const held = startHolderRefusal({ list, prefix: policy.branchPrefix, n, current: toplevel() });
@@ -908,15 +974,21 @@ function cmdStart(args, ctx) {
   announceIdentity("start", ctx.identity, say);
   const issue = startableIssue(repo, n);
   const tracker = trackerFor(policy);
-  const { item, decision, pr } = trackedStart(policy, tracker, issue);
+  const started = trackedStart(policy, tracker, issue);
   refuseOtherWork(repo, issue);
+  const comment = refuseOverlap(policy, issue, started, reason);
 
   const inProgress = tracker.option("Status", "In progress");
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
-  if (decision.disarm) disarmAutoMerge(repo, pr.number);
-  if (decision.setStatus) tracker.set(item?.ref ?? tracker.add(issue), inProgress);
+  if (started.decision.disarm) disarmAutoMerge(repo, started.pr.number);
+  // Before the status: a failure in between leaves a Ready ticket, whose rerun checks again.
+  if (comment !== null) {
+    postComment(repo, n, comment);
+    say(comment);
+  }
+  if (started.decision.setStatus) tracker.set(started.item?.ref ?? tracker.add(issue), inProgress);
   rmSync(markerPath(n), { force: true });
   printStarted(tracker, issue, branch, resumed);
 }
@@ -1348,7 +1420,7 @@ function shipStart(ctx) {
   const board = trackerFor(policy);
   const inReview = board.option("Status", "In review");
   const done = board.option("Status", "Done");
-  const issue = fetchIssue(repo, n);
+  const issue = fetchIssue(repo, n, { comments: true });
   return { policy, repo, facts, branch, n, earlier, evidenceDir, board, inReview, done, issue };
 }
 
@@ -1491,6 +1563,19 @@ function pushBranch({ branch, runsGate }) {
   }
 }
 
+/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
+function ambientLogin() {
+  const result = gh(["api", "user", "--jq", ".login"]);
+  return result.code === 0 ? result.stdout.trim() || null : null;
+}
+
+/** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
+function shipOverlapTodo({ issue, facts, policy }) {
+  const comments = issue.comments ?? [];
+  if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
+  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+}
+
 /**
  * (6) pull request; protection comes from main's policy and this branch's, never this one alone.
  * A new PR shows the to-dos known now and is edited once the plan settles only if they change;
@@ -1511,6 +1596,7 @@ function openShipPr(s) {
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
+    overlap: shipOverlapTodo(s),
     policy,
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
@@ -1671,10 +1757,7 @@ function cmdBlock(args, ctx) {
       const view = ghJson(["issue", "view", String(n), "-R", repo, "--json", "comments"]);
       return (view.comments ?? []).at(-1)?.body ?? null;
     },
-    postComment: (text) =>
-      withTempFile(text, (bodyFile) =>
-        ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
-      ),
+    postComment: (text) => postComment(repo, n, text),
   });
   if (!posted) say(`block: #${n} already has this question as its last comment`);
   say(`blocked: #${n} (label needs-human, status Backlog); stop here`);
