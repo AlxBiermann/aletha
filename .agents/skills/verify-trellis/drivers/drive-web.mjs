@@ -209,6 +209,17 @@ async function driveMediaRefusals(origin) {
       "trace start",
     ),
   );
+  for (const title of [" ", "two\nlines"]) {
+    await step(origin, {
+      label: `a chapter title ${JSON.stringify(title)} exits 1 before Playwright runs`,
+      args: ["video", "chapter", title],
+      exit: 1,
+      oneLine: true,
+      includes: [
+        `drive web: video chapter takes a non-blank title on one line, got ${JSON.stringify(title)}`,
+      ],
+    });
+  }
 }
 
 /** The WebM header: EBML magic `1a 45 df a3`, then the DocType element `42 82 84 "webm"`. */

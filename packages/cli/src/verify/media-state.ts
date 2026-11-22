@@ -1,8 +1,10 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VideoChaptersError, parseMediaState } from "@trellis/core";
 import type { MediaState } from "@trellis/core";
 import { DriveWebError } from "./failure.ts";
+import { reasonOf, suggest } from "./session.ts";
+import type { Context } from "./session.ts";
 
 // What runs in a session between two calls of `trellis drive web`: nothing but Playwright's own
 // session survives a call, so the running video (name, start time, chapters so far) and trace
@@ -11,49 +13,58 @@ import { DriveWebError } from "./failure.ts";
 
 const STATE_FILE = "media-state.json";
 
-/** The media state of the session whose output directory is `out`; `{}` when the file is missing. */
-export function readState(out: string, session: string): MediaState {
-  const file = join(out, STATE_FILE);
-  let text: string;
+/** The media state of `ctx`'s session; `{}` when there is no state file. */
+export function readState(ctx: Context): MediaState {
+  const file = join(ctx.out, STATE_FILE);
+  let reason: string;
   try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return {};
-  }
-  try {
-    return parseMediaState(JSON.parse(text));
+    return parseMediaState(JSON.parse(readFileSync(file, "utf8")));
   } catch (error) {
-    const reason = error instanceof VideoChaptersError ? error.issues[0] : String(error);
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return {};
+    reason = error instanceof VideoChaptersError ? (error.issues[0] ?? "") : reasonOf(error);
+  }
+  throw new DriveWebError(
+    `cannot read ${file} (${reason}); run \`${suggest(ctx, "open <url>")}\` to start over`,
+  );
+}
+
+/** Writes `state` atomically (temporary file, then rename); removes the file when nothing runs. */
+export function writeState(ctx: Context, state: MediaState): void {
+  const file = join(ctx.out, STATE_FILE);
+  const temporary = `${file}.${String(process.pid)}.tmp`;
+  try {
+    if (state.video === undefined && state.trace === undefined) {
+      rmSync(file, { force: true });
+      return;
+    }
+    writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`);
+    renameSync(temporary, file);
+  } catch (error) {
+    rmSync(temporary, { force: true });
     throw new DriveWebError(
-      `cannot read ${file} (${reason ?? "invalid"}); run \`trellis drive web open <url> --session ${session}\` to start over`,
+      `cannot write ${file} (${reasonOf(error)}); run \`${suggest(ctx, "close")}\` to discard the recording`,
     );
   }
 }
 
-/** Writes `state` atomically (temporary file, then rename); removes the file when nothing runs. */
-export function writeState(out: string, state: MediaState): void {
-  const file = join(out, STATE_FILE);
-  if (state.video === undefined && state.trace === undefined) {
-    rmSync(file, { force: true });
-    return;
-  }
-  const temporary = `${file}.${String(process.pid)}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`);
-  renameSync(temporary, file);
-}
-
 /**
- * Removes the state file and returns what it held, `{}` when it is missing or unreadable: the
- * session restarts or ends, so whatever it recorded is gone either way.
+ * Removes the state file (whatever is at its path) and returns what it held, `{}` when it is
+ * missing or unreadable: the session restarts or ends, so whatever it recorded is gone either way.
  */
-export function takeState(out: string, session: string): MediaState {
+export function takeState(ctx: Context): MediaState {
   let state: MediaState;
   try {
-    state = readState(out, session);
+    state = readState(ctx);
   } catch {
     state = {};
   }
-  const file = join(out, STATE_FILE);
-  if (existsSync(file)) rmSync(file, { force: true });
+  const file = join(ctx.out, STATE_FILE);
+  try {
+    rmSync(file, { force: true, recursive: true });
+  } catch (error) {
+    // ENOTDIR: the output directory is a file, so there is no state; `open` refuses it next.
+    if (error instanceof Error && "code" in error && error.code === "ENOTDIR") return state;
+    throw new DriveWebError(`cannot remove ${file} (${reasonOf(error)}); remove it by hand`);
+  }
   return state;
 }

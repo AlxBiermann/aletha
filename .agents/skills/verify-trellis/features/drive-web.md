@@ -82,16 +82,20 @@ status: verified
   the running video (name, start time, chapters) and trace (name), written through a temporary
   file and a rename. `open` and `close` remove it, delete a partial file of an unfinished
   recording and print `drive web: discarded the unfinished video "<n>"` (or `trace`) per
-  recording; an unreadable state file goes without a word. Every call of a session needs the same
-  `--out`.
+  recording; a corrupt state file goes without a word, and whatever sits at its path (even a
+  directory) is removed. Every call of a session needs the same `--out`.
 - Media refusals, one `drive web:` line each, exit 1: `video chapter` or `video stop` with no video
   and `trace stop` with no trace name `trellis drive web video start|trace start --session <s>`
   without calling Playwright; a second `video start` or `trace start` names the stop; a blank or
   multi-line title is refused before Playwright runs. When Playwright's answer shows the recording
   is gone (`No videos were recorded.`, `Must start tracing before stopping`, or a session that is
   not open), the state entry is dropped and the line names the start again (or #159's `open` line
-  for a closed session); a state file that cannot be read names `open`; a video or trace Playwright
-  reported without a file is `Playwright reported <path> but wrote no file`.
+  for a closed session). A start Playwright refuses because it already records (state lost, or
+  another `--out`) names `close`. A state file that cannot be read names `open`; one that cannot
+  be written names `close`; a chapter file that cannot be written names the video and says the
+  chapters are lost; a video or trace Playwright reported without a file is
+  `Playwright reported <path> but wrote no file`. Suggested commands carry a chosen `--out`
+  (shell-quoted when it holds other characters than letters, digits, `_`, `.`, `/` and `-`).
 
 ## How to get to it (user POV)
 
@@ -121,6 +125,7 @@ succeed and the next snapshot shows `Hello, Ada`; `console` lists the warning an
 `[LOG] greeted Ada`; `screenshot` prints `.trellis/.cache/drive/<session>/screenshot-1.png` and
 the file starts with the PNG signature `89 50 4e 47`; `click #missing` exits 1 with one line.
 Media: `video chapter`, `video stop` and `trace stop` before any start exit 1 naming the start;
+a blank and a two-line chapter title exit 1 with one line before Playwright runs;
 `video start` prints `video-1.webm`, a second one exits 1 naming `video stop`; chapter `Greeting`,
 `fill #name Grace`, `click #greet`, chapter `Done`; `video stop` prints the video, the chapter file
 and both titles; the video starts with `1a 45 df a3` and has DocType `webm`; the chapter file has

@@ -11,10 +11,10 @@ import { z } from "zod";
 /** What follows a video's name in its chapter file name: `video-1.webm` → `video-1.chapters.json`. */
 export const VIDEO_CHAPTERS_SUFFIX = ".chapters.json";
 
-/** A drive name (`--name`, `--session`): lower-case letters, digits and inner dashes. */
-const DRIVE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** A drive name (`--session`, `--name` of `trellis drive web`): lower-case letters, digits, inner dashes. */
+export const DRIVE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /** A video file name `video stop` writes: a drive name plus `.webm`. */
-const VIDEO_FILE = /^[a-z0-9][a-z0-9-]{0,62}\.webm$/;
+const VIDEO_FILE = new RegExp(`${DRIVE_NAME.source.slice(0, -1)}\\.webm$`);
 
 const chapterSchema = z.strictObject({
   title: z

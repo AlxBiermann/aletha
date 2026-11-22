@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { parseVideoChapters } from "@trellis/core";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
   drive,
   expectOneLine,
   out,
+  tempDir,
   workspace,
 } from "./drive-web-harness.ts";
 import type { Workspace } from "./drive-web-harness.ts";
@@ -117,6 +118,19 @@ describe("drive web media", () => {
     writeFileSync(join(out(ws), STATE), "{ half");
     expect(drive(ws, ["close"]).out).toBe("closed: session trellis was not open\n");
     expect(existsSync(join(out(ws), STATE))).toBe(false);
+  });
+
+  it("a state path that is no file refuses with open, and open removes it", () => {
+    const ws = workspace();
+    mkdirSync(join(out(ws), STATE, "x"), { recursive: true });
+    const refused = drive(ws, ["video", "start"]);
+    expect(refused.code).toBe(1);
+    expect(refused.out).toMatch(
+      /^drive web: cannot read .*media-state\.json \(.*\); run `trellis drive web open <url> --session trellis` to start over\n$/,
+    );
+    expect(drive(ws, ["open", "http://localhost:8080/"]).code).toBe(0);
+    expect(existsSync(join(out(ws), STATE))).toBe(false);
+    expect(drive(ws, ["video", "start"]).code).toBe(0);
   });
 });
 
@@ -229,6 +243,63 @@ describe("drive web media refuses", () => {
     expect(unreadable.code).toBe(1);
     expect(unreadable.out).toMatch(
       /^drive web: cannot read .*media-state\.json \(video\.name: .*\); run `trellis drive web open <url> --session trellis` to start over\n$/,
+    );
+  });
+
+  it("a start Playwright refuses because it already records, naming close", () => {
+    const replies = {
+      "video-start": {
+        out: "### Error\nError: Video recording has already been started.\n",
+        code: 1,
+      },
+      "run-code": {
+        out: "### Error\nError: tracing.start: Tracing has been already started\n",
+        code: 1,
+      },
+    };
+    for (const kind of ["video", "trace"]) {
+      const ws = workspace();
+      const result = drive(ws, [kind, "start"], { replies });
+      expect(result.code).toBe(1);
+      expectOneLine(
+        result.out,
+        `drive web: session "trellis" already records a ${kind} that Trellis has no state for (another --out, or its state file was removed); run \`trellis drive web close --session trellis\` and open the session again`,
+      );
+      expect(existsSync(join(out(ws), STATE))).toBe(false);
+    }
+  });
+
+  it("suggested commands carry a chosen --out, quoted when it needs it", () => {
+    const ws = workspace();
+    const plain = tempDir();
+    expect(drive(ws, ["video", "stop", "--out", plain]).out).toContain(
+      `run \`trellis drive web video start --session trellis --out ${plain}\` first`,
+    );
+    const spaced = join(tempDir(), "it's here");
+    expect(drive(ws, ["trace", "stop", "--out", spaced]).out).toContain(
+      `run \`trellis drive web trace start --session trellis --out '${spaced.replace("'", "'\\''")}'\` first`,
+    );
+  });
+
+  it("a state or chapter file that cannot be written, as one line naming the way out", () => {
+    const ws = workspace();
+    steps(ws, [["video", "start"]]);
+    chmodSync(out(ws), 0o555);
+    try {
+      const result = drive(ws, ["video", "chapter", "Intro"]);
+      expect(result.code).toBe(1);
+      expect(result.out).toMatch(
+        /^drive web: cannot write .*media-state\.json \(.*\); run `trellis drive web close --session trellis` to discard the recording\n$/,
+      );
+    } finally {
+      chmodSync(out(ws), 0o755);
+    }
+    mkdirSync(join(out(ws), "video-1.chapters.json", "x"), { recursive: true });
+    const stop = drive(ws, ["video", "stop"]);
+    expect(stop.code).toBe(1);
+    expectOneLine(
+      stop.out.replace(/ \(EISDIR[^)]*\)/, " (EISDIR)"),
+      "drive web: cannot write .trellis/.cache/drive/trellis/video-1.chapters.json (EISDIR); the video is at .trellis/.cache/drive/trellis/video-1.webm, its chapters are lost",
     );
   });
 });

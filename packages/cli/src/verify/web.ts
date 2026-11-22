@@ -1,5 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DRIVE_NAME } from "@trellis/core";
 import { DriveWebError, failureLine } from "./failure.ts";
 import {
   discardRecordings,
@@ -38,8 +39,6 @@ export interface WebOptions {
   name?: string | undefined;
 }
 
-/** A session name and a file name: lower-case letters, digits and inner dashes. */
-const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
 /** The Playwright CLI config `open` writes into the output directory. */
 const CONFIG_FILE = "cli.config.json";
@@ -72,8 +71,8 @@ function openOrigins(url: string, extra: readonly string[]): string[] {
 }
 
 function checkName(value: string, option: string): void {
-  if (!NAME_PATTERN.test(value)) {
-    throw new DriveWebError(`${option} "${value}" does not match ${NAME_PATTERN.source}`);
+  if (!DRIVE_NAME.test(value)) {
+    throw new DriveWebError(`${option} "${value}" does not match ${DRIVE_NAME.source}`);
   }
 }
 
@@ -221,7 +220,9 @@ export function runWebAction(
     const exe = findPlaywright(cwd, process.env, cliDir);
     const out = outDir(cwd, options.session, options.out);
     const session = { exe, name: options.session, env: childEnv(process.env, out) };
-    HANDLERS[action]({ session, args, out, base: baseDir(cwd), origins, name: options.name });
+    const outOption = options.out === undefined ? undefined : out;
+    const base = baseDir(cwd);
+    HANDLERS[action]({ session, args, out, outOption, base, origins, name: options.name });
     return 0;
   } catch (error) {
     if (!(error instanceof DriveWebError)) throw error;

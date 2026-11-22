@@ -9,9 +9,26 @@ export interface Context {
   readonly session: Session;
   readonly args: readonly string[];
   readonly out: string;
+  /** `out` when the caller chose it with `--out`, so suggested commands carry it along. */
+  readonly outOption: string | undefined;
   readonly base: string;
   readonly origins: readonly string[];
   readonly name: string | undefined;
+}
+
+/** `trellis drive web <words>` for `ctx`'s session, with its `--out` (shell-quoted) when chosen. */
+export function suggest(ctx: Context, words: string): string {
+  const dir = ctx.outOption;
+  const out =
+    dir === undefined
+      ? ""
+      : ` --out ${/^[\w./-]+$/.test(dir) ? dir : `'${dir.replaceAll("'", `'\\''`)}'`}`;
+  return `trellis drive web ${words} --session ${ctx.session.name}${out}`;
+}
+
+/** The message of a caught error, for a `drive web:` line. */
+export function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Runs one Playwright call of `ctx`; a failure becomes its one-line explanation. */
@@ -26,9 +43,8 @@ export function makeOut(out: string): string | undefined {
   try {
     return mkdirSync(out, { recursive: true });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
     throw new DriveWebError(
-      `cannot create the output directory ${out} (${reason}); pass --out with a writable directory`,
+      `cannot create the output directory ${out} (${reasonOf(error)}); pass --out with a writable directory`,
     );
   }
 }
@@ -50,7 +66,6 @@ export function replaceable(file: string, shown: string): void {
   try {
     rmSync(file, { force: true });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new DriveWebError(`cannot replace ${shown} (${reason}); pass another --name`);
+    throw new DriveWebError(`cannot replace ${shown} (${reasonOf(error)}); pass another --name`);
   }
 }
