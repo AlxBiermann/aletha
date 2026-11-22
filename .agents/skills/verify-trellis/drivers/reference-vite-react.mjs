@@ -3,7 +3,7 @@
 // fixtures"). Needs the fixture's own install; builds with its Vite into a temp dir and serves the
 // build from this process on 127.0.0.1, port 0, so no dev or preview server is left running.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, rmdirSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, rmdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { BIN, DriveFailure, ENV, FIXTURES, ROOT, makeTempDir, node } from "../scripts/drive.mjs";
@@ -21,6 +21,7 @@ const INSTALL =
 const SESSION = `reference-vite-react-${process.pid}`;
 /** Where `trellis drive web` keeps the session's files by default. */
 const OUT = join(ROOT, ".trellis/.cache/drive", SESSION);
+const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
 /** The CLI's environment: no fake Playwright and no Playwright test hooks from the caller. */
 const DRIVE_ENV = Object.fromEntries(
   Object.entries(ENV).filter(
@@ -55,7 +56,7 @@ function serve(dir) {
   const server = createServer((request, response) => {
     const path = normalize(new URL(request.url, "http://localhost").pathname);
     const file = join(dir, path === "/" ? "index.html" : path);
-    if (!file.startsWith(dir) || !existsSync(file)) {
+    if (!file.startsWith(dir) || !existsSync(file) || !statSync(file).isFile()) {
       response.writeHead(404).end();
       return;
     }
@@ -70,10 +71,10 @@ function serve(dir) {
   });
 }
 
-/** Runs the CLI in ROOT without blocking the server; resolves to `{ code, out }`. */
-function run(args) {
+/** Runs `command args` in ROOT without blocking the server; resolves to `{ code, out }`. */
+function run(command, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [BIN, ...args], { cwd: ROOT, env: DRIVE_ENV });
+    const child = spawn(command, args, { cwd: ROOT, env: DRIVE_ENV });
     let out = "";
     child.stdout.on("data", (chunk) => (out += chunk));
     child.stderr.on("data", (chunk) => (out += chunk));
@@ -93,7 +94,7 @@ const stable = (text, origin) =>
  */
 async function step(origin, { label, args, includes = [], excludes = [] }) {
   const argv = ["drive", "web", ...args, "--session", SESSION];
-  const { code, out } = await run(argv);
+  const { code, out } = await run(process.execPath, [BIN, ...argv]);
   const shown = stable(out.endsWith("\n") || out === "" ? out : `${out}\n`, origin);
   console.log(`## ${label}`);
   const words = argv.map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg));
@@ -139,7 +140,7 @@ async function driveTodos(origin, snapshot) {
   await step(origin, {
     label: "the page asks for a todo and lists none",
     args: ["snapshot"],
-    includes: ["Enter a todo first"],
+    includes: ["alert [ref=", "]: Enter a todo first"],
     excludes: ["listitem"],
   });
   await step(origin, {
@@ -198,6 +199,11 @@ async function driveApp(origin) {
     args: ["close"],
     includes: ["closed: session <session>"],
   });
+  const list = await run(PLAYWRIGHT, ["cli", "list"]);
+  const listed = list.code === 0 && /### Browsers|\(no browsers\)/.test(list.out);
+  if (!listed) throw new DriveFailure(`playwright cli list failed: exit ${list.code}`);
+  if (list.out.includes(`- ${SESSION}:`)) throw new DriveFailure("the session survived close");
+  console.log("playwright cli list: the session is gone\n");
 }
 
 export default async function drive() {
@@ -205,7 +211,7 @@ export default async function drive() {
   try {
     await driveApp(origin);
   } finally {
-    await run(["drive", "web", "close", "--session", SESSION]);
+    await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION]);
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     rmSync(OUT, { recursive: true, force: true });

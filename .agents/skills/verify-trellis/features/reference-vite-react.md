@@ -28,7 +28,8 @@ Install the fixture once (its own workspace, outside the root install):
 `pnpm --dir fixtures/reference/vite-react install --frozen-lockfile --ignore-scripts`. Build and
 serve it with `pnpm --dir fixtures/reference/vite-react run build` and
 `pnpm --dir fixtures/reference/vite-react run preview` (or `run dev` while editing), then drive it
-from the repo: `trellis drive web open http://127.0.0.1:4173/`, `trellis drive web snapshot`,
+from the repo: `trellis drive web open http://localhost:4173/` (`vite preview` listens on
+`localhost`, which is `::1` on macOS, so `127.0.0.1:4173` refuses), `trellis drive web snapshot`,
 `trellis drive web click e5`, `trellis drive web fill e9 "Buy milk"`,
 `trellis drive web press Enter`, `trellis drive web console`, `trellis drive web close`.
 `pnpm --dir fixtures/reference/vite-react run smoke` builds, starts `vite preview` on a free port,
@@ -46,11 +47,13 @@ the repo root with session `reference-vite-react-` plus the PID, printing `<orig
 shows the heading `Trellis reference app`, `button "Count: 0"`, `textbox "New todo"`,
 `button "Add"` and `checkbox "Dark mode"`; a click on the counter's ref, then `snapshot` shows
 `button "Count: 1"`; a click on `Add` with the input empty, then `snapshot` shows
-`Enter a todo first` and no list item; `fill` on the textbox ref with `Buy milk` and
+`alert … : Enter a todo first` and no list item; `fill` on the textbox ref with `Buy milk` and
 `press Enter`, then `snapshot` lists `Buy milk` and the alert is gone; a click on the checkbox,
 then `snapshot` shows `checkbox "Dark mode" [checked]`; `console` lists
-`[INFO] reference app ready`; `close` prints `closed: session <session>`. Every step must exit 0.
-A `finally` closes the session, stops the server and removes the session's output directory; the
+`[INFO] reference app ready`; `close` prints `closed: session <session>`, and `playwright cli list`
+no longer shows the session. Every step must exit 0. The static server answers 404 for anything
+that is not a file of the build. A `finally` closes the session, stops the server and removes the
+session's output directory; the
 temp build is removed when the process ends. Not a proof criterion re-run in CI: `gate-exec` has
 no fixture install and no network to make one; the `fixtures` job installs, builds and runs the
 HTTP smoke instead.

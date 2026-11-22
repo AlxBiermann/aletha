@@ -25,9 +25,11 @@ on:
 permissions:
   contents: read
 
+# Only pull-request runs cancel each other: a push to main and the weekly run share the ref and
+# must both keep their verdict.
 concurrency:
-  group: fixtures-${{ github.ref }}
-  cancel-in-progress: true
+  group: fixtures-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   discover:

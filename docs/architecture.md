@@ -1276,7 +1276,9 @@ only adds a folder. The Vite/React fixture came first (#161).
   `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX
   in `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`).
   Build output stays git-ignored. A fixture's manifest, workspace file and lockfile are agent
-  paths too, outside `ci:audit` (root lockfile only), until #216 makes them owner paths.
+  paths too, outside `ci:audit` (root lockfile only), until #216 makes them owner paths; so is a
+  fixture-level `.pnpmfile.*` (the policy protects it only at the root), which runs during
+  `pnpm install` even with `--ignore-scripts`, and #216 covers it too.
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
