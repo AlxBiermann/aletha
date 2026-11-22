@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/155/P1.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^✔ evidence$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/155/P2.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "P1: stale, files this branch changes differ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/155/P3.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^evidence-unchanged$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/155/P4.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Test Files +2 passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/155/P5.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     },
     {
       "id": "P6",
@@ -65,8 +65,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/155/P6.txt",
-      "sourceHash": "109287dac4b0fe090972fcd72876c2a541a4e3ae51c09b3ebc6cc08ef03b0b6d",
-      "changeHash": "c391a68ec2fbc44cc992d168b6542187c69a5609447db4fe266076b2b9d41e72"
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
+    },
+    {
+      "id": "P7",
+      "claim": "format, lint, test, skills, agents-md and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,skills,agents-md,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/155/P7.txt",
+      "sourceHash": "ee69fad7ade1259578e55c2c96309fb00b4254c90d4fd4ade0128e3040161a06",
+      "changeHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35"
     }
   ]
 }

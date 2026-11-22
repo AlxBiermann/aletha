@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 155,
+  "reviewer": "omp task Ticket155.Review155",
+  "changedHash": "65ff8e6e70580b631036683cb6d4f387f7324c63143e170ba0da08be70827b35",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/evidence/bundles.test.ts",
+      "line": 52,
+      "summary": "This test reads every repo bundle with the strict core schema, and it now fails on `.trellis/evidence/155/evidence.json` with 'runs.N: Unrecognized key: \"changeHash\"' (`pnpm gate --only lint,format,test` → `gate: RED (test)`). The ticket says nothing reads these bundles with the product, but this test does. So `gate-exec` (exec phase, this PR's tools) and P7 are red, and every later bundle would break it too. Fix: in this PR, let `packages/core/src/evidence.ts` `runSchema` accept an optional lowercase-sha256 `changeHash` (the core part of #192), or block on that, and amend the ticket scope and summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/source-hash.test.mjs",
+      "line": 209,
+      "summary": "The 'is the review's changedHash on the same tree' test is circular: `changedHash(root)` now just returns `branchHash(root)`, so it proves nothing about matching origin/main's `changedHash`. Main's `review` check depends on that match; I confirmed by hand that it holds (main's `review.mjs hash` equals the new one on the same tree). Fix: pin the expected value against the old algorithm, for example a golden hash or explicit `hashEntries` over `reviewedFiles(changedFiles())`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/155/summary.md",
+      "line": 25,
+      "summary": "The summary says older open PRs show stale proofs only 'in the local gate'. Once this merges, the required `gate` CI check, judged by main's new tools, also reports their runs as 'recorded without changeHash' after any push or 'Update branch', so each open PR needs one `ship` before it can merge. Say so, and drop or qualify 'nothing reads this repo's bundles with the product', which `bundles.test.ts` contradicts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/review.mjs",
+      "line": 164,
+      "summary": "`reviewCheck` (and `ship` at `tools/ticket.mjs:1289`) compute `changedFiles` (merge-base, diff, ls-files spawns), then `changedHash()` → `branchHash` computes it again, on the gate and ship hot paths. The required-file set also uses the literal \"origin/main\" while the hash uses `BASE_REF`. Fix: let `branchHash` take the already-computed file list, or have `changedFiles` callers reuse one result with `BASE_REF`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 758,
+      "summary": "'`rerun` keeps a run byte-identical while its `changeHash` matches' leaves out that a changed exit code or `--expect-output` verdict also rewrites the run. Add those conditions, as `rewriteReason` and the work-ticket step 8 do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/155/criteria.json",
+      "line": null,
+      "summary": "The frozen P2 still expects 'proof runs current', while the issue and the recorded run use '^✔ evidence$'. Record the change with `node tools/ticket.mjs ship --criteria-changed \"<reason>\"` so coverage and the owner's criteria-change to-do match the deviation the summary states.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1289,
+      "summary": "The issue body of #155 still contradicts the code in two places: the Scope line says '`tools/ticket.mjs` the `changedHash` call in `ship` (no file list)', but `ship` now passes `reviewed`, as the Review record paragraph says; and the Design bullet 'The strict schema there rejects `changeHash`, and nothing reads this repo's bundles with the product today' contradicts the corrected Product side paragraph. Edit both lines of the issue body to match.",
+      "resolution": "fixed"
+    }
+  ]
+}
