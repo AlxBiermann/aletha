@@ -58,8 +58,9 @@ status: verified
 ## How to get to it (user POV)
 
 A consumer's flat config imports the plugin and spreads nothing: `configs.node` is one config
-object. Until the bundle of #170 the entry is the source file, loaded by Node >= 24 through type
-stripping (a relative path, or `@trellis/eslint-plugin` as a workspace dependency):
+object. In this repo the entry is the source file, loaded by Node >= 24 through type stripping (a
+relative path, or `@trellis/eslint-plugin` as a workspace dependency); a gate config loads the
+promoted bundle `tools/vendor/eslint-plugin.mjs` instead (feature `eslint-plugin-bundle`):
 
     import tseslint from "typescript-eslint";
     import trellis from "../../packages/eslint-plugin/src/index.ts";
@@ -75,7 +76,7 @@ prints four errors, each ending in `trellis/no-imperative-timers`, and exits 1; 
 and exits 1; on `fixtures/eslint-plugin/node/clean.ts` it prints nothing and exits 0. A layer that
 may use timers or comments is a config entry after the preset (`ignores`, or the rule `off` for
 its `files`). This repo's own lint does not load the plugin yet: #171 turns the preset on through
-the ratchet from the bundle of #170, with `trellis/no-comments` off until the owner decides on #16.
+the ratchet from the promoted bundle, with `trellis/no-comments` off until the owner decides on #16.
 
 ## Driving it with the CLI harness
 
@@ -99,8 +100,8 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
   every file below it, and `**/eslint.config.*` is a protected path.
 - Node strips types only outside `node_modules`: the plugin loads from `packages/eslint-plugin/src`
   (directly or through pnpm's workspace symlink, whose real path is in the repo); a copy under
-  `node_modules` fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is why the gate
-  will load the promoted bundle instead (#170, #171).
+  `node_modules` fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is why a gate
+  config loads the promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171).
 - The rule tests run ESLint's `RuleTester` inside vitest (`RuleTester.describe`, `it`, `itOnly`
   set from vitest); TS cases use `typescript-eslint`'s parser. A new rule's test copies those three
   lines.
