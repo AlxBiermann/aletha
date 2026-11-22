@@ -57,6 +57,17 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export {
+  ARTIFACT_EXTENSIONS,
+  ARTIFACT_MAX_BYTES,
+  fileRefusal,
+  noRunRefusal,
+  plannedArtifacts,
+  printedArtifacts,
+  videoChapters,
+  videoChaptersPath,
+} from "./evidence-artifacts.ts";
+export type { ArtifactFileState, ArtifactKind, EvidenceArtifact } from "./evidence-artifacts.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
