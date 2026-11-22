@@ -23,10 +23,11 @@ The ticket asked for one git worktree per ticket, so two agents can work two tic
 - I tightened the ticket before starting: the earlier design had `start --worktree` delete the worktrees of other, closed tickets. I dropped that, because one ticket's `start` would delete another ticket's folder and branch; running `ship` again in the worktree after you merged does the cleanup instead.
 - `start --worktree` creates the worktree without a branch and lets the worktree's own `start` check out or create the branch, so both ways of starting pick the branch the same way.
 - Your local `main` is never updated by a ticket in a worktree; new work branches from the freshly fetched `origin/main`, so a stale local `main` does no harm, but your checkout's tools stay old until you pull.
-- When `ship` removes the worktree after a merge, the agent session that ran it is left in a deleted folder. Its stop hook can no longer run there and lets the session end; the session is finished at that point anyway.
+- When `ship` removes the worktree after a merge, the agent session that ran it is left in a deleted folder: its stop hook no longer runs, and in Claude Code its command guard neither. `ship` says so and tells it to end; new work starts in a new session from your checkout.
+- After `awaiting human merge` in a worktree, that worktree stays on the ticket branch, so a session that keeps running there runs the gate each time it stops (up to 150 s), where your checkout used to switch back to `main`.
 - Safe parallel work still lacks: overlap-aware `next` and `start` (#158, #160), `ship` catching up when `main` moves during its wait (#157), and separating sessions from each other and from your login on one machine (#132).
 
 ## Untested until merge
 
-- A full `start --worktree`, `ship`, merge cycle against GitHub, with the label status and the worktree removed at the end (tested only against a stub `gh` and in local temporary repositories).
+- A full `start --worktree`, `ship`, merge cycle against GitHub, with the board status and the worktree removed at the end. Tested only against a stub `gh` in local temporary repositories: `start --worktree`, and `ship`'s finish after a merge (marks Done, removes the worktree, keeps a locked one); `ship`'s human-merge path in a worktree only through its plan and message functions.
 - A Claude Code and an omp session started inside a worktree, with their stop hooks firing there.

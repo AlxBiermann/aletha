@@ -3,7 +3,7 @@
 
 
  Test Files  1 passed (1)
-      Tests  15 passed (15)
-   Start at  11:07:31
-   Duration  2.09s (tests 99%)
+      Tests  17 passed (17)
+   Start at  11:18:21
+   Duration  2.73s (tests 100%)
 

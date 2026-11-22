@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/163/P1.txt",
-      "sourceHash": "8c5f0e9c9f24c1ab46a50111f7fadfe115f261fffdeb6526088e711a1a2f5054",
-      "changeHash": "409e94a3de7c8591e9d2f4d7695cb4025bcd3c15dc363c8cbc9598c4e4895e77"
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/163/P2.txt",
-      "sourceHash": "8c5f0e9c9f24c1ab46a50111f7fadfe115f261fffdeb6526088e711a1a2f5054",
-      "changeHash": "409e94a3de7c8591e9d2f4d7695cb4025bcd3c15dc363c8cbc9598c4e4895e77"
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "#999 has a worktree at <copy>/\\.wt-999",
       "exitCode": 1,
       "transcript": ".trellis/evidence/163/P3.txt",
-      "sourceHash": "8c5f0e9c9f24c1ab46a50111f7fadfe115f261fffdeb6526088e711a1a2f5054",
-      "changeHash": "409e94a3de7c8591e9d2f4d7695cb4025bcd3c15dc363c8cbc9598c4e4895e77"
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     },
     {
       "id": "P4",
@@ -43,19 +43,19 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/163/P4.txt",
-      "sourceHash": "8c5f0e9c9f24c1ab46a50111f7fadfe115f261fffdeb6526088e711a1a2f5054",
-      "changeHash": "409e94a3de7c8591e9d2f4d7695cb4025bcd3c15dc363c8cbc9598c4e4895e77"
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     },
     {
       "id": "P5",
-      "claim": "start --worktree against the stub gh creates <repo>-worktrees/<N> on the branch with dependencies, prints worktree: and next:, resumes, and refuses a foreign directory",
+      "claim": "start --worktree against the stub gh creates <repo>-worktrees/<N> on the branch with dependencies (also through a symlinked worktrees dir), prints worktree: and next:, resumes, refuses a foreign directory; after the merge ship in the worktree marks it Done and removes it, keeping a locked one",
       "command": "pnpm exec vitest run tools/ticket.test.mjs -t \"start --worktree\"",
       "expectExit": 0,
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/163/P5.txt",
-      "sourceHash": "8c5f0e9c9f24c1ab46a50111f7fadfe115f261fffdeb6526088e711a1a2f5054",
-      "changeHash": "409e94a3de7c8591e9d2f4d7695cb4025bcd3c15dc363c8cbc9598c4e4895e77"
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     }
   ]
 }
