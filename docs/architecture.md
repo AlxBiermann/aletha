@@ -200,6 +200,35 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   can set these labels, as anyone with Project access can move a card. Nothing that decides a merge
   reads them (`protected-paths`, the ruleset and `CODEOWNERS` do). `trustedMainRed` keeps counting a
   `main-red` label only on an issue the Actions bot filed.
+- **Ticket `## Scope`** (#158). Every non-blank line of a ticket's `## Scope` is a bullet
+  `` - `<glob>` `` with an optional note after whitespace; only the first code span of a line is
+  the glob, and a note starting with `shared:` marks an append-only seam (a registration line, a
+  lowered baseline) that another ticket may touch too. A glob is repo-relative with the policy's
+  subset (`*` and `?` within a segment, `**` as a whole segment; `UNSUPPORTED_GLOB` in
+  `tools/lib/glob.mjs` is the one definition of what both reject) and has no whitespace, leading
+  `/`, empty segment, or `.` or `..` segment. At least one bullet is required; a bare `none` is
+  refused, since every ticket ships a PR that changes files (`.trellis/evidence/<N>/**` is
+  implicit). Protected paths may be listed; the lint says nothing about them. `parseScope` in
+  `tools/ticket/scope.mjs` reads it, `lintTicketBody` reports each bad line, and the lint runs
+  where it always did: `new --status Ready`, `lint <N>` and `start`. `ship` and `coverage` never
+  lint the body. CI's `main-red` issue (`.github/workflows/gate.yml`) lists `` - `**` ``, so it
+  stays startable.
+  - **Transition.** Tickets filed before the grammar keep their prose Scope: an issue created
+    before the committer date of the commit on `refs/remotes/origin/main` that added
+    `tools/ticket/scope.mjs` (`addedAt` in `tools/lib/git.mjs`) passes with a Scope that does not
+    parse, and `lint <N>` and `start` print a line
+    `#<N>: notice: "## Scope" predates the Scope grammar (…); accepted as written. …` that names
+    the first problem and the `gh issue edit` command. With no such commit on that ref (before the
+    merge, or no `origin/main`) or no creation time, every issue counts as older, so the queue
+    never waits for a rewrite; a stale `origin/main` (the main checkout's `start` lints before its
+    `git fetch`) errs the same way, and `start --worktree` prints the notice twice, once per
+    checkout. A ticket file of `new --status Ready` has no issue yet and always meets the grammar.
+    Legacy Scopes are rewritten when groomed or started; nothing converts them in bulk.
+  - **A promise, not an enforcement.** The parsed Scope is what the ticket says its PR will
+    change, read by tools that plan work (#160 is to keep tickets with overlapping Scope apart).
+    Nothing compares a PR's changed files with it, and the merge path is decided by the diff
+    (`protected-paths`, `agentPaths`), never by the Scope. #196 would make `ship` report changed
+    files outside the Scope.
 - **Migration.** `node tools/ticket.mjs migrate-labels [--from <export.json>] [--apply]` reads the
   Project through `github-project` (or a saved `gh project item-list --format json` export) and
   the open issues' labels, and plans the labels: one line per issue to change

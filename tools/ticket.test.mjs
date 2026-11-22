@@ -66,7 +66,7 @@ const SECTIONS = {
     "- [ ] **P1** `README.md` names `AGENTS.md` and `docs/prd.md`",
     "- [x] **P2** `pnpm gate --only format` is green",
   ].join("\n"),
-  Scope: "`README.md`",
+  Scope: "- `README.md`",
   PRD: "process",
   "Blocked by": "none",
   Playbook: "chore",
@@ -704,6 +704,48 @@ describe("pr title", () => {
     expect(prTitle(issue("x", "refactor"))).toBeNull();
     expect(prTitle(issue("x", "constructor"))).toBeNull();
     expect(prTitle({ title: "x", body: "", labels: [] })).toBeNull();
+  });
+});
+
+describe("Scope fixtures", () => {
+  const read = (path) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
+
+  /** The issue body the `main-red` job of gate.yml writes, rebuilt from its `echo` lines. */
+  function mainRedBody() {
+    const lines = read(".github/workflows/gate.yml").split("\n");
+    const start = lines.findIndex((line) => line.trim() === "{");
+    const end = lines.findIndex((line) => line.trim().startsWith('} > "$RUNNER_TEMP/body.md"'));
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return lines
+      .slice(start + 1, end)
+      .map((line) => {
+        const echo = /^\s*echo(?: "(.*)")?$/.exec(line);
+        expect(echo, `not a plain echo line: ${line}`).not.toBeNull();
+        return (echo[1] ?? "").replace(/\\([`"\\$])/g, "$1");
+      })
+      .join("\n");
+  }
+
+  it("the main-red body gate.yml writes passes the strict lint, Scope included", () => {
+    const body = mainRedBody();
+    expect(body).toContain("## Scope\n\n- `**` whatever the failing run names\n");
+    expect(lintTicketBody(body)).toEqual([]);
+  });
+
+  it("ticket-bad-related.md fails only on its ## Related line", () => {
+    const errors = lintTicketBody(
+      parseTicketFile(read("tools/fixtures/ticket-bad-related.md")).body,
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^"## Related" line "- #2: /);
+  });
+
+  it("ticket-bad-scope.md fails only on its prose ## Scope line", () => {
+    const errors = lintTicketBody(parseTicketFile(read("tools/fixtures/ticket-bad-scope.md")).body);
+    expect(errors).toEqual([
+      '"## Scope" line "Whatever the change needs." is not "- `<glob>` [note]"',
+    ]);
   });
 });
 

@@ -27,7 +27,13 @@ import {
   runFailure,
   textHash,
 } from "./lib/evidence-bundle.mjs";
-import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
+import {
+  addedAt,
+  branchPattern,
+  changedFiles,
+  currentBranch,
+  issueFromBranch,
+} from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
@@ -59,6 +65,7 @@ import {
   shipPrBody,
   slug,
 } from "./ticket/body.mjs";
+import { SCOPE_GRAMMAR_FILE, legacyScopeNotice, predatesScopeGrammar } from "./ticket/scope.mjs";
 import { judgeKnowsSummary, summaryDecision } from "./ticket/summary.mjs";
 import {
   criteriaHash,
@@ -364,6 +371,21 @@ function realDir(path) {
   return join(realpathSync(at), ...rest);
 }
 
+/**
+ * Ticket lint of the fetched `issue` of `repo`. An issue created before the Scope grammar reached
+ * `origin/main` (#158) keeps a `## Scope` that does not parse; the notice saying so is printed.
+ */
+function lintIssue(repo, issue) {
+  const body = issue.body ?? "";
+  const legacyScope = predatesScopeGrammar(issue.createdAt, addedAt(SCOPE_GRAMMAR_FILE, BASE_REF));
+  if (legacyScope) {
+    const scope = parseSections(body).sections.get("Scope") ?? "";
+    const notice = legacyScopeNotice(issue.number, scope, repo);
+    if (notice !== null) say(notice);
+  }
+  return lintTicketBody(body, { legacyScope });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Commands
 
@@ -372,7 +394,7 @@ function cmdLint(args, ctx) {
   if (positional.length !== 1) throw new UsageError("lint takes exactly one issue number");
   const n = issueNumber(positional[0]);
   const repo = ctx.policy.board.repo;
-  const errors = lintTicketBody(fetchIssue(repo, n).body ?? "");
+  const errors = lintIssue(repo, fetchIssue(repo, n));
   if (errors.length) {
     for (const error of errors) process.stderr.write(`#${n}: ${error}\n`);
     throw new Refusal(
@@ -709,7 +731,7 @@ function startableIssue(repo, n) {
   if (issue.state !== "OPEN") {
     throw new Refusal(`#${n} is ${issue.state.toLowerCase()}`, PICK_ANOTHER);
   }
-  const errors = lintTicketBody(issue.body ?? "");
+  const errors = lintIssue(repo, issue);
   if (errors.length) {
     throw new Refusal(
       `#${n} fails ticket lint:\n${errors.map((e) => `  - ${e}`).join("\n")}`,

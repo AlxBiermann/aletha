@@ -15,7 +15,7 @@ about: Agent-workable ticket
 
 ## Scope
 
-<!-- Paths this ticket may change; anything else is a follow-up ticket. -->
+<!-- Paths this ticket may change; anything else is a follow-up ticket. One bullet per line: "- `<glob>`", optionally followed by a note ("- `tools/x.mjs` new"); a note starting with "shared:" marks an append-only seam another ticket may also touch ("- `packages/cli/src/program.ts` shared: one registration line"). Globs are repo-relative: `*` and `?` within a segment, `**` as a whole segment; no whitespace, `{`, `}`, `[`, `]`, `!`, leading `/`, empty, `.` or `..` segment. Protected paths may be listed. At least one bullet; `none` is not allowed. -->
 
 ## PRD
 

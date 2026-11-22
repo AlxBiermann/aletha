@@ -7,7 +7,7 @@ import { bypassActors, rulesetIds } from "../lib/ruleset.mjs";
 import { run } from "../lib/sh.mjs";
 import { mergePrBody, prNeedsEdit } from "./body.mjs";
 
-const ISSUE_FIELDS = "number,title,body,state,url,labels,author";
+const ISSUE_FIELDS = "number,title,body,state,url,labels,author,createdAt";
 
 /** A refusal names its cause (message) and the next step; the CLI prints both. */
 export class Refusal extends Error {

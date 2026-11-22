@@ -10,7 +10,12 @@ description: Slice a requirement ticket labeled needs-grooming into Ready ticket
    Product logic first, promotion into the gate (`tools/`, human-merged) as its own ticket.
 3. Write each ticket as a file following `.github/ISSUE_TEMPLATE/ticket.md`. Proof criteria are
    observable behaviors, each provable by one command, with at least one rejecting case per
-   validator or gate. Name paths in Scope; list blockers by number. Under `## Related`, add a
+   validator or gate. Scope lists every path the PR will change, tests, fixtures and feature maps
+   included, one bullet per path: `` - `<glob>` `` with an optional note after it
+   (``- `tools/x.mjs` new``). Start the note with `shared:` for an append-only seam that other
+   tickets touch too (``- `packages/cli/src/program.ts` shared: one registration line``). Globs
+   are repo-relative with `*`, `?` and `**` only; prose belongs in `## Goal`; `new --status Ready`
+   refuses anything else. List blockers by number. Under `## Related`, add a
    `pattern` line for merged or open work whose structure the ticket should copy, and a `touches`
    line for every open ticket that changes the same files or config, so the agent expects to merge
    `main`. Delete the section when neither applies.
