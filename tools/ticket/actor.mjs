@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { CONFIG_ENV, execEnv } from "../identity/app-token.mjs";
 import { syncTokenSource } from "../identity/sync-token.mjs";
 import { run } from "../lib/sh.mjs";
-import { Refusal, actingAs, ghJson } from "./github.mjs";
+import { APP_CHECK, Refusal, actingAs, ghJson } from "./github.mjs";
 import {
   ROLLBACK,
   appGitEnv,
@@ -98,7 +98,7 @@ export function appActor({ configPath, tokens = defaultTokens(configPath), env =
     } catch (error) {
       throw new Refusal(
         `${call} must act as the GitHub App, but no installation token could be minted: ${error.message}`,
-        `fix the cause (node tools/identity/app-token.mjs check shows it; owner checklist on #29), or ${ROLLBACK}`,
+        `fix the cause (${APP_CHECK}), or ${ROLLBACK}`,
       );
     }
   };
@@ -123,7 +123,6 @@ export function appActor({ configPath, tokens = defaultTokens(configPath), env =
       return appGitEnv({ env, token, urls });
     },
     commitEnv: () => ({ ...env, ...botCommitEnv(actor.bot()) }),
-    mergeFlags: () => ["--author-email", actor.bot().email],
     ghDenied: (args, result) => ghDenied(args, result, login),
     gitDenied: (args, result) => gitDenied(args, result, login),
   };

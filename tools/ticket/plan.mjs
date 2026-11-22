@@ -81,7 +81,9 @@ function humanReason({ hits, autoMerge, protectedCheck, ruleset }) {
  * - `ruleset`: the live ruleset of `main` against `.github/ruleset-main.json` as
  *   `{ problems, error }` (`rulesetVerdict`; `error` when it could not be read), null while unread;
  * - `armed`: auto-merge may be enabled on GitHub (this ship enabled it);
- * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY).
+ * - `refused`: ship gives up after the ticket went In review (red check, timeout, BEHIND/DIRTY);
+ * - `mergeRefused`: with `refused`, it was the `gh pr merge` call GitHub refused, so the PR stays
+ *   open, ready for a merge: the ticket stays In review (#188).
  * Returns `{ path, disarm, arm, wait, status, reason }`: `path` is `human` (a human merges once
  * the checks are green; `reason` says why), `await-check` (wait for `protected-paths`, then plan
  * again), `read-ruleset` (read the ruleset, then plan again), `merge` (merge when checks are
@@ -95,10 +97,12 @@ export function shipPlan({
   protectedCheck,
   armed,
   refused = false,
+  mergeRefused = false,
   ruleset = null,
 }) {
   const plan = { disarm: armed, arm: false, wait: null, status: "In review", reason: null };
-  if (refused) return { ...plan, path: "refuse", status: "In progress" };
+  if (refused)
+    return { ...plan, path: "refuse", status: mergeRefused ? "In review" : "In progress" };
   const reason = humanReason({ hits, autoMerge, protectedCheck, ruleset });
   if (reason !== null) {
     // protected-paths is red by design on protected files; the required checks must still be
@@ -111,4 +115,14 @@ export function shipPlan({
   if (protectedCheck === null) return { ...plan, path: "await-check" };
   if (ruleset === null) return { ...plan, path: "read-ruleset" };
   return { ...plan, path: "merge", disarm: false, arm: autoMerge.mode === "native", wait: "all" };
+}
+
+/**
+ * The flags of `ship`'s one `gh pr merge` call for `autoMerge` (`policy.autoMerge`): `native` arms
+ * auto-merge, `poll` merges once the checks are green. No author address under any identity: the
+ * squash commit is authored by the PR's opener (#188).
+ */
+export function mergeCallFlags({ mode, method }) {
+  const flags = [`--${method}`, "--delete-branch"];
+  return mode === "native" ? ["--auto", ...flags] : flags;
 }

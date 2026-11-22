@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 188,
+  "reviewer": "omp task Ticket188.Review188",
+  "changedHash": "fb85ecbd43814d74cf6137c113363a6c04f9e76b943d9614109cff3d410d70d6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/github.mjs",
+      "line": 107,
+      "summary": "Under the App, a merge call that GitHub denies with a 403 or 401 is caught by `ghDenied` inside `gh()`, so its `next:` line is the permission or rollback text and never names `node tools/identity/app-token.mjs check`, although the Goal asks for that under `app`; the test at identity.test.mjs:462 does not check for it either. Fix: add the App check to the wrapped `next` (or assert in the test that it is deliberately left out).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/188/summary.md",
+      "line": 3,
+      "summary": "The summary says as fact that `ship` now arms auto-merge and that GitHub makes the App the squash author, but the proofs only show the flag is gone and its own Risks list calls both unverified; Changes bullet 2 also says every refused call under the App names `app-token.mjs check`, which is false for the 403/401 path. Fix: soften both claims (\"should arm … untested until the first App merge\") and narrow bullet 2.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/body.mjs",
+      "line": 281,
+      "summary": "Under the App, the PR body still says as fact that the squash commit is authored by `<bot email>`, while docs/architecture.md now marks this unverified. body.mjs is outside the ticket's scope and summary.md admits it, so a follow-up should soften the line or make it conditional.",
+      "resolution": "wontfix: the line states GitHub's documented attribution (the App opens the PR); the post-merge check recorded on #29 verifies it, and body.mjs is outside this ticket's scope"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1347,
+      "summary": "`inputs.armed = true` is set before the arming `mergePr`, so after a refused arm the catch block still runs `gh pr merge --disable-auto` on a PR that was never armed, and after a 403 refusal that call is denied too and adds an `also:` line. The behaviour predates this change and is harmless; the fix would be to skip the disarm when `mergeRefused` comes from the arming call.",
+      "resolution": "wontfix: predates this change; the disarm after a refused arm confirms autoMergeRequest is null, which is what \"auto-merge is not armed\" claims"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/github.mjs",
+      "line": 113,
+      "summary": "The \"node tools/identity/app-token.mjs check … owner checklist on #29\" next-step text now appears in both actor.mjs:101 and github.mjs:113 (checklist item 13). Fix: move it into one shared constant.",
+      "resolution": "fixed"
+    }
+  ]
+}
