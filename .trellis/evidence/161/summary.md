@@ -12,14 +12,17 @@ all three fixtures is written down in `docs/architecture.md`, "Reference fixture
 - New reference app: counter button, todo list with an empty-input message, dark-mode checkbox
   kept in `localStorage`, and a `reference app ready` console message; no network, clock or
   randomness. Four dependencies at exact versions: `vite` 8.3.8, `@vitejs/plugin-react` 6.3.0,
-  `react` and `react-dom` 19.3.1 (20 packages installed, none with an install script).
+  `react` and `react-dom` 19.3.1 (19 packages installed on Linux, 20 on macOS with `fsevents`;
+  none has an install script).
 - `pnpm --dir fixtures/reference/vite-react run smoke` builds the app, starts `vite preview` on a
   free local port, checks the page title, stops the server and ends with `smoke ok: vite-react`.
   Without the fixture's install it fails at once and names the install command.
 - New workflow `fixtures` (job `fixtures`, one run per fixture folder): runs on pull requests and
   pushes to `main` that touch `fixtures/reference/` or the workflow, weekly, and by hand; read-only
   permissions, no secrets, no cache, actions pinned like `gate.yml`, 10-minute limit. It is not a
-  required check.
+  required check. Its run on this pull request was green on Ubuntu 26.04 in 25 seconds (the
+  `fixtures (vite-react)` job 13 seconds: install 2.6 s, smoke 2 s):
+  https://github.com/AlxBiermann/trellis/actions/runs/45050698563
 - `trellis drive web` was driven against the built app locally (new driver and feature map
   `reference-vite-react` in the `verify-trellis` skill): open, counter click, empty and real todo,
   dark-mode checkbox, console message, close.
