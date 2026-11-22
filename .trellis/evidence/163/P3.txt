@@ -1,0 +1,2 @@
+ticket start: #999 has a worktree at <copy>/.wt-999
+next: continue there (cd <copy>/.wt-999), or remove it: git worktree remove <copy>/.wt-999
