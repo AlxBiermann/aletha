@@ -125,8 +125,12 @@ is committed, and the proof writes the files again at the same paths on every re
 `gate-exec`'s, which is why auto-numbered names are refused. At registration each path
 is a regular file of at most 25 MiB (`ARTIFACT_MAX_BYTES`) with the kind's extension (`.png`,
 `.webm`, `.zip`); a video has a valid chapter file `<stem>.chapters.json` beside it that names
-it. Nothing checks the files again later, so a reader of `artifacts[]` must expect a missing file
-until the proof has run in its checkout.
+it. `trellis evidence page` (#240) reads the list and checks every one of these guarantees again
+(plus each kind's first bytes and 50 MiB of raw bytes per page), because it runs later and possibly
+on another machine: a reader of `artifacts[]` must expect a missing file until the proof has run
+in its checkout. The page is one self-contained HTML file under
+`.trellis/.cache/evidence/<N>/evidence-<N>.html` with the media as `data:` URIs, no script and a
+CSP that allows nothing else; it is never committed.
 
 **Merging the correction queue.** Parallel PRs append to the end of `.trellis/corrections.jsonl`,
 so without help every pair of them conflicted (#58, #67, #69). `.gitattributes` marks the file
