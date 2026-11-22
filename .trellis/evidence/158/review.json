@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 158,
+  "reviewer": "omp task Ticket158.Review158",
+  "changedHash": "c96973137bec8e43dc65c63f89f2650f657b9e18125306a42cf12c0012ddeb06",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/158/summary.md",
+      "line": 21,
+      "summary": "The `After merge` list says 12 Ready tickets have an old-style Scope, but #195 is also Ready (P0, created 2026-11-22T10:44Z, before the summary commit at 10:54Z) and fails the grammar because its Scope ends in a prose line ('Protected, so `ship` ends with …'). Add 195 to the list and the loop, and change the count to 13.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/scope.mjs",
+      "line": 9,
+      "summary": "`SCOPE_FORMAT` is exported but nothing imports it (scope.test.mjs defines its own `FORMAT`), which goes against checklist item 14. Either import it in the test or drop the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/scope.test.mjs",
+      "line": 116,
+      "summary": "P2 says every case goes through `lintTicketBody`, but the 'section without bullets' test calls `parseScope(\"\\n\\n\")` directly. Through the lint, a blank Scope already hits the existing `section \"## Scope\" is empty` check, so parseScope's 'needs at least one line' branch can't be reached from the lint. Either assert the lint message too or reword the test name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 734,
+      "summary": "`startableIssue` reads the cut-off from `refs/remotes/origin/main` before `start` runs `git fetch --prune origin` (lines 881/915). A stale ref therefore lets a post-cut-off ticket through as legacy, which is the documented fail-open. Separately, `start --worktree` lints twice, once in the main checkout and once via `startIn`, so the notice prints twice. Acceptable as is; it could be noted in the docs or deduplicated.",
+      "resolution": "fixed"
+    }
+  ]
+}

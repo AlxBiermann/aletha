@@ -1,0 +1,9 @@
+$ node tools/gate/run.mjs --only format,lint,test,skills,actions-pinned,ratchet
+✔ format
+✔ lint
+✔ test
+✔ actions-pinned
+✔ skills
+✔ ratchet
+
+gate: GREEN
