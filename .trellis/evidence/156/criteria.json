@@ -4,5 +4,11 @@
   "hash": "0728110f01faf29ebc4422a7173c1ba3b765acbb2e62d35ba5fc7cbd5acc468a",
   "criteria": "- [ ] **P1** `pnpm exec playwright --version` prints exactly `Version 1.65.1` (`--expect-output '^Version 1\\.65\\.1$'`).\n- [ ] **P2** `node fixtures/playwright/probe.mjs scripts` exits 0: neither `playwright` nor `playwright-core` in the install declares a `preinstall`, `install` or `postinstall` script.\n- [ ] **P3** `node fixtures/playwright/probe.mjs launch` exits 0 and prints `title: ok`: Playwright's own headless Chromium starts offline (in `gate-exec`, after the new install step).\n- [ ] **P4** `node fixtures/playwright/probe.mjs video` exits 0 and prints `video: webm`: FFmpeg is installed with the headless shell, so video recording works.\n- [ ] **P5** With `PLAYWRIGHT_BROWSERS_PATH=/nonexistent/trellis-no-browsers`, `node fixtures/playwright/probe.mjs launch` exits 1 (`--expect-exit 1`) and its whole output is one line that contains `Executable doesn't exist` and the setup command `pnpm exec playwright install --only-shell --no-remove chromium`, with no stack trace (`--expect-output` anchored to the start and the end of the output): P3 passes only because a browser was installed, and a machine without one is told the one command that fixes it.\n- [ ] **P6** `pnpm gate --only format,lint,agents-md,actions-pinned,repo-files` exits 0.\n- [ ] **P7** Every line of `.github/workflows/gate.yml` that mentions `playwright` (any case) lies in job `gate-exec`: `awk '/^  [a-z-]+:$/ { job = $1 } tolower($0) ~ /playwright/ { print job }' .github/workflows/gate.yml` prints at least one line and only `gate-exec:` lines (`--expect-output '(?<![\\s\\S])(gate-exec:\\n)+(?![\\s\\S])'`): the judging job `gate` gains nothing.",
   "frozenAt": "2026-11-22",
-  "changes": []
+  "changes": [
+    {
+      "at": "2026-11-22",
+      "hash": "25758be426e3f6dc6318c1f1e240a385f5ba392e0b25420b3c150c6eb11c5982",
+      "reason": "Review round 1: P8 added (the scripts probe must reject a package.json that declares lifecycle scripts, a rejecting case for P2); P7's awk job-name pattern widened to [A-Za-z0-9_-]+ so jobs with digits or underscores are recognised; the Goal's CI step now runs after the exec gate so a unit test that launches Playwright's bundled browser fails in gate-exec"
+    }
+  ]
 }
