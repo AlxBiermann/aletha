@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/190/P1.txt",
-      "sourceHash": "aa8bda4312478fcbe2492bb07960d3e58560c3698a0ed917b0edd3a742d4315d",
-      "changeHash": "12bc96ebdfaae3a4d8028151df656ac3238cdca0af323a09849915567350251a"
+      "sourceHash": "05338af7c07b77413cf9ecc277f36c58f884b1b00420ba67895eec73efb73393",
+      "changeHash": "80026b12504350d58b77d0f867fa6b0ac76475b062efb867b6a02580cea84fcd"
     },
     {
       "id": "P2",
@@ -21,8 +21,18 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/190/P2.txt",
-      "sourceHash": "aa8bda4312478fcbe2492bb07960d3e58560c3698a0ed917b0edd3a742d4315d",
-      "changeHash": "12bc96ebdfaae3a4d8028151df656ac3238cdca0af323a09849915567350251a"
+      "sourceHash": "05338af7c07b77413cf9ecc277f36c58f884b1b00420ba67895eec73efb73393",
+      "changeHash": "80026b12504350d58b77d0f867fa6b0ac76475b062efb867b6a02580cea84fcd"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate exits 0",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/190/P3.txt",
+      "sourceHash": "05338af7c07b77413cf9ecc277f36c58f884b1b00420ba67895eec73efb73393",
+      "changeHash": "80026b12504350d58b77d0f867fa6b0ac76475b062efb867b6a02580cea84fcd"
     }
   ]
 }

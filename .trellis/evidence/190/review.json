@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 190,
+  "reviewer": "omp task Ticket190.Review190",
+  "changedHash": "80026b12504350d58b77d0f867fa6b0ac76475b062efb867b6a02580cea84fcd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.mjs",
+      "line": 207,
+      "summary": "When the watch call fails but the list call still returns checks (the PR #187 case), `clock.watchStarted` stays unset, so the retry deadline counts from the start of the wait rather than from the first reported check as Goal 2 says; slow-starting checks can lose up to 10 min of the 15-min retry window. Fix: also set `clock.watchStarted ??= called` whenever `listed.buckets?.length > 0`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/checks.mjs",
+      "line": 42,
+      "summary": "Under the App, a failed token refresh (`minted()` in `tools/ticket/actor.mjs`, which re-mints when under 10 min of the hour remain) throws a plain `Refusal` inside `gh()`, so it skips `readJson`/`listChecks`/`watchOnce` and still disarms on a network error during a long ship. Fix: treat that refusal as a failed read in the wait loops, or name it under the summary's Risks, which mentions only permission errors.",
+      "resolution": "ticket:#220"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.mjs",
+      "line": 32,
+      "summary": "`unread` is exported but nothing imports it (checklist item 14); drop the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/checks.test.mjs",
+      "line": 168,
+      "summary": "The red-check case builds `shipPlan` with a hard-coded `keepArmed: false`, so `disarm: true` proves nothing; derive it from `error instanceof ArmedRefusal` as the deadline case does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/wait.mjs",
+      "line": 71,
+      "summary": "On the human path `settleAndWait` may already have cancelled an older auto-merge (`plan.disarm`), so the unarmed next step 'nothing was cancelled' can be untrue; say 'this ship cancels nothing' instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 139,
+      "summary": "`watchVerdict` (and `checksState` for the test) are re-exported only so `tools/ticket.test.mjs` can import them, although the ticket scope says those test imports follow the move; import them from `./ticket/wait.mjs` in the test and drop the re-export.",
+      "resolution": "fixed"
+    }
+  ]
+}
