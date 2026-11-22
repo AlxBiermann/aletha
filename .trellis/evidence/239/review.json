@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 239,
+  "reviewer": "omp task Ticket239.Review239 (round 1, 568ab6f; round 2, 791972f)",
+  "changedHash": "e6e3faa493dfc4198413725942f4bc2c8415455b94b42004bcfd3a0eccfe7831",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/evidence.mjs",
+      "line": 296,
+      "summary": "The feature map (features/evidence.md:43), docs/architecture.md and summary.md say the command works on bundles Stage 0 wrote, that the product's `rerun` keeps `artifacts[]` and that `run` of the same id drops it, but no test or drive step shows any of these (the drive runs `artifacts` only on a bundle the product wrote); fix: after `expectStage0RerunKeeps` run `trellis evidence artifacts P1` again on the bundle Stage 0 rewrote (it now has `changeHash`), then `trellis evidence rerun` and assert the list is kept, then `trellis evidence run P1` and assert the list is gone.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/artifacts.ts",
+      "line": 60,
+      "summary": "The video's chapter file is read with `readFileSync` without the checks the artifact itself gets (lstat symlink, regular file, inside the repo, size cap), so a chapter file that is a symlink out of the repo is read, and its content can show up in the refusal through the `JSON.parse` error text (a directory is also reported as 'without its chapter file'); fix: run `fileState` on `videoChaptersPath(...)` first and refuse a symlink, an outside path, a non-regular file or one over the size cap before parsing it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/239/",
+      "line": null,
+      "summary": "The evidence folder holds only `criteria.json` and `summary.md`: no `evidence.json` or `P1.txt`–`P4.txt` has been captured, so the gate's `evidence` check is red on this branch; fix: capture P1–P4 with `node tools/evidence.mjs run P<n> ...` before `ship`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-artifacts.ts",
+      "line": 42,
+      "summary": "Duplicates are handled in two inconsistent ways: `printedArtifacts` drops a repeat of the exact same raw path before any check, even with a different kind, while `plannedArtifacts` (line 130) drops repeats only after normalising and after `nameRefusal`, so `screenshot a/x.png` followed by `video ./a/x.png` is refused but followed by `video a/x.png` is silently dropped; fix: drop duplicates once, on the normalised path, in `plannedArtifacts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 61,
+      "summary": "`ARTIFACT_EXTENSIONS`, `ARTIFACT_MAX_BYTES` and `ArtifactKind` are exported from the package but nothing outside core imports them, and the extension map repeats `EXTENSION` in packages/cli/src/verify/media.ts:20, the `.png` in verify/web.ts:156 and the `.trellis/.cache/drive` path (`DRIVE_CACHE`) in verify/paths.ts:5; fix: remove the unused exports, or in a follow-up ticket (verify/ is outside this ticket's scope) make verify/ import `ARTIFACT_EXTENSIONS` from core.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/239/",
+      "line": null,
+      "summary": "No evidence.json or P1-P4 transcripts captured yet, so the gate's evidence check stays red; capture P1-P4 with node tools/evidence.mjs run before ship (carried over, already planned).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-artifacts.ts",
+      "line": 227,
+      "summary": "`const fix = CHAPTERS_FIX;` is a needless alias, and the `text === null` branch of `videoChapters` repeats the 'missing' text of `chapterFileRefusal`; the CLI now reaches it only when reading the file fails after `fileState` passed; use CHAPTERS_FIX directly and let that branch say the file could not be read.",
+      "resolution": "wontfix: cosmetic; the branch is reachable only through a race between the file check and the read, and changing it would need another review round for no behaviour a user sees"
+    }
+  ]
+}

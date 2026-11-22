@@ -13,7 +13,7 @@ change there.
 - New command `trellis evidence artifacts <P-id>`: prints one line per recorded file, for example `artifact: P1 video .trellis/.cache/drive/demo/walk.webm (2 chapters)`, and replaces an earlier list.
 - Only exact `artifact: screenshot|video|trace <path>` lines count; colour codes and Windows line endings are stripped, indented or look-alike lines are ignored, and a file named twice is recorded once.
 - Paths are stored relative to the repository and tidied (`./a//b.png` becomes `a/b.png`).
-- Refuses, with one line naming the cause and the fix and without touching `evidence.json`: no ticket branch, unknown proof, no artifact lines, absolute or `..` paths, paths leaving the repository through a linked folder, missing files, folders, symbolic links, auto-numbered names such as `screenshot-1.png`, a file another proof already recorded, a wrong extension, files over 25 MiB, and videos without a valid chapter file.
+- Refuses, with one line naming the cause and the fix and without touching `evidence.json`: no ticket branch, unknown proof, no artifact lines, absolute or `..` paths, paths leaving the repository through a linked folder, missing files, folders, symbolic links, auto-numbered names such as `screenshot-1.png`, a file another proof already recorded, a wrong extension, files over 25 MiB, and videos without a valid chapter file (the chapter file gets the same file checks before it is read).
 - The `evidence` verification drive now also runs a small media proof, records its three files, and checks that the protected Stage 0 reader accepts the result and that its `rerun` keeps the list.
 - `docs/architecture.md` describes the new `artifacts[]` contract.
 
