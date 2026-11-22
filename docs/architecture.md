@@ -451,12 +451,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 
   | Step                                                        | min | median | max |
   | ----------------------------------------------------------- | --: | -----: | --: |
-  | Set up job, checkout, pnpm and Node setup                   |   8 |      9 |  11 |
-  | `pnpm install --frozen-lockfile --ignore-scripts`           |   2 |      3 |   4 |
-  | Gate, exec phase: its only check, `test` (the whole suite)  | 120 |    149 | 186 |
+  | Set up job, checkout, pnpm and Node setup                   |   8 |    9.5 |  11 |
+  | `pnpm install --frozen-lockfile --ignore-scripts`           |   2 |    3.5 |   4 |
+  | Gate, exec phase: its only check, `test` (the whole suite)  | 120 |  149.5 | 186 |
   | Install the browser for proofs                              |  13 |     14 |  16 |
   | Re-run evidence, all proofs                                 |  63 |    170 | 220 |
-  | of which a `pnpm gate` proof that includes `test` (8 of 10) | 132 |    167 | 213 |
+  | of which a `pnpm gate` proof that includes `test` (8 of 10) | 132 |    168 | 213 |
   | of which every other proof                                  |   0 |     11 | 116 |
   | Whole job                                                   | 224 |    345 | 437 |
 
