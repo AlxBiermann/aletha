@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 157,
+  "reviewer": "omp task Ticket157.Review157",
+  "changedHash": "90e67efd9220b2f69a513f113372fd6cadeaca2fcf08a5e1c7782cdf32a973eb",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/wait.mjs",
+      "line": 68,
+      "summary": "When the PR is BEHIND on the catch-up path, `staleDecision` returns `update` before `mergeWaitDecision` checks `MERGE_TIMEOUT_MS`, so if GitHub keeps reporting BEHIND while `origin/main` is already in HEAD, `catchUpOnce` returns `wait` (catch-up.mjs:149) and the loop runs `git fetch` every 10 s with no deadline; the ticket says each head keeps the 15-min merge deadline, so check the elapsed time before the BEHIND update decision, or refuse once the lag outlasts the merge timeout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/wait.mjs",
+      "line": 157,
+      "summary": "`recheckDecision` always opens with 'main changed files this branch changes', even when the overlap is empty and only a check is red (for example main changed the evidence tool or policy), and the test at catch-up.test.mjs:306 pins that wrong wording; phrase the cause from the actual parts (overlapping files vs. 'the merged main made evidence/review red') and update the docs sentence that blames only a second move of main.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/wait.mjs",
+      "line": 203,
+      "summary": "The next step for a 403 says the next ship 'merges origin/main here and pushes instead', but that ship arms auto-merge again and calls update-branch at the next BEHIND, which gets the same 403; say that the permission must be granted (or name the identity rollback), as `permissionRefusal` does under the App.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 20,
+      "summary": "`MAIN = \"refs/remotes/origin/main\"` repeats `BASE_REF` from tools/lib/bundle.mjs, and `mergeHere` hard-codes `origin/main` (checklist item 13); import `BASE_REF` instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/wait.mjs",
+      "line": 1,
+      "summary": "The header comment still says the wait loops live in `tools/ticket.mjs`; the merge wait and catch-up now live in `tools/ticket/catch-up.mjs`, so update the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 1628,
+      "summary": "`localChecks` reads the `gate: RED (…)` verdict from `gate.out`, which is stdout and stderr combined, though checklist item 10 asks for stdout only; match on `gate.stdout`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 704,
+      "summary": "'The update is a push by the App' holds only under `identity.agent: app`; under the shared identity the update-branch call runs as the ambient login, so name the acting identity instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 718,
+      "summary": "The rewrap left a short line ('limit `ship` exits 1 and') before the unchanged 'leaves auto-merge armed …' line; rewrap the paragraph to 100 columns.",
+      "resolution": "fixed"
+    }
+  ]
+}
