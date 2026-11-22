@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { compareCounts } from "@trellis/core";
-import type { ViolationCounts } from "@trellis/core";
-import { RatchetFailure, parseBaselineText } from "./failure.ts";
+import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@trellis/core";
+import type { CountChange, KnownCounts } from "@trellis/core";
+import { RatchetFailure, newRuleNote, parseBaselineText } from "./failure.ts";
 
 const FIX_BASE =
   "fix: the baseline only shrinks: restore these counts from the base and fix the violations " +
   "instead; raising the baseline is an owner decision";
+const FIX_FORGOTTEN =
+  'fix: keep every rule the base knows; a rule without counts stays under "cleared", where ' +
+  "`trellis ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 
 /** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
@@ -100,15 +103,84 @@ interface BaseReport {
   readonly lines: readonly string[];
 }
 
+/** The baseline being judged (`path` as given), the base ref, and `<ref>:<repo path>`. */
+interface Where {
+  readonly path: string;
+  readonly ref: string;
+  readonly spec: string;
+}
+
+/** One line per count above the base, a summary and the fix; no lines without such counts. */
+function grownLines(grown: readonly CountChange[], { path, ref, spec }: Where): string[] {
+  if (grown.length === 0) return [];
+  return [
+    ...grown.map(
+      ({ file, rule, current, allowed }) =>
+        `${file}: ${rule} ${String(current)} > ${String(allowed)} allowed on ${ref}`,
+    ),
+    `ratchet check failed: ${String(grown.length)} count(s) of ${path} above ${spec}`,
+    FIX_BASE,
+  ];
+}
+
+/** One line per rule the base knows and the baseline lost, a summary and the fix. */
+function forgottenLines(forgotten: readonly string[], { path, spec }: Where): string[] {
+  if (forgotten.length === 0) return [];
+  return [
+    ...forgotten.map((rule) => `${rule}: known to ${spec}, missing from ${path}`),
+    `ratchet check failed: ${String(forgotten.length)} rule(s) known to ${spec} missing from ${path}`,
+    FIX_FORGOTTEN,
+  ];
+}
+
 /**
- * Compares the baseline at `baselinePath` (its `counts`) with the same file at `ref`. Fails on
- * every count above the base; a base without the file has nothing to compare. A ref that is no
- * commit and a base file that fails the schema are refusals.
+ * Judges `branch` against `base`: every count above the base fails, except, with `admit`, the
+ * counts of rules the base does not know (each reported as admitted); a rule the base knows and
+ * the branch lost fails too.
+ */
+function judgeBase(
+  branch: KnownCounts,
+  base: KnownCounts,
+  admit: boolean,
+  where: Where,
+): BaseReport {
+  const { grown } = compareCounts(branch.counts, base.counts);
+  const split = admitNewRules(grown, knownRules(base));
+  const refused = admit ? split.refused : grown;
+  const forgotten = forgottenRules(base, branch);
+  if (refused.length === 0 && forgotten.length === 0) {
+    const admitted = (admit ? split.admitted : []).map(
+      ({ rule, count, files }) =>
+        `ratchet base: new rule ${rule} admitted: ${String(count)} count(s) in ${String(files)} file(s), not in ${where.ref}'s baseline`,
+    );
+    return {
+      failed: false,
+      lines: [...admitted, `ratchet base ok: ${where.path} is within ${where.ref}`],
+    };
+  }
+  const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
+  const how = "is admitted only with `--admit-new-rules`";
+  return {
+    failed: true,
+    lines: [
+      ...grownLines(refused, where),
+      ...newRuleNote(unadmitted, `${where.ref}'s baseline`, how),
+      ...forgottenLines(forgotten, where),
+    ],
+  };
+}
+
+/**
+ * Compares the baseline at `baselinePath` (`branch`) with the same file at `ref`. Fails on every
+ * count above the base (with `admit`, except those of rules the base does not know) and on every
+ * rule the base knows that `branch` lost; a base without the file has nothing to compare. A ref
+ * that is no commit and a base file that fails the schema are refusals.
  */
 export function compareWithBase(
   baselinePath: string,
-  counts: ViolationCounts,
+  branch: KnownCounts,
   ref: string,
+  admit: boolean,
 ): BaseReport {
   const path = repoRelative(baselinePath);
   const commit = resolveCommit(ref);
@@ -119,20 +191,6 @@ export function compareWithBase(
   }
   const blob = git(["cat-file", "blob", oid]);
   if (!blob.ok) throw new RatchetFailure([`ratchet: cannot read ${spec}: ${blob.stderr}`]);
-  const allowed = parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`);
-  const { grown } = compareCounts(counts, allowed);
-  if (grown.length === 0) {
-    return { failed: false, lines: [`ratchet base ok: ${baselinePath} is within ${ref}`] };
-  }
-  return {
-    failed: true,
-    lines: [
-      ...grown.map(
-        ({ file, rule, current, allowed: max }) =>
-          `${file}: ${rule} ${String(current)} > ${String(max)} allowed on ${ref}`,
-      ),
-      `ratchet check failed: ${String(grown.length)} count(s) of ${baselinePath} above ${spec}`,
-      FIX_BASE,
-    ],
-  };
+  const base = parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`);
+  return judgeBase(branch, base, admit, { path: baselinePath, ref, spec });
 }

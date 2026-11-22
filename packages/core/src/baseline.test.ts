@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   RatchetInputError,
+  admitNewRules,
+  clearedRules,
   compareCounts,
   countViolations,
+  forgottenRules,
   isRepoPath,
+  knownRules,
   parseBaseline,
   parseEslintResults,
   serializeBaseline,
@@ -43,6 +47,7 @@ describe("parseBaseline", () => {
     expect(parseBaseline(valid)).toEqual({
       schema: 1,
       counts: counts({ "src/a.ts": { eqeqeq: 2, "@scope/rule": 1 } }),
+      cleared: new Set(),
     });
     expect(parseBaseline({ schema: 1, counts: {} }).counts.size).toBe(0);
   });
@@ -75,6 +80,29 @@ describe("parseBaseline", () => {
   ])("rejects a __proto__ %s key instead of dropping it", (_name, text, prefix) => {
     expect(issuesOf(parseBaseline, JSON.parse(text))).toEqual([expect.stringContaining(prefix)]);
   });
+
+  it("returns the cleared rules as a set", () => {
+    const parsed = parseBaseline({ ...valid, cleared: ["prefer-const", "max-lines"] });
+    expect(parsed.cleared).toEqual(new Set(["max-lines", "prefer-const"]));
+  });
+
+  it.each([
+    ["an empty cleared list", { ...valid, cleared: [] }, "cleared: expected at least one rule id"],
+    ["an empty cleared rule id", { ...valid, cleared: [""] }, "cleared.0: expected a non-empty"],
+    [
+      "a cleared rule listed twice",
+      { ...valid, cleared: ["r", "s", "r"] },
+      "cleared.2: duplicate r",
+    ],
+    [
+      "a cleared rule that still has a count",
+      { ...valid, cleared: ["eqeqeq"] },
+      "cleared.0: eqeqeq still has a count in src/a.ts; a rule is cleared only when no file has one",
+    ],
+    ["a cleared list that is no array", { ...valid, cleared: "r" }, "cleared: "],
+  ])("rejects %s and names its key path", (_name, input, issue) => {
+    expect(issuesOf(parseBaseline, input)).toEqual([expect.stringContaining(issue)]);
+  });
 });
 
 describe("serializeBaseline", () => {
@@ -94,6 +122,24 @@ describe("serializeBaseline", () => {
     const parsed = parseBaseline(JSON.parse(text));
     expect(parsed.counts).toEqual(original);
     expect(serializeBaseline(parsed.counts)).toBe(text);
+  });
+
+  it("writes cleared rules after the counts, sorted and once, leaving out counted ones", () => {
+    const text = serializeBaseline(
+      counts({ "a.ts": { r: 1 } }),
+      new Set(["z-rule", "r", "a-rule"]),
+    );
+    expect(text).toBe(
+      '{\n  "schema": 1,\n  "counts": {\n    "a.ts": {\n      "r": 1\n    }\n  },\n' +
+        '  "cleared": [\n    "a-rule",\n    "z-rule"\n  ]\n}\n',
+    );
+    const parsed = parseBaseline(JSON.parse(text));
+    expect(serializeBaseline(parsed.counts, parsed.cleared)).toBe(text);
+  });
+
+  it("writes no cleared key when every cleared rule has a count", () => {
+    const plain = serializeBaseline(counts({ "a.ts": { r: 1 } }));
+    expect(serializeBaseline(counts({ "a.ts": { r: 1 } }), new Set(["r"]))).toBe(plain);
   });
 
   it("writes an empty baseline", () => {
@@ -188,5 +234,67 @@ describe("compareCounts", () => {
       { file: "a.ts", rule: "r", current: 2, allowed: 1 },
     ]);
     expect(compareCounts(base.counts, base.counts)).toEqual({ grown: [], shrunk: [] });
+  });
+});
+
+describe("knownRules, clearedRules, forgottenRules (what admit-new-rules may not admit)", () => {
+  const baseline = parseBaseline({
+    schema: 1,
+    counts: { "a.ts": { r1: 1 }, "b.ts": { r2: 2 } },
+    cleared: ["r0"],
+  });
+
+  it("admit: a rule is known with a count in any file or under cleared", () => {
+    expect(knownRules(baseline)).toEqual(new Set(["r0", "r1", "r2"]));
+  });
+
+  it("admit: a known rule without a count left stays cleared; a counted one is not cleared", () => {
+    expect(clearedRules(baseline, counts({ "b.ts": { r2: 1, r9: 1 } }))).toEqual(
+      new Set(["r0", "r1"]),
+    );
+    expect(clearedRules(baseline, counts({ "c.ts": { r0: 1, r1: 1, r2: 1 } }))).toEqual(new Set());
+  });
+
+  it("admit: names the rules the base knows and the branch lost, sorted", () => {
+    const branch = { counts: counts({ "b.ts": { r2: 1 } }), cleared: new Set<string>() };
+    expect(forgottenRules(baseline, branch)).toEqual(["r0", "r1"]);
+    expect(forgottenRules(baseline, baseline)).toEqual([]);
+    expect(forgottenRules(branch, baseline)).toEqual([]);
+  });
+});
+
+describe("admitNewRules", () => {
+  const known = new Set(["eqeqeq", "max-lines"]);
+
+  it("admit: sums an unknown rule's counts per rule over its files, sorted by rule id", () => {
+    const grown = compareCounts(
+      counts({ "a.ts": { z: 2, prefer: 1 }, "b.ts": { z: 1 } }),
+      new Map(),
+    ).grown;
+    expect(admitNewRules(grown, known)).toEqual({
+      admitted: [
+        { rule: "prefer", count: 1, files: 1 },
+        { rule: "z", count: 3, files: 2 },
+      ],
+      refused: [],
+    });
+  });
+
+  it("admit: refuses every change of a known rule, also in a file the rule never had", () => {
+    const grown = compareCounts(
+      counts({ "a.ts": { eqeqeq: 2, prefer: 1 }, "c.ts": { "max-lines": 1 } }),
+      counts({ "a.ts": { eqeqeq: 1 } }),
+    ).grown;
+    expect(admitNewRules(grown, known)).toEqual({
+      admitted: [{ rule: "prefer", count: 1, files: 1 }],
+      refused: [
+        { file: "a.ts", rule: "eqeqeq", current: 2, allowed: 1 },
+        { file: "c.ts", rule: "max-lines", current: 1, allowed: 0 },
+      ],
+    });
+  });
+
+  it("admit: nothing grown, nothing admitted", () => {
+    expect(admitNewRules([], known)).toEqual({ admitted: [], refused: [] });
   });
 });
