@@ -155,13 +155,23 @@ function open(ctx: Context): void {
   console.log(`opened: ${url} (session ${ctx.session.name})`);
 }
 
+/** Removes an older `file` of the same name, so it cannot pass for the new screenshot. */
+function replaceable(file: string, shown: string): void {
+  try {
+    rmSync(file, { force: true });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new DriveWebError(`cannot replace ${shown} (${reason}); pass another --name`);
+  }
+}
+
 /** Saves a PNG through an absolute path; refuses when Playwright wrote no file. */
 function screenshot(ctx: Context): void {
   const created = makeOut(ctx.out);
   const file = join(ctx.out, `${ctx.name ?? nextScreenshotName(ctx.out)}.png`);
   const shown = artifactPath(ctx.base, file);
   try {
-    rmSync(file, { force: true }); // An older file of the same name must not pass for this one.
+    replaceable(file, shown);
     run(ctx, ["screenshot", `--filename=${file}`]);
     if (!existsSync(file))
       throw new DriveWebError(`Playwright reported ${shown} but wrote no file`);

@@ -373,6 +373,26 @@ describe("drive web session", () => {
     expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
   });
 
+  it("an older screenshot of the same name never passes, and one that cannot be replaced is one line", () => {
+    const ws = workspace();
+    mkdirSync(out(ws), { recursive: true });
+    writeFileSync(join(out(ws), "home.png"), "older");
+    const stale = drive(ws, ["screenshot", "--name", "home"], { env: { FAKE_PW_NO_FILE: "1" } });
+    expect(stale.code).toBe(1);
+    expectOneLine(
+      stale.out,
+      "drive web: Playwright reported .trellis/.cache/drive/trellis/home.png but wrote no file",
+    );
+    mkdirSync(join(out(ws), "dir.png"));
+    writeFileSync(join(out(ws), "dir.png", "x"), "");
+    const blocked = drive(ws, ["screenshot", "--name", "dir"]);
+    expect(blocked.code).toBe(1);
+    expect(blocked.out).toMatch(
+      /^drive web: cannot replace \.trellis\/\.cache\/drive\/trellis\/dir\.png \(/,
+    );
+    expect(blocked.out.trimEnd().split("\n")).toHaveLength(1);
+  });
+
   const failures: [string, string, Reply, string][] = [
     [
       "an action on a session that is not open",
