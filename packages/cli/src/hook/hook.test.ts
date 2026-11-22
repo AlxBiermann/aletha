@@ -146,6 +146,13 @@ describe("codecs", () => {
     }
   });
 
+  it("cursor: an empty or non-string conversation_id leaves session absent", () => {
+    for (const id of ["", 7, null, ["conv-123"]]) {
+      const stdin = JSON.stringify({ loop_count: 0, conversation_id: id });
+      expect(CODECS.cursor.parse(stdin)).toEqual({ active: false });
+    }
+  });
+
   it("renders Claude Code's block and allow", () => {
     expect(CODECS.claude.render({ block: true, reason: 'say "x"' })).toBe(
       '{"decision":"block","reason":"say \\"x\\""}\n',
@@ -381,23 +388,33 @@ describe("hook stop: cursor and codex", () => {
   );
 
   it(
-    "cursor: an aborted stop is allowed without running the gate or touching the state",
+    "cursor: an aborted stop is allowed without running the gate and ends the loop",
     SLOW,
     async () => {
       const dir = repo();
-      mkdirSync(join(dir, ".trellis/.cache"));
-      writeFileSync(statePath(dir), "kept");
-      for (const loops of [0, 3]) {
-        const aborted = cursorStop({ status: "aborted", loop_count: loops });
-        expect(await out("cursor", dir, aborted, unreachable)).toBe("{}\n");
-      }
-      expect(readFileSync(statePath(dir), "utf8")).toBe("kept");
-      // Even where the gate could not judge (no git work tree), the user's stop is not held.
-      expect(await out("cursor", tempDir(), cursorStop({ status: "aborted" }), unreachable)).toBe(
-        "{}\n",
-      );
+      await out("cursor", dir, cursorStop({ loop_count: 0 }), red);
+      await out("cursor", dir, cursorStop({ loop_count: 1 }), red);
+      const aborted = cursorStop({ status: "aborted", loop_count: 2 });
+      expect(await out("cursor", dir, aborted, unreachable)).toBe("{}\n");
+      expect(existsSync(statePath(dir))).toBe(false);
+      // Should Cursor not reset loop_count for the next turn, its first red stop is still blocked.
+      expect(await out("cursor", dir, cursorStop({ loop_count: 2 }), red)).toBe(followup);
+      // Outside a git work tree the user's stop is not held either; the state there is removed.
+      const elsewhere = tempDir();
+      mkdirSync(join(elsewhere, ".trellis/.cache"), { recursive: true });
+      writeFileSync(statePath(elsewhere), "{}");
+      expect(await out("cursor", elsewhere, aborted, unreachable)).toBe("{}\n");
+      expect(existsSync(statePath(elsewhere))).toBe(false);
     },
   );
+
+  it('cursor: only the exact status "aborted" skips the gate', SLOW, async () => {
+    const dir = repo();
+    for (const status of ["Aborted", "cancelled", true, null]) {
+      expect(await out("cursor", dir, cursorStop({ status }), red)).toBe(followup);
+    }
+    expect(await out("cursor", dir, '{"loop_count":0}', red)).toBe(followup);
+  });
 
   it('cursor: status "error" is gated like "completed"', SLOW, async () => {
     const dir = repo();

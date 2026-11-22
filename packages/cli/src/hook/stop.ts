@@ -165,10 +165,27 @@ function verdictOf(
 }
 
 /**
+ * A stop the user aborted ends the loop: the guard's state is removed without running the gate, so
+ * the next turn's first red stop is blocked whether or not the harness resets its own counter.
+ * Outside a git work tree the state lives under the working directory, as in `locate`. Returns the
+ * note for stderr when the state cannot be removed.
+ */
+function endLoop(options: StopHookOptions): string {
+  let root = options.cwd ?? process.cwd();
+  try {
+    root = workTree(root, options.env ?? process.env);
+  } catch {
+    // Not in a git work tree: the state, if any, is under the working directory.
+  }
+  const unsaved = saveStopState(root, null);
+  return unsaved === null ? "" : `hook stop: ${unsaved}\n`;
+}
+
+/**
  * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
- * anything is judged. Never rejects: any failure becomes a red report that the loop guard releases
- * once it repeats without progress.
+ * anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
+ * that the loop guard releases once it repeats without progress.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -176,7 +193,9 @@ export async function stopHook(
 ): Promise<StopHookOutput> {
   const codec = CODECS[options.harness];
   const stop = codec.parse(options.stdin);
-  if (stop.aborted === true) return { stdout: codec.render({ block: false }), stderr: "" };
+  if (stop.aborted === true) {
+    return { stdout: codec.render({ block: false }), stderr: endLoop(options) };
+  }
   const { root, outcome } = await locate(options, runner);
   if (outcome.kind === "pass") return { stdout: codec.render({ block: false }), stderr: "" };
   const hash =

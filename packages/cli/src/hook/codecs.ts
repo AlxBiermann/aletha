@@ -11,9 +11,9 @@ export type StopVerdict =
 /**
  * A stop as a codec reads it: the loop guard's input, plus `aborted` when the harness says the user
  * stopped the agent. Such a stop is allowed before anything is judged: the gate does not run and
- * the guard's state stays as it is.
+ * the guard's state is removed.
  */
-export interface HarnessStop extends StopInput {
+interface HarnessStop extends StopInput {
   readonly aborted?: true | undefined;
 }
 

@@ -93,7 +93,8 @@ function documented(name, fields) {
 /**
  * Cursor: a red gate gets a follow-up message; `loop_count` marks continuations, so the third stop
  * of a loop without progress is released and a new turn's first stop (`loop_count` 0) restarts the
- * count; `status: "aborted"` is never held; `status: "error"` is gated; green allows.
+ * count; `status: "aborted"` is never held and ends the loop (state removed); `status: "error"` is
+ * gated; green allows.
  */
 function driveCursor(dir) {
   const red = ["--harness", "cursor", "--config", "red.json"];
@@ -137,7 +138,7 @@ function driveCursor(dir) {
     stdin: stop({ status: "aborted", loop_count: 1 }),
     out: "{}\n",
   });
-  expectState(dir, fresh, "cursor: an aborted stop leaves the state alone");
+  expectState(dir, "(no state file)", "cursor: an aborted stop ends the loop: state removed");
   expectHook({
     label: 'cursor: status "error" is gated',
     args: red,

@@ -62,7 +62,7 @@ status: verified
   | not in a git work tree                                   | block with git's message; loop guard                                                                                                                           |
   | any other exception in the hook                          | block with `hook stop: internal error: <message>`; loop guard                                                                                                  |
   | stdin empty, not JSON, or not an object                  | read as `{}`: `active` absent                                                                                                                                  |
-  | Cursor `status: "aborted"` (driven)                      | allow before anything is judged: the gate does not run and the state stays as it is, even outside a git work tree                                              |
+  | Cursor `status: "aborted"` (driven)                      | allow before anything is judged: the gate does not run; the state is removed (ends the loop), also outside a git work tree                                     |
   | Cursor `status: "error"` (driven)                        | gated like `completed`                                                                                                                                         |
   | Cursor `loop_count` missing or not an integer ≥ 0        | `active` absent: a saved state marks the continuation                                                                                                          |
   | state file unreadable or invalid                         | as no state                                                                                                                                                    |
@@ -84,8 +84,9 @@ status: verified
 - Cursor codec (`--harness cursor`): stdin `loop_count` ("how many times the stop hook has
   already triggered an automatic follow-up for this conversation (starts at 0)"; an integer ≥ 0,
   else absent) gives `active` = `loop_count > 0`; `conversation_id` ("Stable ID of the
-  conversation across many turns"; non-empty string) is `session`; `status: "aborted"` is allowed
-  before anything is judged, `completed` and `error` are gated. `stop_hook_active` means nothing
+  conversation across many turns"; non-empty string) is `session`; `status: "aborted"` (exactly
+  that string) is allowed before anything is judged and removes the state, `completed`, `error` and
+  anything else are gated. `stop_hook_active` means nothing
   here: Cursor does not send it. Block = stdout `{"followup_message":<reason>}` ("Cursor will
   automatically submit it as the next user message"), allow = `{}`. Source:
   https://cursor.com/docs/hooks, sections "stop", "Common schema", "Per-Script Configuration
@@ -143,8 +144,8 @@ exits 1 naming the four harnesses. Cursor and Codex get the stop input of their 
 (`fixtures/hook/input/cursor-stop.json`, `codex-stop.json`) with the field under test replaced:
 Cursor blocks the red gate with `{"followup_message":…}` and the state records `conv-123`;
 `loop_count` 1 blocks, a new turn's `loop_count` 0 restarts the count, then `loop_count` 1 and 2
-end in a release (`{}`) with the state removed; `status: "aborted"` is allowed with the saved state
-unchanged, `status: "error"` is blocked, a green gate gets `{}`. Codex blocks the red gate with
+end in a release (`{}`) with the state removed; `status: "aborted"` is allowed and removes the saved
+state, `status: "error"` is blocked, a green gate gets `{}`. Codex blocks the red gate with
 `{"decision":"block",…}` and records `thr_123`; one `stop_hook_active` continuation blocks, the
 next is released with `{}`, and a green gate gets `{}`.
 
@@ -175,10 +176,11 @@ next is released with `{}`, and a green gate gets `{}`.
   `stop_hook_active`, so the Claude codec run by Cursor never sees `active`; the loop guard still
   ends such a loop: it releases two continuations with the same report and stops at 8 blocks in a
   row. Install the stop hook for Cursor in one of the two files, not both, or the gate runs twice
-  per stop (and for `followup_message` the last response wins, the lower-priority
-  `.claude/settings.json` one). In a repo that keeps the Claude Code hook, either turn that import
-  off or rely on it and lose the `loop_count` and `aborted` handling. Installing hooks is
-  `trellis init`'s job (#24).
+  per stop. Which `followup_message` then wins is documented both ways: the hooks page says the
+  last response wins, so the lower-priority `.claude/settings.json` one; the third-party-hooks page
+  says higher-priority sources take precedence. In a repo that keeps the Claude Code hook, either
+  turn that import off or rely on it and lose the `loop_count` and `aborted` handling. Installing
+  hooks is `trellis init`'s job (#24).
 - Codex launches matching hooks concurrently and runs a command registered in two files twice;
   register the stop hook in one file, or two runs race on one state file. In a linked git worktree
   Codex may read the project's hooks from the main checkout, but the hook runs in the session's
@@ -192,8 +194,10 @@ next is released with `{}`, and a green gate gets `{}`.
   turn interrupted after two or more blocks leaves a state with a hash, and the next turn's first
   red stop with the same report is released without a block (a different `session_id` would count
   as a new session; Cursor's stays the same across turns). Cursor's docs count `loop_count` "for
-  this conversation" and do not say that a new user message resets it; if it does not, a later
-  turn's first stop reads as a continuation and the same gap applies to the Cursor codec.
+  this conversation" and do not say that a new user message resets it. The Cursor codec therefore
+  removes the state when the user aborts, so an interrupted loop leaves nothing behind either way;
+  only a turn that ends otherwise in the middle of a loop (Cursor's own `loop_limit`, a crash)
+  still leaves the gap if `loop_count` does not reset. A live Cursor session settles it.
 - `trellis/map-drift` sees committed changes only, so the stop hook flags drift after the commit
   that causes it; the full gate at push and in CI catches the rest. Enough for a stop gate, which
   narrows what an agent can leave behind and is no merge decision.
