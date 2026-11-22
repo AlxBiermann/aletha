@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 172,
-  "reviewer": "omp task Ticket172.Review172 (round 1, commit 2ad9489), omp task Ticket172.Rereview172 (round 2, commit b390a44)",
-  "changedHash": "19c6cd2ae1624a89bfd5c2a17ca216d8a4ba79fa33b67d6e74f76f68039d99bf",
+  "reviewer": "omp task Ticket172.Review172 (round 1, commit 2ad9489), omp task Ticket172.Rereview172 (round 2, commit b390a44), omp task Ticket172.Rereview172b (round 3, commit 72190e9 after merging main 3d63c63)",
+  "changedHash": "da9b84ca83361847bcd0aebb480f7305b7f7c9ffc04e82553ecf30dfd69fd771",
   "verdict": "approve",
   "findings": [
     {
