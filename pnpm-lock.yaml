@@ -57,6 +57,15 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/eslint-plugin:
+    devDependencies:
+      eslint:
+        specifier: ^10
+        version: 10.15.0(supports-color@7.2.0)
+      typescript-eslint:
+        specifier: ^8.73
+        version: 8.73.0(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+
 packages:
 
   '@cacheable/memory@2.2.0':

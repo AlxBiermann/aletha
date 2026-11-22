@@ -1,0 +1,14 @@
+$ node tools/gate/run.mjs --only boundaries
+✖ boundaries
+
+✖ boundaries
+error eslint-plugin-pure: packages/eslint-plugin/src/index.ts → zod
+  error eslint-plugin-pure: packages/eslint-plugin/src/index.ts → packages/eslint-plugin/src/helper.test.ts
+  error eslint-plugin-pure: packages/eslint-plugin/src/index.ts → packages/cli/src/index.ts
+  error eslint-plugin-pure: packages/eslint-plugin/src/index.ts → node_modules/.pnpm/eslint@10.15.0_supports-color@7.2.0/node_modules/eslint/lib/api.js
+
+x 4 dependency violations (4 errors, 0 warnings). 202 modules, 834 dependencies cruised.
+fix: keep the dependency direction described in docs/architecture.md
+
+gate: RED (boundaries)
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,0 +1,9 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/162/fixtures/eslint-plugin/node/timers.ts
+   1:10  error  `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits             trellis/no-imperative-timers
+   2:8   error  `timers` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits                 trellis/no-imperative-timers
+   7:18  error  `setInterval` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits            trellis/no-imperative-timers
+  16:3   error  `globalThis.setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits  trellis/no-imperative-timers
+
+✖ 4 problems (4 errors, 0 warnings)
+
