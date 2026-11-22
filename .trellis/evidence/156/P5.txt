@@ -1,0 +1,1 @@
+probe: no Playwright browser: Executable doesn't exist at /nonexistent/trellis-no-browsers/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell; install it once per machine: pnpm exec playwright install --only-shell --no-remove chromium

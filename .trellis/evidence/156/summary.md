@@ -1,0 +1,61 @@
+## Summary
+
+Proofs can now drive a real headless browser, which the coming web driver (`trellis drive web`)
+needs. The repo pins Playwright at exactly 1.65.1, and the required CI job `gate-exec` downloads
+Playwright's Chrome Headless Shell (plus FFmpeg for video) on pull requests before it re-runs the
+proofs. On your machine or an agent's, the browser comes from one command, run once; a proof that
+needs it and does not find it says so in one line that names that command. The PR also records the
+correction for #188.
+
+## Changes
+
+- `playwright` 1.65.1 is a root dev dependency, exact version (no range). The lockfile gains only
+  `playwright` and `playwright-core`; neither runs an install script, so CI's
+  `pnpm install --ignore-scripts` installs them completely and downloads no browser.
+- `gate-exec` gets one step on pull requests, after the install and before the gate:
+  `pnpm exec playwright install --with-deps --only-shell chromium`. It downloads Chrome Headless
+  Shell 159.0.8154.6 (Playwright build `chromium-headless-shell` v1255) from
+  `https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip`
+  and FFmpeg (Playwright build v1013) from `https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip`
+  (two Microsoft mirrors as fallback), and installs the browser's Ubuntu libraries with `apt-get`.
+  Which build it fetches is fixed inside the Playwright package, and the lockfile pins that package
+  version, so the browser changes only with a Playwright upgrade. Nothing is cached.
+- The judging job `gate`, the token permissions and the set of actions stay as they are; the new
+  step uses no action and no token.
+- A probe, `fixtures/playwright/probe.mjs`, proves the setup: no install scripts, the headless
+  browser starts offline, and video recording writes a WebM file.
+- `AGENTS.md` lists the one-time browser command; `docs/architecture.md` describes the CI step,
+  why it is uncached, and that only proofs launch a browser, so `pnpm gate` runs without one.
+- `.gitignore` ignores `.playwright-cli/`, where `playwright cli` writes snapshots when run by hand.
+- `.trellis/corrections.jsonl` records the #188 mistake (class `untested-live-path`): `ship`
+  armed auto-merge with a flag that had only been run against stubs.
+
+## After merge
+
+- On every machine that runs browser proofs (yours and any agent machine), once, from the repo
+  root:
+
+      pnpm exec playwright install --only-shell --no-remove chromium
+
+  It downloads into Playwright's shared cache outside the repo (on macOS
+  `~/Library/Caches/ms-playwright`); `--no-remove` keeps browser builds that other Playwright
+  installations on the machine use.
+
+## Risks and deviations
+
+- Two proof criteria were tightened before work started: P5 now also requires the one-line setup
+  message instead of Playwright's stack trace, and P7 is new (no line of the judging job `gate`
+  mentions Playwright).
+- The browser download is identified by version and build number, not by a checksum kept in this
+  repo; the Ubuntu libraries come from the runner's apt mirrors at their current versions.
+- `gate-exec` took between 2 and 6 minutes on recent pull requests (5 min 37 s on the latest,
+  run 45000965227) against its 10-minute limit; this PR's own run is the first measurement with the
+  browser step.
+- `pnpm audit --audit-level high` reports "No known vulnerabilities found".
+- The ticket said the local machine already had browser builds; Chrome Headless Shell v1255 and
+  FFmpeg v1013 were already in the cache here, so nothing was downloaded locally.
+
+- Chrome Headless Shell v1255 and FFmpeg v1013 were already in Playwright's cache on the machine
+  that captured the proofs, so nothing was downloaded locally.
+- Runs on `main` after the merge skip the browser step (they re-run no proofs), so the first run
+  that needs it after merge is the next pull request's `gate-exec`.
