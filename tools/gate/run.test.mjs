@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CHECKS, PHASES, parseArgs, selectChecks } from "./run.mjs";
+import { CHECKS, PHASES, parseArgs, runGate, selectChecks } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const ids = (checks) => checks.map((c) => c.id);
@@ -44,7 +44,7 @@ describe("phase", () => {
 
   it("no flags select every check of every phase", () => {
     const options = parseArgs([]);
-    expect(options).toEqual({ only: null, phase: null, root: ROOT, fix: false });
+    expect(options).toEqual({ only: null, phase: null, root: ROOT, fix: false, durations: false });
     expect(ids(selectChecks(options).checks)).toEqual(ids(CHECKS));
   });
 });
@@ -68,6 +68,69 @@ describe("--root", () => {
     writeFileSync(join(dir, "file"), "");
     expect(parseArgs(["--root"]).error).toMatch(/--root needs a directory/);
     expect(parseArgs(["--root", join(dir, "file")]).error).toMatch(/is not a directory/);
+  });
+});
+
+describe("check durations", () => {
+  /** A passing, a skipped and a red check, none of which runs anything. */
+  const checks = [
+    { id: "a", fix: null, run: () => ({ status: "pass" }) },
+    { id: "b", fix: null, run: () => ({ status: "skip", reason: "nothing to do" }) },
+    { id: "c", fix: "fix c", run: () => ({ status: "fail", output: "boom\n" }) },
+  ];
+  /** A clock (milliseconds) that returns `ticks` in order: start and end of each check. */
+  const clockOf = (ticks) => () => ticks.shift();
+  const ticks = () => [0, 1234, 2000, 2000, 2000, 65432];
+
+  it("check durations off: the report is byte-identical to the one without the option", () => {
+    const today = "✔ a\n– b (nothing to do)\n✖ c\n\n✖ c\nboom\nfix: fix c\n\ngate: RED (c)";
+    expect(runGate({ checks, root: ROOT, clock: clockOf(ticks()) })).toEqual({
+      report: today,
+      green: false,
+    });
+    expect(runGate({ checks, root: ROOT, durations: false }).report).toBe(today);
+  });
+
+  it("check durations on: each check line ends with its seconds, one decimal", () => {
+    const { report, green } = runGate({
+      checks,
+      root: ROOT,
+      durations: true,
+      clock: clockOf(ticks()),
+    });
+    expect(green).toBe(false);
+    expect(report).toBe(
+      "✔ a (1.2 s)\n– b (nothing to do) (0.0 s)\n✖ c (63.4 s)\n\n✖ c\nboom\nfix: fix c\n\ngate: RED (c)",
+    );
+  });
+
+  it("check durations: a check that throws is red and still timed", () => {
+    const throwing = () => {
+      throw new Error("thrown");
+    };
+    const { report } = runGate({
+      checks: [{ id: "t", fix: null, run: throwing }],
+      root: ROOT,
+      durations: true,
+      clock: clockOf([0, 500]),
+    });
+    expect(report).toMatch(/^✖ t \(0\.5 s\)\n\n✖ t\nError: thrown\n/);
+  });
+
+  it("check durations: --durations sets the option, which is off by default", () => {
+    expect(parseArgs(["--phase", "exec", "--durations"])).toMatchObject({
+      phase: "exec",
+      durations: true,
+      fix: false,
+    });
+    expect(parseArgs(["--fix"])).toMatchObject({ fix: true, durations: false });
+    expect(parseArgs(["--durations=1"]).error).toMatch(/unknown argument "--durations=1"/);
+  });
+
+  it("check durations: the exec gate step of gate-exec passes --durations", () => {
+    const yaml = readFileSync(join(ROOT, ".github", "workflows", "gate.yml"), "utf8");
+    const job = /^ {2}gate-exec:\n([\s\S]*?)(?=^ {2}\S)/m.exec(yaml)?.[1] ?? "";
+    expect(job).toMatch(/^ +pnpm gate --phase exec --durations 2>&1 \| tee /m);
   });
 });
 

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 204,
+  "reviewer": "omp task Ticket204.Review204",
+  "changedHash": "de2218c6e90529f952c197dae29794c2125f27f323c689a32bd0e15e0b233dfa",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/204/summary.md",
+      "line": 18,
+      "summary": "The 'Risks and deviations' bullet says the ticket allowed either `CI=true` or a flag and that the agent 'chose the flag only', but Goal 3 requires the flag ('A flag and not `CI=true`'); restate it as following the ticket or write `none`, so the owner does not read it as a judgement call.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/204/summary.md",
+      "line": 24,
+      "summary": "Under 'Untested until merge' the summary says the new limit and the `--durations` output take effect on the PR's own `gate-exec` run, which is a pull_request run from the head's workflow, so that part is observable before merge; keep only the untested part (no run has yet gone past 10 minutes to exercise the limit).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.mjs",
+      "line": 298,
+      "summary": "With `--durations` a skipped check gets two brackets in a row (`– b (nothing to do) (0.0 s)`); it reads fine but could be merged into one bracket (`(nothing to do, 0.0 s)`), with the pinned string in run.test.mjs changed to match.",
+      "resolution": "wontfix: the flagged line keeps today's line as an unchanged prefix, so a log grep for `– <id> (<reason>)` or `✔ <id>` matches with and without the flag"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 454,
+      "summary": "Medians over 10 runs are rounded down: setup is 9.5 → 9, install 3.5 → 3 and the exec gate 149.5 → 149 by my recount of the gh step timings; say 'median, rounded down' or print the half values.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/204/summary.md",
+      "line": 24,
+      "summary": "'The `--durations` output already shows in this pull request's own `gate-exec` log' is not true yet: this branch has no PR and no gate run (`gh pr list --head` and `gh run list --branch` both return []); write 'shows in this pull request's own `gate-exec` log once it runs', or check after `ship` and keep the sentence then.",
+      "resolution": "fixed"
+    }
+  ]
+}
