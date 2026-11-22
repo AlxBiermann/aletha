@@ -172,7 +172,7 @@ async function driveArtifactsAndFailures(origin) {
   const list = await run(PLAYWRIGHT, ["cli", "list"], DRIVE_ENV);
   const listed = list.code === 0 && /### Browsers|\(no browsers\)/.test(list.out);
   if (!listed) throw new DriveFailure(`playwright cli list failed: exit ${list.code}`);
-  if (list.out.includes(SESSION)) throw new DriveFailure("the session survived close");
+  if (list.out.includes(`- ${SESSION}:`)) throw new DriveFailure("the session survived close");
   console.log("playwright cli list: the session is gone\n");
   await step(origin, {
     label: "an action after close exits 1 with one line",
