@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "issue": 1,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the widget renders",
+      "command": "node widget.mjs",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/1/P1.txt",
+      "sourceHash": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "id": "P2",
+      "claim": "a bad widget is refused",
+      "command": "node widget.mjs --bad",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/1/P2.txt",
+      "sourceHash": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ]
+}

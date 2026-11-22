@@ -1,0 +1,162 @@
+// Driver of features/metrics-changes.md: `trellis metrics changes`. Contract: ../SKILL.md.
+import { cpSync } from "node:fs";
+import { join } from "node:path";
+import {
+  FIXTURES,
+  OWNER_MARKER,
+  commitAt,
+  expectExact,
+  gitAt,
+  initRepo,
+  makeTempDir,
+} from "../scripts/drive.mjs";
+
+export const fixtures = [
+  "metrics/history/1/evidence.json",
+  "metrics/history/1/P1.txt",
+  "metrics/history/1/P2.txt",
+  "metrics/history/2/evidence.json",
+  "metrics/history/2/P1.txt",
+  "metrics/history/4/evidence.json",
+  "metrics/history/4/P1.txt",
+];
+
+const NOT_MEASURED =
+  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
+const HEADER =
+  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
+
+/** Copies the fixture bundle of `issue` into `.trellis/evidence/<issue>/` of `repo`. */
+function addBundle(repo, issue) {
+  cpSync(
+    join(FIXTURES, "metrics/history", String(issue)),
+    join(repo, ".trellis/evidence", String(issue)),
+    { recursive: true },
+  );
+}
+
+/** `git revert --no-commit <sha>`, then a commit with `message` at `date` (GitHub's Revert button). */
+function revertAs(repo, sha, message, date) {
+  gitAt(["revert", "--no-commit", sha], repo, date);
+  gitAt(["commit", "-q", "-m", message], repo, date);
+  return gitAt(["rev-parse", "HEAD"], repo, date);
+}
+
+/** Builds the history of features/metrics-changes.md with fixed dates and identity. */
+function buildHistory(repo) {
+  initRepo(repo, [OWNER_MARKER]);
+  commitAt(repo, "chore: root", "2026-11-01T09:00:00Z", { "README.md": "widgets\n" });
+  addBundle(repo, 1);
+  const a = commitAt(repo, "feat: a (#1)", "2026-11-02T10:00:00+01:00", { "a.txt": "a\n" });
+  addBundle(repo, 2);
+  const b = commitAt(repo, "feat: b (#2)", "2026-11-03T09:00:00Z", { "b.txt": "b\n" });
+  const c = commitAt(repo, "feat: c (#3)", "2026-11-04T09:00:00Z", { "c.txt": "c\n" });
+  gitAt(["switch", "-q", "-c", "d"], repo, "2026-11-05T08:00:00Z");
+  addBundle(repo, 4);
+  commitAt(repo, "feat: d", "2026-11-05T08:00:00Z", { "d.txt": "d\n" });
+  gitAt(["switch", "-q", "main"], repo, "2026-11-05T09:00:00Z");
+  gitAt(
+    ["merge", "-q", "--no-ff", "-m", "Merge pull request #4 from acme/d", "d"],
+    repo,
+    "2026-11-05T09:00:00Z",
+  );
+  const d = gitAt(["rev-parse", "HEAD"], repo, "2026-11-05T09:00:00Z");
+  gitAt(["revert", "--no-edit", c], repo, "2026-11-06T09:00:00Z");
+  const e = gitAt(["rev-parse", "HEAD"], repo, "2026-11-06T09:00:00Z");
+  const f = revertAs(
+    repo,
+    b,
+    'Revert "feat: b (#2)" (#6)\n\nReverts acme/widgets#2',
+    "2026-11-07T09:00:00Z",
+  );
+  const g = revertAs(
+    repo,
+    f,
+    'Revert "Revert "feat: b (#2)" (#6)" (#7)\n\nReverts acme/widgets#6',
+    "2026-11-08T09:00:00Z",
+  );
+  const h = commitAt(repo, 'Revert "feat: z"', "2026-11-09T09:00:00Z", { "z.txt": "z\n" });
+  return { a, b, c, d, e, f, g, h };
+}
+
+export default function drive() {
+  const repo = makeTempDir();
+  const { a, b, c, d, e, f, g, h } = buildHistory(repo);
+  const s = (sha) => sha.slice(0, 7);
+  expectExact({
+    label: "text: one line per change; reverts resolved by SHA, by PR and by subject; totals",
+    args: ["metrics", "changes"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=-`,
+      `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=-`,
+      `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)}`,
+      `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=-`,
+      `2026-11-06T09:00:00Z ${s(e)} - revert evidence=no media=no reverted_by=-`,
+      `2026-11-07T09:00:00Z ${s(f)} #6 revert evidence=no media=no reverted_by=${s(g)}`,
+      `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=-`,
+      `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=-`,
+      "4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts",
+      NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "csv: the contract header, full SHAs, the unmeasured columns empty",
+    args: ["metrics", "changes", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,,,,,,,`,
+      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,`,
+      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},,,,,,,`,
+      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,,,,,,`,
+      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,`,
+      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,`,
+      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,`,
+      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,`,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "--ref reads the history up to the merge commit",
+    args: ["metrics", "changes", "--ref", d],
+    cwd: repo,
+    exit: 0,
+    out: [
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=-`,
+      `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=-`,
+      `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=-`,
+      `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=-`,
+      "4 changes, 2 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts",
+      NOT_MEASURED,
+      "",
+    ].join("\n"),
+  });
+  const clones = makeTempDir();
+  gitAt(
+    ["clone", "-q", "--depth", "1", `file://${repo}`, "shallow"],
+    clones,
+    "2026-11-10T09:00:00Z",
+  );
+  expectExact({
+    label: "a shallow clone is refused",
+    args: ["metrics", "changes"],
+    cwd: join(clones, "shallow"),
+    exit: 1,
+    out: [
+      "metrics changes: this repository is a shallow clone; its history is cut off, so every count would be wrong",
+      "fix: run `git fetch --unshallow`, then try again",
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "an unknown ref is refused",
+    args: ["metrics", "changes", "--ref", "no-such-ref"],
+    cwd: repo,
+    exit: 1,
+    out: 'metrics changes: unknown ref "no-such-ref"; name a branch, tag or commit of this repository\n',
+  });
+}

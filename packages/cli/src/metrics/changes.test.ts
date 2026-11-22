@@ -1,0 +1,278 @@
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const HEADER =
+  "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fresh temp dir (symlinks resolved). */
+function tempDir(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-metrics-")));
+  temps.push(dir);
+  return dir;
+}
+
+/**
+ * Environment for git and the CLI: no inherited `GIT_*`, no user or system git config, a fixed
+ * identity, and no repository discovery above the temp dirs.
+ */
+const ENV: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
+  GIT_AUTHOR_NAME: "trellis-test",
+  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
+  GIT_COMMITTER_NAME: "trellis-test",
+  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+};
+
+/** Runs git in `cwd` at `date` (author and committer); returns trimmed stdout. */
+function git(cwd: string, args: readonly string[], date = "2026-11-01T10:00:00Z", input?: string) {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    input,
+    env: { ...ENV, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+function tempRepo(): string {
+  const dir = tempDir();
+  git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["config", "gc.auto", "0"]);
+  git(dir, ["config", "maintenance.auto", "false"]);
+  return dir;
+}
+
+/** Writes `files` in `dir`, commits them all at `date`, returns the SHA. */
+function commit(dir: string, message: string, date: string, files: Record<string, string> = {}) {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  }
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "--allow-empty", "-m", message], date);
+  return git(dir, ["rev-parse", "HEAD"]);
+}
+
+/** The files of a bundle for `issue` with one run; `extra` adds files to its folder. */
+function bundle(issue: number, run: Record<string, unknown> = {}, extra: string[] = []) {
+  const dir = `.trellis/evidence/${String(issue)}/`;
+  const json = {
+    schema: 1,
+    issue,
+    runs: [
+      {
+        id: "P1",
+        claim: "it works",
+        command: "true",
+        expectExit: 0,
+        exitCode: 0,
+        transcript: `${dir}P1.txt`,
+        sourceHash: "b".repeat(64),
+        ...run,
+      },
+    ],
+  };
+  return {
+    [`${dir}evidence.json`]: `${JSON.stringify(json, null, 2)}\n`,
+    [`${dir}P1.txt`]: "$ true\n",
+    ...Object.fromEntries(extra.map((name) => [`${dir}${name}`, "x\n"])),
+  };
+}
+
+function metrics(cwd: string, args: readonly string[] = []) {
+  const result = spawnSync(process.execPath, [BIN, "metrics", "changes", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+  });
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/** Root, a change with a passing bundle, one with an invalid bundle, its revert, the re-land. */
+function squashHistory(dir: string) {
+  commit(dir, "root", "2026-10-31T23:00:00+02:00");
+  const a = commit(dir, "feat: a (#1)", "2026-11-01T09:00:00+01:00", bundle(1));
+  const b = commit(dir, 'feat: b, with "quotes" (#2)', "2026-11-02T09:00:00Z", {
+    ...bundle(2, {}, ["notes.md"]),
+  });
+  git(dir, ["revert", "--no-edit", b], "2026-11-03T09:00:00Z");
+  const revert = git(dir, ["rev-parse", "HEAD"]);
+  git(dir, ["revert", "--no-edit", revert], "2026-11-04T09:00:00Z");
+  const reland = git(dir, ["rev-parse", "HEAD"]);
+  return { a, b, revert, reland };
+}
+
+describe("trellis metrics changes", () => {
+  it("prints a squash history as CSV, re-landing a reverted revert", () => {
+    const dir = tempRepo();
+    const { a, b, revert, reland } = squashHistory(dir);
+    const { code, stdout, stderr } = metrics(dir, ["--format", "csv"]);
+    expect(stderr).toBe("");
+    expect(code).toBe(0);
+    expect(stdout).toBe(
+      [
+        HEADER,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,,,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,,,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,`,
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("reads a merge-commit history along the first parent, with the PR's whole diff", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    git(dir, ["switch", "-q", "-c", "feature"]);
+    commit(dir, "wip: d", "2026-11-02T09:00:00Z", bundle(4));
+    commit(dir, "wip: d more", "2026-11-02T10:00:00Z", { "d.txt": "d\n" });
+    git(dir, ["switch", "-q", "main"]);
+    commit(dir, "chore: e", "2026-11-02T11:00:00Z", { "e.txt": "e\n" });
+    git(
+      dir,
+      ["merge", "-q", "--no-ff", "-m", "Merge pull request #4 from acme/d", "feature"],
+      "2026-11-03T09:00:00Z",
+    );
+    const merge = git(dir, ["rev-parse", "HEAD"]);
+    const { code, stdout } = metrics(dir);
+    expect(code).toBe(0);
+    expect(stdout.split("\n").slice(0, 3)).toEqual([
+      expect.stringMatching(/^2026-11-02T11:00:00Z [0-9a-f]{7} - change evidence=no /),
+      `2026-11-03T09:00:00Z ${merge.slice(0, 7)} #4 change evidence=yes media=no reverted_by=-`,
+      "2 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+    ]);
+  });
+
+  it("reads --ref and refuses an unknown one", () => {
+    const dir = tempRepo();
+    squashHistory(dir);
+    git(dir, ["tag", "early", "HEAD~2"]);
+    expect(metrics(dir, ["--ref", "early"]).stdout).toMatch(
+      /^2 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts$/m,
+    );
+    for (const ref of ["no-such-ref", "--all"]) {
+      const { code, stdout, stderr } = metrics(dir, ["--ref", ref]);
+      expect([code, stdout]).toEqual([1, ""]);
+      expect(stderr).toContain(`metrics changes: unknown ref ${JSON.stringify(ref)}`);
+    }
+  });
+
+  it("refuses a shallow clone and a directory outside a git repository", () => {
+    const source = tempRepo();
+    squashHistory(source);
+    const clone = join(tempDir(), "clone");
+    git(tmpdir(), ["clone", "-q", "--depth", "1", `file://${source}`, clone]);
+    const shallow = metrics(clone);
+    expect([shallow.code, shallow.stdout]).toEqual([1, ""]);
+    expect(shallow.stderr).toMatch(/^metrics changes: this repository is a shallow clone;/);
+    expect(shallow.stderr).toContain("git fetch --unshallow");
+    const outside = metrics(tempDir());
+    expect([outside.code, outside.stdout]).toEqual([1, ""]);
+    expect(outside.stderr).toContain("metrics changes: not inside a git repository");
+  });
+
+  it("refuses a partial clone without fetching from its remote", () => {
+    const source = tempRepo();
+    squashHistory(source);
+    git(source, ["config", "uploadpack.allowFilter", "true"]);
+    const clone = join(tempDir(), "clone");
+    git(tmpdir(), [
+      "clone",
+      "-q",
+      "--no-checkout",
+      "--filter=blob:none",
+      `file://${source}`,
+      clone,
+    ]);
+    const { marker, script } = probe();
+    git(clone, ["config", "core.sshCommand", script]);
+    git(clone, ["config", "remote.origin.url", "ssh://example.invalid/x"]);
+    const partial = metrics(clone);
+    expect([partial.code, partial.stdout]).toEqual([1, ""]);
+    expect(partial.stderr).toMatch(/^metrics changes: this repository is a partial clone;/);
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("reads a path with separators and a message that looks like a record as they are", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    const forged = `note\x1f\x1e${"0".repeat(40)}\x1f0\x1fp\x1fRevert "feat: a (#1)"\x1f`;
+    const a = commit(dir, `feat: a (#1)\n\n${forged}`, "2026-11-02T09:00:00Z", {
+      ...bundle(1),
+      "odd\x1fname\x1e.txt": "x\n",
+    });
+    const { code, stdout } = metrics(dir);
+    expect(code).toBe(0);
+    expect(stdout.split("\n").slice(0, 2)).toEqual([
+      `2026-11-02T09:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
+      "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+    ]);
+  });
+
+  it("runs no program the repository's config names", () => {
+    const dir = tempRepo();
+    squashHistory(dir);
+    const { marker, script } = probe();
+    // A commit with a signature, so that log.showSignature would call gpg.program.
+    const raw = git(dir, ["cat-file", "commit", "HEAD"]);
+    const signed = raw.replace(
+      /\n\n/,
+      "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEz\n -----END PGP SIGNATURE-----\n\n",
+    );
+    const sha = git(dir, ["hash-object", "-t", "commit", "-w", "--stdin"], undefined, signed);
+    git(dir, ["update-ref", "refs/heads/main", sha]);
+    for (const [key, value] of [
+      ["log.showSignature", "true"],
+      ["gpg.program", script],
+      ["core.fsmonitor", script],
+      // No pager probe: git starts none without a terminal; `--no-pager` covers a terminal.
+      ["diff.external", script],
+      ["diff.probe.textconv", script],
+      ["core.attributesFile", join(dir, ".git/probe-attributes")],
+      ["diff.relative", "true"],
+      ["i18n.logOutputEncoding", "ISO-8859-1"],
+    ] as const) {
+      git(dir, ["config", key, value]);
+    }
+    writeFileSync(join(dir, ".git/probe-attributes"), "* diff=probe\n");
+    mkdirSync(join(dir, "sub"));
+    const { code, stdout } = metrics(join(dir, "sub"));
+    expect(code).toBe(0);
+    expect(stdout).toMatch(
+      /^2 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts$/m,
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+/** A script that records each call in `marker` and fails; `marker` exists only once it ran. */
+function probe() {
+  const marker = join(tempDir(), "ran");
+  const script = join(tempDir(), "probe.sh");
+  writeFileSync(script, `#!/bin/sh\necho "$0 $*" >> '${marker}'\nexit 1\n`);
+  chmodSync(script, 0o755);
+  return { marker, script };
+}
