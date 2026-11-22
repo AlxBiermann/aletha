@@ -1,6 +1,7 @@
 // `shipWait` and `syncBranch` (#157) against a stub `gh` and real git: a bare `origin`, the ship's
 // checkout (`local`), a clone that moves `main` (`seed`) and one that plays GitHub's update-branch
-// merge (`server`). The clock is fake: no test sleeps.
+// merge (`server`). The clock is fake: no test sleeps. Each test spawns git and node for a few
+// seconds (about 3 s alone); `vitest.config.ts` gives every test 60 s under load (#200).
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +16,6 @@ import { ghPermission } from "./identity.mjs";
 const REPO = "o/r";
 const PR = 12;
 const BRANCH = "ticket-12-probe";
-const TIMEOUT = 60_000;
 const MERGE_PLAN = { path: "merge", arm: true, wait: "all" };
 
 // GitHub as far as `shipWait` sees it: `pr view` computed from the bare origin (behind = main not in
@@ -194,195 +194,157 @@ afterEach(() => {
 });
 
 describe("shipWait: catch-up on the auto-merge path", () => {
-  it(
-    "main moves once: one update on GitHub, the local branch at the new head, merged",
-    () => {
-      w.moveMain("docs.txt", "docs changed on main\n");
-      const { ops, record } = opsFor(w);
-      const result = shipWait(waitOf(w), ops);
-      const head = w.remoteHead();
-      expect(head).not.toBe(w.head);
-      expect(result).toEqual({ path: "merged", head });
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
-      expect(w.git(w.local, "status", "--porcelain")).toBe("");
-      expect(w.updateCalls()).toEqual([
-        `api repos/${REPO}/pulls/${PR}/update-branch -X PUT -f expected_head_sha=${w.head}`,
-      ]);
-      expect(record.checks).toEqual([w.head, head]);
-      expect(record.said).toContain(
-        `ship: main moved; updated PR #${PR} to ${head.slice(0, 7)} (1/3)`,
-      );
-      expect(w.read().armed).toBe(true);
-    },
-    TIMEOUT,
-  );
+  it("main moves once: one update on GitHub, the local branch at the new head, merged", () => {
+    w.moveMain("docs.txt", "docs changed on main\n");
+    const { ops, record } = opsFor(w);
+    const result = shipWait(waitOf(w), ops);
+    const head = w.remoteHead();
+    expect(head).not.toBe(w.head);
+    expect(result).toEqual({ path: "merged", head });
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
+    expect(w.git(w.local, "status", "--porcelain")).toBe("");
+    expect(w.updateCalls()).toEqual([
+      `api repos/${REPO}/pulls/${PR}/update-branch -X PUT -f expected_head_sha=${w.head}`,
+    ]);
+    expect(record.checks).toEqual([w.head, head]);
+    expect(record.said).toContain(
+      `ship: main moved; updated PR #${PR} to ${head.slice(0, 7)} (1/3)`,
+    );
+    expect(w.read().armed).toBe(true);
+  });
 
-  it(
-    "GitHub lags (BEHIND, but main is already in): waits on the fake clock, no update",
-    () => {
-      w.state((state) => (state.lagViews = 1));
-      const { ops, record } = opsFor(w);
-      expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: w.head });
-      expect(w.updateCalls()).toEqual([]);
-      expect(record.clock).toBe(10_000);
-    },
-    TIMEOUT,
-  );
+  it("GitHub lags (BEHIND, but main is already in): waits on the fake clock, no update", () => {
+    w.state((state) => (state.lagViews = 1));
+    const { ops, record } = opsFor(w);
+    expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: w.head });
+    expect(w.updateCalls()).toEqual([]);
+    expect(record.clock).toBe(10_000);
+  });
 
-  it(
-    "main changes a file the branch changes: no update call, disarmed, merged here, not pushed",
-    () => {
-      w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
-      const { ops, record } = opsFor(w, { checks: { green: false, failed: ["review"] } });
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error).toBeInstanceOf(Refusal);
-      expect(error).not.toBeInstanceOf(ArmedRefusal);
-      expect(error.message).toBe(
-        `main changed files this branch changes while PR #${PR} waited (a.txt); merged origin/main here (not pushed) and re-ran the proofs; auto-merge is cancelled`,
-      );
-      expect(error.next).toContain("the review record is stale: do a re-review round");
-      expect(w.updateCalls()).toEqual([]);
-      expect(record).toMatchObject({ disarm: 1, rerun: 1 });
-      expect(w.read().armed).toBe(false);
-      expect(record.said).toContain(
-        `ship: main changed a.txt, which this branch changes too; cancelling auto-merge on PR #${PR} and merging origin/main here`,
-      );
-      // Merged locally: main's commit is in HEAD; the PR's branch on origin is untouched.
-      const main = w.git(w.local, "rev-parse", "refs/remotes/origin/main");
-      expect(w.git(w.local, "merge-base", "HEAD", main)).toBe(main);
-      expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\n[\s\S]*\nEIGHT\n$/);
-      expect(w.remoteHead()).toBe(w.head);
-    },
-    TIMEOUT,
-  );
+  it("main changes a file the branch changes: no update call, disarmed, merged here, not pushed", () => {
+    w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w, { checks: { green: false, failed: ["review"] } });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error).toBeInstanceOf(Refusal);
+    expect(error).not.toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(
+      `main changed files this branch changes while PR #${PR} waited (a.txt); merged origin/main here (not pushed) and re-ran the proofs; auto-merge is cancelled`,
+    );
+    expect(error.next).toContain("the review record is stale: do a re-review round");
+    expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 1, rerun: 1 });
+    expect(w.read().armed).toBe(false);
+    expect(record.said).toContain(
+      `ship: main changed a.txt, which this branch changes too; cancelling auto-merge on PR #${PR} and merging origin/main here`,
+    );
+    // Merged locally: main's commit is in HEAD; the PR's branch on origin is untouched.
+    const main = w.git(w.local, "rev-parse", "refs/remotes/origin/main");
+    expect(w.git(w.local, "merge-base", "HEAD", main)).toBe(main);
+    expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\n[\s\S]*\nEIGHT\n$/);
+    expect(w.remoteHead()).toBe(w.head);
+  });
 
-  it(
-    "an overlapping change that conflicts: the local merge is aborted and named",
-    () => {
-      w.moveMain("a.txt", `uno\n${LINES.slice(1).join("\n")}\n`);
-      const { ops, record } = opsFor(w);
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error.message).toMatch(
-        new RegExp(`^merging origin/main failed \\(auto-merge on PR #${PR} is cancelled\\):`),
-      );
-      expect(error.next).toContain("resolve the conflicts");
-      expect(record).toMatchObject({ disarm: 1, rerun: 0 });
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
-      expect(w.git(w.local, "status", "--porcelain")).toBe("");
-      expect(w.updateCalls()).toEqual([]);
-    },
-    TIMEOUT,
-  );
+  it("an overlapping change that conflicts: the local merge is aborted and named", () => {
+    w.moveMain("a.txt", `uno\n${LINES.slice(1).join("\n")}\n`);
+    const { ops, record } = opsFor(w);
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toMatch(
+      new RegExp(`^merging origin/main failed \\(auto-merge on PR #${PR} is cancelled\\):`),
+    );
+    expect(error.next).toContain("resolve the conflicts");
+    expect(record).toMatchObject({ disarm: 1, rerun: 0 });
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+    expect(w.git(w.local, "status", "--porcelain")).toBe("");
+    expect(w.updateCalls()).toEqual([]);
+  });
 
-  it(
-    "the catch-up limit: three updates, then a refusal that keeps auto-merge armed",
-    () => {
-      // main moves again whenever the checks of a head went green
-      const { ops, record } = opsFor(w, { onChecks: () => w.moveMain() });
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error).toBeInstanceOf(ArmedRefusal);
-      expect(error.message).toBe(`PR #${PR} fell behind main again after 3 updates by this ship`);
-      expect(error.next).toContain("auto-merge stays armed and the ticket In review");
-      expect(w.updateCalls()).toHaveLength(3);
-      expect(record.checks).toHaveLength(4);
-      expect(record.said.filter((line) => line.startsWith("ship: main moved;"))).toHaveLength(3);
-      expect(record.said.at(-1)).toMatch(/\(3\/3\)$/);
-      expect(w.read().armed).toBe(true);
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.remoteHead());
-    },
-    TIMEOUT,
-  );
+  it("the catch-up limit: three updates, then a refusal that keeps auto-merge armed", () => {
+    // main moves again whenever the checks of a head went green
+    const { ops, record } = opsFor(w, { onChecks: () => w.moveMain() });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error).toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(`PR #${PR} fell behind main again after 3 updates by this ship`);
+    expect(error.next).toContain("auto-merge stays armed and the ticket In review");
+    expect(w.updateCalls()).toHaveLength(3);
+    expect(record.checks).toHaveLength(4);
+    expect(record.said.filter((line) => line.startsWith("ship: main moved;"))).toHaveLength(3);
+    expect(record.said.at(-1)).toMatch(/\(3\/3\)$/);
+    expect(w.read().armed).toBe(true);
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.remoteHead());
+  });
 
-  it(
-    "the update made evidence or review red: refused (disarmed by ship), after the fast-forward",
-    () => {
-      w.moveMain();
-      const red = { green: false, failed: ["evidence"] };
-      const { ops, record } = opsFor(w, { checks: red });
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error).not.toBeInstanceOf(ArmedRefusal);
-      const head = w.remoteHead();
-      expect(error.message).toBe(
-        `the merge of main that GitHub made on PR #${PR} at ${head.slice(0, 7)} left evidence red; auto-merge is cancelled`,
-      );
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
-      expect(record.checks).toEqual([w.head]);
-    },
-    TIMEOUT,
-  );
+  it("the update made evidence or review red: refused (disarmed by ship), after the fast-forward", () => {
+    w.moveMain();
+    const red = { green: false, failed: ["evidence"] };
+    const { ops, record } = opsFor(w, { checks: red });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error).not.toBeInstanceOf(ArmedRefusal);
+    const head = w.remoteHead();
+    expect(error.message).toBe(
+      `the merge of main that GitHub made on PR #${PR} at ${head.slice(0, 7)} left evidence red; auto-merge is cancelled`,
+    );
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
+    expect(record.checks).toEqual([w.head]);
+  });
 
-  it(
-    "the update call refused with 422 (the head moved): refused, local branch unchanged",
-    () => {
-      w.moveMain();
-      // someone else pushes to the PR's branch after ship watched its checks
-      const other = join(w.local, "..", "other");
-      w.git(
-        join(w.local, ".."),
-        "clone",
-        "-q",
-        "-b",
-        BRANCH,
-        join(w.local, "..", "origin.git"),
-        other,
-      );
-      writeFileSync(join(other, "other.txt"), "other\n");
-      w.git(other, "add", "-A");
-      w.git(other, "commit", "-qm", "other");
-      w.git(other, "push", "-q", "origin", BRANCH);
-      const pushed = w.remoteHead();
-      const { ops } = opsFor(w);
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error.message).toBe(
-        `GitHub refused to update PR #${PR}: its head is no longer ${w.head.slice(0, 7)} (gh: expected head sha didn’t match current head ref. (HTTP 422))`,
-      );
-      expect(error.next).toContain("someone pushed to the branch");
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
-      expect(w.remoteHead()).toBe(pushed);
-    },
-    TIMEOUT,
-  );
+  it("the update call refused with 422 (the head moved): refused, local branch unchanged", () => {
+    w.moveMain();
+    // someone else pushes to the PR's branch after ship watched its checks
+    const other = join(w.local, "..", "other");
+    w.git(
+      join(w.local, ".."),
+      "clone",
+      "-q",
+      "-b",
+      BRANCH,
+      join(w.local, "..", "origin.git"),
+      other,
+    );
+    writeFileSync(join(other, "other.txt"), "other\n");
+    w.git(other, "add", "-A");
+    w.git(other, "commit", "-qm", "other");
+    w.git(other, "push", "-q", "origin", BRANCH);
+    const pushed = w.remoteHead();
+    const { ops } = opsFor(w);
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toBe(
+      `GitHub refused to update PR #${PR}: its head is no longer ${w.head.slice(0, 7)} (gh: expected head sha didn’t match current head ref. (HTTP 422))`,
+    );
+    expect(error.next).toContain("someone pushed to the branch");
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+    expect(w.remoteHead()).toBe(pushed);
+  });
 
-  it(
-    "the update call refused with 403: refused, local and remote branch unchanged",
-    () => {
-      w.moveMain();
-      w.state(
-        (state) => (state.updateError = "gh: Resource not accessible by integration (HTTP 403)"),
-      );
-      const { ops } = opsFor(w);
-      const error = thrown(() => shipWait(waitOf(w), ops));
-      expect(error.message).toBe(
-        `GitHub refused to update PR #${PR} (gh: Resource not accessible by integration (HTTP 403))`,
-      );
-      expect(error.next).toContain("an App needs Pull requests and Contents: Read and write");
-      expect(w.updateCalls()).toHaveLength(1);
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
-      expect(w.remoteHead()).toBe(w.head);
-      // Under the App, gh's 403 is refused before this message, naming the permissions.
-      const args = ["api", `repos/${REPO}/pulls/${PR}/update-branch`, "-X", "PUT"];
-      expect(ghPermission(args)).toMatch(
-        /^Pull requests: Read and write, Contents: Read and write/,
-      );
-    },
-    TIMEOUT,
-  );
+  it("the update call refused with 403: refused, local and remote branch unchanged", () => {
+    w.moveMain();
+    w.state(
+      (state) => (state.updateError = "gh: Resource not accessible by integration (HTTP 403)"),
+    );
+    const { ops } = opsFor(w);
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toBe(
+      `GitHub refused to update PR #${PR} (gh: Resource not accessible by integration (HTTP 403))`,
+    );
+    expect(error.next).toContain("an App needs Pull requests and Contents: Read and write");
+    expect(w.updateCalls()).toHaveLength(1);
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(w.head);
+    expect(w.remoteHead()).toBe(w.head);
+    // Under the App, gh's 403 is refused before this message, naming the permissions.
+    const args = ["api", `repos/${REPO}/pulls/${PR}/update-branch`, "-X", "PUT"];
+    expect(ghPermission(args)).toMatch(/^Pull requests: Read and write, Contents: Read and write/);
+  });
 
-  it(
-    "the human path returns after the checks: no gh call at all, even when main moved",
-    () => {
-      w.moveMain();
-      const { ops, record } = opsFor(w);
-      const human = { path: "human", arm: false, wait: "required" };
-      expect(shipWait(waitOf(w, human), ops)).toEqual({ path: "human" });
-      expect(w.read().calls).toEqual([]);
-      expect(record.checks).toEqual([w.head]);
-      expect(record.said).toEqual([
-        `ship: waiting for checks on https://example.invalid/pull/${PR} (required checks only)`,
-      ]);
-    },
-    TIMEOUT,
-  );
+  it("the human path returns after the checks: no gh call at all, even when main moved", () => {
+    w.moveMain();
+    const { ops, record } = opsFor(w);
+    const human = { path: "human", arm: false, wait: "required" };
+    expect(shipWait(waitOf(w, human), ops)).toEqual({ path: "human" });
+    expect(w.read().calls).toEqual([]);
+    expect(record.checks).toEqual([w.head]);
+    expect(record.said).toEqual([
+      `ship: waiting for checks on https://example.invalid/pull/${PR} (required checks only)`,
+    ]);
+  });
 });
 
 describe("syncBranch: a second ship on a branch GitHub updated", () => {
@@ -400,42 +362,34 @@ describe("syncBranch: a second ship on a branch GitHub updated", () => {
     return w.remoteHead();
   };
 
-  it(
-    "fast-forwards to origin/<branch> and leaves nothing of main to merge",
-    () => {
-      w.moveMain();
-      const updated = updateOnGitHub();
-      w.git(w.local, "fetch", "-q", "origin");
-      const git = gitIn();
-      expect(syncBranch(git, BRANCH)).toBe(
-        `ship: fast-forwarded ${BRANCH} to origin/${BRANCH} (${updated.slice(0, 7)}), which GitHub updated`,
-      );
-      expect(w.git(w.local, "rev-parse", "HEAD")).toBe(updated);
-      expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
-      expect(syncBranch(git, BRANCH)).toBeNull();
-      // the push ship makes next offers nothing new
-      expect(w.git(w.local, "rev-list", "--count", `origin/${BRANCH}..HEAD`)).toBe("0");
-    },
-    TIMEOUT,
-  );
+  it("fast-forwards to origin/<branch> and leaves nothing of main to merge", () => {
+    w.moveMain();
+    const updated = updateOnGitHub();
+    w.git(w.local, "fetch", "-q", "origin");
+    const git = gitIn();
+    expect(syncBranch(git, BRANCH)).toBe(
+      `ship: fast-forwarded ${BRANCH} to origin/${BRANCH} (${updated.slice(0, 7)}), which GitHub updated`,
+    );
+    expect(w.git(w.local, "rev-parse", "HEAD")).toBe(updated);
+    expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
+    expect(syncBranch(git, BRANCH)).toBeNull();
+    // the push ship makes next offers nothing new
+    expect(w.git(w.local, "rev-list", "--count", `origin/${BRANCH}..HEAD`)).toBe("0");
+  });
 
-  it(
-    "merges origin/<branch> when the local branch has new commits too",
-    () => {
-      w.moveMain();
-      const updated = updateOnGitHub();
-      writeFileSync(join(w.local, "fix.txt"), "fix\n");
-      w.git(w.local, "add", "-A");
-      w.git(w.local, "commit", "-qm", "fix");
-      w.git(w.local, "fetch", "-q", "origin");
-      const git = gitIn();
-      expect(syncBranch(git, BRANCH)).toBe(
-        `ship: merged origin/${BRANCH} (${updated.slice(0, 7)}) into ${BRANCH}: GitHub changed it since the last push`,
-      );
-      expect(git(["merge-base", "--is-ancestor", updated, "HEAD"]).code).toBe(0);
-      expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
-      expect(syncBranch(git, BRANCH)).toBeNull();
-    },
-    TIMEOUT,
-  );
+  it("merges origin/<branch> when the local branch has new commits too", () => {
+    w.moveMain();
+    const updated = updateOnGitHub();
+    writeFileSync(join(w.local, "fix.txt"), "fix\n");
+    w.git(w.local, "add", "-A");
+    w.git(w.local, "commit", "-qm", "fix");
+    w.git(w.local, "fetch", "-q", "origin");
+    const git = gitIn();
+    expect(syncBranch(git, BRANCH)).toBe(
+      `ship: merged origin/${BRANCH} (${updated.slice(0, 7)}) into ${BRANCH}: GitHub changed it since the last push`,
+    );
+    expect(git(["merge-base", "--is-ancestor", updated, "HEAD"]).code).toBe(0);
+    expect(git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code).toBe(0);
+    expect(syncBranch(git, BRANCH)).toBeNull();
+  });
 });
