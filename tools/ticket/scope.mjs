@@ -6,7 +6,7 @@
 import { UNSUPPORTED_GLOB } from "../lib/glob.mjs";
 
 /** The format every non-blank line of `## Scope` follows. */
-export const SCOPE_FORMAT = '"- `<glob>` [note]"';
+const SCOPE_FORMAT = '"- `<glob>` [note]"';
 /**
  * The file whose first commit on `origin/main` marks when the grammar applies: an issue created
  * before that commit keeps a Scope that does not parse. A later move of this file does not move

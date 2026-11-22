@@ -220,9 +220,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `#<N>: notice: "## Scope" predates the Scope grammar (…); accepted as written. …` that names
     the first problem and the `gh issue edit` command. With no such commit on that ref (before the
     merge, or no `origin/main`) or no creation time, every issue counts as older, so the queue
-    never waits for a rewrite. A ticket file of `new --status Ready` has no issue yet and always
-    meets the grammar. Legacy Scopes are rewritten when groomed or started; nothing converts them
-    in bulk.
+    never waits for a rewrite; a stale `origin/main` (the main checkout's `start` lints before its
+    `git fetch`) errs the same way, and `start --worktree` prints the notice twice, once per
+    checkout. A ticket file of `new --status Ready` has no issue yet and always meets the grammar.
+    Legacy Scopes are rewritten when groomed or started; nothing converts them in bulk.
   - **A promise, not an enforcement.** The parsed Scope is what the ticket says its PR will
     change, read by tools that plan work (#160 is to keep tickets with overlapping Scope apart).
     Nothing compares a PR's changed files with it, and the merge path is decided by the diff

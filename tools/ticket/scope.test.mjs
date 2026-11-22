@@ -114,6 +114,10 @@ describe("Scope lint", () => {
   });
 
   it("reports a section without bullets", () => {
+    // Through the lint, a blank Scope is the existing "is empty" error; parseScope has its own.
+    expect(lintTicketBody(ticket("<!-- only a comment -->"))).toEqual([
+      'section "## Scope" is empty',
+    ]);
     expect(parseScope("\n\n").errors).toEqual([
       `"## Scope" needs at least one line like ${FORMAT}`,
     ]);
