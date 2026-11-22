@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 250,
+  "reviewer": "omp task Ticket250.Review250",
+  "changedHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/metrics/git.ts",
+      "line": 20,
+      "summary": "The SAFE options don't turn off lazy fetch, so in a partial clone (`--filter=blob:none`) `git cat-file blob` fetches each missing bundle blob from the promisor remote. That goes online and runs a program named in the repo's own config. I confirmed it with with-copy: with `core.sshCommand=<probe>` and an ssh `remote.origin.url`, the probe ran (`ran example.invalid git-upload-pack '/x'`). This breaks the ticket's \"no repository config can start a program\" and \"offline\" guarantees. Fix: add `--no-lazy-fetch` to SAFE (or set `GIT_NO_LAZY_FETCH=1` in the spawn env), refuse a repo with missing objects the way a shallow clone is refused, and add a partial-clone probe to the \"runs no program\" test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture.md",
+      "line": 1292,
+      "summary": "Three places say the command can't be made to start a program by repo config, and the lazy-fetch repro above shows it can: the \"Safety and determinism\" paragraph here, the summary (`.trellis/evidence/250/summary.md:12`) and the feature map gotcha (`features/metrics-changes.md:75`). Correct all three once lazy fetch is off, and name it in the list of disabled features.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics.ts",
+      "line": 146,
+      "summary": "`parseRecord` splits the whole record on `\\x1f`, including the NUL-separated path list. A file whose name contains `\\x1f`, committed with the bundle, pulls the bundle path into `body` and drops it from `changedPaths`. I reproduced this: a passing bundle showed `evidence=no`. Fix: split the header from the `-z` path list at the first NUL before splitting fields, and add a test with such a file name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/changes.ts",
+      "line": 33,
+      "summary": "`runChanges` only catches `MetricsFailure`. The `MetricsError` that `parseChangeLog` throws (for example from a commit body or path containing `\\x1e`, which I reproduced) escapes as a Node stack trace and permanently breaks the command for that history. Fix: map `MetricsError` to a refusal with a next step, and either rejoin record pieces that don't start with a valid `<sha>\\x1f<time>\\x1f` header or use a separator that can't occur in messages or paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 80,
+      "summary": "Checklist item 14 says every new export needs an importer. `CHANGES_NOT_MEASURED`, `changesTotals` and the types `BundleReader`, `ChangesColumn`, `ChangesTotals` and `EvidenceState` are re-exported from `@trellis/core`, but nothing outside `metrics.ts` imports them. Drop those re-exports or use them, for example by pinning `CHANGES_NOT_MEASURED` in the core test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/changes.test.ts",
+      "line": 216,
+      "summary": "The `core.pager` and `pager.log` probes prove nothing, because the CLI's stdout is a pipe and git never starts a pager without a TTY. Drop them or note that `--no-pager` is covered only by reading the code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/index.ts",
+      "line": 15,
+      "summary": "The default `--ref` is a second hard-coded `\"main\"` next to `BRANCH` in `packages/cli/src/correct/correct.ts:21`, though the ticket defines it as \"the branch `correct collect` reads\". Share one constant so the two can't drift apart.",
+      "resolution": "wontfix: packages/cli/src/correct/correct.ts is outside this ticket's Scope; both commands read the same literal branch and the docs name it"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/metrics.ts",
+      "line": 165,
+      "summary": "The new rejoin heuristic in parseChangeLog accepts any piece that 'starts like a record', so a commit message can now forge rows. I reproduced it with with-copy: a commit whose body is `note\\x1f\\x1e<40 zeros>\\x1f0\\x1fp\\x1fRevert \"feat: a (#1)\"\\x1f` exits 0 and prints a fake `0000000 - revert` row, marks #1 `reverted_by=0000000`, and the forged record takes over the real commit's path list. Before this change that input was refused. Fix: put a per-run random nonce in the record marker (e.g. `%x1e<nonce>%x1f%H…` built in git.ts and passed to parseChangeLog, split on `\\x1e<nonce>\\x1f`) so no stored text can start a record, drop the startsRecord rejoin, and add a test with a forged-looking body.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/250/summary.md",
+      "line": 11,
+      "summary": "The committed summary.md (HEAD) is still the round-1 text without the partial-clone refusal or lazy fetch; the correct round-2 text exists only as an uncommitted working-tree change, so make sure ship commits it together with evidence.json and P*.txt.",
+      "resolution": "fixed"
+    }
+  ]
+}
