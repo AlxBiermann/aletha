@@ -52,10 +52,10 @@ correction for #188.
   run 45000965227) against its 10-minute limit; this PR's own run is the first measurement with the
   browser step.
 - `pnpm audit --audit-level high` reports "No known vulnerabilities found".
-- The ticket said the local machine already had browser builds; Chrome Headless Shell v1255 and
-  FFmpeg v1013 were already in the cache here, so nothing was downloaded locally.
-
 - Chrome Headless Shell v1255 and FFmpeg v1013 were already in Playwright's cache on the machine
   that captured the proofs, so nothing was downloaded locally.
+
+## Untested until merge
+
 - Runs on `main` after the merge skip the browser step (they re-run no proofs), so the first run
   that needs it after merge is the next pull request's `gate-exec`.
