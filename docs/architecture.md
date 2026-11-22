@@ -406,7 +406,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     ([Playwright: CI](https://playwright.dev/docs/ci), "Caching browsers"), and a cache entry a
     PR-scope run saves is PR-controlled. Only proofs may launch a browser, never unit tests, so
     `pnpm gate` runs without one (in `gate`, the stop hook and pre-push); the exec gate runs before
-    the browser exists, so a unit test that launches one fails there.
+    the browser is installed, so a unit test that launches Playwright's bundled browser fails there.
     On a developer or agent machine the browser comes from
     `pnpm exec playwright install --only-shell --no-remove chromium`,
     once per machine, into Playwright's shared cache outside the repo; `--no-remove` keeps the builds

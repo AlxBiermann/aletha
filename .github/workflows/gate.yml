@@ -149,8 +149,8 @@ jobs:
       # `--with-deps` installs their OS libraries with apt. Uncached: restoring takes about as long as
       # downloading, the OS libraries cannot be cached (https://playwright.dev/docs/ci), and a cache
       # entry a PR-scope run saves is PR-controlled. Pull requests only: push runs re-run no proofs.
-      # After the exec gate, so a unit test that launches a browser fails here too: only proofs
-      # may, and `pnpm gate` keeps running without a browser.
+      # After the exec gate, so a unit test that launches Playwright's bundled browser fails here
+      # too: only proofs may, and `pnpm gate` keeps running without a browser.
       - name: Install the browser for proofs
         if: github.event_name == 'pull_request'
         run: pnpm exec playwright install --with-deps --only-shell chromium
