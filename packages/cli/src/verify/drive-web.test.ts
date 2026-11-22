@@ -8,6 +8,7 @@ import {
   drive,
   expectOneLine,
   out,
+  SPAWNS,
   tempDir,
   workspace,
 } from "./drive-web-harness.ts";
@@ -16,7 +17,7 @@ import { findPlaywright } from "./playwright.ts";
 
 afterEach(cleanTemps);
 
-describe("drive web", () => {
+describe("drive web", SPAWNS, () => {
   it("open hands Playwright an isolated headless Chromium config with the URL's origin", () => {
     const ws = workspace();
     const url = "http://127.0.0.1:4173/page?x=1";
@@ -136,7 +137,7 @@ describe("drive web", () => {
   });
 });
 
-describe("drive web refuses", () => {
+describe("drive web refuses", SPAWNS, () => {
   const refusals: [string, string[], string][] = [
     ["a file URL", ["open", "file:///etc/passwd"], 'open takes an http or https URL, got "file:"'],
     [
@@ -187,7 +188,7 @@ Error: Browser "chromium" is not installed; expected executable at /tmp/pw/chrom
     at async createBrowser (/x/playwright-core/lib/coreBundle.js:76246:15)
 `;
 
-describe("drive web session", () => {
+describe("drive web session", SPAWNS, () => {
   it("open closes a session that is still open first and says so", () => {
     const ws = workspace();
     const replies = { close: { out: "Browser 'trellis' closed\n\n", code: 0 } };
