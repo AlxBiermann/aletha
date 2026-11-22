@@ -2,7 +2,9 @@
 // install runs no lifecycle script, and that its own headless Chromium launches and records video.
 // Node builtins plus `playwright` from the root install; no network.
 //
-//   node fixtures/playwright/probe.mjs scripts   no preinstall/install/postinstall script
+//   node fixtures/playwright/probe.mjs scripts [<package.json>…]
+//       no preinstall/install/postinstall script in the installed playwright and playwright-core,
+//       or in the given package.json files (the rejecting case: lifecycle/package.json)
 //   node fixtures/playwright/probe.mjs launch    headless Chromium starts, prints `title: ok`
 //   node fixtures/playwright/probe.mjs video     recordVideo writes a WebM, prints `video: webm`
 //
@@ -20,29 +22,33 @@ const EBML = "1a45dfa3";
 /** A failure the probe explains in one line; anything else ends with Node's stack trace. */
 class ProbeError extends Error {}
 
-/** The installed `<name>/package.json` as `require` resolves it from `from`, and its lifecycle scripts. */
-function lifecycleScripts(name, from) {
-  const file = createRequire(from).resolve(`${name}/package.json`);
+/** The lifecycle scripts a package.json declares, labelled `<name>@<version>`. */
+function lifecycleScripts(file) {
   const pkg = JSON.parse(readFileSync(file, "utf8"));
   const found = LIFECYCLE.filter((script) => pkg.scripts?.[script] !== undefined);
-  return { label: `${name}@${pkg.version}`, file, found };
+  return { label: `${pkg.name}@${pkg.version}`, found };
 }
 
-function scripts() {
-  const playwright = lifecycleScripts("playwright", import.meta.url);
-  const core = lifecycleScripts("playwright-core", playwright.file);
-  for (const { label, found } of [playwright, core]) {
+/** The package.json files of `playwright` and of the `playwright-core` it resolves. */
+function installedManifests() {
+  const playwright = createRequire(import.meta.url).resolve("playwright/package.json");
+  return [playwright, createRequire(playwright).resolve("playwright-core/package.json")];
+}
+
+function scripts(files) {
+  const results = (files.length > 0 ? files : installedManifests()).map(lifecycleScripts);
+  for (const { label, found } of results) {
     console.log(
       `${label}: ${found.length === 0 ? "no lifecycle script" : `declares ${found.join(", ")}`}`,
     );
   }
-  return playwright.found.length + core.found.length === 0 ? 0 : 1;
+  return results.every(({ found }) => found.length === 0) ? 0 : 1;
 }
 
-/** Playwright's error for a missing browser build, as one line naming the setup command. */
+/** Playwright's error for a missing browser or FFmpeg build, as one line naming the setup command. */
 function missingBrowser(error) {
   const message = error instanceof Error ? error.message : String(error);
-  const line = /Executable doesn't exist at \S+/.exec(message);
+  const line = /Executable doesn't exist at [^\n]+/.exec(message);
   if (line === null) return error;
   return new ProbeError(
     `probe: no Playwright browser: ${line[0]}; install it once per machine: ${SETUP}`,
@@ -55,13 +61,11 @@ async function withBrowser(use) {
   let browser;
   try {
     browser = await chromium.launch({ headless: true });
+    return await use(browser);
   } catch (error) {
     throw missingBrowser(error);
-  }
-  try {
-    return await use(browser);
   } finally {
-    await browser.close();
+    await browser?.close();
   }
 }
 
@@ -116,13 +120,15 @@ async function video() {
 }
 
 const COMMANDS = { scripts, launch, video };
-const name = process.argv[2] ?? "";
-if (!Object.hasOwn(COMMANDS, name) || process.argv.length !== 3) {
-  console.error(`usage: node fixtures/playwright/probe.mjs <${Object.keys(COMMANDS).join("|")}>`);
+const [name = "", ...args] = process.argv.slice(2);
+if (!Object.hasOwn(COMMANDS, name) || (name !== "scripts" && args.length > 0)) {
+  console.error(
+    "usage: node fixtures/playwright/probe.mjs scripts [<package.json>…] | launch | video",
+  );
   process.exit(2);
 }
 try {
-  process.exitCode = await COMMANDS[name]();
+  process.exitCode = await COMMANDS[name](args);
 } catch (error) {
   if (!(error instanceof ProbeError)) throw error;
   console.error(error.message);

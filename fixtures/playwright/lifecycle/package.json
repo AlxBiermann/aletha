@@ -1,0 +1,11 @@
+{
+  "name": "lifecycle-scripts-probe",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rejecting case for `node fixtures/playwright/probe.mjs scripts`: declares every lifecycle script the probe refuses.",
+  "scripts": {
+    "preinstall": "node -e 0",
+    "install": "node -e 0",
+    "postinstall": "node -e 0"
+  }
+}
