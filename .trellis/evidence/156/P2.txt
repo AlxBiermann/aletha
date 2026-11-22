@@ -1,0 +1,2 @@
+playwright@1.65.1: no lifecycle script
+playwright-core@1.65.1: no lifecycle script
