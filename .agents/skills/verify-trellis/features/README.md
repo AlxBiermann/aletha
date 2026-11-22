@@ -42,3 +42,4 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [map-lint](./map-lint.md)                         | `trellis map lint`                                                                                                                          | verified |
 | [policy-check](./policy-check.md)                 | `trellis policy check`                                                                                                                      | verified |
 | [ratchet](./ratchet.md)                           | `trellis ratchet check\|update --eslint-json <file>`                                                                                        | verified |
+| [reference-vite-react](./reference-vite-react.md) | `trellis drive web` against a production build of `fixtures/reference/vite-react`                                                           | verified |
