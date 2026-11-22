@@ -1821,7 +1821,7 @@ describe("coverage --root in a scratch repo", () => {
         scratch.cleanup();
       }
     }
-  }, 60_000);
+  });
 });
 
 describe("start and ship against a stub gh", () => {
@@ -1972,7 +1972,7 @@ describe("start and ship against a stub gh", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 60_000);
+  });
 });
 
 describe("overlap against a stub gh", () => {
@@ -2053,7 +2053,7 @@ describe("overlap against a stub gh", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 60_000);
+  });
 });
 
 describe("start --worktree against a stub gh", () => {
@@ -2140,7 +2140,7 @@ describe("start --worktree against a stub gh", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 120_000);
+  });
 });
 
 describe("identity section", () => {
@@ -2288,5 +2288,5 @@ describe("start identity against a stub gh", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 60_000);
+  });
 });

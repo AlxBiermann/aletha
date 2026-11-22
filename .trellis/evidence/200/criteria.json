@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 200,
+  "hash": "8a528b87360e137a4570cfa39859684f45bf51c10aa12d3ab14e9904c95c0951",
+  "criteria": "- [ ] **P1** The cap is computed and passed: `pnpm exec vitest run --config vitest.config.ts tools/gate -t \"test worker cap\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; cases: outside CI the vitest arguments carry the capped worker count for 2, 10 and 32 cores; the override variable wins and a non-numeric or zero value is refused with a message naming the variable; in CI no cap is passed.\n- [ ] **P2** The configured test timeout is above vitest's default: `node -e \"import('./vitest.config.ts').then(m => process.exit(m.default.test.testTimeout > 5000 ? 0 : 1))\"` exits 0.\n- [ ] **P3** `pnpm gate` exits 0.\n- [ ] **P4** The real gate refuses a bad override before vitest starts: `TRELLIS_TEST_WORKERS=zero pnpm gate --only test` exits 1 with output naming `TRELLIS_TEST_WORKERS`.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}

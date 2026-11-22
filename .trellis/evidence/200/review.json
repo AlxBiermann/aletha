@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 200,
+  "reviewer": "omp task Ticket200.Review200, re-review Ticket200.Rereview200",
+  "changedHash": "58fd13cdbb6dbc13e7d45fb7559985dee1edcc472072d0a4112fcb31a62b0cda",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/200/summary.md",
+      "line": 19,
+      "summary": "The Risks line says the measurement supports the half-cores cap 'once two or more gates run', but the author's numbers show a slower suite with the cap at two gates (107 s vs 95 s) and three gates (154 s vs 128 s); only from four gates is it faster (181 s vs 198 s), and from two gates on it only makes the slowest test faster. Fix: state the 2- and 3-gate numbers and that the cap only improves suite time from four gates.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/200/summary.md",
+      "line": 22,
+      "summary": "The stop-hook risk (#209) reads as if load alone pushes the three-gate `test` check to ~150 s, but by the author's numbers the cap moves it from 128 s (under the hook's 150 s) to 154 s (over it); fix: say the cap makes this case worse, here and in the #209 sentence of docs/architecture.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 1176,
+      "summary": "'Gates side by side' records only the 1-gate and 4-gate measurements and leaves out the 2- and 3-gate runs where the capped suite was slower (95→107 s, 128→154 s); fix: add them so the trade-off of the fixed half-cores cap is on record.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1182,
+      "summary": "'153 s measured' for the three-gate capped `test` check does not match the reported measurement of 154 s; fix: use one figure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "vitest.config.ts",
+      "line": 3,
+      "summary": "The same measurement run is described with three different load averages (vitest.config.ts '20 to 60', docs/architecture.md '10 to 60', summary.md '20 to 40'); fix: use one range everywhere.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+$ node tools/gate/run.mjs --only test
+✖ test
+
+✖ test
+TRELLIS_TEST_WORKERS="zero" is not a positive whole number of vitest workers; set it to one (for example TRELLIS_TEST_WORKERS=2) or unset it for the default (5 on this machine, vitest's own in CI)
+
+gate: RED (test)
+[ELIFECYCLE] Command failed with exit code 1.
