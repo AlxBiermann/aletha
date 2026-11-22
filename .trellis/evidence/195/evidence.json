@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "issue": 195,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The policy carries the limit 5",
+      "command": "jq -e '.wip.maxInProgress == 5' .trellis/policy.json",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/195/P1.txt",
+      "sourceHash": "3dc01423a80c39ee4a757af0ba862eb2c9e8f8f6069d05de84595b50a14c564e",
+      "changeHash": "b7d2c9416ee635d4d15221fe081606e6bec98471e322e4528259970792ff652d"
+    },
+    {
+      "id": "P2",
+      "claim": "The product CLI accepts the policy with the new limit",
+      "command": "node packages/cli/src/bin.ts policy check",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/195/P2.txt",
+      "sourceHash": "3dc01423a80c39ee4a757af0ba862eb2c9e8f8f6069d05de84595b50a14c564e",
+      "changeHash": "b7d2c9416ee635d4d15221fe081606e6bec98471e322e4528259970792ff652d"
+    },
+    {
+      "id": "P3",
+      "claim": "The stale WIP wording is gone and AGENTS.md names wip.maxInProgress",
+      "command": "! grep -q 'one ticket in progress repo-wide' AGENTS.md && ! grep -q 'WIP limit of 1' docs/architecture.md && grep -q 'wip.maxInProgress' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/195/P3.txt",
+      "sourceHash": "3dc01423a80c39ee4a757af0ba862eb2c9e8f8f6069d05de84595b50a14c564e",
+      "changeHash": "b7d2c9416ee635d4d15221fe081606e6bec98471e322e4528259970792ff652d"
+    },
+    {
+      "id": "P4",
+      "claim": "The whole gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/195/P4.txt",
+      "sourceHash": "3dc01423a80c39ee4a757af0ba862eb2c9e8f8f6069d05de84595b50a14c564e",
+      "changeHash": "b7d2c9416ee635d4d15221fe081606e6bec98471e322e4528259970792ff652d"
+    }
+  ]
+}

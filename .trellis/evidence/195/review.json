@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 195,
+  "reviewer": "omp task Ticket195.Review195, re-review Ticket195.ReReview195",
+  "changedHash": "b7d2c9416ee635d4d15221fe081606e6bec98471e322e4528259970792ff652d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "AGENTS.md",
+      "line": 74,
+      "summary": "Goal item 2 asks both places to name the limit *and* the `node tools/ticket.mjs start <N> --worktree` hint, but the rules-table row names only the limit. The summary admits this deviation and explains it. Fix: either add the hint to the row, or have the owner accept the deviation when he merges.",
+      "resolution": "wontfix: the rules table holds only rules a tool enforces (\"A rule without an enforcer is a defect\", gate:agents-md) and no tool forces a ticket into a worktree; the hint is in the \"Working a ticket\" paragraph and the deviation is stated in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 74,
+      "summary": "The row also changes \"Only Ready tickets with closed blockers start\" to \"Only Ready, unblocked tickets start\", which the ticket did not ask for. \"Unblocked\" could be read as \"not in Blocked status\". Fix: keep \"with closed blockers\" and change only the limit part.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1059,
+      "summary": "\"Each ticket worked next to others has its own worktree\" reads as if something enforces it, and nothing does. Fix: say such a ticket is started with `start --worktree`, as `AGENTS.md` does.",
+      "resolution": "fixed"
+    }
+  ]
+}
