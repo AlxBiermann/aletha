@@ -135,6 +135,26 @@ function killOnSignal(group: { readonly pid: number | undefined }): () => void {
 }
 
 /**
+ * Starts `command` with the signal handlers already in place (`killOnSignal`); a spawn that throws
+ * (Node throws for errors such as `E2BIG`) removes them again.
+ */
+function startForwarded(
+  command: string,
+  context: ExecContext,
+): { child: ChildProcess; stopForwarding: () => void } {
+  const group: { pid: number | undefined } = { pid: undefined };
+  const stopForwarding = killOnSignal(group);
+  try {
+    const child = start(command, context);
+    group.pid = child.pid;
+    return { child, stopForwarding };
+  } catch (error) {
+    stopForwarding();
+    throw error;
+  }
+}
+
+/**
  * Runs `command` for `check` until it ends or the budget does. A check still running at the
  * deadline is killed with its whole process group and red as timed out (`timedOut`). When its
  * shell exits, whatever it left running in the group is killed too, and the result comes at most
@@ -149,10 +169,7 @@ export function executeCheck(
     const ending: Ending = { timedOut: false, overflow: false, spawnError: undefined };
     let output = "";
     let drain: NodeJS.Timeout | undefined;
-    const group: { pid: number | undefined } = { pid: undefined };
-    const stopForwarding = killOnSignal(group);
-    const child = start(command, context);
-    group.pid = child.pid;
+    const { child, stopForwarding } = startForwarded(command, context);
     const collect = (chunk: string): void => {
       if (ending.overflow) return;
       output += chunk;

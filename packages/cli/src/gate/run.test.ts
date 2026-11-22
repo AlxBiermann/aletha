@@ -604,6 +604,15 @@ describe("budget", () => {
     expect(await exited).toBe("SIGTERM");
     await gone(await pidFrom(join(dir, "spawned.pid")));
   });
+
+  it("budget: a check whose spawn throws leaves no signal handler behind", async () => {
+    // A `run` beyond the kernel's argument limit (128 KiB per argument on Linux, 1 MiB in all on
+    // macOS): Node's `spawn` throws `E2BIG` instead of emitting an error.
+    const file = config("budget-spawn-throws", [{ id: "huge", run: `: ${"x".repeat(4 << 20)}` }]);
+    const before = process.listenerCount("SIGTERM");
+    await expect(runGate(file, { cwd: dir, env: ENV })).rejects.toThrow(/E2BIG/);
+    expect(process.listenerCount("SIGTERM")).toBe(before);
+  });
 });
 
 // Stage 0 imported by URL, as agent-paths-cases.test.ts does: tools/ is untyped ESM outside the
