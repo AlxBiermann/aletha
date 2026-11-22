@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { STOP_STATE_PATH } from "@trellis/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { CODECS } from "./codecs.ts";
+import type { Harness } from "./codecs.ts";
 import { POLICY_NEXT, ticketNext } from "./reason.ts";
 import { stopHook } from "./stop.ts";
 import type { GateRunner, StopHookOptions } from "./stop.ts";
@@ -89,9 +90,15 @@ const ACTIVE = '{"stop_hook_active":true}';
 const statePath = (dir: string) => join(dir, STOP_STATE_PATH);
 const readState = (dir: string): unknown => JSON.parse(readFileSync(statePath(dir), "utf8"));
 
+/** A harness's stop input as its documentation shows it (`fixtures/hook/input/`), with `fields`. */
+function documented(name: string, fields: Record<string, unknown> = {}): string {
+  const path = join(REPO_ROOT, "fixtures/hook/input", name);
+  return JSON.stringify({ ...(JSON.parse(readFileSync(path, "utf8")) as object), ...fields });
+}
+
 describe("codecs", () => {
-  it("reads stop_hook_active and session_id the same way for both harnesses", () => {
-    for (const codec of Object.values(CODECS)) {
+  it("reads stop_hook_active and session_id the same way for claude, omp and codex", () => {
+    for (const codec of [CODECS.claude, CODECS.omp, CODECS.codex]) {
       expect(codec.parse('{"stop_hook_active":true,"session_id":"s1","cwd":"/x"}')).toEqual({
         active: true,
         session: "s1",
@@ -101,10 +108,41 @@ describe("codecs", () => {
     }
   });
 
-  it("reads empty stdin, invalid JSON and non-objects as {}", () => {
+  it("reads empty stdin, invalid JSON and non-objects as {} for claude, omp, cursor and codex", () => {
     for (const stdin of ["", "not json", "[]", "null", "42", '"x"', "{"]) {
-      expect(CODECS.claude.parse(stdin)).toEqual({});
-      expect(CODECS.omp.parse(stdin)).toEqual({});
+      for (const codec of Object.values(CODECS)) expect(codec.parse(stdin)).toEqual({});
+    }
+  });
+
+  it("codex: reads its documented Stop input", () => {
+    expect(CODECS.codex.parse(documented("codex-stop.json"))).toEqual({
+      active: false,
+      session: "thr_123",
+    });
+    const continued = documented("codex-stop.json", { stop_hook_active: true });
+    expect(CODECS.codex.parse(continued)).toEqual({ active: true, session: "thr_123" });
+  });
+
+  it("cursor: reads loop_count, conversation_id and an aborted status from its stop input", () => {
+    const read = (fields: Record<string, unknown>) =>
+      CODECS.cursor.parse(documented("cursor-stop.json", fields));
+    expect(read({})).toEqual({ active: false, session: "conv-123" });
+    expect(read({ loop_count: 3 })).toEqual({ active: true, session: "conv-123" });
+    expect(read({ status: "aborted" })).toEqual({
+      active: false,
+      session: "conv-123",
+      aborted: true,
+    });
+    expect(read({ status: "error" })).toEqual({ active: false, session: "conv-123" });
+    // Cursor's stop input has no stop_hook_active; the field means nothing to this codec.
+    expect(CODECS.cursor.parse(ACTIVE)).toEqual({});
+  });
+
+  it("cursor: a missing, negative, fractional or non-number loop_count leaves active absent", () => {
+    expect(CODECS.cursor.parse('{"status":"completed"}')).toEqual({});
+    for (const loops of [-1, 1.5, "1", null, true, []]) {
+      const stdin = JSON.stringify({ status: "completed", loop_count: loops });
+      expect(CODECS.cursor.parse(stdin)).toEqual({});
     }
   });
 
@@ -118,6 +156,20 @@ describe("codecs", () => {
   it("renders the omp extension's block and allow", () => {
     expect(CODECS.omp.render({ block: true, reason: "r" })).toBe('{"block":true,"reason":"r"}\n');
     expect(CODECS.omp.render({ block: false })).toBe('{"block":false}\n');
+  });
+
+  it("cursor: renders a block as followup_message and an allow as {}", () => {
+    expect(CODECS.cursor.render({ block: true, reason: 'say "x"' })).toBe(
+      '{"followup_message":"say \\"x\\""}\n',
+    );
+    expect(CODECS.cursor.render({ block: false })).toBe("{}\n");
+  });
+
+  it("codex: renders a block as decision block and an allow as {}, never plain text", () => {
+    expect(CODECS.codex.render({ block: true, reason: "r" })).toBe(
+      '{"decision":"block","reason":"r"}\n',
+    );
+    expect(CODECS.codex.render({ block: false })).toBe("{}\n");
   });
 });
 
@@ -290,6 +342,91 @@ describe("hook stop: the case table", () => {
   });
 });
 
+describe("hook stop: cursor and codex", () => {
+  const REASON = `${RED_REPORT}\n\n${ticketNext(7)}`;
+  const followup = `${JSON.stringify({ followup_message: REASON })}\n`;
+  const continueWith = `${JSON.stringify({ decision: "block", reason: REASON })}\n`;
+  const cursorStop = (fields: Record<string, unknown>) => documented("cursor-stop.json", fields);
+  const codexStop = (active: boolean) =>
+    documented("codex-stop.json", { stop_hook_active: active });
+
+  async function out(harness: Harness, dir: string, stdin: string, runner?: GateRunner) {
+    return (await stopHook({ harness, stdin, cwd: dir, env: ENV }, runner)).stdout;
+  }
+
+  it(
+    "cursor: blocks a red gate with followup_message; loop_count leads to a release",
+    SLOW,
+    async () => {
+      const dir = repo();
+      expect(await out("cursor", dir, cursorStop({ loop_count: 0 }), red)).toBe(followup);
+      expect(readState(dir)).toEqual({ session: "conv-123", hash: null, blocks: 1 });
+      expect(await out("cursor", dir, cursorStop({ loop_count: 1 }), red)).toBe(followup);
+      expect(await out("cursor", dir, cursorStop({ loop_count: 2 }), red)).toBe("{}\n");
+      expect(existsSync(statePath(dir))).toBe(false);
+    },
+  );
+
+  it(
+    "cursor: a fresh stop (loop_count 0) restarts the count after an interrupted turn",
+    SLOW,
+    async () => {
+      const dir = repo();
+      await out("cursor", dir, cursorStop({ loop_count: 0 }), red);
+      await out("cursor", dir, cursorStop({ loop_count: 1 }), red);
+      // The turn ended here with a hash saved; the next turn's first stop is blocked again.
+      expect(await out("cursor", dir, cursorStop({ loop_count: 0 }), red)).toBe(followup);
+      expect(readState(dir)).toEqual({ session: "conv-123", hash: null, blocks: 1 });
+    },
+  );
+
+  it(
+    "cursor: an aborted stop is allowed without running the gate or touching the state",
+    SLOW,
+    async () => {
+      const dir = repo();
+      mkdirSync(join(dir, ".trellis/.cache"));
+      writeFileSync(statePath(dir), "kept");
+      for (const loops of [0, 3]) {
+        const aborted = cursorStop({ status: "aborted", loop_count: loops });
+        expect(await out("cursor", dir, aborted, unreachable)).toBe("{}\n");
+      }
+      expect(readFileSync(statePath(dir), "utf8")).toBe("kept");
+      // Even where the gate could not judge (no git work tree), the user's stop is not held.
+      expect(await out("cursor", tempDir(), cursorStop({ status: "aborted" }), unreachable)).toBe(
+        "{}\n",
+      );
+    },
+  );
+
+  it('cursor: status "error" is gated like "completed"', SLOW, async () => {
+    const dir = repo();
+    expect(await out("cursor", dir, cursorStop({ status: "error" }), red)).toBe(followup);
+    expect(await out("cursor", dir, cursorStop({ status: "error" }), green)).toBe("{}\n");
+  });
+
+  it("cursor: a missing loop_count leaves the continuation to the saved state", SLOW, async () => {
+    const dir = repo();
+    const stdin = '{"status":"completed","conversation_id":"conv-123"}';
+    expect(await out("cursor", dir, stdin, red)).toBe(followup);
+    expect(await out("cursor", dir, stdin, red)).toBe(followup);
+    expect(await out("cursor", dir, stdin, red)).toBe("{}\n");
+  });
+
+  it(
+    "codex: blocks a red gate with decision block, stop_hook_active leads to a release",
+    SLOW,
+    async () => {
+      const dir = repo();
+      expect(await out("codex", dir, codexStop(false), red)).toBe(continueWith);
+      expect(readState(dir)).toEqual({ session: "thr_123", hash: null, blocks: 1 });
+      expect(await out("codex", dir, codexStop(true), red)).toBe(continueWith);
+      expect(await out("codex", dir, codexStop(true), red)).toBe("{}\n");
+      expect(await out("codex", dir, codexStop(false), green)).toBe("{}\n");
+    },
+  );
+});
+
 describe("hook stop: the command", () => {
   function cli(args: string[], cwd: string, input: string) {
     return spawnSync(process.execPath, [BIN, "hook", "stop", ...args], {
@@ -309,15 +446,28 @@ describe("hook stop: the command", () => {
     expect([allowed.status, allowed.stdout]).toEqual([0, '{"block":false}\n']);
   });
 
-  it("refuses a missing or unknown --harness with a usage error, exit 1", SLOW, () => {
+  it("cursor and codex: the command answers in their format and exits 0", SLOW, () => {
     const dir = repo();
-    const unknown = cli(["--harness", "nope"], dir, FRESH);
-    expect(unknown.status).toBe(1);
-    expect(unknown.stderr).toContain("Allowed choices are claude, omp.");
-    const missing = cli([], dir, FRESH);
-    expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("required option '--harness <name>' not specified");
+    const cursor = cli(["--harness", "cursor", "--config", "red.json"], dir, '{"loop_count":0}');
+    expect(cursor.status).toBe(0);
+    expect(cursor.stdout).toMatch(/^\{"followup_message":"✔ always-green\\n✖ always-red\\n/);
+    const codex = cli(["--harness", "codex", "--config", "green.json"], dir, FRESH);
+    expect([codex.status, codex.stdout]).toEqual([0, "{}\n"]);
   });
+
+  it(
+    "refuses a missing or unknown --harness with a usage error naming claude, omp, cursor and codex, exit 1",
+    SLOW,
+    () => {
+      const dir = repo();
+      const unknown = cli(["--harness", "nope"], dir, FRESH);
+      expect(unknown.status).toBe(1);
+      expect(unknown.stderr).toContain("Allowed choices are claude, omp, cursor, codex.");
+      const missing = cli([], dir, FRESH);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("required option '--harness <name>' not specified");
+    },
+  );
 
   it(
     "prints no verdict when the harness kills it at its timeout: the harness decides",

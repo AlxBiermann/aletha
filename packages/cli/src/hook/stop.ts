@@ -166,8 +166,9 @@ function verdictOf(
 
 /**
  * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
- * and returns the harness's stdout and a note for stderr. Never rejects: any failure becomes a red
- * report that the loop guard releases once it repeats without progress.
+ * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
+ * anything is judged. Never rejects: any failure becomes a red report that the loop guard releases
+ * once it repeats without progress.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -175,6 +176,7 @@ export async function stopHook(
 ): Promise<StopHookOutput> {
   const codec = CODECS[options.harness];
   const stop = codec.parse(options.stdin);
+  if (stop.aborted === true) return { stdout: codec.render({ block: false }), stderr: "" };
   const { root, outcome } = await locate(options, runner);
   if (outcome.kind === "pass") return { stdout: codec.render({ block: false }), stderr: "" };
   const hash =
