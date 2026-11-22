@@ -82,8 +82,9 @@ status: verified
   the running video (name, start time, chapters) and trace (name), written through a temporary
   file and a rename. `open` and `close` remove it, delete a partial file of an unfinished
   recording and print `drive web: discarded the unfinished video "<n>"` (or `trace`) per
-  recording; a corrupt state file goes without a word, and whatever sits at its path (even a
-  directory) is removed. Every call of a session needs the same `--out`.
+  recording; a corrupt state file goes without a word, an empty directory at its path is removed,
+  and a non-empty one is never deleted: `open` and `close` then refuse with
+  `cannot remove <path> (…); remove it by hand`. Every call of a session needs the same `--out`.
 - Media refusals, one `drive web:` line each, exit 1: `video chapter` or `video stop` with no video
   and `trace stop` with no trace name `trellis drive web video start|trace start --session <s>`
   without calling Playwright; a second `video start` or `trace start` names the stop; a blank or

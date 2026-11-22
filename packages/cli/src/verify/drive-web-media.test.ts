@@ -120,7 +120,7 @@ describe("drive web media", () => {
     expect(existsSync(join(out(ws), STATE))).toBe(false);
   });
 
-  it("a state path that is no file refuses with open, and open removes it", () => {
+  it("a state path that is no file refuses with open; open removes it only while it is empty", () => {
     const ws = workspace();
     mkdirSync(join(out(ws), STATE, "x"), { recursive: true });
     const refused = drive(ws, ["video", "start"]);
@@ -128,6 +128,13 @@ describe("drive web media", () => {
     expect(refused.out).toMatch(
       /^drive web: cannot read .*media-state\.json \(.*\); run `trellis drive web open <url> --session trellis` to start over\n$/,
     );
+    const kept = drive(ws, ["open", "http://localhost:8080/"]);
+    expect(kept.code).toBe(1);
+    expect(kept.out).toMatch(
+      /^drive web: cannot remove .*media-state\.json \(.*\); remove it by hand\n$/,
+    );
+    expect(existsSync(join(out(ws), STATE, "x"))).toBe(true);
+    rmSync(join(out(ws), STATE, "x"), { recursive: true });
     expect(drive(ws, ["open", "http://localhost:8080/"]).code).toBe(0);
     expect(existsSync(join(out(ws), STATE))).toBe(false);
     expect(drive(ws, ["video", "start"]).code).toBe(0);
@@ -281,7 +288,8 @@ describe("drive web media refuses", () => {
     );
   });
 
-  it("a state or chapter file that cannot be written, as one line naming the way out", () => {
+  // chmod does not stop root, so the read-only output directory proves nothing there.
+  it.skipIf(process.getuid?.() === 0)("a state file that cannot be written, naming close", () => {
     const ws = workspace();
     steps(ws, [["video", "start"]]);
     chmodSync(out(ws), 0o555);
@@ -294,6 +302,11 @@ describe("drive web media refuses", () => {
     } finally {
       chmodSync(out(ws), 0o755);
     }
+  });
+
+  it("a chapter file that cannot be written, naming the video", () => {
+    const ws = workspace();
+    steps(ws, [["video", "start"]]);
     mkdirSync(join(out(ws), "video-1.chapters.json", "x"), { recursive: true });
     const stop = drive(ws, ["video", "stop"]);
     expect(stop.code).toBe(1);

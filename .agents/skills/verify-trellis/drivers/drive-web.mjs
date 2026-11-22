@@ -85,7 +85,8 @@ async function step(origin, { label, args, exit = 0, includes = [], oneLine = fa
   const result = await run(process.execPath, [BIN, ...argv], { ...DRIVE_ENV, ...env });
   const shownEnv = Object.keys(env).map((key) => `${key}=<empty temp dir> `);
   console.log(`## ${label}`);
-  console.log(stable(`$ ${shownEnv.join("")}trellis ${argv.join(" ")}`, origin));
+  const shown = argv.map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg));
+  console.log(stable(`$ ${shownEnv.join("")}trellis ${shown.join(" ")}`, origin));
   const { code, out } = result;
   process.stdout.write(stable(out.endsWith("\n") || out === "" ? out : `${out}\n`, origin));
   console.log(`exit ${code}`);

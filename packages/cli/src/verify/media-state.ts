@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VideoChaptersError, parseMediaState } from "@trellis/core";
 import type { MediaState } from "@trellis/core";
@@ -47,9 +47,30 @@ export function writeState(ctx: Context, state: MediaState): void {
   }
 }
 
+/** Whether `error` is a Node error with `code`. */
+const hasCode = (error: unknown, code: string) =>
+  error instanceof Error && "code" in error && error.code === code;
+
+/** Removes the file at `file`, or the directory there while it is empty; anything else refuses. */
+function removeStateFile(file: string): void {
+  try {
+    rmSync(file, { force: true });
+    return;
+  } catch (error) {
+    // ENOTDIR: the output directory is a file, so there is no state; `open` refuses it next.
+    if (hasCode(error, "ENOTDIR")) return;
+  }
+  try {
+    rmdirSync(file);
+  } catch (error) {
+    throw new DriveWebError(`cannot remove ${file} (${reasonOf(error)}); remove it by hand`);
+  }
+}
+
 /**
- * Removes the state file (whatever is at its path) and returns what it held, `{}` when it is
- * missing or unreadable: the session restarts or ends, so whatever it recorded is gone either way.
+ * Removes the state file and returns what it held, `{}` when it is missing or unreadable: the
+ * session restarts or ends, so whatever it recorded is gone either way. A non-empty directory at
+ * its path is never deleted (with `--out` it may be the user's): that refuses, naming the path.
  */
 export function takeState(ctx: Context): MediaState {
   let state: MediaState;
@@ -58,13 +79,6 @@ export function takeState(ctx: Context): MediaState {
   } catch {
     state = {};
   }
-  const file = join(ctx.out, STATE_FILE);
-  try {
-    rmSync(file, { force: true, recursive: true });
-  } catch (error) {
-    // ENOTDIR: the output directory is a file, so there is no state; `open` refuses it next.
-    if (error instanceof Error && "code" in error && error.code === "ENOTDIR") return state;
-    throw new DriveWebError(`cannot remove ${file} (${reasonOf(error)}); remove it by hand`);
-  }
+  removeStateFile(join(ctx.out, STATE_FILE));
   return state;
 }
