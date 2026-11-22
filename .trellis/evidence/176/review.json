@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 176,
+  "reviewer": "omp task Ticket176.Review176",
+  "changedHash": "032f78cdf7aceb3459361eca81b0f7edc90428cada425bbace1858fe9977c3d3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 179,
+      "summary": "An aborted Cursor stop keeps the saved loop-guard state, so if loop_count does not reset per user message (Cursor's docs say only 'for this conversation') the next turn's first red stop with the same report is released without any block; clear the state on the aborted path (find the work tree root, no gate run) so the codec no longer depends on that unverified reset.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/176/summary.md",
+      "line": 14,
+      "summary": "The Changes bullet says loop_count makes 'each new turn start counting again' and that the codec 'closes that gap', which depends on an undocumented loop_count reset that no proof shows; reword it as conditional, as the Risks section already does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/hook.test.ts",
+      "line": 126,
+      "summary": "No rejecting test shows that only the exact status \"aborted\" skips the gate (e.g. \"Aborted\", \"cancelled\", true or a missing status must be gated); add one, since this is the only path where the gate does not run.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/codecs.ts",
+      "line": 16,
+      "summary": "`HarnessStop` is exported but nothing outside codecs.ts imports it (checklist item 14); drop the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/hook/codecs.ts",
+      "line": 65,
+      "summary": "parseCursor has no test that an empty or non-string conversation_id leaves `session` absent; add that case next to the loop_count cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/hook-stop.md",
+      "line": 178,
+      "summary": "The claim that the lower-priority .claude/settings.json followup_message wins follows cursor.com/docs/hooks, but the third-party-hooks page says higher-priority sources take precedence; note that the docs contradict each other.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/176/summary.md",
+      "line": null,
+      "summary": "Untested until merge should name the live check that settles the main risk, whether Cursor's loop_count resets on a new user message, next to 'a real Cursor or Codex agent'.",
+      "resolution": "fixed"
+    }
+  ]
+}
