@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 169,
+  "reviewer": "omp task Ticket169.Review169",
+  "changedHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/169/summary.md",
+      "line": 24,
+      "summary": "The #171 hand-off risk names only the `update` no-new-rule refusal, but Stage 0's success regex in `tools/gate/checks/ratchet.mjs:25` (`^ratchet ok: .*\\n(?:ratchet base ok: |ratchet base: no baseline at )`) will not match once the `ratchet base: new rule … admitted` line sits between `ratchet ok` and `ratchet base ok`; add to the risk that #171 must widen that regex.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/baseline.ts",
+      "line": 89,
+      "summary": "If a file has a zero count for a rule that is also under `cleared`, two issues are reported: the zero-count error and a misleading `x still has a count in a.ts`; the cleared/count cross-check should only count positive values (`(counts[key]?.[rule] ?? 0) > 0`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/ratchet/ratchet.ts",
+      "line": 152,
+      "summary": "`check` keeps complexity 12 (limit 10). This is not new: origin/main's `check` is also 12 and `.trellis/baseline.json` already holds `complexity: 1` for this file, so no count grows. But the diff rewrote the function, and moving the `counted`/`below` ternaries into helpers would have cleared the violation.",
+      "resolution": "wontfix: the count is unchanged and already in .trellis/baseline.json; clearing it would require lowering this repo's baseline, which this ticket keeps untouched"
+    }
+  ]
+}
