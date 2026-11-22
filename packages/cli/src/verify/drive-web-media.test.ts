@@ -27,7 +27,11 @@ function steps(ws: Workspace, list: readonly (readonly string[])[]): string[] {
   });
 }
 
-describe("drive web media", () => {
+// Each test runs the CLI (and the fake Playwright) as several child processes; on a loaded machine
+// that outlasts vitest's 5 s default, as in tools/evidence.test.mjs.
+const SPAWNS = { timeout: 30_000 };
+
+describe("drive web media", SPAWNS, () => {
   it("video stop writes the video and a chapter file with the chapters in order", () => {
     const ws = workspace();
     const printed = steps(ws, [
@@ -141,7 +145,7 @@ describe("drive web media", () => {
   });
 });
 
-describe("drive web media refuses", () => {
+describe("drive web media refuses", SPAWNS, () => {
   const notRunning: [string, string[], string][] = [
     ["video chapter", ["video", "chapter", "Intro"], "no video is recording"],
     ["video stop", ["video", "stop"], "no video is recording"],
