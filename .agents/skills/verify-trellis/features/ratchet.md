@@ -31,9 +31,10 @@ status: verified
 - Messages: under each offender line come the ESLint messages of that rule in that file, one per
   line as `  <file>:<line>:<column> <message>`: the repo-relative path the baseline stores, line,
   column and text as ESLint wrote them. Without a column it is `<file>:<line>`, without a line the
-  path alone (also for rule-less messages). Each message is one line: line breaks (CR, LF,
-  U+2028, U+2029) and the whitespace around them become one space, ANSI escape sequences and
-  other control characters except tabs are dropped, the ends are trimmed; trellis adds no colour.
+  path alone (rule-less lines locate the same way). Each message line under an offender is one
+  line: line breaks (CR, LF, U+2028, U+2029) and the whitespace around them become one space, ANSI
+  escape sequences (ESC `[` …) and other control characters except tabs are dropped, the ends are
+  trimmed; trellis adds no colour. Rule-less lines print ESLint's text unchanged.
   They are sorted by line, then column (ties keep ESLint's order), at most 5, then
   `  … <n> more`. ESLint cannot tell which of them are new and which the baseline allows, so all
   of them are listed, not only as many as exceed the count: with `no-unused-vars 2 > 1 allowed`

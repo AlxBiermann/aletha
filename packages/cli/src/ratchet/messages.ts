@@ -4,7 +4,8 @@ import type { CountChange } from "@trellis/core";
 const MESSAGE_CAP = 5;
 
 /** An ANSI escape sequence: ESC `[`, parameter and intermediate bytes, a final byte. */
-const ANSI_SEQUENCE = /\p{Cc}\[[0-?]*[ -/]*[@-~]/gu;
+const ESC = "\u001b";
+const ANSI_SEQUENCE = new RegExp(`${ESC}\\[[0-?]*[ -/]*[@-~]`, "g");
 /** A run of line breaks (CR, LF, U+2028, U+2029) with the whitespace around it. */
 const LINE_BREAK = /\s*[\n\r\p{Zl}\p{Zp}]+\s*/gu;
 /** A control character other than a tab. */

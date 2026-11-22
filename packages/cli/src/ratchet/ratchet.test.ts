@@ -467,15 +467,19 @@ describe("trellis ratchet", () => {
           [
             { ruleId: "max-lines", message: coloured, line: 3 },
             { ruleId: "max-lines", message: "column only", column: 5 },
+            { ruleId: "max-lines", message: "Expected one of:\n[x] or [y]", line: 4 },
+            { ruleId: "max-lines", message: "col\t[error] here", line: 5 },
           ],
         ],
       ]);
       const { code, out } = ratchet(dir, "check", "raw.json");
       expect(code).toBe(1);
       expect(out).toContain(
-        "src/c.ts: max-lines 2 > 0 allowed\n" +
+        "src/c.ts: max-lines 4 > 0 allowed\n" +
           "  src/c.ts column only\n" +
           "  src/c.ts:3 red text second part third\n" +
+          "  src/c.ts:4 Expected one of: [x] or [y]\n" +
+          "  src/c.ts:5 col\t[error] here\n" +
           "ratchet check failed",
       );
     });
