@@ -1172,14 +1172,19 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       overrides the cap in and outside CI (a lone session on a quiet machine:
       `TRELLIS_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
       `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
-      many of them spawn `git` and `node`. Measured on 2026-11-22 on the 10-core machine beside
-      other agents (load average 10 to 60): alone the cap costs about 40 % (54–57 s → 75–82 s);
-      with four suites at once the slowest test took 17 s capped and 36 s uncapped, and each
-      suite 181 s capped and 198 s uncapped. What one machine carries: four gates' test suites at
-      once, with the slowest test at less than a third of its timeout; one fixed 5 s wait in
-      `packages/cli/src/gate/run.test.ts` still fails under that load (#210). The stop hook ends
-      its gate after 150 s, and from three gates at once the `test` check alone takes about that
-      long (153 s measured), so a stop while two other gates run ends on `gate: timed out` (#209).
+      many of them spawn `git` and `node`. Measured once on 2026-11-22 on the 10-core machine
+      beside other agents (load average 10 to 75), each suite's time and the slowest test,
+      uncapped → capped: alone 54–57 s → 75–82 s (about 40 % slower); two suites at once
+      95 s → 107 s, slowest test 18 s → 10 s; three 128 s → 153–155 s, 23 s → 15 s; four
+      197–199 s → 180–182 s, 36 s → 17 s. The other agents' load rose between the uncapped and the
+      capped runs of two and three suites, which weighs against the cap there. So the cap trades
+      suite time for headroom against timeouts and is faster only from four suites on. What one
+      machine carries: four gates' test suites at once, with the slowest test at less than a
+      third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
+      under that load (#210).
+      The stop hook ends its gate after 150 s; three capped suites at once took 153–155 s (128 s
+      uncapped, at lower load), so a stop while two other gates run ends on `gate: timed out`
+      (#209).
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). Until #157 a PR whose branch fell behind `main` while `ship` waited is shipped
       again by its own session, and sessions on one machine are not isolated from each other
