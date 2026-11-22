@@ -161,6 +161,7 @@ function screenshot(ctx: Context): void {
   const file = join(ctx.out, `${ctx.name ?? nextScreenshotName(ctx.out)}.png`);
   const shown = artifactPath(ctx.base, file);
   try {
+    rmSync(file, { force: true }); // An older file of the same name must not pass for this one.
     run(ctx, ["screenshot", `--filename=${file}`]);
     if (!existsSync(file))
       throw new DriveWebError(`Playwright reported ${shown} but wrote no file`);
