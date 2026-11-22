@@ -1,7 +1,17 @@
 // Driver of features/gate-run.md: `trellis gate run`. Contract: ../SKILL.md.
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectExact, expectRun, git, initGitRepo, withFixtures } from "../scripts/drive.mjs";
+import {
+  DriveFailure,
+  FIXTURES,
+  commitChange,
+  expectExact,
+  expectRun,
+  git,
+  initGitRepo,
+  trellis,
+  withFixtures,
+} from "../scripts/drive.mjs";
 
 export const fixtures = [
   "gate/green.json",
@@ -9,7 +19,134 @@ export const fixtures = [
   "gate/invalid.json",
   "gate/changed.json",
   "gate/slow.json",
+  "gate/builtins.json",
+  "gate/drift.json",
+  "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
+  "feature-map/repo/src/greet/index.js",
 ];
+
+const MAP = ".agents/skills/verify-demo/features/greet.md";
+const LINT_FIX =
+  "fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md";
+const DRIFT_FIX =
+  "fix: update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change";
+
+/** The red report of the single built-in `id`: the standalone command's output, then `fix`. */
+function builtinRed(id, standaloneOut, fix) {
+  return `✖ ${id}\n\n✖ ${id}\n${standaloneOut.trim()}\n${fix}\n\ngate: RED (${id})\n`;
+}
+
+/** Runs a standalone command, prints it, and asserts its exit code; returns its output. */
+function standalone(label, args, cwd, exit) {
+  const { code, out } = trellis(args, cwd);
+  console.log(`## ${label}\n$ trellis ${args.join(" ")}   (cwd: temp copy)\n${out}exit ${code}`);
+  if (code !== exit) throw new DriveFailure(`${label}: expected exit ${exit}, got ${code}`);
+  console.log("ok\n");
+  return out;
+}
+
+/**
+ * Each built-in next to its standalone command on the same copy of `feature-map/repo` (one map
+ * covering `src/greet/**`), green and red: same verdict, and a red report holds exactly what the
+ * standalone command printed, then Stage 0's fix.
+ */
+function driveBuiltinParity() {
+  withFixtures(["feature-map/repo", "feature-map/repo"], (lintDir, driftDir) => {
+    for (const dir of [lintDir, driftDir]) {
+      cpSync(join(FIXTURES, "gate/builtins.json"), join(dir, "builtins.json"));
+      cpSync(join(FIXTURES, "gate/drift.json"), join(dir, "drift.json"));
+    }
+    standalone("map lint alone: green", ["map", "lint"], lintDir, 0);
+    const lint = ["gate", "run", "--config", "builtins.json"];
+    expectExact({
+      label: "trellis/map-lint is green where map lint is",
+      args: lint,
+      cwd: lintDir,
+      exit: 0,
+      out: "✔ feature-map\n\ngate: GREEN\n",
+    });
+    appendFileSync(join(lintDir, MAP), "\nTODO\n");
+    const lintRed = standalone("map lint alone: a placeholder", ["map", "lint"], lintDir, 1);
+    expectExact({
+      label: "trellis/map-lint is red where map lint is, with its output and Stage 0's fix",
+      args: lint,
+      cwd: lintDir,
+      exit: 1,
+      out: builtinRed("feature-map", lintRed, LINT_FIX),
+    });
+
+    initGitRepo(driftDir);
+    git(["update-ref", "refs/remotes/origin/main", "main"], driftDir);
+    const alone = ["map", "drift", "--base", "refs/remotes/origin/main"];
+    const drift = ["gate", "run", "--config", "drift.json"];
+    standalone("map drift alone: green", alone, driftDir, 0);
+    expectExact({
+      label: "trellis/map-drift is green where map drift is",
+      args: drift,
+      cwd: driftDir,
+      exit: 0,
+      out: "✔ map-drift\n\ngate: GREEN\n",
+    });
+    expectExact({
+      label: "--changed runs a built-in in full, never skipped",
+      args: [...drift, "--changed"],
+      cwd: driftDir,
+      exit: 0,
+      out: "✔ map-drift\n\ngate: GREEN\n",
+    });
+    commitChange(driftDir, ["src/greet/index.js"]);
+    const driftRed = standalone(
+      "map drift alone: covered file without its map",
+      alone,
+      driftDir,
+      1,
+    );
+    expectExact({
+      label: "trellis/map-drift is red where map drift is, base refs/remotes/origin/main",
+      args: drift,
+      cwd: driftDir,
+      exit: 1,
+      out: builtinRed("map-drift", driftRed, DRIFT_FIX),
+    });
+  });
+}
+
+/** Refusals of the built-in schema, each naming its key path. */
+const SCHEMA_CASES = [
+  [
+    "run and use together",
+    { id: "x", run: "true", use: "trellis/map-lint" },
+    "checks.0.use: not allowed together with run",
+  ],
+  [
+    "an unknown use",
+    { id: "x", use: "trellis/nope" },
+    'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/map-drift, trellis/map-lint',
+  ],
+  [
+    "dir on map drift",
+    { id: "x", use: "trellis/map-drift", dir: "docs" },
+    "checks.0.dir: only with use trellis/map-lint",
+  ],
+  [
+    "files",
+    { id: "x", use: "trellis/map-lint", files: ["**/*.md"] },
+    "checks.0.files: not allowed with use; a built-in check runs in full under --changed",
+  ],
+];
+
+function driveBuiltinSchema(dir) {
+  for (const [what, check, line] of SCHEMA_CASES) {
+    writeFileSync(join(dir, "use.json"), JSON.stringify({ schema: 1, checks: [check] }));
+    expectExact({
+      label: `a built-in check with ${what} is refused`,
+      args: ["gate", "run", "--config", "use.json"],
+      cwd: dir,
+      exit: 1,
+      out: `gate config invalid: use.json\n  ${line}\n`,
+    });
+  }
+}
 
 const RED_REPORT = [
   "✔ always-green",
@@ -219,6 +356,8 @@ export default function drive() {
       exit: 1,
       out: SLOW_REPORT,
     });
+    driveBuiltinSchema(dir);
   });
   driveChanged();
+  driveBuiltinParity();
 }

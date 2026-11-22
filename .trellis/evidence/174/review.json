@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 174,
+  "reviewer": "omp task Ticket174.Review174",
+  "changedHash": "219ad6909d700a86e3b049eb38494b1220643e34ee441b1140a6ed497911ec0d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 21,
+      "summary": "A built-in that times out gets BUDGET_FIX, which says to narrow the check with \"files\" and \"changed\", options the schema refuses next to `use`; give built-ins a budget fix without that hint (only raising budgetSeconds or passing --budget).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/gate-run.md",
+      "line": 15,
+      "summary": "The config template and the 'optional' list still show only `run` checks and imply `run` is required, and line 42 says a check is green on exit 0 alone; add `use`/`dir`/`base` to the template, say `run` is required only without `use`, and note that a built-in also needs its result line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 235,
+      "summary": "The `--base` help text (and the `GateRunOptions.base` doc on line 39) still says only 'the ref --changed measures from', though it now also overrides the base of `trellis/map-drift`; mention that in both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 175,
+      "summary": "A relative `cliEntry` is used as given, so it resolves against the checks' `cwd` instead of the caller's working directory; resolve it to an absolute path in `cliOf`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/174/evidence.json",
+      "line": 64,
+      "summary": "P6 is recorded with exitCode 1 (P6.txt shows `gate: RED (format)`, from before the prettier fix in this commit), and P1–P5 carry an older sourceHash; re-record the proofs at HEAD, at least P6, so the evidence shows P6 at exit 0.",
+      "resolution": "fixed"
+    }
+  ]
+}

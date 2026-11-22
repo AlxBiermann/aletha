@@ -1,8 +1,5 @@
 import { spawnSync } from "node:child_process";
 
-/** Where `--changed` measures from when no `--base` is given: a full ref, so no tag shadows it. */
-export const DEFAULT_BASE = "refs/remotes/origin/main";
-
 /** The changed files of a `--changed` run, or the one-line refusal when they cannot be listed. */
 type ChangedFiles = { readonly files: string[] } | { readonly refusal: string };
 

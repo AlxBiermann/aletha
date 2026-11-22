@@ -1,0 +1,8 @@
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-trellis/features/ratchet.md:111 placeholder "TODO"
+map lint: 1 finding(s) in 10 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md
+
+gate: RED (feature-map)

@@ -57,13 +57,14 @@ export type {
   GlobMatcher,
 } from "./feature-map.ts";
 export {
+  DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
   GateConfigError,
   parseGateConfig,
   planCheck,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig } from "./gate-config.ts";
+export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";

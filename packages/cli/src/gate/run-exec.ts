@@ -1,6 +1,15 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
+import type { ResultLine } from "@trellis/core";
 import type { CheckResult } from "./run-report.ts";
+
+/** What the runner reports a check under: its id, its fix, and a built-in's result line. */
+export interface ExecCheck {
+  readonly id: string;
+  readonly fix?: string | undefined;
+  /** Exit 0 is green only with this line in the output (a built-in; fail closed). */
+  readonly expect?: ResultLine | undefined;
+}
 
 /** Added to every check's environment, so tools print plain text (Stage 0's `TOOL_ENV`). */
 const COLOR_OFF = { NO_COLOR: "1", FORCE_COLOR: "0" };
@@ -11,6 +20,9 @@ const MAX_OUTPUT_CHARS = 256 * 1024 * 1024;
 /** The `fix` line of a check that ran out of the gate's budget, instead of its own. */
 const BUDGET_FIX =
   'make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)';
+/** The same for a built-in check, which takes no `files` or `changed` and always runs in full. */
+const BUILTIN_BUDGET_FIX =
+  'raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full';
 
 /** What a check needs to run: where, with which environment, and until when. */
 interface ExecContext {
@@ -48,9 +60,20 @@ interface Ending {
   spawnError: Error | undefined;
 }
 
+/**
+ * The result of a check that exited with `code`: green on 0, except a built-in whose output lacks
+ * its result line, which is red with the reason naming the line (Stage 0's `bundleCheck`).
+ */
+function exitResult(check: ExecCheck, output: string, code: number): CheckResult {
+  const { id, fix, expect } = check;
+  if (code !== 0) return { id, status: "fail", output, fix };
+  if (expect === undefined || expect.line.test(output)) return { id, status: "pass" };
+  return { id, status: "fail", output, reason: expect.missing, fix };
+}
+
 /** The result of a check that ended with `code` or `signal` after printing `output`. */
 function resultOf(
-  check: { id: string; fix?: string | undefined },
+  check: ExecCheck,
   output: string,
   ending: Ending & { code: number | null; signal: NodeJS.Signals | null },
   budgetSeconds: number,
@@ -61,7 +84,8 @@ function resultOf(
   }
   if (ending.timedOut) {
     const reason = `timed out after the gate's budget of ${String(budgetSeconds)} s`;
-    return { id, status: "fail", output, reason, fix: BUDGET_FIX };
+    const budgetFix = check.expect === undefined ? BUDGET_FIX : BUILTIN_BUDGET_FIX;
+    return { id, status: "fail", output, reason, fix: budgetFix };
   }
   if (ending.overflow) {
     const reason = `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`;
@@ -70,7 +94,7 @@ function resultOf(
   if (ending.code === null) {
     return { id, status: "fail", output, reason: `killed by ${String(ending.signal)}`, fix };
   }
-  return ending.code === 0 ? { id, status: "pass" } : { id, status: "fail", output, fix };
+  return exitResult(check, output, ending.code);
 }
 
 /** Starts `command` with `/bin/sh` as the leader of a new process group, stderr into stdout. */
@@ -114,7 +138,7 @@ function killOnSignal(pid: number | undefined): () => void {
  * 500 ms later: a process that left the group and still holds the output pipes is not waited for.
  */
 export function executeCheck(
-  check: { id: string; fix?: string | undefined },
+  check: ExecCheck,
   command: string,
   context: ExecContext,
 ): Promise<{ result: CheckResult; timedOut: boolean }> {

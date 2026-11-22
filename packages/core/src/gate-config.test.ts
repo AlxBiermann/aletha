@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
   GateConfigError,
@@ -130,29 +131,157 @@ describe("planCheck for --changed", () => {
   if (docs === undefined) throw new Error("fixture check missing");
 
   it("runs run without --changed or without files, and when files match but changed is absent", () => {
-    expect(planCheck(docs, undefined)).toEqual({ command: "lint ." });
-    expect(planCheck(lint, ["a.md"])).toEqual({ command: "pnpm lint" });
-    const noChanged = { id: docs.id, run: docs.run, files: ["**/*.md"] };
-    expect(planCheck(noChanged, ["a.md"])).toEqual({ command: "lint ." });
+    expect(planCheck(docs)).toEqual({ command: "lint ." });
+    expect(planCheck(lint, { changedFiles: ["a.md"] })).toEqual({ command: "pnpm lint" });
+    const noChanged = { id: "docs", run: "lint .", files: ["**/*.md"] };
+    expect(planCheck(noChanged, { changedFiles: ["a.md"] })).toEqual({ command: "lint ." });
   });
 
   it("skips a check whose globs match no changed file, matching case-sensitively", () => {
-    expect(planCheck(docs, [])).toEqual({ skip: "no changed files" });
-    expect(planCheck(docs, ["a.ts", "README.MD"])).toEqual({ skip: "no changed files" });
+    expect(planCheck(docs, { changedFiles: [] })).toEqual({ skip: "no changed files" });
+    expect(planCheck(docs, { changedFiles: ["a.ts", "README.MD"] })).toEqual({
+      skip: "no changed files",
+    });
   });
 
   it("hands the matching changed files sorted and shell-quoted to every {files}", () => {
     const files = ["z.md", "src/a.ts", "it's here.md", "-rf.md", "$' $& odd.md", "docs/b.md"];
     const words = `'$'\\'' $& odd.md' './-rf.md' 'docs/b.md' 'it'\\''s here.md' 'z.md'`;
-    expect(planCheck(docs, files)).toEqual({ command: `lint ${words} && x ${words}` });
+    expect(planCheck(docs, { changedFiles: files })).toEqual({
+      command: `lint ${words} && x ${words}`,
+    });
   });
 
   it("falls back to run when the changed command would pass 64 KiB (Linux E2BIG)", () => {
     const many = Array.from({ length: 2000 }, (_, i) => `docs/long-directory/file-${String(i)}.md`);
-    expect(planCheck(docs, many)).toEqual({ command: "lint ." });
-    expect(planCheck(docs, many.slice(0, 2))).toEqual({
+    expect(planCheck(docs, { changedFiles: many })).toEqual({ command: "lint ." });
+    expect(planCheck(docs, { changedFiles: many.slice(0, 2) })).toEqual({
       command:
         "lint 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md' && x 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md'",
     });
+  });
+});
+
+describe("parseGateConfig: built-in checks (use)", () => {
+  const mapLint = { id: "feature-map", use: "trellis/map-lint" };
+  const mapDrift = { id: "map-drift", use: "trellis/map-drift" };
+  const config = (...checks: object[]) => ({ schema: 1, checks });
+
+  it("accepts both built-ins with their options and a fix, next to run checks", () => {
+    const input = config(
+      { ...mapLint, dir: "docs/features", fix: "own fix" },
+      { ...mapDrift, base: "refs/remotes/origin/develop" },
+      lint,
+    );
+    expect(parseGateConfig(input)).toEqual(input);
+  });
+
+  it("refuses run and use together, and neither, at their key paths", () => {
+    expect(issuesOf(config({ ...mapLint, run: "true" }))).toEqual([
+      "checks.0.use: not allowed together with run",
+    ]);
+    expect(issuesOf(config(lint, { id: "nothing" }))).toEqual([
+      "checks.1.run: required unless use names a built-in check",
+    ]);
+  });
+
+  it("refuses an unknown use, listing the known built-ins", () => {
+    expect(issuesOf(config({ id: "x", use: "trellis/nope" }))).toEqual([
+      'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/map-drift, trellis/map-lint',
+    ]);
+    expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
+  });
+
+  it("refuses dir and base on a check of another built-in or a run check", () => {
+    expect(issuesOf(config({ ...mapDrift, dir: "docs" }))).toEqual([
+      "checks.0.dir: only with use trellis/map-lint",
+    ]);
+    expect(issuesOf(config({ ...mapLint, base: "main" }))).toEqual([
+      "checks.0.base: only with use trellis/map-drift",
+    ]);
+    expect(issuesOf(config({ ...lint, dir: "docs", base: "main" }))).toEqual([
+      "checks.0.dir: only with use trellis/map-lint",
+      "checks.0.base: only with use trellis/map-drift",
+    ]);
+  });
+
+  it("refuses files and changed with use", () => {
+    const message = "not allowed with use; a built-in check runs in full under --changed";
+    expect(issuesOf(config({ ...mapLint, files: ["**/*.md"], changed: "x {files}" }))).toEqual([
+      `checks.0.files: ${message}`,
+      `checks.0.changed: ${message}`,
+    ]);
+  });
+
+  it("refuses an option that is blank or reads as a flag", () => {
+    expect(issuesOf(config({ ...mapDrift, base: "--all" }))).toEqual([
+      "checks.0.base: must not start with -",
+    ]);
+    expect(issuesOf(config({ ...mapLint, dir: " " }))).toEqual(["checks.0.dir: must not be blank"]);
+  });
+});
+
+describe("planCheck: built-in checks", () => {
+  const [mapLint, mapDrift, lintIn, driftFrom] = parseGateConfig({
+    schema: 1,
+    checks: [
+      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "map-drift", use: "trellis/map-drift" },
+      { id: "docs-map", use: "trellis/map-lint", dir: "it's/features", fix: "own fix" },
+      { id: "develop-drift", use: "trellis/map-drift", base: "refs/remotes/origin/develop" },
+    ],
+  }).checks;
+  if (!mapLint || !mapDrift || !lintIn || !driftFrom) throw new Error("fixture checks missing");
+  const cli = ["/opt/node js/bin/node", "/repo/packages/cli/src/bin.ts"];
+  const prefix = "'/opt/node js/bin/node' '/repo/packages/cli/src/bin.ts'";
+
+  it("runs map lint with the running CLI, the dir quoted, the Stage 0 fix unless its own", () => {
+    expect(planCheck(mapLint, { cli })).toMatchObject({
+      command: `${prefix} 'map' 'lint'`,
+      fix: expect.stringMatching(/^repair what each finding names/) as unknown,
+    });
+    expect(planCheck(lintIn, { cli })).toMatchObject({
+      command: `${prefix} 'map' 'lint' 'it'\\''s/features'`,
+      fix: "own fix",
+    });
+  });
+
+  it("takes the drift base from --base, else the check, else refs/remotes/origin/main", () => {
+    expect(planCheck(mapDrift, { cli })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/main'`,
+    });
+    expect(planCheck(driftFrom, { cli })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'refs/remotes/origin/develop'`,
+    });
+    expect(planCheck(driftFrom, { cli, base: "v1" })).toMatchObject({
+      command: `${prefix} 'map' 'drift' '--base' 'v1'`,
+    });
+    expect(DEFAULT_BASE).toBe("refs/remotes/origin/main");
+  });
+
+  it("runs a built-in in full under --changed, even when nothing changed", () => {
+    expect(planCheck(mapLint, { cli, changedFiles: [] })).toEqual(planCheck(mapLint, { cli }));
+    expect(planCheck(mapDrift, { cli, changedFiles: ["a.md"] })).toEqual(
+      planCheck(mapDrift, { cli }),
+    );
+  });
+
+  it("expects each built-in's result line and names it when missing", () => {
+    const lintPlan = planCheck(mapLint, { cli });
+    const driftPlan = planCheck(mapDrift, { cli });
+    if (!("expect" in lintPlan) || !("expect" in driftPlan)) throw new Error("no result line");
+    expect(lintPlan.expect.line.test("x\nmap lint ok: 12 file(s)\n")).toBe(true);
+    expect(lintPlan.expect.line.test("map lint ok: 0 file(s)")).toBe(false);
+    expect(lintPlan.expect.missing).toBe(
+      "trellis map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)",
+    );
+    expect(driftPlan.expect.line.test("map drift ok: 3 map file(s), 0 changed file(s)")).toBe(true);
+    expect(driftPlan.expect.missing).toMatch(/^trellis map drift exited 0 without its result/);
+  });
+
+  it("needs the running CLI's command line", () => {
+    expect(() => planCheck(mapLint)).toThrow(
+      "planCheck: built-in check feature-map needs context.cli",
+    );
   });
 });
