@@ -70,12 +70,15 @@ export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
   stopNext,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
+export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";

@@ -274,7 +274,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
   script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
-  scripts and its Stage 1 bundle.
+  scripts and its Stage 1 bundle. The product config (`.trellis/gate.json`, `trellis gate run`)
+  carries the same split: a `run` check may set `"phase": "static"` or `"exec"`, and one without
+  `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
+  built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
+  empty selection is refused, with or without `--only`); without it every check runs, as in the
+  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
