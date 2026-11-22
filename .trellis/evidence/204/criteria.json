@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 204,
+  "hash": "9aba250e297095173d938abfecf9254aa11e3a309a57272fad243d0644289b06",
+  "criteria": "- [ ] **P1** The limit has headroom: `grep -A40 '^  gate-exec:' .github/workflows/gate.yml | grep -q 'timeout-minutes: 20'` exits 0.\n- [ ] **P2** Check durations are printed when asked: `pnpm exec vitest run --config vitest.config.ts tools/gate/run.test.mjs -t \"check durations\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; cases: with `--durations` on, each check line is followed by its seconds in a form the test pins; with it off, the report is byte-identical to today's; the exec gate step of `gate-exec` passes `--durations`.\n- [ ] **P3** `pnpm gate` exits 0.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}
