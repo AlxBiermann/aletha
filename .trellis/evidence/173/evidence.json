@@ -10,8 +10,8 @@
       "expectOutput": "^✖ docs\\n– code \\(no changed files\\)\\n\\n✖ docs\\nREADME\\.md\\n[\\s\\S]*^gate: RED \\(docs\\)$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/173/P1.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "refs/remotes/origin/nope[\\s\\S]*git fetch",
       "exitCode": 1,
       "transcript": ".trellis/evidence/173/P2.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^✖ slow\\n✖ after\\n[\\s\\S]*timed out after the gate's budget of 1 s[\\s\\S]*not run: the gate's budget of 1 s was spent[\\s\\S]*^gate: RED \\(slow, after\\)$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/173/P3.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/173/P4.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/173/P5.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P6",
@@ -63,8 +63,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/173/P6.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P7",
@@ -74,8 +74,8 @@
       "expectOutput": "^gate: --changed needs a git work tree",
       "exitCode": 1,
       "transcript": ".trellis/evidence/173/P7.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     },
     {
       "id": "P8",
@@ -84,8 +84,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/173/P8.txt",
-      "sourceHash": "315d3509ef83b4de8055469d4d027be2cdb27f39b33d8264edc1046c3f85c9b2",
-      "changeHash": "bd03bff95a5d6577aa57e7dd0e6600939491d135f244e44cc27677ff97d147f7"
+      "sourceHash": "9b59acf3f81a97f362fb90e79f13fe9cee26ebfa232445787e0e98ea521ab457",
+      "changeHash": "0afc90e0e43671034d528679fa2f7f11cca1083d619c8cfb61b8860a98a38e19"
     }
   ]
 }
