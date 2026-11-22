@@ -10,8 +10,8 @@
       "expectOutput": "^✔ reads\\n\\ngate: GREEN",
       "exitCode": 0,
       "transcript": ".trellis/evidence/243/P1.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^✔ executes\\n✔ undeclared\\n\\ngate: GREEN",
       "exitCode": 0,
       "transcript": ".trellis/evidence/243/P2.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "--phase static with --only selects no check \\(executes is exec, undeclared is exec\\)",
       "exitCode": 1,
       "transcript": ".trellis/evidence/243/P3.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "later[\\s\\S]*static, exec",
       "exitCode": 1,
       "transcript": ".trellis/evidence/243/P4.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "checks\\.0\\.phase: [\\s\\S]*checks\\.1\\.phase: ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/243/P5.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^drive gate-run: ok",
       "exitCode": 0,
       "transcript": ".trellis/evidence/243/P6.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/243/P7.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     },
     {
       "id": "P8",
@@ -86,8 +86,8 @@
       "expectOutput": "✓ .*selects a phase like Stage 0[\\s\\S]*Tests +[1-9]\\d* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/243/P8.txt",
-      "sourceHash": "d22facab717de7facd382715855acbc4570eb9b748da15fba0844293df536cbf",
-      "changeHash": "797195e173dbfc4f5487c60da21ee261ac53500b9d5d56217940f10cea552ffa"
+      "sourceHash": "1a895727da17c18bff20893498d4940d609bb1c7cb3f45aee0d3326b78c1e49b",
+      "changeHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa"
     }
   ]
 }

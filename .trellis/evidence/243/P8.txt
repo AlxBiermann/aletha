@@ -33,10 +33,10 @@
  ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a red gate byte for byte like Stage 0
  ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a green gate byte for byte like Stage 0
  ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0
- ✓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > selects a phase like Stage 0, with and without --only, and refuses in its words 280ms
+ ✓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > selects a phase like Stage 0, with and without --only, and refuses in its words 389ms
 
  Test Files  1 passed (1)
       Tests  1 passed | 32 skipped (33)
-   Start at  20:07:37
-   Duration  738ms (import 46%, tests 44%, transform 10%)
+   Start at  20:19:39
+   Duration  892ms (tests 51%, import 43%, transform 6%)
 
