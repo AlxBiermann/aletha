@@ -396,7 +396,19 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`.
-    No step gets a token. It is a required check, next to `gate` and `workflow-lint`.
+    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
+    requests, between install and gate, `pnpm exec playwright install --with-deps --only-shell chromium`
+    fetches the browser for proofs (#156): Chrome Headless Shell and FFmpeg (video) from Playwright's
+    CDN, at the builds the exact `playwright` root devDependency names (the lockfile pins the
+    version, the version pins the browser revision), plus their OS libraries through apt. The step
+    is uncached: restoring browsers takes about as long as downloading them, the OS libraries cannot
+    be cached ([Playwright: CI](https://playwright.dev/docs/ci), "Caching browsers"), and a cache
+    entry a PR-scope run saves is PR-controlled. Only proofs may launch a browser, never unit tests,
+    so `pnpm gate` runs without one (in `gate`, the stop hook and pre-push). On a developer or agent
+    machine the browser comes from `pnpm exec playwright install --only-shell --no-remove chromium`,
+    once per machine, into Playwright's shared cache outside the repo; `--no-remove` keeps the builds
+    other Playwright installations use. A proof without it fails with one line naming that command
+    (`fixtures/playwright/probe.mjs`).
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
