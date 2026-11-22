@@ -70,6 +70,15 @@ export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
 export {
+  STOP_BLOCK_CAP,
+  STOP_STATE_PATH,
+  blockedMarkerPath,
+  guardStop,
+  normalizeReport,
+  parseStopState,
+} from "./stop-guard.ts";
+export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
+export {
   DRIVE_NAME,
   VIDEO_CHAPTERS_SUFFIX,
   VideoChaptersError,

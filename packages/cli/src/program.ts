@@ -5,6 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { correctCommand } from "./correct/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
+import { hookCommand } from "./hook/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { policyCommand } from "./policy/index.ts";
 import { ratchetCommand } from "./ratchet/index.ts";
@@ -21,6 +22,7 @@ export function createProgram(): Command {
     .addCommand(driveCommand())
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())
+    .addCommand(hookCommand())
     .addCommand(mapCommand())
     .addCommand(policyCommand())
     .addCommand(ratchetCommand());

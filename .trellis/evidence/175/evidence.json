@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "issue": 175,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A red gate on a ticket branch blocks a Claude Code stop with the report",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"{\\\"stop_hook_active\\\":false}\" | node packages/cli/src/bin.ts hook stop --harness claude --config fixtures/gate/red.json'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"decision\":\"block\",\"reason\":\"[^\"]*always-red",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P1.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P2",
+      "claim": "The omp form carries the same verdict",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"{\\\"stop_hook_active\\\":false}\" | node packages/cli/src/bin.ts hook stop --harness omp --config fixtures/gate/red.json'",
+      "expectExit": 0,
+      "expectOutput": "^\\{\"block\":true,\"reason\":\"[^\"]*always-red",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P2.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P3",
+      "claim": "Two active stops without progress release the session",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'h=\"node packages/cli/src/bin.ts hook stop --harness claude --config fixtures/gate/red.json\"; printf \"{\\\"stop_hook_active\\\":false}\" | $h > /dev/null && printf \"{\\\"stop_hook_active\\\":true}\" | $h > /dev/null && printf \"{\\\"stop_hook_active\\\":true}\" | $h | wc -c | tr -d \" \"'",
+      "expectExit": 0,
+      "expectOutput": "^0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P3.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P4",
+      "claim": "A green gate, another branch and the blocked marker let the session stop",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'h=\"node packages/cli/src/bin.ts hook stop --harness claude\"; a=$(printf \"{}\" | $h --config fixtures/gate/green.json); mkdir -p .trellis/.cache && touch .trellis/.cache/blocked-999 && b=$(printf \"{}\" | $h --config fixtures/gate/red.json); rm .trellis/.cache/blocked-999 && git checkout -q -b scratch && c=$(printf \"{}\" | $h --config fixtures/gate/red.json); printf \"[%s][%s][%s]\\n\" \"$a\" \"$b\" \"$c\"'",
+      "expectExit": 0,
+      "expectOutput": "^\\[\\]\\[\\]\\[\\]$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P4.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P5",
+      "claim": "The loop guard is unit-tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/core/src/stop-guard.test.ts -t \"loop guard\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P5.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P6",
+      "claim": "The codecs and the case table are unit-tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/hook/hook.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P6.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P7",
+      "claim": "The feature is driven end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs hook-stop",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P7.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P8",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P8.txt",
+      "sourceHash": "ba63fd90bcc15ab9f4780d2f00c41f0ab687ff26b55874bcbaa7b88d718a4e3d",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    },
+    {
+      "id": "P9",
+      "claim": "A harness that sends no stop_hook_active is released too",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'h=\"node packages/cli/src/bin.ts hook stop --harness claude --config fixtures/gate/red.json\"; a=$(printf \"{}\" | $h | wc -c | tr -d \" \"); b=$(printf \"{}\" | $h | wc -c | tr -d \" \"); c=$(printf \"{}\" | $h | wc -c | tr -d \" \"); printf \"%s %s %s\\n\" \"$a\" \"$b\" \"$c\"'",
+      "expectExit": 0,
+      "expectOutput": "^[1-9][0-9]* [1-9][0-9]* 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/175/P9.txt",
+      "sourceHash": "c1153f98f12cec21629c68c33e97e741652029d86c4520a45628cf2e8125c50a",
+      "changeHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2"
+    }
+  ]
+}
