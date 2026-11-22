@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 164,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule rejects each comment form and accepts the directives",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/eslint-plugin/src/rules/no-comments.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/164/P1.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    },
+    {
+      "id": "P2",
+      "claim": "The new rule meets the message contract and is in the preset",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/eslint-plugin/src/plugin.test.ts -t \"message contract\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/164/P2.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    },
+    {
+      "id": "P3",
+      "claim": "ESLint with the node preset reports a comment with the fix in its message",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/comments.ts",
+      "expectExit": 1,
+      "expectOutput": "Fix: .*trellis/no-comments",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/164/P3.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    },
+    {
+      "id": "P4",
+      "claim": "The clean fixture still passes the whole preset",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/clean.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/164/P4.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    },
+    {
+      "id": "P5",
+      "claim": "The driver lints comments.ts with its exact reports",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "expectOutput": "trellis/no-comments",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/164/P5.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    },
+    {
+      "id": "P6",
+      "claim": "format, lint, typecheck, test and boundaries are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/164/P6.txt",
+      "sourceHash": "8a8d596603a7e4c085b314adc590813b7d671132d39aab116a528538a0e6884a",
+      "changeHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d"
+    }
+  ]
+}
