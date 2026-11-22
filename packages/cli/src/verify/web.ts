@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DriveWebError, failureLine } from "./failure.ts";
 import { artifactPath, baseDir, nextScreenshotName, outDir } from "./paths.ts";
 import { childEnv, findPlaywright, playwright, sessionConfig } from "./playwright.ts";
@@ -94,15 +94,19 @@ function run(ctx: Context, args: readonly string[]): string {
 
 /**
  * Undoes a failed `open`: Playwright keeps the browser when only the navigation failed (an
- * unreachable URL), so close it, then remove the config and the output directory if empty.
+ * unreachable URL), so close it, then remove the config and each directory `open` created
+ * (`created`, the first one `mkdir` made, down to the output directory) that is empty.
  */
-function discardFailedOpen(ctx: Context, config: string): void {
+function discardFailedOpen(ctx: Context, config: string, created: string | undefined): void {
   playwright(ctx.session, ["close"]);
   rmSync(config, { force: true });
-  try {
-    rmdirSync(ctx.out);
-  } catch {
-    // Not empty: Playwright wrote files there before it failed; they stay with the session.
+  if (created === undefined) return;
+  for (let dir = ctx.out; dir.startsWith(created); dir = dirname(dir)) {
+    try {
+      rmdirSync(dir);
+    } catch {
+      return; // Not empty: Playwright wrote files there before it failed; they stay.
+    }
   }
 }
 
@@ -113,13 +117,13 @@ function open(ctx: Context): void {
   if (stale.code === 0 && stale.out.includes("' closed")) {
     console.log(`drive web: closed stale session "${ctx.session.name}" before opening`);
   }
-  mkdirSync(ctx.out, { recursive: true });
+  const created = mkdirSync(ctx.out, { recursive: true });
   const config = join(ctx.out, CONFIG_FILE);
   writeFileSync(config, `${JSON.stringify(sessionConfig(ctx.out, ctx.origins), null, 2)}\n`);
   try {
     run(ctx, ["open", url, `--config=${config}`]);
   } catch (error) {
-    discardFailedOpen(ctx, config);
+    discardFailedOpen(ctx, config, created);
     throw error;
   }
   console.log(`opened: ${url} (session ${ctx.session.name})`);

@@ -26,7 +26,7 @@ status: verified
   that is still open closes it first and prints
   `drive web: closed stale session "<s>" before opening`. A daemon whose caller died ends after
   15 minutes without a command. A failed `open` closes the browser Playwright kept and removes the
-  config (and the output directory if empty).
+  config and every directory it created for it that is still empty.
 - Actions on an open session: `click <target>`, `type <text>` (focused element),
   `fill <target> <text>`, `press <key>` print `ok: <action> <args>`; `snapshot` prints the ARIA
   YAML with refs (`- button "Greet" [ref=e4]`); `console [error|warning|info|debug]` prints

@@ -295,7 +295,7 @@ describe("drive web session", () => {
     expect(result.code).toBe(1);
     expectOneLine(result.out, "drive web: net::ERR_CONNECTION_REFUSED at http://localhost:1/");
     expect(actions(ws)).toEqual(["close", "open", "close"]);
-    expect(existsSync(out(ws))).toBe(false);
+    expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
   });
 
   it("close of a session that is not open succeeds and says so", () => {
