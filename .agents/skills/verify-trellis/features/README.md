@@ -32,6 +32,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | [correct](./correct.md)                           | `trellis correct add\|collect\|report`                                                                                                      | verified |
 | [drive-web](./drive-web.md)                       | `trellis drive web open\|click\|type\|fill\|press\|snapshot\|screenshot\|console\|close`, `video start\|chapter\|stop`, `trace start\|stop` | verified |
+| [eslint-node-preset](./eslint-node-preset.md)     | `eslint --config fixtures/eslint-plugin/node-preset.config.mjs <file>` (`@trellis/eslint-plugin`, `configs.node`)                           | verified |
 | [evidence](./evidence.md)                         | `trellis evidence run\|rerun\|summary`                                                                                                      | verified |
 | [gate-codeowners](./gate-codeowners.md)           | `trellis gate codeowners [--check <file>]`                                                                                                  | verified |
 | [gate-protected-paths](./gate-protected-paths.md) | `trellis gate protected-paths --files-from <file>`                                                                                          | verified |

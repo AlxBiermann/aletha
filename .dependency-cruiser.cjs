@@ -48,6 +48,25 @@ module.exports = {
       to: { path: "^packages/(?!core/)" },
     },
     {
+      name: "eslint-plugin-pure",
+      severity: "error",
+      comment:
+        "packages/eslint-plugin runs inside ESLint and is bundled by pnpm promote: no Node builtins, no npm package (declared, undeclared or unresolvable) except type-only imports of eslint (tests excepted).",
+      from: { path: "^packages/eslint-plugin/src", pathNot: "\\.test\\.ts$" },
+      to: {
+        dependencyTypes: ["core", "unknown", "undetermined", ...NPM_DEPENDENCY_TYPES],
+        pathNot: "(^|/)node_modules/eslint/",
+      },
+    },
+    {
+      name: "eslint-plugin-pure",
+      severity: "error",
+      comment:
+        "packages/eslint-plugin imports eslint for its types only; ESLint passes everything else in.",
+      from: { path: "^packages/eslint-plugin/src", pathNot: "\\.test\\.ts$" },
+      to: { path: "(^|/)node_modules/eslint/", dependencyTypesNot: ["type-only"] },
+    },
+    {
       name: "package-entry-only",
       severity: "error",
       comment: "Packages reach each other only through src/index.ts.",
