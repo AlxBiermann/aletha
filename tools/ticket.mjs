@@ -1286,7 +1286,7 @@ function cmdShip(args, ctx) {
     read: readReview(ROOT, n),
     required: reviewRequired(reviewed),
     issue: n,
-    currentHash: changedHash(reviewed),
+    currentHash: changedHash(),
   });
   if (reviewErrors.length) {
     throw new Refusal(

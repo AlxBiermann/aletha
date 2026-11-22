@@ -63,9 +63,12 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    step: capture it last.
 8. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again. `ship` re-runs every proof but
-   rewrites a transcript only when the source, the exit code or the `--expect-output` verdict
-   changed (`node tools/evidence.mjs rerun --refresh` rewrites all), so a re-ship of an unchanged
-   branch pushes nothing; it waits up to 10 min for CI to start, printing a line per minute.
+   rewrites a transcript only when a file the branch changes is no longer as it was when the proof
+   ran (your edit, or a merge of `main` that touched one of those files), the exit code or the
+   `--expect-output` verdict changed, or the run has no `changeHash` yet
+   (`node tools/evidence.mjs rerun --refresh` rewrites all). So a re-ship of an unchanged branch
+   pushes nothing, and a merge of `main` that changes none of your files keeps every proof and the
+   review current. `ship` waits up to 10 min for CI to start, printing a line per minute.
 9. **Reflect** (five minutes at most):
    - A human corrected you, or the same gate or tool failure hit you twice: record it with the
      `correct` skill.

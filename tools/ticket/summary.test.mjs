@@ -3,7 +3,7 @@ import { mergePrBody, parseSections, shipPrBody } from "./body.mjs";
 import { shipPlan } from "./plan.mjs";
 import {
   MERGE_TODOS,
-  NO_UPDATE_TODO,
+  UPDATE_BRANCH_TODO,
   SUMMARY_HINT,
   judgeKnowsSummary,
   lintSummary,
@@ -260,7 +260,7 @@ describe("owner todos", () => {
     });
     const expected = [
       'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Squash and merge".',
-      'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
+      '"Update branch" is safe: the proofs and the review stay current unless main changed a file this PR changes; then the gate turns red and the agent ships again. It dismisses approvals, so click it before you approve.',
       "1 file needs a human: `tools/a.mjs` ← `tools/**`.",
     ];
     // A new PR the bot opens, and an open one whose author `gh pr list` reports as `app/<slug>`.
@@ -274,7 +274,7 @@ describe("owner todos", () => {
     const plan = shipPlan({ hits, autoMerge: native, protectedCheck: null, armed: false });
     expect(todos({ plan, hits })).toEqual([
       'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
-      'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.',
+      '"Update branch" is safe: the proofs and the review stay current unless main changed a file this PR changes; then the gate turns red and the agent ships again. It dismisses approvals, so click it before you approve.',
       '5 files need a human: `tools/a.mjs` ← `tools/**`, `tools/b.mjs` ← `tools/**`, `tools/c.mjs` ← `tools/**` and 2 more under "Protected paths".',
     ]);
     // A PR the owner's account opened and the App re-ships still needs the bypass; without a code
@@ -304,7 +304,7 @@ describe("owner todos", () => {
     };
     expect(todos({ plan: settled({ ruleset: differs }) })).toEqual([
       'Merge by hand ("Squash and merge" once the checks are green): ruleset on main differs from .github/ruleset-main.json: pull_request.required_approving_review_count: live 0, expected 1.',
-      NO_UPDATE_TODO,
+      UPDATE_BRANCH_TODO,
     ]);
     const unreadable = { problems: [], error: "HTTP 404" };
     expect(todos({ plan: settled({ ruleset: unreadable }) })[0]).toBe(

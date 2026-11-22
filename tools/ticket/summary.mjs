@@ -54,8 +54,8 @@ export const MERGE_TODOS = {
   bypass:
     'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
 };
-export const NO_UPDATE_TODO =
-  'Do not click "Update branch": it invalidates the recorded proofs; ask the agent to ship again.';
+export const UPDATE_BRANCH_TODO =
+  '"Update branch" is safe: the proofs and the review stay current unless main changed a file this PR changes; then the gate turns red and the agent ships again. It dismisses approvals, so click it before you approve.';
 
 /**
  * The fence open after `line`, given the one open before it (`fence`, null: none) and whether the
@@ -391,13 +391,13 @@ function hitsTodo(hits) {
 /**
  * The bullets of `## What you need to do`, in order: how the PR merges (`plan` from `shipPlan`,
  * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
- * login, `codeOwner` from the policy); not to update the branch, when a human merges; why a human
+ * login, `codeOwner` from the policy); that "Update branch" is safe, when a human merges; why a human
  * is needed; the number of recorded criteria changes; review findings not fixed here (`review`
  * null: none recorded); and every `afterMerge` step, verbatim.
  */
 export function ownerTodos({ plan, hits, opener, codeOwner, criteriaChanges, review, afterMerge }) {
   const todos = [mergeTodo({ plan, hits, opener, codeOwner })];
-  if (plan.path === "human") todos.push(NO_UPDATE_TODO);
+  if (plan.path === "human") todos.push(UPDATE_BRANCH_TODO);
   if (hits.length > 0) todos.push(hitsTodo(hits));
   if (criteriaChanges > 0) {
     todos.push(

@@ -161,12 +161,27 @@ function validateRun(entry, i, issue, seen) {
       `${where}: transcript ${JSON.stringify(entry.transcript)} must be ${JSON.stringify(expected)}`,
     );
   }
-  if (typeof entry.sourceHash !== "string" || !SOURCE_HASH.test(entry.sourceHash)) {
-    errors.push(`${where}: "sourceHash" must be 64 hex characters`);
-  }
+  errors.push(...hashErrors(entry, where));
   if (entry.expectOutput !== undefined) {
     const error = patternError(entry.expectOutput);
     if (error) errors.push(`${where}: "expectOutput" is not a regular expression (${error})`);
+  }
+  return errors;
+}
+
+/**
+ * Errors of a run's hashes: `sourceHash` (whole tree) is required; `changeHash` (`branchHash`) is
+ * optional, because product-written bundles have none, and the gate reports a run without one as
+ * stale.
+ */
+function hashErrors(entry, where) {
+  const errors = [];
+  if (typeof entry.sourceHash !== "string" || !SOURCE_HASH.test(entry.sourceHash)) {
+    errors.push(`${where}: "sourceHash" must be 64 hex characters`);
+  }
+  const { changeHash } = entry;
+  if (changeHash !== undefined && (typeof changeHash !== "string" || !SHA256.test(changeHash))) {
+    errors.push(`${where}: "changeHash" must be 64 lowercase hex characters`);
   }
   return errors;
 }

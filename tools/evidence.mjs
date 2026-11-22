@@ -13,7 +13,7 @@ import {
 import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
-import { sourceHash } from "./lib/source-hash.mjs";
+import { branchHash, sourceHash } from "./lib/source-hash.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -43,13 +43,15 @@ function outputVerdict(pattern, output) {
 }
 
 /**
- * Why `rerun` rewrites a stored run (its transcript, `exitCode` and `sourceHash`), or null to keep
- * it byte-identical. A run is unchanged when the stored `sourceHash` equals `currentHash`, the
- * fresh `exitCode` equals the stored one, and the `--expect-output` verdict of the fresh `output`
- * equals that of `storedTranscript`. So a line that changes on every run (a duration, a temp path)
- * no longer makes a new evidence commit. Accepted limit: a run without `--expect-output` whose
- * output changed while source and exit code did not keeps its earlier transcript; that transcript
- * was captured on the same source, and its content was never asserted. `refresh` rewrites. Pure.
+ * Why `rerun` rewrites a stored run (its transcript, `exitCode`, `sourceHash` and `changeHash`), or
+ * null to keep it byte-identical. A run is unchanged when the stored `changeHash` equals
+ * `currentHash` (the `branchHash` now: the files the branch changes are as they were), the fresh
+ * `exitCode` equals the stored one, and the `--expect-output` verdict of the fresh `output` equals
+ * that of `storedTranscript`. So neither a line that changes on every run (a duration, a temp
+ * path) nor a merge of `main` that changes none of the branch's files makes a new evidence commit;
+ * a run without `changeHash` (recorded before it existed) is rewritten once. Accepted limit: a run
+ * without `--expect-output` whose output changed while those files and the exit code did not keeps
+ * its earlier transcript; its content was never asserted. `refresh` rewrites. Pure.
  */
 export function rewriteReason({
   stored,
@@ -60,7 +62,8 @@ export function rewriteReason({
   refresh,
 }) {
   if (refresh) return "--refresh";
-  if (stored.sourceHash !== currentHash) return "source changed";
+  if (stored.changeHash === undefined) return "no changeHash";
+  if (stored.changeHash !== currentHash) return "changed files differ";
   if (exitCode !== stored.exitCode) return `exit code ${stored.exitCode} → ${exitCode}`;
   const before = outputVerdict(stored.expectOutput, storedTranscript);
   const after = outputVerdict(stored.expectOutput, output);
@@ -281,6 +284,7 @@ function cmdRun(argv) {
     exitCode,
     transcript,
     sourceHash: sourceHash(),
+    changeHash: branchHash(),
   };
   writeTranscript(transcript, output);
   writeBundle(issue, upsertRun(bundle?.runs ?? [], entry));
@@ -327,7 +331,7 @@ function cmdRerun(argv) {
       if (!report({ ...r, exitCode }, output)) failed++;
       return r;
     }
-    const currentHash = sourceHash();
+    const currentHash = branchHash();
     const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
     const args = { stored: r, storedTranscript, exitCode, output, currentHash, refresh };
     const reason = rewriteReason(args);
@@ -335,7 +339,7 @@ function cmdRerun(argv) {
       if (!report(r, output, "transcript kept")) failed++;
       return r;
     }
-    const updated = { ...r, exitCode, sourceHash: currentHash };
+    const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: currentHash };
     writeTranscript(updated.transcript, output);
     rewritten++;
     if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;

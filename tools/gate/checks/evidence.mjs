@@ -13,13 +13,15 @@ import {
 } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, ticketBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { sourceHash } from "../../lib/source-hash.mjs";
+import { branchHash } from "../../lib/source-hash.mjs";
 import { reviewRequired } from "../../review.mjs";
 import { SUMMARY_HINT, judgeKnowsSummary, lintSummary } from "../../ticket/summary.mjs";
 
 /**
  * Checks the runs of a validated bundle: each passed (exit code and output assertion against its
- * transcript, `transcriptOf(run)`) and ran on the current sources (`currentHash`). Pure.
+ * transcript, `transcriptOf(run)`) and ran on the files the branch changes now (`changeHash`
+ * equal to `currentHash`, the `branchHash` of the checkout). `sourceHash` is not compared: a merge
+ * of `main` that changes no file of the branch keeps every run current. Pure.
  */
 export function checkRuns({ issue, bundle, currentHash, transcriptOf }) {
   const errors = [];
@@ -27,11 +29,17 @@ export function checkRuns({ issue, bundle, currentHash, transcriptOf }) {
     const where = `${bundlePath(issue)}: ${r.id}`;
     const failure = runFailure(r, transcriptOf(r));
     if (failure) errors.push(`${where}: ${failure}`);
-    if (r.sourceHash !== currentHash) {
-      errors.push(`${where}: stale, sources changed since it ran (sourceHash differs)`);
-    }
+    const stale = staleness(r, currentHash);
+    if (stale) errors.push(`${where}: stale, ${stale}; re-run: node tools/evidence.mjs rerun`);
   }
   return errors;
+}
+
+/** Why a run is stale against `currentHash`, or null when its `changeHash` equals it. Pure. */
+function staleness(r, currentHash) {
+  if (r.changeHash === undefined) return "recorded without changeHash";
+  if (r.changeHash === currentHash) return null;
+  return "files this branch changes differ from when it ran (changeHash differs)";
 }
 
 /**
@@ -92,7 +100,7 @@ export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   const failures = checkRuns({
     issue,
     bundle,
-    currentHash: sourceHash(root),
+    currentHash: branchHash(root),
     transcriptOf: (r) => readFileSync(join(root, r.transcript), "utf8"),
   });
   return failures.length === 0

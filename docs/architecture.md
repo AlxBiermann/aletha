@@ -738,9 +738,29 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `protected paths touched; …`. The evidence re-run and coverage steps below still trust the exit
   code alone until #61. CI installs with `--ignore-scripts`, so no lifecycle script from an
   unprotected `package.json` runs.
-- **Evidence re-runs in CI.** Both jobs check out the PR head commit (not the merge ref, so the
-  source hash matches the local one). `gate-exec` runs `node tools/evidence.mjs rerun --check`;
-  `gate` runs `ticket.mjs coverage --root pr` from the base's tools. Every proof command, local or
+- **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
+  `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
+  `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**
+  Each run records `changeHash`, the `branchHash` of `tools/lib/source-hash.mjs` (path and blob id
+  of every file the branch changes against its merge base with origin/main, committed or not,
+  evidence folder excluded; the review's `changedHash` is the same value), and the `evidence`
+  check compares only that. A run goes stale when one of those files, or the set of them, differs
+  from when it ran: an edit on the branch, or a merge of `main` that changed one of the branch's
+  files. It stays current when anything else on `main` moves, merged or not, so "Update branch"
+  keeps the gate green. What that gives up: a proof that passed against an older `main` is not
+  re-run by the `evidence` check when `main` changes a file the proof depends on but the branch
+  does not change. What still catches it: `gate-exec` re-runs every proof on the PR head, and the
+  ruleset requires the branch to be up to date, so that head contains `main`'s tip and is the tree
+  the squash merge produces; the push run on `main` runs the static gate and the tests but no proof
+  (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue. A bypass
+  merge does not enforce "up to date". `sourceHash` (the whole tree) is still written and
+  format-checked but compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it.
+  `rerun` keeps a run byte-identical while its `changeHash` matches and rewrites a run without one
+  once. **Transition (#155):** a PR is judged by the base's tools, so the PR that introduced
+  `changeHash` was judged by `sourceHash` and refreshed its evidence (`rerun --refresh`) right
+  before its last `ship`; merged tickets' bundles are never judged again (the check reads only the
+  bundle of the branch's issue), and a branch started earlier gets `changeHash` on its next `ship`,
+  which merges `main` and then re-runs the proofs. Every proof command, local or
   in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
   environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1` and
   `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` (a path that cannot exist, so no proof
@@ -780,7 +800,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   changes and the review findings not fixed, and appends the summary's `After merge` steps. A new
   PR gets the to-dos known before the `protected-paths` check and the ruleset are read, and one
   more edit only if the settled plan changes them; an open PR is edited once, after the plan
-  settles. The file sits outside `changedHash` and `sourceHash`, so fixing it stales neither the
+  settles. The file sits outside `branchHash` and `sourceHash`, so fixing it stales neither the
   review nor the proofs. **Transition:** while the evidence module on origin/main does not name
   `summary.md`, nothing requires it, `ship` refuses one (CI's allowlist would reject it) and
   writes a `## Summary` marked as generated instead.
@@ -788,10 +808,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
   (skill `review-pr`) reviewed the diff with `references/checklist.md`, and the author recorded its
   verdict and findings and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or
-  `wontfix: <reason>`). `changedHash` covers only the branch's own changed files (sha256 over
-  `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them makes the review stale
-  while a merge of `main` that touched other files does not. `tools/review.mjs` is the one
-  implementation (`hash`, `check`, validation, PR-body section). **Limit:** the check proves that
+  `wontfix: <reason>`). `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`), the value a
+  proof run records as `changeHash`: only the branch's own changed files (sha256 over
+  `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them, or a merge of `main`
+  that changed one of them, makes the review and the proofs stale, while a merge of `main` that
+  touched other files does not. `tools/review.mjs` is the one implementation of the record
+  (`hash`, `check`, validation, PR-body section). **Limit:** the check proves that
   a review took place on the current diff and that its findings were answered; it cannot prove
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.

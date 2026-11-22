@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { sourceHash } from "../../lib/source-hash.mjs";
+import { branchHash } from "../../lib/source-hash.mjs";
 import { SUMMARY_HINT } from "../../ticket/summary.mjs";
 import { check, checkRuns } from "./evidence.mjs";
 
@@ -25,6 +25,7 @@ function bundle(runOverrides = {}) {
         exitCode: 0,
         transcript: ".trellis/evidence/7/P1.txt",
         sourceHash: HASH,
+        changeHash: HASH,
         ...runOverrides,
       },
     ],
@@ -38,14 +39,33 @@ describe("checkRuns", () => {
     expect(checkRuns({ issue: 7, bundle: bundle(), currentHash: HASH, transcriptOf })).toEqual([]);
   });
 
-  it("reports a stale sourceHash", () => {
+  it("reports a run whose changeHash differs as stale, naming the re-run", () => {
     const errors = checkRuns({
       issue: 7,
       bundle: bundle(),
       currentHash: "b".repeat(64),
       transcriptOf,
     });
-    expect(errors).toEqual([expect.stringContaining("P1: stale")]);
+    expect(errors).toEqual([
+      ".trellis/evidence/7/evidence.json: P1: stale, files this branch changes differ from when it ran (changeHash differs); re-run: node tools/evidence.mjs rerun",
+    ]);
+  });
+
+  it("reports a run without changeHash as stale", () => {
+    const errors = checkRuns({
+      issue: 7,
+      bundle: bundle({ changeHash: undefined }),
+      currentHash: HASH,
+      transcriptOf,
+    });
+    expect(errors).toEqual([
+      ".trellis/evidence/7/evidence.json: P1: stale, recorded without changeHash; re-run: node tools/evidence.mjs rerun",
+    ]);
+  });
+
+  it("keeps a run with the current changeHash current whatever its sourceHash", () => {
+    const old = bundle({ sourceHash: "c".repeat(64) });
+    expect(checkRuns({ issue: 7, bundle: old, currentHash: HASH, transcriptOf })).toEqual([]);
   });
 
   it("reports a wrong exit code and accepts an expected failure", () => {
@@ -209,7 +229,7 @@ describe("check: summary.md", () => {
     git("commit", "-q", "-am", "change");
     mkdirSync(join(root, DIR), { recursive: true });
     writeFileSync(join(root, DIR, "P1.txt"), "ok\n");
-    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, sourceHash: sourceHash(root) };
+    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash: branchHash(root) };
     writeFileSync(
       join(root, DIR, "evidence.json"),
       JSON.stringify({ ...bundle(), issue: 999, runs: [run] }),
@@ -258,5 +278,41 @@ describe("check: summary.md", () => {
       status: "pass",
       output: "1 proof runs current",
     });
+  });
+
+  it("changeHash: current after merging an unrelated main commit, stale after a merge that changes a branch file", () => {
+    const lines = ["1", "2", "3", "4", "5", "6", "7", "8"];
+    summaryRepo({ judgeKnows: false, changed: "a.md", summary: null });
+    writeFileSync(join(root, "a.mjs"), lines.join("\n") + "\n");
+    git("add", "a.mjs");
+    git("commit", "-q", "-m", "add a.mjs");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    writeFileSync(join(root, "a.mjs"), [...lines.slice(0, 7), "branch"].join("\n") + "\n");
+    git("commit", "-q", "-am", "branch changes a.mjs");
+    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash: branchHash(root) };
+    writeFileSync(
+      join(root, DIR, "evidence.json"),
+      JSON.stringify({ issue: 999, runs: [run], schema: 1 }),
+    );
+    // `main` gets a commit on top of origin/main, which the branch then merges.
+    const mergeMain = (file, content) => {
+      git("switch", "-q", "-c", "probe-main", "refs/remotes/origin/main");
+      writeFileSync(join(root, file), content);
+      git("add", file);
+      git("commit", "-q", "-m", `main changes ${file}`);
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      git("switch", "-q", "-");
+      git("branch", "-q", "-D", "probe-main");
+      git("merge", "-q", "--no-edit", "refs/remotes/origin/main");
+    };
+    mergeMain("unrelated.mjs", "x\n");
+    expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
+    mergeMain("a.mjs", ["main", ...lines.slice(1)].join("\n") + "\n");
+    expect(readFileSync(join(root, "a.mjs"), "utf8")).toBe(
+      ["main", ...lines.slice(1, 7), "branch"].join("\n") + "\n",
+    );
+    const result = check(root, {});
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("P1: stale, files this branch changes differ");
   });
 });

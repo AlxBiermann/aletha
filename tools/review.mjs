@@ -7,13 +7,12 @@
 //
 // The check proves that a review took place on the current diff and that its blocker and major
 // findings were answered. It does not prove that the review was good.
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_ROOT, reviewPath } from "./lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
+import { branchHash } from "./lib/source-hash.mjs";
 
 /** Finding severities, most severe first. */
 export const SEVERITIES = ["blocker", "major", "minor", "nit"];
@@ -22,11 +21,8 @@ const VERDICTS = ["approve", "changes-requested"];
 const MUST_RESOLVE = new Set(["blocker", "major"]);
 const RESOLUTION = /^(fixed|ticket:#[1-9]\d*|wontfix: \S.*)$/;
 const HASH = /^[0-9a-f]{64}$/;
-const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const KEYS = ["schema", "issue", "reviewer", "changedHash", "verdict", "findings"];
 const FINDING_KEYS = ["severity", "file", "line", "summary", "resolution"];
-/** Paths per `git hash-object` call, well below any argument-length limit. */
-const HASH_BATCH = 200;
 
 /** Next step for every review problem: gate `fix:` line, `check` and `ship` refusals. */
 export const REVIEW_HINT = "follow the review-pr skill (.agents/skills/review-pr/SKILL.md)";
@@ -41,71 +37,12 @@ export function reviewRequired(files) {
   return reviewedFiles(files).some((file) => !file.endsWith(".md"));
 }
 
-/** sha256 over `path\0oid\n` lines sorted by path; `entries` is `[{ path, oid }]`. Pure. */
-export function hashEntries(entries) {
-  const hash = createHash("sha256");
-  const sorted = entries.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  for (const { path, oid } of sorted) hash.update(`${path}\0${oid}\n`);
-  return hash.digest("hex");
-}
-
-/** Runs git in `root`; returns stdout only, so warnings on stderr never mix into parsed output. */
-function git(root, args, input) {
-  const result = spawnSync("git", args, {
-    cwd: root,
-    input,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (result.error || result.status !== 0) {
-    const detail = result.error?.message ?? result.stderr.trim();
-    throw new Error(`git ${args.join(" ")} failed (exit ${result.status}): ${detail}`);
-  }
-  return result.stdout;
-}
-
-/** Blob ids of regular files, passed as arguments (never `--stdin-paths`, which unquotes `"…"`). */
-function hashFiles(root, paths) {
-  const oids = [];
-  for (let i = 0; i < paths.length; i += HASH_BATCH) {
-    const batch = paths.slice(i, i + HASH_BATCH);
-    const out = git(root, ["hash-object", "--", ...batch]).split("\n");
-    if (out.at(-1) === "") out.pop();
-    if (out.length !== batch.length || !out.every((oid) => OID.test(oid))) {
-      throw new Error(`git hash-object returned ${out.length} ids for ${batch.length} files`);
-    }
-    oids.push(...out);
-  }
-  return oids;
-}
-
 /**
- * `changedHash` of `files` (repo-relative, under `root`): a regular file's oid is the
- * `git hash-object` of its working-tree content, a symlink's the blob id of its target; a path that
- * no longer holds a file or symlink (missing, under a file, now a directory) is `deleted`.
+ * The review record's `changedHash` of the checkout at `root`: `branchHash`, the same value as a
+ * proof run's `changeHash`, so the review and the evidence go stale on the same changes.
  */
-export function changedHash(files = reviewedFiles(changedFiles()), root = ROOT) {
-  const entries = [];
-  const regular = [];
-  for (const path of files) {
-    let stat = null;
-    try {
-      stat = lstatSync(join(root, path));
-    } catch (error) {
-      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
-    }
-    if (stat?.isSymbolicLink()) {
-      const oid = git(root, ["hash-object", "--stdin"], readlinkSync(join(root, path))).trim();
-      entries.push({ path, oid });
-    } else if (stat?.isFile()) {
-      regular.push(path);
-    } else {
-      entries.push({ path, oid: "deleted" });
-    }
-  }
-  const oids = hashFiles(root, regular);
-  regular.forEach((path, i) => entries.push({ path, oid: oids[i] }));
-  return hashEntries(entries);
+export function changedHash(root = ROOT) {
+  return branchHash(root);
 }
 
 function isNonEmptyString(value) {
@@ -230,7 +167,7 @@ export function reviewCheck(env = process.env, root = ROOT, policyRoot = ROOT) {
   }
   const { review, errors } = readReview(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
-  const problems = validateReview(review, { issue, currentHash: changedHash(files, root) });
+  const problems = validateReview(review, { issue, currentHash: changedHash(root) });
   if (problems.length) return { status: "fail", output: problems.join("\n") };
   const n = review.findings.length;
   return {
@@ -293,7 +230,7 @@ function main(argv) {
       );
       return 1;
     }
-    console.log(changedHash(files));
+    console.log(changedHash());
     return 0;
   }
   let target;
