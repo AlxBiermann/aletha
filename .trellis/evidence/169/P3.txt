@@ -1,0 +1,6 @@
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+src/c.ts: eqeqeq 1 > 0 allowed
+  src/c.ts:4:11 Expected '===' and instead saw '=='.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .trellis/baseline.json

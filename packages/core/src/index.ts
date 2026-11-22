@@ -1,13 +1,23 @@
 export {
   RatchetInputError,
+  admitNewRules,
+  clearedRules,
   compareCounts,
   countViolations,
+  forgottenRules,
   isRepoPath,
+  knownRules,
   parseBaseline,
   parseEslintResults,
   serializeBaseline,
 } from "./baseline.ts";
-export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
+export type {
+  AdmittedRule,
+  CountChange,
+  KnownCounts,
+  RuleLessMessage,
+  ViolationCounts,
+} from "./baseline.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export {
   CORRECTIONS_PATH,

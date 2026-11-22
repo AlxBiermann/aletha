@@ -97,6 +97,16 @@ const BASE_FIX =
 /** The line `check` prints under `src/c.ts: prefer-const 1 > 0 allowed` for the fixture. */
 const C_MESSAGE = "  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.\n";
 
+/** The line after a refusal over `prefer-const`, a rule the working baseline does not know. */
+const NEW_NOTE =
+  "new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with " +
+  "`trellis ratchet update --admit-new-rules`, in a change the owner merges\n";
+
+/** The line after a base refusal over `prefer-const`, a rule the base's baseline does not know. */
+const BASE_NOTE =
+  `new rule(s) unknown to ${BASE}'s baseline: prefer-const; a rule just turned on is admitted ` +
+  "only with `--admit-new-rules`, in a change the owner merges\n";
+
 interface Message {
   ruleId: string | null;
   message: string;
@@ -136,7 +146,8 @@ describe("trellis ratchet", () => {
       "src/c.ts: prefer-const 1 > 0 allowed\n" +
         C_MESSAGE +
         "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
-        "fix: fix the new violation at its cause; the baseline only shrinks\n",
+        "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+        NEW_NOTE,
     );
   });
 
@@ -166,7 +177,11 @@ describe("trellis ratchet", () => {
         "lowered: src/a.ts: no-unused-vars 1 → 0\n" +
         `ratchet update: wrote ${BASELINE}, 1 count(s) lowered, 1 violation(s) remain\n`,
     });
-    expect(JSON.parse(read(dir))).toEqual({ schema: 1, counts: { "src/b.ts": { eqeqeq: 1 } } });
+    expect(JSON.parse(read(dir))).toEqual({
+      schema: 1,
+      counts: { "src/b.ts": { eqeqeq: 1 } },
+      cleared: ["no-unused-vars"],
+    });
     expect(ratchet(dir, "update", ONE)).toEqual({
       code: 0,
       out: `ratchet update: ${BASELINE} unchanged\n`,
@@ -397,7 +412,8 @@ describe("trellis ratchet", () => {
           "  src/c.ts:9:1 'v9_1' is never reassigned. Use 'const' instead.\n" +
           "  … 2 more\n" +
           "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
-          "fix: fix the new violation at its cause; the baseline only shrinks\n",
+          "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          NEW_NOTE,
       });
     });
 
@@ -500,6 +516,7 @@ describe("trellis ratchet", () => {
           "  src/c.ts:4:2 'v4_2' is never reassigned. Use 'const' instead.\n" +
           "ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
           "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          NEW_NOTE +
           `ratchet update: nothing written to ${BASELINE}\n`,
       });
       expect(read(dir)).toBe(before);
@@ -532,7 +549,8 @@ describe("trellis ratchet", () => {
         out:
           `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n` +
           `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
-          BASE_FIX,
+          BASE_FIX +
+          BASE_NOTE,
       });
     });
 
@@ -554,6 +572,7 @@ describe("trellis ratchet", () => {
           C_MESSAGE +
           "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
           "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          NEW_NOTE +
           `src/d.ts: eqeqeq 1 > 0 allowed on ${BASE}\n` +
           `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
           BASE_FIX,
@@ -739,8 +758,205 @@ describe("trellis ratchet", () => {
           C_MESSAGE +
           "ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
           "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          NEW_NOTE +
           "ratchet: base ref nope is not a commit\n",
       );
+    });
+  });
+
+  describe("--admit-new-rules", () => {
+    const EXISTING = "existing-rule-new-file.json";
+    const ADMIT = "--admit-new-rules";
+    const admit = (dir: string, eslintJson: string) => ratchet(dir, "update", eslintJson, ADMIT);
+    const checkBase = (dir: string, eslintJson: string, ...extra: string[]) =>
+      ratchet(dir, "check", eslintJson, "--base", BASE, ...extra);
+    const NO_NEW =
+      `ratchet update --admit-new-rules: no new rule: every rule in ${THREE} is known to ` +
+      `${BASELINE}; nothing written (\`trellis ratchet update\` lowers counts)\n`;
+
+    it("admit: update writes a new rule's counts and names the rule and how many it admitted", () => {
+      const dir = initialised();
+      expect(admit(dir, THREE)).toEqual({
+        code: 0,
+        out:
+          "admitted: prefer-const 1 count(s) in 1 file(s)\n" +
+          `ratchet update: wrote ${BASELINE}, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain\n`,
+      });
+      expect(JSON.parse(read(dir))).toEqual({
+        schema: 1,
+        counts: {
+          "src/a.ts": { "no-unused-vars": 1 },
+          "src/b.ts": { eqeqeq: 1 },
+          "src/c.ts": { "prefer-const": 1 },
+        },
+      });
+      expect(ratchet(dir, "check", THREE).code).toBe(0);
+    });
+
+    it("admit: sums a new rule over its files and lowers known counts in the same run", () => {
+      const dir = initialised();
+      const long = (line: number): Message => ({ ruleId: "max-lines", message: "long", line });
+      writeResults(dir, "mixed.json", [
+        ["src/a.ts", []],
+        ["src/b.ts", [{ ruleId: "eqeqeq", message: "within the baseline", line: 5 }]],
+        ["src/c.ts", [long(1), long(2)]],
+        ["src/d.ts", [long(3)]],
+      ]);
+      expect(admit(dir, "mixed.json")).toEqual({
+        code: 0,
+        out:
+          "lowered: src/a.ts: no-unused-vars 1 → 0\n" +
+          "admitted: max-lines 3 count(s) in 2 file(s)\n" +
+          `ratchet update: wrote ${BASELINE}, 1 count(s) lowered, 1 new rule(s) admitted, 4 violation(s) remain\n`,
+      });
+      expect(JSON.parse(read(dir))).toEqual({
+        schema: 1,
+        counts: {
+          "src/b.ts": { eqeqeq: 1 },
+          "src/c.ts": { "max-lines": 2 },
+          "src/d.ts": { "max-lines": 1 },
+        },
+        cleared: ["no-unused-vars"],
+      });
+    });
+
+    it("admit: a grown count of a known rule refuses the whole run and admits nothing", () => {
+      const dir = initialised();
+      const before = read(dir);
+      expect(admit(dir, EXISTING)).toEqual({
+        code: 1,
+        out:
+          "src/c.ts: eqeqeq 1 > 0 allowed\n" +
+          "  src/c.ts:4:11 Expected '===' and instead saw '=='.\n" +
+          "ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id\n" +
+          "fix: fix the new violation at its cause; the baseline only shrinks\n" +
+          `ratchet update: nothing written to ${BASELINE}\n`,
+      });
+      expect(read(dir)).toBe(before);
+    });
+
+    it("admit: update refuses when no rule is new, so a second admission writes nothing", () => {
+      const dir = initialised();
+      expect(admit(dir, THREE).code).toBe(0);
+      const admitted = read(dir);
+      expect(admit(dir, THREE)).toEqual({ code: 1, out: NO_NEW });
+      expect(read(dir)).toBe(admitted);
+    });
+
+    it("admit: a rule whose counts all reached zero stays known under cleared and is not new", () => {
+      const dir = workspace();
+      expect(ratchet(dir, "update", THREE, "--init").code).toBe(0);
+      expect(ratchet(dir, "update", TWO).code).toBe(0);
+      const cleared = read(dir);
+      expect(cleared).toContain('  },\n  "cleared": [\n    "prefer-const"\n  ]\n}\n');
+      const { code, out } = admit(dir, THREE);
+      expect(code).toBe(1);
+      expect(out).toContain("src/c.ts: prefer-const 1 > 0 allowed\n");
+      expect(out).not.toContain("admitted:");
+      expect(read(dir)).toBe(cleared);
+      const checked = ratchet(dir, "check", THREE);
+      expect(checked.code).toBe(1);
+      expect(checked.out).not.toContain("new rule(s)");
+    });
+
+    it("admit: a message without a rule id refuses the admission", () => {
+      const dir = initialised();
+      const before = read(dir);
+      const { code, out } = admit(dir, PARSE_ERROR);
+      expect(code).toBe(1);
+      expect(out).toContain("src/c.ts:4:12 no rule id: Parsing error: Unexpected token )\n");
+      expect(read(dir)).toBe(before);
+    });
+
+    it("admit: --admit-new-rules on check without --base is a usage error (exit 1)", () => {
+      expect(ratchet(initialised(), "check", THREE, ADMIT)).toEqual({
+        code: 1,
+        out:
+          "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the " +
+          "working baseline, which `trellis ratchet update --admit-new-rules` writes\n",
+      });
+    });
+
+    it("admit: --init with --admit-new-rules is a usage error and writes nothing", () => {
+      const dir = workspace();
+      expect(ratchet(dir, "update", TWO, "--init", ADMIT)).toEqual({
+        code: 1,
+        out: "ratchet update: --init and --admit-new-rules exclude each other; --init records every rule's counts\n",
+      });
+      expect(existsSync(join(dir, BASELINE))).toBe(false);
+    });
+
+    it("admit: check --base accepts a rule the base does not know and reports it before base ok", () => {
+      const dir = initialised();
+      commitBase(dir);
+      expect(admit(dir, THREE).code).toBe(0);
+      expect(checkBase(dir, THREE, ADMIT)).toEqual({
+        code: 0,
+        out:
+          `ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline ${BASELINE}\n` +
+          `ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in ${BASE}'s baseline\n` +
+          `ratchet base ok: ${BASELINE} is within ${BASE}\n`,
+      });
+    });
+
+    it("admit: check --base without the flag refuses the same branch and names the flag", () => {
+      const dir = initialised();
+      commitBase(dir);
+      expect(admit(dir, THREE).code).toBe(0);
+      expect(checkBase(dir, THREE)).toEqual({
+        code: 1,
+        out:
+          `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          BASE_FIX +
+          BASE_NOTE,
+      });
+    });
+
+    it("admit: check --base with the flag still refuses a raised count of a rule the base knows", () => {
+      const dir = initialised();
+      commitBase(dir);
+      rmSync(join(dir, BASELINE));
+      expect(ratchet(dir, "update", EXISTING, "--init").code).toBe(0);
+      expect(checkBase(dir, EXISTING, ADMIT)).toEqual({
+        code: 1,
+        out:
+          `src/c.ts: eqeqeq 1 > 0 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          BASE_FIX,
+      });
+    });
+
+    it("admit: check --base refuses a baseline that lost a rule the base keeps under cleared", () => {
+      const dir = workspace();
+      expect(ratchet(dir, "update", THREE, "--init").code).toBe(0);
+      expect(ratchet(dir, "update", TWO).code).toBe(0);
+      commitBase(dir);
+      rmSync(join(dir, BASELINE));
+      expect(ratchet(dir, "update", TWO, "--init").code).toBe(0);
+      const lost =
+        `prefer-const: known to ${BASE}:${BASELINE}, missing from ${BASELINE}\n` +
+        `ratchet check failed: 1 rule(s) known to ${BASE}:${BASELINE} missing from ${BASELINE}\n` +
+        'fix: keep every rule the base knows; a rule without counts stays under "cleared", where ' +
+        "`trellis ratchet update` puts it\n";
+      expect(checkBase(dir, TWO)).toEqual({ code: 1, out: lost });
+      expect(checkBase(dir, TWO, ADMIT)).toEqual({ code: 1, out: lost });
+    });
+
+    it("admit: check --base does not admit a rule the base keeps under cleared", () => {
+      const dir = workspace();
+      expect(ratchet(dir, "update", THREE, "--init").code).toBe(0);
+      expect(ratchet(dir, "update", TWO).code).toBe(0);
+      commitBase(dir);
+      rmSync(join(dir, BASELINE));
+      expect(ratchet(dir, "update", THREE, "--init").code).toBe(0);
+      expect(checkBase(dir, THREE, ADMIT)).toEqual({
+        code: 1,
+        out:
+          `src/c.ts: prefer-const 1 > 0 allowed on ${BASE}\n` +
+          `ratchet check failed: 1 count(s) of ${BASELINE} above ${BASE}:${BASELINE}\n` +
+          BASE_FIX,
+      });
     });
   });
 });

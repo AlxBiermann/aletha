@@ -1,0 +1,7 @@
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+admitted: prefer-const 1 count(s) in 1 file(s)
+ratchet update: wrote .trellis/baseline.json, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain
+src/c.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .trellis/baseline.json above refs/remotes/origin/main:fixtures/ratchet/.trellis/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+new rule(s) unknown to refs/remotes/origin/main's baseline: prefer-const; a rule just turned on is admitted only with `--admit-new-rules`, in a change the owner merges
