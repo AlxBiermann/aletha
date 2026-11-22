@@ -10,8 +10,8 @@
       "expectOutput": "evidence artifacts: .*auto-numbered",
       "exitCode": 0,
       "transcript": ".trellis/evidence/239/P1.txt",
-      "sourceHash": "a12b0a916bdb94d95593d1b751b8e6405325523291b7d6e9b94cadee441c5260",
-      "changeHash": "e6e3faa493dfc4198413725942f4bc2c8415455b94b42004bcfd3a0eccfe7831"
+      "sourceHash": "f7614840e12b30de9a2044499e020390cbd5b41e73dbcb14a4448f2301fb0877",
+      "changeHash": "bfe1d26fab400fcf46f73f8d835d6ed899bd061202a354ccb960762ea90cb069"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/239/P2.txt",
-      "sourceHash": "a12b0a916bdb94d95593d1b751b8e6405325523291b7d6e9b94cadee441c5260",
-      "changeHash": "e6e3faa493dfc4198413725942f4bc2c8415455b94b42004bcfd3a0eccfe7831"
+      "sourceHash": "f7614840e12b30de9a2044499e020390cbd5b41e73dbcb14a4448f2301fb0877",
+      "changeHash": "bfe1d26fab400fcf46f73f8d835d6ed899bd061202a354ccb960762ea90cb069"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/239/P3.txt",
-      "sourceHash": "a12b0a916bdb94d95593d1b751b8e6405325523291b7d6e9b94cadee441c5260",
-      "changeHash": "e6e3faa493dfc4198413725942f4bc2c8415455b94b42004bcfd3a0eccfe7831"
+      "sourceHash": "f7614840e12b30de9a2044499e020390cbd5b41e73dbcb14a4448f2301fb0877",
+      "changeHash": "bfe1d26fab400fcf46f73f8d835d6ed899bd061202a354ccb960762ea90cb069"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/239/P4.txt",
-      "sourceHash": "a12b0a916bdb94d95593d1b751b8e6405325523291b7d6e9b94cadee441c5260",
-      "changeHash": "e6e3faa493dfc4198413725942f4bc2c8415455b94b42004bcfd3a0eccfe7831"
+      "sourceHash": "f7614840e12b30de9a2044499e020390cbd5b41e73dbcb14a4448f2301fb0877",
+      "changeHash": "bfe1d26fab400fcf46f73f8d835d6ed899bd061202a354ccb960762ea90cb069"
     }
   ]
 }
