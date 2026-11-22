@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1591,7 +1592,9 @@ if (group === "issue" && verb === "view") {
 if (group === "issue" && verb === "list") {
   out(flag("--label") === "main-red" ? state.red.map(pick) : []);
 }
-if (group === "pr" && verb === "list") out([]);
+if (group === "pr" && verb === "list") {
+  out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : []);
+}
 if (group === "project" && verb === "item-edit") {
   const item = state.items.find((i) => "I" + i.number === flag("--id"));
   item.status = flag("--single-select-option-id");
@@ -1713,6 +1716,13 @@ function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
       save();
     },
     ticket: (...args) => node("ticket.mjs", args),
+    /** `node <cwd>/tools/ticket.mjs <args>` in `cwd`, a worktree of the scratch repo. */
+    ticketIn: (cwd, ...args) =>
+      spawnSync(process.execPath, [join(cwd, "tools", "ticket.mjs"), ...args], {
+        cwd,
+        encoding: "utf8",
+        env,
+      }),
     evidence: (...args) => node("evidence.mjs", args),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
@@ -1899,11 +1909,15 @@ describe("start and ship against a stub gh", () => {
 });
 
 describe("start --worktree against a stub gh", () => {
-  it("adds <repo>-worktrees/<N> on the branch, resumes it, and refuses what is not its own", () => {
+  it("adds <repo>-worktrees/<N> on the branch, resumes it, refuses what is not its own, and ship removes it", () => {
     const scratch = scratchRepo({ pnpm: true });
     const { git, ticket, prefix } = scratch;
-    const trees = join(realpathSync(dirname(scratch.repo)), "repo-worktrees");
+    // A symlinked worktrees directory: git spells the worktree by its real path.
+    const trees = join(realpathSync(dirname(scratch.repo)), "trees-real");
+    mkdirSync(trees);
+    symlinkSync(trees, join(dirname(scratch.repo), "repo-worktrees"));
     const dir = join(trees, "7");
+    const branch = `${prefix}7-probe-7`;
     const inDir = (...args) => git("-C", dir, ...args);
     try {
       scratch.state((s) => {
@@ -1949,6 +1963,32 @@ describe("start --worktree against a stub gh", () => {
       );
       expect(foreign.status).toBe(1);
       expect(git("worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2);
+
+      // After the merge, ship in the worktree marks #7 Done and removes it; a locked one is kept.
+      const pr = "https://example.invalid/pull/70";
+      scratch.state((s) => {
+        s.issues[7].state = "CLOSED";
+        s.merged = { [branch]: [{ number: 70, url: pr }] };
+      });
+      git("worktree", "lock", "--reason", "in use", dir);
+      const kept = scratch.ticketIn(dir, "ship");
+      expect(kept.status).toBe(0);
+      expect(kept.stdout).toContain(
+        `merged: ${pr}\nworktree kept: ${dir}: fatal: cannot remove a locked working tree, lock reason: in use`,
+      );
+      expect(kept.stdout).toContain(`git -C ${realpathSync(scratch.repo)} worktree remove ${dir}`);
+      expect(inDir("branch", "--show-current").trim()).toBe(branch);
+      git("worktree", "unlock", dir);
+      const removed = scratch.ticketIn(dir, "ship");
+      expect(removed.stderr).toBe("");
+      expect(removed.status).toBe(0);
+      expect(removed.stdout).toContain(
+        `merged: ${pr}\nworktree removed: ${dir} (branch ${branch} deleted)\n`,
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(git("branch", "--format=%(refname:short)").trim()).toBe("main");
+      expect(git("status", "--porcelain")).toBe("");
+      scratch.state((s) => expect(s.items.find((i) => i.number === 7).status).toBe("Done"));
     } finally {
       scratch.cleanup();
     }

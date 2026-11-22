@@ -1045,11 +1045,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     After `merged:` it removes its own worktree and then the local branch through the main
     checkout (`git -C <main> worktree remove <dir>`, `git -C <main> branch -D <branch>`), as its
     last step; git refuses a dirty or locked worktree, which stays with a line naming it and the
-    commands that remove it. On the human path the worktree stays (the ticket may need another
-    `ship`); after the merge, `ship` there again finds the merged PR, marks the ticket Done and
-    removes the worktree. No path needs `git worktree prune`. Nothing updates the main checkout's
-    local `main`: `start` branches from the fetched `origin/main`, and the owner pulls when he
-    wants. In the main checkout `ship` behaves as before.
+    commands that remove it. The session that ran `ship` there has lost its directory, and with it
+    its stop hook and (in Claude Code, which runs it from `$CLAUDE_PROJECT_DIR`) its command
+    guard: it ends there, and new work starts in a new session. On the human path the worktree
+    stays on the ticket branch (the ticket may need another `ship`), so each stop of a session
+    there runs the gate; after the merge, `ship` there again finds the merged PR, marks the
+    ticket Done and removes the worktree. No path needs `git worktree prune`. Nothing updates the
+    main checkout's local `main`: `start` branches from the fetched `origin/main`, and the owner
+    pulls when he wants. In the main checkout `ship` behaves as before.
   - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` still decides how many
     tickets may be In progress; at 1, a second `start --worktree` refuses. Each session's working
     directory is its ticket's worktree. Not yet controlled: two tickets that change the same files

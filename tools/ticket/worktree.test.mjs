@@ -4,8 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  GIT_DIRS,
   finishPlan,
   keptLines,
+  linkedWorktree,
+  markerRoot,
   parseWorktrees,
   removeTicketWorktree,
   sessionLine,
@@ -138,6 +141,25 @@ describe("worktree list", () => {
     );
   });
 
+  it("block's marker goes into the worktree that holds the ticket's branch, unless it is gone", () => {
+    git(repo, "worktree", "add", "-q", "-b", `${PREFIX}7-probe`, join(base, "seven"));
+    git(repo, "worktree", "add", "-q", "-b", `${PREFIX}8-gone`, join(base, "gone"));
+    rmSync(join(base, "gone"), { recursive: true });
+    const parsed = list();
+    expect(markerRoot(parsed, PREFIX, 7, "/here")).toBe(join(base, "seven"));
+    expect(markerRoot(parsed, PREFIX, 8, "/here")).toBe("/here");
+    expect(markerRoot(parsed, PREFIX, 9, "/here")).toBe("/here");
+  });
+
+  it("a linked worktree is told apart from the main checkout, also from a subdirectory", () => {
+    const linked = join(base, "seven");
+    git(repo, "worktree", "add", "-q", "-b", `${PREFIX}7-probe`, linked);
+    mkdirSync(join(linked, "sub"));
+    expect(linkedWorktree(git(repo, ...GIT_DIRS))).toBe(false);
+    expect(linkedWorktree(git(linked, ...GIT_DIRS))).toBe(true);
+    expect(linkedWorktree(git(join(linked, "sub"), ...GIT_DIRS))).toBe(true);
+  });
+
   it("a branch held by a deleted worktree refuses with git worktree prune", () => {
     git(repo, "worktree", "add", "-q", "-b", `${PREFIX}7-probe`, join(base, "gone"));
     rmSync(join(base, "gone"), { recursive: true });
@@ -236,8 +258,8 @@ describe("finish plan", () => {
     writeFileSync(join(dir, "node_modules", "x", "index.js"), "");
     const lines = removeTicketWorktree({ main: repo, dir, branch }, gitResult);
     expect(lines).toEqual([
-      `worktree removed: ${dir}`,
-      `  branch ${branch} deleted; continue in the main checkout: cd ${repo}`,
+      `worktree removed: ${dir} (branch ${branch} deleted)`,
+      `  the session that worked here has lost its directory, and with it its stop hook and command guard: end it; new work starts in a new session from the main checkout ${repo}`,
     ]);
     expect(existsSync(dir)).toBe(false);
     expect(list().map((entry) => entry.path)).toEqual([repo]);

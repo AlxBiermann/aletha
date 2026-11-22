@@ -71,6 +71,24 @@ export function worktreeFor(list, prefix, n) {
 }
 
 /**
+ * Where `block <n>` writes its marker: the worktree that holds ticket `n`'s branch (whose stop
+ * hook reads it), unless its directory is gone; else `root`, the checkout `block` runs in.
+ */
+export function markerRoot(list, prefix, n, root) {
+  const holder = worktreeFor(list, prefix, n);
+  return holder !== null && holder.prunable === null ? holder.path : root;
+}
+
+/** The git call whose output `linkedWorktree` reads: the git dir and the common dir, absolute. */
+export const GIT_DIRS = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
+
+/** Whether `git <GIT_DIRS>` output comes from a linked worktree: its git dir is not the common one. */
+export function linkedWorktree(revParse) {
+  const [gitDir, commonDir] = revParse.trim().split("\n");
+  return gitDir !== commonDir;
+}
+
+/**
  * Where ticket `n`'s worktree lives: `<parent>/<name>-worktrees/<n>` beside the main checkout
  * `mainCheckout` (`~/Develop/trellis` → `~/Develop/trellis-worktrees/163`).
  */
@@ -203,7 +221,7 @@ function oneLine(text) {
 }
 
 /** The commands that remove worktree `dir` and its `branch` through the main checkout `main`. */
-export function removalCommand({ main, dir, branch }) {
+function removalCommand({ main, dir, branch }) {
   const at = `git -C ${shellQuote(main)}`;
   return `${at} worktree remove ${shellQuote(dir)} && ${at} branch -D ${shellQuote(branch)}`;
 }
@@ -231,9 +249,12 @@ export function removeTicketWorktree({ main, dir, branch }, git) {
     ];
   }
   const deleted = git(["branch", "-D", branch], main);
-  const branchLine =
+  const removedLine =
     deleted.code === 0
-      ? `  branch ${branch} deleted; continue in the main checkout: cd ${shellQuote(main)}`
-      : `  branch ${branch} kept: ${oneLine(deleted.out)}`;
-  return [`worktree removed: ${dir}`, branchLine];
+      ? `worktree removed: ${dir} (branch ${branch} deleted)`
+      : `worktree removed: ${dir}; branch ${branch} kept: ${oneLine(deleted.out)}`;
+  return [
+    removedLine,
+    `  the session that worked here has lost its directory, and with it its stop hook and command guard: end it; new work starts in a new session from the main checkout ${main}`,
+  ];
 }

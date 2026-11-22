@@ -4,11 +4,12 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   OUTSIDE_AGENT_PATHS,
   outsideAgentPaths,
@@ -109,15 +110,17 @@ import {
   mergeWaitDecision,
 } from "./ticket/wait.mjs";
 import {
+  GIT_DIRS,
   finishPlan,
   keptLines,
+  linkedWorktree,
+  markerRoot,
   parseWorktrees,
   removeTicketWorktree,
   sessionLine,
   startHolderRefusal,
   startWorktree,
   worktreeDir,
-  worktreeFor,
   worktreePlan,
 } from "./ticket/worktree.mjs";
 
@@ -342,11 +345,23 @@ function toplevel() {
   return gitOk(["rev-parse", "--show-toplevel"]).trim();
 }
 
-/** Whether these tools run in a linked worktree: its git dir is not the common one. */
+/** Whether these tools run in a linked worktree (`linkedWorktree`). */
 function inLinkedWorktree() {
-  const args = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
-  const [gitDir, commonDir] = gitOk(args).trim().split("\n");
-  return gitDir !== commonDir;
+  return linkedWorktree(gitOk(GIT_DIRS));
+}
+
+/**
+ * `path` with its nearest existing ancestor resolved to its real path, as git spells worktree
+ * paths: a symlinked `<name>-worktrees` directory must still match its own worktree.
+ */
+function realDir(path) {
+  const rest = [];
+  let at = path;
+  while (!existsSync(at)) {
+    rest.unshift(basename(at));
+    at = dirname(at);
+  }
+  return join(realpathSync(at), ...rest);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -833,7 +848,7 @@ function startIn(dir, n) {
 function startInWorktree(ctx, n, list) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
-  const dir = worktreeDir(list[0].path, n);
+  const dir = realDir(worktreeDir(list[0].path, n));
   const prefix = policy.branchPrefix;
   const plan = worktreePlan({ list, prefix, n, dir, dirExists: existsSync(dir) });
   if (plan.refusal) throw new Refusal(plan.refusal.cause, plan.refusal.next);
@@ -844,7 +859,7 @@ function startInWorktree(ctx, n, list) {
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   say(`start: ${plan.create ? "adding" : "resuming"} the worktree ${dir}`);
   startWorktree(plan, {
-    add: (path) => gitOk(["worktree", "add", "--detach", path, "refs/remotes/origin/main"]),
+    add: (path) => gitOk(["worktree", "add", "--detach", path, BASE_REF]),
     install: installIn,
     start: (path) => startIn(path, n),
     remove: (path) => run("git", ["worktree", "remove", path]),
@@ -1601,8 +1616,7 @@ export function blockTicket(comment, ops) {
 
 /** `block`'s marker, in the worktree that holds #n's branch (its stop hook reads it), else here. */
 function writeBlockedMarker(prefix, n, question) {
-  const holder = worktreeFor(worktrees(), prefix, n);
-  const root = holder !== null && holder.prunable === null ? holder.path : ROOT;
+  const root = markerRoot(worktrees(), prefix, n, ROOT);
   mkdirSync(join(root, ".trellis", ".cache"), { recursive: true });
   writeFileSync(markerPath(n, root), `${question}\n`);
 }
