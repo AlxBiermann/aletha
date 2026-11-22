@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "always-green", "run": "node -e \"process.exit(0)\"" },
+    {
+      "id": "always-red",
+      "run": "node -e \"console.log('red on purpose'); process.exit(1)\"",
+      "fix": "make it green"
+    }
+  ],
+  "stop": {
+    "next": "Fix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block {issue} \"<question>\"` (ticket {issue})."
+  }
+}

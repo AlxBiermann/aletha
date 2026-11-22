@@ -30,11 +30,21 @@ status: verified
   `.trellis/gate.json`, relative to the top level) and `--base` (default
   `refs/remotes/origin/main`), within the config's budget (`budgetSeconds`, default 120 s).
 - Reason of a block: the gate report capped at 60 lines (the first 58, `… <n> more lines`, the last
-  line), a blank line, then the next step. On a ticket branch:
+  line), a blank line, then the next step, one line. On a ticket branch (a red gate, or a gate
+  refusal) it is the config's `stop.next` when the config sets one, every `{issue}` replaced by the
+  ticket's number (`stopNext` of `packages/core/src/gate-config.ts`; schema in feature map
+  `gate-run`), else:
   ``Fix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
-  For a policy problem it says that a policy that cannot be read keeps the stop gate closed and
-  names `trellis policy check`; for any other failure, that the stop gate could not judge the
-  session.
+  The config is read once before the checks run; a config that is missing, not JSON or invalid
+  (a blank or multi-line `stop.next`, an unknown placeholder) has no `stop.next`, and the gate's
+  refusal naming the key path is the report. `stop.next` is data from whatever file `--config`
+  names: it is printed as the reason's next step, never run, never handed to a shell, and the
+  number is inserted literally. The schema keeps it to one line, so the reason stays the capped
+  report plus one line however long the text is. Example, this repo's Stage 0 wording:
+  ``"stop": { "next": "Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \"<question>\"`." }``.
+  For a policy problem the next step says that a policy that cannot be read keeps the stop gate
+  closed and names `trellis policy check`; for any other failure, that the stop gate could not
+  judge the session. Neither comes from the config.
 - Loop guard (`guardStop` in `packages/core/src/stop-guard.ts`, pure), harness-neutral. The
   codec turns stdin into `active` (`true`: this stop follows a continuation the hook asked for;
   `false`: a fresh stop; absent: the harness does not say) and `session` (the harness's session
@@ -51,24 +61,26 @@ status: verified
 - Case table (`packages/cli/src/hook/hook.test.ts` proves every row; the driver drives the rows
   marked "driven"):
 
-  | Case                                                     | Verdict                                                                                                                                                        |
-  | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | not a ticket branch, detached HEAD (driven)              | allow; the gate does not run; state untouched                                                                                                                  |
-  | ticket branch with its `blocked-<N>` marker (driven)     | allow                                                                                                                                                          |
-  | gate green (driven)                                      | allow; state removed                                                                                                                                           |
-  | gate red, also checks timed out or not run in the budget | block with the report; loop guard (red driven)                                                                                                                 |
-  | gate refused: no or invalid config, a base not resolving | block with the refusal; loop guard (missing config driven)                                                                                                     |
-  | policy missing or invalid                                | block with its problems; loop guard (invalid driven)                                                                                                           |
-  | not in a git work tree                                   | block with git's message; loop guard                                                                                                                           |
-  | any other exception in the hook                          | block with `hook stop: internal error: <message>`; loop guard                                                                                                  |
-  | stdin empty, not JSON, or not an object                  | read as `{}`: `active` absent                                                                                                                                  |
-  | Cursor `status: "aborted"` (driven)                      | allow before anything is judged: the gate does not run; the state is removed (ends the loop), also outside a git work tree                                     |
-  | Cursor `status: "error"` (driven)                        | gated like `completed`                                                                                                                                         |
-  | Cursor `loop_count` missing or not an integer ≥ 0        | `active` absent: a saved state marks the continuation                                                                                                          |
-  | state file unreadable or invalid                         | as no state                                                                                                                                                    |
-  | state file cannot be written                             | a stop marked fresh (`active: false`) is blocked, the reason ending with the write error; any other stop is allowed with the error on stderr, so nothing traps |
-  | `--harness` missing or unknown (unknown driven)          | usage error naming the four harnesses, exit 1                                                                                                                  |
-  | the harness kills the hook at its timeout (SIGTERM)      | the running check is killed and the hook ends by the signal without a verdict; the harness decides                                                             |
+  | Case                                                                             | Verdict                                                                                                                                                        |
+  | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | not a ticket branch, detached HEAD (driven)                                      | allow; the gate does not run; state untouched                                                                                                                  |
+  | ticket branch with its `blocked-<N>` marker (driven)                             | allow                                                                                                                                                          |
+  | gate green (driven)                                                              | allow; state removed                                                                                                                                           |
+  | gate red, also checks timed out or not run in the budget                         | block with the report; loop guard (red driven)                                                                                                                 |
+  | gate refused: no or invalid config, a base not resolving                         | block with the refusal; loop guard (missing config driven)                                                                                                     |
+  | gate red or refused, the config sets `stop.next` (driven for the four harnesses) | block; the reason ends with `stop.next`, every `{issue}` the ticket's number, instead of the default next step                                                 |
+  | `stop.next` blank, multi-line or with an unknown placeholder                     | the config is invalid: block with its refusal naming `stop.next`, then the default next step                                                                   |
+  | policy missing or invalid                                                        | block with its problems; loop guard (invalid driven)                                                                                                           |
+  | not in a git work tree                                                           | block with git's message; loop guard                                                                                                                           |
+  | any other exception in the hook                                                  | block with `hook stop: internal error: <message>`; loop guard                                                                                                  |
+  | stdin empty, not JSON, or not an object                                          | read as `{}`: `active` absent                                                                                                                                  |
+  | Cursor `status: "aborted"` (driven)                                              | allow before anything is judged: the gate does not run; the state is removed (ends the loop), also outside a git work tree                                     |
+  | Cursor `status: "error"` (driven)                                                | gated like `completed`                                                                                                                                         |
+  | Cursor `loop_count` missing or not an integer ≥ 0                                | `active` absent: a saved state marks the continuation                                                                                                          |
+  | state file unreadable or invalid                                                 | as no state                                                                                                                                                    |
+  | state file cannot be written                                                     | a stop marked fresh (`active: false`) is blocked, the reason ending with the write error; any other stop is allowed with the error on stderr, so nothing traps |
+  | `--harness` missing or unknown (unknown driven)                                  | usage error naming the four harnesses, exit 1                                                                                                                  |
+  | the harness kills the hook at its timeout (SIGTERM)                              | the running check is killed and the hook ends by the signal without a verdict; the harness decides                                                             |
 
 - Claude Code codec (`--harness claude`): stdin `stop_hook_active` (boolean) is `active`,
   `session_id` (non-empty string) is `session`; block = stdout `{"decision":"block","reason":…}`,
@@ -128,8 +140,9 @@ next step (in Cursor and Codex as the next user prompt).
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs hook-stop`. Each step copies
 `fixtures/hook/repo/` (a policy with `branchPrefix` `bot/`; `red.json` with `always-green` and
-`always-red`, which prints `red on purpose` with `fix: make it green`; `green.json`;
-`changing.json`, whose check prints another random number every run) into a `trellis-verify-*`
+`always-red`, which prints `red on purpose` with `fix: make it green`; `next.json`, `red.json` plus
+`stop.next` with `{issue}` twice; `green.json`; `changing.json`, whose check prints another random
+number every run) into a `trellis-verify-*`
 temp directory, commits it on `main`, points `refs/remotes/origin/main` at that commit and checks
 out `bot/7-probe`. It asserts the whole stdout and the exit code of each call: Claude Code and omp
 block the red gate with the same reason (report plus the `blocked-7` next step) and the fresh block
@@ -140,7 +153,9 @@ formats and removes the state; the `blocked-7` marker, branch `scratch`, branch 
 this repo's own `branchPrefix` (read from its policy; no ticket branch under the fixture's) and a
 detached HEAD allow a red gate; `--config nope.json` blocks with the
 gate's refusal; a policy without `branchPrefix` blocks with the policy problem; `--harness nope`
-exits 1 naming the four harnesses. Cursor and Codex get the stop input of their documentation
+exits 1 naming the four harnesses. `next.json` blocks under `claude`, `omp`, `cursor` and `codex`
+with a reason that ends with its `stop.next`, both `{issue}` filled in with 7, and `red.json` still
+ends on the default next step. Cursor and Codex get the stop input of their documentation
 (`fixtures/hook/input/cursor-stop.json`, `codex-stop.json`) with the field under test replaced:
 Cursor blocks the red gate with `{"followup_message":…}` and the state records `conv-123`;
 `loop_count` 1 blocks, a new turn's `loop_count` 0 restarts the count, then `loop_count` 1 and 2
