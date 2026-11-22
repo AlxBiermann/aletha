@@ -108,6 +108,18 @@ import {
   checkStartDecision,
   mergeWaitDecision,
 } from "./ticket/wait.mjs";
+import {
+  finishPlan,
+  keptLines,
+  parseWorktrees,
+  removeTicketWorktree,
+  sessionLine,
+  startHolderRefusal,
+  startWorktree,
+  worktreeDir,
+  worktreeFor,
+  worktreePlan,
+} from "./ticket/worktree.mjs";
 
 // The module's public surface: the CLI below, plus these exports, which tests import from here.
 export {
@@ -148,7 +160,7 @@ const USAGE = `usage:
   node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
                                       [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
   node tools/ticket.mjs next
-  node tools/ticket.mjs start <N>
+  node tools/ticket.mjs start <N> [--worktree]
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
@@ -287,7 +299,8 @@ function isExecutable(path) {
   }
 }
 
-function parseArgs(argv, valueFlags = []) {
+/** `--name value` for `valueFlags`, `--name` alone (true) for `switches`; the rest positional. */
+function parseArgs(argv, valueFlags = [], switches = []) {
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -297,6 +310,10 @@ function parseArgs(argv, valueFlags = []) {
       continue;
     }
     const name = arg.slice(2);
+    if (switches.includes(name)) {
+      flags[name] = true;
+      continue;
+    }
     if (!valueFlags.includes(name)) throw new UsageError(`unknown flag ${arg}`);
     const value = argv[++i];
     if (value === undefined || value === "") throw new UsageError(`${arg} needs a value`);
@@ -311,8 +328,25 @@ function issueNumber(raw) {
   return Number(match[1]);
 }
 
-function markerPath(n) {
-  return join(ROOT, ".trellis", ".cache", `blocked-${n}`);
+function markerPath(n, root = ROOT) {
+  return join(root, ".trellis", ".cache", `blocked-${n}`);
+}
+
+/** This repository's worktrees (`parseWorktrees`); the first is the main checkout. */
+function worktrees() {
+  return parseWorktrees(gitOk(["worktree", "list", "--porcelain", "-z"]));
+}
+
+/** The toplevel of the checkout these tools run in, as git spells it in `worktree list`. */
+function toplevel() {
+  return gitOk(["rev-parse", "--show-toplevel"]).trim();
+}
+
+/** Whether these tools run in a linked worktree: its git dir is not the common one. */
+function inLinkedWorktree() {
+  const args = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
+  const [gitDir, commonDir] = gitOk(args).trim().split("\n");
+  return gitDir !== commonDir;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -716,8 +750,11 @@ function trackedStart(policy, tracker, issue) {
   return { item, ...started };
 }
 
-/** `start`'s refusals outside the tracker: a red main, open blockers, a dirty working tree. */
-function refuseOtherWork(repo, issue) {
+/**
+ * `start`'s refusals outside the tracker: a red main, open blockers, and (`clean`) a dirty working
+ * tree. `start --worktree` passes `clean: false`: the tree it works in is the new one.
+ */
+function refuseOtherWork(repo, issue, { clean = true } = {}) {
   const red = openIssues(repo, "main-red", RED_FIELDS)
     .filter(trustedMainRed)
     .filter((r) => r.number !== issue.number);
@@ -734,7 +771,7 @@ function refuseOtherWork(repo, issue) {
       `finish the blockers first, or ${PICK_ANOTHER}`,
     );
   }
-  if (gitOk(["status", "--porcelain"]).trim()) {
+  if (clean && gitOk(["status", "--porcelain"]).trim()) {
     throw new Refusal(
       "working tree is not clean",
       "commit or stash your changes, then start again",
@@ -758,11 +795,78 @@ function printStarted(tracker, issue, branch, resumed) {
   }
 }
 
+const FETCH_HINT = "check the network and `git remote -v`, then start again";
+const RETRY_WORKTREE = "fix the cause shown above, then run start --worktree again";
+
+/** `start --worktree` step 4: the worktree's own dependencies; pnpm's output only on failure. */
+function installIn(dir) {
+  const args = ["install", "--frozen-lockfile", "--prefer-offline"];
+  say(`start: pnpm ${args.join(" ")} in ${dir}`);
+  const result = run("pnpm", args, { cwd: dir });
+  if (result.code !== 0) {
+    throw new Refusal(
+      `pnpm install in ${dir} exited ${result.code}:\n${tail(result.out, 20)}`,
+      RETRY_WORKTREE,
+    );
+  }
+}
+
+/** `start --worktree` step 5: the worktree's own `start <n>`, run there, its output shown. */
+function startIn(dir, n) {
+  const result = run(process.execPath, [join(dir, "tools", "ticket.mjs"), "start", String(n)], {
+    cwd: dir,
+  });
+  process.stdout.write(result.out);
+  if (result.code !== 0) {
+    throw new Refusal(
+      `node tools/ticket.mjs start ${n} in ${dir} exited ${result.code}`,
+      RETRY_WORKTREE,
+    );
+  }
+}
+
+/**
+ * `start <n> --worktree`: ticket `n` in its own linked worktree beside the main checkout (the
+ * first of `list`), added or resumed, with its dependencies and its own `start`; prints the
+ * worktree and the line that starts a session there.
+ */
+function startInWorktree(ctx, n, list) {
+  const policy = ctx.policy;
+  const repo = policy.board.repo;
+  const dir = worktreeDir(list[0].path, n);
+  const prefix = policy.branchPrefix;
+  const plan = worktreePlan({ list, prefix, n, dir, dirExists: existsSync(dir) });
+  if (plan.refusal) throw new Refusal(plan.refusal.cause, plan.refusal.next);
+  announceIdentity("start", ctx.identity, say);
+  const issue = startableIssue(repo, n);
+  trackedStart(policy, trackerFor(policy), issue);
+  refuseOtherWork(repo, issue, { clean: false });
+  gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
+  say(`start: ${plan.create ? "adding" : "resuming"} the worktree ${dir}`);
+  startWorktree(plan, {
+    add: (path) => gitOk(["worktree", "add", "--detach", path, "refs/remotes/origin/main"]),
+    install: installIn,
+    start: (path) => startIn(path, n),
+    remove: (path) => run("git", ["worktree", "remove", path]),
+  });
+  say(`worktree: ${dir}`);
+  say(sessionLine(dir, ctx.identity.kind));
+}
+
 function cmdStart(args, ctx) {
-  const { positional } = parseArgs(args);
+  const { positional, flags } = parseArgs(args, [], ["worktree"]);
   if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
   const n = issueNumber(positional[0]);
   const policy = ctx.policy;
+  // First, offline and before the identity mints: a branch checked out in another worktree cannot
+  // be checked out here.
+  const list = worktrees();
+  if (flags.worktree) {
+    startInWorktree(ctx, n, list);
+    return;
+  }
+  const held = startHolderRefusal({ list, prefix: policy.branchPrefix, n, current: toplevel() });
+  if (held !== null) throw new Refusal(held.cause, held.next);
   const repo = policy.board.repo;
   announceIdentity("start", ctx.identity, say);
   const issue = startableIssue(repo, n);
@@ -771,7 +875,7 @@ function cmdStart(args, ctx) {
   refuseOtherWork(repo, issue);
 
   const inProgress = tracker.option("Status", "In progress");
-  gitOk(["fetch", "--prune", "origin"], "check the network and `git remote -v`, then start again");
+  gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
   if (decision.disarm) disarmAutoMerge(repo, pr.number);
@@ -1006,13 +1110,23 @@ function dirtyOutside(exceptDir) {
   return parsePorcelainZ(porcelain).filter((path) => !path.startsWith(exceptDir));
 }
 
-/** Step 10 of ship: back on an up-to-date main, ticket branch deleted, ticket Done. */
-function finishMerged(board, n, issueUrl, branch, prUrl, done) {
-  gitOk(["checkout", "main"]);
-  gitOk(["pull", "--ff-only", "origin", "main"]);
-  git(["branch", "-D", branch]);
+/**
+ * Step 10 of ship, ticket Done. In the main checkout: back on an up-to-date main, ticket branch
+ * deleted. In a linked worktree (`finishPlan`): `main` stays where the main checkout has it, and the
+ * worktree and its branch are removed through the main checkout as the very last step, since
+ * every later git or gh call would run in the removed directory.
+ */
+function finishMerged({ board, n, issueUrl, branch, prUrl, done }) {
+  const plan = finishPlan({ linked: inLinkedWorktree(), merged: true });
+  if (plan.checkoutMain) gitOk(["checkout", "main"]);
+  if (plan.pullMain) gitOk(["pull", "--ff-only", "origin", "main"]);
+  if (plan.deleteBranch) git(["branch", "-D", branch]);
+  const place = plan.removeWorktree ? { main: worktrees()[0].path, dir: toplevel(), branch } : null;
   board.ensureStatus(n, issueUrl, done);
   say(`merged: ${prUrl}`);
+  if (place === null) return;
+  const gitIn = (args, cwd) => run("git", args, { cwd });
+  for (const line of removeTicketWorktree(place, gitIn)) say(line);
 }
 
 /** The policy on origin/main: its `protectedPaths` hold even when the PR edits the policy. */
@@ -1155,19 +1269,25 @@ function recordChange(n, body, reason) {
   say(`ship: criteria change recorded in ${criteriaPath(n)}: ${reason}`);
 }
 
-function cmdShip(args, ctx) {
+/** ship's arguments: the `--criteria-changed` reason, trimmed, or undefined. */
+function shipArgs(args) {
   const { positional, flags } = parseArgs(args, ["criteria-changed"]);
   if (positional.length) {
     throw new UsageError('ship takes no arguments besides --criteria-changed "<reason>"');
   }
   const criteriaChange = flags["criteria-changed"]?.trim();
   if (criteriaChange === "") throw new UsageError("--criteria-changed needs a reason");
+  return criteriaChange;
+}
+
+/**
+ * (1) agent branch, clean except this ticket's evidence. Returns the state the later steps share:
+ * `{ policy, repo, facts, branch, n, earlier, evidenceDir, board, inReview, done, issue }`.
+ */
+function shipStart(ctx) {
   const policy = ctx.policy;
   const repo = policy.board.repo;
-  const { mode } = policy.autoMerge;
   const facts = announceIdentity("ship", ctx.identity, say);
-
-  // (1) agent branch, clean except this ticket's evidence
   const branch = currentBranch();
   const n = issueFromBranch(branch, policy.branchPrefix);
   if (n === null) {
@@ -1192,40 +1312,49 @@ function cmdShip(args, ctx) {
   const inReview = board.option("Status", "In review");
   const done = board.option("Status", "Done");
   const issue = fetchIssue(repo, n);
-  if (issue.state !== "OPEN") {
-    // Resume after a merge whose follow-up (step 10) did not finish.
-    const merged = ghJson([
-      "pr",
-      "list",
-      "-R",
-      repo,
-      "--head",
-      branch,
-      "--state",
-      "merged",
-      "--json",
-      "number,url",
-      "--limit",
-      "1",
-    ]);
-    if (merged.length) {
-      finishMerged(board, n, issue.url, branch, merged[0].url, done);
-      return;
-    }
-    throw new Refusal(
-      `#${n} is ${issue.state.toLowerCase()}`,
-      "pick the next ticket: node tools/ticket.mjs next",
-    );
+  return { policy, repo, facts, branch, n, earlier, evidenceDir, board, inReview, done, issue };
+}
+
+/** A closed ticket: resume after a merge whose follow-up (step 10) did not finish, else refuse. */
+function resumeAfterMerge(s) {
+  const merged = ghJson([
+    "pr",
+    "list",
+    "-R",
+    s.repo,
+    "--head",
+    s.branch,
+    "--state",
+    "merged",
+    "--json",
+    "number,url",
+    "--limit",
+    "1",
+  ]);
+  if (merged.length) {
+    finishMerged({ ...s, issueUrl: s.issue.url, prUrl: merged[0].url });
+    return;
   }
-  const title = prTitle(issue);
+  throw new Refusal(
+    `#${s.n} is ${s.issue.state.toLowerCase()}`,
+    "pick the next ticket: node tools/ticket.mjs next",
+  );
+}
+
+/** The PR title, or a refusal when the ticket has no valid playbook. */
+function shipTitle(s) {
+  const title = prTitle(s.issue);
   if (title === null) {
     throw new Refusal(
-      `#${n} has no valid "## Playbook" (${PLAYBOOKS.join(", ")}), so the PR title has no type`,
-      `fix the body (gh issue edit ${n} -R ${repo} --body-file <file>), then ship again`,
+      `#${s.n} has no valid "## Playbook" (${PLAYBOOKS.join(", ")}), so the PR title has no type`,
+      `fix the body (gh issue edit ${s.n} -R ${s.repo} --body-file <file>), then ship again`,
     );
   }
+  return title;
+}
 
-  // (2) up to date with origin/main
+/** (2) up to date with origin/main */
+function catchUpWithMain() {
   gitOk(["fetch", "origin"], "check the network and `git remote -v`, then ship again");
   if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"]).code !== 0) {
     say("ship: merging origin/main");
@@ -1237,9 +1366,11 @@ function cmdShip(args, ctx) {
       );
     }
   }
-  const owned = shipSummary(n);
+}
 
-  // (3) evidence re-run, a criteria change recorded, both committed
+/** (3) evidence re-run, a criteria change recorded, both committed */
+function rerunEvidence(s, criteriaChange) {
+  const { n, evidenceDir } = s;
   say("ship: re-running evidence");
   const rerun = run("node", ["tools/evidence.mjs", "rerun"]);
   process.stdout.write(rerun.out);
@@ -1249,7 +1380,7 @@ function cmdShip(args, ctx) {
       'fix the cause, re-capture with node tools/evidence.mjs run <P-id> "<claim>" -- <command>, commit, then ship again',
     );
   }
-  if (criteriaChange !== undefined) recordChange(n, issue.body ?? "", criteriaChange);
+  if (criteriaChange !== undefined) recordChange(n, s.issue.body ?? "", criteriaChange);
   if (gitOk(["status", "--porcelain", "-uall", "--", evidenceDir]).trim()) {
     gitOk(["add", "-A", "--", evidenceDir]);
     gitOk(["commit", "-m", `chore(evidence): #${n}`, "--", evidenceDir]);
@@ -1261,9 +1392,15 @@ function cmdShip(args, ctx) {
       "proof commands must not modify the repo; run them against temp copies, restore these files, then ship again",
     );
   }
+}
 
-  // (4) coverage, then the gate: here, or in the pre-push hook when the push runs it anyway
-  requireCoverage(n, issue.body ?? "");
+/**
+ * (4) coverage, then the gate: here, or in the pre-push hook when the push runs it anyway; and the
+ * review record. Returns `{ head, runsGate, changed, review }`.
+ */
+function gateBeforePush(s) {
+  const { n, branch } = s;
+  requireCoverage(n, s.issue.body ?? "");
   const head = gitOk(["rev-parse", "HEAD"]).trim();
   const remote = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`]);
   const runsGate = shipRunsGate({
@@ -1294,8 +1431,11 @@ function cmdShip(args, ctx) {
       `${REVIEW_HINT}, commit, then ship again`,
     );
   }
+  return { head, runsGate, changed, review };
+}
 
-  // (5) push
+/** (5) push */
+function pushBranch({ branch, runsGate }) {
   const push = git(["push", "-u", "origin", "HEAD"]);
   if (push.code !== 0) {
     // The hook's gate report is the cause: show it whole, as ship's own gate run would.
@@ -1312,19 +1452,25 @@ function cmdShip(args, ctx) {
     say("ship: the pre-push hook ran no gate; running it now");
     runGate();
   }
+}
 
-  // (6) pull request; protection comes from main's policy and this branch's, never this one alone.
-  // A new PR shows the to-dos known now and is edited once the plan settles only if they change;
-  // an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
-  const hits = shipProtectedHits(changed, basePolicy(), policy);
+/**
+ * (6) pull request; protection comes from main's policy and this branch's, never this one alone.
+ * A new PR shows the to-dos known now and is edited once the plan settles only if they change;
+ * an open one keeps its body until then, so a re-ship edits it (and restarts CI) at most once.
+ * Returns `{ parts, inputs, opened, pr }`.
+ */
+function openShipPr(s) {
+  const { n, policy, facts, earlier } = s;
+  const hits = shipProtectedHits(s.changed, basePolicy(), policy);
   const frozen = frozenCriteria(n);
   const parts = {
     issue: n,
-    summary: owned,
+    summary: s.owned,
     evidence: shipEvidence(n),
     hits,
-    review,
-    criteria: criteriaSection(frozen, liveCriteria(n, issue.body ?? "").text),
+    review: s.review,
+    criteria: criteriaSection(frozen, liveCriteria(n, s.issue.body ?? "").text),
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
@@ -1332,69 +1478,111 @@ function cmdShip(args, ctx) {
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
   const opened = earlier === null ? shipPrBody(parts, shipPlan(inputs)) : null;
-  let pr = opened === null ? earlier : upsertPr(repo, branch, title, opened);
+  const pr = opened === null ? earlier : upsertPr(s.repo, s.branch, s.title, opened);
   say(`ship: PR ${pr.url}`);
+  return { parts, inputs, opened, pr };
+}
 
-  // (7) In review; from here on every refusal cancels auto-merge and moves back to In progress,
-  // except a refused merge call: the PR stays open for a merge, so the ticket stays In review.
-  board.ensureStatus(n, issue.url, inReview);
+/**
+ * (8) protected paths, a failed protected-paths check, auto-merge disabled, or a ruleset on main
+ * that differs from the expected one: a human merges. A linked worktree stays (`finishPlan`).
+ */
+function awaitHumanMerge(s, plan) {
+  const { n, board, pr } = s;
+  const closing = finishPlan({ linked: inLinkedWorktree(), merged: false });
+  if (closing.checkoutMain) gitOk(["checkout", "main"]);
+  // Built-in project workflows may overwrite Status after PR linking: verify once more.
+  sleep(board.settleMs);
+  board.ensureStatus(n, s.issue.url, s.inReview);
+  const hint = humanMergeHint(reviewDecision(s.repo, pr.number), s.policy.codeOwner);
+  say(`awaiting human merge: ${pr.url}`);
+  for (const line of plan.reason.split("\n")) say(`  ${line}`);
+  if (hint !== null) say(`  ${hint}`);
+  if (!closing.keepWorktree) return;
+  const place = { main: worktrees()[0].path, dir: toplevel(), branch: s.branch, n };
+  for (const line of keptLines(place)) say(line);
+}
+
+/** (7)–(9): settle the plan, arm or disarm, wait for checks; returns "human" or "merged". */
+function settleAndWait(s) {
+  const { repo, policy, inputs } = s;
+  const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
+  const settled = shipPrBody(s.parts, plan);
+  if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
+  if (plan.disarm) disarmAutoMerge(repo, s.pr.number);
+  if (plan.arm) {
+    inputs.armed = true;
+    mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
+  }
+  const requiredOnly = plan.wait === "required";
+  say(`ship: waiting for checks on ${s.pr.url}${requiredOnly ? " (required checks only)" : ""}`);
+  waitForChecks(repo, s.pr.number, s.head, requiredOnly);
+  if (plan.path === "human") {
+    awaitHumanMerge(s, plan);
+    return "human";
+  }
+  // (9) merge once checks are green
+  say("ship: checks green, waiting for merge");
+  if (policy.autoMerge.mode === "poll") {
+    mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
+  }
+  waitForMerge(repo, s.pr.number);
+  return "merged";
+}
+
+/**
+ * A refusal after the PR exists: cancel auto-merge and move back to In progress, except after a
+ * refused merge call (the PR stays open for a merge, so the ticket stays In review). Rethrows.
+ */
+function refuseAfterPr(s, error) {
+  const plan = shipPlan({
+    ...s.inputs,
+    refused: true,
+    mergeRefused: error instanceof MergeRefusal,
+  });
+  const followUps = [];
   try {
-    const plan = settlePlan(inputs, repo, head, facts.kind);
-    const settled = shipPrBody(parts, plan);
-    if (settled !== opened) pr = upsertPr(repo, branch, title, settled);
-    if (plan.disarm) disarmAutoMerge(repo, pr.number);
-    if (plan.arm) {
-      inputs.armed = true;
-      mergePr(repo, pr.number, mergeCallFlags(policy.autoMerge));
-    }
-    const requiredOnly = plan.wait === "required";
-    say(`ship: waiting for checks on ${pr.url}${requiredOnly ? " (required checks only)" : ""}`);
-    waitForChecks(repo, pr.number, head, requiredOnly);
+    if (plan.disarm) disarmAutoMerge(s.repo, s.pr.number);
+  } catch (disarmError) {
+    followUps.push(disarmError.message);
+  }
+  try {
+    s.board.ensureStatus(s.n, s.issue.url, s.board.option("Status", plan.status));
+  } catch (statusError) {
+    followUps.push(`could not set #${s.n} to ${plan.status}: ${statusError.message}`);
+  }
+  if (followUps.length) error.message += `\nalso: ${followUps.join("\nalso: ")}`;
+  throw error;
+}
 
-    // (8) protected paths, a failed protected-paths check, auto-merge disabled, or a ruleset on
-    // main that differs from the expected one: a human merges
-    if (plan.path === "human") {
-      gitOk(["checkout", "main"]);
-      // Built-in project workflows may overwrite Status after PR linking: verify once more.
-      sleep(board.settleMs);
-      board.ensureStatus(n, issue.url, inReview);
-      const hint = humanMergeHint(reviewDecision(repo, pr.number), policy.codeOwner);
-      say(`awaiting human merge: ${pr.url}`);
-      for (const line of plan.reason.split("\n")) say(`  ${line}`);
-      if (hint !== null) say(`  ${hint}`);
-      return;
-    }
-
-    // (9) merge once checks are green
-    say("ship: checks green, waiting for merge");
-    if (mode === "poll") {
-      mergePr(repo, pr.number, mergeCallFlags(policy.autoMerge));
-    }
-    waitForMerge(repo, pr.number);
+/** (7) In review; from here on every refusal goes through `refuseAfterPr`. */
+function settleShip(s) {
+  s.board.ensureStatus(s.n, s.issue.url, s.inReview);
+  try {
+    return settleAndWait(s);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
-    const plan = shipPlan({
-      ...inputs,
-      refused: true,
-      mergeRefused: error instanceof MergeRefusal,
-    });
-    const followUps = [];
-    try {
-      if (plan.disarm) disarmAutoMerge(repo, pr.number);
-    } catch (disarmError) {
-      followUps.push(disarmError.message);
-    }
-    try {
-      board.ensureStatus(n, issue.url, board.option("Status", plan.status));
-    } catch (statusError) {
-      followUps.push(`could not set #${n} to ${plan.status}: ${statusError.message}`);
-    }
-    if (followUps.length) error.message += `\nalso: ${followUps.join("\nalso: ")}`;
-    throw error;
+    return refuseAfterPr(s, error);
   }
+}
 
-  // (10) back on an up-to-date main, ticket Done
-  finishMerged(board, n, issue.url, branch, pr.url, done);
+function cmdShip(args, ctx) {
+  const criteriaChange = shipArgs(args);
+  const s = shipStart(ctx);
+  if (s.issue.state !== "OPEN") {
+    resumeAfterMerge(s);
+    return;
+  }
+  s.title = shipTitle(s);
+  catchUpWithMain();
+  s.owned = shipSummary(s.n);
+  rerunEvidence(s, criteriaChange);
+  Object.assign(s, gateBeforePush(s));
+  pushBranch(s);
+  Object.assign(s, openShipPr(s));
+  if (settleShip(s) === "human") return;
+  // (10) ticket Done; back on an up-to-date main, or the worktree removed
+  finishMerged({ ...s, issueUrl: s.issue.url, prUrl: s.pr.url });
 }
 
 /**
@@ -1409,6 +1597,14 @@ export function blockTicket(comment, ops) {
   if (ops.lastComment()?.trim() === comment.trim()) return false;
   ops.postComment(comment);
   return true;
+}
+
+/** `block`'s marker, in the worktree that holds #n's branch (its stop hook reads it), else here. */
+function writeBlockedMarker(prefix, n, question) {
+  const holder = worktreeFor(worktrees(), prefix, n);
+  const root = holder !== null && holder.prunable === null ? holder.path : ROOT;
+  mkdirSync(join(root, ".trellis", ".cache"), { recursive: true });
+  writeFileSync(markerPath(n, root), `${question}\n`);
 }
 
 function cmdBlock(args, ctx) {
@@ -1434,10 +1630,7 @@ function cmdBlock(args, ctx) {
   const posted = blockTicket(comment, {
     addLabel: () => ghOk(["issue", "edit", String(n), "-R", repo, "--add-label", "needs-human"]),
     setStatus: () => board.ensureStatus(n, issue.url, backlog),
-    writeMarker: () => {
-      mkdirSync(join(ROOT, ".trellis", ".cache"), { recursive: true });
-      writeFileSync(markerPath(n), `${question}\n`);
-    },
+    writeMarker: () => writeBlockedMarker(policy.branchPrefix, n, question),
     lastComment: () => {
       const view = ghJson(["issue", "view", String(n), "-R", repo, "--json", "comments"]);
       return (view.comments ?? []).at(-1)?.body ?? null;

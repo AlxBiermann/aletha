@@ -2,14 +2,16 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHECK_START_LIMIT_MS,
@@ -1626,9 +1628,11 @@ process.exit(1);
 /**
  * A scratch clone of this repo's `tools/` and policy with a bare `origin` and the stub `gh` first
  * on PATH. `oldJudge`: origin/main's evidence-bundle module predates `criteria.json` (its working
- * tree copy is the current one, uncommitted). Git reads no global or system config.
+ * tree copy is the current one, uncommitted). `pnpm`: main also holds a dependency-free
+ * `package.json` with its `pnpm-lock.yaml` and ignores `node_modules/`, so `pnpm install
+ * --frozen-lockfile` passes in its checkouts. Git reads no global or system config.
  */
-function scratchRepo({ oldJudge = false } = {}) {
+function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "trellis-scratch-"));
   const repo = join(dir, "repo");
   const bin = join(dir, "bin");
@@ -1669,6 +1673,11 @@ function scratchRepo({ oldJudge = false } = {}) {
   const bundleModule = join(repo, "tools", "lib", "evidence-bundle.mjs");
   const current = readFileSync(bundleModule, "utf8");
   if (oldJudge) writeFileSync(bundleModule, "// the judge before frozen proof criteria\n");
+  if (pnpm) {
+    writeFileSync(join(repo, "package.json"), '{ "name": "scratch", "private": true }\n');
+    writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
+    execFileSync("pnpm", ["install", "--prefer-offline"], { cwd: repo, env, stdio: "ignore" });
+  }
   git("add", "-A");
   git("commit", "-qm", "main");
   if (oldJudge) writeFileSync(bundleModule, current);
@@ -1887,6 +1896,63 @@ describe("start and ship against a stub gh", () => {
       scratch.cleanup();
     }
   }, 60_000);
+});
+
+describe("start --worktree against a stub gh", () => {
+  it("adds <repo>-worktrees/<N> on the branch, resumes it, and refuses what is not its own", () => {
+    const scratch = scratchRepo({ pnpm: true });
+    const { git, ticket, prefix } = scratch;
+    const trees = join(realpathSync(dirname(scratch.repo)), "repo-worktrees");
+    const dir = join(trees, "7");
+    const inDir = (...args) => git("-C", dir, ...args);
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.issues[8] = scratchIssue(8);
+        s.items = [
+          { number: 7, status: "Ready" },
+          { number: 8, status: "Ready" },
+        ];
+      });
+      const added = ticket("start", "7", "--worktree");
+      expect(added.stderr).toBe("");
+      expect(added.status).toBe(0);
+      expect(added.stdout).toContain(`start: adding the worktree ${dir}\n`);
+      expect(added.stdout).toContain(`branch: ${prefix}7-probe-7\ncriteria frozen now: `);
+      expect(added.stdout.trimEnd().split("\n").slice(-2)).toEqual([
+        `worktree: ${dir}`,
+        `next: cd ${dir} && <omp|claude>`,
+      ]);
+      expect(inDir("branch", "--show-current").trim()).toBe(`${prefix}7-probe-7`);
+      expect(inDir("status", "--porcelain")).toBe("");
+      expect(existsSync(join(dir, "node_modules"))).toBe(true);
+      // The main checkout stays on main and clean.
+      expect(git("branch", "--show-current").trim()).toBe("main");
+      expect(git("status", "--porcelain")).toBe("");
+
+      const resumed = ticket("start", "7", "--worktree");
+      expect(resumed.status).toBe(0);
+      expect(resumed.stdout).toContain(`start: resuming the worktree ${dir}\n`);
+      expect(resumed.stdout).toContain(`resuming ${prefix}7-probe-7: 1 commit not on main`);
+
+      const plain = ticket("start", "7");
+      expect(plain.stderr).toContain(`ticket start: #7 has a worktree at ${dir}\n`);
+      expect(plain.stderr).toContain(
+        `next: continue there (cd ${dir}), or remove it: git worktree remove ${dir}`,
+      );
+      expect(plain.status).toBe(1);
+
+      mkdirSync(join(trees, "8"));
+      const foreign = ticket("start", "8", "--worktree");
+      expect(foreign.stderr).toContain(
+        `ticket start: ${join(trees, "8")} exists and is not a worktree of this repository\n`,
+      );
+      expect(foreign.status).toBe(1);
+      expect(git("worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 120_000);
 });
 
 describe("identity section", () => {
