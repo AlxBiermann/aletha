@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "issue": 2,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the gadget renders",
+      "command": "node gadget.mjs",
+      "expectExit": 0,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/2/P1.txt",
+      "sourceHash": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

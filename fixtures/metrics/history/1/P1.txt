@@ -1,0 +1,2 @@
+$ node widget.mjs
+widget ok

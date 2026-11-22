@@ -1,0 +1,144 @@
+import { spawnSync } from "node:child_process";
+import { CHANGE_LOG_FORMAT, MetricsError, evidenceDir, parseChangeLog } from "@trellis/core";
+import type { BundleEntry, BundleFiles, LoggedCommit } from "@trellis/core";
+
+/** A refusal of a `metrics` command: its lines go to stderr and the command exits 1. */
+export class MetricsFailure extends Error {
+  readonly lines: readonly string[];
+
+  constructor(lines: readonly string[]) {
+    super(lines.join("\n"));
+    this.lines = lines;
+  }
+}
+
+/**
+ * Options before every git command so that no config of the repository being read starts a
+ * program or changes the output: no pager, no replace objects, no signature check (it would run
+ * `gpg.program`), no fsmonitor, UTF-8 messages.
+ */
+const SAFE = [
+  "--no-pager",
+  "--no-replace-objects",
+  "-c",
+  "log.showSignature=false",
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "i18n.logOutputEncoding=UTF-8",
+];
+
+/** No fetch of a missing object from a promisor remote (it would go online and run ssh). */
+const ENV = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+
+/** Runs a reading git command in `cwd`; stdout, or `null` on a non-zero exit with `allowFailure`. */
+function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
+  const result = spawnSync("git", [...SAFE, ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) throw new MetricsFailure([`metrics: cannot run git: ${result.error.message}`]);
+  if (result.status === 0) return result.stdout;
+  if (allowFailure) return null;
+  throw new MetricsFailure([`metrics: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
+}
+
+/** Refuses a clone whose history or objects are incomplete: a shallow or a partial clone. */
+function refuseIncomplete(command: string, cwd: string): void {
+  if (git(["rev-parse", "--is-shallow-repository"], cwd)?.trim() === "true") {
+    throw new MetricsFailure([
+      `${command}: this repository is a shallow clone; its history is cut off, so every count would be wrong`,
+      "fix: run `git fetch --unshallow`, then try again",
+    ]);
+  }
+  const promisor = "^(extensions\\.partialclone|remote\\..*\\.promisor)$";
+  if (git(["config", "--get-regexp", promisor], cwd, true) !== null) {
+    throw new MetricsFailure([
+      `${command}: this repository is a partial clone; reading its bundles would fetch missing objects from its remote`,
+      "fix: run it in a full clone (`git clone` without `--filter`)",
+    ]);
+  }
+}
+
+/**
+ * The full SHA of `ref` in the repository at `cwd`. Refuses a directory outside a git repository,
+ * a shallow or partial clone and a ref that names no commit.
+ */
+export function resolveRef(command: string, ref: string, cwd: string): string {
+  if (git(["rev-parse", "--git-dir"], cwd, true) === null) {
+    throw new MetricsFailure([
+      `${command}: not inside a git repository; run it in the clone whose history to read`,
+    ]);
+  }
+  refuseIncomplete(command, cwd);
+  const sha = ref.startsWith("-")
+    ? null
+    : git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd, true);
+  if (sha === null) {
+    throw new MetricsFailure([
+      `${command}: unknown ref ${JSON.stringify(ref)}; name a branch, tag or commit of this repository`,
+    ]);
+  }
+  return sha.trim();
+}
+
+/** The first-parent history of `sha`, oldest first, with the paths each commit added or modified. */
+export function readFirstParentLog(sha: string, cwd: string): LoggedCommit[] {
+  const log = git(
+    [
+      "log",
+      "--first-parent",
+      "--diff-merges=first-parent",
+      "--reverse",
+      "--no-renames",
+      "--no-relative",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "--name-status",
+      "-z",
+      `--format=${CHANGE_LOG_FORMAT}`,
+      sha,
+      "--",
+    ],
+    cwd,
+  );
+  try {
+    return parseChangeLog(log ?? "");
+  } catch (error) {
+    if (!(error instanceof MetricsError)) throw error;
+    throw new MetricsFailure([
+      `metrics: cannot read the first-parent log of ${sha}: ${error.message}`,
+      "fix: git printed a log this command cannot read; report it with the output of `git --version`",
+    ]);
+  }
+}
+
+/** One `git ls-tree -z` line: `<mode> <type> <oid>\t<path>`. */
+const TREE_ENTRY = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s;
+
+/** The entry of a `git ls-tree -z` line under `dir`, with its object id; null for another line. */
+function treeEntry(line: string, dir: string): (BundleEntry & { oid: string }) | null {
+  const match = TREE_ENTRY.exec(line);
+  if (match === null) return null;
+  const [, mode, type, oid = "", path = ""] = match;
+  if (!path.startsWith(dir)) return null;
+  const isFile = type === "blob" && (mode === "100644" || mode === "100755");
+  return { name: path.slice(dir.length), isFile, oid };
+}
+
+/**
+ * Bundle `issue` at commit `sha`: the entries of its folder (`git ls-tree`) and the text of its
+ * `evidence.json` (`git cat-file blob`, which never runs a textconv or filter); null without one.
+ */
+export function readBundleAt(sha: string, issue: number, cwd: string): BundleFiles | null {
+  const dir = evidenceDir(issue);
+  const listing = git(["ls-tree", "-z", "--full-tree", sha, "--", dir], cwd) ?? "";
+  const found = listing.split("\0").flatMap((line) => treeEntry(line, dir) ?? []);
+  const bundle = found.find(({ name, isFile }) => name === "evidence.json" && isFile);
+  if (bundle === undefined) return null;
+  const entries = found.map(({ name, isFile }) => ({ name, isFile }));
+  return { text: git(["cat-file", "blob", bundle.oid], cwd) ?? "", entries };
+}
