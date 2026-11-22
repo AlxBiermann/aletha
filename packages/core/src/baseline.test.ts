@@ -100,6 +100,11 @@ describe("parseBaseline", () => {
       "cleared.0: eqeqeq still has a count in src/a.ts; a rule is cleared only when no file has one",
     ],
     ["a cleared list that is no array", { ...valid, cleared: "r" }, "cleared: "],
+    [
+      "a zero count of a cleared rule (one issue, the zero count)",
+      { schema: 1, counts: { "a.ts": { r: 0 } }, cleared: ["r"] },
+      'counts."a.ts".r: expected a positive integer',
+    ],
   ])("rejects %s and names its key path", (_name, input, issue) => {
     expect(issuesOf(parseBaseline, input)).toEqual([expect.stringContaining(issue)]);
   });

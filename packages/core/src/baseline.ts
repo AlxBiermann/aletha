@@ -86,7 +86,10 @@ const baselineSchema = z
       const path = ["cleared", index];
       if (seen.has(rule)) ctx.addIssue({ code: "custom", path, message: `duplicate ${rule}` });
       seen.add(rule);
-      const file = Object.keys(counts).find((key) => Object.hasOwn(counts[key] ?? {}, rule));
+      const file = Object.keys(counts).find((key) => {
+        const rules = counts[key] ?? {};
+        return Object.hasOwn(rules, rule) && (rules[rule] ?? 0) > 0;
+      });
       if (file === undefined) return;
       const message = `${rule} still has a count in ${file}; a rule is cleared only when no file has one`;
       ctx.addIssue({ code: "custom", path, message });
