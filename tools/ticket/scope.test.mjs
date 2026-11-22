@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { lintTicketBody } from "./body.mjs";
-import { legacyScopeNotice, parseScope, predatesScopeGrammar } from "./scope.mjs";
+import {
+  globsOverlap,
+  legacyScopeNotice,
+  parseScope,
+  predatesScopeGrammar,
+  scopeOverlap,
+} from "./scope.mjs";
 
 const FORMAT = '"- `<glob>` [note]"';
 
@@ -178,5 +184,59 @@ describe("Scope transition", () => {
   it("gives no notice when the legacy Scope already parses or is empty", () => {
     expect(legacyScopeNotice(57, "- `tools/a.mjs`", "o/r")).toBeNull();
     expect(legacyScopeNotice(57, "", "o/r")).toBeNull();
+  });
+});
+
+describe("scopeOverlap", () => {
+  const entry = (text) => {
+    const [glob, mark] = text.split(" ");
+    return { glob, shared: mark === "shared", note: "" };
+  };
+  // The case table of #160: a, b, whether they overlap. A trailing " shared" marks a shared entry.
+  const table = [
+    ["tools/**", "tools/ticket.mjs", true],
+    ["packages/cli/src/gate/**", "packages/cli/src/gate/run.ts", true],
+    ["docs/**", "docs/architecture.md", true],
+    ["tools/ticket/*.mjs", "tools/ticket/scope.test.mjs", true],
+    ["packages/core/src/policy*", "packages/core/src/policy-paths.ts", true],
+    ["**/scripts/**", ".agents/skills/verify-trellis/scripts/drive.mjs", true],
+    ["Tools/x.mjs", "tools/**", true],
+    ["tools/*/scope.mjs", "tools/ticket/*.mjs", true],
+    ["src/*-a.ts", "src/b-*.ts", true],
+    ["tools/**/x.mjs", "tools/x.mjs", true],
+    ["**", "README.md", true],
+    ["docs/x.md shared", "docs/x.md", true],
+    ["packages/cli/src/map/**", "packages/cli/src/ratchet/**", false],
+    ["packages/cli/src/gate/**", "packages/cli/src/gate.ts", false],
+    ["tools/ticket.mjs", "tools/ticket/scope.mjs", false],
+    ["docs/*.md", "docs/a/b.md", false],
+    ["tools/ticket/*.mjs", "tools/ticket/tracker/index.mjs", false],
+    ["tools/ticket/*.test.mjs", "tools/ticket/scope.mjs", false],
+    ["src/a?.ts", "src/a.ts", false],
+    ["packages/cli/src/program.ts shared", "packages/cli/src/program.ts shared", false],
+  ];
+
+  it.each(table)("%s with %s overlaps: %s", (a, b, overlaps) => {
+    const left = entry(a);
+    const right = entry(b);
+    const expected = overlaps ? [{ a: left, b: right }] : [];
+    expect(scopeOverlap([left], [right])).toEqual(expected);
+    // Symmetric, and the glob verdict alone agrees unless both entries are shared.
+    expect(scopeOverlap([right], [left])).toEqual(overlaps ? [{ a: right, b: left }] : []);
+    if (!(left.shared && right.shared)) {
+      expect(globsOverlap(left.glob, right.glob)).toBe(overlaps);
+    }
+  });
+
+  it("returns every overlapping pair of two Scopes, in order, and nothing for disjoint ones", () => {
+    const a = parseScope("- `tools/ticket/*.mjs`\n- `docs/**` shared: a row").entries;
+    const b = parseScope(
+      "- `tools/ticket/scope.mjs`\n- `docs/architecture.md`\n- `README.md`",
+    ).entries;
+    expect(scopeOverlap(a, b).map(({ a: x, b: y }) => `${x.glob} ∩ ${y.glob}`)).toEqual([
+      "tools/ticket/*.mjs ∩ tools/ticket/scope.mjs",
+      "docs/** ∩ docs/architecture.md",
+    ]);
+    expect(scopeOverlap(a, parseScope("- `packages/**`").entries)).toEqual([]);
   });
 });

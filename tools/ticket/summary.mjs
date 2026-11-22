@@ -17,6 +17,9 @@ export const TODO_SECTION = "What you need to do";
 /** Where an agent learns to write the file: the next step of every refusal about it. */
 export const SUMMARY_HINT =
   'write it as the work-ticket skill says (.agents/skills/work-ticket/SKILL.md, step "Summary for the owner")';
+/** The first line of the issue comment `start --allow-overlap` posts (#160). */
+export const OVERLAP_COMMENT = "Started with overlapping Scope: ";
+const OVERLAP_REASON = "Reason: ";
 
 const LIST_SECTIONS = ["Changes", "After merge"];
 /** Sections whose whole content may be the single word `none`. */
@@ -389,13 +392,31 @@ function hitsTodo(hits) {
 }
 
 /**
+ * The owner's to-do from the newest issue comment `start --allow-overlap` posted (`comments`: as
+ * `gh issue view --json comments` lists them, oldest first), or null without one.
+ */
+export function overlapTodo(comments) {
+  const text = comments
+    .map((comment) => comment.body ?? "")
+    .findLast((body) => body.startsWith(OVERLAP_COMMENT));
+  if (text === undefined) return null;
+  const [first, ...rest] = text.split(/\r?\n/);
+  const reason = rest.find((line) => line.startsWith(OVERLAP_REASON));
+  const why = reason === undefined ? "no reason recorded" : reason.slice(OVERLAP_REASON.length);
+  const pairs = first.slice(OVERLAP_COMMENT.length).trim();
+  return `Started while tickets with overlapping Scope were in flight (${pairs}): ${why.trim()}. If one of them merges first, this PR may need another ship.`;
+}
+
+/**
  * The bullets of `## What you need to do`, in order: how the PR merges (`plan` from `shipPlan`,
  * `hits` the files that need a human, `opener` the login that opened the PR or null for the shared
  * login, `codeOwner` from the policy); that "Update branch" is safe, when a human merges; why a human
- * is needed; the number of recorded criteria changes; review findings not fixed here (`review`
+ * is needed; the number of recorded criteria changes; the start next to overlapping work
+ * (`overlap` from `overlapTodo`; absent or null: none); review findings not fixed here (`review`
  * null: none recorded); and every `afterMerge` step, verbatim.
  */
-export function ownerTodos({ plan, hits, opener, codeOwner, criteriaChanges, review, afterMerge }) {
+export function ownerTodos(parts) {
+  const { plan, hits, opener, codeOwner, criteriaChanges, overlap, review, afterMerge } = parts;
   const todos = [mergeTodo({ plan, hits, opener, codeOwner })];
   if (plan.path === "human") todos.push(UPDATE_BRANCH_TODO);
   if (hits.length > 0) todos.push(hitsTodo(hits));
@@ -404,6 +425,7 @@ export function ownerTodos({ plan, hits, opener, codeOwner, criteriaChanges, rev
       `Proof criteria changed after start: ${plural(criteriaChanges, "change")}, see "Proof criteria".`,
     );
   }
+  if (overlap) todos.push(overlap);
   const open = (review?.findings ?? []).filter((f) => f.resolution !== "fixed").length;
   if (open > 0) {
     todos.push(

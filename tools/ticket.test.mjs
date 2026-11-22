@@ -1632,10 +1632,19 @@ if (group === "issue" && verb === "view") {
   if (issue) out(pick(issue));
 }
 if (group === "issue" && verb === "list") {
+  if (!args.includes("--label")) {
+    out(Object.values(state.issues).filter((i) => i.state === "OPEN").map(pick));
+  }
   out(flag("--label") === "main-red" ? state.red.map(pick) : []);
 }
+if (group === "issue" && verb === "comment") {
+  const body = fs.readFileSync(flag("--body-file"), "utf8");
+  (state.comments ??= []).push({ issue: Number(args[2]), body });
+  fs.writeFileSync(file, JSON.stringify(state));
+  out({});
+}
 if (group === "pr" && verb === "list") {
-  out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : []);
+  out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : (state.prs ?? []));
 }
 if (group === "project" && verb === "item-edit") {
   const item = state.items.find((i) => "I" + i.number === flag("--id"));
@@ -1646,9 +1655,11 @@ if (group === "project" && verb === "item-edit") {
 if (group === "api" && verb === "graphql") {
   const query = args.find((a) => a.startsWith("query=")) ?? "";
   if (query.includes("fields(first:")) {
-    const options = ["Backlog", "Ready", "In progress", "In review", "Done"];
-    const status = { id: "STATUS", name: "Status", options: options.map((n) => ({ id: n, name: n })) };
-    out({ data: { repositoryOwner: { projectV2: { id: "PROJECT", fields: { nodes: [status] } } } } });
+    const field = (id, name, names) => ({ id, name, options: names.map((n) => ({ id: n, name: n })) });
+    const status = field("STATUS", "Status", ["Backlog", "Ready", "In progress", "In review", "Done"]);
+    const priority = field("PRIORITY", "Priority", ["P0", "P1", "P2"]);
+    const nodes = [status, priority];
+    out({ data: { repositoryOwner: { projectV2: { id: "PROJECT", fields: { nodes } } } } });
   }
   const node = (i) => ({
     id: "I" + i.number,
@@ -1958,6 +1969,82 @@ describe("start and ship against a stub gh", () => {
       );
       expect(refrozen.stderr).toContain("restore it: git checkout ");
       expect(refrozen.status).toBe(1);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 60_000);
+});
+
+describe("overlap against a stub gh", () => {
+  it("next skips and start refuses an overlapping ticket; --allow-overlap starts it and comments", () => {
+    const scratch = scratchRepo();
+    const { git, ticket, prefix } = scratch;
+    const scoped = (n, scope) => scratchIssue(n, { body: body({ Scope: scope }) });
+    const world = () =>
+      JSON.parse(readFileSync(join(scratch.repo, "..", "bin", "state.json"), "utf8"));
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scoped(7, "- `tools/ticket.mjs`");
+        s.issues[8] = scoped(8, "- `docs/x.md`");
+        s.issues[20] = scoped(20, "- `tools/**`");
+        s.items = [
+          { number: 7, status: "Ready" },
+          { number: 8, status: "Ready" },
+          { number: 20, status: "In review" },
+        ];
+        const pr = { number: 21, url: "https://example.invalid/pull/21" };
+        s.prs = [{ ...pr, headRefName: `${prefix}20-x` }];
+      });
+      const conflict =
+        "#20 (In review, https://example.invalid/pull/21) on `tools/ticket.mjs` ∩ `tools/**`";
+
+      const next = ticket("next");
+      expect(next.stderr).toBe("");
+      expect(next.stdout).toBe(
+        `skip #7 probe 7: Scope overlaps ${conflict}\n#8 probe 8\nstart: node tools/ticket.mjs start 8\n`,
+      );
+
+      const refused = ticket("start", "7");
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toBe(
+        [
+          "ticket start: #7's Scope overlaps work in flight:",
+          `  ${conflict}`,
+          'next: wait until those tickets merge (or are parked with block), or pick another ticket: node tools/ticket.mjs next; to start anyway: node tools/ticket.mjs start 7 --allow-overlap "<reason>"',
+          "",
+        ].join("\n"),
+      );
+      // A refusal changes nothing: no branch, no status, no comment.
+      expect(git("branch", "--list", `${prefix}7-*`)).toBe("");
+      expect(world().items[0].status).toBe("Ready");
+      expect(world().comments ?? []).toEqual([]);
+
+      const forced = ticket("start", "7", "--allow-overlap", " the owner wants\nboth today ");
+      expect(forced.stderr).toBe("");
+      expect(forced.status).toBe(0);
+      const comment = [
+        "Started with overlapping Scope: #20 `tools/ticket.mjs` ∩ `tools/**`",
+        "Reason: the owner wants both today",
+      ].join("\n");
+      expect(forced.stdout).toContain(`${comment}\n`);
+      expect(world().comments).toEqual([{ issue: 7, body: comment }]);
+      expect(world().items[0].status).toBe("In progress");
+
+      // #7 is in flight now: a Ready ticket on its files is skipped (shared against plain counts),
+      // and with nothing left `next` refuses.
+      scratch.state((s) => (s.issues[8] = scoped(8, "- `tools/ticket.mjs` shared: one row")));
+      const none = ticket("next");
+      expect(none.status).toBe(1);
+      expect(none.stdout).toBe(
+        `skip #8 probe 8: Scope overlaps #7 (In progress, no PR) on \`tools/ticket.mjs\` ∩ \`tools/ticket.mjs\`; ${conflict}\n`,
+      );
+      expect(none.stderr).toBe(
+        [
+          "ticket next: every Ready ticket with closed blockers overlaps work in flight (skipped: #8)",
+          'next: wait until the tickets in flight named above merge, or start one anyway: node tools/ticket.mjs start <N> --allow-overlap "<reason>"',
+          "",
+        ].join("\n"),
+      );
     } finally {
       scratch.cleanup();
     }

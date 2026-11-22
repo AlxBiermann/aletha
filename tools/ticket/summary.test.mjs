@@ -8,6 +8,7 @@ import {
   judgeKnowsSummary,
   lintSummary,
   ownerTodos,
+  overlapTodo,
   parseSummary,
   summaryDecision,
 } from "./summary.mjs";
@@ -352,6 +353,51 @@ describe("owner todos", () => {
       'Proof criteria changed after start: 1 change, see "Proof criteria".',
       'Review left 1 finding not fixed in this PR (follow-up ticket, wontfix or no resolution), see "Review".',
     ]);
+  });
+});
+
+describe("overlap todo", () => {
+  const comment = (body) => ({ author: { login: "trellis-ai-workflow-agent" }, body });
+  const started = (pairs, reason) =>
+    comment(`Started with overlapping Scope: ${pairs}\r\nReason: ${reason}`);
+
+  it("carries the pairs and the reason of the newest start comment", () => {
+    const comments = [
+      started("#20 `tools/**` ∩ `tools/ticket.mjs`", "an older reason"),
+      comment("**Blocked: needs a human decision.**"),
+      started(
+        "#30 `AGENTS.md` ∩ `AGENTS.md`; #20 `docs/**` ∩ `docs/x.md`",
+        "the owner asked for both",
+      ),
+      comment("A later remark."),
+    ];
+    expect(overlapTodo(comments)).toBe(
+      "Started while tickets with overlapping Scope were in flight (#30 `AGENTS.md` ∩ `AGENTS.md`; #20 `docs/**` ∩ `docs/x.md`): the owner asked for both. If one of them merges first, this PR may need another ship.",
+    );
+  });
+
+  it("is absent without a start comment, also when the words appear later in a comment", () => {
+    expect(overlapTodo([])).toBeNull();
+    expect(overlapTodo([comment("I Started with overlapping Scope: no"), comment("")])).toBeNull();
+  });
+
+  it("says so when the reason line is missing", () => {
+    expect(overlapTodo([comment("Started with overlapping Scope: #20 `a` ∩ `a`")])).toBe(
+      "Started while tickets with overlapping Scope were in flight (#20 `a` ∩ `a`): no reason recorded. If one of them merges first, this PR may need another ship.",
+    );
+  });
+
+  it("lands after the criteria change and before the review in the owner's to-dos", () => {
+    const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
+    const overlap = overlapTodo([started("#20 `a` ∩ `a`", "why")]);
+    const review = { verdict: "approve", findings: [{ severity: "minor" }] };
+    expect(todos({ plan, criteriaChanges: 1, overlap, review })).toEqual([
+      MERGE_TODOS.auto,
+      'Proof criteria changed after start: 1 change, see "Proof criteria".',
+      overlap,
+      'Review left 1 finding not fixed in this PR (follow-up ticket, wontfix or no resolution), see "Review".',
+    ]);
+    expect(todos({ plan, overlap: null })).toEqual([MERGE_TODOS.auto]);
   });
 });
 
