@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 164,
+  "reviewer": "omp task Ticket164.Review164 (round 1 at 7ad76f0, round 2 at bfce94a)",
+  "changedHash": "93cff8aae11bdc2235d92b756b2f8215b4496b95afdccfe5b990f93a90f57d6d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-comments.ts",
+      "line": 13,
+      "summary": "TypeScript lowercases the triple-slash tag (`extractPragmas` uses `tripleSlash[1].toLowerCase()`) and reads the argument names case-insensitively (`getNamedArgRegEx` uses `\"im\"`), so it reads `/// <REFERENCE types=\"node\" />` as a reference, but `REFERENCE` is case-sensitive and the rule reports it (a Linter run confirms this); add the `i` flag and a valid test case, or record the narrower reading in the comment and the feature map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-comments.test.ts",
+      "line": 49,
+      "summary": "No valid case covers a file made only of reference directives (an `env.d.ts` with `/// <reference types=\"vite/client\" />` and no token), which is a common real file; the rule passes it today only because of the `?? Infinity` fallback, and changing that fallback would break no test, so add that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-comments.test.ts",
+      "line": 141,
+      "summary": "No rejecting case pins the three-slash part of the reference exemption: a regex loosened from `^\\/` to `^\\/?`, or a check that drops `comment.type === \"Line\"`, would let `// <reference types=\"node\" />` or `/* <reference types=\"node\" /> */` at the top of a file through with all tests green; add both as invalid cases before the first token.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/164/summary.md",
+      "line": 3,
+      "summary": "\"lets through only the two directives TypeScript reads\" claims too much, because TypeScript also reads `@ts-ignore`, `@ts-nocheck`, `@ts-check` and `/// <amd-module …/>`, which the rule reports; reword it to \"only two of the directives TypeScript reads\".",
+      "resolution": "fixed"
+    }
+  ]
+}
