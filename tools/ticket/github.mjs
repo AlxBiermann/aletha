@@ -87,10 +87,40 @@ export function gitOk(args, next = "fix the cause shown above, then run the comm
   return result.stdout;
 }
 
-/** `gh pr merge <pr> <flags…>`; an actor adds `--author-email`, so the squash commit names it. */
+/** A `gh pr merge` call GitHub refused: the PR stays open, nothing merged or armed (#188). */
+export class MergeRefusal extends Refusal {}
+
+/** Where a refusal under the App points for the App's own state (not the ambient login's). */
+export const APP_CHECK =
+  "node tools/identity/app-token.mjs check shows whether the App can act (owner checklist on #29)";
+
+/**
+ * `gh pr merge <pr> <flags…>` with no author address: GitHub authors a squash commit as the PR's
+ * opener and accepts an address only if the acting account verified it, which a bot cannot (#188).
+ * Any failure is a `MergeRefusal` whose next step names the PR's state and, under an actor,
+ * `APP_CHECK` instead of the ambient login's `gh auth status`.
+ */
 export function mergePr(repo, pr, flags) {
-  const author = actingAs()?.mergeFlags() ?? [];
-  return ghOk(["pr", "merge", String(pr), "-R", repo, ...flags, ...author]);
+  const args = ["pr", "merge", String(pr), "-R", repo, ...flags];
+  const state = `PR #${pr} is open and ${flags.includes("--auto") ? "auto-merge is not armed" : "not merged"}`;
+  let result;
+  try {
+    result = gh(args);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    // A denied or rejected App call (`ghDenied`) or a failed mint; the mint's step names APP_CHECK.
+    const check = error.next.includes(APP_CHECK) ? "" : `; ${APP_CHECK}`;
+    throw new MergeRefusal(error.message, `${state}; ${error.next}${check}`);
+  }
+  if (result.code === 0) return result.stdout;
+  const check =
+    actingAs() === null
+      ? "check `gh auth status` and the message above"
+      : `${APP_CHECK}; fix the cause GitHub names above`;
+  throw new MergeRefusal(
+    `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
+    `${state}; ${check}, then ship again`,
+  );
 }
 
 const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };

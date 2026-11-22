@@ -878,7 +878,21 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   subcommands get this by role, so no call site can forget it: `fetch`, `pull`, `push` carry the
   header, `commit` and `merge` name the bot user (`<id>+<slug>[bot]@users.noreply.github.com`,
   from `GET /users/<slug>[bot]`; `start`'s criteria freeze, `ship`'s evidence commit and its merge
-  of `origin/main`), and auto-merge is armed with `--author-email` of that address. The tools are
+  of `origin/main`). The merge call (`gh pr merge`, armed or, in `poll` mode, direct) names no
+  author address under any identity (#188): GitHub's merge API takes an address
+  (`authorEmail`, "the email address to associate with this merge",
+  [GraphQL reference](https://docs.github.com/en/graphql/reference/pulls); `gh pr merge -A` passes
+  it through unchanged, [cli/cli#8000](https://github.com/cli/cli/issues/8000)), its merge box offers
+  only the merging account's verified addresses
+  ([Merging a pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request)),
+  and on PR #187 it refused the bot's noreply address: "does not have a verified email, which is
+  required to enable auto-merging". A squash commit is authored by whoever opened the pull
+  request, with every other commit author as co-author
+  ([changelog 2019-12-19](https://github.blog/changelog/2019-12-19-improved-attribution-when-squashing-commits/)),
+  and the App opens the PRs, so the bot should author the squash commit without an address.
+  Unverified until the first PR the App arms and GitHub merges after #188: that the squash
+  author is the bot's noreply address, and that an App with no verified address may arm
+  auto-merge at all. The tools are
   synchronous, so `tools/identity/sync-token.mjs` runs `appTokenSource`
   (`tools/identity/app-token.mjs`, still the only code that reads the key) in a worker thread and
   waits with `Atomics.wait`: the token stays in the process's memory, cached by `tokenSource` and

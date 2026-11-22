@@ -363,6 +363,20 @@ describe("ship plan", () => {
     });
   });
 
+  it("a refused merge call keeps In review (the PR stays open); other refusals move back", () => {
+    const inputs = { ...green, ruleset: fine, refused: true, armed: true };
+    expect(shipPlan({ ...inputs, mergeRefused: true })).toEqual({
+      path: "refuse",
+      disarm: true,
+      arm: false,
+      wait: null,
+      status: "In review",
+      reason: null,
+    });
+    expect(shipPlan({ ...inputs, mergeRefused: false })).toMatchObject({ status: "In progress" });
+    expect(shipPlan(inputs)).toMatchObject({ status: "In progress" });
+  });
+
   it("autoMerge.enabled=false takes the human path", () => {
     const autoMerge = { enabled: false, mode: "native" };
     expect(shipPlan({ ...green, autoMerge })).toEqual({
