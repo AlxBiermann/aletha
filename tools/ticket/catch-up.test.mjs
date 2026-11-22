@@ -303,7 +303,7 @@ describe("shipWait: catch-up on the auto-merge path", () => {
       expect(error).not.toBeInstanceOf(ArmedRefusal);
       const head = w.remoteHead();
       expect(error.message).toBe(
-        `main changed files this branch changes while PR #${PR} was updated to ${head.slice(0, 7)} (evidence red); auto-merge is cancelled`,
+        `the merge of main that GitHub made on PR #${PR} at ${head.slice(0, 7)} left evidence red; auto-merge is cancelled`,
       );
       expect(w.git(w.local, "rev-parse", "HEAD")).toBe(head);
       expect(record.checks).toEqual([w.head]);

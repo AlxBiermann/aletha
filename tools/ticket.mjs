@@ -1625,7 +1625,7 @@ function localChecks() {
   const gate = run("node", ["tools/gate/run.mjs", "--only", "evidence,review"]);
   if (gate.code === 0) return { green: true, failed: [] };
   process.stdout.write(gate.out);
-  const red = /^gate: RED \(([^)]*)\)$/m.exec(gate.out);
+  const red = /^gate: RED \(([^)]*)\)$/m.exec(gate.stdout);
   return { green: false, failed: red ? red[1].split(", ") : ["gate"] };
 }
 

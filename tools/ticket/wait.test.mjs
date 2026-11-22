@@ -57,6 +57,15 @@ describe("mergeWaitDecision: catch up", () => {
       action: "wait",
     });
   });
+
+  it("the merge deadline ends a wait that GitHub keeps reporting behind", () => {
+    const elapsedMs = 15 * 60 * 1000 + 1;
+    expect(decide(behind, { catchUp: true, updates: 0, elapsedMs })).toEqual({
+      action: "refuse",
+      cause: "PR #12 is not merged after 15 min",
+      next: "inspect gh pr view 12 -R o/r (open review threads block the merge), then ship again",
+    });
+  });
 });
 
 describe("catchUpDecision", () => {
@@ -101,13 +110,20 @@ describe("recheckDecision after the update", () => {
     const decision = recheckDecision({ checks: red, overlap: ["tools/a.mjs"], pr: 12, sha: SHA });
     expect(decision.action).toBe("refuse");
     expect(decision.cause).toBe(
-      "main changed files this branch changes while PR #12 was updated to 0123456 (tools/a.mjs; evidence, review red); auto-merge is cancelled",
+      "main changed files this branch changes while GitHub updated PR #12 at 0123456 (tools/a.mjs; evidence, review red); auto-merge is cancelled",
     );
     expect(decision.next).toBe(
       "node tools/ticket.mjs ship re-runs the proofs; when gate:review is red, do a re-review round first (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks that came from main)",
     );
-    expect(recheckDecision({ checks: green, overlap: ["x"], pr: 12, sha: SHA }).action).toBe(
-      "refuse",
+    expect(recheckDecision({ checks: green, overlap: ["x"], pr: 12, sha: SHA }).cause).toBe(
+      "main changed files this branch changes while GitHub updated PR #12 at 0123456 (x); auto-merge is cancelled",
+    );
+  });
+
+  it("a red check without a changed branch file names the merge, not the files", () => {
+    const red = { green: false, failed: ["evidence"] };
+    expect(recheckDecision({ checks: red, overlap: [], pr: 12, sha: SHA }).cause).toBe(
+      "the merge of main that GitHub made on PR #12 at 0123456 left evidence red; auto-merge is cancelled",
     );
   });
 });
@@ -156,7 +172,7 @@ describe("updateRefusal", () => {
       action: "refuse",
       cause:
         "GitHub refused to update PR #12 (gh: Resource not accessible by integration (HTTP 403))",
-      next: "the acting identity may not update the branch (an App needs Pull requests and Contents: Read and write); node tools/ticket.mjs ship merges origin/main here and pushes instead",
+      next: 'the acting identity may not update the branch: an App needs Pull requests and Contents: Read and write (the owner grants them, checklist on #29); until then a re-ship fails the same way when main moves, so the owner clicks "Update branch" on PR #12, then node tools/ticket.mjs ship',
     });
     const conflict = `${body}gh: merge conflict between base and head (HTTP 422)\n`;
     expect(updateRefusal({ out: conflict, pr: 12, head: SHA }).next).toBe(

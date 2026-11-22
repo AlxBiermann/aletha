@@ -2,6 +2,7 @@
 // on the auto-merge path a catch-up on GitHub's side when `main` moves meanwhile. The decisions are
 // pure (`tools/ticket/wait.mjs`); git, the clock and the long waits come in through `ops`, so tests
 // drive this with a stub `gh`, real git in temp repos and a fake clock.
+import { BASE_REF } from "../lib/bundle.mjs";
 import { Refusal, gh, ghJson, tail } from "./github.mjs";
 import {
   CATCH_UP_LIMIT,
@@ -17,7 +18,6 @@ import {
 
 const MERGE_POLL_MS = 10_000;
 const HEAD_POLL_MS = 3_000;
-const MAIN = "refs/remotes/origin/main";
 const NEXT = "fix the cause shown above, then node tools/ticket.mjs ship";
 
 /** A refusal after which auto-merge stays armed and the ticket In review (`shipPlan`'s `keepArmed`). */
@@ -81,7 +81,7 @@ function mergeHere(c, ops, overlap) {
     `ship: main changed ${overlap.join(", ")}, which this branch changes too; cancelling auto-merge on PR #${c.pr} and merging origin/main here`,
   );
   ops.disarm();
-  const merge = ops.git(["merge", "--no-edit", "origin/main"]);
+  const merge = ops.git(["merge", "--no-edit", BASE_REF]);
   if (merge.code !== 0) {
     ops.git(["merge", "--abort"]);
     throw new Refusal(
@@ -140,8 +140,8 @@ function catchUpOnce(c, ops) {
       NEXT,
     );
   }
-  const base = gitOk(ops, ["merge-base", MAIN, "HEAD"]).trim();
-  const main = gitOk(ops, ["rev-parse", MAIN]).trim();
+  const base = gitOk(ops, ["merge-base", BASE_REF, "HEAD"]).trim();
+  const main = gitOk(ops, ["rev-parse", BASE_REF]).trim();
   const files = ops.branchFiles();
   const upToDate = base === main;
   const mainFiles = upToDate ? [] : diffFiles(ops, base, main);

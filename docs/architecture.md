@@ -702,16 +702,20 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       new head, and goes on waiting for the merge with a fresh merge clock, printing
       `ship: main moved; updated PR #<n> to <sha7> (<k>/3)`. Auto-merge stays armed (GitHub
       disables it only when someone without write access pushes). The update is a push by the
-      App, so `gate`, `gate-exec`, `workflow-lint` and `protected-paths` (`synchronize`) run
-      again; the ruleset dismisses the old approval and `protected-paths` approves the new head.
-      A file in common: `ship` cancels auto-merge, merges `origin/main` locally (a conflict is
-      aborted and named), re-runs and commits the proofs, runs the same two checks and stops
-      without pushing, naming the files and, when `review` is red, the re-review round. A red
-      re-check after an update (`main` moved again between the fetch and GitHub's merge) stops
-      too, disarmed. A refused call stops with GitHub's line: `HTTP 422` "expected head sha"
-      means someone pushed to the branch, `HTTP 403` a missing permission. At most
-      `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the usual deadlines (10 min for
-      checks to start, 15 to finish, 15 from green to merge). At the limit `ship` exits 1 and
+      identity `ship` acts as (the App under `identity.agent: "app"`), so `gate`, `gate-exec`,
+      `workflow-lint` and `protected-paths` (`synchronize`) run again; the ruleset dismisses the
+      old approval and `protected-paths` approves the new head. A file in common: `ship` cancels
+      auto-merge, merges `origin/main` locally (a conflict is aborted and named), re-runs and
+      commits the proofs, runs the same two checks and stops without pushing, naming the files
+      and, when `review` is red, the re-review round. A red re-check after an update (`main`
+      moved again between the fetch and GitHub's merge, or `main`'s change of a judging tool
+      turned `evidence` or `review` red) stops too, disarmed. A refused call stops with GitHub's
+      line: `HTTP 422` "expected head sha" means someone pushed to the branch, `HTTP 403` a
+      missing permission (until it is granted the owner clicks "Update branch"). While GitHub
+      still reports the PR behind although `main` is already in its head, `ship` waits, within
+      the merge deadline. At most `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
+      usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
+      limit `ship` exits 1 and
       leaves auto-merge armed and the ticket In review: the PR can merge only after a later push
       makes it up to date, which re-runs every required check, `evidence` and `review` included.
       Every other refusal disarms as before. `DIRTY`, `poll` mode and the human path are
