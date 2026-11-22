@@ -10,8 +10,8 @@
       "expectOutput": "^71 changes, 70 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P1.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "(?<![\\s\\S])merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens\\n[\\s\\S]*^2026-11-17T21:19:14Z,[0-9a-f]{40},28,change,no,,no,,,,,,,,$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P2.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P3.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "no-such-ref",
       "exitCode": 1,
       "transcript": ".trellis/evidence/250/P4.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "--format[\\s\\S]*xml",
       "exitCode": 1,
       "transcript": ".trellis/evidence/250/P5.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P6.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "^metrics changes: this repository is a shallow clone",
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P7.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     },
     {
       "id": "P8",
@@ -86,8 +86,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/250/P8.txt",
-      "sourceHash": "660d36229951ddb9609dd85debbc511e88792d1121e4e7184a9fecf665483c7b",
-      "changeHash": "4fa572aa0eee9b8ecfe250181a8e83fee934a6defe4e08526b5f582097be6288"
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
     }
   ]
 }
