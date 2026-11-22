@@ -2,7 +2,7 @@
   "schema": 1,
   "board": { "owner": "AlxBiermann", "number": 1, "repo": "AlxBiermann/trellis" },
   "branchPrefix": "agent/",
-  "wip": { "maxInProgress": 1 },
+  "wip": { "maxInProgress": 5 },
   "identity": { "agent": "app" },
   "tracker": { "adapter": "github-labels" },
   "protectedPaths": [

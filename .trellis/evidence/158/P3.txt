@@ -1,0 +1,3 @@
+ticket new: tools/fixtures/ticket-bad-scope.md is not agent-ready:
+  - "## Scope" line "Whatever the change needs." is not "- `<glob>` [note]"
+next: fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog

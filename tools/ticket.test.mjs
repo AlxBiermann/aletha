@@ -66,7 +66,7 @@ const SECTIONS = {
     "- [ ] **P1** `README.md` names `AGENTS.md` and `docs/prd.md`",
     "- [x] **P2** `pnpm gate --only format` is green",
   ].join("\n"),
-  Scope: "`README.md`",
+  Scope: "- `README.md`",
   PRD: "process",
   "Blocked by": "none",
   Playbook: "chore",
@@ -704,6 +704,48 @@ describe("pr title", () => {
     expect(prTitle(issue("x", "refactor"))).toBeNull();
     expect(prTitle(issue("x", "constructor"))).toBeNull();
     expect(prTitle({ title: "x", body: "", labels: [] })).toBeNull();
+  });
+});
+
+describe("Scope fixtures", () => {
+  const read = (path) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
+
+  /** The issue body the `main-red` job of gate.yml writes, rebuilt from its `echo` lines. */
+  function mainRedBody() {
+    const lines = read(".github/workflows/gate.yml").split("\n");
+    const start = lines.findIndex((line) => line.trim() === "{");
+    const end = lines.findIndex((line) => line.trim().startsWith('} > "$RUNNER_TEMP/body.md"'));
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return lines
+      .slice(start + 1, end)
+      .map((line) => {
+        const echo = /^\s*echo(?: "(.*)")?$/.exec(line);
+        expect(echo, `not a plain echo line: ${line}`).not.toBeNull();
+        return (echo[1] ?? "").replace(/\\([`"\\$])/g, "$1");
+      })
+      .join("\n");
+  }
+
+  it("the main-red body gate.yml writes passes the strict lint, Scope included", () => {
+    const body = mainRedBody();
+    expect(body).toContain("## Scope\n\n- `**` whatever the failing run names\n");
+    expect(lintTicketBody(body)).toEqual([]);
+  });
+
+  it("ticket-bad-related.md fails only on its ## Related line", () => {
+    const errors = lintTicketBody(
+      parseTicketFile(read("tools/fixtures/ticket-bad-related.md")).body,
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^"## Related" line "- #2: /);
+  });
+
+  it("ticket-bad-scope.md fails only on its prose ## Scope line", () => {
+    const errors = lintTicketBody(parseTicketFile(read("tools/fixtures/ticket-bad-scope.md")).body);
+    expect(errors).toEqual([
+      '"## Scope" line "Whatever the change needs." is not "- `<glob>` [note]"',
+    ]);
   });
 });
 
@@ -1849,10 +1891,24 @@ describe("start and ship against a stub gh", () => {
         s.issues[9].author = ci;
         s.red[0].author = ci;
       });
-      // The CI-filed label lifts the Ready rule for #9 itself (WIP refuses it here, not its status).
+      // The CI-filed label lifts the Ready rule for #9 itself (WIP refuses it here, not its status),
+      // once tickets beside #7 fill this repo's limit.
+      const limit = loadPolicy(scratch.repo).wip.maxInProgress;
+      const beside = Array.from({ length: limit - 1 }, (_, i) => 100 + i);
+      scratch.state((s) => {
+        for (const number of beside) {
+          s.issues[number] = scratchIssue(number);
+          s.items.push({ number, status: "In progress" });
+        }
+      });
       const lifted = ticket("start", "9");
       expect(lifted.stderr).not.toContain('status is "Backlog"');
-      expect(lifted.stderr).toContain("WIP limit 1 reached: #7 in progress");
+      const held = [7, ...beside].map((number) => `#${number}`).join(", ");
+      expect(lifted.stderr).toContain(`WIP limit ${limit} reached: ${held} in progress`);
+      scratch.state((s) => {
+        for (const number of beside) delete s.issues[number];
+        s.items = s.items.filter((item) => !beside.includes(item.number));
+      });
       const blocked = ticket("start", "7");
       expect(blocked.stderr).toContain("main is red (#9");
       expect(blocked.status).toBe(1);

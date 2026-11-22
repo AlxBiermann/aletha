@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { lintTicketBody } from "./body.mjs";
+import { legacyScopeNotice, parseScope, predatesScopeGrammar } from "./scope.mjs";
+
+const FORMAT = '"- `<glob>` [note]"';
+
+/** A complete, valid ticket body with `scope` as its `## Scope` section. */
+function ticket(scope) {
+  return [
+    "## Goal\n\nA goal.",
+    "## Proof criteria\n\n- [ ] **P1** a behavior",
+    `## Scope\n\n${scope}`,
+    "## PRD\n\nprocess",
+    "## Blocked by\n\nnone",
+    "## Playbook\n\nchore",
+  ].join("\n\n");
+}
+
+describe("parseScope", () => {
+  it("reads a plain bullet", () => {
+    expect(parseScope("- `tools/ticket/scope.mjs`")).toEqual({
+      entries: [{ glob: "tools/ticket/scope.mjs", shared: false, note: "" }],
+      errors: [],
+    });
+  });
+
+  it("reads a noted bullet whose note holds code spans; only the first span is the glob", () => {
+    const { entries, errors } = parseScope("- `tools/ticket.mjs` `cmdLint`, `startableIssue`");
+    expect(errors).toEqual([]);
+    expect(entries).toEqual([
+      { glob: "tools/ticket.mjs", shared: false, note: "`cmdLint`, `startableIssue`" },
+    ]);
+  });
+
+  it("reads a shared: bullet and strips the marker from the note", () => {
+    const { entries, errors } = parseScope("- `.trellis/baseline.json` shared: only lowered");
+    expect(errors).toEqual([]);
+    expect(entries).toEqual([
+      { glob: ".trellis/baseline.json", shared: true, note: "only lowered" },
+    ]);
+  });
+
+  it("reads several bullets with the supported wildcards, skipping blank lines", () => {
+    const text = [
+      "- `packages/cli/src/map/**`",
+      "",
+      "- `**/scripts/**` protected",
+      "- `packages/core/src/policy*`",
+      "- `fixtures/?.json`",
+      "- `**`",
+    ].join("\n");
+    const { entries, errors } = parseScope(text);
+    expect(errors).toEqual([]);
+    expect(entries.map((entry) => entry.glob)).toEqual([
+      "packages/cli/src/map/**",
+      "**/scripts/**",
+      "packages/core/src/policy*",
+      "fixtures/?.json",
+      "**",
+    ]);
+    expect(entries[1]).toEqual({ glob: "**/scripts/**", shared: false, note: "protected" });
+  });
+
+  it("accepts protected paths and dot-directories without comment", () => {
+    const text = "- `.github/workflows/gate.yml`\n- `.agents/skills/groom-ticket/SKILL.md`";
+    expect(parseScope(text).errors).toEqual([]);
+  });
+});
+
+describe("Scope lint", () => {
+  const cases = [
+    ["a prose line", "Whatever the change needs.", 'line "Whatever the change needs." is not'],
+    [
+      "a comma-separated line",
+      "`tools/a.mjs`, `tools/b.mjs`",
+      'line "`tools/a.mjs`, `tools/b.mjs`" is not',
+    ],
+    [
+      "a bullet without a leading code span",
+      "- the file `tools/a.mjs`",
+      'line "- the file `tools/a.mjs`" is not',
+    ],
+    [
+      "a bullet whose glob runs into a comma",
+      "- `tools/a.mjs`, `tools/b.mjs`",
+      'line "- `tools/a.mjs`, `tools/b.mjs`" is not',
+    ],
+    ["an indented line", "- `tools/a.mjs`\n  - `tools/b.mjs`", 'line "  - `tools/b.mjs`" is not'],
+    ["a star bullet", "* `tools/a.mjs`", 'line "* `tools/a.mjs`" is not'],
+    ["whitespace in the glob", "- `tools/a b.mjs`", 'glob "tools/a b.mjs" contains whitespace'],
+    ["a brace", "- `tools/{a,b}.mjs`", 'glob "tools/{a,b}.mjs" uses unsupported "{"'],
+    ["a bracket", "- `tools/[ab].mjs`", 'glob "tools/[ab].mjs" uses unsupported "["'],
+    ["a negation", "- `!tools/a.mjs`", 'glob "!tools/a.mjs" uses unsupported "!"'],
+    ["a leading slash", "- `/tools/a.mjs`", 'glob "/tools/a.mjs" starts with "/"'],
+    ["a leading ./", "- `./tools/a.mjs`", 'glob "./tools/a.mjs" has a "." segment'],
+    ["a .. segment", "- `tools/../a.mjs`", 'glob "tools/../a.mjs" has a ".." segment'],
+    ["an empty segment", "- `tools//a.mjs`", 'glob "tools//a.mjs" has an empty segment'],
+    ["a trailing slash", "- `tools/`", 'glob "tools/" has an empty segment'],
+    ["a bare none", "none", '"## Scope" is "none"; list the paths the PR changes'],
+  ];
+
+  for (const [name, scope, message] of cases) {
+    it(`reports ${name}`, () => {
+      const errors = lintTicketBody(ticket(scope));
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain(message);
+    });
+  }
+
+  it("reports a prose line with the format it should follow", () => {
+    expect(lintTicketBody(ticket("Whatever the change needs."))).toEqual([
+      `"## Scope" line "Whatever the change needs." is not ${FORMAT}`,
+    ]);
+  });
+
+  it("reports a section without bullets", () => {
+    // Through the lint, a blank Scope is the existing "is empty" error; parseScope has its own.
+    expect(lintTicketBody(ticket("<!-- only a comment -->"))).toEqual([
+      'section "## Scope" is empty',
+    ]);
+    expect(parseScope("\n\n").errors).toEqual([
+      `"## Scope" needs at least one line like ${FORMAT}`,
+    ]);
+  });
+
+  it("reports every bad line, not only the first", () => {
+    const errors = lintTicketBody(ticket("- `tools/a.mjs`\nprose\n- `/abs`"));
+    expect(errors).toEqual([
+      `"## Scope" line "prose" is not ${FORMAT}`,
+      '"## Scope" glob "/abs" starts with "/"; paths are relative to the repo root',
+    ]);
+  });
+
+  it("accepts a valid Scope and ignores the template comment", () => {
+    const scope = "<!-- Paths this ticket may change. -->\n- `README.md`";
+    expect(lintTicketBody(ticket(scope))).toEqual([]);
+  });
+});
+
+describe("Scope transition", () => {
+  const since = "2026-11-23T10:00:00Z";
+
+  it("treats an issue created before the cut-off, or with no cut-off, as legacy", () => {
+    expect(predatesScopeGrammar("2026-11-23T09:59:59Z", since)).toBe(true);
+    expect(predatesScopeGrammar("2026-11-23T11:00:00+02:00", since)).toBe(true);
+    expect(predatesScopeGrammar("2027-01-01T00:00:00Z", null)).toBe(true);
+  });
+
+  it("treats an unknown or unreadable creation time as legacy", () => {
+    expect(predatesScopeGrammar(undefined, since)).toBe(true);
+    expect(predatesScopeGrammar("yesterday", since)).toBe(true);
+  });
+
+  it("holds an issue created at or after the cut-off to the grammar", () => {
+    expect(predatesScopeGrammar(since, since)).toBe(false);
+    expect(predatesScopeGrammar("2026-11-23T10:00:01Z", since)).toBe(false);
+  });
+
+  it("accepts a legacy Scope only with legacyScope; other sections stay strict", () => {
+    const body = ticket("`tools/a.mjs`, `tools/b.mjs`");
+    expect(lintTicketBody(body)).toHaveLength(1);
+    expect(lintTicketBody(body, { legacyScope: true })).toEqual([]);
+    const broken = ticket("prose").replace("chore", "refactor");
+    expect(lintTicketBody(broken, { legacyScope: true })).toEqual([
+      '"## Playbook" must be one of feature, bugfix, chore; got "refactor"',
+    ]);
+    expect(lintTicketBody(ticket("<!-- only a comment -->"), { legacyScope: true })).toEqual([
+      'section "## Scope" is empty',
+    ]);
+  });
+
+  it("notices a legacy Scope with its first problem and the edit command", () => {
+    expect(legacyScopeNotice(57, "`a`, `b`\nmore prose", "o/r")).toBe(
+      `#57: notice: "## Scope" predates the Scope grammar ("## Scope" line "\`a\`, \`b\`" is not ${FORMAT}); accepted as written. Rewrite it as ${FORMAT} bullets: gh issue edit 57 -R o/r --body-file <file>`,
+    );
+  });
+
+  it("gives no notice when the legacy Scope already parses or is empty", () => {
+    expect(legacyScopeNotice(57, "- `tools/a.mjs`", "o/r")).toBeNull();
+    expect(legacyScopeNotice(57, "", "o/r")).toBeNull();
+  });
+});

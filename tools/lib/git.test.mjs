@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POLICY_FILE } from "./policy.mjs";
 import { ROOT } from "./sh.mjs";
 import {
+  addedAt,
   branchPattern,
   changedFiles,
   currentBranch,
@@ -176,5 +177,56 @@ describe("changedFiles", () => {
     expect(() => changedFiles("origin/nope", root)).toThrow(
       /git merge-base origin\/nope HEAD failed/,
     );
+  });
+});
+
+describe("addedAt (Scope transition)", () => {
+  let root;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
+  const git = (args, date) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      env: date ? { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : env,
+    });
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  const commit = (message, date) => git([...identity, "commit", "-qm", message], date);
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "trellis-added-"));
+    git(["init", "-q", "-b", "main"]);
+    writeFileSync(join(root, "base.txt"), "a\n");
+    git(["add", "-A"]);
+    commit("base", "2026-11-01T08:00:00Z");
+    mkdirSync(join(root, "tools"));
+    writeFileSync(join(root, "tools", "scope.mjs"), "x\n");
+    git(["add", "-A"]);
+    commit("add scope", "2026-11-23T10:00:00Z");
+    git(["rm", "-q", "tools/scope.mjs"]);
+    commit("drop scope", "2026-11-24T10:00:00Z");
+    mkdirSync(join(root, "tools"), { recursive: true });
+    writeFileSync(join(root, "tools", "scope.mjs"), "y\n");
+    git(["add", "-A"]);
+    commit("re-add scope", "2026-11-25T10:00:00Z");
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(["update-ref", "refs/remotes/origin/old", "HEAD~3"]);
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("returns the committer date of the oldest commit on the ref that added the path", () => {
+    const date = addedAt("tools/scope.mjs", "refs/remotes/origin/main", root);
+    expect(Date.parse(date)).toBe(Date.parse("2026-11-23T10:00:00Z"));
+  });
+
+  it("returns null when no commit on the ref added the path", () => {
+    expect(addedAt("tools/scope.mjs", "refs/remotes/origin/old", root)).toBeNull();
+    expect(addedAt("tools/none.mjs", "refs/remotes/origin/main", root)).toBeNull();
+  });
+
+  it("returns null for an unknown ref", () => {
+    expect(addedAt("tools/scope.mjs", "refs/remotes/origin/nope", root)).toBeNull();
   });
 });

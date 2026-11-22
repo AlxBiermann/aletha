@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 195,
+  "hash": "7526f49ec0087d939e06956416195151dddc72e0751f34663a5720b248aaa0b4",
+  "criteria": "- [ ] **P1** The policy carries the limit: `jq -e '.wip.maxInProgress == 5' .trellis/policy.json` exits 0.\n- [ ] **P2** The product reads it: `node packages/cli/src/bin.ts policy check` exits 0.\n- [ ] **P3** The stale wording is gone: `! grep -q 'one ticket in progress repo-wide' AGENTS.md && ! grep -q 'WIP limit of 1' docs/architecture.md && grep -q 'wip.maxInProgress' AGENTS.md` exits 0.\n- [ ] **P4** `pnpm gate` exits 0.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}

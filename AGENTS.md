@@ -7,7 +7,10 @@ This repo is built by agents under the process it ships.
 ## Working a ticket
 
 Work arrives as GitHub issues, tracked by the adapter in `.trellis/policy.json` (`tracker`). One
-ticket per session; one ticket in progress repo-wide.
+ticket per session; at most `wip.maxInProgress` (`.trellis/policy.json`) tickets in progress
+repo-wide. A ticket worked next to others gets its own worktree:
+`node tools/ticket.mjs start <N> --worktree` in the main checkout, then a session in the directory
+it prints (`docs/architecture.md`, "Worktrees").
 
 1. `node tools/ticket.mjs start <N>` (no number: `node tools/ticket.mjs next`).
 2. Follow the `work-ticket` skill.
@@ -15,8 +18,6 @@ ticket per session; one ticket in progress repo-wide.
 
 Done means `ship` printed `merged` or `awaiting human merge`. Never report done on your own judgment.
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
-A ticket of its own worktree: `node tools/ticket.mjs start <N> --worktree` in the main checkout,
-then a session in the directory it prints (`docs/architecture.md`, "Worktrees").
 Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"` in
 `.trellis/policy.json`): sessions start through the launcher,
 `node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see
@@ -70,7 +71,7 @@ skills, not here.
 | PRs touching protected paths or anything outside `agentPaths` wait for the code owner or a human merge   | `ci:protected-paths` `gate:codeowners` `.github/CODEOWNERS` `.github/ruleset-main.json` `tools/ticket.mjs` |
 | `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                | `ci:ruleset-drift` `tools/ticket.mjs`                                                                      |
 | Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner | `hook:command-guard` `.github/repo-settings.json`                                                          |
-| Only Ready tickets with closed blockers start; one in progress                                           | `tools/ticket.mjs`                                                                                         |
+| Only Ready tickets with closed blockers start; at most `wip.maxInProgress` (`.trellis/policy.json`)      | `tools/ticket.mjs`                                                                                         |
 
 ## Protected paths
 

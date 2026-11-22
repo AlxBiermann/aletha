@@ -2,11 +2,15 @@
 // dot-directories (`**/x` misses `a/.hidden/x`), so patterns are compiled here instead.
 // Supported: `**` as a whole segment (zero or more directories), `*` and `?` within a segment.
 // Wildcards match line terminators too (\n, \r, U+2028, U+2029): Git allows them in file names.
-// Every other character is literal; the policy validators reject `{`, `}`, `[`, `]` and `!`.
+// Every other character is literal; the policy validators and the ticket Scope lint reject
+// `UNSUPPORTED_GLOB`.
 // Matching ignores case by default: on a case-insensitive checkout `Tools/x` is the file `tools/x`,
 // so a protected pattern must catch it. `{ caseSensitive: true }` is for allowlists (`agentPaths`):
 // CODEOWNERS paths are case sensitive, so `Packages/x` must not count as `packages/**`. Both
 // choices fail closed. The product matcher (`packages/core/src/policy-paths.ts`) does the same.
+
+/** Characters this matcher treats literally, so a pattern using them silently matches nothing. */
+export const UNSUPPORTED_GLOB = /[{}[\]!]/;
 
 const compiled = new Map();
 

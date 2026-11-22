@@ -104,6 +104,7 @@ describe("gate check and CLI on a scratch tree", () => {
     // The script finds its repo root from its own location, so it runs from a copy in the tree.
     for (const file of [
       "tools/lib/sh.mjs",
+      "tools/lib/glob.mjs",
       "tools/lib/policy.mjs",
       "tools/gate/checks/codeowners.mjs",
     ]) {

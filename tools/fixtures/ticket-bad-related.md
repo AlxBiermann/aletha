@@ -10,7 +10,7 @@ Exercise `lintTicketBody`: every section is valid except one `## Related` line.
 
 ## Scope
 
-`tools/fixtures/ticket-bad-related.md`
+- `tools/fixtures/ticket-bad-related.md`
 
 ## PRD
 
