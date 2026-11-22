@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/baseline*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-11-18
+last_verified: 2026-11-22
 status: verified
 ---
 
@@ -28,6 +28,18 @@ status: verified
   lines.
   Otherwise it prints `ratchet ok: <n> file(s) linted, <m> violation(s) within the baseline <path>`,
   plus how many counts are below the baseline.
+- Messages: under each offender line come the ESLint messages of that rule in that file, one per
+  line as `  <file>:<line>:<column> <message>`: the repo-relative path the baseline stores, line,
+  column and text as ESLint wrote them. Without a column it is `<file>:<line>`, without a line the
+  path alone (rule-less lines locate the same way). Each message line under an offender is one
+  line: line breaks (CR, LF, U+2028, U+2029) and the whitespace around them become one space, ANSI
+  escape sequences (ESC `[` …) and other control characters except tabs are dropped, the ends are
+  trimmed; trellis adds no colour. Rule-less lines print ESLint's text unchanged.
+  They are sorted by line, then column (ties keep ESLint's order), at most 5, then
+  `  … <n> more`. ESLint cannot tell which of them are new and which the baseline allows, so all
+  of them are listed, not only as many as exceed the count: with `no-unused-vars 2 > 1 allowed`
+  both messages appear. A passing check prints none; the `--base` comparison (baseline against
+  baseline) has none either.
 - `ratchet update` writes the current counts when none grew and no message lacks a rule id, printing
   `lowered: <file>: <rule> <old> → <new>` per lowered entry; the same report as `check` and
   `nothing written` otherwise. A baseline already equal to the current counts is left untouched
@@ -62,7 +74,10 @@ directory outside the tree: `out="$(mktemp -d)/eslint.json"`, then
 `trellis ratchet check --eslint-json "$out"` on every change; after fixing violations,
 `trellis ratchet update --eslint-json "$out"` lowers the baseline. During development the
 command is `node packages/cli/src/bin.ts ratchet …`. A user sees one `ratchet ok` line, or each
-offending file and rule with its counts and the `fix:` line. On a branch, CI adds
+offending file and rule with its counts, the ESLint messages under it, and the `fix:` line. A
+committed baseline `fixtures/ratchet/baseline-two.json` (the counts of `two-violations.json`)
+lets `check --eslint-json fixtures/ratchet/three-violations.json --baseline …` run from the repo
+root without writing anything. On a branch, CI adds
 `--base refs/remotes/origin/main` (a full ref: a tag or local branch named `origin/main` would
 shadow the short name), so the branch cannot also raise its own baseline; the extra line says
 whether the baseline is within the base's.
@@ -70,7 +85,9 @@ whether the baseline is within the base's.
 In this repo the gate check `ratchet` (`tools/gate/checks/ratchet.mjs`) does all of this through
 the promoted bundle: ESLint with `eslint.config.ratchet.js` (size and complexity thresholds) over
 `packages tools`, then `check --base refs/remotes/origin/main`. After fixing violations,
-`node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`.
+`node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`. The bundle prints the
+ESLint messages under each offender only once a promote PR has bundled them (#167 changed the
+source only).
 
 ## Driving it with the CLI harness
 
@@ -78,12 +95,16 @@ Run `node .agents/skills/verify-trellis/scripts/drive.mjs ratchet`. It copies `f
 (ESLint JSON with repo-relative paths: `two-violations.json`, `three-violations.json` with a new
 `src/c.ts` `prefer-const`, `one-violation.json` with the `src/a.ts` one fixed, `parse-error.json`)
 into a `trellis-verify-*` temp directory and asserts, with the default baseline path: `update
---init` on two violations writes the baseline; `check` on the same accepts it; `check` on three
-violations exits 1 naming `src/c.ts: prefer-const 1 > 0 allowed`; `update` on them exits 1 and
-leaves the baseline byte-identical; `check` on the parse error exits 1 naming file, line and
-column; a second `--init` exits 1. It then rewrites the one-violation fixture with absolute paths
-under the copy's real path (accepted, `1 count(s) below it`; `update` lowers `src/a.ts` and the
-baseline equals the expected bytes) and under `/elsewhere` (rejected, each path named).
+--init` on two violations writes the baseline; `check` on the same prints exactly the `ratchet ok`
+line (no message lines); `check` on three violations exits 1 naming
+`src/c.ts: prefer-const 1 > 0 allowed` with `  src/c.ts:2:5 'total' is never reassigned. …`
+right under it; `update` on them exits 1 with the same two lines and leaves the baseline
+byte-identical; a copy of the three-violation fixture with seven `src/c.ts` messages out of order
+lists the first five by line and column, then `  … 2 more`; `check` on the parse error exits 1
+naming file, line and column; a second `--init` exits 1. It then rewrites the one-violation
+fixture with absolute paths under the copy's real path (accepted, `1 count(s) below it`; `update`
+lowers `src/a.ts` and the baseline equals the expected bytes) and under `/elsewhere` (rejected,
+each path named).
 
 The driver does not cover `--base` yet (it lives in a protected `scripts/` folder). Drive it in a
 scratch git copy instead, from the repo root:

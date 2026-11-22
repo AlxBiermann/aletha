@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "counts": {
+    "src/a.ts": {
+      "no-unused-vars": 1
+    },
+    "src/b.ts": {
+      "eqeqeq": 1
+    }
+  }
+}

@@ -11,6 +11,8 @@ import {
 import type { CountChange, RuleLessMessage, ViolationCounts } from "@trellis/core";
 import { compareWithBase } from "./base.ts";
 import { RatchetFailure, errorText, parseBaselineText } from "./failure.ts";
+import { indexMessages, located, messageLines } from "./messages.ts";
+import type { MessageIndex } from "./messages.ts";
 
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const FIX_RULE_LESS =
@@ -32,6 +34,7 @@ interface Linted {
   readonly files: number;
   readonly counts: ViolationCounts;
   readonly ruleLess: readonly RuleLessMessage[];
+  readonly messages: MessageIndex;
 }
 
 /** Counts the violations in the `eslint -f json` output at `path`, file paths relative to the cwd. */
@@ -57,7 +60,11 @@ function readLinted(path: string): Linted {
       ...outside,
     ]);
   }
-  return { files: new Set(files.map(({ file }) => file)).size, ...countViolations(files) };
+  return {
+    files: new Set(files.map(({ file }) => file)).size,
+    ...countViolations(files),
+    messages: indexMessages(files),
+  };
 }
 
 /** Reads and validates the baseline at `path`; returns its text and counts. */
@@ -82,21 +89,23 @@ function total(counts: ViolationCounts): number {
   return sum;
 }
 
-/** The offender lines, a summary naming `verdict`, and the fix lines for what was found. */
+/**
+ * The offender lines, each grown one followed by its ESLint messages, a summary naming `verdict`,
+ * and the fix lines for what was found.
+ */
 function offenderReport(
   grown: readonly CountChange[],
-  ruleLess: readonly RuleLessMessage[],
+  { ruleLess, messages }: Pick<Linted, "ruleLess" | "messages">,
   verdict: string,
 ): string[] {
   return [
-    ...ruleLess.map(({ file, line, column, message }) => {
-      const at = [line, column].filter((n) => n !== undefined).map((n) => `:${String(n)}`);
-      return `${file}${at.join("")} no rule id: ${message}`;
-    }),
-    ...grown.map(
-      ({ file, rule, current, allowed }) =>
-        `${file}: ${rule} ${String(current)} > ${String(allowed)} allowed`,
+    ...ruleLess.map(
+      ({ file, line, column, message }) => `${located(file, line, column)} no rule id: ${message}`,
     ),
+    ...grown.flatMap((change) => [
+      `${change.file}: ${change.rule} ${String(change.current)} > ${String(change.allowed)} allowed`,
+      ...messageLines(change, messages),
+    ]),
     `${verdict}: ${String(grown.length)} count(s) above the baseline, ${String(ruleLess.length)} message(s) without a rule id`,
     ...(grown.length > 0 ? [FIX_GROWN] : []),
     ...(ruleLess.length > 0 ? [FIX_RULE_LESS] : []),
@@ -128,7 +137,7 @@ function check(eslintJson: string, baselinePath: string, base: string | undefine
   const baseline = readBaseline(baselinePath);
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   const failed = grown.length > 0 || linted.ruleLess.length > 0;
-  const counted = failed ? offenderReport(grown, linted.ruleLess, "ratchet check failed") : [];
+  const counted = failed ? offenderReport(grown, linted, "ratchet check failed") : [];
   const based = compareBase(base, baselinePath, baseline.counts, counted);
   if (failed || based?.failed === true) {
     throw new RatchetFailure([...counted, ...(based?.failed === true ? based.lines : [])]);
@@ -149,7 +158,7 @@ function update(eslintJson: string, baselinePath: string): void {
   const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
   if (grown.length > 0 || linted.ruleLess.length > 0) {
     throw new RatchetFailure([
-      ...offenderReport(grown, linted.ruleLess, "ratchet update refused"),
+      ...offenderReport(grown, linted, "ratchet update refused"),
       `ratchet update: nothing written to ${baselinePath}`,
     ]);
   }
@@ -180,7 +189,7 @@ function init(eslintJson: string, baselinePath: string): void {
   const linted = readLinted(eslintJson);
   if (linted.ruleLess.length > 0) {
     throw new RatchetFailure([
-      ...offenderReport([], linted.ruleLess, "ratchet update --init refused"),
+      ...offenderReport([], linted, "ratchet update --init refused"),
       `ratchet update --init: nothing written to ${baselinePath}`,
     ]);
   }

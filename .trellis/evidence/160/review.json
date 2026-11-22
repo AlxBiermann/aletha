@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 160,
+  "reviewer": "omp task Ticket160.Review160",
+  "changedHash": "649bff3bc276dad641117dbb1bf68d872469fdbbd82ba4a7b65eeef41eefd887",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/scope.mjs",
+      "line": 131,
+      "summary": "globsOverlap lowercases each whole glob, but glob.mjs matches by the regex i flag, so some globs that match one real path come out as disjoint; compare one character at a time the way the i flag does and add these cases as tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 982,
+      "summary": "The --allow-overlap comment is posted after the Status is set to In progress, so if posting fails, a rerun is a resume that skips the overlap check and never records the override; post the comment before tracker.set.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/summary.mjs",
+      "line": 398,
+      "summary": "overlapTodo takes the newest matching comment from any author, so anyone who can comment can put text into the PR's to-do list; only accept comments from the identity that runs start.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 950,
+      "summary": "No test covers a whitespace-only reason (--allow-overlap \"   \"), which only the trim in startArgs rejects; add a rejecting test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/scope.mjs",
+      "line": 94,
+      "summary": "The comment says the check errs towards overlaps only by ignoring case, but a trailing ** also counts as zero segments; name this second way here and in the exact claim in docs/architecture.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/overlap.mjs",
+      "line": 9,
+      "summary": "IN_FLIGHT and conflictsOf are exported but nothing outside overlap.mjs imports them; stop exporting them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1581,
+      "summary": "Under the shared identity facts.login is undefined and codeOwner is optional, so a recorded --allow-overlap comment is silently dropped when the shared login is not the code owner; also trust the gh login ship runs as under the shared identity, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1128,
+      "summary": "The Cost bullet still says ship only adds comments to its issue view, and the docs never say which authors count; name the extra gh api user call and the author rule.",
+      "resolution": "fixed"
+    }
+  ]
+}

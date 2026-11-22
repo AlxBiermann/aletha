@@ -8,6 +8,8 @@ import { run } from "../lib/sh.mjs";
 import { mergePrBody, prNeedsEdit } from "./body.mjs";
 
 const ISSUE_FIELDS = "number,title,body,state,url,labels,author,createdAt";
+/** Open issues `openIssueBodies` reads at most; it refuses rather than read a truncated list. */
+const BODIES_LIMIT = 1000;
 
 /** A refusal names its cause (message) and the next step; the CLI prints both. */
 export class Refusal extends Error {
@@ -170,8 +172,28 @@ export const ambientGh = (args, opts = {}) => gh(args, { ...opts, ambient: true 
 export const ambientGhOk = (args) => ghOk(args, { ambient: true });
 export const ambientGhJson = (args) => ghJson(args, { ambient: true });
 
-export function fetchIssue(repo, n) {
-  return ghJson(["issue", "view", String(n), "-R", repo, "--json", ISSUE_FIELDS]);
+/** Issue `n` of `repo`; `comments` adds its comments (oldest first). */
+export function fetchIssue(repo, n, { comments = false } = {}) {
+  const fields = comments ? `${ISSUE_FIELDS},comments` : ISSUE_FIELDS;
+  return ghJson(["issue", "view", String(n), "-R", repo, "--json", fields]);
+}
+
+/**
+ * Every open issue of `repo` as a map number → `{ number, title, state, body }`, in one call
+ * (`next` and `start` read the Scopes of the tickets in flight from it); refuses at
+ * `BODIES_LIMIT`, as the label tracker does.
+ */
+export function openIssueBodies(repo) {
+  const fields = "number,title,state,body";
+  const args = ["issue", "list", "-R", repo, "--state", "open", "--json", fields];
+  const list = ghJson([...args, "--limit", String(BODIES_LIMIT)]);
+  if (list.length >= BODIES_LIMIT) {
+    throw new Refusal(
+      `${repo} has ${BODIES_LIMIT} or more open issues; next and start read at most ${BODIES_LIMIT - 1}`,
+      "close stale issues",
+    );
+  }
+  return new Map(list.map((issue) => [issue.number, issue]));
 }
 
 export function hasLabel(issue, name) {
@@ -266,23 +288,35 @@ export function parsePorcelainZ(out) {
   return paths;
 }
 
-/** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
-export function ticketPr(policy, n) {
+/** The open PRs of `policy`'s repo as `{ number, url, headRefName }`. */
+function openPrs(policy) {
+  const fields = "number,url,headRefName";
+  const args = ["pr", "list", "-R", policy.board.repo, "--state", "open", "--json", fields];
+  return ghJson([...args, "--limit", "200"]);
+}
+
+/** The PR of `prs` from one of ticket `n`'s branches (`{ number, url }`), or null. */
+function prOfTicket(prs, policy, n) {
   const prefix = `${policy.branchPrefix}${n}-`;
-  const prs = ghJson([
-    "pr",
-    "list",
-    "-R",
-    policy.board.repo,
-    "--state",
-    "open",
-    "--json",
-    "number,url,headRefName",
-    "--limit",
-    "200",
-  ]);
   const pr = prs.find((candidate) => candidate.headRefName.startsWith(prefix));
   return pr ? { number: pr.number, url: pr.url } : null;
+}
+
+/** The open PR from one of the ticket's branches (`{ number, url }`), or null. */
+export function ticketPr(policy, n) {
+  return prOfTicket(openPrs(policy), policy, n);
+}
+
+/**
+ * A lookup ticket number → URL of its open PR (null: none) that reads the open PRs once, on its
+ * first use.
+ */
+export function ticketPrUrls(policy) {
+  let prs = null;
+  return (n) => {
+    prs ??= openPrs(policy);
+    return prOfTicket(prs, policy, n)?.url ?? null;
+  };
 }
 
 /**
