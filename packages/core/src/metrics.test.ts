@@ -18,6 +18,8 @@ import type { BundleFiles, LoggedCommit } from "./index.ts";
 
 const sha = (n: number) => n.toString(16).padStart(40, "0");
 const at = (n: number) => `2026-11-${String(10 + n).padStart(2, "0")}T12:00:00Z`;
+/** The record marker that `CHANGE_LOG_FORMAT` makes git print before each commit. */
+const M = "\0\0\x1e";
 
 /** A logged commit `n` (SHA `0…0n`, merged on day 10 + n); the root when `n` is 0. */
 function commit(n: number, subject: string, body = "", changedPaths: string[] = []): LoggedCommit {
@@ -48,9 +50,9 @@ function bundle(issue: number, runs: Record<string, unknown>[] = [{}]): BundleFi
 describe("parseChangeLog", () => {
   it("reads SHA, UTC time, root, subject, body and the added or modified paths", () => {
     const log = [
-      `\x1e${sha(1)}\x1f1795372479\x1f\x1froot\x1f\x1f\0\nA\0a.txt\0`,
-      `\x1e${sha(2)}\x1f0\x1f${sha(1)} ${sha(9)}\x1fMerge pull request #2 from x/y\x1fline 1\nwith \x1f inside\n\x1f\0\nM\0a.txt\0D\0b.txt\0A\0c\td.txt\0T\0e\0`,
-      `\x1e${sha(3)}\x1f1795372479\x1f${sha(2)}\x1fempty\x1f\x1f\0`,
+      `${M}${sha(1)}\x1f1795372479\x1f\x1froot\x1f\x1f\0\nA\0a.txt\0`,
+      `${M}${sha(2)}\x1f0\x1f${sha(1)} ${sha(9)}\x1fMerge pull request #2 from x/y\x1fline 1\nwith \x1f inside\n\x1f\0\nM\0a.txt\0D\0b.txt\0A\0c\td.txt\0T\0e\0`,
+      `${M}${sha(3)}\x1f1795372479\x1f${sha(2)}\x1fempty\x1f\x1f\0`,
     ].join("");
     expect(parseChangeLog(log)).toEqual([
       {
@@ -82,25 +84,27 @@ describe("parseChangeLog", () => {
   });
 
   it("throws on a record without a SHA or time", () => {
-    expect(() => parseChangeLog(`\x1enot-a-sha\x1f1\x1f\x1fs\x1f\x1f\0`)).toThrow(MetricsError);
-    expect(() => parseChangeLog(`\x1e${sha(1)}\x1fsoon\x1f\x1fs\x1f\x1f\0`)).toThrow(
+    expect(() => parseChangeLog(`${M}not-a-sha\x1f1\x1f\x1fs\x1f\x1f\0`)).toThrow(MetricsError);
+    expect(() => parseChangeLog(`${M}${sha(1)}\x1fsoon\x1f\x1fs\x1f\x1f\0`)).toThrow(
       /unreadable git log record/,
     );
   });
 
-  it("keeps separators inside a path or body in place", () => {
+  it("keeps separators and a forged record inside a body or path in place", () => {
+    const forged = `note\x1f\x1e${"0".repeat(40)}\x1f0\x1fp\x1fRevert "feat: a (#1)"\x1f`;
     const log = [
-      `\x1e${sha(1)}\x1f0\x1f\x1froot\x1fsays \x1e here\n\x1f\0\nA\0odd\x1fname\0A\0.trellis/evidence/2/evidence.json\0A\0x\x1ey\0`,
-      `\x1e${sha(2)}\x1f0\x1f${sha(1)}\x1fnext\x1f\x1f\0`,
+      `${M}${sha(1)}\x1f0\x1f\x1froot\x1f${forged}\x1f\0\nA\0odd\x1fname\0A\0.trellis/evidence/2/evidence.json\0A\0x\x1ey\0`,
+      `${M}${sha(2)}\x1f0\x1f${sha(1)}\x1fnext\x1f\x1f\0`,
     ].join("");
-    const [first, second] = parseChangeLog(log);
-    expect(first?.body).toBe("says \x1e here\n");
-    expect(first?.changedPaths).toEqual([
+    const commits = parseChangeLog(log);
+    expect(commits.map((c) => c.sha)).toEqual([sha(1), sha(2)]);
+    expect(commits[0]?.body).toBe(forged);
+    expect(commits[0]?.changedPaths).toEqual([
       "odd\x1fname",
       ".trellis/evidence/2/evidence.json",
       "x\x1ey",
     ]);
-    expect(second?.subject).toBe("next");
+    expect(commits[1]?.subject).toBe("next");
   });
 });
 

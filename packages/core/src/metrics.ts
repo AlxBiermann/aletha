@@ -6,11 +6,13 @@ import { EVIDENCE_ROOT, EvidenceError, parseEvidenceBundle } from "./evidence.ts
 // `metrics` runs git and hands the output in.
 
 /**
- * The `git log --format` whose output `parseChangeLog` reads, with `-z --name-status`: a record
- * separator, then SHA, committer time (Unix seconds), parents, subject and body, each closed by a
- * unit separator.
+ * The `git log --format` whose output `parseChangeLog` reads, with `-z --name-status`: the record
+ * marker `\0\0\x1e`, then SHA, committer time (Unix seconds), parents, subject and body, each
+ * closed by a unit separator. A commit message holds no NUL and a path is never empty, so neither
+ * can contain the marker: no stored text can start a record.
  */
-export const CHANGE_LOG_FORMAT = "%x1e%H%x1f%ct%x1f%P%x1f%s%x1f%b%x1f";
+export const CHANGE_LOG_FORMAT = "%x00%x00%x1e%H%x1f%ct%x1f%P%x1f%s%x1f%b%x1f";
+const RECORD_MARK = "\0\0\x1e";
 
 /**
  * The CSV header of `trellis metrics changes`, a contract: columns are never renamed, reordered or
@@ -131,18 +133,12 @@ function addedOrModified(tail: string): string[] {
   return paths;
 }
 
-/** Whether `piece` starts like a record: `<sha>\x1f<time>\x1f`. */
-function startsRecord(piece: string): boolean {
-  const [sha = "", time = "", rest] = piece.split("\x1f", 3);
-  return rest !== undefined && SHA.test(sha) && /^\d+$/.test(time);
-}
-
 function parseRecord(record: string): LoggedCommit {
   // A message holds no NUL: the fields end at the first one, the `-z` path list follows.
   const nul = record.includes("\0") ? record.indexOf("\0") : record.length;
   const fields = record.slice(0, nul).split("\x1f");
   const [sha = "", time = "", parents = "", subject = ""] = fields;
-  if (fields.length < 6 || !startsRecord(record)) {
+  if (fields.length < 6 || !SHA.test(sha) || !/^\d+$/.test(time)) {
     throw new MetricsError(`unreadable git log record ${JSON.stringify(record.slice(0, 60))}`);
   }
   return {
@@ -158,18 +154,11 @@ function parseRecord(record: string): LoggedCommit {
 
 /**
  * Parses `git log --first-parent --diff-merges=first-parent --no-renames --name-status -z
- * --format=<CHANGE_LOG_FORMAT>` output, in the order git printed it. A unit separator in a body
- * or path stays in it; a record separator in a message or path is kept too, unless the text after
- * it starts like a record.
+ * --format=<CHANGE_LOG_FORMAT>` output, in the order git printed it. Separators in a body or path
+ * stay in it.
  */
 export function parseChangeLog(output: string): LoggedCommit[] {
-  const records: string[] = [];
-  for (const piece of output.split("\x1e").slice(1)) {
-    if (records.length > 0 && !startsRecord(piece))
-      records.push(`${records.pop() ?? ""}\x1e${piece}`);
-    else records.push(piece);
-  }
-  return records.map(parseRecord);
+  return output.split(RECORD_MARK).slice(1).map(parseRecord);
 }
 
 /** A positive safe integer from a regex group, else null. */

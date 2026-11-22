@@ -111,7 +111,7 @@ export function readFirstParentLog(sha: string, cwd: string): LoggedCommit[] {
     if (!(error instanceof MetricsError)) throw error;
     throw new MetricsFailure([
       `metrics: cannot read the first-parent log of ${sha}: ${error.message}`,
-      "fix: pass a --ref before the commit whose message or paths hold record separators",
+      "fix: git printed a log this command cannot read; report it with the output of `git --version`",
     ]);
   }
 }

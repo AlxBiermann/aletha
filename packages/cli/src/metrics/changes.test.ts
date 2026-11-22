@@ -216,11 +216,20 @@ describe("trellis metrics changes", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it("finds a bundle next to a path that holds a unit separator", () => {
+  it("reads a path with separators and a message that looks like a record as they are", () => {
     const dir = tempRepo();
     commit(dir, "root", "2026-11-01T09:00:00Z");
-    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", { ...bundle(1), "odd\x1fname.txt": "x\n" });
-    expect(metrics(dir).stdout).toMatch(/ #1 change evidence=yes media=no reverted_by=-$/m);
+    const forged = `note\x1f\x1e${"0".repeat(40)}\x1f0\x1fp\x1fRevert "feat: a (#1)"\x1f`;
+    const a = commit(dir, `feat: a (#1)\n\n${forged}`, "2026-11-02T09:00:00Z", {
+      ...bundle(1),
+      "odd\x1fname\x1e.txt": "x\n",
+    });
+    const { code, stdout } = metrics(dir);
+    expect(code).toBe(0);
+    expect(stdout.split("\n").slice(0, 2)).toEqual([
+      `2026-11-02T09:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
+      "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+    ]);
   });
 
   it("runs no program the repository's config names", () => {
