@@ -395,6 +395,15 @@ function hitsTodo(hits) {
 const loginKey = (login) => (login ?? "").replace(/\[bot\]$/, "").toLowerCase();
 
 /**
+ * The logins whose `start --allow-overlap` comments `overlapTodo` trusts: `codeOwner` (may be
+ * absent) and the login that runs `start`, the App's bot (`facts` from `announceIdentity`) or,
+ * under the shared identity, `whoami()` (the ambient login, or null when unknown; read only then).
+ */
+export function overlapAuthors(facts, codeOwner, whoami) {
+  return [codeOwner, facts.kind === "app" ? facts.login : whoami()].filter(Boolean);
+}
+
+/**
  * The owner's to-do from the newest issue comment `start --allow-overlap` posted (`comments`: as
  * `gh issue view --json comments` lists them, oldest first), or null without one. Only comments
  * by one of `authors` (the logins that run `start`: the App, the owner) count.

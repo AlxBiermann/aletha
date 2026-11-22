@@ -8,6 +8,7 @@ import {
   judgeKnowsSummary,
   lintSummary,
   ownerTodos,
+  overlapAuthors,
   overlapTodo,
   parseSummary,
   summaryDecision,
@@ -393,6 +394,25 @@ describe("overlap todo", () => {
     expect(overlapTodo([own, owner], authors)).toContain(": the owner's reason. If one");
     // Under the shared login only the owner's account starts tickets.
     expect(overlapTodo([own], ["AlxBiermann", undefined])).toBeNull();
+  });
+
+  it("trusts the code owner and whoever runs start: the App, or the ambient login when shared", () => {
+    const app = { kind: "app", login: "trellis-ai-workflow-agent[bot]" };
+    const noLookup = () => {
+      throw new Error("ambient login read");
+    };
+    expect(overlapAuthors(app, "AlxBiermann", noLookup)).toEqual(authors);
+    const shared = { kind: "shared", reason: "identity.agent is shared" };
+    expect(overlapAuthors(shared, undefined, () => "someone")).toEqual(["someone"]);
+    expect(overlapAuthors(shared, "AlxBiermann", () => null)).toEqual(["AlxBiermann"]);
+    // A repo without codeOwner, whose shared login started the ticket: the comment still counts.
+    const own = started("#20 `a` ∩ `a`", "the shared login's reason", "someone");
+    expect(
+      overlapTodo(
+        [own],
+        overlapAuthors(shared, undefined, () => "someone"),
+      ),
+    ).toContain(": the shared login's reason. If one");
   });
 
   it("says so when the reason line is missing", () => {

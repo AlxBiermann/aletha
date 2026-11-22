@@ -75,7 +75,13 @@ import {
   worktreeStartArgs,
 } from "./ticket/overlap.mjs";
 import { SCOPE_GRAMMAR_FILE, legacyScopeNotice, predatesScopeGrammar } from "./ticket/scope.mjs";
-import { judgeKnowsSummary, overlapTodo, summaryDecision } from "./ticket/summary.mjs";
+import {
+  OVERLAP_COMMENT,
+  judgeKnowsSummary,
+  overlapAuthors,
+  overlapTodo,
+  summaryDecision,
+} from "./ticket/summary.mjs";
 import {
   criteriaHash,
   criteriaRequired,
@@ -1557,6 +1563,19 @@ function pushBranch({ branch, runsGate }) {
   }
 }
 
+/** The login the ambient `gh` acts as (the shared identity), or null when it cannot be read. */
+function ambientLogin() {
+  const result = gh(["api", "user", "--jq", ".login"]);
+  return result.code === 0 ? result.stdout.trim() || null : null;
+}
+
+/** The owner's to-do of an `--allow-overlap` start (null: none); reads a login only for one. */
+function shipOverlapTodo({ issue, facts, policy }) {
+  const comments = issue.comments ?? [];
+  if (!comments.some((comment) => (comment.body ?? "").startsWith(OVERLAP_COMMENT))) return null;
+  return overlapTodo(comments, overlapAuthors(facts, policy.codeOwner, ambientLogin));
+}
+
 /**
  * (6) pull request; protection comes from main's policy and this branch's, never this one alone.
  * A new PR shows the to-dos known now and is edited once the plan settles only if they change;
@@ -1577,8 +1596,7 @@ function openShipPr(s) {
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
-    // The logins that run `start`: the App (when acting as it) and the owner (also the shared login).
-    overlap: overlapTodo(s.issue.comments ?? [], [policy.codeOwner, facts.login]),
+    overlap: shipOverlapTodo(s),
     policy,
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };
