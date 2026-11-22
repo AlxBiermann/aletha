@@ -1289,12 +1289,14 @@ Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_fla
 exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
 a `not measured:` line saying so.
 
-Safety and determinism: the command runs only reading git commands (`rev-parse`, one `log`, then
-one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace objects,
-signature display, external diff, textconv and fsmonitor off, so no config of the repository it
-reads can start a program. Dates are UTC, independent of locale and time zone. A shallow clone is
-refused (its history is cut off, so every count would be wrong), as are an unknown ref and a
-directory outside a git repository.
+Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
+`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+objects, signature display, external diff, textconv, fsmonitor and lazy fetch
+(`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
+start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
+(its history is cut off, so every count would be wrong), and so is a partial clone (reading a
+bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
+repository.
 
 ## Maturity levels
 

@@ -38,9 +38,10 @@ status: verified
   and one RFC 4180 row per change (LF line ends, a field quoted only when it holds a comma, a
   quote or a line break); the last seven columns stay empty: not measured.
 - Refusals, exit 1 with nothing on stdout: outside a git repository, a shallow clone
-  (`metrics changes: this repository is a shallow clone; …`, naming `git fetch --unshallow`), an
-  unknown ref (`metrics changes: unknown ref "<ref>"; …`, also any ref starting with `-`), an
-  unknown `--format` (commander names the option and the value).
+  (`metrics changes: this repository is a shallow clone; …`, naming `git fetch --unshallow`), a
+  partial clone (`metrics changes: this repository is a partial clone; …`), an unknown ref
+  (`metrics changes: unknown ref "<ref>"; …`, also any ref starting with `-`), an unknown
+  `--format` (commander names the option and the value).
 
 ## How to get to it (user POV)
 
@@ -72,10 +73,15 @@ unknown ref.
   only the one that carries the bundle has evidence.
 - A revert re-adds or removes the bundle files of what it reverts: a re-land that restores a
   bundle is judged like any commit (the driver's `(#7)` re-adds the failed-run bundle: `invalid`).
-- Git never starts a program from the repository being read: signature display, external diff,
-  textconv, fsmonitor, the pager and replace objects are off, and bundles are read with
-  `git cat-file blob`. `diff.relative` is overridden, so the command works from a subdirectory.
+- Git never starts a program from the repository being read and never goes online: signature
+  display, external diff, textconv, fsmonitor, the pager, replace objects and lazy fetch
+  (`GIT_NO_LAZY_FETCH=1`) are off, and bundles are read with `git cat-file blob`. `diff.relative`
+  is overridden, so the command works from a subdirectory. The unit tests probe signature
+  display, external diff, textconv and fsmonitor with a repository config that would run a
+  script, and a partial clone whose `core.sshCommand` would run one.
 - A shallow clone is refused, not read: its cut-off history would give wrong counts. In CI check
-  out with `fetch-depth: 0`.
+  out with `fetch-depth: 0`. A partial clone (`--filter`) is refused too: reading a bundle would
+  fetch the missing blob from its remote. The driver covers the shallow clone, the unit tests the
+  partial one.
 - `sha7` in the text output is the first seven characters, not git's unique abbreviation, so it
   is the same in every clone.

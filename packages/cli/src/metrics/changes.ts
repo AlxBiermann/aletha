@@ -14,8 +14,9 @@ export interface ChangesOptions {
 
 /**
  * The rows of the first-parent history of `ref` in the repository at `cwd`, oldest first, and the
- * full SHA `ref` named. Throws a `MetricsFailure` outside a git repository, in a shallow clone and
- * for an unknown ref. Reads git only; runs nothing from the repository.
+ * full SHA `ref` named. Throws a `MetricsFailure` outside a git repository, in a shallow or
+ * partial clone, for an unknown ref and for a log it cannot read. Reads git only, offline; runs
+ * nothing from the repository.
  */
 export function readChanges(ref: string, cwd: string): { sha: string; rows: ChangeRow[] } {
   const sha = resolveRef(COMMAND, ref, cwd);

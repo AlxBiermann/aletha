@@ -91,16 +91,7 @@ export {
   prNumber,
   revertTarget,
 } from "./metrics.ts";
-export type {
-  BundleEntry,
-  BundleFiles,
-  BundleReader,
-  ChangeRow,
-  ChangesColumn,
-  ChangesTotals,
-  EvidenceState,
-  LoggedCommit,
-} from "./metrics.ts";
+export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";

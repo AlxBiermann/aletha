@@ -131,10 +131,18 @@ function addedOrModified(tail: string): string[] {
   return paths;
 }
 
+/** Whether `piece` starts like a record: `<sha>\x1f<time>\x1f`. */
+function startsRecord(piece: string): boolean {
+  const [sha = "", time = "", rest] = piece.split("\x1f", 3);
+  return rest !== undefined && SHA.test(sha) && /^\d+$/.test(time);
+}
+
 function parseRecord(record: string): LoggedCommit {
-  const fields = record.split("\x1f");
+  // A message holds no NUL: the fields end at the first one, the `-z` path list follows.
+  const nul = record.includes("\0") ? record.indexOf("\0") : record.length;
+  const fields = record.slice(0, nul).split("\x1f");
   const [sha = "", time = "", parents = "", subject = ""] = fields;
-  if (fields.length < 6 || !SHA.test(sha) || !/^\d+$/.test(time)) {
+  if (fields.length < 6 || !startsRecord(record)) {
     throw new MetricsError(`unreadable git log record ${JSON.stringify(record.slice(0, 60))}`);
   }
   return {
@@ -144,17 +152,24 @@ function parseRecord(record: string): LoggedCommit {
     root: parents.trim() === "",
     subject,
     body: fields.slice(4, -1).join("\x1f"),
-    changedPaths: addedOrModified(fields.at(-1) ?? ""),
+    changedPaths: addedOrModified(record.slice(nul)),
   };
 }
 
 /**
  * Parses `git log --first-parent --diff-merges=first-parent --no-renames --name-status -z
- * --format=<CHANGE_LOG_FORMAT>` output, in the order git printed it. A body may hold a unit
- * separator; a record separator in a message breaks the record and throws.
+ * --format=<CHANGE_LOG_FORMAT>` output, in the order git printed it. A unit separator in a body
+ * or path stays in it; a record separator in a message or path is kept too, unless the text after
+ * it starts like a record.
  */
 export function parseChangeLog(output: string): LoggedCommit[] {
-  return output.split("\x1e").slice(1).map(parseRecord);
+  const records: string[] = [];
+  for (const piece of output.split("\x1e").slice(1)) {
+    if (records.length > 0 && !startsRecord(piece))
+      records.push(`${records.pop() ?? ""}\x1e${piece}`);
+    else records.push(piece);
+  }
+  return records.map(parseRecord);
 }
 
 /** A positive safe integer from a regex group, else null. */

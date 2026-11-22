@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { CHANGE_LOG_FORMAT, evidenceDir, parseChangeLog } from "@trellis/core";
+import { CHANGE_LOG_FORMAT, MetricsError, evidenceDir, parseChangeLog } from "@trellis/core";
 import type { BundleEntry, BundleFiles, LoggedCommit } from "@trellis/core";
 
 /** A refusal of a `metrics` command: its lines go to stderr and the command exits 1. */
@@ -28,11 +28,15 @@ const SAFE = [
   "i18n.logOutputEncoding=UTF-8",
 ];
 
+/** No fetch of a missing object from a promisor remote (it would go online and run ssh). */
+const ENV = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+
 /** Runs a reading git command in `cwd`; stdout, or `null` on a non-zero exit with `allowFailure`. */
 function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
   const result = spawnSync("git", [...SAFE, ...args], {
     cwd,
     encoding: "utf8",
+    env: ENV,
     maxBuffer: 256 * 1024 * 1024,
   });
   if (result.error) throw new MetricsFailure([`metrics: cannot run git: ${result.error.message}`]);
@@ -41,9 +45,26 @@ function git(args: readonly string[], cwd: string, allowFailure = false): string
   throw new MetricsFailure([`metrics: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
 }
 
+/** Refuses a clone whose history or objects are incomplete: a shallow or a partial clone. */
+function refuseIncomplete(command: string, cwd: string): void {
+  if (git(["rev-parse", "--is-shallow-repository"], cwd)?.trim() === "true") {
+    throw new MetricsFailure([
+      `${command}: this repository is a shallow clone; its history is cut off, so every count would be wrong`,
+      "fix: run `git fetch --unshallow`, then try again",
+    ]);
+  }
+  const promisor = "^(extensions\\.partialclone|remote\\..*\\.promisor)$";
+  if (git(["config", "--get-regexp", promisor], cwd, true) !== null) {
+    throw new MetricsFailure([
+      `${command}: this repository is a partial clone; reading its bundles would fetch missing objects from its remote`,
+      "fix: run it in a full clone (`git clone` without `--filter`)",
+    ]);
+  }
+}
+
 /**
  * The full SHA of `ref` in the repository at `cwd`. Refuses a directory outside a git repository,
- * a shallow clone (its history is cut off) and a ref that names no commit.
+ * a shallow or partial clone and a ref that names no commit.
  */
 export function resolveRef(command: string, ref: string, cwd: string): string {
   if (git(["rev-parse", "--git-dir"], cwd, true) === null) {
@@ -51,12 +72,7 @@ export function resolveRef(command: string, ref: string, cwd: string): string {
       `${command}: not inside a git repository; run it in the clone whose history to read`,
     ]);
   }
-  if (git(["rev-parse", "--is-shallow-repository"], cwd)?.trim() === "true") {
-    throw new MetricsFailure([
-      `${command}: this repository is a shallow clone; its history is cut off, so every count would be wrong`,
-      "fix: run `git fetch --unshallow`, then try again",
-    ]);
-  }
+  refuseIncomplete(command, cwd);
   const sha = ref.startsWith("-")
     ? null
     : git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], cwd, true);
@@ -89,7 +105,15 @@ export function readFirstParentLog(sha: string, cwd: string): LoggedCommit[] {
     ],
     cwd,
   );
-  return parseChangeLog(log ?? "");
+  try {
+    return parseChangeLog(log ?? "");
+  } catch (error) {
+    if (!(error instanceof MetricsError)) throw error;
+    throw new MetricsFailure([
+      `metrics: cannot read the first-parent log of ${sha}: ${error.message}`,
+      "fix: pass a --ref before the commit whose message or paths hold record separators",
+    ]);
+  }
 }
 
 /** One `git ls-tree -z` line: `<mode> <type> <oid>\t<path>`. */

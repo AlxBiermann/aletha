@@ -194,13 +194,39 @@ describe("trellis metrics changes", () => {
     expect(outside.stderr).toContain("metrics changes: not inside a git repository");
   });
 
+  it("refuses a partial clone without fetching from its remote", () => {
+    const source = tempRepo();
+    squashHistory(source);
+    git(source, ["config", "uploadpack.allowFilter", "true"]);
+    const clone = join(tempDir(), "clone");
+    git(tmpdir(), [
+      "clone",
+      "-q",
+      "--no-checkout",
+      "--filter=blob:none",
+      `file://${source}`,
+      clone,
+    ]);
+    const { marker, script } = probe();
+    git(clone, ["config", "core.sshCommand", script]);
+    git(clone, ["config", "remote.origin.url", "ssh://example.invalid/x"]);
+    const partial = metrics(clone);
+    expect([partial.code, partial.stdout]).toEqual([1, ""]);
+    expect(partial.stderr).toMatch(/^metrics changes: this repository is a partial clone;/);
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("finds a bundle next to a path that holds a unit separator", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", { ...bundle(1), "odd\x1fname.txt": "x\n" });
+    expect(metrics(dir).stdout).toMatch(/ #1 change evidence=yes media=no reverted_by=-$/m);
+  });
+
   it("runs no program the repository's config names", () => {
     const dir = tempRepo();
     squashHistory(dir);
-    const marker = join(tempDir(), "ran");
-    const script = join(tempDir(), "probe.sh");
-    writeFileSync(script, `#!/bin/sh\necho "$0 $*" >> '${marker}'\nexit 1\n`);
-    chmodSync(script, 0o755);
+    const { marker, script } = probe();
     // A commit with a signature, so that log.showSignature would call gpg.program.
     const raw = git(dir, ["cat-file", "commit", "HEAD"]);
     const signed = raw.replace(
@@ -213,8 +239,7 @@ describe("trellis metrics changes", () => {
       ["log.showSignature", "true"],
       ["gpg.program", script],
       ["core.fsmonitor", script],
-      ["core.pager", script],
-      ["pager.log", script],
+      // No pager probe: git starts none without a terminal; `--no-pager` covers a terminal.
       ["diff.external", script],
       ["diff.probe.textconv", script],
       ["core.attributesFile", join(dir, ".git/probe-attributes")],
@@ -233,3 +258,12 @@ describe("trellis metrics changes", () => {
     expect(existsSync(marker)).toBe(false);
   });
 });
+
+/** A script that records each call in `marker` and fails; `marker` exists only once it ran. */
+function probe() {
+  const marker = join(tempDir(), "ran");
+  const script = join(tempDir(), "probe.sh");
+  writeFileSync(script, `#!/bin/sh\necho "$0 $*" >> '${marker}'\nexit 1\n`);
+  chmodSync(script, 0o755);
+  return { marker, script };
+}

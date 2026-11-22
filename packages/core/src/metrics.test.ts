@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   CHANGES_COLUMNS,
+  CHANGES_NOT_MEASURED,
   MetricsError,
   changeRows,
   changedBundleIssues,
   changesCsv,
   changesText,
+  changesTotals,
   checkBundle,
   formatCsv,
   parseChangeLog,
@@ -84,6 +86,21 @@ describe("parseChangeLog", () => {
     expect(() => parseChangeLog(`\x1e${sha(1)}\x1fsoon\x1f\x1fs\x1f\x1f\0`)).toThrow(
       /unreadable git log record/,
     );
+  });
+
+  it("keeps separators inside a path or body in place", () => {
+    const log = [
+      `\x1e${sha(1)}\x1f0\x1f\x1froot\x1fsays \x1e here\n\x1f\0\nA\0odd\x1fname\0A\0.trellis/evidence/2/evidence.json\0A\0x\x1ey\0`,
+      `\x1e${sha(2)}\x1f0\x1f${sha(1)}\x1fnext\x1f\x1f\0`,
+    ].join("");
+    const [first, second] = parseChangeLog(log);
+    expect(first?.body).toBe("says \x1e here\n");
+    expect(first?.changedPaths).toEqual([
+      "odd\x1fname",
+      ".trellis/evidence/2/evidence.json",
+      "x\x1ey",
+    ]);
+    expect(second?.subject).toBe("next");
   });
 });
 
@@ -280,9 +297,19 @@ describe("CSV", () => {
       [
         `${at(1)} 0000000 #1 change evidence=no media=no reverted_by=-`,
         "1 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)",
+        CHANGES_NOT_MEASURED,
         "",
       ].join("\n"),
     );
+    expect(CHANGES_NOT_MEASURED).toBe(
+      "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)",
+    );
+    expect(changesTotals(rows)).toEqual({
+      changes: 1,
+      withEvidence: 0,
+      withMediaEvidence: 0,
+      reverted: 0,
+      unresolvedReverts: 0,
+    });
   });
 });
