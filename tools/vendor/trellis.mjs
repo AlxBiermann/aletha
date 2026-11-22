@@ -8486,6 +8486,7 @@ function isRepoPath(path) {
 }
 const REPO_PATH_MESSAGE = "expected a repo-relative POSIX path (no leading /, no empty, . or .. segment)";
 const PROTO = "__proto__";
+const RULE_ID_MESSAGE = "expected a non-empty rule id";
 const baselineSchema = strictObject({
 	schema: literal(1),
 	counts: unknown().superRefine((counts, ctx) => {
@@ -8501,7 +8502,30 @@ const baselineSchema = strictObject({
 				});
 			}
 		}
-	}).pipe(record(string().refine(isRepoPath, REPO_PATH_MESSAGE), record(string().min(1, "expected a non-empty rule id"), number().int().positive("expected a positive integer; zero counts are omitted")).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file")))
+	}).pipe(record(string().refine(isRepoPath, REPO_PATH_MESSAGE), record(string().min(1, RULE_ID_MESSAGE), number().int().positive("expected a positive integer; zero counts are omitted")).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file"))),
+	cleared: array(string().min(1, RULE_ID_MESSAGE)).min(1, "expected at least one rule id; omit the key").optional()
+}).superRefine(({ counts, cleared = [] }, ctx) => {
+	const seen = /* @__PURE__ */ new Set();
+	cleared.forEach((rule, index) => {
+		const path = ["cleared", index];
+		if (seen.has(rule)) ctx.addIssue({
+			code: "custom",
+			path,
+			message: `duplicate ${rule}`
+		});
+		seen.add(rule);
+		const file = Object.keys(counts).find((key) => {
+			const rules = counts[key] ?? {};
+			return Object.hasOwn(rules, rule) && (rules[rule] ?? 0) > 0;
+		});
+		if (file === void 0) return;
+		const message = `${rule} still has a count in ${file}; a rule is cleared only when no file has one`;
+		ctx.addIssue({
+			code: "custom",
+			path,
+			message
+		});
+	});
 });
 const eslintMessageSchema = object({
 	ruleId: string().min(1, "expected a non-empty rule id or null").nullable(),
@@ -8528,18 +8552,27 @@ function parseWith$1(schema, input) {
 }
 /** Validates parsed JSON against the baseline schema; throws a `RatchetInputError` per key path. */
 function parseBaseline(input) {
-	const { counts } = parseWith$1(baselineSchema, input);
+	const { counts, cleared = [] } = parseWith$1(baselineSchema, input);
 	return {
 		schema: 1,
-		counts: new Map(Object.entries(counts).map(([file, rules]) => [file, new Map(Object.entries(rules))]))
+		counts: new Map(Object.entries(counts).map(([file, rules]) => [file, new Map(Object.entries(rules))])),
+		cleared: new Set(cleared)
 	};
 }
+/** The rule ids with a positive count in at least one file of `counts`. */
+function countedRules(counts) {
+	const rules = /* @__PURE__ */ new Set();
+	for (const perFile of counts.values()) for (const [rule, count] of perFile) if (count > 0) rules.add(rule);
+	return rules;
+}
 /**
-* The canonical text of a baseline holding `counts`: files and rules sorted by code unit, zero
-* counts and files without counts left out, 2-space JSON with a trailing newline. Equal counts give
-* equal bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
+* The canonical text of a baseline holding `counts` and `cleared`: files and rules sorted by code
+* unit, zero counts and files without counts left out, 2-space JSON with a trailing newline. The
+* `cleared` key follows `counts` only when a cleared rule has no count (sorted, each once), so a
+* baseline without one keeps the bytes it had before the key existed. Equal input gives equal
+* bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
 */
-function serializeBaseline(counts) {
+function serializeBaseline(counts, cleared = /* @__PURE__ */ new Set()) {
 	const files = [...counts.keys()].sort().flatMap((file) => {
 		const rules = counts.get(file) ?? /* @__PURE__ */ new Map();
 		const entries = [...rules.keys()].sort().flatMap((rule) => {
@@ -8548,7 +8581,11 @@ function serializeBaseline(counts) {
 		});
 		return entries.length === 0 ? [] : [`    ${JSON.stringify(file)}: {\n${entries.join(",\n")}\n    }`];
 	});
-	return `{\n  "schema": 1,\n  "counts": ${files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`}\n}\n`;
+	const body = files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`;
+	const counted = countedRules(counts);
+	const zero = [...cleared].filter((rule) => !counted.has(rule)).sort();
+	const list = zero.map((rule) => `    ${JSON.stringify(rule)}`).join(",\n");
+	return `{\n  "schema": 1,\n  "counts": ${body}${zero.length === 0 ? "" : `,\n  "cleared": [\n${list}\n  ]`}\n}\n`;
 }
 /** Validates parsed `eslint -f json` output; throws a `RatchetInputError` per problem. */
 function parseEslintResults(input) {
@@ -8607,6 +8644,58 @@ function compareCounts(current, allowed) {
 	return {
 		grown,
 		shrunk
+	};
+}
+/** Every rule id `baseline` knows: a rule with a count in some file, or one under `cleared`. */
+function knownRules({ counts, cleared }) {
+	return /* @__PURE__ */ new Set([...countedRules(counts), ...cleared]);
+}
+/**
+* The `cleared` rules of the baseline that replaces `before` with `counts`: every rule `before`
+* knows that has no count left in `counts`. A rule stays known after its last violation is fixed,
+* so it can never come back as a new rule.
+*/
+function clearedRules(before, counts) {
+	const counted = countedRules(counts);
+	return new Set([...knownRules(before)].filter((rule) => !counted.has(rule)));
+}
+/**
+* The rules `base` knows and `branch` does not, sorted by code unit. A baseline that drops a known
+* rule (from `cleared`, say) would let a later admission take it in as new.
+*/
+function forgottenRules(base, branch) {
+	const kept = knownRules(branch);
+	return [...knownRules(base)].filter((rule) => !kept.has(rule)).sort();
+}
+/**
+* Splits `grown` (from `compareCounts`) by `known`, the rules of the reference baseline. The
+* changes of a rule `known` lacks are admitted, summed per rule and sorted by rule id (code unit
+* order); every change of a known rule is refused, in `grown`'s order. So admitting never raises a
+* count of a rule the reference baseline knows.
+*/
+function admitNewRules(grown, known) {
+	const totals = /* @__PURE__ */ new Map();
+	const refused = [];
+	for (const change of grown) {
+		if (known.has(change.rule)) {
+			refused.push(change);
+			continue;
+		}
+		const total = totals.get(change.rule) ?? {
+			count: 0,
+			files: 0
+		};
+		totals.set(change.rule, {
+			count: total.count + change.current,
+			files: total.files + 1
+		});
+	}
+	return {
+		admitted: [...totals].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([rule, total]) => ({
+			rule,
+			...total
+		})),
+		refused
 	};
 }
 // packages/core/src/codeowners.ts
@@ -11752,16 +11841,33 @@ var RatchetFailure = class extends Error {
 function errorText(error) {
 	return error instanceof Error ? error.message : String(error);
 }
-/** Parses baseline JSON `text`; a refusal starts with `header` and names each key path. */
+/**
+* Parses baseline JSON `text` into its counts and cleared rules; a refusal starts with `header` and
+* names each key path.
+*/
 function parseBaselineText(text, header) {
 	try {
-		return parseBaseline(JSON.parse(text)).counts;
+		const { counts, cleared } = parseBaseline(JSON.parse(text));
+		return {
+			counts,
+			cleared
+		};
 	} catch (error) {
 		throw new RatchetFailure([header, ...(error instanceof RatchetInputError ? error.issues : [errorText(error)]).map((line) => `  ${line}`)]);
 	}
 }
+/**
+* The line after a refusal that names `rules`, which `whose` baseline does not know, and `how` they
+* could enter it; no line without such rules. Admitting is the one way a count may rise, so the
+* line says that it is the owner's call.
+*/
+function newRuleNote(rules, whose, how) {
+	if (rules.length === 0) return [];
+	return [`new rule(s) unknown to ${whose}: ${rules.join(", ")}; a rule just turned on ${how}, in a change the owner merges`];
+}
 // packages/cli/src/ratchet/base.ts
 const FIX_BASE = "fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision";
+const FIX_FORGOTTEN = "fix: keep every rule the base knows; a rule without counts stays under \"cleared\", where `trellis ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 /** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */
 function git(args) {
@@ -11844,12 +11950,56 @@ function baseBlob(commit, path, spec) {
 	if (type !== "blob" || !REGULAR_FILE.includes(mode)) throw new RatchetFailure([`base baseline invalid: ${spec}`, `  not a regular file (mode ${mode})`]);
 	return oid;
 }
+/** One line per count above the base, a summary and the fix; no lines without such counts. */
+function grownLines(grown, { path, ref, spec }) {
+	if (grown.length === 0) return [];
+	return [
+		...grown.map(({ file, rule, current, allowed }) => `${file}: ${rule} ${String(current)} > ${String(allowed)} allowed on ${ref}`),
+		`ratchet check failed: ${String(grown.length)} count(s) of ${path} above ${spec}`,
+		FIX_BASE
+	];
+}
+/** One line per rule the base knows and the baseline lost, a summary and the fix. */
+function forgottenLines(forgotten, { path, spec }) {
+	if (forgotten.length === 0) return [];
+	return [
+		...forgotten.map((rule) => `${rule}: known to ${spec}, missing from ${path}`),
+		`ratchet check failed: ${String(forgotten.length)} rule(s) known to ${spec} missing from ${path}`,
+		FIX_FORGOTTEN
+	];
+}
 /**
-* Compares the baseline at `baselinePath` (its `counts`) with the same file at `ref`. Fails on
-* every count above the base; a base without the file has nothing to compare. A ref that is no
-* commit and a base file that fails the schema are refusals.
+* Judges `branch` against `base`: every count above the base fails, except, with `admit`, the
+* counts of rules the base does not know (each reported as admitted); a rule the base knows and
+* the branch lost fails too.
 */
-function compareWithBase(baselinePath, counts, ref) {
+function judgeBase(branch, base, admit, where) {
+	const { grown } = compareCounts(branch.counts, base.counts);
+	const split = admitNewRules(grown, knownRules(base));
+	const refused = admit ? split.refused : grown;
+	const forgotten = forgottenRules(base, branch);
+	if (refused.length === 0 && forgotten.length === 0) return {
+		failed: false,
+		lines: [...(admit ? split.admitted : []).map(({ rule, count, files }) => `ratchet base: new rule ${rule} admitted: ${String(count)} count(s) in ${String(files)} file(s), not in ${where.ref}'s baseline`), `ratchet base ok: ${where.path} is within ${where.ref}`]
+	};
+	const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
+	const how = "is admitted only with `--admit-new-rules`";
+	return {
+		failed: true,
+		lines: [
+			...grownLines(refused, where),
+			...newRuleNote(unadmitted, `${where.ref}'s baseline`, how),
+			...forgottenLines(forgotten, where)
+		]
+	};
+}
+/**
+* Compares the baseline at `baselinePath` (`branch`) with the same file at `ref`. Fails on every
+* count above the base (with `admit`, except those of rules the base does not know) and on every
+* rule the base knows that `branch` lost; a base without the file has nothing to compare. A ref
+* that is no commit and a base file that fails the schema are refusals.
+*/
+function compareWithBase(baselinePath, branch, ref, admit) {
 	const path = repoRelative(baselinePath);
 	const commit = resolveCommit(ref);
 	const spec = `${ref}:${path}`;
@@ -11864,19 +12014,11 @@ function compareWithBase(baselinePath, counts, ref) {
 		oid
 	]);
 	if (!blob.ok) throw new RatchetFailure([`ratchet: cannot read ${spec}: ${blob.stderr}`]);
-	const { grown } = compareCounts(counts, parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`));
-	if (grown.length === 0) return {
-		failed: false,
-		lines: [`ratchet base ok: ${baselinePath} is within ${ref}`]
-	};
-	return {
-		failed: true,
-		lines: [
-			...grown.map(({ file, rule, current, allowed: max }) => `${file}: ${rule} ${String(current)} > ${String(max)} allowed on ${ref}`),
-			`ratchet check failed: ${String(grown.length)} count(s) of ${baselinePath} above ${spec}`,
-			FIX_BASE
-		]
-	};
+	return judgeBase(branch, parseBaselineText(blob.stdout, `base baseline invalid: ${spec}`), admit, {
+		path: baselinePath,
+		ref,
+		spec
+	});
 }
 // packages/cli/src/ratchet/messages.ts
 /** At most this many messages are printed under one offender line. */
@@ -11930,6 +12072,7 @@ function messageLines({ file, rule }, index) {
 // packages/cli/src/ratchet/ratchet.ts
 const FIX_GROWN = "fix: fix the new violation at its cause; the baseline only shrinks";
 const FIX_RULE_LESS = "fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the unused disable directive, or stop passing ignored files";
+const ADMIT_HOW = "enters it only with `trellis ratchet update --admit-new-rules`";
 /**
 * `filePath` (absolute, or relative to `root`) as a repo-relative POSIX path, or `null` when it is
 * `root` itself or lies outside it. ESLint writes `filePath`s under `process.cwd()`, which has its
@@ -11966,7 +12109,7 @@ function readLinted(path) {
 		messages: indexMessages(files)
 	};
 }
-/** Reads and validates the baseline at `path`; returns its text and counts. */
+/** Reads and validates the baseline at `path`; returns its text, counts and cleared rules. */
 function readBaseline(path) {
 	let text;
 	try {
@@ -11977,7 +12120,7 @@ function readBaseline(path) {
 	}
 	return {
 		text,
-		counts: parseBaselineText(text, `baseline invalid: ${path}`)
+		...parseBaselineText(text, `baseline invalid: ${path}`)
 	};
 }
 function total(counts) {
@@ -12002,47 +12145,82 @@ function offenderReport(grown, { ruleLess, messages }, verdict) {
 * `compareWithBase`, or `null` without a base. A refusal from it (unknown ref, invalid base file)
 * keeps the `counted` report in front, so neither report is lost.
 */
-function compareBase(base, baselinePath, counts, counted) {
-	if (base === void 0) return null;
+function compareBase(run, branch, counted) {
+	if (run.base === void 0) return null;
 	try {
-		return compareWithBase(baselinePath, counts, base);
+		return compareWithBase(run.baseline, branch, run.base, run.admit);
 	} catch (error) {
 		if (error instanceof RatchetFailure) throw new RatchetFailure([...counted, ...error.lines]);
 		throw error;
 	}
 }
-/** With `base`, the baseline is also compared with the same file at that ref (`compareWithBase`). */
-function check(eslintJson, baselinePath, base) {
-	const linted = readLinted(eslintJson);
-	const baseline = readBaseline(baselinePath);
+/**
+* With `base`, the baseline is also compared with the same file at that ref (`compareWithBase`);
+* `admit` lets counts of rules the base does not know pass there. A count of a rule the baseline
+* does not know adds the line naming `--admit-new-rules`.
+*/
+function check(run) {
+	const linted = readLinted(run.eslintJson);
+	const baseline = readBaseline(run.baseline);
 	const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
 	const failed = grown.length > 0 || linted.ruleLess.length > 0;
-	const counted = failed ? offenderReport(grown, linted, "ratchet check failed") : [];
-	const based = compareBase(base, baselinePath, baseline.counts, counted);
+	const unknown = admitNewRules(grown, knownRules(baseline)).admitted.map(({ rule }) => rule);
+	const counted = failed ? [...offenderReport(grown, linted, "ratchet check failed"), ...newRuleNote(unknown, "the baseline", ADMIT_HOW)] : [];
+	const based = compareBase(run, baseline, counted);
 	if (failed || based?.failed === true) throw new RatchetFailure([...counted, ...based?.failed === true ? based.lines : []]);
 	const below = shrunk.length === 0 ? "" : `; ${String(shrunk.length)} count(s) below it, run \`trellis ratchet update\` to lower it`;
-	console.log(`ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${baselinePath}${below}`);
+	console.log(`ratchet ok: ${String(linted.files)} file(s) linted, ${String(total(linted.counts))} violation(s) within the baseline ${run.baseline}${below}`);
 	for (const line of based?.lines ?? []) console.log(line);
 }
-function update(eslintJson, baselinePath) {
-	const linted = readLinted(eslintJson);
-	const baseline = readBaseline(baselinePath);
-	const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
-	if (grown.length > 0 || linted.ruleLess.length > 0) throw new RatchetFailure([...offenderReport(grown, linted, "ratchet update refused"), `ratchet update: nothing written to ${baselinePath}`]);
-	const text = serializeBaseline(linted.counts);
-	if (text === baseline.text) {
-		console.log(`ratchet update: ${baselinePath} unchanged`);
-		return;
+/**
+* The rules `update` admits, or a refusal: a grown count of a rule the baseline knows (of any rule
+* without `admit`), a message without a rule id, or `admit` with no new rule. So admitting never
+* raises a known rule's count and a second admission of the same counts writes nothing.
+*/
+function admissible({ eslintJson, baseline: path, admit }, linted, baseline, grown) {
+	const split = admitNewRules(grown, knownRules(baseline));
+	const refused = admit ? split.refused : grown;
+	if (refused.length > 0 || linted.ruleLess.length > 0) {
+		const unadmitted = admit ? [] : split.admitted.map(({ rule }) => rule);
+		throw new RatchetFailure([
+			...offenderReport(refused, linted, "ratchet update refused"),
+			...newRuleNote(unadmitted, "the baseline", ADMIT_HOW),
+			`ratchet update: nothing written to ${path}`
+		]);
 	}
-	const temp = `${baselinePath}.${String(process.pid)}.tmp`;
+	if (!admit) return [];
+	if (split.admitted.length === 0) throw new RatchetFailure([`ratchet update --admit-new-rules: no new rule: every rule in ${eslintJson} is known to ${path}; nothing written (\`trellis ratchet update\` lowers counts)`]);
+	return split.admitted;
+}
+/** Writes `text` to `path` through a temp file and a rename, so no reader sees half a baseline. */
+function writeBaseline(path, text) {
+	const temp = `${path}.${String(process.pid)}.tmp`;
 	try {
 		writeFileSync(temp, text);
-		renameSync(temp, baselinePath);
+		renameSync(temp, path);
 	} finally {
 		rmSync(temp, { force: true });
 	}
+}
+/**
+* Writes the current counts when none grew (with `admit`, also those of rules the baseline does
+* not know). A rule whose last count went to zero stays known under `cleared`.
+*/
+function update(run) {
+	const linted = readLinted(run.eslintJson);
+	const baseline = readBaseline(run.baseline);
+	const { grown, shrunk } = compareCounts(linted.counts, baseline.counts);
+	const admitted = admissible(run, linted, baseline, grown);
+	const text = serializeBaseline(linted.counts, clearedRules(baseline, linted.counts));
+	if (text === baseline.text) {
+		console.log(`ratchet update: ${run.baseline} unchanged`);
+		return;
+	}
+	writeBaseline(run.baseline, text);
 	for (const { file, rule, current, allowed } of shrunk) console.log(`lowered: ${file}: ${rule} ${String(allowed)} → ${String(current)}`);
-	console.log(`ratchet update: wrote ${baselinePath}, ${String(shrunk.length)} count(s) lowered, ${String(total(linted.counts))} violation(s) remain`);
+	for (const { rule, count, files } of admitted) console.log(`admitted: ${rule} ${String(count)} count(s) in ${String(files)} file(s)`);
+	const admittedPart = run.admit ? `, ${String(admitted.length)} new rule(s) admitted` : "";
+	console.log(`ratchet update: wrote ${run.baseline}, ${String(shrunk.length)} count(s) lowered${admittedPart}, ${String(total(linted.counts))} violation(s) remain`);
 }
 function init(eslintJson, baselinePath) {
 	const exists = `ratchet update --init: ${baselinePath} exists; run \`trellis ratchet update\` to lower it`;
@@ -12058,12 +12236,19 @@ function init(eslintJson, baselinePath) {
 	}
 	console.log(`ratchet update --init: wrote ${baselinePath}, ${String(total(linted.counts))} violation(s) in ${String(linted.counts.size)} file(s)`);
 }
+/** Refuses `--admit-new-rules` where it has no meaning: `check` without a base, and `--init`. */
+function refuseUsage(action, { base, admit }) {
+	if (!admit) return;
+	if (action === "check" && base === void 0) throw new RatchetFailure(["ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the working baseline, which `trellis ratchet update --admit-new-rules` writes"]);
+	if (action === "init") throw new RatchetFailure(["ratchet update: --init and --admit-new-rules exclude each other; --init records every rule's counts"]);
+}
 /** Runs one ratchet action; prints a refusal to stderr and returns the exit code. */
-function runRatchet(action, eslintJson, baselinePath, base) {
+function runRatchet(action, run) {
 	try {
-		if (action === "check") check(eslintJson, baselinePath, base);
-		else if (action === "update") update(eslintJson, baselinePath);
-		else init(eslintJson, baselinePath);
+		refuseUsage(action, run);
+		if (action === "check") check(run);
+		else if (action === "update") update(run);
+		else init(run.eslintJson, run.baseline);
 		return 0;
 	} catch (error) {
 		if (error instanceof RatchetFailure) {
@@ -12076,15 +12261,29 @@ function runRatchet(action, eslintJson, baselinePath, base) {
 }
 // packages/cli/src/ratchet/index.ts
 const DEFAULT_BASELINE_PATH = ".trellis/baseline.json";
-/** `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]`. */
+/**
+* `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
+* [--admit-new-rules]`.
+*/
 function ratchetCommand() {
 	const ratchet = new Command("ratchet").description("existing lint violations stay allowed but may only shrink (.trellis/baseline.json)");
 	const withOptions = (command) => command.requiredOption("--eslint-json <file>", "output of `eslint -f json`, run from the working directory (the repo root)").option("--baseline <file>", "baseline file", DEFAULT_BASELINE_PATH);
-	withOptions(ratchet.command("check").description("fail when a rule/file count exceeds the baseline or ESLint could not parse").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)")).action(({ eslintJson, baseline, base }) => {
-		process.exitCode = runRatchet("check", eslintJson, baseline, base);
+	withOptions(ratchet.command("check").description("fail when a rule/file count exceeds the baseline or ESLint could not parse").option("--base <ref>", "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)").option("--admit-new-rules", "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each")).action(({ eslintJson, baseline, base, admitNewRules }) => {
+		const admit = admitNewRules === true;
+		process.exitCode = runRatchet("check", {
+			eslintJson,
+			baseline,
+			base,
+			admit
+		});
 	});
-	withOptions(ratchet.command("update").description("lower the baseline to the current counts; refuse if any count grew").option("--init", "create the baseline from the current counts; refuse if it exists")).action(({ eslintJson, baseline, init }) => {
-		process.exitCode = runRatchet(init === true ? "init" : "update", eslintJson, baseline);
+	withOptions(ratchet.command("update").description("lower the baseline to the current counts; refuse if any count grew").option("--init", "create the baseline from the current counts; refuse if it exists").option("--admit-new-rules", "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none")).action(({ eslintJson, baseline, init, admitNewRules }) => {
+		const action = init === true ? "init" : "update";
+		process.exitCode = runRatchet(action, {
+			eslintJson,
+			baseline,
+			admit: admitNewRules === true
+		});
 	});
 	return ratchet;
 }
