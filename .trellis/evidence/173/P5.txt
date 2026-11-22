@@ -1,0 +1,180 @@
+## a green config prints the green report
+$ trellis gate run --config green.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## a red check prints its output and fix in Stage 0's layout
+$ trellis gate run --config red.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid config is refused with its key path
+$ trellis gate run --config invalid.json   (cwd: temp copy)
+gate config invalid: invalid.json
+  checks.1.run: Invalid input: expected string, received undefined
+exit 1
+ok
+
+## without .trellis/gate.json and --config the gate refuses
+$ trellis gate run   (cwd: temp copy)
+gate: no config at .trellis/gate.json; create it or pass --config
+exit 1
+ok
+
+## the default config is .trellis/gate.json; --only runs the named checks
+$ trellis gate run --only always-green   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## --only in another order keeps the file order
+$ trellis gate run --only always-red,always-green   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an unknown --only id is refused
+$ trellis gate run --only nope   (cwd: temp copy)
+unknown check id(s): nope; valid: always-green, always-red
+exit 1
+ok
+
+## an empty --only list is refused
+$ trellis gate run --only ,   (cwd: temp copy)
+unknown check id(s): (none given); valid: always-green, always-red
+exit 1
+ok
+
+## every check runs in the cwd with colour off; output is cleaned, capped, and explained
+$ trellis gate run --config edges.json   (cwd: temp copy)
+✔ in-cwd
+✖ colour-off
+✖ ansi
+✖ long
+✖ silent
+✖ killed
+
+✖ colour-off
+10
+
+✖ ansi
+red
+to stderr
+fix: strip it
+
+✖ long
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39
+line 40
+… 5 more lines (run the check alone to see all)
+
+✖ silent
+(no output)
+
+✖ killed
+before
+killed by SIGKILL
+
+gate: RED (colour-off, ansi, long, silent, killed)
+exit 1
+ok
+
+## a check still running when the 1-second budget ends is killed; the rest is not run
+$ trellis gate run --config slow.json   (cwd: temp copy)
+✖ slow
+✖ after
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## --changed outside a git work tree is refused
+$ trellis gate run --changed --config changed.json   (cwd: temp copy)
+gate: --changed needs a git work tree; the working directory is not in one
+exit 1
+ok
+
+## --changed hands only the changed .md files, quoted, to docs and skips code
+$ trellis gate run --changed --config changed.json   (cwd: temp copy)
+✖ docs
+– code (no changed files)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --changed with a base that does not resolve is refused, not run in full
+$ trellis gate run --changed --config changed.json --base refs/remotes/origin/nope   (cwd: temp copy)
+gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>
+exit 1
+ok
+
+drive gate-run: ok

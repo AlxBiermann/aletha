@@ -1,0 +1,11 @@
+✖ slow
+✖ after
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)

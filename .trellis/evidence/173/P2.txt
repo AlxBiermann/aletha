@@ -1,0 +1,1 @@
+gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>

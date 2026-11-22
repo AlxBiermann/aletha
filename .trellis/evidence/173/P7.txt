@@ -1,0 +1,1 @@
+gate: --changed needs a git work tree; the working directory is not in one
