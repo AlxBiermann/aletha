@@ -59,8 +59,8 @@ status: verified
 
 A consumer's flat config imports the plugin and spreads nothing: `configs.node` is one config
 object. In this repo the entry is the source file, loaded by Node >= 24 through type stripping (a
-relative path, or `@trellis/eslint-plugin` as a workspace dependency); a gate config loads the
-promoted bundle `tools/vendor/eslint-plugin.mjs` instead (feature `eslint-plugin-bundle`):
+relative path, or `@trellis/eslint-plugin` as a workspace dependency); a gate config will load the
+promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171, feature `eslint-plugin-bundle`):
 
     import tseslint from "typescript-eslint";
     import trellis from "../../packages/eslint-plugin/src/index.ts";
@@ -101,7 +101,7 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
 - Node strips types only outside `node_modules`: the plugin loads from `packages/eslint-plugin/src`
   (directly or through pnpm's workspace symlink, whose real path is in the repo); a copy under
   `node_modules` fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is why a gate
-  config loads the promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171).
+  config will load the promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171).
 - The rule tests run ESLint's `RuleTester` inside vitest (`RuleTester.describe`, `it`, `itOnly`
   set from vitest); TS cases use `typescript-eslint`'s parser. A new rule's test copies those three
   lines.

@@ -11,6 +11,7 @@ const BUNDLE = "tools/vendor/eslint-plugin.mjs";
 const SOURCE_CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
 const BUNDLE_CONFIG = "fixtures/eslint-plugin-bundle/node-preset.config.mjs";
 const NO_STRIP = "--no-experimental-strip-types";
+const UNKNOWN_EXTENSION = "ERR_UNKNOWN_FILE_EXTENSION";
 const LINTED = "eslint-plugin/node";
 
 export const fixtures = [
@@ -41,7 +42,11 @@ function describePlugin(label, path, flags) {
   const run = node([...flags, "--input-type=module", "-e", DESCRIBE(path)], ROOT);
   show(label, `node ${[...flags, "--input-type=module"].join(" ")} -e <import ${path}>`, run);
   if (run.code !== 0) return { failure: `${label}: exit ${run.code}` };
-  return { exports: JSON.parse(run.stdout) };
+  try {
+    return { exports: JSON.parse(run.stdout) };
+  } catch (error) {
+    return { failure: `${label}: no JSON description (${error.message})` };
+  }
 }
 
 /** The messages of the one linted file in ESLint's JSON output, or a failure text. */
@@ -113,7 +118,10 @@ function compareExports() {
     ...control,
     stderr: code,
   });
-  const failures = control.code === 0 ? [`control: ${SOURCE} loaded with ${NO_STRIP}`] : [];
+  const failures =
+    code === UNKNOWN_EXTENSION
+      ? []
+      : [`control: ${SOURCE} under ${NO_STRIP}: exit ${control.code}, not ${UNKNOWN_EXTENSION}`];
   const source = describePlugin("the source plugin's exports", SOURCE, []);
   const bundle = describePlugin("the bundle's exports, no type stripping", BUNDLE, [NO_STRIP]);
   failures.push(...[source.failure, bundle.failure].filter(Boolean));
