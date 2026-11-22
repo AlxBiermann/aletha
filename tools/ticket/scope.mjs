@@ -91,7 +91,9 @@ export function legacyScopeNotice(n, scope, repo) {
 // Overlap (#160): whether two globs of `tools/lib/glob.mjs`'s subset can match one common path.
 // Each glob is a regular language, so this is decided exactly: a search over pairs of positions in
 // the two patterns, first over segments (where `**` is the star), then over the characters of two
-// segments (where `*` is the star). It errs towards "overlaps" only by ignoring case.
+// segments (where `*` is the star). Case is ignored as glob.mjs's `i` flag ignores it. It errs
+// towards "overlaps" in one corner only: a `**` segment also matches zero segments at the end, so
+// `a/**` overlaps `a`, which glob.mjs's `a/**` does not match.
 
 /** The positions one step of the search reaches from `[i, j]` in sequences `a` and `b`. */
 function steps({ a, b, star, compatible }, i, j) {
@@ -121,16 +123,27 @@ function sequencesOverlap(a, b, star, compatible) {
   return false;
 }
 
-/** Two characters of a segment pattern: `?` is any one character, else equal literals. */
-const sameCharacter = (x, y) => x === "?" || y === "?" || x === y;
+/**
+ * A character as a regular expression with the `i` flag and without `u` compares it (ECMAScript
+ * Canonicalize): upper case, unless that is no single code unit or maps a non-ASCII character to
+ * ASCII.
+ */
+function fold(char) {
+  const upper = char.toUpperCase();
+  if (upper.length !== 1) return char;
+  if (char.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128) return char;
+  return upper;
+}
+
+/** Two characters of a segment pattern: `?` is any one character, else literals equal by `fold`. */
+const sameCharacter = (x, y) => x === "?" || y === "?" || fold(x) === fold(y);
 
 /** Whether two segment patterns (no `/`; `*` and `?`) can match one common segment. */
 const sameSegment = (x, y) => sequencesOverlap(x.split(""), y.split(""), "*", sameCharacter);
 
-/** Whether globs `a` and `b` can match one common path; case is ignored. */
+/** Whether globs `a` and `b` can match one common path; case is ignored as glob.mjs does. */
 export function globsOverlap(a, b) {
-  const segments = (glob) => glob.toLowerCase().split("/");
-  return sequencesOverlap(segments(a), segments(b), "**", sameSegment);
+  return sequencesOverlap(a.split("/"), b.split("/"), "**", sameSegment);
 }
 
 /**

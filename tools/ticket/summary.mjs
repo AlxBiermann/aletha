@@ -391,12 +391,18 @@ function hitsTodo(hits) {
   return rest > 0 ? `${files} and ${rest} more under "Protected paths".` : `${files}.`;
 }
 
+/** A GitHub login as comments and the API name it, compared: no `[bot]` suffix, no case. */
+const loginKey = (login) => (login ?? "").replace(/\[bot\]$/, "").toLowerCase();
+
 /**
  * The owner's to-do from the newest issue comment `start --allow-overlap` posted (`comments`: as
- * `gh issue view --json comments` lists them, oldest first), or null without one.
+ * `gh issue view --json comments` lists them, oldest first), or null without one. Only comments
+ * by one of `authors` (the logins that run `start`: the App, the owner) count.
  */
-export function overlapTodo(comments) {
+export function overlapTodo(comments, authors) {
+  const trusted = new Set(authors.filter(Boolean).map(loginKey));
   const text = comments
+    .filter((comment) => trusted.has(loginKey(comment.author?.login)))
     .map((comment) => comment.body ?? "")
     .findLast((body) => body.startsWith(OVERLAP_COMMENT));
   if (text === undefined) return null;

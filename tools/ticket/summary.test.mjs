@@ -357,9 +357,11 @@ describe("owner todos", () => {
 });
 
 describe("overlap todo", () => {
-  const comment = (body) => ({ author: { login: "trellis-ai-workflow-agent" }, body });
-  const started = (pairs, reason) =>
-    comment(`Started with overlapping Scope: ${pairs}\r\nReason: ${reason}`);
+  const comment = (body, login = "trellis-ai-workflow-agent") => ({ author: { login }, body });
+  const started = (pairs, reason, login) =>
+    comment(`Started with overlapping Scope: ${pairs}\r\nReason: ${reason}`, login);
+  // As ship passes them: the code owner and the App's bot login.
+  const authors = ["AlxBiermann", "trellis-ai-workflow-agent[bot]"];
 
   it("carries the pairs and the reason of the newest start comment", () => {
     const comments = [
@@ -371,25 +373,38 @@ describe("overlap todo", () => {
       ),
       comment("A later remark."),
     ];
-    expect(overlapTodo(comments)).toBe(
+    expect(overlapTodo(comments, authors)).toBe(
       "Started while tickets with overlapping Scope were in flight (#30 `AGENTS.md` ∩ `AGENTS.md`; #20 `docs/**` ∩ `docs/x.md`): the owner asked for both. If one of them merges first, this PR may need another ship.",
     );
   });
 
   it("is absent without a start comment, also when the words appear later in a comment", () => {
-    expect(overlapTodo([])).toBeNull();
-    expect(overlapTodo([comment("I Started with overlapping Scope: no"), comment("")])).toBeNull();
+    expect(overlapTodo([], authors)).toBeNull();
+    const quoted = comment("I Started with overlapping Scope: no");
+    expect(overlapTodo([quoted, comment("")], authors)).toBeNull();
+  });
+
+  it("counts only comments by the logins that run start, the owner by hand too", () => {
+    const stranger = started("#20 `a` ∩ `a`", "a stranger's text", "someone-else");
+    expect(overlapTodo([stranger], authors)).toBeNull();
+    const own = started("#20 `a` ∩ `a`", "the agent's reason");
+    expect(overlapTodo([own, stranger], authors)).toContain(": the agent's reason. If one");
+    const owner = started("#20 `a` ∩ `a`", "the owner's reason", "alxbiermann");
+    expect(overlapTodo([own, owner], authors)).toContain(": the owner's reason. If one");
+    // Under the shared login only the owner's account starts tickets.
+    expect(overlapTodo([own], ["AlxBiermann", undefined])).toBeNull();
   });
 
   it("says so when the reason line is missing", () => {
-    expect(overlapTodo([comment("Started with overlapping Scope: #20 `a` ∩ `a`")])).toBe(
+    const bare = comment("Started with overlapping Scope: #20 `a` ∩ `a`");
+    expect(overlapTodo([bare], authors)).toBe(
       "Started while tickets with overlapping Scope were in flight (#20 `a` ∩ `a`): no reason recorded. If one of them merges first, this PR may need another ship.",
     );
   });
 
   it("lands after the criteria change and before the review in the owner's to-dos", () => {
     const plan = shipPlan({ hits: [], autoMerge: native, protectedCheck: null, armed: false });
-    const overlap = overlapTodo([started("#20 `a` ∩ `a`", "why")]);
+    const overlap = overlapTodo([started("#20 `a` ∩ `a`", "why")], authors);
     const review = { verdict: "approve", findings: [{ severity: "minor" }] };
     expect(todos({ plan, criteriaChanges: 1, overlap, review })).toEqual([
       MERGE_TODOS.auto,

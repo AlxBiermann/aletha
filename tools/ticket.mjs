@@ -977,11 +977,12 @@ function cmdStart(args, ctx) {
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
   if (started.decision.disarm) disarmAutoMerge(repo, started.pr.number);
-  if (started.decision.setStatus) tracker.set(started.item?.ref ?? tracker.add(issue), inProgress);
+  // Before the status: a failure in between leaves a Ready ticket, whose rerun checks again.
   if (comment !== null) {
     postComment(repo, n, comment);
     say(comment);
   }
+  if (started.decision.setStatus) tracker.set(started.item?.ref ?? tracker.add(issue), inProgress);
   rmSync(markerPath(n), { force: true });
   printStarted(tracker, issue, branch, resumed);
 }
@@ -1576,7 +1577,8 @@ function openShipPr(s) {
     frozen,
     facts,
     opener: earlier?.author?.login ?? (facts.kind === "app" ? facts.login : null),
-    overlap: overlapTodo(s.issue.comments ?? []),
+    // The logins that run `start`: the App (when acting as it) and the owner (also the shared login).
+    overlap: overlapTodo(s.issue.comments ?? [], [policy.codeOwner, facts.login]),
     policy,
   };
   const inputs = { hits, autoMerge: policy.autoMerge, protectedCheck: null, armed: false };

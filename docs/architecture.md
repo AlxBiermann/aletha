@@ -1107,10 +1107,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       another `ship`). `start --worktree` checks in the main checkout and hands the flag on to the
       worktree's own `start`, which comments once.
     - **The overlap rule.** `globsOverlap` in `tools/ticket/scope.mjs`: two globs overlap when
-      some path matches both. For the policy's glob subset this is decided exactly, by a search
-      over pairs of positions in the two patterns, memoised: first over segments (a `**` segment
-      matches zero or more segments), then over the characters of two segments (`*` matches zero
-      or more, `?` exactly one character other than `/`); case is ignored. `scopeOverlap` reports
+      some path matches both. For the policy's glob subset this is decided by a search over pairs
+      of positions in the two patterns, memoised: first over segments (a `**` segment matches zero
+      or more segments), then over the characters of two segments (`*` matches zero or more, `?`
+      exactly one character other than `/`), with case ignored the way `tools/lib/glob.mjs`'s `i`
+      flag ignores it. It is exact except for one corner where it errs towards overlap: a trailing
+      `**` also matches zero segments, so `a/**` overlaps `a`. `scopeOverlap` reports
       every overlapping pair of entries except two `shared:` ones: two tickets may append to one
       seam at once, at the price of a merge conflict or a stale review on the second PR, which
       `ship` reports (`merging origin/main failed`, a red `gate:review`). A missing or unparseable

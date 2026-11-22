@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { firstMatch } from "../lib/glob.mjs";
 import { lintTicketBody } from "./body.mjs";
 import {
   globsOverlap,
@@ -238,5 +239,29 @@ describe("scopeOverlap", () => {
       "docs/** ∩ docs/architecture.md",
     ]);
     expect(scopeOverlap(a, parseScope("- `packages/**`").entries)).toEqual([]);
+  });
+
+  it("folds case as glob.mjs's i flag does, so a path both globs match always overlaps", () => {
+    // [a, b, a path glob.mjs matches with both], non-ASCII folds included.
+    const shared = [
+      ["docs/µ.md", "docs/μ.md", "docs/Μ.md"],
+      ["ϑ", "θ", "Θ"],
+      ["xΣ", "xσ", "xς"],
+      ["İ", "?", "İ"],
+      ["Tools/X.mjs", "tools/**", "tools/x.mjs"],
+    ];
+    for (const [a, b, path] of shared) {
+      expect([firstMatch(path, [a]), firstMatch(path, [b])]).toEqual([a, b]);
+      expect(globsOverlap(a, b)).toBe(true);
+    }
+    // The i flag keeps these apart (a non-ASCII letter never folds to ASCII), and so does overlap:
+    // long s and the Kelvin sign.
+    for (const [a, b] of [
+      ["\u017f", "s"],
+      ["\u212a", "k"],
+    ]) {
+      expect(firstMatch(a, [b])).toBeNull();
+      expect(globsOverlap(a, b)).toBe(false);
+    }
   });
 });

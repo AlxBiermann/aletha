@@ -2018,6 +2018,11 @@ describe("overlap against a stub gh", () => {
       expect(git("branch", "--list", `${prefix}7-*`)).toBe("");
       expect(world().items[0].status).toBe("Ready");
       expect(world().comments ?? []).toEqual([]);
+      // A reason of only whitespace is no reason.
+      const blank = ticket("start", "7", "--allow-overlap", " \n\t ");
+      expect(blank.status).toBe(1);
+      expect(blank.stderr).toMatch(/^ticket start: --allow-overlap needs a value\n/);
+      expect(world().items[0].status).toBe("Ready");
 
       const forced = ticket("start", "7", "--allow-overlap", " the owner wants\nboth today ");
       expect(forced.stderr).toBe("");

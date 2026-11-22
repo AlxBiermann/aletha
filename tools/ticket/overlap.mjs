@@ -6,7 +6,7 @@ import { parseScope, scopeOverlap } from "./scope.mjs";
 import { OVERLAP_COMMENT } from "./summary.mjs";
 
 /** The Statuses of the tickets in flight: their PR is open or about to be, so they occupy files. */
-export const IN_FLIGHT = ["In progress", "In review"];
+const IN_FLIGHT = ["In progress", "In review"];
 /** What a Scope that does not parse counts as: it overlaps everything. */
 const EVERYTHING = [{ glob: "**", shared: false, note: "" }];
 
@@ -39,7 +39,7 @@ export function withScopes(items, bodies) {
 }
 
 /** The tickets of `flights` (from `withScopes`) that `scope` overlaps: `[{ ticket, pairs }]`. */
-export function conflictsOf(scope, flights) {
+function conflictsOf(scope, flights) {
   return flights
     .map((ticket) => ({ ticket, pairs: scopeOverlap(scope.entries, ticket.scope.entries) }))
     .filter((conflict) => conflict.pairs.length > 0);
