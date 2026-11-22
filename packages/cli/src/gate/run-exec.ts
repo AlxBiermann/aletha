@@ -9,11 +9,11 @@ const COLOR_OFF = { NO_COLOR: "1", FORCE_COLOR: "0" };
 const MAX_OUTPUT_CHARS = 256 * 1024 * 1024;
 
 /** The `fix` line of a check that ran out of the gate's budget, instead of its own. */
-export const BUDGET_FIX =
+const BUDGET_FIX =
   'make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)';
 
 /** What a check needs to run: where, with which environment, and until when. */
-export interface ExecContext {
+interface ExecContext {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   /** `performance.now()` value at which the gate's budget ends. */
@@ -83,11 +83,35 @@ function start(command: string, context: ExecContext): ChildProcess {
   });
 }
 
+/** Signals that end the gate; the running check, in its own process group, gets killed first. */
+const FORWARDED: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+/** After a check's shell exits: how long output still in its pipes may take to arrive. */
+const DRAIN_MS = 500;
+
+/**
+ * While a check runs, a SIGINT, SIGTERM or SIGHUP to the gate (Ctrl-C, a hook runner's timeout)
+ * no longer reaches the check, whose process group is its own: the handler kills that group, then
+ * raises the signal again so the gate ends as it would have. Returns the handlers' remover.
+ */
+function killOnSignal(pid: number | undefined): () => void {
+  function remove(): void {
+    for (const signal of FORWARDED) process.removeListener(signal, handler);
+  }
+  function handler(signal: NodeJS.Signals): void {
+    remove();
+    killGroup(pid);
+    process.kill(process.pid, signal);
+  }
+  for (const signal of FORWARDED) process.on(signal, handler);
+  return remove;
+}
+
 /**
  * Runs `command` for `check` until it ends or the budget does. A check still running at the
- * deadline is killed with its whole process group and red as timed out (`timedOut`); whatever
- * its shell leaves running in the group when it exits is killed too, so no check outlives its
- * result.
+ * deadline is killed with its whole process group and red as timed out (`timedOut`). When its
+ * shell exits, whatever it left running in the group is killed too, and the result comes at most
+ * 500 ms later: a process that left the group and still holds the output pipes is not waited for.
  */
 export function executeCheck(
   check: { id: string; fix?: string | undefined },
@@ -97,7 +121,9 @@ export function executeCheck(
   return new Promise((resolve) => {
     const ending: Ending = { timedOut: false, overflow: false, spawnError: undefined };
     let output = "";
+    let drain: NodeJS.Timeout | undefined;
     const child = start(command, context);
+    const stopForwarding = killOnSignal(child.pid);
     const collect = (chunk: string): void => {
       if (ending.overflow) return;
       output += chunk;
@@ -110,18 +136,30 @@ export function executeCheck(
     child.stderr?.setEncoding("utf8").on("data", collect);
     // setTimeout fires at once beyond 2^31 - 1 ms (about 24.8 days); longer budgets are cut to it.
     const delay = Math.min(context.deadline - performance.now(), 2 ** 31 - 1);
-    const timer = setTimeout(() => {
+    const deadline = setTimeout(() => {
       ending.timedOut = true;
       killGroup(child.pid);
     }, delay);
-    child.on("error", (error) => (ending.spawnError = error));
-    child.on("exit", () => {
-      killGroup(child.pid);
-    });
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
+    let settled = false;
+    const finish = (code: number | null, signal: NodeJS.Signals | null): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      clearTimeout(drain);
+      stopForwarding();
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       const result = resultOf(check, output, { ...ending, code, signal }, context.budgetSeconds);
       resolve({ result, timedOut: ending.timedOut });
+    };
+    child.on("error", (error) => (ending.spawnError = error));
+    child.on("exit", (code, signal) => {
+      clearTimeout(deadline);
+      killGroup(child.pid);
+      drain = setTimeout(() => {
+        finish(code, signal);
+      }, DRAIN_MS);
     });
+    child.on("close", finish);
   });
 }

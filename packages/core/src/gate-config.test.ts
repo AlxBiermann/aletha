@@ -146,4 +146,13 @@ describe("planCheck for --changed", () => {
     const words = `'$'\\'' $& odd.md' './-rf.md' 'docs/b.md' 'it'\\''s here.md' 'z.md'`;
     expect(planCheck(docs, files)).toEqual({ command: `lint ${words} && x ${words}` });
   });
+
+  it("falls back to run when the changed command would pass 64 KiB (Linux E2BIG)", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `docs/long-directory/file-${String(i)}.md`);
+    expect(planCheck(docs, many)).toEqual({ command: "lint ." });
+    expect(planCheck(docs, many.slice(0, 2))).toEqual({
+      command:
+        "lint 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md' && x 'docs/long-directory/file-0.md' 'docs/long-directory/file-1.md'",
+    });
+  });
 });

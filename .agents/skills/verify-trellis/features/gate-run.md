@@ -30,8 +30,9 @@ status: verified
   `files` → `run`; no changed file matches its `files` (case sensitive, the `agentPaths` matcher
   of `policy-paths.ts`) → skipped, `– <id> (no changed files)`; matches with `changed` → `changed`
   with every `{files}` replaced by the matching files, sorted, space-separated, each single-quoted
-  (`'` written `'\''`, a leading `-` prefixed `./`); matches without `changed` → `run`. The files
-  reach a check only through `{files}`. `--only` selects first, `--changed` then decides.
+  (`'` written `'\''`, a leading `-` prefixed `./`); matches without `changed`, or a `changed`
+  command longer than 64 KiB (Linux refuses a `/bin/sh -c` argument over 128 KiB), → `run`. The
+  files reach a check only through `{files}`. `--only` selects first, `--changed` then decides.
 - Budget: the whole run gets `budgetSeconds`, or `--budget <s>` (digits only, ≥ 1), from the start
   of the first check. Each check runs as its own process group; one still running when the budget
   ends gets `SIGKILL` on the group and is red with its output so far,
@@ -39,7 +40,10 @@ status: verified
   `fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)`
   instead of its own fix; every later check is red with
   `not run: the gate's budget of <n> s was spent` and no fix line. When a check's shell exits,
-  whatever it left running in its process group is killed too.
+  whatever it left running in its process group is killed too, and the result is taken at most
+  500 ms later, so a process that left the group and holds the output pipes does not keep the gate
+  waiting. A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
+  first, then ends the gate by the same signal.
 - Report on stdout, Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔ id`, `✖ id`,
   or `– id (reason)` for a skip); then for each red check a blank line, `✖ id`, its output with
   ANSI codes stripped, CRLF normalised and trimmed, capped at 40 lines plus
@@ -96,10 +100,15 @@ resolve (`--base refs/remotes/origin/nope`) is refused.
 
 - A check that cannot start cannot be produced through the CLI, whose working directory always
   exists; `packages/cli/src/gate/run.test.ts` covers it through `runGate` with a missing `cwd`.
-  The test file also proves that a timed-out check's background child and a finished check's
-  leftover process are gone after the run (by PID).
+  The test file also proves that a timed-out check's background child, a finished check's
+  leftover process, and the running check of a gate ended by SIGTERM are gone afterwards (by PID),
+  and that a process that left the group does not hold the gate.
 - A process that leaves the check's process group (`setsid`, a daemon) is out of the runner's
-  reach: it outlives the check and the budget.
+  reach: it outlives the check and the budget (the gate no longer waits for it). A SIGKILL to the
+  gate cannot be handled, so it leaves the running check behind.
+- `--changed` trusts the local `refs/remotes/origin/main`: moving that ref drops changes from the
+  list and skips checks. It narrows a local stop gate; it is no merge decision, which CI's full
+  gate makes.
 - `--changed` must run from the work tree's top level: git lists names relative to it, and checks
   run in the working directory. A stop hook runs there anyway.
 - The budget starts with the first check; reading the config and listing the changed files are not

@@ -161,19 +161,25 @@ interface RunFlags {
   readonly budget?: string | undefined;
 }
 
-/** The `runGate` options of the command line flags; refuses a `--budget` that is not digits. */
+/** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
+function budgetFlag(budget: string): number {
+  const seconds = Number(budget);
+  if (/^[0-9]+$/.test(budget) && Number.isSafeInteger(seconds) && seconds > 0) return seconds;
+  throw budgetRefusal(JSON.stringify(budget));
+}
+
+/** The `runGate` options of the command line flags. */
 function optionsOf({ only, changed, base, budget }: RunFlags): GateRunOptions {
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
     .map((id) => id.trim())
     .filter((id) => id !== "");
-  if (budget !== undefined && !/^[0-9]+$/.test(budget)) throw budgetRefusal(JSON.stringify(budget));
   return {
     ...(ids === undefined ? {} : { only: ids }),
     ...(changed === undefined ? {} : { changed: true }),
     ...(base === undefined ? {} : { base }),
-    ...(budget === undefined ? {} : { budgetSeconds: Number(budget) }),
+    ...(budget === undefined ? {} : { budgetSeconds: budgetFlag(budget) }),
   };
 }
 

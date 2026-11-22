@@ -108,10 +108,16 @@ function shellQuoteFile(file: string): string {
 }
 
 /**
+ * Longest `changed` command in UTF-8 bytes: the runner hands it to `/bin/sh -c` as one argument,
+ * and Linux refuses an argument over 128 KiB (`E2BIG`). A longer one falls back to `run`.
+ */
+const MAX_CHANGED_COMMAND_BYTES = 64 * 1024;
+
+/**
  * The command for `check`. Without `changedFiles` (no `--changed`), or for a check without
  * `files`: its `run`. Otherwise the changed files its `files` globs match decide: none → skip;
  * some → `changed` with every `{files}` replaced by them, sorted and shell-quoted, or `run` when
- * the check has no `changed`.
+ * the check has no `changed` or the result would exceed 64 KiB.
  */
 export function planCheck(
   check: GateCheck,
@@ -123,5 +129,7 @@ export function planCheck(
   if (check.changed === undefined) return { command: check.run };
   const words = files.map(shellQuoteFile).join(" ");
   // A replacer function, so `$&` or `$'` in a file name stays literal.
-  return { command: check.changed.replaceAll(FILES_PLACEHOLDER, () => words) };
+  const command = check.changed.replaceAll(FILES_PLACEHOLDER, () => words);
+  const bytes = new TextEncoder().encode(command).length;
+  return { command: bytes > MAX_CHANGED_COMMAND_BYTES ? check.run : command };
 }

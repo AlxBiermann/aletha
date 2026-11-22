@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 export const DEFAULT_BASE = "refs/remotes/origin/main";
 
 /** The changed files of a `--changed` run, or the one-line refusal when they cannot be listed. */
-export type ChangedFiles = { readonly files: string[] } | { readonly refusal: string };
+type ChangedFiles = { readonly files: string[] } | { readonly refusal: string };
 
 interface GitResult {
   readonly ok: boolean;

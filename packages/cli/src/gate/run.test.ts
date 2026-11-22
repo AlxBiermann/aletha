@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -99,8 +99,9 @@ function makeRepo(name: string, files: Record<string, string>): string {
 }
 
 /**
- * Resolves true once no process `pid` exists, false when it still lives after 5 s. It polls: an
- * orphan is reaped by init on its own schedule, and no event signals that to this process.
+ * Resolves true once no process `pid` exists (or only its zombie, in a container whose PID 1 does
+ * not reap orphans), false when it still lives after 5 s. It polls: an orphan is reaped on its
+ * own schedule, and no event signals that to this process.
  */
 async function gone(pid: number): Promise<boolean> {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -110,9 +111,20 @@ async function gone(pid: number): Promise<boolean> {
       if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
       throw error;
     }
+    const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+    if (stat.stdout.trim().startsWith("Z")) return true;
     await new Promise((done) => setTimeout(done, 100));
   }
   return false;
+}
+
+/** The PID a check writes to `file`, once it is there. Polls: the check writes on its own schedule. */
+async function pidFrom(file: string): Promise<number> {
+  for (;;) {
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    if (/^\d+\n$/.test(text)) return Number(text);
+    await new Promise((done) => setTimeout(done, 50));
+  }
 }
 
 describe("trellis gate run", () => {
@@ -494,7 +506,7 @@ describe("budget", SLOW_TESTS, () => {
     const message = (shown: string) =>
       `gate: --budget must be a whole number of seconds, at least 1, not ${shown}\n`;
     for (const [value, shown] of [
-      ["0", "0"],
+      ["0", '"0"'],
       ["1.5", '"1.5"'],
       ["abc", '"abc"'],
       ["", '""'],
@@ -507,6 +519,46 @@ describe("budget", SLOW_TESTS, () => {
       });
     }
     expect(await refusalOf(file, { budgetSeconds: 2.5 })).toBe(message("2.5").trimEnd());
+  });
+
+  it("budget: a process that leaves the check's group does not hold the gate", async () => {
+    const escape =
+      "const c = require('node:child_process').spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }); require('node:fs').writeFileSync('escaped.pid', String(c.pid) + '\\n'); c.unref()";
+    const file = config("budget-escape", [
+      nodeCheck("escapes", escape),
+      { id: "next", run: "exit 0" },
+    ]);
+    const started = performance.now();
+    try {
+      expect(await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 })).toEqual({
+        report: "✔ escapes\n✔ next\n\ngate: GREEN",
+        green: true,
+      });
+      expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
+    } finally {
+      process.kill(await pidFrom(join(dir, "escaped.pid")), "SIGKILL");
+    }
+  });
+
+  it("budget: a gate ended by SIGTERM kills the running check's group first", async () => {
+    const pidFile = join(dir, "signal.pid");
+    const file = config("budget-signal", [
+      { id: "waits", run: "sleep 30 & echo $! > signal.pid; wait" },
+    ]);
+    const gate = spawn(process.execPath, [BIN, "gate", "run", "--config", file], {
+      cwd: dir,
+      env: ENV,
+      stdio: "ignore",
+    });
+    const exited = new Promise<NodeJS.Signals | null>((done) => {
+      gate.on("exit", (_code, signal) => {
+        done(signal);
+      });
+    });
+    const pid = await pidFrom(pidFile);
+    gate.kill("SIGTERM");
+    expect(await exited).toBe("SIGTERM");
+    expect(await gone(pid)).toBe(true);
   });
 });
 
