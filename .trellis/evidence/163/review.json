@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 163,
+  "reviewer": "omp task subagent Ticket163.Review163 (round 1, 9a878ef), Ticket163.Review163R2 (round 2, 8e885fb)",
+  "changedHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 140,
+      "summary": "`worktreePlan` compares `holder.path` from git, which git stores as a realpath, with `worktreeDir(list[0].path, n)`, which is not resolved. If `<name>-worktrees` or anything under it is a symlink, the second `start <N> --worktree` refuses its own worktree (\"#7 has a worktree at …/elsewhere/7\"; reproduced with git 2.54 in a temp repo). Fix: resolve `dir` (realpath of its nearest existing ancestor) in `startInWorktree` before planning and comparing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 236,
+      "summary": "After `ship` removes the worktree it prints `continue in the main checkout: cd <main>`. In a Claude Code session the Stop hook and the PreToolUse command guard run from `$CLAUDE_PROJECT_DIR`, which has just been deleted, so the session would go on without its stop gate or guard (a non-zero, non-2 hook exit does not block). This also contradicts \"the session is finished at that point\". Fix: print that this session ends here and that new work starts in a new session from the main checkout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 1603,
+      "summary": "`writeBlockedMarker` decides where the marker goes (the holder's path unless the holder is prunable, else ROOT) inline, between spawns, and no test covers it, although summary.md lists it as a change. Fix: move the choice into a pure helper in `worktree.mjs` (for example `markerRoot(list, prefix, n, root)`) and test it against real `git worktree list` output, including a prunable holder.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket.mjs",
+      "line": 346,
+      "summary": "The ship side of the ticket's core fix has no test. That covers `inLinkedWorktree()` and how `finishMerged` and `awaitHumanMerge` act on it: no `checkout main` in a linked worktree, `ensureStatus`/`merged:` before removal, and removal through `worktrees()[0].path` and `toplevel()`. Only the pure `finishPlan` and `removeTicketWorktree` are tested. Fix: add at least a real-git test that `inLinkedWorktree` is true in a linked tree and false in the main one, or a stub-gh test of `finishMerged`'s linked branch.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/163/summary.md",
+      "line": 31,
+      "summary": "`Untested until merge` says the start→ship→merge cycle was \"tested only against a stub gh and in local temporary repositories\", but `ship` never ran in a linked worktree, not even against the stub; only `start --worktree` and the pure finish helpers were tested. Fix: say that `ship` in a worktree was tested only through its finish-plan and removal functions, and say \"board status\" as the ticket does instead of \"label status\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 847,
+      "summary": "`start --worktree` hard-codes `refs/remotes/origin/main`, which `BASE_REF` in `tools/lib/bundle.mjs` already defines. Fix: use `BASE_REF`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/worktree.mjs",
+      "line": 206,
+      "summary": "Two new-helper issues: `removalCommand` is exported but nothing imports it (unexport it), and `shellQuote` is a second shell-quoting helper beside the private one in `tools/identity/agent-session.mjs`, with different rules (share one or note why they differ).",
+      "resolution": "wontfix: removalCommand is unexported now; the two shellQuote helpers differ on purpose (agent-session always quotes a git config value, this one keeps plain paths readable in printed commands), and sharing one would touch the identity module outside this ticket's scope"
+    }
+  ]
+}

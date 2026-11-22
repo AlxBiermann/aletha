@@ -56,6 +56,17 @@
       "transcript": ".trellis/evidence/163/P5.txt",
       "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
       "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P6",
+      "claim": "the gate checks format, lint, test, skills, agents-md and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,skills,agents-md,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P6.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
     }
   ]
 }
