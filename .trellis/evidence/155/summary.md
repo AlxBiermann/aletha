@@ -21,8 +21,9 @@ none
 - What is given up: a proof that passed against an older `main` is not flagged stale when `main` changes a file the proof depends on but the PR does not. `gate-exec` still re-runs every proof on the PR head, which the ruleset keeps up to date with `main`; a bypass merge does not enforce that.
 - The to-do text adds "It dismisses approvals, so click it before you approve" to the wording in the ticket, because the ruleset dismisses approvals on every push.
 - Proof criterion P2 was tightened after start: the gate prints only `✔ evidence` for a passing check, so P2 asserts that line instead of the check's own `proof runs current` line.
-- The file-hashing code of `tools/review.mjs` moved into `tools/lib/source-hash.mjs`, which covers part of #71; the product CLI keeps the whole-tree hash until #192.
-- Open PRs started before this merges show their proofs as stale in the local gate until their next `ship`, which merges `main` and rewrites them once.
+- The file-hashing code of `tools/review.mjs` moved into `tools/lib/source-hash.mjs`, which covers part of #71.
+- The ticket left the product out, but a product test reads every evidence file in this repo with the product's strict format, so the product format (`packages/core`) now accepts `changeHash` and keeps it as read. The product still neither writes nor compares it; that is #192.
+- Open PRs started before this merges fail the `evidence` check (locally, and in the required `gate` check from their next CI run on, which then uses these tools) until the agent ships each of them once more; that `ship` merges `main` and rewrites their proofs once.
 
 ## Untested until merge
 

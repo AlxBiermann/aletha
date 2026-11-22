@@ -60,9 +60,9 @@ function issuesOf(input: unknown, entries = folder("P1")): readonly string[] {
 const artifact = (fields: Record<string, unknown>) => bundle([run("P1", { artifacts: [fields] })]);
 
 describe("parseEvidenceBundle", () => {
-  it("accepts a Stage 0 bundle unchanged, and optional expectOutput and artifacts", () => {
+  it("accepts a Stage 0 bundle unchanged, and optional expectOutput, changeHash and artifacts", () => {
     const input = bundle([
-      run("P1", { claim: "  padded claim " }),
+      run("P1", { claim: "  padded claim ", changeHash: "b".repeat(64) }),
       run("P2", { expectExit: 1, exitCode: 1, expectOutput: "^ok$" }),
       run("P3", {
         artifacts: [
@@ -106,6 +106,11 @@ describe("parseEvidenceBundle", () => {
       "short sourceHash",
       bundle([run("P1", { sourceHash: "abc" })]),
       "runs.0.sourceHash: must be 64",
+    ],
+    [
+      "changeHash in uppercase",
+      bundle([run("P1", { changeHash: "A".repeat(64) })]),
+      "runs.0.changeHash: must be 64 lowercase hex characters",
     ],
     ["artifact kind", artifact({ kind: "audio", path: "a.mp3" }), "runs.0.artifacts.0.kind: "],
     [
@@ -206,7 +211,8 @@ describe("runs", () => {
   });
 
   it("serializeEvidenceBundle writes the key order and layout of tools/evidence.mjs", () => {
-    const text = serializeEvidenceBundle(7, [p("P2", { expectOutput: "x" }), p("P1")]);
+    const changed = p("P2", { expectOutput: "x", changeHash: "b".repeat(64) });
+    const text = serializeEvidenceBundle(7, [changed, p("P1")]);
     expect(text.endsWith("}\n")).toBe(true);
     const keys = (JSON.parse(text) as { runs: object[] }).runs.map((r) => Object.keys(r));
     expect(keys).toEqual([
@@ -220,6 +226,7 @@ describe("runs", () => {
         "exitCode",
         "transcript",
         "sourceHash",
+        "changeHash",
       ],
     ]);
     expect(

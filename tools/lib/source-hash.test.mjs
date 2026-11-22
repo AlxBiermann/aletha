@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -206,12 +207,33 @@ describe("branchHash", () => {
     );
   });
 
-  it("is the review's changedHash on the same tree", () => {
+  // origin/main's `changedHash` judges this repo's review records in CI: the value must stay the
+  // sha256 over `path\0blob-oid\n` of the branch's files, pinned here independently of the code.
+  it("is the review's changedHash on the same tree, in the format the review record uses", () => {
     branchRepo();
     write("new.txt", "new\n");
-    expect(changedHash(root)).toBe(branchHash(root));
+    const lines = (entries) => entries.map(([path, oid]) => `${path}\0${oid}\n`).join("");
+    const sha = (s) => createHash("sha256").update(s).digest("hex");
+    const branchDoc = blob(text([...LINES.slice(0, 7), "branch"]));
+    const expected = sha(
+      lines([
+        [DOC, branchDoc],
+        ["new.txt", blob("new\n")],
+      ]),
+    );
+    expect(branchHash(root)).toBe(expected);
+    expect(changedHash(root)).toBe(expected);
     mergeMain(DOC, text(["main", ...LINES.slice(1)]));
-    expect(changedHash(root)).toBe(branchHash(root));
+    const mergedDoc = blob(text(["main", ...LINES.slice(1, 7), "branch"]));
+    expect(changedHash(root)).toBe(
+      sha(
+        lines([
+          [DOC, mergedDoc],
+          ["new.txt", blob("new\n")],
+        ]),
+      ),
+    );
+    expect(changedHash(root, [DOC])).toBe(sha(lines([[DOC, mergedDoc]])));
   });
 
   it("hashEntries is independent of input order and changes with any oid", () => {
@@ -219,6 +241,8 @@ describe("branchHash", () => {
     const b = { path: "b.mjs", oid: "deleted" };
     expect(hashEntries([a, b])).toBe(hashEntries([b, a]));
     expect(hashEntries([a, b])).not.toBe(hashEntries([a, { ...b, oid: "2" }]));
-    expect(hashEntries([a, b])).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashEntries([b, a])).toBe(
+      createHash("sha256").update("a.mjs\u00001\nb.mjs\u0000deleted\n").digest("hex"),
+    );
   });
 });

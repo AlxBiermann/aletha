@@ -754,13 +754,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   the squash merge produces; the push run on `main` runs the static gate and the tests but no proof
   (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue. A bypass
   merge does not enforce "up to date". `sourceHash` (the whole tree) is still written and
-  format-checked but compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it.
-  `rerun` keeps a run byte-identical while its `changeHash` matches and rewrites a run without one
-  once. **Transition (#155):** a PR is judged by the base's tools, so the PR that introduced
+  format-checked but compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and
+  accepts an optional `changeHash`, which the product keeps as read (#192).
+  `rerun` keeps a run byte-identical while its `changeHash`, its exit code and its
+  `--expect-output` verdict match, and rewrites a run without `changeHash` once.
+  **Transition (#155):** a PR is judged by the base's tools, so the PR that introduced
   `changeHash` was judged by `sourceHash` and refreshed its evidence (`rerun --refresh`) right
   before its last `ship`; merged tickets' bundles are never judged again (the check reads only the
-  bundle of the branch's issue), and a branch started earlier gets `changeHash` on its next `ship`,
-  which merges `main` and then re-runs the proofs. Every proof command, local or
+  bundle of the branch's issue). A branch started earlier fails the `evidence` check, locally and
+  in CI once its next push is judged by the new tools, until its next `ship`, which merges `main`
+  and rewrites every run without `changeHash`. Every proof command, local or
   in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
   environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1` and
   `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` (a path that cannot exist, so no proof

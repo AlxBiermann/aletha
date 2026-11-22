@@ -10,9 +10,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EVIDENCE_ROOT, reviewPath } from "./lib/evidence-bundle.mjs";
-import { branchPattern, changedFiles, ticketBranch } from "./lib/git.mjs";
+import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT } from "./lib/sh.mjs";
-import { branchHash } from "./lib/source-hash.mjs";
+import { branchFiles, branchHash } from "./lib/source-hash.mjs";
 
 /** Finding severities, most severe first. */
 export const SEVERITIES = ["blocker", "major", "minor", "nit"];
@@ -39,10 +39,11 @@ export function reviewRequired(files) {
 
 /**
  * The review record's `changedHash` of the checkout at `root`: `branchHash`, the same value as a
- * proof run's `changeHash`, so the review and the evidence go stale on the same changes.
+ * proof run's `changeHash`, so the review and the evidence go stale on the same changes. `files`
+ * is `branchFiles(root)`, passed by a caller that already holds it.
  */
-export function changedHash(root = ROOT) {
-  return branchHash(root);
+export function changedHash(root = ROOT, files = branchFiles(root)) {
+  return branchHash(root, files);
 }
 
 function isNonEmptyString(value) {
@@ -161,13 +162,13 @@ export function reviewCheck(env = process.env, root = ROOT, policyRoot = ROOT) {
   if (issue === null) {
     return { status: "skip", reason: `branch "${branch}" is not ${branchPattern(prefix)}` };
   }
-  const files = reviewedFiles(changedFiles("origin/main", root));
+  const files = branchFiles(root);
   if (!reviewRequired(files)) {
     return { status: "skip", reason: `no changed file outside ${EVIDENCE_ROOT} except *.md` };
   }
   const { review, errors } = readReview(root, issue);
   if (errors.length) return { status: "fail", output: errors.join("\n") };
-  const problems = validateReview(review, { issue, currentHash: changedHash(root) });
+  const problems = validateReview(review, { issue, currentHash: changedHash(root, files) });
   if (problems.length) return { status: "fail", output: problems.join("\n") };
   const n = review.findings.length;
   return {
@@ -223,14 +224,14 @@ function main(argv) {
     return 1;
   }
   if (command === "hash") {
-    const files = reviewedFiles(changedFiles());
+    const files = branchFiles();
     if (files.length === 0) {
       console.error(
         `review: no changed file outside ${EVIDENCE_ROOT} against origin/main; nothing to review`,
       );
       return 1;
     }
-    console.log(changedHash());
+    console.log(changedHash(ROOT, files));
     return 0;
   }
   let target;

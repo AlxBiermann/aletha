@@ -120,13 +120,19 @@ function pathsHash(paths, root) {
 }
 
 /**
- * The hash of what the branch at `root` changes: `pathsHash` of every file changed since the merge
- * base with origin/main (`changedFiles`: committed, uncommitted and untracked), minus
- * `.trellis/evidence/`. A merge of `main` that touches none of these files leaves it unchanged; an
- * edit of one of them, by the branch or by such a merge, changes it. A run's `changeHash` and the
- * review record's `changedHash` are this value.
+ * The files the branch at `root` changes: every file changed since the merge base with origin/main
+ * (`changedFiles`: committed, uncommitted and untracked), minus `.trellis/evidence/`.
  */
-export function branchHash(root = ROOT) {
-  const files = changedFiles(BASE_REF, root).filter((path) => !path.startsWith(EXCLUDED_PREFIX));
+export function branchFiles(root = ROOT) {
+  return changedFiles(BASE_REF, root).filter((path) => !path.startsWith(EXCLUDED_PREFIX));
+}
+
+/**
+ * The hash of what the branch at `root` changes: `pathsHash` of `files`, by default
+ * `branchFiles(root)` (a caller that already holds that list passes it). A merge of `main` that
+ * touches none of these files leaves it unchanged; an edit of one of them, by the branch or by such
+ * a merge, changes it. A run's `changeHash` and the review record's `changedHash` are this value.
+ */
+export function branchHash(root = ROOT, files = branchFiles(root)) {
   return pathsHash(files, root);
 }

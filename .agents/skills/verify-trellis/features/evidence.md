@@ -4,7 +4,7 @@ covers:
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-20
+last_verified: 2026-11-22
 status: verified
 ---
 
@@ -18,7 +18,9 @@ status: verified
   literally; messages name the pattern (`not on a ticket branch (bot/<N>-…)`). The bundle is
   `.trellis/evidence/<N>/evidence.json` with one `P<n>.txt` transcript per run; the format is the
   one `tools/evidence.mjs` writes, plus optional per-run `artifacts` (`screenshot`, `video`,
-  `trace` with a relative `path` and an optional `chapter`).
+  `trace` with a relative `path` and an optional `chapter`). A run's optional `changeHash` (64
+  lowercase hex characters, written by `tools/evidence.mjs`) is accepted and kept as read; the
+  product neither writes nor compares it (#192).
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
   the command with bash at the repo root, stderr interleaved, in the proof environment (no GitHub
   tokens, `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1`), writes the transcript,

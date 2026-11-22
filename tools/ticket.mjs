@@ -1280,13 +1280,13 @@ function cmdShip(args, ctx) {
   }
   // The review shown on the PR: required for code changes (the gate checked it), validated when
   // present on a Markdown-only diff, and settled before anything leaves this machine.
-  const changed = changedFiles();
+  const changed = changedFiles(BASE_REF);
   const reviewed = reviewedFiles(changed);
   const { review, errors: reviewErrors } = prReview({
     read: readReview(ROOT, n),
     required: reviewRequired(reviewed),
     issue: n,
-    currentHash: changedHash(),
+    currentHash: changedHash(ROOT, reviewed),
   });
   if (reviewErrors.length) {
     throw new Refusal(

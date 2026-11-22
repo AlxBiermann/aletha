@@ -114,6 +114,11 @@ const runSchema = z.strictObject({
   exitCode: z.int(),
   transcript: z.string(),
   sourceHash: z.string().regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters"),
+  // Written by Stage 0 (`tools/evidence.mjs`, #155); the product keeps it as read (#192).
+  changeHash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters")
+    .optional(),
   artifacts: z.array(artifactSchema).optional(),
 });
 
@@ -294,6 +299,7 @@ function orderedRun(run: EvidenceRun): EvidenceRun {
     exitCode: run.exitCode,
     transcript: run.transcript,
     sourceHash: run.sourceHash,
+    ...(run.changeHash === undefined ? {} : { changeHash: run.changeHash }),
     ...(run.artifacts === undefined ? {} : { artifacts: run.artifacts }),
   };
 }
