@@ -4,6 +4,6 @@
 
  Test Files  1 passed (1)
       Tests  11 passed (11)
-   Start at  16:47:53
-   Duration  12.09s (tests 99%, transform 1%)
+   Start at  16:52:25
+   Duration  20.61s (tests 99%, transform 1%)
 
