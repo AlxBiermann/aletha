@@ -27,7 +27,7 @@
     {
       "id": "P3",
       "claim": "No SLOW_TESTS and no fixed 50-poll wait left in the test file",
-      "command": "rg -n \"SLOW_TESTS|attempt < 50\" packages/cli/src/gate/run.test.ts",
+      "command": "grep -nE \"SLOW_TESTS|attempt < 50\" packages/cli/src/gate/run.test.ts",
       "expectExit": 1,
       "exitCode": 1,
       "transcript": ".trellis/evidence/215/P3.txt",
