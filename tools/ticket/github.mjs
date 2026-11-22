@@ -92,6 +92,13 @@ export function gitOk(args, next = "fix the cause shown above, then run the comm
 /** A `gh pr merge` call GitHub refused: the PR stays open, nothing merged or armed (#188). */
 export class MergeRefusal extends Refusal {}
 
+/**
+ * A refusal that leaves the PR as it is (`shipPlan`'s `keepArmed`): auto-merge stays armed when
+ * this `ship` armed it, and the ticket In review. The catch-up limit (#157); a read that failed
+ * until its deadline without an answer (#190).
+ */
+export class ArmedRefusal extends Refusal {}
+
 /** Where a refusal under the App points for the App's own state (not the ambient login's). */
 export const APP_CHECK =
   "node tools/identity/app-token.mjs check shows whether the App can act (owner checklist on #29)";
@@ -155,8 +162,8 @@ export function ghOk(args, opts = {}) {
   return result.stdout;
 }
 
-export function ghJson(args, opts = {}) {
-  const out = ghOk(args, opts);
+/** The stdout `out` of `gh <args>` as JSON; refuses, naming the call, when it is not JSON. */
+export function parseGhJson(args, out) {
   try {
     return JSON.parse(out);
   } catch {
@@ -165,6 +172,10 @@ export function ghJson(args, opts = {}) {
       "check `gh --version` and the message above, then run the command again",
     );
   }
+}
+
+export function ghJson(args, opts = {}) {
+  return parseGhJson(args, ghOk(args, opts));
 }
 
 /** The tracker's `gh` (the project board): always the ambient login, see `identityLines`. */

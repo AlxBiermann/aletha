@@ -37,6 +37,93 @@ export function checkStartDecision({ elapsedMs, seen, printed, pr, required = fa
 /** How long `ship` waits for checks to finish and, once they are green, for the merge. */
 export const MERGE_TIMEOUT_MS = 15 * MINUTE_MS;
 
+/** The pause before `ship` repeats a read in a wait loop that failed without an answer (#190). */
+export const RETRY_PAUSE_MS = 15_000;
+
+/** The first line of a failed call's error (`run`'s result): stderr first, else its last line. */
+export function errorLine({ code, stderr = "", out = "" }) {
+  const lines = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  return lines(stderr)[0] ?? lines(out).at(-1) ?? `exit ${String(code)}`;
+}
+
+function duration(ms) {
+  return ms % MINUTE_MS === 0 ? `${ms / MINUTE_MS} min` : `${ms / 1000} s`;
+}
+
+/**
+ * What `ship` does when a read in one of its wait loops failed without an answer (#190): a failed
+ * call says nothing about the PR or its checks, so before `read.deadline` it is repeated after
+ * `RETRY_PAUSE_MS`, printing `line`; after it `ship` refuses with `keepArmed`, leaving the PR as
+ * it is. `read`: `{ what, subject, again, deadline, limitMs, pr, armed }` (`what`: the failed
+ * call; `subject`: what could not be read; `again`: what happens next; `armed`: this `ship` armed
+ * auto-merge on PR `pr`); `error`: the call's `errorLine`; `now`: the clock. Returns
+ * `{ action: "retry", line }` or `{ action: "refuse", cause, next, keepArmed: true }`.
+ */
+export function readFailureDecision({ read, error, now }) {
+  if (now < read.deadline) {
+    return { action: "retry", line: `ship: ${read.what} (${error}); ${read.again}` };
+  }
+  const stays = read.armed
+    ? `auto-merge on PR #${String(read.pr)} stays armed and the ticket In review`
+    : "nothing was cancelled and the ticket stays In review";
+  return {
+    ...refuse(
+      `could not read ${read.subject} within ${duration(read.limitMs)}: ${read.what} (${error})`,
+      `${stays}; once GitHub answers again: ${SHIP}`,
+    ),
+    keepArmed: true,
+  };
+}
+
+/** Buckets of `gh pr checks --json bucket` that count as green. */
+export const CHECKS_GREEN = ["pass", "skipping"];
+
+/** A cancelled check may be superseded by a newer run (`cancel-in-progress`); wait this long. */
+const CANCELLED_GRACE_MS = 2 * MINUTE_MS;
+
+/**
+ * One state for a set of check buckets (`gh pr checks --json bucket`): `fail` when one failed or
+ * is unknown, else `cancel` when one was cancelled, else `pending` when one is pending or none
+ * is reported, else `pass` (every bucket `pass` or `skipping`).
+ */
+export function checksState(buckets) {
+  const known = [...CHECKS_GREEN, "pending", "cancel"];
+  if (buckets.some((b) => !known.includes(b))) return "fail";
+  if (buckets.includes("cancel")) return "cancel";
+  if (buckets.length === 0 || buckets.includes("pending")) return "pending";
+  return "pass";
+}
+
+/**
+ * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
+ * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
+ * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms since the first check
+ * was reported and since a cancelled check was first seen.
+ */
+export function watchVerdict(state, { sinceStart, sinceCancel }) {
+  if (state === "pass") return "green";
+  if (state === "cancel") return sinceCancel < CANCELLED_GRACE_MS ? "wait" : "red";
+  if (state === "pending") return sinceStart < MERGE_TIMEOUT_MS ? "wait" : "red";
+  return "red";
+}
+
+/**
+ * After a `gh pr checks --watch` call that did not report "no checks": `code` is its exit code,
+ * `listed` the check list read right after it (`{ buckets }`, or `{ error }` when that call failed
+ * too). Only the list says a check failed (#190): `red` when it shows one; `unread` when the list
+ * could not be read or the watch failed without a failed check (read again within the deadline);
+ * `judge` when the watch ended (exit 0) and the list has no failure (`watchVerdict` decides).
+ */
+export function watchCallDecision({ code, listed }) {
+  if (listed.error !== undefined) return "unread";
+  if (checksState(listed.buckets) === "fail") return "red";
+  return code === 0 ? "judge" : "unread";
+}
+
 /**
  * How long an armed PR may show `reviewDecision: REVIEW_REQUIRED` after its checks went green. The
  * `protected-paths` run approves a PR that needs no human before its check completes, and `ship`

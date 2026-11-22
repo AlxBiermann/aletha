@@ -3,13 +3,16 @@ import { shipPlan } from "./plan.mjs";
 import {
   CATCH_UP_LIMIT,
   catchUpDecision,
+  errorLine,
   fileList,
   mergeWaitDecision,
   mergedHereRefusal,
   overlapOf,
+  readFailureDecision,
   recheckDecision,
   updateHeadRefusal,
   updateRefusal,
+  watchCallDecision,
 } from "./wait.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -205,5 +208,57 @@ describe("shipPlan on a refusal", () => {
     expect(plan).toMatchObject({ path: "refuse", disarm: true, status: "In progress" });
     const merge = shipPlan({ ...base, armed: true, refused: true, mergeRefused: true });
     expect(merge).toMatchObject({ path: "refuse", disarm: true, status: "In review" });
+  });
+});
+
+describe("read decisions: a failed call is no failed check (#190)", () => {
+  const read = {
+    what: "gh pr view failed",
+    subject: "PR #12",
+    again: "reading PR #12 again",
+    deadline: 60_000,
+    limitMs: 60_000,
+    pr: 12,
+    armed: true,
+  };
+
+  it("errorLine takes the first stderr line, else the last output line, else the exit code", () => {
+    expect(errorLine({ code: 1, stderr: "\n  Post x: refused\nmore\n", out: "table" })).toBe(
+      "Post x: refused",
+    );
+    expect(errorLine({ code: 1, stderr: "", out: "a\nb\n" })).toBe("b");
+    expect(errorLine({ code: 7 })).toBe("exit 7");
+  });
+
+  it("readFailureDecision retries before the deadline and keeps auto-merge armed after it", () => {
+    expect(readFailureDecision({ read, error: "boom", now: 59_999 })).toEqual({
+      action: "retry",
+      line: "ship: gh pr view failed (boom); reading PR #12 again",
+    });
+    expect(readFailureDecision({ read, error: "boom", now: 60_000 })).toEqual({
+      action: "refuse",
+      cause: "could not read PR #12 within 1 min: gh pr view failed (boom)",
+      next: "auto-merge on PR #12 stays armed and the ticket In review; once GitHub answers again: node tools/ticket.mjs ship",
+      keepArmed: true,
+    });
+    const unarmed = { ...read, armed: false, limitMs: 90_000 };
+    expect(readFailureDecision({ read: unarmed, error: "boom", now: 60_000 })).toMatchObject({
+      cause: "could not read PR #12 within 90 s: gh pr view failed (boom)",
+      next: "nothing was cancelled and the ticket stays In review; once GitHub answers again: node tools/ticket.mjs ship",
+    });
+  });
+
+  it("watchCallDecision: only the list says a check failed", () => {
+    expect(watchCallDecision({ code: 1, listed: { buckets: ["pending", "pending"] } })).toBe(
+      "unread",
+    );
+    expect(watchCallDecision({ code: 1, listed: { buckets: ["pass", "fail"] } })).toBe("red");
+    expect(watchCallDecision({ code: 0, listed: { buckets: ["neutral"] } })).toBe("red");
+    expect(watchCallDecision({ code: 0, listed: { error: "gh: Bad Gateway (HTTP 502)" } })).toBe(
+      "unread",
+    );
+    expect(watchCallDecision({ code: 1, listed: { error: "boom" } })).toBe("unread");
+    expect(watchCallDecision({ code: 0, listed: { buckets: ["pass", "cancel"] } })).toBe("judge");
+    expect(watchCallDecision({ code: 1, listed: { buckets: ["pass"] } })).toBe("unread");
   });
 });

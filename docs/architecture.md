@@ -724,13 +724,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
       limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
       only after a later push makes it up to date, which re-runs every required check, `evidence`
-      and `review` included. Every other refusal disarms as before. `DIRTY`, `poll` mode and the
+      and `review` included. Every other refusal disarms as before, except a read that failed
+      until its deadline (below). `DIRTY`, `poll` mode and the
       human path are unchanged; the human path returns after the checks, so the owner clicks
       "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
       `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or
-      merges `main` twice. A failed `gh pr view` while waiting refuses as before, and a failed
-      `gh pr checks` on the new head counts as a failed check (#190). The loop is `shipWait` in
-      `tools/ticket/catch-up.mjs`, its decisions are in `tools/ticket/wait.mjs`. The call needs
+      merges `main` twice. A failed read is no failed check (#190): after every
+      `gh pr checks --watch` call `ship` reads the check list (`--required` on the human path), and
+      only a failed check there refuses and disarms. A watch or list call that failed without one,
+      and a failed `gh pr view` (head wait, new-head wait, merge wait) or `gh api …/check-runs`
+      (`protected-paths` wait), is repeated after 15 s within that wait's deadline, printing
+      `ship: gh pr checks failed without a failed check (<error>); watching again` or
+      `ship: gh pr view failed (<error>); reading PR #<n> again`; at the deadline `ship` exits 1
+      with `could not read … within <limit>: …` and leaves the PR as it is (auto-merge armed when
+      it armed it, ticket In review). The check waits are in `tools/ticket/checks.mjs`, the merge
+      loop is `shipWait` in `tools/ticket/catch-up.mjs`, their decisions are in
+      `tools/ticket/wait.mjs`. The call needs
       `Pull requests: Read and write`
       ([App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps))
       and write access to the head repository's contents

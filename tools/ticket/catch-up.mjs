@@ -3,9 +3,11 @@
 // pure (`tools/ticket/wait.mjs`); git, the clock and the long waits come in through `ops`, so tests
 // drive this with a stub `gh`, real git in temp repos and a fake clock.
 import { BASE_REF } from "../lib/bundle.mjs";
-import { Refusal, gh, ghJson, tail } from "./github.mjs";
+import { readJson, viewRead } from "./checks.mjs";
+import { ArmedRefusal, Refusal, gh, tail } from "./github.mjs";
 import {
   CATCH_UP_LIMIT,
+  MERGE_TIMEOUT_MS,
   UPDATE_HEAD_WAIT_MS,
   catchUpDecision,
   mergeWaitDecision,
@@ -19,9 +21,6 @@ import {
 const MERGE_POLL_MS = 10_000;
 const HEAD_POLL_MS = 3_000;
 const NEXT = "fix the cause shown above, then node tools/ticket.mjs ship";
-
-/** A refusal after which auto-merge stays armed and the ticket In review (`shipPlan`'s `keepArmed`). */
-export class ArmedRefusal extends Refusal {}
 
 function refusal(decision) {
   const Kind = decision.keepArmed ? ArmedRefusal : Refusal;
@@ -93,11 +92,14 @@ function mergeHere(c, ops, overlap) {
   throw refusal(mergedHereRefusal({ overlap, checks: ops.staticChecks(), pr: c.pr }));
 }
 
-/** Waits until GitHub shows a PR head other than `c.head`; returns it. */
+/** Waits until GitHub shows a PR head other than `c.head`; returns it. Only armed PRs catch up. */
 function waitForNewHead(c, ops) {
-  const deadline = ops.now() + UPDATE_HEAD_WAIT_MS;
+  const limitMs = UPDATE_HEAD_WAIT_MS;
+  const deadline = ops.now() + limitMs;
+  const read = viewRead({ pr: c.pr, armed: true, deadline, limitMs });
   for (;;) {
-    const view = ghJson(["pr", "view", String(c.pr), "-R", c.repo, "--json", "headRefOid"]);
+    const args = ["pr", "view", String(c.pr), "-R", c.repo, "--json", "headRefOid"];
+    const view = readJson(args, read, ops);
     if (view.headRefOid !== c.head) return view.headRefOid;
     if (ops.now() > deadline) throw refusal(updateHeadRefusal(c));
     ops.sleep(HEAD_POLL_MS);
@@ -153,17 +155,19 @@ function catchUpOnce(c, ops) {
 
 /**
  * Polls the PR until it merged (`mergeWaitDecision`). On the auto-merge path a behind PR is caught
- * up, at most `CATCH_UP_LIMIT` times; each new head restarts the merge clock. Returns the head that
- * merged.
+ * up, at most `CATCH_UP_LIMIT` times; each new head restarts the merge clock. A failed `gh pr
+ * view` is read again within the merge deadline (`readJson`). Returns the head that merged.
  */
 function waitForMerge(w, ops) {
-  const fields = "state,mergeStateStatus,reviewDecision";
+  const args = ["pr", "view", String(w.pr), "-R", w.repo, "--json"];
   const catchUp = w.plan.arm === true;
   let head = w.head;
   let updates = 0;
   let since = ops.now();
   for (;;) {
-    const view = ghJson(["pr", "view", String(w.pr), "-R", w.repo, "--json", fields]);
+    const deadline = since + MERGE_TIMEOUT_MS;
+    const read = viewRead({ pr: w.pr, armed: catchUp, deadline, limitMs: MERGE_TIMEOUT_MS });
+    const view = readJson([...args, "state,mergeStateStatus,reviewDecision"], read, ops);
     const elapsedMs = ops.now() - since;
     const decision = mergeWaitDecision({ ...w, view, elapsedMs, updates, catchUp });
     if (decision.action === "merged") return head;

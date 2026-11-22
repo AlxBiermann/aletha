@@ -47,7 +47,8 @@ import {
   reviewedFiles,
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
-import { ArmedRefusal, shipWait, syncBranch } from "./ticket/catch-up.mjs";
+import { shipWait, syncBranch } from "./ticket/catch-up.mjs";
+import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
 import {
@@ -94,6 +95,7 @@ import {
   recordCriteriaChange,
 } from "./ticket/criteria.mjs";
 import {
+  ArmedRefusal,
   MergeRefusal,
   Refusal,
   checkBuckets,
@@ -131,9 +133,10 @@ import {
 } from "./ticket/plan.mjs";
 import {
   CHECK_START_LIMIT_MS,
-  MERGE_TIMEOUT_MS,
   checkStartDecision,
+  checksState,
   mergeWaitDecision,
+  watchVerdict,
 } from "./ticket/wait.mjs";
 import {
   GIT_DIRS,
@@ -155,6 +158,7 @@ export {
   CHECK_START_LIMIT_MS,
   Refusal,
   checkStartDecision,
+  checksState,
   criteriaHash,
   criteriaRequired,
   criteriaSection,
@@ -182,6 +186,7 @@ export {
   shipPlan,
   slug,
   trustedMainRed,
+  watchVerdict,
 };
 
 const USAGE = `usage:
@@ -195,20 +200,12 @@ const USAGE = `usage:
   node tools/ticket.mjs block <N> "<question>"
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
-/** How long ship waits for GitHub to report the pushed commit as the PR head. */
-const HEAD_WAIT_MS = 60 * 1000;
-/** Poll interval while no (required) check has started on the PR head. */
-const CHECK_START_POLL_MS = 10_000;
-const FAILED_LOG_LINES = 80;
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
 const RED_FIELDS = "number,title,labels,author";
 /** Commits `start` lists when it resumes a branch. */
 const RESUME_COMMITS = 20;
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
 const NEW_STATUSES = ["Backlog", "Ready"];
-const CHECKS_GREEN = ["pass", "skipping"];
-/** A cancelled check may be superseded by a newer run (`cancel-in-progress`); wait this long. */
-const CANCELLED_GRACE_MS = 2 * 60 * 1000;
 const HOOKS_DIR = ".githooks";
 const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
 
@@ -225,32 +222,6 @@ export function resumeNotice(branch, commits) {
   const more = k > RESUME_COMMITS ? ` (newest ${RESUME_COMMITS} shown)` : "";
   const head = `resuming ${branch}: ${k} commit${k === 1 ? "" : "s"} not on main${more}`;
   return [head, ...commits.slice(0, RESUME_COMMITS).map((commit) => `  ${commit}`)].join("\n");
-}
-
-/**
- * One state for a set of check buckets (`gh pr checks --json bucket`): `fail` when one failed or
- * is unknown, else `cancel` when one was cancelled, else `pending` when one is pending or none
- * is reported, else `pass` (every bucket `pass` or `skipping`).
- */
-export function checksState(buckets) {
-  const known = [...CHECKS_GREEN, "pending", "cancel"];
-  if (buckets.some((b) => !known.includes(b))) return "fail";
-  if (buckets.includes("cancel")) return "cancel";
-  if (buckets.length === 0 || buckets.includes("pending")) return "pending";
-  return "pass";
-}
-
-/**
- * What ship does when `gh pr checks --watch` ended with exit 0 (it also ends on cancelled checks):
- * `green` (every check passed), `wait` (still pending, or cancelled for less than the grace period a
- * superseding run needs to appear), or `red`. `sinceStart`/`sinceCancel`: ms since the first check
- * was reported and since a cancelled check was first seen.
- */
-export function watchVerdict(state, { sinceStart, sinceCancel }) {
-  if (state === "pass") return "green";
-  if (state === "cancel") return sinceCancel < CANCELLED_GRACE_MS ? "wait" : "red";
-  if (state === "pending") return sinceStart < MERGE_TIMEOUT_MS ? "wait" : "red";
-  return "red";
 }
 
 /**
@@ -318,6 +289,9 @@ function say(text) {
 function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
+
+/** The clock, sleep and output of `ship`'s wait loops (`tools/ticket/checks.mjs`). */
+const WAIT_OPS = { sleep, now: Date.now, say };
 
 function isExecutable(path) {
   try {
@@ -1072,125 +1046,6 @@ function cmdCoverage(args, ctx) {
   say(`coverage: proof criteria are ${criteria}`);
 }
 
-/** Names and logs of the checks that are neither green nor pending (required ones only with `required`). */
-function failedCheckLogs(repo, pr, required = false) {
-  const args = ["pr", "checks", String(pr), "-R", repo, "--json", "name,bucket,link"];
-  const result = gh(required ? [...args, "--required"] : args);
-  let checks;
-  try {
-    checks = JSON.parse(result.stdout);
-  } catch {
-    return `could not list checks:\n${tail(result.out, 20)}`;
-  }
-  const failed = checks.filter((c) => c.bucket !== "pending" && !CHECKS_GREEN.includes(c.bucket));
-  const links = failed.map((c) => /\/actions\/runs\/(\d+)/.exec(c.link ?? "")?.[1]);
-  const runIds = [...new Set(links.filter(Boolean))];
-  const parts = [
-    `failed checks: ${failed.map((c) => `${c.name} (${c.bucket})`).join(", ") || "(none listed)"}`,
-  ];
-  for (const runId of runIds) {
-    const log = gh(["run", "view", runId, "-R", repo, "--log-failed"]);
-    parts.push(
-      `--- run ${runId} (last ${FAILED_LOG_LINES} lines) ---`,
-      tail(log.out, FAILED_LOG_LINES),
-    );
-  }
-  return parts.join("\n");
-}
-
-/** Waits until GitHub reports `sha` as the PR head, so checks of an older push are never read. */
-function waitForHead(repo, pr, sha) {
-  const deadline = Date.now() + HEAD_WAIT_MS;
-  for (;;) {
-    const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "headRefOid"]);
-    if (view.headRefOid === sha) return;
-    if (Date.now() > deadline) {
-      throw new Refusal(
-        `PR #${pr} head is ${String(view.headRefOid).slice(0, 7)}, not the pushed ${sha.slice(0, 7)}, after ${HEAD_WAIT_MS / 1000} s`,
-        `inspect gh pr view ${pr} -R ${repo}, then ship again`,
-      );
-    }
-    sleep(5000);
-  }
-}
-
-/**
- * Waits for the checks on the PR head `sha` (only the required ones with `required`) and returns
- * once all are green. GitHub may start the workflows minutes after a push: while no check is
- * reported, `checkStartDecision` decides to wait (with a progress line per minute) or refuse.
- * `gh pr checks --watch` also ends on cancelled checks, so its exit 0 is confirmed against the
- * buckets; a cancelled check gets a grace period for a superseding run.
- */
-function waitForChecks(repo, pr, sha, required) {
-  waitForHead(repo, pr, sha);
-  const started = Date.now();
-  // The pending budget of watchVerdict starts when the first check appeared, not with the wait.
-  let watchStarted = null;
-  let cancelledSince = null;
-  let printed = 0;
-  for (;;) {
-    // Each watch refresh is a GraphQL request; poll every 20 s instead of gh's default 10 s.
-    const watch = [
-      "--watch",
-      "--fail-fast",
-      "--interval",
-      "20",
-      ...(required ? ["--required"] : []),
-    ];
-    const called = Date.now();
-    const result = gh(["pr", "checks", String(pr), "-R", repo, ...watch], {
-      timeout: MERGE_TIMEOUT_MS,
-    });
-    const noChecks = result.code !== 0 && /no (required )?checks reported/i.test(result.out);
-    const start = checkStartDecision({
-      elapsedMs: Date.now() - started,
-      seen: !noChecks,
-      printed,
-      pr,
-      required,
-    });
-    if (start.action === "refuse") throw new Refusal(start.cause, start.next);
-    if (start.action === "wait") {
-      if (start.progress !== null) say(start.progress);
-      printed = start.printed;
-      sleep(CHECK_START_POLL_MS);
-      continue;
-    }
-    watchStarted ??= called;
-    if (result.code === 0) {
-      const state = checksState(checkBuckets(repo, pr, required));
-      cancelledSince = state === "cancel" ? (cancelledSince ?? Date.now()) : null;
-      const verdict = watchVerdict(state, {
-        sinceStart: Date.now() - watchStarted,
-        sinceCancel: cancelledSince === null ? 0 : Date.now() - cancelledSince,
-      });
-      if (verdict === "green") return;
-      if (verdict === "wait") {
-        sleep(10_000);
-        continue;
-      }
-      say(tail(result.out, 20));
-      say(failedCheckLogs(repo, pr, required));
-      throw new Refusal(
-        `the ${required ? "required " : ""}checks ended ${state}, not green (log above)`,
-        "re-run or fix the named checks on this branch, commit if needed, then ship again",
-      );
-    }
-    if (result.code === 124) {
-      throw new Refusal(
-        "checks did not finish within 15 min",
-        `inspect gh pr checks ${pr} -R ${repo}, then ship again`,
-      );
-    }
-    say(tail(result.out, 20));
-    say(failedCheckLogs(repo, pr, required));
-    throw new Refusal(
-      `a ${required ? "required " : ""}check failed (log above)`,
-      "fix the cause on this branch, commit, then ship again",
-    );
-  }
-}
-
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
 function reviewDecision(repo, pr) {
   const view = gh(["pr", "view", String(pr), "-R", repo, "--json", "reviewDecision"]);
@@ -1240,24 +1095,6 @@ function basePolicy() {
   }
 }
 
-/** Conclusion of the `protected-paths` check on `sha` (`protectedCheckConclusion`), once known. */
-function waitForProtectedCheck(repo, sha) {
-  const deadline = Date.now() + MERGE_TIMEOUT_MS;
-  const runsPath = `repos/${repo}/commits/${sha}/check-runs?check_name=${PROTECTED_CHECK}`;
-  const jq = "[.check_runs[] | {id, status, conclusion}]";
-  for (;;) {
-    const conclusion = protectedCheckConclusion(ghJson(["api", runsPath, "--jq", jq]));
-    if (conclusion !== null) return conclusion;
-    if (Date.now() > deadline) {
-      throw new Refusal(
-        `check ${PROTECTED_CHECK} did not complete on ${sha.slice(0, 7)} within 15 min (cancelled runs are skipped)`,
-        `inspect the Actions tab (workflow ${PROTECTED_CHECK}), then ship again`,
-      );
-    }
-    sleep(10_000);
-  }
-}
-
 /**
  * The live ruleset of `main` against `.github/ruleset-main.json` on origin/main (never the branch's
  * copy; spelled as a full ref, so a tag named `origin/main` cannot stand in), as `shipPlan`'s
@@ -1285,7 +1122,7 @@ function settlePlan(inputs, repo, head, kind) {
   let plan = shipPlan(inputs);
   if (plan.path === "await-check") {
     say(`ship: waiting for the ${PROTECTED_CHECK} check on ${head.slice(0, 7)}`);
-    inputs.protectedCheck = waitForProtectedCheck(repo, head);
+    inputs.protectedCheck = waitForProtectedCheck({ repo, sha: head }, WAIT_OPS);
     plan = shipPlan(inputs);
   }
   if (plan.path === "read-ruleset") {
@@ -1639,7 +1476,10 @@ function shipWaitOps(s, plan) {
     now: Date.now,
     say,
     branchFiles: () => branchFiles(ROOT),
-    waitForChecks: (sha) => waitForChecks(repo, pr, sha, plan.wait === "required"),
+    waitForChecks: (sha) => {
+      const required = plan.wait === "required";
+      waitForChecks({ repo, pr, sha, required, armed: s.inputs.armed }, WAIT_OPS);
+    },
     staticChecks: localChecks,
     rerunProofs: () => rerunEvidence(s),
     disarm: () => disarmAutoMerge(repo, pr),
