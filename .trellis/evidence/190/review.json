@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 190,
-  "reviewer": "omp task Ticket190.Review190",
-  "changedHash": "80026b12504350d58b77d0f867fa6b0ac76475b062efb867b6a02580cea84fcd",
+  "reviewer": "omp task Ticket190.Rereview190 (rounds 1-2: Ticket190.Review190)",
+  "changedHash": "617798a38f1e595fdd0b31fa3a2f3693187b1c8d1e62aa7e5412a3850ec454d4",
   "verdict": "approve",
   "findings": [
     {
