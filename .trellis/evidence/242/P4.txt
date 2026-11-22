@@ -1,0 +1,2 @@
+gate config invalid: fixtures/gate/stop-invalid.json
+  stop.next: must not be blank

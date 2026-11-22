@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "checks": [{ "id": "always-green", "run": "node -e \"process.exit(0)\"" }],
+  "stop": {
+    "next": "Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \"<question>\"`."
+  }
+}

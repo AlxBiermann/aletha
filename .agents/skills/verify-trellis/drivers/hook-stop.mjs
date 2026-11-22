@@ -19,6 +19,7 @@ export const fixtures = [
   "hook/repo/red.json",
   "hook/repo/green.json",
   "hook/repo/changing.json",
+  "hook/repo/next.json",
   "hook/input/cursor-stop.json",
   "hook/input/codex-stop.json",
 ];
@@ -44,6 +45,9 @@ const NEXT =
   "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
   "record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop).";
 const RED_REASON = `${RED_REPORT}\n\n${NEXT}`;
+/** `stop.next` of `next.json`, its two `{issue}` filled in with 7. */
+const CONFIGURED_NEXT =
+  'Fix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 "<question>"` (ticket 7).';
 
 const claudeBlock = (reason) => `${JSON.stringify({ decision: "block", reason })}\n`;
 
@@ -350,8 +354,48 @@ function driveFailures(dir) {
   });
 }
 
+/**
+ * `next.json` (`red.json` plus `stop.next` with `{issue}` twice): every harness's reason ends with
+ * that text, issue 7 filled in; `red.json`, without `stop`, keeps today's next step.
+ */
+function driveNext(dir) {
+  const reason = `${RED_REPORT}\n\n${CONFIGURED_NEXT}`;
+  const cases = [
+    ["claude", FRESH, claudeBlock(reason)],
+    ["omp", FRESH, `${JSON.stringify({ block: true, reason })}\n`],
+    [
+      "cursor",
+      documented("cursor-stop.json", { loop_count: 0 }),
+      `${JSON.stringify({ followup_message: reason })}\n`,
+    ],
+    [
+      "codex",
+      documented("codex-stop.json", { stop_hook_active: false }),
+      `${JSON.stringify({ decision: "block", reason })}\n`,
+    ],
+  ];
+  for (const [harness, stdin, out] of cases) {
+    rmSync(join(dir, STATE), { force: true });
+    expectHook({
+      label: `${harness}: the config's stop.next ends the reason, {issue} filled in with 7`,
+      args: ["--harness", harness, "--config", "next.json"],
+      dir,
+      stdin,
+      out,
+    });
+  }
+  rmSync(join(dir, STATE), { force: true });
+  expectHook({
+    label: "claude: a config without stop keeps today's next step",
+    args: ["--harness", "claude", "--config", "red.json"],
+    dir,
+    stdin: FRESH,
+    out: claudeBlock(RED_REASON),
+  });
+}
+
 export default function drive() {
-  const steps = [driveHarnesses, driveRelease, driveCap, driveAllow, driveFailures];
+  const steps = [driveHarnesses, driveRelease, driveCap, driveAllow, driveFailures, driveNext];
   for (const step of [...steps, driveCursor, driveCodex]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
