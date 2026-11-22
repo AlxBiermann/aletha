@@ -1,0 +1,8 @@
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)

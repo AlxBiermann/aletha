@@ -2,10 +2,15 @@ import { Command } from "commander";
 import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { runCodeowners } from "./codeowners.ts";
 import { checkProtectedPaths } from "./protected-paths.ts";
+import { addRunCommand } from "./run.ts";
+
+export { GateRefusal, runGate } from "./run.ts";
+export type { GateRunOptions } from "./run.ts";
 
 /**
- * `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]` and
- * `trellis gate codeowners [--policy <path>] [--check <file>]`.
+ * `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]`,
+ * `trellis gate codeowners [--policy <path>] [--check <file>]` and
+ * `trellis gate run [--config <path>] [--only a,b]` (defined in `run.ts`).
  */
 export function gateCommand(): Command {
   const gate = new Command("gate").description("deterministic checks that decide a merge");
@@ -33,5 +38,6 @@ export function gateCommand(): Command {
     .action(({ policy, check }: { policy: string; check?: string | undefined }) => {
       process.exitCode = runCodeowners(policy, check);
     });
+  addRunCommand(gate);
   return gate;
 }

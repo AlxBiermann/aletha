@@ -56,6 +56,8 @@ export type {
   FeatureMapFinding,
   GlobMatcher,
 } from "./feature-map.ts";
+export { GATE_CONFIG_PATH, GateConfigError, parseGateConfig } from "./gate-config.ts";
+export type { GateCheck, GateConfig } from "./gate-config.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
