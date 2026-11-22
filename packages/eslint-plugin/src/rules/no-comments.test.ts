@@ -52,6 +52,16 @@ ruleTester.run("no-comments", noComments, {
       languageOptions: typescript,
     },
     {
+      name: "a file of references only, like an env.d.ts",
+      code: '/// <reference types="vite/client" />\n',
+      languageOptions: typescript,
+    },
+    {
+      name: "an upper-case reference tag, which TypeScript lowercases",
+      code: '/// <REFERENCE types="node" />\nexport const a = 1;',
+      languageOptions: typescript,
+    },
+    {
       name: "path and lib references before the first token",
       code: '/// <reference path="./globals.d.ts" />\n/// <reference lib="es2022" />\n\nexport {};',
       languageOptions: typescript,
@@ -136,6 +146,18 @@ ruleTester.run("no-comments", noComments, {
       "the comment before a top reference, not the reference",
       '// globals\n/// <reference types="node" />\nconst a = 1;',
       ["// globals"],
+      typescript,
+    ),
+    invalid(
+      "a two-slash reference at the top is no directive",
+      '// <reference types="node" />\nexport const a = 1;',
+      ['// <reference types="node" />'],
+      typescript,
+    ),
+    invalid(
+      "a block reference at the top is no directive",
+      '/* <reference types="node" /> */\nexport const a = 1;',
+      ['/* <reference types="node" /> */'],
       typescript,
     ),
     invalid(

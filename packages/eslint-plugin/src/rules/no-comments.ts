@@ -9,8 +9,8 @@ type Comment = AST.Program["comments"][number];
 // applied to a line comment's text after `//` and to a block comment's last line.
 const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
-// TypeScript's triple-slash reference pragma, the text after `//`.
-const REFERENCE = /^\/\s*<reference\s.*?\/>/;
+// TypeScript's triple-slash reference pragma, the text after `//`; TypeScript lowercases the tag.
+const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 
 const messages = {

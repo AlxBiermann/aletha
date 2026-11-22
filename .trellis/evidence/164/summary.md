@@ -1,6 +1,6 @@
 ## Summary
 
-The ticket asked for the second rule of the `node` preset of `@trellis/eslint-plugin`: PRD G-1's "keine Kommentare". The plugin now has the rule `trellis/no-comments`, and the `node` preset turns it on as `error` next to `no-imperative-timers`. It reports every comment once, with a message that says where the knowledge goes instead, and lets through only the two directives TypeScript reads. This repo's own lint still does not load the plugin: #171 turns the preset on with `no-comments` off until you decide on #16.
+The ticket asked for the second rule of the `node` preset of `@trellis/eslint-plugin`: PRD G-1's "keine Kommentare". The plugin now has the rule `trellis/no-comments`, and the `node` preset turns it on as `error` next to `no-imperative-timers`. It reports every comment once, with a message that says where the knowledge goes instead, and lets through only two of the directives TypeScript reads. This repo's own lint still does not load the plugin: #171 turns the preset on with `no-comments` off until you decide on #16.
 
 ## Changes
 

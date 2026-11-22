@@ -39,7 +39,8 @@ status: verified
   literal's `${}` are comments; strings, template text, regular expressions and JSX text that look
   like comments are not. A shebang has type `Shebang` in `getAllComments()` and is never reported.
   Allowed, each only in the form TypeScript reads it: a `/// <reference …/>` before the first token
-  (after code it is an ordinary comment), and a `@ts-expect-error` comment (`//` or `///` line
+  (tag in any case, as TypeScript lowercases it; after code, or with two slashes or in a block, it
+  is an ordinary comment), and a `@ts-expect-error` comment (`//` or `///` line
   starting with it, or a block whose last line starts with it after `/` and `*`; TypeScript's own
   patterns), with or without a description. Reported, since the PRD names no exception and each
   has a home outside the file: `eslint-` directives, `/* global */`, `@ts-ignore`, `@ts-nocheck`,
