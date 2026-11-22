@@ -698,6 +698,47 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       (`mergeWaitDecision`, `tools/ticket/wait.mjs`). On the human path a `REVIEW_REQUIRED` PR
       gets the line `waiting for: an approving review by @<codeOwner> (code owner); …`
       (`humanMergeHint`).
+    - **Catch-up (#157).** Only on the auto-merge path (native mode, armed by this `ship`). When
+      the merge wait sees `mergeStateStatus: BEHIND` (another PR merged first and the strict
+      ruleset keeps this one unmerged), `ship` fetches and compares offline the files
+      `origin/main` changed since the merge base with `branchFiles` (`tools/lib/source-hash.mjs`,
+      the files proofs and review are keyed to). None in common: it calls
+      `PUT repos/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head whose
+      checks it watched, waits up to 2 min for GitHub's new head, fast-forwards the local branch to
+      it, runs `node tools/gate/run.mjs --only evidence,review` there, waits for the checks of the
+      new head, and goes on waiting for the merge with a fresh merge clock, printing
+      `ship: main moved; updated PR #<n> to <sha7> (<k>/3)`. Auto-merge stays armed (GitHub
+      disables it only when someone without write access pushes). The update is a push by the
+      identity `ship` acts as (the App under `identity.agent: "app"`), so `gate`, `gate-exec`,
+      `workflow-lint` and `protected-paths` (`synchronize`) run again; the ruleset dismisses the
+      old approval and `protected-paths` approves the new head. A file in common: `ship` cancels
+      auto-merge, merges `origin/main` locally (a conflict is aborted and named), re-runs and
+      commits the proofs, runs the same two checks and stops without pushing, naming the files
+      and, when `review` is red, the re-review round. A red re-check after an update (`main`
+      moved again between the fetch and GitHub's merge, or `main`'s change of a judging tool
+      turned `evidence` or `review` red) stops too, disarmed. A refused call stops with GitHub's
+      line: `HTTP 422` "expected head sha" means someone pushed to the branch, `HTTP 403` a
+      missing permission (until it is granted the owner clicks "Update branch"). While GitHub
+      still reports the PR behind although `main` is already in its head, `ship` waits, within
+      the merge deadline. At most `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
+      usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
+      limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
+      only after a later push makes it up to date, which re-runs every required check, `evidence`
+      and `review` included. Every other refusal disarms as before. `DIRTY`, `poll` mode and the
+      human path are unchanged; the human path returns after the checks, so the owner clicks
+      "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
+      `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or
+      merges `main` twice. A failed `gh pr view` while waiting refuses as before, and a failed
+      `gh pr checks` on the new head counts as a failed check (#190). The loop is `shipWait` in
+      `tools/ticket/catch-up.mjs`, its decisions are in `tools/ticket/wait.mjs`. The call needs
+      `Pull requests: Read and write`
+      ([App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps))
+      and write access to the head repository's contents
+      ([REST](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch)); whether
+      a merge that brings in a workflow change also needs `Workflows` is undocumented (the App
+      has it since 2026-11-21). Several armed PRs: each merge leaves the others behind, each
+      `ship` updates its own PR and CI runs again, so they merge one after another; with three
+      armed at once the second needs one update and the third up to two.
 - **Ruleset drift.** Native auto-merge merges as soon as GitHub finds the PR mergeable, so it is
   only as strong as the ruleset on `main`. `.github/ruleset-main.json` (protected) holds the
   expected ruleset as a readable, order-independent subset without ids or timestamps:
@@ -958,8 +999,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   workflows equal `main`'s) was accepted. So a ticket branch cut from an up-to-date `main` that
   merges a newer `main` pushes fine as a new branch; one whose workflow files differ from
   `main`'s does not. Not probed: updating an already pushed branch with a merge that brings in a
-  newer `main`'s workflow change. The owner then grants `Workflows: Read and write` (checklist on
-  #29), after which workflow tickets ship as the App too.
+  newer `main`'s workflow change (the catch-up's update-branch call, #157, is such an update). The
+  owner then grants `Workflows: Read and write` (checklist on #29), after which workflow tickets
+  ship as the App too.
 - **Ticket tools' identity (#125).** `identity.agent` in `.trellis/policy.json` (`"shared"`, also
   when the key is absent, or `"app"`; both validators accept only these) selects who
   `tools/ticket.mjs` acts as on GitHub; `selectIdentity` in `tools/ticket/identity.mjs` decides per
@@ -1193,9 +1235,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       uncapped, at lower load), so a stop while two other gates run ends on `gate: timed out`
       (#209).
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
-      (#196). Until #157 a PR whose branch fell behind `main` while `ship` waited is shipped
-      again by its own session, and sessions on one machine are not isolated from each other
-      (#132).
+      (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
+      changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
+      machine are not isolated from each other (#132).
 
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,

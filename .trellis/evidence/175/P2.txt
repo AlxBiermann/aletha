@@ -1,0 +1,1 @@
+{"block":true,"reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-999` lets the session stop)."}

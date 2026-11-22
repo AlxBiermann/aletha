@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 175,
+  "reviewer": "omp task Ticket175.Review175",
+  "changedHash": "a24743391ac763e6111e3d36df8081b95496c9381becbe3d52f85efc93a27dd2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/hook-stop.mjs",
+      "line": 184,
+      "summary": "The ticket's case table and features/hook-stop.md (row at line 55) mark 'not a ticket branch, detached HEAD' as driven, but the driver only tries branches `scratch` and `agent/7-probe` and never a detached HEAD; add a `git checkout -q --detach` step that expects an empty stdout, or drop '(driven)' for detached HEAD in the feature map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/hook-stop.md",
+      "line": 129,
+      "summary": "The stale-state gotcha blames the wrong harness: omp sends `stop_hook_active` explicitly, so its fresh stop ignores old state. The real risk is a harness that sends no `active` (Cursor via .claude/settings.json): a turn interrupted after at least two blocks leaves a state with a hash, and the next turn's first red stop with the same report is released without any block. Correct the gotcha, and optionally age out state by mtime or turn.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/hook.test.ts",
+      "line": 187,
+      "summary": "The 'gate refused: no or invalid config' row is only tested with a missing config and a base that does not resolve, never with an invalid config; add an invalid-config case (e.g. `{\"schema\":1}`) or narrow the row text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/stop.ts",
+      "line": 102,
+      "summary": "The `.trellis/.cache/blocked-<N>` path is written out in both stop.ts:102 and reason.ts:19 while the state path has a core constant (STOP_STATE_PATH); add one core helper next to it so the check and the message cannot drift apart.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/hook/reason.ts",
+      "line": 2,
+      "summary": "`MAX_REASON_LINES` is exported but nothing imports it, and core's `STOP_BLOCK_CAP` is imported only by its own test; unexport them or use them.",
+      "resolution": "fixed"
+    }
+  ]
+}

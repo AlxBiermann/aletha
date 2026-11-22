@@ -1,0 +1,5 @@
+✔ P1 exit 0 → .trellis/evidence/999/P1.txt
+✔ evidence
+– review (no changed file outside .trellis/evidence/ except *.md)
+
+gate: GREEN
