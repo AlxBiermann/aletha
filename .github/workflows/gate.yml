@@ -118,7 +118,9 @@ jobs:
   # print anything: it guards against honest mistakes, not a deliberate PR. No step gets a token.
   gate-exec:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Measured in #204 (docs/architecture.md, "Gate architecture"): 3.7 to 7.3 minutes on the ten
+    # pull requests before it, and growing; 20 still stops a real hang.
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -134,11 +136,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # `--durations`: each check line carries its seconds, so the next measurement is a log read.
       - name: Gate, exec phase
         shell: bash
         run: |
           set -o pipefail
-          pnpm gate --phase exec 2>&1 | tee "$RUNNER_TEMP/gate.txt"
+          pnpm gate --phase exec --durations 2>&1 | tee "$RUNNER_TEMP/gate.txt"
           last=$(tail -n 1 "$RUNNER_TEMP/gate.txt")
           if [ "$last" != "gate: GREEN" ]; then
             echo "::error::the exec gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"

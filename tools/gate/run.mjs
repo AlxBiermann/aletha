@@ -1,8 +1,9 @@
-// Stage 0 gate: `pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix]`.
+// Stage 0 gate:
+// `pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
 // Without flags it runs every check: the same command in the stop hook, pre-push, and locally.
 // CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the default
 // branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
-// `--phase exec` in the PR checkout.
+// `--phase exec --durations` in the PR checkout.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as actionsPinned from "./checks/actions-pinned.mjs";
@@ -26,7 +27,11 @@ import { REVIEW_HINT, reviewCheck } from "../review.mjs";
  */
 export const PHASES = ["static", "exec"];
 
-const USAGE = "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix]";
+const USAGE =
+  "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]";
+// `--durations` appends each check's seconds to its line; without it the report is the one the
+// product runner's parity test compares byte for byte (packages/cli/src/gate/run.test.ts).
+const SWITCHES = ["--fix", "--durations"];
 const MAX_OUTPUT_LINES = 40;
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
 // Every tool gets its config path: a tool that searches for its own config would also pick up an
@@ -213,17 +218,17 @@ function isFlag(arg, name) {
 }
 
 /**
- * Parses the gate's arguments: `{ only, phase, root, fix }` or `{ error }`. `--root` is resolved
- * against `cwd` and must be a directory.
+ * Parses the gate's arguments: `{ only, phase, root, fix, durations }` or `{ error }`. `--root`
+ * is resolved against `cwd` and must be a directory.
  */
 export function parseArgs(argv, cwd = process.cwd()) {
   const ids = CHECKS.map((c) => c.id);
-  const options = { only: null, phase: null, root: ROOT, fix: false };
+  const options = { only: null, phase: null, root: ROOT, fix: false, durations: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--") continue;
-    if (arg === "--fix") {
-      options.fix = true;
+    if (SWITCHES.includes(arg)) {
+      options[arg.slice(2)] = true;
     } else if (isFlag(arg, "--only")) {
       const { value, next } = flagValue(argv, i, "--only");
       i = next;
@@ -274,29 +279,46 @@ export function selectChecks({ only = null, phase = null } = {}) {
   return { error: `--phase ${phase} with --only selects no check (${phases.join(", ")})` };
 }
 
-/** Runs `checks` against the tree at `root` and returns `{ report, green }`. */
-export function runGate({ checks = CHECKS, fix = false, root = ROOT, env = process.env } = {}) {
+/** Runs one check; a check that throws is red. `seconds`: its wall time by `clock` (ms). */
+function runCheck(check, { root, env, clock }) {
+  const start = clock();
+  let result;
+  try {
+    result = check.run({ root, env });
+  } catch (error) {
+    result = { status: "fail", output: error.stack ?? String(error) };
+  }
+  return { check, result, seconds: (clock() - start) / 1000 };
+}
+
+/** The check's report line; with `durations`, followed by its seconds: `✔ test (12.3 s)`. */
+function statusLine({ check, result, seconds }, durations) {
+  let line = `✖ ${check.id}`;
+  if (result.status === "pass") line = `✔ ${check.id}`;
+  else if (result.status === "skip") line = `– ${check.id} (${result.reason})`;
+  return durations ? `${line} (${seconds.toFixed(1)} s)` : line;
+}
+
+/**
+ * Runs `checks` against the tree at `root` and returns `{ report, green }`. `durations` appends
+ * each check's seconds to its line; `clock` (milliseconds) is replaceable for tests.
+ */
+export function runGate({
+  checks = CHECKS,
+  fix = false,
+  root = ROOT,
+  env = process.env,
+  durations = false,
+  clock = () => performance.now(),
+} = {}) {
   const lines = [];
   if (fix) {
     // Missing binaries surface again as red format/lint checks below.
     tool("prettier", [...PRETTIER_CONFIG, "--write", "."], root);
     tool("eslint", [...ESLINT_CONFIG, ".", "--fix"], root);
   }
-  const results = checks.map((check) => {
-    let result;
-    try {
-      result = check.run({ root, env });
-    } catch (error) {
-      result = { status: "fail", output: error.stack ?? String(error) };
-    }
-    return { check, result };
-  });
-
-  for (const { check, result } of results) {
-    if (result.status === "pass") lines.push(`✔ ${check.id}`);
-    else if (result.status === "skip") lines.push(`– ${check.id} (${result.reason})`);
-    else lines.push(`✖ ${check.id}`);
-  }
+  const results = checks.map((check) => runCheck(check, { root, env, clock }));
+  for (const entry of results) lines.push(statusLine(entry, durations));
   const red = results.filter(({ result }) => result.status === "fail");
   for (const { check, result } of red) {
     lines.push("", `✖ ${check.id}`, ...outputExcerpt(result.output));
