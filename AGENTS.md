@@ -71,7 +71,7 @@ skills, not here.
 | PRs touching protected paths or anything outside `agentPaths` wait for the code owner or a human merge   | `ci:protected-paths` `gate:codeowners` `.github/CODEOWNERS` `.github/ruleset-main.json` `tools/ticket.mjs` |
 | `ship` arms auto-merge only on the ruleset in `.github/ruleset-main.json`                                | `ci:ruleset-drift` `tools/ticket.mjs`                                                                      |
 | Repository settings and the `main` ruleset change only through `tools/setup/github.mjs` run by the owner | `hook:command-guard` `.github/repo-settings.json`                                                          |
-| Only Ready, unblocked tickets start; at most `wip.maxInProgress` (`.trellis/policy.json`) at once        | `tools/ticket.mjs`                                                                                         |
+| Only Ready tickets with closed blockers start; at most `wip.maxInProgress` (`.trellis/policy.json`)      | `tools/ticket.mjs`                                                                                         |
 
 ## Protected paths
 

@@ -1056,12 +1056,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     pulls when he wants. In the main checkout `ship` behaves as before.
   - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` decides how many tickets may
     be In progress at once: 5 (owner decision of 2026-11-22, #195), so a sixth `start` refuses.
-    Each ticket worked next to others has its own worktree, and each session's working directory
-    is its ticket's worktree. Not yet controlled: until #160 nothing in the tools keeps two tickets
-    with overlapping Scope apart (#158 makes the Scope machine-readable), so whoever starts tickets
-    picks ones that change different files; until #157 a PR whose branch fell behind `main` while
-    `ship` waited is shipped again by its own session; and sessions on one machine are not isolated
-    from each other (#132).
+    A ticket worked next to others is started with `start <N> --worktree`, and each session's
+    working directory is its ticket's worktree; nothing forces that. Not yet controlled: until
+    #160 nothing in the tools keeps two tickets with overlapping Scope apart (#158 makes the Scope
+    machine-readable), so whoever starts tickets picks ones that change different files; until
+    #157 a PR whose branch fell behind `main` while `ship` waited is shipped again by its own
+    session; and sessions on one machine are not isolated from each other (#132).
 
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,
