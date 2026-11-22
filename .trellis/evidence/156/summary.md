@@ -59,8 +59,10 @@ correction for #188.
 - The browser download is identified by version and build number, not by a checksum kept in this
   repo; the Ubuntu libraries come from the runner's apt mirrors at their current versions.
 - `gate-exec` took between 2 and 6 minutes on recent pull requests (5 min 37 s on the latest,
-  run 45000965227) against its 10-minute limit; this PR's own run is the first measurement with the
-  browser step.
+  run 45000965227) against its 10-minute limit. This PR's first run (45002976890) failed before
+  its first step: the runner gave up downloading the pinned `pnpm/action-setup` from GitHub after
+  three 100-second timeouts, an outage unrelated to this change; the agent identity cannot re-run
+  jobs, so the next push started a fresh run.
 - `pnpm audit --audit-level high` reports "No known vulnerabilities found".
 - Chrome Headless Shell v1255 and FFmpeg v1013 were already in Playwright's cache on the machine
   that captured the proofs, so nothing was downloaded locally.
