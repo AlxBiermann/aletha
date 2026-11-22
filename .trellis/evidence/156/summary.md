@@ -23,8 +23,9 @@ correction for #188.
   cached.
 - The judging job `gate`, the token permissions and the set of actions stay as they are; the new
   step uses no action and no token.
-- Because the unit tests run before the browser is installed, a unit test that launches a browser
-  fails in `gate-exec`: only proofs may use one, so `pnpm gate` keeps working without a browser.
+- Because the unit tests run before the browser is installed, a unit test that launches
+  Playwright's browser fails in `gate-exec`: only proofs may use one, so `pnpm gate` keeps working
+  without a browser.
 - A probe, `fixtures/playwright/probe.mjs`, proves the setup: no install scripts (and it rejects a
   package that has them), the headless browser starts without loading anything from the network,
   and video recording writes a WebM file.
@@ -53,8 +54,8 @@ correction for #188.
 - After the review, the criteria changed again: P8 is new (the install-script check rejects a
   package that has such scripts) and P7 recognises job names with digits and underscores too.
 - The ticket first placed the browser step before the unit tests; after the review it runs after
-  them (ticket text updated), so a unit test that needs a browser fails in CI rather than passing
-  there and failing everywhere else.
+  them (ticket text updated), so a unit test that needs Playwright's browser fails in CI rather
+  than passing there and failing everywhere else.
 - The browser download is identified by version and build number, not by a checksum kept in this
   repo; the Ubuntu libraries come from the runner's apt mirrors at their current versions.
 - `gate-exec` took between 2 and 6 minutes on recent pull requests (5 min 37 s on the latest,

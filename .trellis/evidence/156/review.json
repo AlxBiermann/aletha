@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 156,
   "reviewer": "omp task Ticket156.Review156",
-  "changedHash": "b291f26f0a493fdad0b85058d30c4b7faf77129507a13c17736b736137adbd74",
-  "verdict": "changes-requested",
+  "changedHash": "be1bd9435e0af1b8d88940e5c36e8b8d2a87e723b457c056ae30dbfd0fa23d87",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
@@ -72,6 +72,19 @@
       "file": ".github/workflows/gate.yml",
       "line": null,
       "summary": "P7's awk pattern `^  [a-z-]+:$` only recognises job names made of lowercase letters and hyphens, so a future job named with a digit or underscore would have its lines credited to the job before it. Fix: widen the pattern to `[A-Za-z0-9_-]+`. All current job names match, so P7 is valid today.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/156/review.json",
+      "line": null,
+      "summary": "Round-1 major (browser step and gate-exec duration in summary.md) is recorded as `fixed`, but summary.md still says 'this PR's own run is the first measurement' and gives no time. Fix: mark it `fixed` only after this PR's gate-exec run, once summary.md names the measured step and job times and, if the job is within 3 minutes of the limit, says so under Risks. Any timeout-minutes change that follows is a code change and needs another review round."
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/gate.yml",
+      "line": 152,
+      "summary": "'a unit test that launches a browser fails here' is broader than what the step order enforces: only Playwright's bundled builds are missing before the step, so a test using `channel: 'chrome'` or an `executablePath` could still find a browser preinstalled on the runner [INFERENCE: not checked on the runner]. Fix: say 'launches Playwright's bundled browser' here and in docs/architecture.md and summary.md.",
       "resolution": "fixed"
     }
   ]

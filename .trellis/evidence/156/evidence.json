@@ -10,7 +10,7 @@
       "expectOutput": "^Version 1\\.65\\.1$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P1.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P2",
@@ -20,7 +20,7 @@
       "expectOutput": "^playwright@1\\.65\\.1: no lifecycle script\\nplaywright-core@1\\.65\\.1: no lifecycle script$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P2.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
       "expectOutput": "^title: ok$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P3.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P4",
@@ -40,7 +40,7 @@
       "expectOutput": "^video: webm$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P4.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P5",
@@ -50,7 +50,7 @@
       "expectOutput": "(?<![\\s\\S])probe: no Playwright browser: Executable doesn't exist at \\S+; install it once per machine: pnpm exec playwright install --only-shell --no-remove chromium\\n?(?![\\s\\S])",
       "exitCode": 1,
       "transcript": ".trellis/evidence/156/P5.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P6",
@@ -59,7 +59,7 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P6.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P7",
@@ -69,7 +69,7 @@
       "expectOutput": "(?<![\\s\\S])(gate-exec:\\n)+(?![\\s\\S])",
       "exitCode": 0,
       "transcript": ".trellis/evidence/156/P7.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     },
     {
       "id": "P8",
@@ -79,7 +79,7 @@
       "expectOutput": "^lifecycle-scripts-probe@0\\.0\\.0: declares preinstall, install, postinstall$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/156/P8.txt",
-      "sourceHash": "1a80812bc0392914263f19369108d30334cf92ee9c51dae50cc11290da590449"
+      "sourceHash": "32a7595be29f6c80ab8694bdc644c4fa32a1ccb450b6690bc4c6ec1d3ab1bff2"
     }
   ]
 }
