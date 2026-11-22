@@ -25,25 +25,31 @@ function firstSentence(text: string): string {
   return end === -1 ? text : text.slice(0, end);
 }
 
-/** One line for a failure Playwright reports in `text`, or `null` when no known cause matches. */
+/**
+ * One line for a failure Playwright reports in `text`, or `null` when no known cause matches.
+ * The target check runs first and the others match only Playwright's own line starts, so a target
+ * whose text reads like one of them (`text=Shop is not open`) stays a target failure.
+ */
 function knownCause(text: string, session: string): string | null {
-  const reopen = `run \`trellis drive web open <url> --session ${session}\``;
-  const browser = /Browser "([^"]+)" is not installed/.exec(text);
-  if (browser !== null) {
-    return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;
-  }
-  if (text.includes("is not open")) return `session "${session}" is not open; ${reopen}`;
-  const version = /Client is v(\S+), session '[^']*' is v(\d+(?:\.\d+)*)/.exec(text);
-  if (version !== null) {
-    const [, client = "", opened = ""] = version;
-    return `session "${session}" was opened by Playwright v${opened}, this is v${client}; ${reopen}`;
-  }
   const target = errorLines(text).find((line) =>
-    /does not match any elements|Ref \S+ not found/.test(line),
+    /does not match any elements|^Ref \S+ not found/.test(line),
   );
   if (target !== undefined) {
     const snapshot = `trellis drive web snapshot --session ${session}`;
     return `${firstSentence(target)}; run \`${snapshot}\` and use a ref or selector from it`;
+  }
+  const reopen = `run \`trellis drive web open <url> --session ${session}\``;
+  const browser = /^(?:Error: )?Browser "([^"]+)" is not installed/m.exec(text);
+  if (browser !== null) {
+    return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;
+  }
+  if (/^(?:Error: )?(?:The browser|Browser) '[^']*' is not open/m.test(text)) {
+    return `session "${session}" is not open; ${reopen}`;
+  }
+  const version = /^(?:Error: )?Client is v(\S+), session '[^']*' is v(\d+(?:\.\d+)*)/m.exec(text);
+  if (version !== null) {
+    const [, client = "", opened = ""] = version;
+    return `session "${session}" was opened by Playwright v${opened}, this is v${client}; ${reopen}`;
   }
   return null;
 }

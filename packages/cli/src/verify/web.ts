@@ -1,22 +1,12 @@
-import { mkdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DriveWebError, failureLine } from "./failure.ts";
 import { artifactPath, baseDir, nextScreenshotName, outDir } from "./paths.ts";
 import { childEnv, findPlaywright, playwright, sessionConfig } from "./playwright.ts";
 import type { Session } from "./playwright.ts";
 
-export const WEB_ACTIONS = [
-  "open",
-  "click",
-  "type",
-  "fill",
-  "press",
-  "snapshot",
-  "screenshot",
-  "console",
-  "close",
-] as const;
-export type WebAction = (typeof WEB_ACTIONS)[number];
+export type WebAction =
+  "open" | "click" | "type" | "fill" | "press" | "snapshot" | "screenshot" | "console" | "close";
 
 /** Options of every action; `allowOrigin` belongs to `open`, `name` to `screenshot`. */
 export interface WebOptions {
@@ -27,7 +17,7 @@ export interface WebOptions {
 }
 
 /** A session name and a screenshot name: lower-case letters, digits and inner dashes. */
-export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
 /** The Playwright CLI config `open` writes into the output directory. */
 const CONFIG_FILE = "cli.config.json";
@@ -92,16 +82,22 @@ function run(ctx: Context, args: readonly string[]): string {
   return out;
 }
 
-/**
- * Undoes a failed `open`: Playwright keeps the browser when only the navigation failed (an
- * unreachable URL), so close it, then remove the config and each directory `open` created
- * (`created`, the first one `mkdir` made, down to the output directory) that is empty.
- */
-function discardFailedOpen(ctx: Context, config: string, created: string | undefined): void {
-  playwright(ctx.session, ["close"]);
-  rmSync(config, { force: true });
+/** Creates the output directory; returns the first directory it made (none when it existed). */
+function makeOut(out: string): string | undefined {
+  try {
+    return mkdirSync(out, { recursive: true });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new DriveWebError(
+      `cannot create the output directory ${out} (${reason}); pass --out with a writable directory`,
+    );
+  }
+}
+
+/** Removes what `makeOut` created (`out` up to `created`) while it is empty. */
+function removeCreated(out: string, created: string | undefined): void {
   if (created === undefined) return;
-  for (let dir = ctx.out; dir.startsWith(created); dir = dirname(dir)) {
+  for (let dir = out; dir.startsWith(created); dir = dirname(dir)) {
     try {
       rmdirSync(dir);
     } catch {
@@ -110,38 +106,75 @@ function discardFailedOpen(ctx: Context, config: string, created: string | undef
   }
 }
 
+/**
+ * Closes the session; true when it was open, false when it was not. Any answer but Playwright
+ * 1.65.1's two close messages is refused, so a changed Playwright cannot pass for "not open".
+ */
+function closeSession(ctx: Context): boolean {
+  const name = ctx.session.name;
+  const { code, out } = playwright(ctx.session, ["close"]);
+  if (code !== 0) throw new DriveWebError(failureLine(out, name));
+  const answer = out.trim();
+  if (answer === `Browser '${name}' closed`) return true;
+  if (answer === `Browser '${name}' is not open.`) return false;
+  throw new DriveWebError(
+    `unexpected answer from \`playwright cli close\`: "${answer.split("\n")[0] ?? ""}"; Trellis expects Playwright 1.65.1`,
+  );
+}
+
+/**
+ * Undoes a failed `open`: Playwright keeps the browser when only the navigation failed (an
+ * unreachable URL), so close it, then remove the config and what `makeOut` created.
+ */
+function discardFailedOpen(ctx: Context, config: string, created: string | undefined): void {
+  try {
+    playwright(ctx.session, ["close"]);
+  } catch {
+    // Reported by the failure of `open` itself; the cleanup below still runs.
+  }
+  rmSync(config, { force: true });
+  removeCreated(ctx.out, created);
+}
+
 /** Closes a session left open, writes the config and opens the browser at the URL. */
 function open(ctx: Context): void {
   const url = ctx.args[0] ?? "";
-  const stale = playwright(ctx.session, ["close"]);
-  if (stale.code === 0 && stale.out.includes("' closed")) {
+  if (closeSession(ctx)) {
     console.log(`drive web: closed stale session "${ctx.session.name}" before opening`);
   }
-  const created = mkdirSync(ctx.out, { recursive: true });
+  const created = makeOut(ctx.out);
   const config = join(ctx.out, CONFIG_FILE);
-  writeFileSync(config, `${JSON.stringify(sessionConfig(ctx.out, ctx.origins), null, 2)}\n`);
   try {
+    writeFileSync(config, `${JSON.stringify(sessionConfig(ctx.out, ctx.origins), null, 2)}\n`);
     run(ctx, ["open", url, `--config=${config}`]);
   } catch (error) {
     discardFailedOpen(ctx, config, created);
-    throw error;
+    if (error instanceof DriveWebError) throw error;
+    throw new DriveWebError(`cannot write ${config}: ${String(error)}`);
   }
   console.log(`opened: ${url} (session ${ctx.session.name})`);
 }
 
+/** Saves a PNG through an absolute path; refuses when Playwright wrote no file. */
 function screenshot(ctx: Context): void {
-  mkdirSync(ctx.out, { recursive: true });
+  const created = makeOut(ctx.out);
   const file = join(ctx.out, `${ctx.name ?? nextScreenshotName(ctx.out)}.png`);
-  run(ctx, ["screenshot", `--filename=${file}`]);
-  console.log(`artifact: screenshot ${artifactPath(ctx.base, file)}`);
+  const shown = artifactPath(ctx.base, file);
+  try {
+    run(ctx, ["screenshot", `--filename=${file}`]);
+    if (!existsSync(file))
+      throw new DriveWebError(`Playwright reported ${shown} but wrote no file`);
+  } catch (error) {
+    removeCreated(ctx.out, created);
+    throw error;
+  }
+  console.log(`artifact: screenshot ${shown}`);
 }
 
 function close(ctx: Context): void {
-  const { code, out } = playwright(ctx.session, ["close"]);
-  if (code !== 0) throw new DriveWebError(failureLine(out, ctx.session.name));
   const name = ctx.session.name;
   console.log(
-    out.includes("' closed") ? `closed: session ${name}` : `closed: session ${name} was not open`,
+    closeSession(ctx) ? `closed: session ${name}` : `closed: session ${name} was not open`,
   );
 }
 

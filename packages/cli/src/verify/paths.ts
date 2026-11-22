@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** The output directory of a session below the base directory. */
-export const DRIVE_CACHE = ".trellis/.cache/drive";
+const DRIVE_CACHE = ".trellis/.cache/drive";
 
 /** The git top level of `cwd` (the nearest ancestor holding `.git`), else `cwd` itself. */
 export function baseDir(cwd: string): string {

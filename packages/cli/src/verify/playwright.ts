@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { DriveWebError, INSTALL_BROWSER } from "./failure.ts";
 
 /** Milliseconds without a command after which Playwright ends a session whose caller is gone. */
-export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
 /** `dir` and each of its ancestors, nearest first. */
 function ancestors(dir: string): string[] {
@@ -47,21 +47,23 @@ export function findPlaywright(cwd: string, env: NodeJS.ProcessEnv, cliDir: stri
   );
 }
 
+/** Inherited variables the child never sees: they redirect the session or colour its output. */
+const DROPPED_ENV = /^(PLAYWRIGHT_MCP_|PLAYWRIGHT_CLI_SESSION$|PWTEST_|FORCE_COLOR$)/;
+
 /**
  * The environment of every Playwright call: the caller's, minus the variables that can point the
- * session at another browser or profile (`PLAYWRIGHT_MCP_*`, `PLAYWRIGHT_CLI_SESSION`), with the
+ * session at another browser, profile or session folder (`PLAYWRIGHT_MCP_*`,
+ * `PLAYWRIGHT_CLI_SESSION`, Playwright's `PWTEST_*` hooks) and `FORCE_COLOR`, with colour and the
  * update notifier off and the user's global `~/.playwright/cli.config.json` out of reach (its
  * lookup moves into the output directory `out`).
  */
 export function childEnv(env: NodeJS.ProcessEnv, out: string): Record<string, string> {
   const kept = Object.entries(env).filter(
-    (entry): entry is [string, string] =>
-      entry[1] !== undefined &&
-      !entry[0].startsWith("PLAYWRIGHT_MCP_") &&
-      entry[0] !== "PLAYWRIGHT_CLI_SESSION",
+    (entry): entry is [string, string] => entry[1] !== undefined && !DROPPED_ENV.test(entry[0]),
   );
   return {
     ...Object.fromEntries(kept),
+    NO_COLOR: "1",
     NO_UPDATE_NOTIFIER: "1",
     PWTEST_CLI_GLOBAL_CONFIG: out,
   };

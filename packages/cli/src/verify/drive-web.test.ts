@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,24 +11,32 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { findPlaywright } from "./playwright.ts";
 
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 
 /**
  * A stand-in for the Playwright executable: logs each call (arguments, environment, the config
  * file `--config=` names) as a JSON line to `FAKE_PW_LOG` and answers with the reply that
- * `FAKE_PW_REPLIES` (JSON, action → { out, code }) holds for the action, else nothing and exit 0.
+ * `FAKE_PW_REPLIES` (JSON, action → { out, code }) holds for the action. Without one it answers
+ * like Playwright 1.65.1 on success: `close` reports the session as not open, `screenshot` writes
+ * an empty file at `--filename=` (unless `FAKE_PW_NO_FILE` is set), anything else prints nothing.
  * It never starts a browser.
  */
 const FAKE_PLAYWRIGHT = `#!/usr/bin/env node
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
-const configArg = args.find((arg) => arg.startsWith("--config="));
-const config = configArg ? JSON.parse(readFileSync(configArg.slice("--config=".length), "utf8")) : null;
+const value = (prefix) => args.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
+const configFile = value("--config=");
+const config = configFile ? JSON.parse(readFileSync(configFile, "utf8")) : null;
 appendFileSync(process.env.FAKE_PW_LOG, JSON.stringify({ args, env: process.env, config }) + "\\n");
-const reply = JSON.parse(process.env.FAKE_PW_REPLIES || "{}")[args[2]] ?? { out: "", code: 0 };
+const notOpen = "Browser '" + value("-s=") + "' is not open.\\n";
+const reply = JSON.parse(process.env.FAKE_PW_REPLIES || "{}")[args[2]] ??
+  { out: args[2] === "close" ? notOpen : "", code: 0 };
+const shot = value("--filename=");
+if (shot && reply.code === 0 && !process.env.FAKE_PW_NO_FILE) writeFileSync(shot, "");
 process.stdout.write(reply.out);
 process.exitCode = reply.code;
 `;
@@ -192,15 +201,7 @@ describe("drive web", () => {
   it("screenshot hands Playwright absolute paths and prints them relative to the top level", () => {
     const ws = workspace();
     const shots = [["screenshot"], ["screenshot"], ["screenshot", "--name", "home"]];
-    const printed = shots.map((args) => {
-      const result = drive(ws, args);
-      // The fake writes no file; create it so the next default name counts up.
-      const file = calls(ws)
-        .at(-1)
-        ?.args.find((arg) => arg.startsWith("--filename="));
-      writeFileSync(file?.slice("--filename=".length) ?? "", "");
-      return result.out;
-    });
+    const printed = shots.map((args) => drive(ws, args).out);
     expect(printed).toEqual(
       ["screenshot-1", "screenshot-2", "home"].map(
         (name) => `artifact: screenshot .trellis/.cache/drive/trellis/${name}.png\n`,
@@ -221,6 +222,34 @@ describe("drive web", () => {
     };
     expect(drive(ws, ["snapshot"], { replies }).out).toBe('- button "Greet" [ref=e4]\n');
     expect(drive(ws, ["console"], { replies }).out).toBe(replies.console.out);
+  });
+
+  it("finds node_modules/.bin/playwright in an ancestor of the working directory", () => {
+    const ws = workspace();
+    mkdirSync(join(ws.top, "node_modules/.bin"), { recursive: true });
+    copyFileSync(ws.fake, join(ws.top, "node_modules/.bin/playwright"));
+    const result = drive(ws, ["snapshot", "--session", "lookup"], {
+      env: { TRELLIS_PLAYWRIGHT: "" },
+    });
+    expect(result.code).toBe(0);
+    expect(actions(ws)).toEqual(["snapshot"]);
+  });
+
+  it("prefers the working directory's Playwright to the CLI's, and lists every path tried", () => {
+    const cwd = tempDir();
+    const cliDir = join(tempDir(), "cli/src");
+    mkdirSync(cliDir, { recursive: true });
+    const tried = [cwd, dirname(cwd), cliDir, dirname(cliDir)].map((dir) =>
+      join(dir, "node_modules/.bin/playwright"),
+    );
+    expect(() => findPlaywright(cwd, {}, cliDir)).toThrow(
+      new RegExp(tried.map((path) => path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")),
+    );
+    for (const dir of [cwd, cliDir]) {
+      mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
+      writeFileSync(join(dir, "node_modules/.bin/playwright"), "#!/bin/sh\n", { mode: 0o755 });
+    }
+    expect(findPlaywright(cwd, {}, cliDir)).toBe(tried[0]);
   });
 });
 
@@ -307,6 +336,43 @@ describe("drive web session", () => {
     });
   });
 
+  it("close refuses an answer that is not one of Playwright's", () => {
+    const ws = workspace();
+    const result = drive(ws, ["close"], { replies: { close: { out: "garbage\n", code: 0 } } });
+    expect(result.code).toBe(1);
+    expectOneLine(
+      result.out,
+      'drive web: unexpected answer from `playwright cli close`: "garbage"; Trellis expects Playwright 1.65.1',
+    );
+  });
+
+  it("an output directory that cannot be created exits 1 with one line", () => {
+    const ws = workspace();
+    writeFileSync(join(ws.cwd, "taken"), "");
+    for (const args of [["open", "http://localhost:8080/"], ["screenshot"]]) {
+      const result = drive(ws, [...args, "--out", "taken"]);
+      expect(result.code).toBe(1);
+      expect(result.out).toMatch(/^drive web: cannot create the output directory .*taken/);
+      expect(result.out.trimEnd().split("\n")).toHaveLength(1);
+    }
+  });
+
+  it("a screenshot Playwright did not write or refused leaves no artifact line and no directory", () => {
+    const ws = workspace();
+    const missing = drive(ws, ["screenshot"], { env: { FAKE_PW_NO_FILE: "1" } });
+    expect(missing.code).toBe(1);
+    expectOneLine(
+      missing.out,
+      "drive web: Playwright reported .trellis/.cache/drive/trellis/screenshot-1.png but wrote no file",
+    );
+    const notOpen = "The browser 'trellis' is not open, please run open first\n";
+    const refused = drive(ws, ["screenshot"], {
+      replies: { screenshot: { out: notOpen, code: 1 } },
+    });
+    expect(refused.code).toBe(1);
+    expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
+  });
+
   const failures: [string, string, Reply, string][] = [
     [
       "an action on a session that is not open",
@@ -316,6 +382,12 @@ describe("drive web session", () => {
         code: 1,
       },
       'drive web: session "trellis" is not open; run `trellis drive web open <url> --session trellis`',
+    ],
+    [
+      "a target whose text reads like a closed session",
+      "click",
+      { out: '### Error\nError: "text=Shop is not open" does not match any elements.\n', code: 1 },
+      'drive web: "text=Shop is not open" does not match any elements; run `trellis drive web snapshot --session trellis` and use a ref or selector from it',
     ],
     [
       "a target that matches nothing",

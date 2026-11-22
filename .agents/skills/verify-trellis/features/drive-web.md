@@ -34,23 +34,29 @@ status: verified
   selector or a Playwright locator, passed through.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
-  relative to the git top level in POSIX form (absolute when `--out` lies outside it).
+  relative to the git top level in POSIX form (absolute when `--out` lies outside it), only once
+  the file exists; a refused or file-less screenshot removes the directories it created.
 - Options follow the action: `--session <name>` (default `trellis`) and `--name` match
   `^[a-z0-9][a-z0-9-]{0,62}$`; `--out <dir>` defaults to `.trellis/.cache/drive/<session>/` under
   the git top level (the nearest ancestor with `.git`), else under the working directory. An
-  unknown action, a missing argument or a bad option value exits 1 without spawning Playwright.
-- Failures exit 1 with exactly one line `drive web: <cause>; <fix>`, never a stack trace: a target
-  that matches nothing names `trellis drive web snapshot`; a session that is not open names
-  `trellis drive web open <url> --session <s>`; a missing browser names
+  unknown action, a missing argument or a bad option value exits 1 without spawning Playwright
+  (commander's `error: …` line for the first two).
+- Playwright failures exit 1 with exactly one line `drive web: <cause>; <fix>`, never a stack
+  trace: a target that matches nothing names `trellis drive web snapshot` (checked first, so a
+  target text such as `text=Shop is not open` stays a target failure); a session that is not open
+  names `trellis drive web open <url> --session <s>`; a missing browser names
   `pnpm exec playwright install --only-shell --no-remove chromium`; a session of another
-  Playwright version names `open`; anything else is Playwright's first `Error:` line.
+  Playwright version names `open`; anything else is Playwright's first `Error:` line. An output
+  directory that cannot be created and a `close` answer other than Playwright's two messages are
+  one `drive web:` line as well.
 - Finding Playwright: `TRELLIS_PLAYWRIGHT` when set (the only candidate), else
   `node_modules/.bin/playwright` in the working directory or an ancestor, else in an ancestor of
   the CLI's own file. None: exit 1 before writing anything, naming the paths tried,
   `pnpm add -D playwright@1.65.1` and the browser install.
-- The child environment drops `PLAYWRIGHT_MCP_*` and `PLAYWRIGHT_CLI_SESSION`, adds
-  `NO_UPDATE_NOTIFIER=1` and points `PWTEST_CLI_GLOBAL_CONFIG` at the output directory, so the
-  user's `~/.playwright/cli.config.json` is not merged.
+- The child environment drops `PLAYWRIGHT_MCP_*`, `PLAYWRIGHT_CLI_SESSION`, every inherited
+  `PWTEST_*` hook and `FORCE_COLOR`, adds `NO_COLOR=1` and `NO_UPDATE_NOTIFIER=1`, and points
+  `PWTEST_CLI_GLOBAL_CONFIG` at the output directory, so the user's
+  `~/.playwright/cli.config.json` is not merged.
 
 ## How to get to it (user POV)
 

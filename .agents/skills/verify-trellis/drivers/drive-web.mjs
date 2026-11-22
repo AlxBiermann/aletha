@@ -14,9 +14,11 @@ const SESSION = `drive-web-${process.pid}`;
 /** Where `trellis drive web` keeps the session's files by default. */
 const OUT = join(ROOT, ".trellis/.cache/drive", SESSION);
 const PLAYWRIGHT = join(ROOT, "node_modules/.bin/playwright");
-/** The CLI's environment: no fake Playwright from the caller. */
+/** The CLI's environment: no fake Playwright and no Playwright test hooks from the caller. */
 const DRIVE_ENV = Object.fromEntries(
-  Object.entries(ENV).filter(([key]) => key !== "TRELLIS_PLAYWRIGHT"),
+  Object.entries(ENV).filter(
+    ([key]) => !/^(TRELLIS_PLAYWRIGHT$|PWTEST_|PLAYWRIGHT_CLI_SESSION$)/.test(key),
+  ),
 );
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript" };
 const PNG_SIGNATURE = "89504e47";
@@ -58,19 +60,8 @@ function run(command, args, env) {
 const stable = (text, origin) =>
   text.replaceAll(origin, "<origin>").replaceAll(SESSION, "<session>");
 
-/**
- * Runs `trellis drive web <args> --session <session>`, prints the stable transcript and asserts
- * the exit code, the lines in `includes`, and with `oneLine` that the output is one line without a
- * stack frame. Returns the raw output.
- */
-async function step(origin, { label, args, exit = 0, includes = [], oneLine = false, env = {} }) {
-  const argv = ["drive", "web", ...args, "--session", SESSION];
-  const { code, out } = await run(process.execPath, [BIN, ...argv], { ...DRIVE_ENV, ...env });
-  const shownEnv = Object.keys(env).map((key) => `${key}=<empty temp dir> `);
-  console.log(`## ${label}`);
-  console.log(stable(`$ ${shownEnv.join("")}trellis ${argv.join(" ")}`, origin));
-  process.stdout.write(stable(out.endsWith("\n") || out === "" ? out : `${out}\n`, origin));
-  console.log(`exit ${code}`);
+/** What is wrong with a step's result: exit code, missing lines, more than one line. */
+function problemsOf({ code, out }, { exit, includes, oneLine }, origin) {
   const problems = [];
   if (code !== exit) problems.push(`expected exit ${exit}, got ${code}`);
   for (const text of includes) {
@@ -79,6 +70,24 @@ async function step(origin, { label, args, exit = 0, includes = [], oneLine = fa
   if (oneLine && (out.trimEnd().split("\n").length !== 1 || /^\s+at\s/m.test(out))) {
     problems.push("expected exactly one line without a stack frame");
   }
+  return problems;
+}
+
+/**
+ * Runs `trellis drive web <args> --session <session>`, prints the stable transcript and asserts
+ * the exit code, the lines in `includes`, and with `oneLine` that the output is one line without a
+ * stack frame. Returns the raw output.
+ */
+async function step(origin, { label, args, exit = 0, includes = [], oneLine = false, env = {} }) {
+  const argv = ["drive", "web", ...args, "--session", SESSION];
+  const result = await run(process.execPath, [BIN, ...argv], { ...DRIVE_ENV, ...env });
+  const shownEnv = Object.keys(env).map((key) => `${key}=<empty temp dir> `);
+  console.log(`## ${label}`);
+  console.log(stable(`$ ${shownEnv.join("")}trellis ${argv.join(" ")}`, origin));
+  const { code, out } = result;
+  process.stdout.write(stable(out.endsWith("\n") || out === "" ? out : `${out}\n`, origin));
+  console.log(`exit ${code}`);
+  const problems = problemsOf(result, { exit, includes, oneLine }, origin);
   if (problems.length > 0) throw new DriveFailure(`${label}: ${problems.join("; ")}`);
   console.log("ok\n");
   return out;
@@ -161,7 +170,9 @@ async function driveArtifactsAndFailures(origin) {
     includes: ["closed: session <session>"],
   });
   const list = await run(PLAYWRIGHT, ["cli", "list"], DRIVE_ENV);
-  if (list.out.includes(`${SESSION}:`)) throw new DriveFailure("the session survived close");
+  const listed = list.code === 0 && /### Browsers|\(no browsers\)/.test(list.out);
+  if (!listed) throw new DriveFailure(`playwright cli list failed: exit ${list.code}`);
+  if (list.out.includes(SESSION)) throw new DriveFailure("the session survived close");
   console.log("playwright cli list: the session is gone\n");
   await step(origin, {
     label: "an action after close exits 1 with one line",
