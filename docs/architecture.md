@@ -426,7 +426,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
-    runs `pnpm gate --phase exec` and, on pull requests, `node tools/evidence.mjs rerun --check`.
+    runs `pnpm gate --phase exec --durations` and, on pull requests,
+    `node tools/evidence.mjs rerun --check`.
     No step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
     requests, between the exec gate and the evidence re-run,
     `pnpm exec playwright install --with-deps --only-shell chromium` fetches the browser for proofs
@@ -443,6 +444,32 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     once per machine, into Playwright's shared cache outside the repo; `--no-remove` keeps the builds
     other Playwright installations use. A proof without it fails with one line naming that command
     (`fixtures/playwright/probe.mjs`).
+- **`gate-exec` time (#204).** The job's limit is `timeout-minutes: 20`, close to three times its
+  longest measured run: a real hang is still stopped, and the growth of the next weeks does not
+  cancel a required check. Measured from the step times and logs of the ten last successful
+  pull-request runs before #204 (2026-11-22, 09:17 to 13:28 UTC, runs 45006792418 to
+  45027661348, tickets #155, #158 twice, #159, #160, #163, #165, #167, #173, #195), in seconds:
+
+  | Step                                                        | min | median | max |
+  | ----------------------------------------------------------- | --: | -----: | --: |
+  | Set up job, checkout, pnpm and Node setup                   |   8 |    9.5 |  11 |
+  | `pnpm install --frozen-lockfile --ignore-scripts`           |   2 |    3.5 |   4 |
+  | Gate, exec phase: its only check, `test` (the whole suite)  | 120 |  149.5 | 186 |
+  | Install the browser for proofs                              |  13 |     14 |  16 |
+  | Re-run evidence, all proofs                                 |  63 |    170 | 220 |
+  | of which a `pnpm gate` proof that includes `test` (8 of 10) | 132 |    168 | 213 |
+  | of which every other proof                                  |   0 |     11 | 116 |
+  | Whole job                                                   | 224 |    345 | 437 |
+
+  Such a whole-gate proof runs the suite a second time on the same tree: 43 to 49 % of the job,
+  the largest avoidable cost (#206). It took 12 to 31 s (median 19) longer than the exec gate step
+  of the same run, roughly the static checks it adds. Other proofs are cheap unless they drive a
+  browser (`drive web`, up to 116 s in one run). The exec gate prints each check's seconds
+  (`✔ test (149.2 s)`, flag `--durations` of `tools/gate/run.mjs`), and the evidence re-run prints
+  one line per proof, whose log timestamps give each proof's time: the next measurement is a log
+  read. Without `--durations` the report stays the one the product runner's parity test compares
+  byte for byte.
+
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
