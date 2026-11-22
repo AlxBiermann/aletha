@@ -31,6 +31,19 @@ const glob = z
     "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
   );
 
+/**
+ * The phases of a check, in Stage 0's order (`PHASES` in `tools/gate/run.mjs`). `static`: reads
+ * the judged tree as data and runs none of its code. `exec`: runs the judged tree's code (tests).
+ * A CI job that judges a PR runs only the `static` phase; `trellis gate run --phase` selects one.
+ */
+export const GATE_PHASES = ["static", "exec"] as const;
+
+export type GatePhase = (typeof GATE_PHASES)[number];
+
+export function isGatePhase(value: string): value is GatePhase {
+  return (GATE_PHASES as readonly string[]).includes(value);
+}
+
 /** A check that runs a shell command. */
 export interface RunCheck {
   readonly id: string;
@@ -38,6 +51,8 @@ export interface RunCheck {
   readonly fix?: string | undefined;
   readonly files?: readonly string[] | undefined;
   readonly changed?: string | undefined;
+  /** Absent means `exec`; read it through `checkPhase`. */
+  readonly phase?: GatePhase | undefined;
 }
 
 /** A check that runs a built-in command of the running CLI (`use`). */
@@ -50,6 +65,16 @@ export interface BuiltinCheck {
 }
 
 export type GateCheck = RunCheck | BuiltinCheck;
+
+/**
+ * The phase `check` runs in: `static` for a built-in (it runs only the CLI that runs the gate, and
+ * git); a run check's `phase`, else `exec`. Fail safe: a check nobody classified counts as running
+ * the judged tree's code, so it never runs in a static (judging) job. A forgotten `phase` can drop
+ * a check from that job, but can never make the job execute the code it judges.
+ */
+export function checkPhase(check: GateCheck): GatePhase {
+  return "use" in check ? "static" : (check.phase ?? "exec");
+}
 
 /** What the runner needs to judge a built-in: the CLI arguments, its result line, its fix. */
 interface Builtin {
@@ -97,6 +122,7 @@ interface ParsedCheck {
   changed?: string | undefined;
   dir?: string | undefined;
   base?: string | undefined;
+  phase?: GatePhase | undefined;
 }
 
 /** The option keys a built-in takes, each allowed with that `use` only. */
@@ -116,6 +142,8 @@ function optionIssues(check: ParsedCheck): [string, string][] {
 function useIssues(check: ParsedCheck, use: string): [string, string][] {
   const issues: [string, string][] = [];
   if (check.run !== undefined) issues.push(["use", "not allowed together with run"]);
+  if (check.phase !== undefined)
+    issues.push(["phase", "not allowed with use; a built-in is static"]);
   if (!isBuiltin(use)) {
     issues.push(["use", `unknown built-in check "${use}"; known: ${BUILTIN_NAMES.join(", ")}`]);
   }
@@ -140,10 +168,10 @@ function checkIssues(check: ParsedCheck): [string, string][] {
 
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed: ParsedCheck): GateCheck {
-  const { run, use, files, changed, dir, base, ...common } = parsed;
+  const { run, use, files, changed, dir, base, phase, ...common } = parsed;
   if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base };
   // `run` is set here: checkIssues refused a check with neither, and zod skips this on issues.
-  return { ...common, run: run ?? "", files, changed };
+  return { ...common, run: run ?? "", files, changed, phase };
 }
 
 /** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
@@ -168,6 +196,8 @@ const checkSchema = z
     dir: option.optional(),
     // `trellis/map-drift`: the `--base` of `trellis map drift`.
     base: option.optional(),
+    // Whether a `run` check only reads the tree (`static`) or runs its code (`exec`, the default).
+    phase: z.enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
   })
   .superRefine((check, ctx) => {
     for (const [key, message] of checkIssues(check)) {

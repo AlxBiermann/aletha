@@ -224,6 +224,57 @@ describe("trellis gate run", () => {
       `unknown check id(s): (none given); ${valid}`,
     );
   });
+
+  it("runs only the checks of --phase, in file order; without it every check", () => {
+    const phases = "fixtures/gate/phases.json";
+    expect(gateRun(["--config", phases, "--phase", "static"])).toEqual({
+      code: 0,
+      stdout: "✔ reads\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    expect(gateRun(["--config", phases, "--phase", "exec"]).stdout).toBe(
+      "✔ executes\n✔ undeclared\n\ngate: GREEN\n",
+    );
+    expect(gateRun(["--config", phases]).stdout).toBe(
+      "✔ reads\n✔ executes\n✔ undeclared\n\ngate: GREEN\n",
+    );
+    expect(gateRun(["--config", phases, "--phase", "exec", "--only", "undeclared,reads"])).toEqual({
+      code: 0,
+      stdout: "✔ undeclared\n\ngate: GREEN\n",
+      stderr: "",
+    });
+  });
+
+  it("refuses an unknown phase and a phase that selects no check", () => {
+    const phases = "fixtures/gate/phases.json";
+    expect(gateRun(["--config", phases, "--phase", "later"])).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: 'unknown phase "later"; valid: static, exec\n',
+    });
+    expect(gateRun(["--config", phases, "--phase=", "--only", "reads"]).stderr).toBe(
+      'unknown phase ""; valid: static, exec\n',
+    );
+    const only = ["--config", phases, "--phase", "static", "--only", "undeclared,executes"];
+    expect(gateRun(only)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "--phase static with --only selects no check (undeclared is exec, executes is exec)\n",
+    });
+    expect(gateRun(["--config", phases, "--phase", "exec", "--only", "reads,reads"]).stderr).toBe(
+      "--phase exec with --only selects no check (reads is static, reads is static)\n",
+    );
+    const builtinOnly = config("phase-builtin", [
+      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "map-drift", use: "trellis/map-drift" },
+    ]);
+    expect(gateRun(["--config", builtinOnly, "--phase", "exec"], SCRATCH)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "--phase exec selects no check (feature-map is static, map-drift is static)\n",
+    });
+  });
 });
 
 describe("runGate", () => {
@@ -313,9 +364,35 @@ describe("runGate", () => {
     expect(await refusalOf("missing.json", { cwd: SCRATCH })).toBe(
       "gate: no config at missing.json; create it or pass --config",
     );
+    expect(await refusalOf(file, { phase: "static" })).toBe(
+      "--phase static selects no check (touch is exec)",
+    );
+    expect(await refusalOf(file, { phase: "static", only: ["touch"] })).toBe(
+      "--phase static with --only selects no check (touch is exec)",
+    );
     expect(existsSync(marker)).toBe(false);
     expect((await runGate(file, { only: ["touch"] })).green).toBe(true);
     expect(existsSync(marker)).toBe(true);
+  });
+
+  it("needs the CLI entry script only when the phase selects a built-in", async () => {
+    const file = config("phase-entry", [
+      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "unit", run: "exit 0" },
+    ]);
+    const argv = process.argv;
+    process.argv = [process.execPath];
+    try {
+      expect(await runGate(file, { cwd: SCRATCH, phase: "exec" })).toEqual({
+        report: "✔ unit\n\ngate: GREEN",
+        green: true,
+      });
+      expect(await refusalOf(file, { cwd: SCRATCH, phase: "static" })).toBe(
+        "gate: check feature-map runs the trellis CLI, but no entry script is known; pass cliEntry",
+      );
+    } finally {
+      process.argv = argv;
+    }
   });
 });
 
@@ -394,6 +471,24 @@ describe("--changed", () => {
       stderr: "",
     });
     expect(gateRun(["--only", "ts", "--config", checks], repo).stdout).toMatch(/^✖ ts\n/);
+  });
+
+  it("changed: --phase selects with --only, then --changed decides per selected check", () => {
+    const phased = config("changed-phase", [
+      { id: "md", phase: "static", files: ["**/*.md"], run: "exit 0" },
+      { id: "ts", phase: "static", files: ["**/*.ts"], run: "exit 1" },
+      { id: "tests", files: ["**/*.md"], run: "echo tests ran; exit 1" },
+    ]);
+    expect(gateRun(["--changed", "--phase", "static", "--config", phased], repo)).toEqual({
+      code: 0,
+      stdout: "✔ md\n– ts (no changed files)\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    const tsOnly = ["--changed", "--phase", "static", "--only", "ts", "--config", phased];
+    expect(gateRun(tsOnly, repo).stdout).toBe("– ts (no changed files)\n\ngate: GREEN\n");
+    expect(gateRun(["--changed", "--phase", "exec", "--config", phased], repo).stdout).toBe(
+      "✖ tests\n\n✖ tests\ntests ran\n\ngate: RED (tests)\n",
+    );
   });
 
   it("changed: measures from --base, so earlier commits drop out", () => {
@@ -507,6 +602,26 @@ describe("budget", () => {
     const result = gateRun(["--config", long, "--budget", "1"], dir);
     expect(result.code).toBe(1);
     expect(result.stdout).toMatch(/^✖ nap\n\n✖ nap\ntimed out after the gate's budget of 1 s\n/);
+  });
+
+  it("budget: covers only the checks of the selected phase", () => {
+    const mixed = config(
+      "budget-phase",
+      [
+        { id: "slow", run: "sleep 30" },
+        { id: "fast", phase: "static", run: "exit 0" },
+      ],
+      { budgetSeconds: 1 },
+    );
+    expect(gateRun(["--config", mixed, "--phase", "static"], dir)).toEqual({
+      code: 0,
+      stdout: "✔ fast\n\ngate: GREEN\n",
+      stderr: "",
+    });
+    expect(gateRun(["--config", mixed, "--phase", "exec"], dir).stdout).toBe(
+      "✖ slow\n\n✖ slow\ntimed out after the gate's budget of 1 s\n" +
+        `${BUDGET_FIX}\n\ngate: RED (slow)\n`,
+    );
   });
 
   it("budget: refuses a --budget that is not a whole number of seconds of at least 1", async () => {
@@ -624,8 +739,15 @@ interface Stage0Check {
   fix: string | null;
   run: () => Stage0Result;
 }
+type Phase = "static" | "exec";
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
   runGate: (options: { checks: Stage0Check[]; root: string }) => { report: string; green: boolean };
+  CHECKS: (Stage0Check & { phase: Phase })[];
+  selectChecks: (options: { only: string[] | null; phase: Phase }) => {
+    checks?: Stage0Check[];
+    error?: string;
+  };
+  parseArgs: (argv: string[]) => { error?: string };
 };
 
 const numbered = (count: number) =>
@@ -706,5 +828,43 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
       }),
     );
     expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
+  });
+
+  it("selects a phase like Stage 0, with and without --only, and refuses in its words", async () => {
+    // Stage 0's own registry as a product config: the same ids and phases, every check green.
+    const checks = stage0.CHECKS.map(({ id, phase }) => ({ id, phase, run: "exit 0" }));
+    const file = config("parity-phase", checks);
+    const pass = ({ id }: Stage0Check): Stage0Check => ({
+      id,
+      fix: null,
+      run: () => ({ status: "pass" }),
+    });
+    const selections: { phase: Phase; only?: string[] }[] = [
+      { phase: "static" },
+      { phase: "exec" },
+      { phase: "exec", only: ["evidence", "test", "format"] },
+      { phase: "static", only: ["test", "review", "lint"] },
+    ];
+    for (const { phase, only } of selections) {
+      const selected = stage0.selectChecks({ only: only ?? null, phase });
+      expect(selected.error).toBeUndefined();
+      const product = await runGate(file, { cwd: SCRATCH, phase, ...(only ? { only } : {}) });
+      expect(product).toEqual(
+        stage0.runGate({ checks: (selected.checks ?? []).map(pass), root: SCRATCH }),
+      );
+    }
+    const refusals = {
+      "lint,format": "(lint is static, format is static)",
+      "format,format": "(format is static, format is static)",
+    };
+    for (const [ids, listed] of Object.entries(refusals)) {
+      const only = ids.split(",");
+      const refusal = stage0.selectChecks({ only, phase: "exec" }).error;
+      expect(refusal).toBe(`--phase exec with --only selects no check ${listed}`);
+      expect(await refusalOf(file, { phase: "exec", only })).toBe(refusal);
+    }
+    expect(gateRun(["--config", file, "--phase", "later"]).stderr).toBe(
+      `${String(stage0.parseArgs(["--phase", "later"]).error)}\n`,
+    );
   });
 });

@@ -80,12 +80,15 @@ export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
   stopNext,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
+export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
