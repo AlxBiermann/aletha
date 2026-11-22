@@ -1162,6 +1162,24 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       ticket waits for the named one to merge; `--allow-overlap` only when the owner wants both
       now. A Ready ticket whose Scope is still prose waits for an empty board: rewrite it as
       bullets to run it beside others.
+    - **Gates side by side (#200).** Each session runs the whole gate on its own: every stop, the
+      pre-push hook, and up to three test-suite runs per `ship` (proof re-run, a whole-gate proof,
+      the pre-push gate; #206 cuts that down). vitest alone starts cores − 1 workers per run, so
+      outside CI the gate's `test` check passes `--maxWorkers` with half the cores, at least 2
+      (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
+      `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
+      there vitest keeps its default. `TRELLIS_TEST_WORKERS=<n>`, a positive whole number,
+      overrides the cap in and outside CI (a lone session on a quiet machine:
+      `TRELLIS_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
+      `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
+      many of them spawn `git` and `node`. Measured on 2026-11-22 on the 10-core machine beside
+      other agents (load average 10 to 60): alone the cap costs about 40 % (54–57 s → 75–82 s);
+      with four suites at once the slowest test took 17 s capped and 36 s uncapped, and each
+      suite 181 s capped and 198 s uncapped. What one machine carries: four gates' test suites at
+      once, with the slowest test at less than a third of its timeout; one fixed 5 s wait in
+      `packages/cli/src/gate/run.test.ts` still fails under that load (#210). The stop hook ends
+      its gate after 150 s, and from three gates at once the `test` check alone takes about that
+      long (153 s measured), so a stop while two other gates run ends on `gate: timed out` (#209).
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). Until #157 a PR whose branch fell behind `main` while `ship` waited is shipped
       again by its own session, and sessions on one machine are not isolated from each other

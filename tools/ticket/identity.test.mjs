@@ -684,7 +684,7 @@ describe("git env", () => {
     } finally {
       server.close();
     }
-  }, 30_000);
+  });
 
   it("git env: the pre-push hook starts the gate without the App's header variables", () => {
     const dir = tempDir();
