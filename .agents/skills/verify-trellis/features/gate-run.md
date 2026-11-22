@@ -67,7 +67,7 @@ status: verified
 - `--phase static|exec` runs only the checks of that phase, in file order; without it every check
   of both phases runs (the stop hook passes none). With `--only` the two intersect; a selection
   with no check is refused before anything runs: with `--only` in Stage 0's words, each `--only`
-  id in the order given with its phase
+  id as given (in that order, a repeated id as often as given) with its phase
   (`--phase static with --only selects no check (executes is exec, undeclared is exec)`), without
   it each check of the file (`--phase exec selects no check (feature-map is static)`), so a judging
   job that ran nothing cannot pass. An unknown value (also an empty one) is refused before the

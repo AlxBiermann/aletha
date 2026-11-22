@@ -262,6 +262,9 @@ describe("trellis gate run", () => {
       stderr:
         "--phase static with --only selects no check (undeclared is exec, executes is exec)\n",
     });
+    expect(gateRun(["--config", phases, "--phase", "exec", "--only", "reads,reads"]).stderr).toBe(
+      "--phase exec with --only selects no check (reads is static, reads is static)\n",
+    );
     const builtinOnly = config("phase-builtin", [
       { id: "feature-map", use: "trellis/map-lint" },
       { id: "map-drift", use: "trellis/map-drift" },
@@ -370,6 +373,26 @@ describe("runGate", () => {
     expect(existsSync(marker)).toBe(false);
     expect((await runGate(file, { only: ["touch"] })).green).toBe(true);
     expect(existsSync(marker)).toBe(true);
+  });
+
+  it("needs the CLI entry script only when the phase selects a built-in", async () => {
+    const file = config("phase-entry", [
+      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "unit", run: "exit 0" },
+    ]);
+    const argv = process.argv;
+    process.argv = [process.execPath];
+    try {
+      expect(await runGate(file, { cwd: SCRATCH, phase: "exec" })).toEqual({
+        report: "✔ unit\n\ngate: GREEN",
+        green: true,
+      });
+      expect(await refusalOf(file, { cwd: SCRATCH, phase: "static" })).toBe(
+        "gate: check feature-map runs the trellis CLI, but no entry script is known; pass cliEntry",
+      );
+    } finally {
+      process.argv = argv;
+    }
   });
 });
 
@@ -830,12 +853,16 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
         stage0.runGate({ checks: (selected.checks ?? []).map(pass), root: SCRATCH }),
       );
     }
-    const only = ["lint", "format"];
-    const refusal = stage0.selectChecks({ only, phase: "exec" }).error;
-    expect(refusal).toBe(
-      "--phase exec with --only selects no check (lint is static, format is static)",
-    );
-    expect(await refusalOf(file, { phase: "exec", only })).toBe(refusal);
+    const refusals = {
+      "lint,format": "(lint is static, format is static)",
+      "format,format": "(format is static, format is static)",
+    };
+    for (const [ids, listed] of Object.entries(refusals)) {
+      const only = ids.split(",");
+      const refusal = stage0.selectChecks({ only, phase: "exec" }).error;
+      expect(refusal).toBe(`--phase exec with --only selects no check ${listed}`);
+      expect(await refusalOf(file, { phase: "exec", only })).toBe(refusal);
+    }
     expect(gateRun(["--config", file, "--phase", "later"]).stderr).toBe(
       `${String(stage0.parseArgs(["--phase", "later"]).error)}\n`,
     );

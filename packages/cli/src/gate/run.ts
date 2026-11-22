@@ -101,8 +101,7 @@ function onlyChecks(
 
 /**
  * The checks `only` and `phase` select, in file order. Refuses, as Stage 0's `selectChecks` does,
- * a phase that selects none, naming each `--only` id in the order given (else each check) with its
- * phase.
+ * a phase that selects none, naming each `--only` id as given (else each check) with its phase.
  */
 function selectChecks(
   checks: readonly GateCheck[],
@@ -113,10 +112,9 @@ function selectChecks(
   if (phase === undefined) return named;
   const selected = named.filter((check) => checkPhase(check) === phase);
   if (selected.length > 0) return selected;
-  const order = only ?? [];
-  const listed = [...named]
-    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-    .map((check) => `${check.id} is ${checkPhase(check)}`);
+  const phases = new Map(named.map((check) => [check.id, checkPhase(check)]));
+  // `onlyChecks` refused an unknown id, so every id has a phase.
+  const listed = (only ?? [...phases.keys()]).map((id) => `${id} is ${String(phases.get(id))}`);
   const withOnly = only === undefined ? "" : " with --only";
   throw new GateRefusal(`--phase ${phase}${withOnly} selects no check (${listed.join(", ")})`);
 }
