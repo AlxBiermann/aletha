@@ -1,22 +1,25 @@
+import { blockedMarkerPath } from "@trellis/core";
+
 /** Lines of the report a blocked stop shows, as in Stage 0's `tools/hooks/stop.mjs`. */
-export const MAX_REASON_LINES = 60;
+const MAX_REASON_LINES = 60;
 
 /**
- * `text` trimmed and cut to `max` lines: the first `max - 2`, then `… <n> more lines` and the
- * last line (the gate's verdict). Stage 0's `capLines`.
+ * `report` trimmed and cut to 60 lines: the first 58, then `… <n> more lines` and the last line
+ * (the gate's verdict). Stage 0's `capLines`.
  */
-export function capLines(text: string, max: number = MAX_REASON_LINES): string {
-  const lines = text.trimEnd().split("\n");
-  if (lines.length <= max) return lines.join("\n");
-  const omitted = lines.length - (max - 1);
-  return [...lines.slice(0, max - 2), `… ${String(omitted)} more lines`, lines.at(-1)].join("\n");
+export function capReport(report: string): string {
+  const lines = report.trimEnd().split("\n");
+  if (lines.length <= MAX_REASON_LINES) return lines.join("\n");
+  const omitted = lines.length - (MAX_REASON_LINES - 1);
+  const head = lines.slice(0, MAX_REASON_LINES - 2);
+  return [...head, `… ${String(omitted)} more lines`, lines.at(-1)].join("\n");
 }
 
 /** The next step after a red gate on the ticket branch of issue `issue`. */
 export function ticketNext(issue: number): string {
   return (
     "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
-    `record it as your workflow says (\`.trellis/.cache/blocked-${String(issue)}\` lets the session stop).`
+    `record it as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`
   );
 }
 

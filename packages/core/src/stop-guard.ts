@@ -6,6 +6,11 @@ export const STOP_BLOCK_CAP = 8;
 /** The loop guard's state file, relative to the git work tree's top level (git-ignored). */
 export const STOP_STATE_PATH = ".trellis/.cache/stop-state.json";
 
+/** The marker that lets the session of ticket `issue` stop: a human decision is pending. */
+export function blockedMarkerPath(issue: number): string {
+  return `.trellis/.cache/blocked-${String(issue)}`;
+}
+
 /**
  * A stop as every harness can describe it. `active`: `true` when this stop follows a continuation
  * the hook asked for, `false` when the harness says it is a fresh stop, absent when the harness

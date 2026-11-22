@@ -72,6 +72,7 @@ export type { ProtectedFile } from "./policy-paths.ts";
 export {
   STOP_BLOCK_CAP,
   STOP_STATE_PATH,
+  blockedMarkerPath,
   guardStop,
   normalizeReport,
   parseStopState,

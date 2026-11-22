@@ -102,9 +102,9 @@ block the red gate with the same reason (report plus the `blocked-7` next step) 
 is saved as `{"session":null,"hash":null,"blocks":1}`; a fresh stop and two `stop_hook_active`
 continuations, then three stops with `{}`, end in a release with the state file removed;
 `changing.json` blocks 8 continuations in a row and releases the 9th; a green gate allows in both
-formats and removes the state; the `blocked-7` marker, branch `scratch` and branch `7-probe` under
-this repo's own `branchPrefix` (read from its policy; no ticket branch under the fixture's) allow a
-red gate; `--config nope.json` blocks with the
+formats and removes the state; the `blocked-7` marker, branch `scratch`, branch `7-probe` under
+this repo's own `branchPrefix` (read from its policy; no ticket branch under the fixture's) and a
+detached HEAD allow a red gate; `--config nope.json` blocks with the
 gate's refusal; a policy without `branchPrefix` blocks with the policy problem; `--harness nope`
 exits 1.
 
@@ -126,9 +126,12 @@ exits 1.
   no loop limit for Claude Code hooks (https://cursor.com/docs/hooks, `loop_limit`). With `active`
   absent the guard still releases two continuations without progress and stops at 8 blocks.
   Cursor's and Codex's own codecs are #176.
-- The omp extension sends only `stop_hook_active` today; without a session id, state from an
-  abandoned session in the same worktree can count as the saved state of the next one. A fresh
-  stop (`active: false`) always restarts the count.
+- Stale state needs a harness that sends no `active`: a stop the harness marks fresh
+  (`active: false`, as Claude Code and the omp extension send) always restarts the count. Without
+  `active` (Cursor running Claude Code hooks), a turn interrupted after two or more blocks leaves a
+  state with a hash, and the next turn's first red stop with the same report is released without a
+  block (a different `session_id` would count as a new session; Cursor's stays the same across
+  turns). #176's Cursor codec can mark fresh stops from Cursor's `loop_count`.
 - `trellis/map-drift` sees committed changes only, so the stop hook flags drift after the commit
   that causes it; the full gate at push and in CI catches the rest. Enough for a stop gate, which
   narrows what an agent can leave behind and is no merge decision.

@@ -2,13 +2,19 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { GATE_CONFIG_PATH, guardStop, issueFromBranch, normalizeReport } from "@trellis/core";
+import {
+  GATE_CONFIG_PATH,
+  blockedMarkerPath,
+  guardStop,
+  issueFromBranch,
+  normalizeReport,
+} from "@trellis/core";
 import type { StopInput } from "@trellis/core";
 import { GateRefusal, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
 import type { Harness, StopVerdict } from "./codecs.ts";
-import { ERROR_NEXT, POLICY_NEXT, capLines, ticketNext } from "./reason.ts";
+import { ERROR_NEXT, POLICY_NEXT, capReport, ticketNext } from "./reason.ts";
 import { readStopState, saveStopState } from "./state.ts";
 
 export interface StopHookOptions {
@@ -99,9 +105,7 @@ async function judge(root: string, options: StopHookOptions, runner: GateRunner)
   const branch = currentBranch(root, env);
   const issue = branch === null ? null : issueFromBranch(branch, prefix);
   if (issue === null) return { kind: "pass" } as const;
-  if (existsSync(join(root, ".trellis/.cache", `blocked-${String(issue)}`))) {
-    return { kind: "pass" } as const;
-  }
+  if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" } as const;
   const base = options.base === undefined ? {} : { base: options.base };
   try {
     const gate = await runner(options.config ?? GATE_CONFIG_PATH, {
@@ -150,7 +154,7 @@ function verdictOf(
   if (!block || outcome.kind !== "red") {
     return { verdict: { block: false }, stderr: unsaved === null ? "" : `hook stop: ${unsaved}\n` };
   }
-  const reason = `${capLines(outcome.report)}\n\n${outcome.next}`;
+  const reason = `${capReport(outcome.report)}\n\n${outcome.next}`;
   if (unsaved === null) return { verdict: { block: true, reason }, stderr: "" };
   if (stop.active === false) {
     const note = `The stop hook holds only this fresh stop: ${unsaved}.`;

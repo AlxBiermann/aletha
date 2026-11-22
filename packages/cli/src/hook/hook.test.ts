@@ -192,6 +192,29 @@ describe("hook stop: the case table", () => {
     );
     const base = await stop(dir, FRESH, undefined, { config: "red.json", base: "origin/nope" });
     expect(base.reason).toContain("gate: base origin/nope does not resolve to a commit");
+    writeFileSync(join(dir, "invalid.json"), '{"schema":1}');
+    const invalid = await stop(dir, FRESH, undefined, { config: "invalid.json" });
+    expect(invalid.reason).toMatch(/^gate config invalid: invalid\.json\n {2}checks: /);
+  });
+
+  it("caps the report at 60 lines in the reason, but hashes all of it", SLOW, async () => {
+    const dir = repo();
+    const lines = (last: string) => [
+      ...Array.from({ length: 98 }, (_, i) => `l${String(i)}`),
+      last,
+    ];
+    const long =
+      (tail: string): GateRunner =>
+      () =>
+        Promise.resolve({ report: [...lines(tail), "gate: RED (x)"].join("\n"), green: false });
+    const { reason } = await stop(dir, FRESH, long("a"));
+    const shown = (reason ?? "").split("\n\n")[0]?.split("\n") ?? [];
+    expect(shown).toHaveLength(60);
+    expect(shown.slice(-2)).toEqual(["… 41 more lines", "gate: RED (x)"]);
+    expect((await stop(dir, ACTIVE, long("a"))).reason).toBe(reason);
+    // Line 99 differs, past the cap: progress, so the next continuation still blocks.
+    expect((await stop(dir, ACTIVE, long("b"))).reason).toBe(reason);
+    expect((await stop(dir, ACTIVE, long("b"))).stdout).toBe("");
   });
 
   it(

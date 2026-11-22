@@ -191,6 +191,14 @@ function driveAllow(dir) {
       out: "",
     });
   }
+  git(["checkout", "-q", "--detach", TICKET], dir);
+  expectHook({
+    label: "a detached HEAD (at the ticket branch's commit) is no ticket branch: allowed",
+    args: ["--harness", "claude", ...red],
+    dir,
+    stdin: FRESH,
+    out: "",
+  });
   git(["switch", "-q", TICKET], dir);
 }
 
