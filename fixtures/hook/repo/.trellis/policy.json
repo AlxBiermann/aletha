@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "board": { "owner": "example", "number": 1, "repo": "example/app" },
+  "branchPrefix": "bot/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": [".trellis/policy.json"],
+  "autoMerge": {
+    "enabled": false,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2026-01-01",
+      "reason": "Fixture: a branch prefix other than this repo's, so the hook-stop drive proves the hook reads it."
+    }
+  }
+}

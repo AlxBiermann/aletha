@@ -1,0 +1,32 @@
+import { blockedMarkerPath } from "@trellis/core";
+
+/** Lines of the report a blocked stop shows, as in Stage 0's `tools/hooks/stop.mjs`. */
+const MAX_REASON_LINES = 60;
+
+/**
+ * `report` trimmed and cut to 60 lines: the first 58, then `… <n> more lines` and the last line
+ * (the gate's verdict). Stage 0's `capLines`.
+ */
+export function capReport(report: string): string {
+  const lines = report.trimEnd().split("\n");
+  if (lines.length <= MAX_REASON_LINES) return lines.join("\n");
+  const omitted = lines.length - (MAX_REASON_LINES - 1);
+  const head = lines.slice(0, MAX_REASON_LINES - 2);
+  return [...head, `… ${String(omitted)} more lines`, lines.at(-1)].join("\n");
+}
+
+/** The next step after a red gate on the ticket branch of issue `issue`. */
+export function ticketNext(issue: number): string {
+  return (
+    "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
+    `record it as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`
+  );
+}
+
+/** The next step when the hook could not judge the session (policy, git, an internal error). */
+export const ERROR_NEXT =
+  "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";
+
+/** The next step when the policy that names the ticket branches cannot be read. */
+export const POLICY_NEXT =
+  "A policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `trellis policy check`.";
