@@ -113,6 +113,21 @@ promoted, a Stage 0 script under `tools/` validates the file.
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
+**Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
+`video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
+only by `trellis evidence artifacts <P-id>` (V-5, #239), from the `artifact: <kind> <path>` lines
+of that run's transcript; `evidence run` registers nothing and a new `run` of the same id drops the
+list. Both writers keep the key: Stage 0's reader ignores it and `rerun` of either writer carries
+the stored run over. The paths point into git-ignored files inside the repository (by default
+`.trellis/.cache/drive/<session>/` of `trellis drive web`; the command does not check the
+ignore rules), never into `.trellis/evidence/`, whose folder allowlist holds no media: no binary
+is committed, and the proof writes the files again at the same paths on every re-run, including
+`gate-exec`'s, which is why auto-numbered names are refused. At registration each path
+is a regular file of at most 25 MiB (`ARTIFACT_MAX_BYTES`) with the kind's extension (`.png`,
+`.webm`, `.zip`); a video has a valid chapter file `<stem>.chapters.json` beside it that names
+it. Nothing checks the files again later, so a reader of `artifacts[]` must expect a missing file
+until the proof has run in its checkout.
+
 **Merging the correction queue.** Parallel PRs append to the end of `.trellis/corrections.jsonl`,
 so without help every pair of them conflicted (#58, #67, #69). `.gitattributes` marks the file
 `merge=union`: a local merge or rebase (such as the `git merge origin/main` that `ship` runs when
