@@ -1,0 +1,57 @@
+## fixtures/eslint-plugin/node/clean.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/node/clean.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/node/comments.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/comments.ts
+2:1-2:33 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+5:1-5:59 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+7:31-7:49 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+exit 1
+
+## fixtures/eslint-plugin/node/comments.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/comments.ts
+2:1-2:33 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+5:1-5:59 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+7:31-7:49 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+exit 1
+
+## fixtures/eslint-plugin/node/timers.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10-1:29 2 trellis/no-imperative-timers imperativeTimer `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+2:8-2:19 2 trellis/no-imperative-timers imperativeTimer `timers` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+7:18-7:29 2 trellis/no-imperative-timers imperativeTimer `setInterval` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+16:3-16:24 2 trellis/no-imperative-timers imperativeTimer `globalThis.setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+exit 1
+
+## fixtures/eslint-plugin/node/timers.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10-1:29 2 trellis/no-imperative-timers imperativeTimer `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+2:8-2:19 2 trellis/no-imperative-timers imperativeTimer `timers` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+7:18-7:29 2 trellis/no-imperative-timers imperativeTimer `setInterval` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+16:3-16:24 2 trellis/no-imperative-timers imperativeTimer `globalThis.setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+exit 1
+
+## control: the sources need type stripping
+$ node --no-experimental-strip-types -e <import packages/eslint-plugin/src/index.ts>
+ERR_UNKNOWN_FILE_EXTENSION
+exit 1
+
+## the source plugin's exports
+$ node --input-type=module -e <import packages/eslint-plugin/src/index.ts>
+{"meta":{"name":"@trellis/eslint-plugin","version":"0.0.0"},"rules":["no-comments","no-imperative-timers"],"configs":["node"],"node":{"name":"trellis/node","rules":{"trellis/no-comments":"error","trellis/no-imperative-timers":"error"},"registersItself":true}}
+exit 0
+
+## the bundle's exports, no type stripping
+$ node --no-experimental-strip-types --input-type=module -e <import tools/vendor/eslint-plugin.mjs>
+{"meta":{"name":"@trellis/eslint-plugin","version":"0.0.0"},"rules":["no-comments","no-imperative-timers"],"configs":["node"],"node":{"name":"trellis/node","rules":{"trellis/no-comments":"error","trellis/no-imperative-timers":"error"},"registersItself":true}}
+exit 0
+
+3 fixture(s), messages identical; every rule reports at least once
+drive eslint-plugin-bundle: ok

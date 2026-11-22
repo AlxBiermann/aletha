@@ -232,7 +232,7 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
 });
 
 describe("ratchet.mjs update", () => {
-  it("lowers the baseline after a fix, and the check stays green", () => {
+  it("lowers the baseline after a fix, keeps the fixed rule as cleared, and the check stays green", () => {
     const root = judged({
       files: { "tools/a.mjs": COMPLEX },
       baseline: baselineWith({ "tools/a.mjs": { complexity: 1 } }),
@@ -244,6 +244,7 @@ describe("ratchet.mjs update", () => {
     expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8"))).toEqual({
       schema: 1,
       counts: {},
+      cleared: ["complexity"],
     });
     expect(check(root)).toEqual({ status: "pass" });
   });
