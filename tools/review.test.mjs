@@ -1,11 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   changedHash,
-  hashEntries,
   prReview,
   readReview,
   reviewCheck,
@@ -150,62 +149,6 @@ describe("review requirement", () => {
   });
 });
 
-describe("review changedHash", () => {
-  it("is independent of input order and changes with any oid", () => {
-    const a = { path: "a.mjs", oid: "1" };
-    const b = { path: "b.mjs", oid: "deleted" };
-    expect(hashEntries([a, b])).toBe(hashEntries([b, a]));
-    expect(hashEntries([a, b])).not.toBe(hashEntries([a, { ...b, oid: "2" }]));
-    expect(hashEntries([a, b])).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  describe("on a working tree", () => {
-    let root;
-
-    afterEach(() => {
-      if (root) rmSync(root, { recursive: true, force: true });
-      root = undefined;
-    });
-
-    const blob = (content) =>
-      execFileSync("git", ["hash-object", "--stdin"], { input: content, encoding: "utf8" }).trim();
-
-    function tree(files) {
-      root = mkdtempSync(join(tmpdir(), "trellis-review-hash-"));
-      execFileSync("git", ["init", "-q"], { cwd: root });
-      for (const [path, content] of Object.entries(files)) writeFileSync(join(root, path), content);
-      return root;
-    }
-
-    it("hashes regular files by content and paths literally, even when quoted", () => {
-      tree({ a: "plain\n", '"a"': "quoted\n" });
-      expect(changedHash(['"a"', "a"], root)).toBe(
-        hashEntries([
-          { path: "a", oid: blob("plain\n") },
-          { path: '"a"', oid: blob("quoted\n") },
-        ]),
-      );
-    });
-
-    it("hashes a symlink by its target", () => {
-      tree({});
-      symlinkSync("../target", join(root, "link"));
-      expect(changedHash(["link"], root)).toBe(
-        hashEntries([{ path: "link", oid: blob("../target") }]),
-      );
-    });
-
-    it("marks missing paths, paths under a file and directories as deleted", () => {
-      tree({ file: "x\n" });
-      mkdirSync(join(root, "dir"));
-      const paths = ["gone.mjs", "file/sub.mjs", "dir"];
-      expect(changedHash(paths, root)).toBe(
-        hashEntries(paths.map((path) => ({ path, oid: "deleted" }))),
-      );
-    });
-  });
-});
-
 describe("review on the PR", () => {
   const read = (record) => ({ review: record, errors: [] });
   const args = { issue: 7, currentHash: HASH };
@@ -318,7 +261,7 @@ describe("reviewCheck on another checkout", () => {
     expect(missing.output).toContain(`${PATH} is missing`);
 
     mkdirSync(join(root, ".trellis", "evidence", "7"), { recursive: true });
-    const record = review({ changedHash: changedHash(["a.mjs"], root), findings: [] });
+    const record = review({ changedHash: changedHash(root), findings: [] });
     writeFileSync(join(root, PATH), JSON.stringify(record));
     expect(reviewCheck({}, root)).toMatchObject({ status: "pass" });
 

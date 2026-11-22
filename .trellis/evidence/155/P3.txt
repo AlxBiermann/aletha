@@ -1,0 +1,9 @@
+✔ P1 exit 0 → .trellis/evidence/999/P1.txt
+Auto-merging README.md
+✖ evidence
+
+✖ evidence
+.trellis/evidence/999/evidence.json: P1: stale, files this branch changes differ from when it ran (changeHash differs); re-run: node tools/evidence.mjs rerun
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+gate: RED (evidence)

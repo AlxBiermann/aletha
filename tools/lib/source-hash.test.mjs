@@ -1,9 +1,12 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { changedHash } from "../review.mjs";
 import { run } from "./sh.mjs";
-import { sourceHash } from "./source-hash.mjs";
+import { branchHash, hashEntries, sourceHash } from "./source-hash.mjs";
 
 const tempDirs = [];
 afterEach(() => {
@@ -80,5 +83,166 @@ describe("sourceHash", () => {
       else process.env.XDG_CONFIG_HOME = saved;
       chmodSync(join(xdg, "git"), 0o755);
     }
+  });
+});
+
+describe("branchHash", () => {
+  // No inherited GIT_* variable may point git at another repository or identity.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+  );
+  const LINES = ["1", "2", "3", "4", "5", "6", "7", "8"];
+  const text = (lines) => `${lines.join("\n")}\n`;
+  const DOC = "docs/architecture.md";
+  let root;
+
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+    });
+  const blob = (content) =>
+    execFileSync("git", ["hash-object", "--stdin"], {
+      input: content,
+      env,
+      encoding: "utf8",
+    }).trim();
+  const write = (path, content) => writeFileSync(join(root, path), content);
+
+  /**
+   * origin/main holds `docs/architecture.md` (8 lines) and `a.txt`; the ticket branch changes the
+   * last line of the doc, as #172's branch changed `docs/architecture.md`.
+   */
+  function branchRepo() {
+    root = mkdtempSync(join(tmpdir(), "trellis-branch-hash-"));
+    tempDirs.push(root);
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(root, "docs"));
+    write(DOC, text(LINES));
+    write("a.txt", "a\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("switch", "-q", "-c", "agent/1-probe");
+    write(DOC, text([...LINES.slice(0, 7), "branch"]));
+    git("commit", "-q", "-am", "branch changes the doc");
+  }
+
+  /** `main` gets a commit that writes `path`; origin/main moves to it and the branch merges it. */
+  function mergeMain(path, content) {
+    git("switch", "-q", "-c", "probe-main", "refs/remotes/origin/main");
+    write(path, content);
+    git("add", path);
+    git("commit", "-q", "-m", `main changes ${path}`);
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("switch", "-q", "-");
+    git("branch", "-q", "-D", "probe-main");
+    git("merge", "-q", "--no-edit", "refs/remotes/origin/main");
+  }
+
+  it("is unchanged after merging a base commit that adds an unrelated file", () => {
+    branchRepo();
+    const before = branchHash(root);
+    mergeMain("unrelated.txt", "x\n");
+    expect(branchHash(root)).toBe(before);
+  });
+
+  it("changes after merging a base commit that changes a file the branch changes (#172)", () => {
+    branchRepo();
+    const before = branchHash(root);
+    mergeMain(DOC, text(["main", ...LINES.slice(1)]));
+    expect(git("show", `HEAD:${DOC}`)).toBe(text(["main", ...LINES.slice(1, 7), "branch"]));
+    expect(branchHash(root)).not.toBe(before);
+  });
+
+  it("counts uncommitted and untracked changes", () => {
+    branchRepo();
+    const committed = branchHash(root);
+    write("a.txt", "edited\n");
+    const uncommitted = branchHash(root);
+    expect(uncommitted).not.toBe(committed);
+    write("new.txt", "new\n");
+    expect(branchHash(root)).not.toBe(uncommitted);
+  });
+
+  it("excludes .trellis/evidence/, written or committed", () => {
+    branchRepo();
+    const before = branchHash(root);
+    mkdirSync(join(root, ".trellis/evidence/1"), { recursive: true });
+    write(".trellis/evidence/1/P1.txt", "transcript\n");
+    expect(branchHash(root)).toBe(before);
+    git("add", "-A");
+    git("commit", "-q", "-m", "evidence");
+    expect(branchHash(root)).toBe(before);
+  });
+
+  it("hashes paths literally, a symlink by its target and a removed path as deleted", () => {
+    branchRepo();
+    write('"q"', "quoted\n");
+    symlinkSync("../target", join(root, "link"));
+    rmSync(join(root, "a.txt"));
+    expect(branchHash(root)).toBe(
+      hashEntries([
+        { path: DOC, oid: blob(text([...LINES.slice(0, 7), "branch"])) },
+        { path: '"q"', oid: blob("quoted\n") },
+        { path: "link", oid: blob("../target") },
+        { path: "a.txt", oid: "deleted" },
+      ]),
+    );
+  });
+
+  it("marks a path under a file and a path that is now a directory as deleted", () => {
+    branchRepo();
+    rmSync(join(root, "docs"), { recursive: true });
+    write("docs", "now a file\n");
+    rmSync(join(root, "a.txt"));
+    mkdirSync(join(root, "a.txt"));
+    expect(branchHash(root)).toBe(
+      hashEntries([
+        { path: DOC, oid: "deleted" },
+        { path: "docs", oid: blob("now a file\n") },
+        { path: "a.txt", oid: "deleted" },
+      ]),
+    );
+  });
+
+  // origin/main's `changedHash` judges this repo's review records in CI: the value must stay the
+  // sha256 over `path\0blob-oid\n` of the branch's files, pinned here independently of the code.
+  it("is the review's changedHash on the same tree, in the format the review record uses", () => {
+    branchRepo();
+    write("new.txt", "new\n");
+    const lines = (entries) => entries.map(([path, oid]) => `${path}\0${oid}\n`).join("");
+    const sha = (s) => createHash("sha256").update(s).digest("hex");
+    const branchDoc = blob(text([...LINES.slice(0, 7), "branch"]));
+    const expected = sha(
+      lines([
+        [DOC, branchDoc],
+        ["new.txt", blob("new\n")],
+      ]),
+    );
+    expect(branchHash(root)).toBe(expected);
+    expect(changedHash(root)).toBe(expected);
+    mergeMain(DOC, text(["main", ...LINES.slice(1)]));
+    const mergedDoc = blob(text(["main", ...LINES.slice(1, 7), "branch"]));
+    expect(changedHash(root)).toBe(
+      sha(
+        lines([
+          [DOC, mergedDoc],
+          ["new.txt", blob("new\n")],
+        ]),
+      ),
+    );
+    expect(changedHash(root, [DOC])).toBe(sha(lines([[DOC, mergedDoc]])));
+  });
+
+  it("hashEntries is independent of input order and changes with any oid", () => {
+    const a = { path: "a.mjs", oid: "1" };
+    const b = { path: "b.mjs", oid: "deleted" };
+    expect(hashEntries([a, b])).toBe(hashEntries([b, a]));
+    expect(hashEntries([a, b])).not.toBe(hashEntries([a, { ...b, oid: "2" }]));
+    expect(hashEntries([b, a])).toBe(
+      createHash("sha256").update("a.mjs\u00001\nb.mjs\u0000deleted\n").digest("hex"),
+    );
   });
 });

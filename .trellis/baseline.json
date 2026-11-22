@@ -72,7 +72,7 @@
       "complexity": 1
     },
     "tools/review.mjs": {
-      "complexity": 3
+      "complexity": 2
     },
     "tools/ticket.mjs": {
       "complexity": 2,

@@ -174,6 +174,7 @@ function scratchBundle() {
   git("config", "user.email", "probe@example.invalid");
   git("add", "-A");
   git("commit", "-qm", "main");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
   git("checkout", "-qb", `${loadPolicy(repo).branchPrefix}7-probe`);
   const evidence = (args, extra = {}) =>
     spawnSync(process.execPath, [join(repo, "tools", "evidence.mjs"), ...args], {
@@ -228,20 +229,64 @@ describe("rerun keeps unchanged runs", () => {
 });
 
 describe("rerun rewrites changed runs", () => {
-  it("P3: rewrites every transcript and the source hash when the source changed", () => {
+  it("P3: rewrites every transcript and both hashes when a file the branch changes changed", () => {
     const scratch = scratchBundle();
     try {
       const before = scratch.runs();
       writeFileSync(join(scratch.repo, "tools", "new.mjs"), "export {};\n");
       const rerun = scratch.evidence(["rerun"]);
       expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: source changed)");
-      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: source changed)");
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: changed files differ)");
+      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: changed files differ)");
       expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
       expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
       const after = scratch.runs();
       expect(after[0].sourceHash).not.toBe(before[0].sourceHash);
+      expect(after[0].changeHash).not.toBe(before[0].changeHash);
+      expect(after[0].changeHash).toMatch(/^[0-9a-f]{64}$/);
       expect(after[1].sourceHash).toBe(after[0].sourceHash);
+      expect(after[1].changeHash).toBe(after[0].changeHash);
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: keeps every run after merging a main commit that changes no file of the branch", () => {
+    const scratch = scratchBundle();
+    try {
+      const before = scratch.files();
+      const branch = scratch.git("branch", "--show-current").trim();
+      scratch.git("switch", "-q", "main");
+      writeFileSync(join(scratch.repo, "unrelated.txt"), "x\n");
+      scratch.git("add", "unrelated.txt");
+      scratch.git("commit", "-qm", "main moves");
+      scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      scratch.git("switch", "-q", branch);
+      scratch.git("merge", "-q", "--no-edit", "main");
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.status).toBe(0);
+      expect(rerun.stdout).toContain("P1.txt (transcript kept)");
+      expect(rerun.stdout).toContain("P2.txt (transcript kept)");
+      expect(scratch.files()).toEqual(before);
+      expect(scratch.git("status", "--porcelain")).toBe("");
+    } finally {
+      scratch.cleanup();
+    }
+  }, 30_000);
+
+  it("P3: rewrites a run recorded without changeHash once", () => {
+    const scratch = scratchBundle();
+    try {
+      const stripped = JSON.parse(scratch.files().bundle);
+      for (const r of stripped.runs) delete r.changeHash;
+      writeFileSync(join(scratch.repo, bundlePath(7)), `${JSON.stringify(stripped, null, 2)}\n`);
+      const first = scratch.evidence(["rerun"]);
+      expect(first.status).toBe(0);
+      expect(first.stdout).toContain("P1.txt (transcript rewritten: no changeHash)");
+      expect(scratch.runs().every((r) => /^[0-9a-f]{64}$/.test(r.changeHash))).toBe(true);
+      const second = scratch.evidence(["rerun"]);
+      expect(second.stdout).toContain("P1.txt (transcript kept)");
+      expect(second.stdout).toContain("P2.txt (transcript kept)");
     } finally {
       scratch.cleanup();
     }
@@ -302,12 +347,14 @@ describe("rerun rewrites changed runs", () => {
   }, 30_000);
 
   it("P3: rewriteReason names the first change, or null to keep", () => {
-    const stored = { exitCode: 0, sourceHash: "a".repeat(64), expectOutput: "^ok$" };
+    const stored = { exitCode: 0, changeHash: "a".repeat(64), expectOutput: "^ok$" };
     const same = { stored, storedTranscript: "x\nok\n", exitCode: 0, output: "y\nok\n" };
-    const keep = { ...same, currentHash: stored.sourceHash, refresh: false };
+    const keep = { ...same, currentHash: stored.changeHash, refresh: false };
     expect(rewriteReason(keep)).toBeNull();
     expect(rewriteReason({ ...keep, refresh: true })).toBe("--refresh");
-    expect(rewriteReason({ ...keep, currentHash: "b".repeat(64) })).toBe("source changed");
+    expect(rewriteReason({ ...keep, currentHash: "b".repeat(64) })).toBe("changed files differ");
+    const old = { ...stored, changeHash: undefined, sourceHash: "a".repeat(64) };
+    expect(rewriteReason({ ...keep, stored: old })).toBe("no changeHash");
     expect(rewriteReason({ ...keep, exitCode: 1 })).toBe("exit code 0 → 1");
     expect(rewriteReason({ ...keep, output: "no\n" })).toBe("output no longer matches /^ok$/");
     expect(rewriteReason({ ...keep, storedTranscript: "no\n" })).toBe("output matches /^ok$/ now");

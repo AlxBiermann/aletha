@@ -62,6 +62,23 @@ describe("evidence bundle validation", () => {
     expect(errors).toEqual([expect.stringContaining(message)]);
   });
 
+  it("accepts a lowercase sha256 changeHash, and a run without one (product-written)", () => {
+    expect(validateBundle(bundle({}, [entry({ changeHash: "b".repeat(64) })]), 7)).toEqual([]);
+    expect(validateBundle(bundle({}, [entry({ changeHash: undefined })]), 7)).toEqual([]);
+  });
+
+  it.each([
+    ["short", "abc"],
+    ["uppercase", "B".repeat(64)],
+    ["not hex", "z".repeat(64)],
+    ["a number", 1],
+    ["null", null],
+  ])("rejects a changeHash that is %s", (_, changeHash) => {
+    expect(validateBundle(bundle({}, [entry({ changeHash })]), 7)).toEqual([
+      '.trellis/evidence/7/evidence.json: P1: "changeHash" must be 64 lowercase hex characters',
+    ]);
+  });
+
   it("rejects a duplicate id", () => {
     expect(validateBundle(bundle({}, [entry(), entry()]), 7)).toEqual([
       expect.stringContaining("P1: duplicate id"),
