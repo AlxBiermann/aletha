@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "budgetSeconds": 1,
+  "checks": [
+    { "id": "slow", "run": "node -e \"setTimeout(() => {}, 30000)\"" },
+    { "id": "after", "run": "node -e \"process.exit(0)\"" }
+  ]
+}

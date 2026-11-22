@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "docs",
+      "files": ["**/*.md"],
+      "run": "node -e \"console.log('docs: full run'); process.exit(1)\"",
+      "changed": "node -e \"for (const file of process.argv.slice(1)) console.log(file); process.exit(1)\" {files}"
+    },
+    {
+      "id": "code",
+      "files": ["**/*.ts"],
+      "run": "node -e \"process.exit(0)\""
+    }
+  ]
+}

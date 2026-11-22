@@ -1,9 +1,15 @@
 // Driver of features/gate-run.md: `trellis gate run`. Contract: ../SKILL.md.
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectExact, expectRun, withFixtures } from "../scripts/drive.mjs";
+import { expectExact, expectRun, git, initGitRepo, withFixtures } from "../scripts/drive.mjs";
 
-export const fixtures = ["gate/green.json", "gate/red.json", "gate/invalid.json"];
+export const fixtures = [
+  "gate/green.json",
+  "gate/red.json",
+  "gate/invalid.json",
+  "gate/changed.json",
+  "gate/slow.json",
+];
 
 const RED_REPORT = [
   "✔ always-green",
@@ -21,6 +27,72 @@ const VALID_IDS = "valid: always-green, always-red";
 /** A check running `node -e <script>`; the script holds no `$`, `"` or backtick. */
 function nodeCheck(id, script, fix) {
   return { id, run: `node -e ${JSON.stringify(script)}`, ...(fix ? { fix } : {}) };
+}
+
+/** `slow.json`: `slow` waits 30 s in a 1-second budget, so `after` never starts. */
+const SLOW_REPORT = [
+  "✖ slow",
+  "✖ after",
+  "",
+  "✖ slow",
+  "timed out after the gate's budget of 1 s",
+  'fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)',
+  "",
+  "✖ after",
+  "not run: the gate's budget of 1 s was spent",
+  "",
+  "gate: RED (slow, after)",
+  "",
+].join("\n");
+
+/** `changed.json` with `--changed`: `docs` prints the files `{files}` became; `code` matches none. */
+const CHANGED_REPORT = [
+  "✖ docs",
+  "– code (no changed files)",
+  "",
+  "✖ docs",
+  "README.md",
+  "it's a note.md",
+  "",
+  "gate: RED (docs)",
+  "",
+].join("\n");
+
+/**
+ * `--changed` in a copy of the fixtures: refused outside a git work tree; then, as a git repo with
+ * `refs/remotes/origin/main` at the first commit, a changed `README.md` and an untracked
+ * `it's a note.md` reach `docs` while `code` is skipped; a base that does not resolve is refused.
+ */
+function driveChanged() {
+  withFixtures(["gate"], (dir) => {
+    const args = ["gate", "run", "--changed", "--config", "changed.json"];
+    expectExact({
+      label: "--changed outside a git work tree is refused",
+      args,
+      cwd: dir,
+      exit: 1,
+      out: "gate: --changed needs a git work tree; the working directory is not in one\n",
+    });
+    writeFileSync(join(dir, "README.md"), "# probe\n");
+    initGitRepo(dir);
+    git(["update-ref", "refs/remotes/origin/main", "main"], dir);
+    appendFileSync(join(dir, "README.md"), "changed\n");
+    writeFileSync(join(dir, "it's a note.md"), "untracked\n");
+    expectExact({
+      label: "--changed hands only the changed .md files, quoted, to docs and skips code",
+      args,
+      cwd: dir,
+      exit: 1,
+      out: CHANGED_REPORT,
+    });
+    expectExact({
+      label: "--changed with a base that does not resolve is refused, not run in full",
+      args: [...args, "--base", "refs/remotes/origin/nope"],
+      cwd: dir,
+      exit: 1,
+      out: "gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>\n",
+    });
+  });
 }
 
 /** Checks for the report's edges: cwd, colour, ANSI and CRLF, the 40-line cap, no output, a signal. */
@@ -140,5 +212,13 @@ export default function drive() {
       exit: 1,
       out: EDGE_REPORT,
     });
+    expectExact({
+      label: "a check still running when the 1-second budget ends is killed; the rest is not run",
+      args: ["gate", "run", "--config", "slow.json"],
+      cwd: dir,
+      exit: 1,
+      out: SLOW_REPORT,
+    });
   });
+  driveChanged();
 }

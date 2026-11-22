@@ -1,7 +1,14 @@
 import { z } from "zod";
+import { matchingFiles } from "./policy-paths.ts";
 
 /** Where `trellis gate run` looks for its config, relative to the working directory. */
 export const GATE_CONFIG_PATH = ".trellis/gate.json";
+
+/** The whole run's time budget when the config sets no `budgetSeconds` (PRD: stop gate ≤ 2 min). */
+export const DEFAULT_BUDGET_SECONDS = 120;
+
+/** The placeholder in a check's `changed` command that receives the matching changed files. */
+const FILES_PLACEHOLDER = "{files}";
 
 /** Non-blank text without a NUL byte, which no shell command or report line can carry. */
 const text = z
@@ -9,16 +16,44 @@ const text = z
   .regex(/\S/, "must not be blank")
   .regex(/^[^\0]*$/, "must not contain a NUL byte");
 
-const checkSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)"),
-  run: text,
-  fix: text.optional(),
-});
+/** A path glob with the grammar of `agentPaths` (`policy.ts`): only `*`, `?` and `**`. */
+const glob = z
+  .string()
+  .min(1)
+  .regex(
+    /^[^{}[\]!]*$/,
+    "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
+  );
+
+const checkSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)"),
+    run: text,
+    fix: text.optional(),
+    // Repo-relative globs of the files the check applies to; `--changed` skips it when none changed.
+    files: z.array(glob).min(1, "must list at least one glob").optional(),
+    // What `--changed` runs instead of `run` when files match; `{files}` receives them.
+    changed: text
+      .refine((command) => command.includes(FILES_PLACEHOLDER), {
+        message: `must contain the placeholder ${FILES_PLACEHOLDER}`,
+      })
+      .optional(),
+  })
+  .superRefine((check, ctx) => {
+    if (check.changed !== undefined && check.files === undefined) {
+      ctx.addIssue({ code: "custom", path: ["files"], message: "required with changed" });
+    }
+  });
 
 /** Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs. */
 const gateConfigSchema = z
   .strictObject({
     schema: z.literal(1),
+    budgetSeconds: z
+      .number()
+      .int("must be a whole number of seconds")
+      .positive("must be at least 1")
+      .optional(),
     checks: z.array(checkSchema).min(1, "must list at least one check"),
   })
   .superRefine((config, ctx) => {
@@ -58,4 +93,35 @@ export function parseGateConfig(input: unknown): GateConfig {
         `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`,
     ),
   );
+}
+
+/** What the runner does with a check: run a shell command, or skip it for `reason`. */
+export type CheckPlan = { readonly command: string } | { readonly skip: string };
+
+/**
+ * A file name as one `/bin/sh` word: single-quoted (a `'` inside written `'\''`), prefixed `./`
+ * when it starts with `-`, so no name injects shell text or reads as an option.
+ */
+function shellQuoteFile(file: string): string {
+  const safe = file.startsWith("-") ? `./${file}` : file;
+  return `'${safe.replaceAll("'", "'\\''")}'`;
+}
+
+/**
+ * The command for `check`. Without `changedFiles` (no `--changed`), or for a check without
+ * `files`: its `run`. Otherwise the changed files its `files` globs match decide: none → skip;
+ * some → `changed` with every `{files}` replaced by them, sorted and shell-quoted, or `run` when
+ * the check has no `changed`.
+ */
+export function planCheck(
+  check: GateCheck,
+  changedFiles: readonly string[] | undefined,
+): CheckPlan {
+  if (changedFiles === undefined || check.files === undefined) return { command: check.run };
+  const files = matchingFiles(changedFiles, check.files).sort();
+  if (files.length === 0) return { skip: "no changed files" };
+  if (check.changed === undefined) return { command: check.run };
+  const words = files.map(shellQuoteFile).join(" ");
+  // A replacer function, so `$&` or `$'` in a file name stays literal.
+  return { command: check.changed.replaceAll(FILES_PLACEHOLDER, () => words) };
 }
