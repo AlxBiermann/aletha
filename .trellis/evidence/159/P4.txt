@@ -1,0 +1,1 @@
+drive web: Playwright not found (tried /nonexistent/playwright); install it: `pnpm add -D playwright@1.65.1`, then `pnpm exec playwright install --only-shell --no-remove chromium`

@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 159,
+  "reviewer": "omp task subagents Ticket159.Review159 (rounds 1-2) and Ticket159.Review159r3 (rounds 3-4)",
+  "changedHash": "bc9c5f5130f06ba33587bb75eae8218dbd07fbc6ec063b8c2255f8ed2c741b62",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/failure.ts",
+      "line": 35,
+      "summary": "`text.includes(\"is not open\")` is checked before the missing-target match, so `click \"text=Shop is not open\"` (Playwright replies `\"text=Shop is not open\" does not match any elements`) is reported as `session \"trellis\" is not open` and the agent is told to re-open, which throws away the page state; match only Playwright's own messages (`The browser '<s>' is not open` / `Browser '<s>' is not open`) and check the target case first.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 144,
+      "summary": "`close` reports any exit-0 output that lacks `' closed` as `closed: session <s> was not open` (reproduced with output `garbage`), and the stale-session check at line 117 has the same gap; recognise both of Playwright's close messages exactly and refuse anything else with one line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 191,
+      "summary": "fs errors from `mkdirSync`/`writeFileSync` (for example `--out` pointing at an existing file) are re-thrown and print a raw Node stack trace instead of one `drive web:` line; turn fs errors on the output directory into a `DriveWebError` that names the path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 136,
+      "summary": "`screenshot` prints `artifact: screenshot <path>` as soon as Playwright exits 0, without checking that the file exists, so a call that wrote nothing still claims an artifact (checklist 7); check `existsSync(file)` and refuse otherwise.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/drive-web.test.ts",
+      "line": 258,
+      "summary": "Only the `TRELLIS_PLAYWRIGHT` branch of `findPlaywright` is tested; add a fake-based test that `node_modules/.bin/playwright` in the working directory or an ancestor wins over the CLI-directory fallback, and that `tried …` lists every candidate when none is found.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/drive-web.mjs",
+      "line": 164,
+      "summary": "The 'session gone after close' check passes vacuously if `playwright cli list` fails or changes its format, because it only checks that `<session>:` is absent; also assert `list.code === 0` and that the output contains `### Browsers`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 8,
+      "summary": "The new exports `WEB_ACTIONS` and `NAME_PATTERN` (web.ts:30), `DRIVE_CACHE` (paths.ts:5) and `IDLE_TIMEOUT_MS` (playwright.ts:7) have no importer outside their own file (checklist 14); drop the `export` (keep `WEB_ACTIONS` only if `index.ts`'s `ACTIONS` is derived from it).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/159/summary.md",
+      "line": 7,
+      "summary": "\"Every failure ends with exactly one line that names the cause and the command that fixes it\" claims more than the code does: unknown Playwright errors print no fix, commander refusals print `error: …`, and fs errors print a stack trace; narrow it to the listed known causes as the Changes bullet already does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 133,
+      "summary": "`screenshot` creates the output directory before Playwright refuses a session that is not open, so a refused call leaves an empty `.trellis/.cache/drive/<session>/` (reproduced); create it only after a successful call, or remove it on failure.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 101,
+      "summary": "In `discardFailedOpen`, if `playwright(…, [\"close\"])` throws (spawn error) the config and the created directories are never removed; run the cleanup in a `finally`, or catch the close error.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/playwright.ts",
+      "line": 57,
+      "summary": "`childEnv` passes through inherited `PWTEST_*` hooks (for example `PWTEST_DAEMON_SESSION_DIR`, which moves session files, possibly into the repo) and `FORCE_COLOR`; drop every inherited `PWTEST_*` apart from the one it sets, and set `NO_COLOR=1` for stable output (checklist 10).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/drive-web.mjs",
+      "line": 66,
+      "summary": "`step` has complexity 14, above the ticket's threshold of 10 (the ratchet only judges `packages/` and `tools/`, so the gate does not catch it); move the assertions into a helper that returns the list of problems.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 165,
+      "summary": "The new existsSync check passes on a leftover file: `screenshot --name home` with an older home.png already in place still prints the artifact line when Playwright exits 0 without writing; delete the target first (rmSync(file, { force: true }) before the call) or compare mtimes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/drive-web.mjs",
+      "line": 175,
+      "summary": "`list.out.includes(SESSION)` now matches any substring, so drive-web-12 counts as surviving when a concurrent run's drive-web-123 is listed; match Playwright's line `- ${SESSION}:` instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/web.ts",
+      "line": 164,
+      "summary": "The new rmSync throws a plain fs error (e.g. ERR_FS_EISDIR when `<out>/<name>.png` is a directory, reproduced with `screenshot --name home`) that skips the DriveWebError handling and prints a full stack trace, breaking the ticket's one-line `drive web: <cause>; <fix>` rule; catch it and throw a DriveWebError such as `cannot replace <shown> (<reason>); pass another --name`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/drive-web.test.ts",
+      "line": 360,
+      "summary": "No test covers the round-2 fix (an older file with the same name must not pass the existsSync check); add a case that creates `.trellis/.cache/drive/trellis/home.png` first, runs `screenshot --name home` with FAKE_PW_NO_FILE=1, and expects exit 1 with the `wrote no file` line and no artifact line.",
+      "resolution": "fixed"
+    }
+  ]
+}
