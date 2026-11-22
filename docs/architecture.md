@@ -69,27 +69,28 @@ Code paths are relative to `packages/`.
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
-  of `pnpm promote` (#170): its source (tests excepted) imports only its own files, `core` through
-  its entry, and `eslint` with `import type`; no Node builtin, no npm package, no other repo file.
-  dependency-cruiser treats `import { type X }` as type-only although it loads `eslint` at run
-  time, so a plugin test holds the sources to `import type`.
+  of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
+  its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,
+  no npm package, no test or other file. dependency-cruiser treats `import { type X }` and
+  `export { type X } from` as type-only although they load `eslint` at run time, so a plugin test
+  holds the sources to `import type`.
 - `tools/` never imports from `packages/`; Stage 1 reaches the gate as the promoted bundle.
 - No circular dependencies.
 
 The rules live in `.dependency-cruiser.cjs` and run as `gate:boundaries`. Every new package or
 module boundary comes with its rule in the same PR.
 
-| Rule                     | Forbids                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `no-circular`            | any dependency cycle                                                                                               |
-| `core-is-pure`           | `packages/core/src` importing Node builtins                                                                        |
-| `core-only-zod`          | `packages/core/src` (tests excepted) importing any npm package other than `zod`                                    |
-| `core-tests-only-vitest` | `packages/core/src/**/*.test.ts` importing npm packages other than `zod`, `vitest`                                 |
-| `core-no-siblings`       | `packages/core/` importing other packages                                                                          |
-| `eslint-plugin-pure`     | `packages/eslint-plugin/src` (tests excepted) importing anything but its own files, `core`, and `eslint` type-only |
-| `package-entry-only`     | importing another package's files other than its `src/index.ts`                                                    |
-| `cli-module-entry`       | `packages/cli/src` importing another module's files other than its `index.ts`                                      |
-| `tools-standalone`       | `tools/` importing from `packages/`                                                                                |
+| Rule                     | Forbids                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-circular`            | any dependency cycle                                                                                                                                    |
+| `core-is-pure`           | `packages/core/src` importing Node builtins                                                                                                             |
+| `core-only-zod`          | `packages/core/src` (tests excepted) importing any npm package other than `zod`                                                                         |
+| `core-tests-only-vitest` | `packages/core/src/**/*.test.ts` importing npm packages other than `zod`, `vitest`                                                                      |
+| `core-no-siblings`       | `packages/core/` importing other packages                                                                                                               |
+| `eslint-plugin-pure`     | `packages/eslint-plugin/src` (tests excepted) importing anything but its non-test `src` files, `package.json`, the `core` entry, and `eslint` type-only |
+| `package-entry-only`     | importing another package's files other than its `src/index.ts`                                                                                         |
+| `cli-module-entry`       | `packages/cli/src` importing another module's files other than its `index.ts`                                                                           |
+| `tools-standalone`       | `tools/` importing from `packages/`                                                                                                                     |
 
 ## Repo contracts
 

@@ -1,9 +1,18 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import plugin from "./index.ts";
 import { messageContract, type ContractPlugin } from "./message-contract.ts";
+
+// Vite's `import.meta.glob`, which vitest provides: the plugin's sources as text, without the Node
+// types the package leaves out.
+declare global {
+  interface ImportMeta {
+    glob(
+      patterns: string[],
+      options: { query: "?raw"; import: "default"; eager: true },
+    ): Record<string, string>;
+  }
+}
 
 /** A hand-built plugin whose `node` preset registers it as `trellis`. */
 function pluginWith(
@@ -16,12 +25,13 @@ function pluginWith(
 }
 
 /**
- * Imports of `eslint` that are not `import type …`. Under `verbatimModuleSyntax` and type
- * stripping, `import { type X } from "eslint"` still loads `eslint`; dependency-cruiser counts it
- * as type-only, so this test is what holds the plugin to `import type`.
+ * Imports and re-exports of `eslint` that are not `import type …` / `export type …`. Under
+ * `verbatimModuleSyntax` and type stripping, `import { type X } from "eslint"` still loads
+ * `eslint`; dependency-cruiser counts it as type-only, so this test is what holds the plugin to
+ * `import type`.
  */
 function eslintValueImports(source: string): string[] {
-  return [...source.matchAll(/^import\s([^;]*?)\s*from\s*["']eslint(?:\/[^"']*)?["']/gm)]
+  return [...source.matchAll(/^(?:import|export)\s([^;]*?)\s*from\s*["']eslint(?:\/[^"']*)?["']/gm)]
     .filter(([, clause]) => !clause?.startsWith("type "))
     .map(([statement]) => statement);
 }
@@ -40,27 +50,30 @@ describe("plugin", () => {
   });
 
   it("imports eslint only with `import type`, so nothing loads it at run time", () => {
-    const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter(
-      (file) => file.endsWith(".ts") && !file.endsWith(".test.ts"),
+    const sources = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    const valueImports = Object.entries(sources).flatMap(([file, source]) =>
+      eslintValueImports(source).map((statement) => `${file}: ${statement}`),
     );
-    const valueImports = sources.flatMap((file) =>
-      eslintValueImports(readFileSync(join(import.meta.dirname, file), "utf8")).map(
-        (statement) => `${file}: ${statement}`,
-      ),
-    );
-    expect(sources).toContain("rules/no-imperative-timers.ts");
+    expect(Object.keys(sources)).toContain("./rules/no-imperative-timers.ts");
     expect(valueImports).toEqual([]);
   });
 
-  it("the import scan rejects value and inline-type imports of eslint", () => {
+  it("the import scan rejects value and inline-type imports and re-exports of eslint", () => {
     const source = [
       'import type { Rule } from "eslint";',
+      'export type { Linter } from "eslint";',
       'import { Linter } from "eslint";',
       'import {\n  type Scope,\n} from "eslint/use-at-your-own-risk";',
+      'export { type ESLint } from "eslint";',
     ].join("\n");
     expect(eslintValueImports(source)).toEqual([
       'import { Linter } from "eslint"',
       'import {\n  type Scope,\n} from "eslint/use-at-your-own-risk"',
+      'export { type ESLint } from "eslint"',
     ]);
   });
 });
