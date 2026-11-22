@@ -1,22 +1,24 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
   GateConfigError,
   parseGateConfig,
   planCheck,
 } from "@trellis/core";
-import type { GateCheck, GateConfig } from "@trellis/core";
+import type { GateCheck, GateConfig, PlanContext } from "@trellis/core";
 import type { Command } from "commander";
-import { DEFAULT_BASE, listChangedFiles } from "./run-changed.ts";
+import { listChangedFiles } from "./run-changed.ts";
 import { executeCheck, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { CheckResult } from "./run-report.ts";
 
 /**
  * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, a bad
- * `--budget`, or a `--changed` run whose changed files cannot be listed.
+ * `--budget`, a `--changed` run whose changed files cannot be listed, or a built-in check without
+ * a known CLI entry script.
  */
 export class GateRefusal extends Error {
   constructor(message: string) {
@@ -34,10 +36,19 @@ export interface GateRunOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** Run each check on the files changed since the merge base with `base` (`--changed`). */
   readonly changed?: boolean;
-  /** The ref `changed` measures from; only with `changed`. Default: `refs/remotes/origin/main`. */
+  /**
+   * The ref `changed` measures from, also the base of every `trellis/map-drift` check (over its
+   * own `base`); only with `changed`. Default: `refs/remotes/origin/main`.
+   */
   readonly base?: string;
   /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
   readonly budgetSeconds?: number;
+  /**
+   * The CLI script built-in checks (`use`) run with `process.execPath`, never a `trellis` on
+   * `PATH`; a relative path resolves against the process's working directory, not `cwd`.
+   * Default: the running entry script, `process.argv[1]`.
+   */
+  readonly cliEntry?: string;
 }
 
 function invalidConfig(configPath: string, problems: readonly string[]): GateRefusal {
@@ -105,12 +116,26 @@ function changedFilesOf(options: GateRunOptions, cwd: string, env: NodeJS.Proces
 }
 
 /**
+ * The command line that starts the running CLI for built-in checks; refuses when a selected check
+ * is a built-in and no entry script is known (a runner started by `node -e`).
+ */
+function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonly string[] {
+  // Resolved against the caller's working directory, not the checks' `cwd`.
+  if (entry !== undefined) return [process.execPath, resolve(entry)];
+  const builtin = checks.find((check) => "use" in check);
+  if (builtin === undefined) return [];
+  throw new GateRefusal(
+    `gate: check ${builtin.id} runs the trellis CLI, but no entry script is known; pass cliEntry`,
+  );
+}
+
+/**
  * Runs the checks one after another within `budgetSeconds`, which starts with the first check.
  * Once a check times out or the budget is spent, every later check is red as not run.
  */
 async function runChecks(
   checks: readonly GateCheck[],
-  changedFiles: readonly string[] | undefined,
+  plan: PlanContext,
   context: { cwd: string; env: NodeJS.ProcessEnv; budgetSeconds: number },
 ): Promise<CheckResult[]> {
   const deadline = performance.now() + context.budgetSeconds * 1000;
@@ -118,11 +143,16 @@ async function runChecks(
   let spent = false;
   for (const check of checks) {
     spent ||= performance.now() >= deadline;
-    const plan = planCheck(check, changedFiles);
+    const planned = planCheck(check, plan);
     if (spent) results.push(notRun(check.id, context.budgetSeconds));
-    else if ("skip" in plan) results.push({ id: check.id, status: "skip", reason: plan.skip });
+    else if ("skip" in planned)
+      results.push({ id: check.id, status: "skip", reason: planned.skip });
     else {
-      const run = await executeCheck(check, plan.command, { ...context, deadline });
+      const { command, fix = check.fix, expect } = planned;
+      const run = await executeCheck({ id: check.id, fix, expect }, command, {
+        ...context,
+        deadline,
+      });
       spent = run.timedOut;
       results.push(run.result);
     }
@@ -134,7 +164,8 @@ async function runChecks(
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict.
  * Rejects with a `GateRefusal`, before running anything, when the config is missing or invalid,
  * `options.only` names no known check, the budget is not a positive whole number, `base` comes
- * without `changed`, or the changed files of a `changed` run cannot be listed.
+ * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
+ * built-in check has no CLI entry script to run.
  */
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
@@ -146,7 +177,9 @@ export async function runGate(
   const checks = selectChecks(config.checks, options.only);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
   const changedFiles = changedFilesOf(options, cwd, env);
-  const results = await runChecks(checks, changedFiles, { cwd, env, budgetSeconds });
+  const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
+  const plan = { changedFiles, cli, base: options.base };
+  const results = await runChecks(checks, plan, { cwd, env, budgetSeconds });
   return {
     report: renderReport(results),
     green: results.every((result) => result.status !== "fail"),
@@ -204,7 +237,10 @@ export function addRunCommand(gate: Command): void {
     .option("--config <path>", "gate config", GATE_CONFIG_PATH)
     .option("--only <ids>", "comma-separated ids of the checks to run")
     .option("--changed", "run checks with files on the changed files only; skip those with none")
-    .option("--base <ref>", `the ref --changed measures from (default: ${DEFAULT_BASE})`)
+    .option(
+      "--base <ref>",
+      `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`,
+    )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);

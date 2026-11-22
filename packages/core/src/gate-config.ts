@@ -10,6 +10,12 @@ export const DEFAULT_BUDGET_SECONDS = 120;
 /** The placeholder in a check's `changed` command that receives the matching changed files. */
 const FILES_PLACEHOLDER = "{files}";
 
+/**
+ * The ref `--changed` measures from and `trellis/map-drift` compares with when neither `--base`
+ * nor the check's `base` names one; a full ref, so no tag shadows it (Stage 0's `BASE_REF`).
+ */
+export const DEFAULT_BASE = "refs/remotes/origin/main";
+
 /** Non-blank text without a NUL byte, which no shell command or report line can carry. */
 const text = z
   .string()
@@ -25,10 +31,130 @@ const glob = z
     "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported",
   );
 
+/** A check that runs a shell command. */
+export interface RunCheck {
+  readonly id: string;
+  readonly run: string;
+  readonly fix?: string | undefined;
+  readonly files?: readonly string[] | undefined;
+  readonly changed?: string | undefined;
+}
+
+/** A check that runs a built-in command of the running CLI (`use`). */
+export interface BuiltinCheck {
+  readonly id: string;
+  readonly use: BuiltinName;
+  readonly fix?: string | undefined;
+  readonly dir?: string | undefined;
+  readonly base?: string | undefined;
+}
+
+export type GateCheck = RunCheck | BuiltinCheck;
+
+/** What the runner needs to judge a built-in: the CLI arguments, its result line, its fix. */
+interface Builtin {
+  /** The arguments after the CLI entry; `base` is the drift base the run resolved. */
+  readonly args: (check: BuiltinCheck, base: string) => readonly string[];
+  /** Printed on success; exit 0 without it is red (fail closed, Stage 0's `bundleCheck`). */
+  readonly resultLine: RegExp;
+  /** The fix of Stage 0's check for the same command, used when the check has none. */
+  readonly fix: string;
+}
+
+/**
+ * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's
+ * `feature-map` and `map-drift` checks (`tools/gate/run.mjs`, `tools/gate/checks/feature-map.mjs`).
+ */
+const BUILTINS = {
+  "trellis/map-lint": {
+    args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],
+    resultLine: /^map lint ok: [1-9]\d* file\(s\)$/m,
+    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md",
+  },
+  "trellis/map-drift": {
+    args: (_check, base) => ["map", "drift", "--base", base],
+    resultLine: /^map drift ok: [1-9]\d* map file\(s\), /m,
+    fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
+  },
+} satisfies Record<string, Builtin>;
+
+export type BuiltinName = keyof typeof BUILTINS;
+
+/** The `use` names, sorted, as a refusal lists them. */
+const BUILTIN_NAMES: readonly string[] = Object.keys(BUILTINS).sort();
+
+function isBuiltin(name: string): name is BuiltinName {
+  return Object.hasOwn(BUILTINS, name);
+}
+
+/** A check as the schema reads it, before `toCheck` tells a run check from a built-in. */
+interface ParsedCheck {
+  id: string;
+  run?: string | undefined;
+  use?: string | undefined;
+  fix?: string | undefined;
+  files?: string[] | undefined;
+  changed?: string | undefined;
+  dir?: string | undefined;
+  base?: string | undefined;
+}
+
+/** The option keys a built-in takes, each allowed with that `use` only. */
+const OPTION_OF: Record<"dir" | "base", BuiltinName> = {
+  dir: "trellis/map-lint",
+  base: "trellis/map-drift",
+};
+
+/** `[key, message]` for each option key `check` carries without the built-in that takes it. */
+function optionIssues(check: ParsedCheck): [string, string][] {
+  return (["dir", "base"] as const)
+    .filter((key) => check[key] !== undefined && check.use !== OPTION_OF[key])
+    .map((key) => [key, `only with use ${OPTION_OF[key]}`]);
+}
+
+/** `[key, message]` for each problem of a check with `use`. */
+function useIssues(check: ParsedCheck, use: string): [string, string][] {
+  const issues: [string, string][] = [];
+  if (check.run !== undefined) issues.push(["use", "not allowed together with run"]);
+  if (!isBuiltin(use)) {
+    issues.push(["use", `unknown built-in check "${use}"; known: ${BUILTIN_NAMES.join(", ")}`]);
+  }
+  for (const key of ["files", "changed"] as const) {
+    if (check[key] === undefined) continue;
+    issues.push([key, "not allowed with use; a built-in check runs in full under --changed"]);
+  }
+  return issues;
+}
+
+/** `[key, message]` for each cross-key problem of `check`: exactly one of run and use, options. */
+function checkIssues(check: ParsedCheck): [string, string][] {
+  if (check.use !== undefined) return [...useIssues(check, check.use), ...optionIssues(check)];
+  const issues = optionIssues(check);
+  if (check.run === undefined)
+    issues.unshift(["run", "required unless use names a built-in check"]);
+  if (check.changed !== undefined && check.files === undefined) {
+    issues.push(["files", "required with changed"]);
+  }
+  return issues;
+}
+
+/** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
+function toCheck(parsed: ParsedCheck): GateCheck {
+  const { run, use, files, changed, dir, base, ...common } = parsed;
+  if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base };
+  // `run` is set here: checkIssues refused a check with neither, and zod skips this on issues.
+  return { ...common, run: run ?? "", files, changed };
+}
+
+/** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
+const option = text.regex(/^[^-]/, "must not start with -");
+
 const checkSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)"),
-    run: text,
+    run: text.optional(),
+    // A built-in check of the running CLI instead of `run` (`BUILTINS`).
+    use: z.string().optional(),
     fix: text.optional(),
     // Repo-relative globs of the files the check applies to; `--changed` skips it when none changed.
     files: z.array(glob).min(1, "must list at least one glob").optional(),
@@ -38,12 +164,17 @@ const checkSchema = z
         message: `must contain the placeholder ${FILES_PLACEHOLDER}`,
       })
       .optional(),
+    // `trellis/map-lint`: the `[dir]` of `trellis map lint`.
+    dir: option.optional(),
+    // `trellis/map-drift`: the `--base` of `trellis map drift`.
+    base: option.optional(),
   })
   .superRefine((check, ctx) => {
-    if (check.changed !== undefined && check.files === undefined) {
-      ctx.addIssue({ code: "custom", path: ["files"], message: "required with changed" });
+    for (const [key, message] of checkIssues(check)) {
+      ctx.addIssue({ code: "custom", path: [key], message });
     }
-  });
+  })
+  .transform(toCheck);
 
 /** Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs. */
 const gateConfigSchema = z
@@ -70,7 +201,6 @@ const gateConfigSchema = z
   });
 
 export type GateConfig = z.infer<typeof gateConfigSchema>;
-export type GateCheck = GateConfig["checks"][number];
 
 /** Invalid gate config; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
 export class GateConfigError extends Error {
@@ -95,16 +225,58 @@ export function parseGateConfig(input: unknown): GateConfig {
   );
 }
 
-/** What the runner does with a check: run a shell command, or skip it for `reason`. */
-export type CheckPlan = { readonly command: string } | { readonly skip: string };
+/** A built-in's result line, and the reason a run that exited 0 without it is red. */
+export interface ResultLine {
+  readonly line: RegExp;
+  readonly missing: string;
+}
 
 /**
- * A file name as one `/bin/sh` word: single-quoted (a `'` inside written `'\''`), prefixed `./`
- * when it starts with `-`, so no name injects shell text or reads as an option.
+ * What the runner does with a check: run a shell command, or skip it for `reason`. A built-in's
+ * plan also carries its fix (the check's own or the built-in's) and its result line.
  */
+export type CheckPlan =
+  | { readonly command: string; readonly fix?: string; readonly expect?: ResultLine }
+  | { readonly skip: string };
+
+/** What a run tells `planCheck`. */
+export interface PlanContext {
+  /** The changed files of a `--changed` run; absent without `--changed`. */
+  readonly changedFiles?: readonly string[] | undefined;
+  /** The command line that starts the running CLI (`[process.execPath, entry]`); built-ins need it. */
+  readonly cli?: readonly string[] | undefined;
+  /** The run's `--base`, which overrides a `trellis/map-drift` check's `base`. */
+  readonly base?: string | undefined;
+}
+
+/** A word as one `/bin/sh` word: single-quoted, a `'` inside written `'\''`. */
+function shellQuote(word: string): string {
+  return `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+/** A file name as one `/bin/sh` word, prefixed `./` when it starts with `-`, so it reads as no option. */
 function shellQuoteFile(file: string): string {
-  const safe = file.startsWith("-") ? `./${file}` : file;
-  return `'${safe.replaceAll("'", "'\\''")}'`;
+  return shellQuote(file.startsWith("-") ? `./${file}` : file);
+}
+
+/**
+ * The plan of a built-in: the running CLI (`cli`) with the built-in's arguments, shell-quoted; it
+ * runs in full whatever changed. The drift base is `base` (`--base`), else the check's, else
+ * `DEFAULT_BASE`.
+ */
+function planBuiltin(check: BuiltinCheck, { cli, base }: PlanContext): CheckPlan {
+  if (cli === undefined || cli.length === 0) {
+    throw new TypeError(`planCheck: built-in check ${check.id} needs context.cli`);
+  }
+  const builtin: Builtin = BUILTINS[check.use];
+  const args = builtin.args(check, base ?? check.base ?? DEFAULT_BASE);
+  const name = `trellis ${args.slice(0, 2).join(" ")}`;
+  const missing = `${name} exited 0 without its result line (${builtin.resultLine.source})`;
+  return {
+    command: [...cli, ...args].map(shellQuote).join(" "),
+    fix: check.fix ?? builtin.fix,
+    expect: { line: builtin.resultLine, missing },
+  };
 }
 
 /**
@@ -114,15 +286,15 @@ function shellQuoteFile(file: string): string {
 const MAX_CHANGED_COMMAND_BYTES = 64 * 1024;
 
 /**
- * The command for `check`. Without `changedFiles` (no `--changed`), or for a check without
- * `files`: its `run`. Otherwise the changed files its `files` globs match decide: none → skip;
- * some → `changed` with every `{files}` replaced by them, sorted and shell-quoted, or `run` when
- * the check has no `changed` or the result would exceed 64 KiB.
+ * The command for `check`. A built-in (`use`): the running CLI with its arguments, always.
+ * Otherwise, without `changedFiles` (no `--changed`), or for a check without `files`: its `run`.
+ * Else the changed files its `files` globs match decide: none → skip; some → `changed` with every
+ * `{files}` replaced by them, sorted and shell-quoted, or `run` when the check has no `changed`
+ * or the result would exceed 64 KiB.
  */
-export function planCheck(
-  check: GateCheck,
-  changedFiles: readonly string[] | undefined,
-): CheckPlan {
+export function planCheck(check: GateCheck, context: PlanContext = {}): CheckPlan {
+  if ("use" in check) return planBuiltin(check, context);
+  const { changedFiles } = context;
   if (changedFiles === undefined || check.files === undefined) return { command: check.run };
   const files = matchingFiles(changedFiles, check.files).sort();
   if (files.length === 0) return { skip: "no changed files" };
