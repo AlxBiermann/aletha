@@ -1891,10 +1891,24 @@ describe("start and ship against a stub gh", () => {
         s.issues[9].author = ci;
         s.red[0].author = ci;
       });
-      // The CI-filed label lifts the Ready rule for #9 itself (WIP refuses it here, not its status).
+      // The CI-filed label lifts the Ready rule for #9 itself (WIP refuses it here, not its status),
+      // once tickets beside #7 fill this repo's limit.
+      const limit = loadPolicy(scratch.repo).wip.maxInProgress;
+      const beside = Array.from({ length: limit - 1 }, (_, i) => 100 + i);
+      scratch.state((s) => {
+        for (const number of beside) {
+          s.issues[number] = scratchIssue(number);
+          s.items.push({ number, status: "In progress" });
+        }
+      });
       const lifted = ticket("start", "9");
       expect(lifted.stderr).not.toContain('status is "Backlog"');
-      expect(lifted.stderr).toContain("WIP limit 1 reached: #7 in progress");
+      const held = [7, ...beside].map((number) => `#${number}`).join(", ");
+      expect(lifted.stderr).toContain(`WIP limit ${limit} reached: ${held} in progress`);
+      scratch.state((s) => {
+        for (const number of beside) delete s.issues[number];
+        s.items = s.items.filter((item) => !beside.includes(item.number));
+      });
       const blocked = ticket("start", "7");
       expect(blocked.stderr).toContain("main is red (#9");
       expect(blocked.status).toBe(1);

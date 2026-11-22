@@ -40,8 +40,9 @@ in `docs/prd.md`.
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
    required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
    with "branch up to date", the expected ruleset that `ship` checks before arming (see "Gate
-   architecture", "Ruleset drift"), a WIP limit of 1, unresolved review threads block the merge,
-   and a red main line opens a `main-red` issue that is worked before anything else.
+   architecture", "Ruleset drift"), a WIP limit of 5 tickets in progress (`wip.maxInProgress`; what
+   it does not cover is under "Worktrees", "Parallel work"), unresolved review threads block the
+   merge, and a red main line opens a `main-red` issue that is worked before anything else.
 
 ## Module map
 
@@ -1082,11 +1083,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     ticket Done and removes the worktree. No path needs `git worktree prune`. Nothing updates the
     main checkout's local `main`: `start` branches from the fetched `origin/main`, and the owner
     pulls when he wants. In the main checkout `ship` behaves as before.
-  - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` still decides how many
-    tickets may be In progress; at 1, a second `start --worktree` refuses. Each session's working
-    directory is its ticket's worktree. Not yet controlled: two tickets that change the same files
-    (#158, #160), `ship` catching up when `main` moves during its wait (#157), and isolation
-    between sessions on one machine (#132).
+  - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` decides how many tickets may
+    be In progress at once: 5 (owner decision of 2026-11-22, #195), so a sixth `start` refuses.
+    A ticket worked next to others is started with `start <N> --worktree`, and each session's
+    working directory is its ticket's worktree; nothing forces that. Not yet controlled: until
+    #160 nothing in the tools keeps two tickets with overlapping Scope apart (#158 makes the Scope
+    machine-readable), so whoever starts tickets picks ones that change different files; until
+    #157 a PR whose branch fell behind `main` while `ship` waited is shipped again by its own
+    session; and sessions on one machine are not isolated from each other (#132).
 
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,
