@@ -1,0 +1,2 @@
+$ node gadget.mjs
+gadget: cannot render

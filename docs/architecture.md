@@ -289,7 +289,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
   script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
-  scripts and its Stage 1 bundle.
+  scripts and its Stage 1 bundle. The product config (`.trellis/gate.json`, `trellis gate run`)
+  carries the same split: a `run` check may set `"phase": "static"` or `"exec"`, and one without
+  `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
+  built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
+  empty selection is refused, with or without `--only`); without it every check runs, as in the
+  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -1288,6 +1293,55 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   requirements to be met"); the ruleset need not be relaxed. The label tracker never wrote the
   Project, so the board's Status of open items is as old as the cutover: set it on the board
   before the next `next`.
+
+## Metrics
+
+K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
+git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+
+- **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
+  merge order. A squash merge and a merge commit are both one first-parent commit whose diff
+  against its first parent is the whole PR; a rebase merge counts each rebased commit. `pr`: the
+  number of a subject ending in `(#<n>)` or starting with `Merge pull request #<n> from`, else
+  empty. `kind`: `revert` when `isRevertCommit` holds (subject `Revert "…"` or a body line
+  `This reverts commit <sha>`), else `change`. `merged_at`: the committer date in UTC
+  (`YYYY-MM-DDTHH:MM:SSZ`); GitHub sets it to the merge time.
+- **Revert target**, first rule that resolves: a body line `This reverts commit <sha>` naming an
+  earlier first-parent commit (full SHA or unique prefix); a body line `Reverts <owner>/<repo>#<n>`
+  (GitHub's Revert button), the latest earlier change with `pr` `<n>`; a subject `Revert "<s>"`
+  (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
+  none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
+  targets the commit and is not itself reverted, so a revert of the revert re-lands it.
+- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+  against its first parent. `yes` when at least one, read at that commit, passes
+  `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
+  `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
+  `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
+  passing bundle has a run artifact of kind `screenshot` or `video`.
+- **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
+  `change` only; unresolved reverts count reverts.
+
+CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
+quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
+or removed, only appended; an empty cell means "not measured", never zero:
+
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+
+Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
+`ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
+exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
+a `not measured:` line saying so.
+
+Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
+`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+objects, signature display, external diff, textconv, fsmonitor and lazy fetch
+(`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
+start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
+(its history is cut off, so every count would be wrong), and so is a partial clone (reading a
+bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
+repository.
 
 ## Maturity levels
 

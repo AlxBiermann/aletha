@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "reads", "phase": "static", "run": "node -e \"process.exit(0)\"" },
+    { "id": "executes", "phase": "exec", "run": "node -e \"process.exit(0)\"" },
+    { "id": "undeclared", "run": "node -e \"process.exit(0)\"" }
+  ]
+}

@@ -4,11 +4,14 @@ import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
 } from "@trellis/core";
-import type { GateCheck, GateConfig, PlanContext } from "@trellis/core";
+import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@trellis/core";
 import type { Command } from "commander";
 import { listChangedFiles } from "./run-changed.ts";
 import { executeCheck, notRun } from "./run-exec.ts";
@@ -16,9 +19,9 @@ import { renderReport } from "./run-report.ts";
 import type { CheckResult } from "./run-report.ts";
 
 /**
- * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, a bad
- * `--budget`, a `--changed` run whose changed files cannot be listed, or a built-in check without
- * a known CLI entry script.
+ * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, an
+ * unknown `--phase` or one that selects no check, a bad `--budget`, a `--changed` run whose
+ * changed files cannot be listed, or a built-in check without a known CLI entry script.
  */
 export class GateRefusal extends Error {
   constructor(message: string) {
@@ -32,6 +35,11 @@ export interface GateRunOptions {
   readonly cwd?: string;
   /** Ids of the checks to run, in any order; they still run in file order. Default: all. */
   readonly only?: readonly string[];
+  /**
+   * Run only the checks of this phase (`checkPhase`), intersected with `only`, still in file
+   * order. Default: every check, both phases.
+   */
+  readonly phase?: GatePhase;
   /** Environment of the checks and of git, before colour is turned off. Default: `process.env`. */
   readonly env?: NodeJS.ProcessEnv;
   /** Run each check on the files changed since the merge base with `base` (`--changed`). */
@@ -76,8 +84,8 @@ function readConfig(configPath: string, cwd: string): GateConfig {
   }
 }
 
-/** The checks `only` selects, in file order; refuses an empty list or an unknown id. */
-function selectChecks(
+/** The checks `only` names, in file order; refuses an empty list or an unknown id. */
+function onlyChecks(
   checks: readonly GateCheck[],
   only: readonly string[] | undefined,
 ): readonly GateCheck[] {
@@ -89,6 +97,26 @@ function selectChecks(
     throw new GateRefusal(`unknown check id(s): ${named}; valid: ${ids.join(", ")}`);
   }
   return checks.filter((check) => only.includes(check.id));
+}
+
+/**
+ * The checks `only` and `phase` select, in file order. Refuses, as Stage 0's `selectChecks` does,
+ * a phase that selects none, naming each `--only` id as given (else each check) with its phase.
+ */
+function selectChecks(
+  checks: readonly GateCheck[],
+  only: readonly string[] | undefined,
+  phase: GatePhase | undefined,
+): readonly GateCheck[] {
+  const named = onlyChecks(checks, only);
+  if (phase === undefined) return named;
+  const selected = named.filter((check) => checkPhase(check) === phase);
+  if (selected.length > 0) return selected;
+  const phases = new Map(named.map((check) => [check.id, checkPhase(check)]));
+  // `onlyChecks` refused an unknown id, so every id has a phase.
+  const listed = (only ?? [...phases.keys()]).map((id) => `${id} is ${String(phases.get(id))}`);
+  const withOnly = only === undefined ? "" : " with --only";
+  throw new GateRefusal(`--phase ${phase}${withOnly} selects no check (${listed.join(", ")})`);
 }
 
 function budgetRefusal(shown: string): GateRefusal {
@@ -163,9 +191,9 @@ async function runChecks(
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict.
  * Rejects with a `GateRefusal`, before running anything, when the config is missing or invalid,
- * `options.only` names no known check, the budget is not a positive whole number, `base` comes
- * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
- * built-in check has no CLI entry script to run.
+ * `options.only` names no known check, `options.phase` selects no check, the budget is not a
+ * positive whole number, `base` comes without `changed`, the changed files of a `changed` run
+ * cannot be listed, or a selected built-in check has no CLI entry script to run.
  */
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
@@ -174,7 +202,7 @@ export async function runGate(
   const cwd = options.cwd ?? process.cwd();
   const env = options.env ?? process.env;
   const config = readConfig(configPath, cwd);
-  const checks = selectChecks(config.checks, options.only);
+  const checks = selectChecks(config.checks, options.only, options.phase);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
   const changedFiles = changedFilesOf(options, cwd, env);
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
@@ -189,6 +217,7 @@ export async function runGate(
 interface RunFlags {
   readonly config: string;
   readonly only?: string | undefined;
+  readonly phase?: string | undefined;
   readonly changed?: true | undefined;
   readonly base?: string | undefined;
   readonly budget?: string | undefined;
@@ -201,8 +230,14 @@ function budgetFlag(budget: string): number {
   throw budgetRefusal(JSON.stringify(budget));
 }
 
+/** `--phase` as a phase; refuses any other value, naming it and the valid ones (Stage 0's words). */
+function phaseFlag(phase: string): GatePhase {
+  if (isGatePhase(phase)) return phase;
+  throw new GateRefusal(`unknown phase "${phase}"; valid: ${GATE_PHASES.join(", ")}`);
+}
+
 /** The `runGate` options of the command line flags. */
-function optionsOf({ only, changed, base, budget }: RunFlags): GateRunOptions {
+function optionsOf({ only, phase, changed, base, budget }: RunFlags): GateRunOptions {
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
@@ -210,6 +245,7 @@ function optionsOf({ only, changed, base, budget }: RunFlags): GateRunOptions {
     .filter((id) => id !== "");
   return {
     ...(ids === undefined ? {} : { only: ids }),
+    ...(phase === undefined ? {} : { phase: phaseFlag(phase) }),
     ...(changed === undefined ? {} : { changed: true }),
     ...(base === undefined ? {} : { base }),
     ...(budget === undefined ? {} : { budgetSeconds: budgetFlag(budget) }),
@@ -229,13 +265,20 @@ async function runCommand(flags: RunFlags): Promise<number> {
   }
 }
 
-/** Adds `trellis gate run [--config <path>] [--only a,b] [--changed [--base <ref>]] [--budget <s>]`. */
+/**
+ * Adds `trellis gate run [--config <path>] [--only a,b] [--phase static|exec]
+ * [--changed [--base <ref>]] [--budget <s>]`.
+ */
 export function addRunCommand(gate: Command): void {
   gate
     .command("run")
     .description("run the checks of the gate config in file order; exit 1 when one is red")
     .option("--config <path>", "gate config", GATE_CONFIG_PATH)
     .option("--only <ids>", "comma-separated ids of the checks to run")
+    .option(
+      "--phase <phase>",
+      `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`,
+    )
     .option("--changed", "run checks with files on the changed files only; skip those with none")
     .option(
       "--base <ref>",

@@ -1,0 +1,2 @@
+$ node widget.mjs --bad
+widget: refused --bad
