@@ -1,0 +1,68 @@
+import { stripVTControlCharacters } from "node:util";
+
+/** A refusal of `trellis drive web`: printed as one line `drive web: <message>`, exit 1. */
+export class DriveWebError extends Error {}
+
+/** The command that installs the browser `trellis drive web` launches. */
+export const INSTALL_BROWSER = "pnpm exec playwright install --only-shell --no-remove chromium";
+
+/** A stack frame line of a Node error (`    at fn (file:1:2)`). */
+const STACK_FRAME = /^\s+at\s/;
+
+/** Playwright's `Error:` lines, without the prefix, stack frames and section headings. */
+function errorLines(text: string): string[] {
+  return text
+    .split("\n")
+    .filter((line) => !STACK_FRAME.test(line))
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("Error: "))
+    .map((line) => line.slice("Error: ".length));
+}
+
+/** The first sentence of `text` without its closing period. */
+function firstSentence(text: string): string {
+  const end = text.search(/\.(\s|$)/);
+  return end === -1 ? text : text.slice(0, end);
+}
+
+/** One line for a failure Playwright reports in `text`, or `null` when no known cause matches. */
+function knownCause(text: string, session: string): string | null {
+  const reopen = `run \`trellis drive web open <url> --session ${session}\``;
+  const browser = /Browser "([^"]+)" is not installed/.exec(text);
+  if (browser !== null) {
+    return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;
+  }
+  if (text.includes("is not open")) return `session "${session}" is not open; ${reopen}`;
+  const version = /Client is v(\S+), session '[^']*' is v(\d+(?:\.\d+)*)/.exec(text);
+  if (version !== null) {
+    const [, client = "", opened = ""] = version;
+    return `session "${session}" was opened by Playwright v${opened}, this is v${client}; ${reopen}`;
+  }
+  const target = errorLines(text).find((line) =>
+    /does not match any elements|Ref \S+ not found/.test(line),
+  );
+  if (target !== undefined) {
+    const snapshot = `trellis drive web snapshot --session ${session}`;
+    return `${firstSentence(target)}; run \`${snapshot}\` and use a ref or selector from it`;
+  }
+  return null;
+}
+
+/**
+ * The one line that explains a failed Playwright call with output `output`: a known cause names
+ * its fix; any other failure is Playwright's first `Error:` line that is not the daemon's exit
+ * notice, else its first plain line. Never a stack frame, never more than one line.
+ */
+export function failureLine(output: string, session: string): string {
+  const text = stripVTControlCharacters(output);
+  const known = knownCause(text, session);
+  if (known !== null) return known;
+  const errors = errorLines(text);
+  const error = errors.find((line) => !line.startsWith("Daemon pid=")) ?? errors[0];
+  if (error !== undefined) return error;
+  const plain = text
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "" && !line.startsWith("###") && !STACK_FRAME.test(line));
+  return plain ?? "Playwright failed without output";
+}
