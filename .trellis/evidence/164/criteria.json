@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 164,
+  "hash": "05f54e8a8ec7dc719a25657c2bf7b949d6f6e3554e2db96d6b575843dc22271e",
+  "criteria": "- [ ] **P1** The rule rejects each comment form and accepts the directives: `NO_COLOR=1 pnpm exec vitest run packages/eslint-plugin/src/rules/no-comments.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The new rule meets the message contract and is in the preset: `NO_COLOR=1 pnpm exec vitest run packages/eslint-plugin/src/plugin.test.ts -t \"message contract\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`; one case in the `message contract` block asserts that `configs.node.rules` has `trellis/no-comments` set to `error`.\n- [ ] **P3** ESLint with the `node` preset reports a comment with the fix in its message: `pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/comments.ts` exits 1 (`--expect-exit 1`) and its output matches `Fix: .*trellis/no-comments`.\n- [ ] **P4** The clean fixture still passes the whole preset: `pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs fixtures/eslint-plugin/node/clean.ts` exits 0.\n- [ ] **P5** The driver lints `comments.ts` with its exact reports: `node .agents/skills/verify-trellis/scripts/drive.mjs eslint-node-preset` exits 0 and its output matches `trellis/no-comments`.\n- [ ] **P6** `pnpm gate --only format,lint,typecheck,test,boundaries` exits 0.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}
