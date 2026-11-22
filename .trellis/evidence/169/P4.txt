@@ -1,0 +1,22 @@
+ratchet update --init: wrote .trellis/baseline.json, 3 violation(s) in 3 file(s)
+lowered: src/c.ts: prefer-const 1 → 0
+ratchet update: wrote .trellis/baseline.json, 1 count(s) lowered, 2 violation(s) remain
+{
+  "schema": 1,
+  "counts": {
+    "src/a.ts": {
+      "no-unused-vars": 1
+    },
+    "src/b.ts": {
+      "eqeqeq": 1
+    }
+  },
+  "cleared": [
+    "prefer-const"
+  ]
+}
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .trellis/baseline.json

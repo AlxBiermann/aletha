@@ -3,11 +3,19 @@ import { z } from "zod";
 /** Violation counts: repo-relative POSIX file path → ESLint rule id → count (≥ 1). */
 export type ViolationCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
-/** `.trellis/baseline.json`, schema version 1: the violations that may remain, per file and rule. */
+/**
+ * `.trellis/baseline.json`, schema version 1: the violations that may remain, per file and rule,
+ * and under `cleared` the rules the baseline still knows although none of their counts is left.
+ */
 interface Baseline {
   readonly schema: 1;
   readonly counts: ViolationCounts;
+  /** Rule ids without a count in any file that stay known (`knownRules`); never a counted rule. */
+  readonly cleared: ReadonlySet<string>;
 }
+
+/** The parts of a baseline that decide which rules it knows. */
+export type KnownCounts = Pick<Baseline, "counts" | "cleared">;
 
 /** Invalid baseline or ESLint results; `issues` holds one `<key path>: <message>` line per problem. */
 export class RatchetInputError extends Error {
@@ -33,36 +41,60 @@ const REPO_PATH_MESSAGE =
   "expected a repo-relative POSIX path (no leading /, no empty, . or .. segment)";
 const PROTO = "__proto__";
 
-const baselineSchema = z.strictObject({
-  schema: z.literal(1),
-  counts: z
-    .unknown()
-    // A record parse skips a `__proto__` key without an issue; reject it instead of dropping it.
-    .superRefine((counts, ctx) => {
-      if (typeof counts !== "object" || counts === null) return;
-      for (const [file, rules] of Object.entries(counts as Record<string, unknown>)) {
-        const inRules = typeof rules === "object" && rules !== null && Object.hasOwn(rules, PROTO);
-        if (file === PROTO || inRules) {
-          const path = file === PROTO ? [file] : [file, PROTO];
-          ctx.addIssue({ code: "custom", path, message: `unsupported key ${PROTO}` });
+const RULE_ID_MESSAGE = "expected a non-empty rule id";
+
+const baselineSchema = z
+  .strictObject({
+    schema: z.literal(1),
+    counts: z
+      .unknown()
+      // A record parse skips a `__proto__` key without an issue; reject it instead of dropping it.
+      .superRefine((counts, ctx) => {
+        if (typeof counts !== "object" || counts === null) return;
+        for (const [file, rules] of Object.entries(counts as Record<string, unknown>)) {
+          const inRules =
+            typeof rules === "object" && rules !== null && Object.hasOwn(rules, PROTO);
+          if (file === PROTO || inRules) {
+            const path = file === PROTO ? [file] : [file, PROTO];
+            ctx.addIssue({ code: "custom", path, message: `unsupported key ${PROTO}` });
+          }
         }
-      }
-    })
-    .pipe(
-      z.record(
-        z.string().refine(isRepoPath, REPO_PATH_MESSAGE),
-        z
-          .record(
-            z.string().min(1, "expected a non-empty rule id"),
-            z.number().int().positive("expected a positive integer; zero counts are omitted"),
-          )
-          .refine(
-            (rules) => Object.keys(rules).length > 0,
-            "expected at least one rule; omit the file",
-          ),
+      })
+      .pipe(
+        z.record(
+          z.string().refine(isRepoPath, REPO_PATH_MESSAGE),
+          z
+            .record(
+              z.string().min(1, RULE_ID_MESSAGE),
+              z.number().int().positive("expected a positive integer; zero counts are omitted"),
+            )
+            .refine(
+              (rules) => Object.keys(rules).length > 0,
+              "expected at least one rule; omit the file",
+            ),
+        ),
       ),
-    ),
-});
+    cleared: z
+      .array(z.string().min(1, RULE_ID_MESSAGE))
+      .min(1, "expected at least one rule id; omit the key")
+      .optional(),
+  })
+  // A cleared rule is listed once and has no count left: one place per rule.
+  .superRefine(({ counts, cleared = [] }, ctx) => {
+    const seen = new Set<string>();
+    cleared.forEach((rule, index) => {
+      const path = ["cleared", index];
+      if (seen.has(rule)) ctx.addIssue({ code: "custom", path, message: `duplicate ${rule}` });
+      seen.add(rule);
+      const file = Object.keys(counts).find((key) => {
+        const rules = counts[key] ?? {};
+        return Object.hasOwn(rules, rule) && (rules[rule] ?? 0) > 0;
+      });
+      if (file === undefined) return;
+      const message = `${rule} still has a count in ${file}; a rule is cleared only when no file has one`;
+      ctx.addIssue({ code: "custom", path, message });
+    });
+  });
 
 const eslintMessageSchema = z.object({
   ruleId: z.string().min(1, "expected a non-empty rule id or null").nullable(),
@@ -113,21 +145,36 @@ function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
 
 /** Validates parsed JSON against the baseline schema; throws a `RatchetInputError` per key path. */
 export function parseBaseline(input: unknown): Baseline {
-  const { counts } = parseWith(baselineSchema, input);
+  const { counts, cleared = [] } = parseWith(baselineSchema, input);
   return {
     schema: 1,
     counts: new Map(
       Object.entries(counts).map(([file, rules]) => [file, new Map(Object.entries(rules))]),
     ),
+    cleared: new Set(cleared),
   };
 }
 
+/** The rule ids with a positive count in at least one file of `counts`. */
+function countedRules(counts: ViolationCounts): Set<string> {
+  const rules = new Set<string>();
+  for (const perFile of counts.values()) {
+    for (const [rule, count] of perFile) if (count > 0) rules.add(rule);
+  }
+  return rules;
+}
+
 /**
- * The canonical text of a baseline holding `counts`: files and rules sorted by code unit, zero
- * counts and files without counts left out, 2-space JSON with a trailing newline. Equal counts give
- * equal bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
+ * The canonical text of a baseline holding `counts` and `cleared`: files and rules sorted by code
+ * unit, zero counts and files without counts left out, 2-space JSON with a trailing newline. The
+ * `cleared` key follows `counts` only when a cleared rule has no count (sorted, each once), so a
+ * baseline without one keeps the bytes it had before the key existed. Equal input gives equal
+ * bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
  */
-export function serializeBaseline(counts: ViolationCounts): string {
+export function serializeBaseline(
+  counts: ViolationCounts,
+  cleared: ReadonlySet<string> = new Set(),
+): string {
   const files = [...counts.keys()].sort().flatMap((file) => {
     const rules = counts.get(file) ?? new Map<string, number>();
     const entries = [...rules.keys()].sort().flatMap((rule) => {
@@ -139,7 +186,11 @@ export function serializeBaseline(counts: ViolationCounts): string {
       : [`    ${JSON.stringify(file)}: {\n${entries.join(",\n")}\n    }`];
   });
   const body = files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`;
-  return `{\n  "schema": 1,\n  "counts": ${body}\n}\n`;
+  const counted = countedRules(counts);
+  const zero = [...cleared].filter((rule) => !counted.has(rule)).sort();
+  const list = zero.map((rule) => `    ${JSON.stringify(rule)}`).join(",\n");
+  const tail = zero.length === 0 ? "" : `,\n  "cleared": [\n${list}\n  ]`;
+  return `{\n  "schema": 1,\n  "counts": ${body}${tail}\n}\n`;
 }
 
 /** Validates parsed `eslint -f json` output; throws a `RatchetInputError` per problem. */
@@ -218,4 +269,61 @@ export function compareCounts(
     }
   }
   return { grown, shrunk };
+}
+
+/** Every rule id `baseline` knows: a rule with a count in some file, or one under `cleared`. */
+export function knownRules({ counts, cleared }: KnownCounts): Set<string> {
+  return new Set([...countedRules(counts), ...cleared]);
+}
+
+/**
+ * The `cleared` rules of the baseline that replaces `before` with `counts`: every rule `before`
+ * knows that has no count left in `counts`. A rule stays known after its last violation is fixed,
+ * so it can never come back as a new rule.
+ */
+export function clearedRules(before: KnownCounts, counts: ViolationCounts): Set<string> {
+  const counted = countedRules(counts);
+  return new Set([...knownRules(before)].filter((rule) => !counted.has(rule)));
+}
+
+/**
+ * The rules `base` knows and `branch` does not, sorted by code unit. A baseline that drops a known
+ * rule (from `cleared`, say) would let a later admission take it in as new.
+ */
+export function forgottenRules(base: KnownCounts, branch: KnownCounts): string[] {
+  const kept = knownRules(branch);
+  return [...knownRules(base)].filter((rule) => !kept.has(rule)).sort();
+}
+
+/** A rule that entered the baseline: its counts summed over the files that have one. */
+export interface AdmittedRule {
+  readonly rule: string;
+  readonly count: number;
+  readonly files: number;
+}
+
+/**
+ * Splits `grown` (from `compareCounts`) by `known`, the rules of the reference baseline. The
+ * changes of a rule `known` lacks are admitted, summed per rule and sorted by rule id (code unit
+ * order); every change of a known rule is refused, in `grown`'s order. So admitting never raises a
+ * count of a rule the reference baseline knows.
+ */
+export function admitNewRules(
+  grown: readonly CountChange[],
+  known: ReadonlySet<string>,
+): { readonly admitted: readonly AdmittedRule[]; readonly refused: readonly CountChange[] } {
+  const totals = new Map<string, { count: number; files: number }>();
+  const refused: CountChange[] = [];
+  for (const change of grown) {
+    if (known.has(change.rule)) {
+      refused.push(change);
+      continue;
+    }
+    const total = totals.get(change.rule) ?? { count: 0, files: 0 };
+    totals.set(change.rule, { count: total.count + change.current, files: total.files + 1 });
+  }
+  const admitted = [...totals]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([rule, total]) => ({ rule, ...total }));
+  return { admitted, refused };
 }

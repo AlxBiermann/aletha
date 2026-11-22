@@ -8,9 +8,13 @@ interface RatchetOptions {
   baseline: string;
   init?: true | undefined;
   base?: string | undefined;
+  admitNewRules?: true | undefined;
 }
 
-/** `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]`. */
+/**
+ * `trellis ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
+ * [--admit-new-rules]`.
+ */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
     "existing lint violations stay allowed but may only shrink (.trellis/baseline.json)",
@@ -29,17 +33,27 @@ export function ratchetCommand(): Command {
       .option(
         "--base <ref>",
         "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)",
+      )
+      .option(
+        "--admit-new-rules",
+        "with --base: accept counts above <ref>'s baseline for rules it does not know at all, naming each",
       ),
-  ).action(({ eslintJson, baseline, base }: RatchetOptions) => {
-    process.exitCode = runRatchet("check", eslintJson, baseline, base);
+  ).action(({ eslintJson, baseline, base, admitNewRules }: RatchetOptions) => {
+    const admit = admitNewRules === true;
+    process.exitCode = runRatchet("check", { eslintJson, baseline, base, admit });
   });
   withOptions(
     ratchet
       .command("update")
       .description("lower the baseline to the current counts; refuse if any count grew")
-      .option("--init", "create the baseline from the current counts; refuse if it exists"),
-  ).action(({ eslintJson, baseline, init }: RatchetOptions) => {
-    process.exitCode = runRatchet(init === true ? "init" : "update", eslintJson, baseline);
+      .option("--init", "create the baseline from the current counts; refuse if it exists")
+      .option(
+        "--admit-new-rules",
+        "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none",
+      ),
+  ).action(({ eslintJson, baseline, init, admitNewRules }: RatchetOptions) => {
+    const action = init === true ? "init" : "update";
+    process.exitCode = runRatchet(action, { eslintJson, baseline, admit: admitNewRules === true });
   });
   return ratchet;
 }
