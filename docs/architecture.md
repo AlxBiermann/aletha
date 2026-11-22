@@ -13,9 +13,9 @@ in `docs/prd.md`.
    `.trellis/evidence/<issue>/evidence.json`, `.trellis/baseline.json`, the feature map under
    `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.
 3. **The gate bootstraps like a compiler.** Stage 0 is dependency-free Node scripts under `tools/`
-   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`,
-   updated only by a human-merged promote PR. The gate never runs from the working-tree code it
-   checks.
+   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`, and
+   the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
+   promote PR. The gate never runs from the working-tree code it checks.
 4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
    locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
@@ -404,17 +404,33 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       without the baseline is red; when `origin/main` has one the output says to merge it (a
       branch from before the baseline). A base without the file passes with `no baseline at`:
       that is the PR that introduces it (#54), on which `main`'s judge does not run the check.
-- **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
+  - **Plugin bundle (#170).** The same `pnpm promote` bundles `packages/eslint-plugin` (entry
+    `src/index.ts`, tsconfig `packages/eslint-plugin/tsconfig.json`; its `package.json` inlined
+    through the JSON import) into `tools/vendor/eslint-plugin.mjs` (`PLUGIN_BUNDLE` in
+    `tools/promote.mjs`), which loads no module at all: the plugin imports `eslint` only with
+    `import type`. Why a bundle: the gate's ESLint runs (`lint`, `ratchet`) are phase `static`, and
+    a static check may load the judge's code and the judged tree's protected config, never the
+    judged tree's `packages/` (an agent path, so code no human reviewed). A gate config therefore
+    imports the bundle under the protected `tools/`, never `packages/eslint-plugin/src`. It is
+    plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
+    the feature map `eslint-plugin-bundle` drives it and compares its messages on every fixture of
+    `fixtures/eslint-plugin/node/` with the sources'. Nothing in this repo's lint loads it yet:
+    #171 turns the `node` preset on through `eslint.config.ratchet.js`, from the judge's bundle.
+- **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
-  the bundle on `main` can lag the sources: a change to `packages/` without a promote leaves the
-  gate on the promoted version, and no check forces a CLI change to re-promote. A fix to a command
-  the gate uses takes effect when its promote PR merges.
+  the bundles on `main` can lag the sources: a change to `packages/` without a promote leaves the
+  gate on the promoted version, and no check forces a CLI or plugin change to re-promote;
+  `pnpm promote --check` names each bundle that lags. A fix to a command or rule the gate uses
+  takes effect when its promote PR merges. `pnpm promote` always writes both bundles, so a promote
+  for one brings every change to the other since the last promote too; the promote PR's summary
+  names those changes and the tickets they come from.
 - **Reproducible bundle.** Same sources and lockfile give the same bytes, on macOS and Linux and
   wherever `node_modules` lives: rolldown's `// <path>` module comments are repo-relative, and a
   store path reached through a linked `node_modules` (a scratch copy) is written as
-  `node_modules/.pnpm/…`, as in a regular install. `pnpm promote --check` builds into a temp
-  directory, writes nothing, and exits 1 with both sizes and sha256 sums when the committed bundle
-  differs from that build. `promote` fails on any rolldown warning (rolldown keeps an unresolved
+  `node_modules/.pnpm/…`, as in a regular install. `pnpm promote --check` builds both bundles into
+  a temp directory, writes nothing, and exits 1 naming each committed bundle that differs from its
+  build, with both sizes and sha256 sums. `promote` builds both before it writes either, and fails,
+  naming the bundle, on any rolldown warning (rolldown keeps an unresolved
   import as an external and exits 0), on a module comment that still leaves the repo, and on
   anything in the output that loads a module other than a Node builtin (`import … from`, `import()`,
   `require()`, `createRequire`). A reviewer of a promote PR reads the source diff since the last
