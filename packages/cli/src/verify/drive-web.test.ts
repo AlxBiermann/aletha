@@ -1,137 +1,20 @@
-import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  actions,
+  calls,
+  cleanTemps,
+  drive,
+  expectOneLine,
+  out,
+  tempDir,
+  workspace,
+} from "./drive-web-harness.ts";
+import type { Reply } from "./drive-web-harness.ts";
 import { findPlaywright } from "./playwright.ts";
 
-const BIN = resolve(import.meta.dirname, "../bin.ts");
-
-/**
- * A stand-in for the Playwright executable: logs each call (arguments, environment, the config
- * file `--config=` names) as a JSON line to `FAKE_PW_LOG` and answers with the reply that
- * `FAKE_PW_REPLIES` (JSON, action → { out, code }) holds for the action. Without one it answers
- * like Playwright 1.65.1 on success: `close` reports the session as not open, `screenshot` writes
- * an empty file at `--filename=` (unless `FAKE_PW_NO_FILE` is set), anything else prints nothing.
- * It never starts a browser.
- */
-const FAKE_PLAYWRIGHT = `#!/usr/bin/env node
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-const args = process.argv.slice(2);
-const value = (prefix) => args.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
-const configFile = value("--config=");
-const config = configFile ? JSON.parse(readFileSync(configFile, "utf8")) : null;
-appendFileSync(process.env.FAKE_PW_LOG, JSON.stringify({ args, env: process.env, config }) + "\\n");
-const notOpen = "Browser '" + value("-s=") + "' is not open.\\n";
-const reply = JSON.parse(process.env.FAKE_PW_REPLIES || "{}")[args[2]] ??
-  { out: args[2] === "close" ? notOpen : "", code: 0 };
-const shot = value("--filename=");
-if (shot && reply.code === 0 && !process.env.FAKE_PW_NO_FILE) writeFileSync(shot, "");
-process.stdout.write(reply.out);
-process.exitCode = reply.code;
-`;
-
-/** The environment without inherited git, Playwright and Trellis variables. */
-const BASE_ENV = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => !/^(GIT_|PLAYWRIGHT_|TRELLIS_|PWTEST_)/.test(name),
-  ),
-);
-
-interface Call {
-  args: string[];
-  env: Record<string, string>;
-  config: Record<string, unknown> | null;
-}
-
-interface Reply {
-  out: string;
-  code: number;
-}
-
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-drive-web-")));
-  temps.push(dir);
-  return dir;
-}
-
-/** A test layout: the fake Playwright `fake`, its call log `log`, and the working directory. */
-interface Workspace {
-  top: string;
-  cwd: string;
-  fake: string;
-  log: string;
-}
-
-/** A git top level `top` (a `.git` folder is enough) with the working directory `cwd` below it. */
-function workspace(): Workspace {
-  const top = tempDir();
-  mkdirSync(join(top, ".git"));
-  const cwd = join(top, "app");
-  mkdirSync(cwd);
-  const tools = tempDir();
-  const fake = join(tools, "playwright");
-  writeFileSync(fake, FAKE_PLAYWRIGHT);
-  chmodSync(fake, 0o755);
-  return { top, cwd, fake, log: join(tools, "calls.jsonl") };
-}
-
-function drive(
-  ws: Workspace,
-  args: readonly string[],
-  {
-    replies = {},
-    env = {},
-  }: { replies?: Record<string, Reply>; env?: Record<string, string> } = {},
-) {
-  const result = spawnSync(process.execPath, [BIN, "drive", "web", ...args], {
-    cwd: ws.cwd,
-    encoding: "utf8",
-    env: {
-      ...BASE_ENV,
-      TRELLIS_PLAYWRIGHT: ws.fake,
-      FAKE_PW_LOG: ws.log,
-      FAKE_PW_REPLIES: JSON.stringify(replies),
-      ...env,
-    },
-  });
-  if (result.error) throw result.error;
-  return { code: result.status, out: result.stdout + result.stderr };
-}
-
-function calls(ws: Workspace): Call[] {
-  if (!existsSync(ws.log)) return [];
-  return readFileSync(ws.log, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line) as Call);
-}
-
-/** The action of each logged call: `cli -s=<session> <action> …`. */
-const actions = (ws: Workspace) => calls(ws).map((call) => call.args[2]);
-
-const out = (ws: Workspace, session = "trellis") => join(ws.top, ".trellis/.cache/drive", session);
-
-/** Output that is exactly one line, without a stack frame. */
-function expectOneLine(text: string, expected: string): void {
-  expect(text.trimEnd().split("\n")).toEqual([expected]);
-  expect(text).not.toMatch(/^\s+at\s/m);
-}
+afterEach(cleanTemps);
 
 describe("drive web", () => {
   it("open hands Playwright an isolated headless Chromium config with the URL's origin", () => {

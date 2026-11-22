@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/cli/src/verify/**"
+  - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
 last_verified: 2026-11-22
 status: verified
@@ -57,6 +58,40 @@ status: verified
   `PWTEST_*` hook and `FORCE_COLOR`, adds `NO_COLOR=1` and `NO_UPDATE_NOTIFIER=1`, and points
   `PWTEST_CLI_GLOBAL_CONFIG` at the output directory, so the user's
   `~/.playwright/cli.config.json` is not merged.
+- `video start [--name <n>]` records the page through `video-start <absolute path>` into
+  `<out>/<n>.webm` (default `video-<k>`, one above the highest `video-<n>.webm`), removing an older
+  file of that name and its chapter file first, and prints `recording: video <path>`. The video is
+  WebM (EBML, DocType `webm`), VP9 at 25 fps, frames fitted into 800x800 (800x450 for the default
+  viewport), encoded by Playwright's own FFmpeg that the browser install brings.
+- `video chapter <title>` (one non-blank line) runs `video-chapter <title>`, which burns a
+  full-screen title card into the frames and blocks while it shows, and records
+  `{ "title", "atMs" }`: milliseconds since `video start` on the clock of the machine running
+  Trellis, taken before the card is requested and never below the previous chapter. Prints
+  `ok: video chapter <title>`.
+- `video stop` runs `video-stop`, checks the file exists, writes `<out>/<n>.chapters.json`
+  (`{ "schema": 1, "video": "<n>.webm", "chapters": [{ "title", "atMs" }] }`, validated by
+  `parseVideoChapters` in `packages/core/src/video-chapters.ts`) and prints
+  `artifact: video <path>`, `chapters: <path>` and `chapter: <title>` per chapter, no times.
+- `trace start [--name <n>]` runs `run-code` with
+  `page.context().tracing.start({ screenshots: true, snapshots: true })` and prints
+  `recording: trace <path>`; `trace stop` runs `tracing.stop({ path })` with the absolute
+  `<out>/<n>.zip` (default `trace-<k>`), checks the file exists and prints `artifact: trace <path>`.
+  The zip holds `trace.trace`, `trace.network`, `trace.stacks` and screencast frames;
+  `playwright show-trace <zip>` opens it.
+- Recording state: `<out>/media-state.json` (schema `parseMediaState` in `@trellis/core`) holds
+  the running video (name, start time, chapters) and trace (name), written through a temporary
+  file and a rename. `open` and `close` remove it, delete a partial file of an unfinished
+  recording and print `drive web: discarded the unfinished video "<n>"` (or `trace`) per
+  recording; an unreadable state file goes without a word. Every call of a session needs the same
+  `--out`.
+- Media refusals, one `drive web:` line each, exit 1: `video chapter` or `video stop` with no video
+  and `trace stop` with no trace name `trellis drive web video start|trace start --session <s>`
+  without calling Playwright; a second `video start` or `trace start` names the stop; a blank or
+  multi-line title is refused before Playwright runs. When Playwright's answer shows the recording
+  is gone (`No videos were recorded.`, `Must start tracing before stopping`, or a session that is
+  not open), the state entry is dropped and the line names the start again (or #159's `open` line
+  for a closed session); a state file that cannot be read names `open`; a video or trace Playwright
+  reported without a file is `Playwright reported <path> but wrote no file`.
 
 ## How to get to it (user POV)
 
@@ -64,9 +99,13 @@ Install the browser once per machine with
 `pnpm exec playwright install --only-shell --no-remove chromium`. Serve the app, then from the
 repo: `trellis drive web open http://127.0.0.1:5173/`, `trellis drive web snapshot` to see refs,
 `trellis drive web fill e3 Ada`, `trellis drive web click e4`, `trellis drive web console`,
-`trellis drive web screenshot`, and `trellis drive web close` at the end. During development the
-command is `node packages/cli/src/bin.ts drive web …`. A user sees one short line per action, the
-snapshot YAML, the console list, or one `drive web:` line that names the fix.
+`trellis drive web screenshot`, and `trellis drive web close` at the end. For a video:
+`trellis drive web video start`, `trellis drive web video chapter "Sign in"` before each part,
+`trellis drive web video stop`; for a trace: `trellis drive web trace start`, the actions,
+`trellis drive web trace stop`, then `pnpm exec playwright show-trace <zip>`. During development
+the command is `node packages/cli/src/bin.ts drive web …`. A user sees one short line per action,
+the snapshot YAML, the console list, the artifact lines, or one `drive web:` line that names the
+fix.
 
 ## Driving it with the CLI harness
 
@@ -80,11 +119,22 @@ line and leaves no output directory; `open` succeeds; a second `open` reports th
 `snapshot` shows heading, textbox and button refs; `fill <textbox ref> Ada` and `click #greet`
 succeed and the next snapshot shows `Hello, Ada`; `console` lists the warning and
 `[LOG] greeted Ada`; `screenshot` prints `.trellis/.cache/drive/<session>/screenshot-1.png` and
-the file starts with the PNG signature `89 50 4e 47`; `click #missing` exits 1 with one line;
-`close` ends the session and `playwright cli list` no longer shows it; a click after `close` exits
-1 with one line. A `finally` closes the session, stops the server and removes the session's
-output directory. Unit tests (`packages/cli/src/verify/drive-web.test.ts`) use a fake Playwright
-executable through `TRELLIS_PLAYWRIGHT` and never start a browser.
+the file starts with the PNG signature `89 50 4e 47`; `click #missing` exits 1 with one line.
+Media: `video chapter`, `video stop` and `trace stop` before any start exit 1 naming the start;
+`video start` prints `video-1.webm`, a second one exits 1 naming `video stop`; chapter `Greeting`,
+`fill #name Grace`, `click #greet`, chapter `Done`; `video stop` prints the video, the chapter file
+and both titles; the video starts with `1a 45 df a3` and has DocType `webm`; the chapter file has
+schema 1, `video-1.webm`, both titles in order and integer `atMs` that never decrease (no exact
+values). `trace start`, a second `trace start` (exit 1 naming `trace stop`), `click #greet`,
+`trace stop` prints `trace-1.zip`; the zip starts with `50 4b 03 04` and its central directory
+(read with Node builtins) lists `trace.trace`. A `video start` and then `close` prints
+`closed: session <session>` and the discard line for `video-2`, leaving neither `video-2.webm` nor
+`media-state.json`; `playwright cli list` no longer shows the session; `video stop` and a click
+after `close` exit 1 with one line. No durations or byte sizes are printed or asserted. A
+`finally` closes the session, stops the server and removes the session's output directory. Unit
+tests (`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, harness
+`drive-web-harness.ts`) use a fake Playwright executable through `TRELLIS_PLAYWRIGHT` and never
+start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 
 ## Gotchas
 
@@ -100,3 +150,12 @@ executable through `TRELLIS_PLAYWRIGHT` and never start a browser.
   end every drive with `close`, also on failure.
 - The driver runs the CLI with `spawn`, not `spawnSync`: the page server lives in the same process
   and a blocking call would stop it from answering the browser.
+- Playwright CLI 1.65.1 answers `video-chapter` and `video-stop` without a recording with exit 0
+  (`Chapter '<t>' added.`, `No videos were recorded.`), and closing a session while it records
+  writes no video at all; Trellis therefore decides from its own state file.
+- Playwright's `tracing-start`/`tracing-stop` leave a loose `traces/` folder rather than a zip;
+  the tracing API through `run-code` writes the zip. The `traces/` folder still appears in the
+  output directory.
+- `video chapter` blocks while the card shows (about 2 s with Playwright's default duration), and
+  `atMs` is measured by Trellis, so offsets are approximate; a short drive's video is about 100 KB
+  for 7 s and a trace about 10 KB, all in the git-ignored output directory.

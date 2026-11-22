@@ -62,3 +62,10 @@ export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
+export {
+  VIDEO_CHAPTERS_SUFFIX,
+  VideoChaptersError,
+  parseMediaState,
+  parseVideoChapters,
+} from "./video-chapters.ts";
+export type { MediaState, VideoChapter, VideoChapters } from "./video-chapters.ts";

@@ -1,14 +1,36 @@
-import { existsSync, mkdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { DriveWebError, failureLine } from "./failure.ts";
-import { artifactPath, baseDir, nextScreenshotName, outDir } from "./paths.ts";
+import {
+  discardRecordings,
+  traceStart,
+  traceStop,
+  videoChapter,
+  videoStart,
+  videoStop,
+} from "./media.ts";
+import { artifactPath, baseDir, nextName, outDir } from "./paths.ts";
 import { childEnv, findPlaywright, playwright, sessionConfig } from "./playwright.ts";
-import type { Session } from "./playwright.ts";
+import { makeOut, removeCreated, replaceable, run } from "./session.ts";
+import type { Context } from "./session.ts";
 
 export type WebAction =
-  "open" | "click" | "type" | "fill" | "press" | "snapshot" | "screenshot" | "console" | "close";
+  | "open"
+  | "click"
+  | "type"
+  | "fill"
+  | "press"
+  | "snapshot"
+  | "screenshot"
+  | "console"
+  | "close"
+  | "video start"
+  | "video chapter"
+  | "video stop"
+  | "trace start"
+  | "trace stop";
 
-/** Options of every action; `allowOrigin` belongs to `open`, `name` to `screenshot`. */
+/** Options of every action; `allowOrigin` belongs to `open`, `name` to `screenshot` and the starts. */
 export interface WebOptions {
   session: string;
   out?: string | undefined;
@@ -16,20 +38,11 @@ export interface WebOptions {
   name?: string | undefined;
 }
 
-/** A session name and a screenshot name: lower-case letters, digits and inner dashes. */
+/** A session name and a file name: lower-case letters, digits and inner dashes. */
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
 /** The Playwright CLI config `open` writes into the output directory. */
 const CONFIG_FILE = "cli.config.json";
-
-interface Context {
-  readonly session: Session;
-  readonly args: readonly string[];
-  readonly out: string;
-  readonly base: string;
-  readonly origins: readonly string[];
-  readonly name: string | undefined;
-}
 
 /** Parses `value` as an http(s) URL or throws naming `what`. */
 function httpUrl(value: string, what: string): URL {
@@ -64,46 +77,25 @@ function checkName(value: string, option: string): void {
   }
 }
 
-/** Every check that needs no Playwright; returns the origins `open` allows. */
-function validate(action: WebAction, args: readonly string[], options: WebOptions): string[] {
-  checkName(options.session, "--session");
-  if (options.name !== undefined) checkName(options.name, "--name");
-  const [level] = args;
-  if (action === "console" && level !== undefined && !CONSOLE_LEVELS.includes(level)) {
-    throw new DriveWebError(`console level "${level}" is not one of ${CONSOLE_LEVELS.join(", ")}`);
-  }
-  return action === "open" ? openOrigins(args[0] ?? "", options.allowOrigin ?? []) : [];
-}
-
-/** Runs one Playwright call of `ctx`; a failure becomes its one-line explanation. */
-function run(ctx: Context, args: readonly string[]): string {
-  const { code, out } = playwright(ctx.session, args);
-  if (code !== 0) throw new DriveWebError(failureLine(out, ctx.session.name));
-  return out;
-}
-
-/** Creates the output directory; returns the first directory it made (none when it existed). */
-function makeOut(out: string): string | undefined {
-  try {
-    return mkdirSync(out, { recursive: true });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+/** Refuses a chapter title that is blank or more than one line: it is printed as one line. */
+function checkTitle(title: string): void {
+  if (!/\S/.test(title) || /[\n\r]/.test(title)) {
     throw new DriveWebError(
-      `cannot create the output directory ${out} (${reason}); pass --out with a writable directory`,
+      `video chapter takes a non-blank title on one line, got ${JSON.stringify(title)}`,
     );
   }
 }
 
-/** Removes what `makeOut` created (`out` up to `created`) while it is empty. */
-function removeCreated(out: string, created: string | undefined): void {
-  if (created === undefined) return;
-  for (let dir = out; dir.startsWith(created); dir = dirname(dir)) {
-    try {
-      rmdirSync(dir);
-    } catch {
-      return; // Not empty: Playwright wrote files there before it failed; they stay.
-    }
+/** Every check that needs no Playwright; returns the origins `open` allows. */
+function validate(action: WebAction, args: readonly string[], options: WebOptions): string[] {
+  checkName(options.session, "--session");
+  if (options.name !== undefined) checkName(options.name, "--name");
+  const [first] = args;
+  if (action === "console" && first !== undefined && !CONSOLE_LEVELS.includes(first)) {
+    throw new DriveWebError(`console level "${first}" is not one of ${CONSOLE_LEVELS.join(", ")}`);
   }
+  if (action === "video chapter") checkTitle(first ?? "");
+  return action === "open" ? openOrigins(first ?? "", options.allowOrigin ?? []) : [];
 }
 
 /**
@@ -136,12 +128,16 @@ function discardFailedOpen(ctx: Context, config: string, created: string | undef
   removeCreated(ctx.out, created);
 }
 
-/** Closes a session left open, writes the config and opens the browser at the URL. */
+/**
+ * Closes a session left open, discards what it was recording, writes the config and opens the
+ * browser at the URL.
+ */
 function open(ctx: Context): void {
   const url = ctx.args[0] ?? "";
   if (closeSession(ctx)) {
     console.log(`drive web: closed stale session "${ctx.session.name}" before opening`);
   }
+  discardRecordings(ctx);
   const created = makeOut(ctx.out);
   const config = join(ctx.out, CONFIG_FILE);
   try {
@@ -155,20 +151,10 @@ function open(ctx: Context): void {
   console.log(`opened: ${url} (session ${ctx.session.name})`);
 }
 
-/** Removes an older `file` of the same name, so it cannot pass for the new screenshot. */
-function replaceable(file: string, shown: string): void {
-  try {
-    rmSync(file, { force: true });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new DriveWebError(`cannot replace ${shown} (${reason}); pass another --name`);
-  }
-}
-
 /** Saves a PNG through an absolute path; refuses when Playwright wrote no file. */
 function screenshot(ctx: Context): void {
   const created = makeOut(ctx.out);
-  const file = join(ctx.out, `${ctx.name ?? nextScreenshotName(ctx.out)}.png`);
+  const file = join(ctx.out, `${ctx.name ?? nextName(ctx.out, "screenshot", ".png")}.png`);
   const shown = artifactPath(ctx.base, file);
   try {
     replaceable(file, shown);
@@ -182,11 +168,12 @@ function screenshot(ctx: Context): void {
   console.log(`artifact: screenshot ${shown}`);
 }
 
+/** Closes the session, then discards what it was recording (Playwright drops it on close). */
 function close(ctx: Context): void {
   const name = ctx.session.name;
-  console.log(
-    closeSession(ctx) ? `closed: session ${name}` : `closed: session ${name} was not open`,
-  );
+  const wasOpen = closeSession(ctx);
+  console.log(wasOpen ? `closed: session ${name}` : `closed: session ${name} was not open`);
+  discardRecordings(ctx);
 }
 
 /** An action that changes the page and prints `ok: <action> <args>`. */
@@ -211,6 +198,11 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void> = {
   screenshot,
   console: read("console"),
   close,
+  "video start": videoStart,
+  "video chapter": videoChapter,
+  "video stop": videoStop,
+  "trace start": traceStart,
+  "trace stop": traceStop,
 };
 
 /**
