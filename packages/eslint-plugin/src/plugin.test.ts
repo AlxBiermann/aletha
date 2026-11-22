@@ -41,10 +41,13 @@ describe("plugin", () => {
     expect(plugin.meta).toEqual({ name: "@trellis/eslint-plugin", version: packageJson.version });
   });
 
-  it("the node preset registers the plugin as trellis and turns its rule on", () => {
+  it("the node preset registers the plugin as trellis and turns its rules on", () => {
     expect(plugin.configs.node.name).toBe("trellis/node");
     expect(plugin.configs.node.plugins).toEqual({ trellis: plugin });
-    expect(plugin.configs.node.rules).toEqual({ "trellis/no-imperative-timers": "error" });
+    expect(plugin.configs.node.rules).toEqual({
+      "trellis/no-comments": "error",
+      "trellis/no-imperative-timers": "error",
+    });
     expect(plugin.configs.node.files).toBeUndefined();
     expect(plugin.configs.node.ignores).toBeUndefined();
   });
@@ -58,7 +61,9 @@ describe("plugin", () => {
     const valueImports = Object.entries(sources).flatMap(([file, source]) =>
       eslintValueImports(source).map((statement) => `${file}: ${statement}`),
     );
-    expect(Object.keys(sources)).toContain("./rules/no-imperative-timers.ts");
+    expect(Object.keys(sources)).toEqual(
+      expect.arrayContaining(["./rules/no-comments.ts", "./rules/no-imperative-timers.ts"]),
+    );
     expect(valueImports).toEqual([]);
   });
 
@@ -81,6 +86,11 @@ describe("plugin", () => {
 describe("message contract", () => {
   it("holds for the real plugin", () => {
     expect(messageContract(plugin)).toEqual([]);
+  });
+
+  it("covers no-comments, which the node preset turns on as error", () => {
+    expect(plugin.rules["no-comments"].meta?.messages).toHaveProperty("comment");
+    expect(plugin.configs.node.rules?.["trellis/no-comments"]).toBe("error");
   });
 
   it("names a rule and message id whose message lacks a fix", () => {
