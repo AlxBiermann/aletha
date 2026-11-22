@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 216,
+  "reviewer": "omp task Ticket216.Review216",
+  "changedHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/216/summary.md",
+      "line": 27,
+      "summary": "The summary says #222 \"is not affected\", but it is if #216 merges first: the strict ruleset makes #222 take in the new policy, its proof P4 (\"no fixture file is a protected path\") then fails and its \"Agent paths, for now\" text becomes wrong; replace that sentence with the merge order and what the owner must do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 1299,
+      "summary": "The new paragraph describes the `fixtures` job (#161) as if it already exists, and #222's \"Reference fixtures\" section would contradict it once merged; sequence the PRs and update #222's bullet in whichever PR lands second.",
+      "resolution": "wontfix: the contradicting text exists only on #222's branch, not on main; the summary names who rewrites it in whichever PR lands second"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/protected-paths.test.mjs",
+      "line": 117,
+      "summary": "The comment still says package manifests are not protected \"yet\", but reference fixture manifests now are; reword it to say workspace `packages/*/package.json` files stay unprotected.",
+      "resolution": "fixed"
+    }
+  ]
+}

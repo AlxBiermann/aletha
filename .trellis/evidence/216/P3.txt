@@ -1,0 +1,6 @@
+$ node tools/gate/run.mjs --only codeowners,agents-md,format
+✔ format
+✔ codeowners
+✔ agents-md
+
+gate: GREEN
