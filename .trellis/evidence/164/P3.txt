@@ -1,0 +1,8 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/164/fixtures/eslint-plugin/node/comments.ts
+  2:1   error  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc  trellis/no-comments
+  5:1   error  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc  trellis/no-comments
+  7:31  error  Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc  trellis/no-comments
+
+✖ 3 problems (3 errors, 0 warnings)
+
