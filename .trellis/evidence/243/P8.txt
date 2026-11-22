@@ -1,0 +1,42 @@
+
+ RUN  v5.1.0 /Users/alexanderbiermann/Develop/trellis-worktrees/243
+
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > prints the green report and exits 0
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > prints a red check's output and fix in Stage 0's layout and exits 1
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > refuses an invalid config on stderr, naming each key path
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > reads .trellis/gate.json in the working directory by default
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > refuses a missing config file
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > refuses a config that is not JSON
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > runs only the --only checks, in file order, and refuses unknown or empty lists
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > runs only the checks of --phase, in file order; without it every check
+ ↓ packages/cli/src/gate/run.test.ts > trellis gate run > refuses an unknown phase and a phase that selects no check
+ ↓ packages/cli/src/gate/run.test.ts > runGate > runs every check after a red one, through sh in the cwd with colour off
+ ↓ packages/cli/src/gate/run.test.ts > runGate > interleaves stderr, strips ANSI codes and normalises CRLF
+ ↓ packages/cli/src/gate/run.test.ts > runGate > caps a red check's output at 40 lines
+ ↓ packages/cli/src/gate/run.test.ts > runGate > reports a check that cannot start or is killed as red with the reason
+ ↓ packages/cli/src/gate/run.test.ts > runGate > refuses before running anything
+ ↓ packages/cli/src/gate/run.test.ts > runGate > needs the CLI entry script only when the phase selects a built-in
+ ↓ packages/cli/src/gate/run.test.ts > --changed > changed: hands committed, uncommitted and untracked files to {files}, skips checks with none
+ ↓ packages/cli/src/gate/run.test.ts > --changed > changed: --only selects first; a run with every check skipped is green
+ ↓ packages/cli/src/gate/run.test.ts > --changed > changed: --phase selects with --only, then --changed decides per selected check
+ ↓ packages/cli/src/gate/run.test.ts > --changed > changed: measures from --base, so earlier commits drop out
+ ↓ packages/cli/src/gate/run.test.ts > --changed > changed: refuses on stderr, running nothing, when the changed files cannot be listed
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: a check still running at the end is killed with its process group; the rest is not run
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: what a finished check leaves running in its process group is killed
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: --budget overrides budgetSeconds, both ways
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: covers only the checks of the selected phase
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: refuses a --budget that is not a whole number of seconds of at least 1
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: a process that leaves the check's group does not hold the gate
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: a gate ended by SIGTERM kills the running check's group first
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: a SIGTERM raised while the check is being spawned still kills its group
+ ↓ packages/cli/src/gate/run.test.ts > budget > budget: a check whose spawn throws leaves no signal handler behind
+ ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a red gate byte for byte like Stage 0
+ ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a green gate byte for byte like Stage 0
+ ↓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0
+ ✓ packages/cli/src/gate/run.test.ts > report parity with Stage 0 (tools/gate/run.mjs) > selects a phase like Stage 0, with and without --only, and refuses in its words 280ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 32 skipped (33)
+   Start at  20:07:37
+   Duration  738ms (import 46%, tests 44%, transform 10%)
+
