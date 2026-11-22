@@ -4,6 +4,7 @@ covers:
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
+  - "fixtures/evidence/**"
 last_verified: 2026-11-22
 status: verified
 ---
@@ -32,6 +33,23 @@ status: verified
   differs from the current sources (`stale: <id>` per run).
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
+- `evidence artifacts <P-id>` reads the transcript of run `<P-id>` and stores the files its
+  `artifact: screenshot|video|trace <path>` lines name as that run's `artifacts`, replacing an
+  earlier list, then prints `artifact: <P-id> <kind> <path>` per entry (a video adds
+  `(<n> chapters)`). A line counts only when it is exactly that after ANSI codes and a trailing
+  `\r` are stripped (`trellis drive web` prints them); indented lines, other kinds and `chapters:`
+  lines are ignored. Entries keep transcript order; a path printed twice is one entry; paths are
+  stored normalised (`./a//b.png` → `a/b.png`); `chapter` stays unset. Works on bundles of both
+  writers: Stage 0's reader ignores the key and both `rerun`s keep it; `run` of the same id drops
+  it. Refusals, each exit 1 with one line `evidence artifacts: <cause>; <fix>` and `evidence.json`
+  byte-identical: off a ticket branch, no run `<P-id>`, no artifact line, an absolute path, a `..`
+  segment, a backslash, control character or blank segment, a path that resolves outside the repo
+  through a symlinked directory, a missing file, a directory, a symlink, an auto-numbered name
+  (`screenshot-<k>`, `video-<k>`, `trace-<k>`), a path another run registered, an extension that
+  does not fit the kind (`.png`, `.webm`, `.zip`), a file over 25 MiB, and a video whose
+  `<stem>.chapters.json` is missing, a symlink, no regular file, outside the repo, over 25 MiB,
+  invalid, or names another video (the file is checked before it is read). The first refusal in
+  transcript order wins; nothing is written unless every entry passes.
 - Refusals, each with exit 1: off a `<branchPrefix><N>-…` branch (with the hint
   `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
   policy (each problem, with the hint `trellis policy check`; also for `rerun --check`), outside a
@@ -43,13 +61,15 @@ status: verified
 
 On a ticket branch, run `trellis evidence run P1 "the claim" -- <command>` for each proof
 criterion, `trellis evidence rerun --check` before pushing, and `trellis evidence summary` for the
-PR body. During development the command is `node packages/cli/src/bin.ts evidence …`. A user sees
-one `✔`/`✖` line per run with its transcript path, `stale: <id>` lines, or the summary Markdown.
+PR body. After a proof that drives media (`trellis drive web … --name <name>`), run
+`trellis evidence artifacts P<n>` to record its files. During development the command is
+`node packages/cli/src/bin.ts evidence …`. A user sees one `✔`/`✖` line per run with its transcript
+path, `stale: <id>` lines, the summary Markdown, or one `artifact:` line per registered file.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs evidence`. It copies
-`fixtures/evidence/repo/` twice and makes each copy a git repo. The fixture's policy has
+`fixtures/evidence/repo/` three times and makes each copy a git repo. The fixture's policy has
 `branchPrefix: "bot/"`, which must differ from this repo's; the driver reads both prefixes from the
 policy files. In the first copy, on branch `bot/1-probe`, it captures a passing run, an expected
 failure (`--expect-exit 1`), an output assertion that fails and then passes under the same id;
@@ -58,12 +78,29 @@ checks that the Stage 0 reader `tools/lib/evidence-bundle.mjs` accepts the bundl
 change to `src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun`
 makes it current again. In the second copy, `run` is refused naming `bot/<N>-…` on `feature` (where
 `rerun --check` exits 0 with nothing to re-run) and on a branch with this repo's prefix
-(`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused.
+(`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused. The
+third copy gets `fixtures/evidence/media/demo.mjs` at `media/demo.mjs`, a git-ignored copy of this
+repo's `tools/` and a git-ignored `.trellis/.cache/`, and `origin/main` at its base commit; on
+`bot/1-probe` it captures `node media/demo.mjs` as P1 (the script writes a 1×1 PNG of 70 bytes,
+a 12-byte WebM header with its chapter file of two chapters and a 22-byte empty zip under fixed
+names into `.trellis/.cache/drive/demo/` and prints their lines), asserts the exact output of
+`evidence artifacts P1` and the three entries in `evidence.json`, that the Stage 0 reader accepts
+the bundle and reads the entries, and that `node tools/evidence.mjs rerun` rewrites P1 and keeps
+them. On that Stage 0 bundle `evidence artifacts P1` registers again and keeps P1's
+`changeHash`, the product's `evidence rerun` keeps the list, and a new `evidence run P1` drops
+it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
+`evidence artifacts P2` is refused and `evidence.json` stays byte-identical.
 
 ## Gotchas
 
 - In GitHub Actions `GITHUB_HEAD_REF` names the PR branch; a test or drive that runs the CLI in a
   temp repo must drop it (and `GITHUB_ACTIONS`), or the CLI writes the bundle of the PR's issue.
+- `evidence artifacts` checks the files only when it runs. A proof's media are not committed: a
+  fresh checkout lists `artifacts` whose files appear only once the proof ran there again (a
+  `rerun`, or `gate-exec` in CI). Stage 0 runs on the repository it sits in (its `ROOT`), so a
+  drive that runs `node tools/evidence.mjs` against a temp repo needs a copy of `tools/` there,
+  git-ignored so that `sourceHash` stays the same for both writers, and an `origin/main` ref for
+  Stage 0's `changeHash`.
 - A temp repo for the CLI needs a valid `.trellis/policy.json`; without it every subcommand is
   refused, `rerun --check` included. Valid includes the code-owner keys: `codeOwner` without
   `agentPaths` (or the reverse) is refused, by Stage 0's validator too since #128, and so is an
