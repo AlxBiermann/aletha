@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "changing",
+      "run": "node -e \"console.log('run ' + Math.random()); process.exit(1)\"",
+      "fix": "every run prints another number, so every report differs"
+    }
+  ]
+}

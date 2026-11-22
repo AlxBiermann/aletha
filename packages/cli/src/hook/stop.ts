@@ -1,0 +1,184 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { GATE_CONFIG_PATH, guardStop, issueFromBranch, normalizeReport } from "@trellis/core";
+import type { StopInput } from "@trellis/core";
+import { GateRefusal, runGate } from "../gate/index.ts";
+import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
+import { CODECS } from "./codecs.ts";
+import type { Harness, StopVerdict } from "./codecs.ts";
+import { ERROR_NEXT, POLICY_NEXT, capLines, ticketNext } from "./reason.ts";
+import { readStopState, saveStopState } from "./state.ts";
+
+export interface StopHookOptions {
+  readonly harness: Harness;
+  /** The harness's stop-hook JSON as read from stdin. */
+  readonly stdin: string;
+  /** Where the harness runs the hook; the hook works from its git work tree's top level. */
+  readonly cwd?: string;
+  /** Environment of git and the gate's checks. Default: `process.env`. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** Gate config, relative to the work tree's top level. Default: `.trellis/gate.json`. */
+  readonly config?: string;
+  /** The ref `gate run --changed` measures from. Default: `runGate`'s. */
+  readonly base?: string;
+}
+
+/** The gate runner the hook calls: `runGate`, or a fake in tests. */
+export type GateRunner = typeof runGate;
+
+export interface StopHookOutput {
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** The session before the loop guard: not gated, green, or red with a report and the next step. */
+type Outcome =
+  | { readonly kind: "pass" }
+  | { readonly kind: "green" }
+  | { readonly kind: "red"; readonly report: string; readonly next: string };
+
+/** A failure the hook expects (git, policy); reported as a red outcome with its next step. */
+class HookFailure extends Error {
+  readonly next: string;
+
+  constructor(message: string, next: string = ERROR_NEXT) {
+    super(message);
+    this.next = next;
+  }
+}
+
+function git(args: readonly string[], cwd: string, env: NodeJS.ProcessEnv) {
+  const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  // @types/node types both as strings, but they are null when git could not be spawned.
+  const streams: { stdout: string | null; stderr: string | null } = result;
+  const err = result.error?.message ?? streams.stderr ?? "";
+  return { status: result.status, out: (streams.stdout ?? "").trim(), err: err.trim() };
+}
+
+/** The top level of the git work tree at `cwd`. */
+function workTree(cwd: string, env: NodeJS.ProcessEnv): string {
+  const top = git(["rev-parse", "--show-toplevel"], cwd, env);
+  if (top.status === 0 && top.out !== "") return top.out;
+  const cause = top.err.split("\n")[0] ?? "";
+  throw new HookFailure(`hook stop: the working directory is not in a git work tree (${cause})`);
+}
+
+/** The checked-out branch, or null on a detached HEAD. */
+function currentBranch(root: string, env: NodeJS.ProcessEnv): string | null {
+  const head = git(["symbolic-ref", "--quiet", "--short", "HEAD"], root, env);
+  if (head.status === 0) return head.out;
+  // `--quiet`: exit 1 without a message means HEAD is detached, not a failure.
+  if (head.status === 1 && head.err === "") return null;
+  throw new HookFailure(`hook stop: \`git symbolic-ref HEAD\` failed: ${head.err}`);
+}
+
+/** `branchPrefix` of the work tree's policy; a missing or invalid policy fails with its problems. */
+function branchPrefix(root: string): string {
+  const path = join(root, DEFAULT_POLICY_PATH);
+  if (!existsSync(path)) {
+    throw new HookFailure(`hook stop: ${DEFAULT_POLICY_PATH} is missing`, POLICY_NEXT);
+  }
+  const read = readPolicyFile(path);
+  if ("policy" in read) return read.policy.branchPrefix;
+  const problems = read.problems.map((problem) => `  ${problem}`);
+  throw new HookFailure(
+    [`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"),
+    POLICY_NEXT,
+  );
+}
+
+/**
+ * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
+ * `gate run --changed`; any other branch passes. A gate refusal is a red report.
+ */
+async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
+  const env = options.env ?? process.env;
+  const prefix = branchPrefix(root);
+  const branch = currentBranch(root, env);
+  const issue = branch === null ? null : issueFromBranch(branch, prefix);
+  if (issue === null) return { kind: "pass" } as const;
+  if (existsSync(join(root, ".trellis/.cache", `blocked-${String(issue)}`))) {
+    return { kind: "pass" } as const;
+  }
+  const base = options.base === undefined ? {} : { base: options.base };
+  try {
+    const gate = await runner(options.config ?? GATE_CONFIG_PATH, {
+      cwd: root,
+      env,
+      changed: true,
+      ...base,
+    });
+    if (gate.green) return { kind: "green" } as const;
+    return { kind: "red", report: gate.report, next: ticketNext(issue) } as const;
+  } catch (error) {
+    if (!(error instanceof GateRefusal)) throw error;
+    return { kind: "red", report: error.message, next: ticketNext(issue) } as const;
+  }
+}
+
+/** Any failure as a red outcome: an expected one with its message, anything else as internal. */
+function failed(error: unknown): Outcome {
+  if (error instanceof HookFailure) return { kind: "red", report: error.message, next: error.next };
+  const message = error instanceof Error ? error.message : String(error);
+  return { kind: "red", report: `hook stop: internal error: ${message}`, next: ERROR_NEXT };
+}
+
+/** The work tree (the cwd when there is none, for the state file) and the session's outcome. */
+async function locate(options: StopHookOptions, runner: GateRunner) {
+  let root = options.cwd ?? process.cwd();
+  try {
+    root = workTree(root, options.env ?? process.env);
+    return { root, outcome: await judge(root, options, runner) };
+  } catch (error) {
+    return { root, outcome: failed(error) };
+  }
+}
+
+/**
+ * The verdict after the loop guard. When the state cannot be saved, nothing counts the blocks:
+ * only a stop the harness marks fresh is held (with the write error), any other is allowed with
+ * the error on stderr, so the session is never trapped.
+ */
+function verdictOf(
+  outcome: Outcome,
+  block: boolean,
+  unsaved: string | null,
+  stop: StopInput,
+): { verdict: StopVerdict; stderr: string } {
+  if (!block || outcome.kind !== "red") {
+    return { verdict: { block: false }, stderr: unsaved === null ? "" : `hook stop: ${unsaved}\n` };
+  }
+  const reason = `${capLines(outcome.report)}\n\n${outcome.next}`;
+  if (unsaved === null) return { verdict: { block: true, reason }, stderr: "" };
+  if (stop.active === false) {
+    const note = `The stop hook holds only this fresh stop: ${unsaved}.`;
+    return { verdict: { block: true, reason: `${reason}\n\n${note}` }, stderr: "" };
+  }
+  const stderr = `hook stop: the gate is red, but ${unsaved}, so the session may stop\n`;
+  return { verdict: { block: false }, stderr };
+}
+
+/**
+ * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
+ * and returns the harness's stdout and a note for stderr. Never rejects: any failure becomes a red
+ * report that the loop guard releases once it repeats without progress.
+ */
+export async function stopHook(
+  options: StopHookOptions,
+  runner: GateRunner = runGate,
+): Promise<StopHookOutput> {
+  const codec = CODECS[options.harness];
+  const stop = codec.parse(options.stdin);
+  const { root, outcome } = await locate(options, runner);
+  if (outcome.kind === "pass") return { stdout: codec.render({ block: false }), stderr: "" };
+  const hash =
+    outcome.kind === "green"
+      ? ""
+      : createHash("sha256").update(normalizeReport(outcome.report)).digest("hex");
+  const decision = guardStop(stop, { green: outcome.kind === "green", hash }, readStopState(root));
+  const unsaved = saveStopState(root, decision.next);
+  const { verdict, stderr } = verdictOf(outcome, decision.block, unsaved, stop);
+  return { stdout: codec.render(verdict), stderr };
+}

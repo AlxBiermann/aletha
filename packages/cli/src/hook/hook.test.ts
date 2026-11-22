@@ -1,0 +1,321 @@
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { STOP_STATE_PATH } from "@trellis/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { CODECS } from "./codecs.ts";
+import { POLICY_NEXT, ticketNext } from "./reason.ts";
+import { stopHook } from "./stop.ts";
+import type { GateRunner, StopHookOptions } from "./stop.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const FIXTURE = join(REPO_ROOT, "fixtures/hook/repo");
+/** Tests here run git and gate checks as child processes. */
+const SLOW = { timeout: 30_000 };
+
+// Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo.
+const ENV = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  GIT_AUTHOR_NAME: "trellis-test",
+  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
+  GIT_COMMITTER_NAME: "trellis-test",
+  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+};
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "trellis-hook-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function git(cwd: string, ...args: string[]): void {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+/**
+ * A copy of `fixtures/hook/repo` (policy prefix `bot/`) with `fixtures/gate/slow.json`, committed
+ * on `main`, `refs/remotes/origin/main` at that commit, then `branch` checked out.
+ */
+function repo(branch = "bot/7-probe"): string {
+  const dir = tempDir();
+  cpSync(FIXTURE, dir, { recursive: true });
+  cpSync(join(REPO_ROOT, "fixtures/gate/slow.json"), join(dir, "slow.json"));
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+  if (branch !== "main") git(dir, "switch", "-q", "-c", branch);
+  return dir;
+}
+
+const RED_REPORT = "✖ x\n\n✖ x\nfailed\n\ngate: RED (x)";
+const red: GateRunner = () => Promise.resolve({ report: RED_REPORT, green: false });
+const green: GateRunner = () => Promise.resolve({ report: "✔ x\n\ngate: GREEN", green: true });
+const unreachable: GateRunner = () => Promise.reject(new Error("the gate must not run"));
+
+type Extra = Partial<Omit<StopHookOptions, "stdin" | "cwd" | "env">>;
+
+/** Runs the hook in `dir` as Claude Code would call it; returns stdout, stderr and the parsed block. */
+async function stop(dir: string, stdin: string, runner?: GateRunner, extra: Extra = {}) {
+  const options = { harness: "claude" as const, stdin, cwd: dir, env: ENV, ...extra };
+  const { stdout, stderr } = await stopHook(options, runner);
+  const block = stdout === "" ? null : (JSON.parse(stdout) as { decision: string; reason: string });
+  return { stdout, stderr, reason: block?.reason ?? null };
+}
+
+const FRESH = '{"stop_hook_active":false}';
+const ACTIVE = '{"stop_hook_active":true}';
+const statePath = (dir: string) => join(dir, STOP_STATE_PATH);
+const readState = (dir: string): unknown => JSON.parse(readFileSync(statePath(dir), "utf8"));
+
+describe("codecs", () => {
+  it("reads stop_hook_active and session_id the same way for both harnesses", () => {
+    for (const codec of Object.values(CODECS)) {
+      expect(codec.parse('{"stop_hook_active":true,"session_id":"s1","cwd":"/x"}')).toEqual({
+        active: true,
+        session: "s1",
+      });
+      expect(codec.parse(FRESH)).toEqual({ active: false });
+      expect(codec.parse('{"stop_hook_active":"yes","session_id":""}')).toEqual({});
+    }
+  });
+
+  it("reads empty stdin, invalid JSON and non-objects as {}", () => {
+    for (const stdin of ["", "not json", "[]", "null", "42", '"x"', "{"]) {
+      expect(CODECS.claude.parse(stdin)).toEqual({});
+      expect(CODECS.omp.parse(stdin)).toEqual({});
+    }
+  });
+
+  it("renders Claude Code's block and allow", () => {
+    expect(CODECS.claude.render({ block: true, reason: 'say "x"' })).toBe(
+      '{"decision":"block","reason":"say \\"x\\""}\n',
+    );
+    expect(CODECS.claude.render({ block: false })).toBe("");
+  });
+
+  it("renders the omp extension's block and allow", () => {
+    expect(CODECS.omp.render({ block: true, reason: "r" })).toBe('{"block":true,"reason":"r"}\n');
+    expect(CODECS.omp.render({ block: false })).toBe('{"block":false}\n');
+  });
+});
+
+describe("hook stop: the case table", () => {
+  it(
+    "allows off a ticket branch and on a detached HEAD without running the gate or touching the state",
+    SLOW,
+    async () => {
+      const dir = repo("main");
+      mkdirSync(join(dir, ".trellis/.cache"));
+      writeFileSync(statePath(dir), "kept");
+      expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
+      git(dir, "switch", "-q", "-c", "bot/x-7");
+      expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
+      git(dir, "checkout", "-q", "--detach");
+      expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
+      expect(readFileSync(statePath(dir), "utf8")).toBe("kept");
+    },
+  );
+
+  it("allows a ticket whose blocked-<N> marker exists, and only that ticket", SLOW, async () => {
+    const dir = repo();
+    mkdirSync(join(dir, ".trellis/.cache"));
+    writeFileSync(join(dir, ".trellis/.cache/blocked-8"), "");
+    expect((await stop(dir, FRESH, red)).reason).toContain("gate: RED (x)");
+    writeFileSync(join(dir, ".trellis/.cache/blocked-7"), "");
+    expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
+  });
+
+  it("allows a green gate and clears the state", SLOW, async () => {
+    const dir = repo();
+    await stop(dir, FRESH, red);
+    expect(existsSync(statePath(dir))).toBe(true);
+    expect(await stop(dir, ACTIVE, green)).toEqual({ stdout: "", stderr: "", reason: null });
+    expect(existsSync(statePath(dir))).toBe(false);
+  });
+
+  it(
+    "blocks a red gate with the report and the next step, and counts the block",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const { reason } = await stop(dir, FRESH, red);
+      expect(reason).toBe(`${RED_REPORT}\n\n${ticketNext(7)}`);
+      expect(reason).toContain("`.trellis/.cache/blocked-7` lets the session stop");
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+    },
+  );
+
+  it(
+    "runs gate run --changed in the work tree's top level with the given config",
+    SLOW,
+    async () => {
+      const dir = repo();
+      mkdirSync(join(dir, "sub"));
+      const { reason } = await stop(join(dir, "sub"), FRESH, undefined, { config: "red.json" });
+      expect(reason).toContain("✖ always-red\nred on purpose\nfix: make it green");
+    },
+  );
+
+  it("blocks checks the budget timed out or did not run", SLOW, async () => {
+    const { reason } = await stop(repo(), FRESH, undefined, { config: "slow.json" });
+    expect(reason).toContain("timed out after the gate's budget of 1 s");
+    expect(reason).toContain("not run: the gate's budget of 1 s was spent");
+  });
+
+  it("blocks with the refusal when the gate refuses to run", SLOW, async () => {
+    const dir = repo();
+    const missing = await stop(dir, FRESH, undefined, { config: "nope.json" });
+    expect(missing.reason).toBe(
+      `gate: no config at nope.json; create it or pass --config\n\n${ticketNext(7)}`,
+    );
+    const base = await stop(dir, FRESH, undefined, { config: "red.json", base: "origin/nope" });
+    expect(base.reason).toContain("gate: base origin/nope does not resolve to a commit");
+  });
+
+  it(
+    "blocks with the policy's problems when it is missing or invalid, on any branch",
+    SLOW,
+    async () => {
+      const dir = repo("main");
+      const policy = join(dir, ".trellis/policy.json");
+      const invalid = JSON.parse(readFileSync(policy, "utf8")) as Record<string, unknown>;
+      delete invalid.branchPrefix;
+      writeFileSync(policy, JSON.stringify(invalid));
+      const { reason } = await stop(dir, FRESH, unreachable);
+      expect(reason).toContain("hook stop: .trellis/policy.json cannot be used:\n  branchPrefix: ");
+      expect(reason?.endsWith(POLICY_NEXT)).toBe(true);
+      rmSync(policy);
+      expect((await stop(dir, FRESH, unreachable)).reason).toBe(
+        `hook stop: .trellis/policy.json is missing\n\n${POLICY_NEXT}`,
+      );
+    },
+  );
+
+  it("blocks outside a git work tree", SLOW, async () => {
+    const { reason } = await stop(tempDir(), FRESH, unreachable);
+    expect(reason).toMatch(/^hook stop: the working directory is not in a git work tree \(.+\)/);
+  });
+
+  it("reports an internal error as a block, then the loop guard releases it", SLOW, async () => {
+    const dir = repo();
+    const crash: GateRunner = () => Promise.reject(new Error("boom"));
+    const first = await stop(dir, FRESH, crash);
+    expect(first.reason).toMatch(/^hook stop: internal error: boom\n\n/);
+    expect((await stop(dir, ACTIVE, crash)).reason).toBe(first.reason);
+    expect((await stop(dir, ACTIVE, crash)).stdout).toBe("");
+    expect(existsSync(statePath(dir))).toBe(false);
+  });
+
+  it(
+    "reads empty stdin and invalid JSON as {}: a fresh stop when no state is saved",
+    SLOW,
+    async () => {
+      const dir = repo();
+      expect((await stop(dir, "", red)).reason).toContain("gate: RED (x)");
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+      rmSync(statePath(dir));
+      expect((await stop(dir, "{not json", red)).reason).toContain("gate: RED (x)");
+    },
+  );
+
+  it("counts an unreadable or invalid state file as none", SLOW, async () => {
+    const dir = repo();
+    mkdirSync(join(dir, ".trellis/.cache"));
+    for (const content of ["garbage", '{"session":null,"hash":"h","blocks":-1}']) {
+      writeFileSync(statePath(dir), content);
+      expect((await stop(dir, "{}", red)).reason).toContain("gate: RED (x)");
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+    }
+  });
+
+  it("holds only a fresh stop when the state cannot be saved, and says so", SLOW, async () => {
+    const dir = repo();
+    writeFileSync(join(dir, ".trellis/.cache"), "a file where the cache directory belongs");
+    const fresh = await stop(dir, FRESH, red);
+    expect(fresh.reason).toMatch(
+      /\n\nThe stop hook holds only this fresh stop: the loop guard cannot save \.trellis\/\.cache\/stop-state\.json \(E[A-Z]+\)\.$/,
+    );
+    for (const stdin of [ACTIVE, "{}"]) {
+      const other = await stop(dir, stdin, red);
+      expect(other.stdout).toBe("");
+      expect(other.stderr).toMatch(
+        /^hook stop: the gate is red, but the loop guard cannot save \.trellis\/\.cache\/stop-state\.json \(E[A-Z]+\), so the session may stop\n$/,
+      );
+    }
+  });
+});
+
+describe("hook stop: the command", () => {
+  function cli(args: string[], cwd: string, input: string) {
+    return spawnSync(process.execPath, [BIN, "hook", "stop", ...args], {
+      cwd,
+      input,
+      encoding: "utf8",
+      env: ENV,
+    });
+  }
+
+  it("answers on stdout in the harness's format and exits 0", SLOW, () => {
+    const dir = repo();
+    const omp = cli(["--harness", "omp", "--config", "red.json"], dir, FRESH);
+    expect(omp.status).toBe(0);
+    expect(omp.stdout).toMatch(/^\{"block":true,"reason":"✔ always-green\\n✖ always-red\\n/);
+    const allowed = cli(["--harness", "omp", "--config", "green.json"], dir, "");
+    expect([allowed.status, allowed.stdout]).toEqual([0, '{"block":false}\n']);
+  });
+
+  it("refuses a missing or unknown --harness with a usage error, exit 1", SLOW, () => {
+    const dir = repo();
+    const unknown = cli(["--harness", "nope"], dir, FRESH);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toContain("Allowed choices are claude, omp.");
+    const missing = cli([], dir, FRESH);
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain("required option '--harness <name>' not specified");
+  });
+
+  it(
+    "prints no verdict when the harness kills it at its timeout: the harness decides",
+    SLOW,
+    async () => {
+      const dir = repo();
+      // The check plays the harness: once it runs, it sends SIGTERM to the hook, its parent.
+      const run = 'kill -TERM $PPID; node -e "setTimeout(() => {}, 20000)"';
+      writeFileSync(
+        join(dir, "kill.json"),
+        JSON.stringify({ schema: 1, checks: [{ id: "kill", run }] }),
+      );
+      const args = [BIN, "hook", "stop", "--harness", "claude", "--config", "kill.json"];
+      const child = spawn(process.execPath, args, { cwd: dir, env: ENV });
+      const chunks: Buffer[] = [];
+      child.stdout.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      child.stdin.end(FRESH);
+      const [code, signal] = (await once(child, "exit")) as [number | null, string | null];
+      expect([code, signal, Buffer.concat(chunks).toString()]).toEqual([null, "SIGTERM", ""]);
+    },
+  );
+});
