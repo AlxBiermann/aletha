@@ -30,12 +30,15 @@ status: verified
   plus how many counts are below the baseline.
 - Messages: under each offender line come the ESLint messages of that rule in that file, one per
   line as `  <file>:<line>:<column> <message>`: the repo-relative path the baseline stores, line,
-  column and text as ESLint wrote them (a message without line or column shows the path alone; a
-  line break inside a message becomes one space; trellis adds no colour). They are sorted by line, then
-  column (ties keep ESLint's order), at most 5, then `  … <n> more`. ESLint cannot tell which of
-  them are new and which the baseline allows, so all of them are listed, not only as many as
-  exceed the count: with `no-unused-vars 2 > 1 allowed` both messages appear. A passing check
-  prints none; the `--base` comparison (baseline against baseline) has none either.
+  column and text as ESLint wrote them. Without a column it is `<file>:<line>`, without a line the
+  path alone (also for rule-less messages). Each message is one line: line breaks (CR, LF,
+  U+2028, U+2029) and the whitespace around them become one space, ANSI escape sequences and
+  other control characters except tabs are dropped, the ends are trimmed; trellis adds no colour.
+  They are sorted by line, then column (ties keep ESLint's order), at most 5, then
+  `  … <n> more`. ESLint cannot tell which of them are new and which the baseline allows, so all
+  of them are listed, not only as many as exceed the count: with `no-unused-vars 2 > 1 allowed`
+  both messages appear. A passing check prints none; the `--base` comparison (baseline against
+  baseline) has none either.
 - `ratchet update` writes the current counts when none grew and no message lacks a rule id, printing
   `lowered: <file>: <rule> <old> → <new>` per lowered entry; the same report as `check` and
   `nothing written` otherwise. A baseline already equal to the current counts is left untouched

@@ -458,6 +458,28 @@ describe("trellis ratchet", () => {
       );
     });
 
+    it("messages: ANSI sequences and control characters go, every line break is a space, a column needs a line", () => {
+      const dir = initialised();
+      const coloured = "\u001b[31mred\u001b[0m text\u2028second\u0007 part\r\n  third\u2029\n";
+      writeResults(dir, "raw.json", [
+        [
+          "src/c.ts",
+          [
+            { ruleId: "max-lines", message: coloured, line: 3 },
+            { ruleId: "max-lines", message: "column only", column: 5 },
+          ],
+        ],
+      ]);
+      const { code, out } = ratchet(dir, "check", "raw.json");
+      expect(code).toBe(1);
+      expect(out).toContain(
+        "src/c.ts: max-lines 2 > 0 allowed\n" +
+          "  src/c.ts column only\n" +
+          "  src/c.ts:3 red text second part third\n" +
+          "ratchet check failed",
+      );
+    });
+
     it("messages: a file listed twice adds up, absolute paths print repo-relative, update shows them", () => {
       const dir = initialised();
       const absolute = join(realpathSync(dir), "src/c.ts");
