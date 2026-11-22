@@ -9,6 +9,14 @@ export const INSTALL_BROWSER = "pnpm exec playwright install --only-shell --no-r
 /** A stack frame line of a Node error (`    at fn (file:1:2)`). */
 const STACK_FRAME = /^\s+at\s/;
 
+/** Playwright 1.65.1's answer when the session has no browser (closed, reaped or never opened). */
+const NOT_OPEN = /^(?:Error: )?(?:The browser|Browser) '[^']*' is not open/m;
+
+/** Whether Playwright's `output` says the session is not open, so anything it recorded is gone. */
+export function isNotOpen(output: string): boolean {
+  return NOT_OPEN.test(stripVTControlCharacters(output));
+}
+
 /** Playwright's `Error:` lines, without the prefix, stack frames and section headings. */
 function errorLines(text: string): string[] {
   return text
@@ -43,7 +51,7 @@ function knownCause(text: string, session: string): string | null {
   if (browser !== null) {
     return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;
   }
-  if (/^(?:Error: )?(?:The browser|Browser) '[^']*' is not open/m.test(text)) {
+  if (NOT_OPEN.test(text)) {
     return `session "${session}" is not open; ${reopen}`;
   }
   const version = /^(?:Error: )?Client is v(\S+), session '[^']*' is v(\d+(?:\.\d+)*)/m.exec(text);
