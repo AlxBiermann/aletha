@@ -1103,8 +1103,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       those merges, `next`, and `start <n> --allow-overlap "<reason>"`. That flag is the only
       override (no environment variable): `start` posts and prints the issue comment
       ``Started with overlapping Scope: #<f> `<a>` ∩ `<b>`[; …]`` / `Reason: <reason>`, and `ship`
-      turns the newest such comment into an owner to-do (whichever PR merges second may need
-      another `ship`). `start --worktree` checks in the main checkout and hands the flag on to the
+      turns the newest such comment by the code owner or by the login that runs `start` (the
+      App's bot, or the ambient login under the shared identity) into an owner to-do (whichever
+      PR merges second may need another `ship`). `start --worktree` checks in the main checkout and hands the flag on to the
       worktree's own `start`, which comments once.
     - **The overlap rule.** `globsOverlap` in `tools/ticket/scope.mjs`: two globs overlap when
       some path matches both. For the policy's glob subset this is decided by a search over pairs
@@ -1126,7 +1127,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       per candidate, and one `gh pr list` only when it skips a candidate. `start` on a Ready
       ticket: one `gh issue list` when another ticket is in flight (none otherwise) and one
       `gh pr list` only when it refuses; `--worktree` checks in both checkouts. `ship` adds
-      `comments` to the issue view it makes anyway. The issue list refuses at 1000 open issues,
+      `comments` to the issue view it makes anyway, plus one `gh api user` under the shared
+      identity when an override comment exists. The issue list refuses at 1000 open issues,
       as the label tracker does.
     - **How the orchestrator picks parallel tickets.** Run `next`, start what it names with
       `start <N> --worktree`, and repeat until `next` refuses or the WIP limit does. A skipped
