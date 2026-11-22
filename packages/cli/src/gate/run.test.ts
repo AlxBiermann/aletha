@@ -98,24 +98,38 @@ function makeRepo(name: string, files: Record<string, string>): string {
   return dir;
 }
 
+/** PIDs a test waits on with `gone`; what a failed test leaves running is killed after the file. */
+const awaited = new Set<number>();
+afterAll(() => {
+  for (const pid of awaited) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // gone meanwhile
+    }
+  }
+});
+
 /**
- * Resolves true once no process `pid` exists (or only its zombie, in a container whose PID 1 does
- * not reap orphans), false when it still lives after 5 s. It polls: an orphan is reaped on its
- * own schedule, and no event signals that to this process.
+ * Resolves once no process `pid` exists (or only its zombie, in a container whose PID 1 does not
+ * reap orphans). No limit of its own: vitest's `testTimeout` (`vitest.config.ts`) fails a test
+ * whose process stays, so a process waited on must outlive that (`sleep 300`). It polls: an orphan
+ * is reaped on its own schedule, and no event signals that to this process.
  */
-async function gone(pid: number): Promise<boolean> {
-  for (let attempt = 0; attempt < 50; attempt++) {
+async function gone(pid: number): Promise<void> {
+  awaited.add(pid);
+  for (;;) {
     try {
       process.kill(pid, 0);
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+      if (error instanceof Error && "code" in error && error.code === "ESRCH") break;
       throw error;
     }
     const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
-    if (stat.stdout.trim().startsWith("Z")) return true;
+    if (stat.stdout.trim().startsWith("Z")) break;
     await new Promise((done) => setTimeout(done, 100));
   }
-  return false;
+  awaited.delete(pid);
 }
 
 /** The PID a check writes to `file`, once it is there. Polls: the check writes on its own schedule. */
@@ -309,13 +323,7 @@ describe("runGate", () => {
 const PRINT_ARGS =
   'node -e "for (const file of process.argv.slice(1)) console.log(file); process.exit(1)" {files}';
 
-/**
- * These tests start many processes and wait for real budgets: vitest's 5-second default fails
- * them on a loaded machine without any defect. Their assertions do not depend on speed.
- */
-const SLOW_TESTS = { timeout: 60_000 };
-
-describe("--changed", SLOW_TESTS, () => {
+describe("--changed", () => {
   const repo = makeRepo("changed", {
     ".gitignore": "ignored.md\n",
     "a.md": "a\n",
@@ -437,19 +445,19 @@ describe("--changed", SLOW_TESTS, () => {
   });
 });
 
-describe("budget", SLOW_TESTS, () => {
+describe("budget", () => {
   const dir = join(SCRATCH, "budget");
   mkdirSync(dir);
 
   it("budget: a check still running at the end is killed with its process group; the rest is not run", async () => {
     const file = config("budget-slow", [
-      { id: "slow", run: "echo started; sleep 30 & echo $! > child.pid; wait" },
+      { id: "slow", run: "echo started; sleep 300 & echo $! > child.pid; wait" },
       { id: "skippable", files: ["*.nothing"], run: "exit 0" },
       { id: "after", run: "exit 0", fix: "never shown" },
     ]);
     const started = performance.now();
     const { report, green } = await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 3 });
-    expect(performance.now() - started).toBeLessThan(25_000); // well below the 30 s sleep
+    expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
     expect(green).toBe(false);
     expect(report).toBe(
       [
@@ -471,12 +479,12 @@ describe("budget", SLOW_TESTS, () => {
         "gate: RED (slow, skippable, after)",
       ].join("\n"),
     );
-    expect(await gone(Number(readFileSync(join(dir, "child.pid"), "utf8")))).toBe(true);
+    await gone(Number(readFileSync(join(dir, "child.pid"), "utf8")));
   });
 
   it("budget: what a finished check leaves running in its process group is killed", async () => {
     const file = config("budget-leftover", [
-      { id: "leaves", run: "sleep 30 & echo $! > leftover.pid" },
+      { id: "leaves", run: "sleep 300 & echo $! > leftover.pid" },
       { id: "next", run: "exit 0" },
     ]);
     const started = performance.now();
@@ -484,8 +492,8 @@ describe("budget", SLOW_TESTS, () => {
       report: "✔ leaves\n✔ next\n\ngate: GREEN",
       green: true,
     });
-    expect(performance.now() - started).toBeLessThan(25_000); // well below the 30 s sleep
-    expect(await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")))).toBe(true);
+    expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
+    await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")));
   });
 
   it("budget: --budget overrides budgetSeconds, both ways", () => {
@@ -543,7 +551,7 @@ describe("budget", SLOW_TESTS, () => {
   it("budget: a gate ended by SIGTERM kills the running check's group first", async () => {
     const pidFile = join(dir, "signal.pid");
     const file = config("budget-signal", [
-      { id: "waits", run: "sleep 30 & echo $! > signal.pid; wait" },
+      { id: "waits", run: "sleep 300 & echo $! > signal.pid; wait" },
     ]);
     const gate = spawn(process.execPath, [BIN, "gate", "run", "--config", file], {
       cwd: dir,
@@ -558,7 +566,52 @@ describe("budget", SLOW_TESTS, () => {
     const pid = await pidFrom(pidFile);
     gate.kill("SIGTERM");
     expect(await exited).toBe("SIGTERM");
-    expect(await gone(pid)).toBe(true);
+    await gone(pid);
+  });
+
+  it("budget: a SIGTERM raised while the check is being spawned still kills its group", async () => {
+    // The gate's `spawn` raises SIGTERM the moment the check's shell exists, before `executeCheck`
+    // continues: the narrowest window a signal from outside can hit (#215). The patched `spawn`
+    // must be in place before the gate's modules load, hence the dynamic import. `exec sleep 300`
+    // makes the group leader's PID the sleep's.
+    const driver = [
+      'import childProcess from "node:child_process";',
+      'import { writeFileSync } from "node:fs";',
+      'import { syncBuiltinESMExports } from "node:module";',
+      "const spawn = childProcess.spawn;",
+      "childProcess.spawn = (...args) => {",
+      "  const child = spawn(...args);",
+      '  writeFileSync("spawned.pid", `${child.pid}\\n`);',
+      '  process.kill(process.pid, "SIGTERM");',
+      "  return child;",
+      "};",
+      "syncBuiltinESMExports();",
+      "const { runGate } = await import(process.argv[1]);",
+      "await runGate(process.argv[2]);",
+    ].join("\n");
+    const file = config("budget-spawn-signal", [{ id: "waits", run: "exec sleep 300" }]);
+    const entry = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
+    const gate = spawn(process.execPath, ["--input-type=module", "-e", driver, entry, file], {
+      cwd: dir,
+      env: ENV,
+      stdio: "ignore",
+    });
+    const exited = new Promise<NodeJS.Signals | null>((done) => {
+      gate.on("exit", (_code, signal) => {
+        done(signal);
+      });
+    });
+    expect(await exited).toBe("SIGTERM");
+    await gone(await pidFrom(join(dir, "spawned.pid")));
+  });
+
+  it("budget: a check whose spawn throws leaves no signal handler behind", async () => {
+    // A `run` beyond the kernel's argument limit (128 KiB per argument on Linux, 1 MiB in all on
+    // macOS): Node's `spawn` throws `E2BIG` instead of emitting an error.
+    const file = config("budget-spawn-throws", [{ id: "huge", run: `: ${"x".repeat(4 << 20)}` }]);
+    const before = process.listenerCount("SIGTERM");
+    await expect(runGate(file, { cwd: dir, env: ENV })).rejects.toThrow(/E2BIG/);
+    expect(process.listenerCount("SIGTERM")).toBe(before);
   });
 });
 
@@ -623,39 +676,35 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
     expect(await product("parity-green", green)).toEqual(stage0Report(green));
   });
 
-  it(
-    "renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0",
-    SLOW_TESTS,
-    async () => {
-      const repo = makeRepo("parity-changed", { "a.md": "a\n" });
-      const file = config("parity-budget", [
-        { id: "green", run: "exit 0" },
-        { id: "skipped", files: ["nothing/**"], run: "exit 1" },
-        { id: "slow", run: "printf 'partial\\n'; sleep 30", fix: "own fix, replaced" },
-        { id: "unrun", run: "exit 0", fix: "own fix, not shown" },
-      ]);
-      const result = await runGate(file, { cwd: repo, env: ENV, changed: true, budgetSeconds: 3 });
-      const reason = (text: string) => () => ({ status: "fail" as const, output: text });
-      expect(result).toEqual(
-        stage0.runGate({
-          root: repo,
-          checks: [
-            { id: "green", fix: null, run: () => ({ status: "pass" }) },
-            {
-              id: "skipped",
-              fix: null,
-              run: () => ({ status: "skip", reason: "no changed files" }),
-            },
-            {
-              id: "slow",
-              fix: BUDGET_FIX.slice("fix: ".length),
-              run: reason("partial\ntimed out after the gate's budget of 3 s"),
-            },
-            { id: "unrun", fix: null, run: reason("not run: the gate's budget of 3 s was spent") },
-          ],
-        }),
-      );
-      expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
-    },
-  );
+  it("renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0", async () => {
+    const repo = makeRepo("parity-changed", { "a.md": "a\n" });
+    const file = config("parity-budget", [
+      { id: "green", run: "exit 0" },
+      { id: "skipped", files: ["nothing/**"], run: "exit 1" },
+      { id: "slow", run: "printf 'partial\\n'; sleep 30", fix: "own fix, replaced" },
+      { id: "unrun", run: "exit 0", fix: "own fix, not shown" },
+    ]);
+    const result = await runGate(file, { cwd: repo, env: ENV, changed: true, budgetSeconds: 3 });
+    const reason = (text: string) => () => ({ status: "fail" as const, output: text });
+    expect(result).toEqual(
+      stage0.runGate({
+        root: repo,
+        checks: [
+          { id: "green", fix: null, run: () => ({ status: "pass" }) },
+          {
+            id: "skipped",
+            fix: null,
+            run: () => ({ status: "skip", reason: "no changed files" }),
+          },
+          {
+            id: "slow",
+            fix: BUDGET_FIX.slice("fix: ".length),
+            run: reason("partial\ntimed out after the gate's budget of 3 s"),
+          },
+          { id: "unrun", fix: null, run: reason("not run: the gate's budget of 3 s was spent") },
+        ],
+      }),
+    );
+    expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
+  });
 });

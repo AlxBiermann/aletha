@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 215,
+  "reviewer": "omp task Ticket215.Review215",
+  "changedHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 153,
+      "summary": "If start() throws synchronously, the three signal listeners stay installed and are never removed (Node's spawn throws for errors other than EACCES, EAGAIN, EMFILE, ENFILE and ENOENT, for example E2BIG for a huge run string); wrap start(command, context) in a try/catch that calls stopForwarding() before rethrowing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 178,
+      "summary": "Older than this branch, derived from libuv's source: a SIGINT, SIGTERM or SIGHUP libuv has caught but not yet dispatched when finish runs stopForwarding() is dropped and the gate starts the next check; install the forwarding once around the loop in runChecks (run.ts), set group.pid per check, and remove it after the loop.",
+      "resolution": "ticket:#217"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/215/summary.md",
+      "line": null,
+      "summary": "Issue #210 stays open although this branch does everything its Goal asks, yet After merge says none; close #210 through this PR or add closing #210 to After merge.",
+      "resolution": "wontfix: the rules forbid writing a closing reference to another issue; the summary now says everything #210 asks is done, and the orchestrator closes it"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/215/summary.md",
+      "line": null,
+      "summary": "\"any one a failed test leaves behind is killed when the file ends\" claims too much, since only PIDs that reached gone() are tracked; reword to any process a test is still waiting for, or track PIDs as soon as they are read.",
+      "resolution": "fixed"
+    }
+  ]
+}

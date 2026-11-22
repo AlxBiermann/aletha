@@ -66,7 +66,8 @@ status: verified
   whatever it left running in its process group is killed too, and the result is taken at most
   500 ms later, so a process that left the group and holds the output pipes does not keep the gate
   waiting. A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
-  first, then ends the gate by the same signal.
+  first, then ends the gate by the same signal. The handlers are in place before the check's shell
+  is spawned, so a signal at the very start of a check kills it too (#215).
 - Report on stdout, Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔ id`, `✖ id`,
   or `– id (reason)` for a skip); then for each red check a blank line, `✖ id`, its output with
   ANSI codes stripped, CRLF normalised and trimmed, capped at 40 lines plus
@@ -132,8 +133,9 @@ fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drif
 - A check that cannot start cannot be produced through the CLI, whose working directory always
   exists; `packages/cli/src/gate/run.test.ts` covers it through `runGate` with a missing `cwd`.
   The test file also proves that a timed-out check's background child, a finished check's
-  leftover process, and the running check of a gate ended by SIGTERM are gone afterwards (by PID),
-  and that a process that left the group does not hold the gate.
+  leftover process, and the running check of a gate ended by SIGTERM are gone afterwards (by PID,
+  waiting until they are, bounded by vitest's `testTimeout`), also for a SIGTERM raised inside the
+  gate's `spawn` of the check, and that a process that left the group does not hold the gate.
 - A process that leaves the check's process group (`setsid`, a daemon) is out of the runner's
   reach: it outlives the check and the budget (the gate no longer waits for it). A SIGKILL to the
   gate cannot be handled, so it leaves the running check behind.

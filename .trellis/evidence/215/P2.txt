@@ -1,0 +1,28 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-KGEssj
+
+ ❯ packages/cli/src/gate/run.test.ts (27 tests | 1 failed | 26 skipped) 60017ms
+   ❯ budget (8)
+     × budget: a SIGTERM raised while the check is being spawned still kills its group 60006ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/cli/src/gate/run.test.ts > budget > budget: a SIGTERM raised while the check is being spawned still kills its group
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/cli/src/gate/run.test.ts:572:3
+    570|   });
+    571|
+    572|   it("budget: a SIGTERM raised while the check is being spawned still …
+       |   ^
+    573|     // The gate's `spawn` raises SIGTERM the moment the check's shell …
+    574|     // continues: the narrowest window a signal from outside can hit (…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 26 skipped (27)
+   Start at  17:48:50
+   Duration  60.39s (tests 99%)
+

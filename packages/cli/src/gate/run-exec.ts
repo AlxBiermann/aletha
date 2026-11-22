@@ -116,19 +116,42 @@ const DRAIN_MS = 500;
 /**
  * While a check runs, a SIGINT, SIGTERM or SIGHUP to the gate (Ctrl-C, a hook runner's timeout)
  * no longer reaches the check, whose process group is its own: the handler kills that group, then
- * raises the signal again so the gate ends as it would have. Returns the handlers' remover.
+ * raises the signal again so the gate ends as it would have. Installed before the check is
+ * spawned, with `group.pid` set right after: a signal arriving between the two would otherwise end
+ * the gate by the default action and leave the check running. A handler runs only from the event
+ * loop, so never before `group.pid` is set. Returns the handlers' remover.
  */
-function killOnSignal(pid: number | undefined): () => void {
+function killOnSignal(group: { readonly pid: number | undefined }): () => void {
   function remove(): void {
     for (const signal of FORWARDED) process.removeListener(signal, handler);
   }
   function handler(signal: NodeJS.Signals): void {
     remove();
-    killGroup(pid);
+    killGroup(group.pid);
     process.kill(process.pid, signal);
   }
   for (const signal of FORWARDED) process.on(signal, handler);
   return remove;
+}
+
+/**
+ * Starts `command` with the signal handlers already in place (`killOnSignal`); a spawn that throws
+ * (Node throws for errors such as `E2BIG`) removes them again.
+ */
+function startForwarded(
+  command: string,
+  context: ExecContext,
+): { child: ChildProcess; stopForwarding: () => void } {
+  const group: { pid: number | undefined } = { pid: undefined };
+  const stopForwarding = killOnSignal(group);
+  try {
+    const child = start(command, context);
+    group.pid = child.pid;
+    return { child, stopForwarding };
+  } catch (error) {
+    stopForwarding();
+    throw error;
+  }
 }
 
 /**
@@ -146,8 +169,7 @@ export function executeCheck(
     const ending: Ending = { timedOut: false, overflow: false, spawnError: undefined };
     let output = "";
     let drain: NodeJS.Timeout | undefined;
-    const child = start(command, context);
-    const stopForwarding = killOnSignal(child.pid);
+    const { child, stopForwarding } = startForwarded(command, context);
     const collect = (chunk: string): void => {
       if (ending.overflow) return;
       output += chunk;

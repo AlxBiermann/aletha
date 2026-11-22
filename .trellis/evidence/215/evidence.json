@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 215,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The existing SIGTERM test and the new one (SIGTERM raised inside the check's spawn) both pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"SIGTERM\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +2 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/215/P1.txt",
+      "sourceHash": "d7011f9c103e0d406e19e5a3566503c676a2eae4bda2f0b481f31f999ee6e7e7",
+      "changeHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b"
+    },
+    {
+      "id": "P2",
+      "claim": "The new test fails on the runner of 5cae8c7 (run-exec.ts from 5cae8c7 in a copy)",
+      "command": "OLD_RUN_EXEC=\"$(git show 5cae8c7:packages/cli/src/gate/run-exec.ts)\" node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"%s\\n\" \"$OLD_RUN_EXEC\" > packages/cli/src/gate/run-exec.ts && pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"being spawned\"'",
+      "expectExit": 1,
+      "expectOutput": "Tests +1 failed",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/215/P2.txt",
+      "sourceHash": "e923452c9c72ab7a4a950a673dc251c02ba19e67cdda1a7188404e37098ddb68",
+      "changeHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b"
+    },
+    {
+      "id": "P3",
+      "claim": "No SLOW_TESTS and no fixed 50-poll wait left in the test file",
+      "command": "grep -nE \"SLOW_TESTS|attempt < 50\" packages/cli/src/gate/run.test.ts",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/215/P3.txt",
+      "sourceHash": "e923452c9c72ab7a4a950a673dc251c02ba19e67cdda1a7188404e37098ddb68",
+      "changeHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b"
+    },
+    {
+      "id": "P4",
+      "claim": "The gate-run feature drives green",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/215/P4.txt",
+      "sourceHash": "e923452c9c72ab7a4a950a673dc251c02ba19e67cdda1a7188404e37098ddb68",
+      "changeHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b"
+    },
+    {
+      "id": "P5",
+      "claim": "The whole gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/215/P5.txt",
+      "sourceHash": "d7011f9c103e0d406e19e5a3566503c676a2eae4bda2f0b481f31f999ee6e7e7",
+      "changeHash": "d24a44934ed10748b7e995833568f47db00293add14047f0c0dac3bf28ab108b"
+    }
+  ]
+}
