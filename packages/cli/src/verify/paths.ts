@@ -24,11 +24,18 @@ export function artifactPath(base: string, file: string): string {
   return path.split(sep).join("/");
 }
 
-/** `screenshot-<k>`, with `k` one above the highest `screenshot-<n>.png` in `out` (1 when none). */
-export function nextScreenshotName(out: string): string {
+/**
+ * `<prefix>-<k>`, with `k` one above the highest `<prefix>-<n><ext>` in `out` (1 when none);
+ * `prefix` and `ext` are literal (`screenshot`, `.png`).
+ */
+export function nextName(out: string, prefix: string, ext: string): string {
   const taken = existsSync(out)
-    ? readdirSync(out).map((file) => /^screenshot-(\d+)\.png$/.exec(file)?.[1])
+    ? readdirSync(out).map((file) =>
+        file.startsWith(`${prefix}-`) && file.endsWith(ext)
+          ? /^\d+$/.exec(file.slice(prefix.length + 1, file.length - ext.length))?.[0]
+          : undefined,
+      )
     : [];
   const highest = Math.max(0, ...taken.filter((n) => n !== undefined).map(Number));
-  return `screenshot-${String(highest + 1)}`;
+  return `${prefix}-${String(highest + 1)}`;
 }
