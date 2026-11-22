@@ -1249,6 +1249,53 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   Project, so the board's Status of open items is as old as the cutover: set it on the board
   before the next `next`.
 
+## Metrics
+
+K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
+git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+
+- **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
+  merge order. A squash merge and a merge commit are both one first-parent commit whose diff
+  against its first parent is the whole PR; a rebase merge counts each rebased commit. `pr`: the
+  number of a subject ending in `(#<n>)` or starting with `Merge pull request #<n> from`, else
+  empty. `kind`: `revert` when `isRevertCommit` holds (subject `Revert "…"` or a body line
+  `This reverts commit <sha>`), else `change`. `merged_at`: the committer date in UTC
+  (`YYYY-MM-DDTHH:MM:SSZ`); GitHub sets it to the merge time.
+- **Revert target**, first rule that resolves: a body line `This reverts commit <sha>` naming an
+  earlier first-parent commit (full SHA or unique prefix); a body line `Reverts <owner>/<repo>#<n>`
+  (GitHub's Revert button), the latest earlier change with `pr` `<n>`; a subject `Revert "<s>"`
+  (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
+  none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
+  targets the commit and is not itself reverted, so a revert of the revert re-lands it.
+- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+  against its first parent. `yes` when at least one, read at that commit, passes
+  `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
+  `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
+  `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
+  passing bundle has a run artifact of kind `screenshot` or `video`.
+- **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
+  `change` only; unresolved reverts count reverts.
+
+CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
+quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
+or removed, only appended; an empty cell means "not measured", never zero:
+
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+
+Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
+`ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
+exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
+a `not measured:` line saying so.
+
+Safety and determinism: the command runs only reading git commands (`rev-parse`, one `log`, then
+one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace objects,
+signature display, external diff, textconv and fsmonitor off, so no config of the repository it
+reads can start a program. Dates are UTC, independent of locale and time zone. A shallow clone is
+refused (its history is cut off, so every count would be wrong), as are an unknown ref and a
+directory outside a git repository.
+
 ## Maturity levels
 
 Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is not in this repo.
