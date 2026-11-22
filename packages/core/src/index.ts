@@ -57,6 +57,16 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export {
+  chapterFileRefusal,
+  fileRefusal,
+  noRunRefusal,
+  plannedArtifacts,
+  printedArtifacts,
+  videoChapters,
+  videoChaptersPath,
+} from "./evidence-artifacts.ts";
+export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
@@ -73,6 +83,7 @@ export {
   GateConfigError,
   parseGateConfig,
   planCheck,
+  stopNext,
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";

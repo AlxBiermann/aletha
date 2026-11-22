@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   GATE_CONFIG_PATH,
+  GateConfigError,
   blockedMarkerPath,
   guardStop,
   issueFromBranch,
   normalizeReport,
+  parseGateConfig,
+  stopNext,
 } from "@trellis/core";
 import type { StopInput } from "@trellis/core";
 import { GateRefusal, runGate } from "../gate/index.ts";
@@ -95,9 +98,30 @@ function branchPrefix(root: string): string {
   );
 }
 
+/** True for the errors of reading a config that is missing, unreadable, not JSON or invalid. */
+function isConfigProblem(error: unknown): boolean {
+  if (error instanceof SyntaxError || error instanceof GateConfigError) return true;
+  return error instanceof Error && "code" in error && typeof error.code === "string";
+}
+
+/**
+ * The next step after a red gate of issue `issue`: the gate config's `stop.next`, else
+ * `ticketNext`. A config that cannot be read or parsed has none here; `runGate` reports why.
+ */
+function nextStep(root: string, configPath: string, issue: number): string {
+  try {
+    const config = parseGateConfig(JSON.parse(readFileSync(resolve(root, configPath), "utf8")));
+    return stopNext(config, issue) ?? ticketNext(issue);
+  } catch (error) {
+    if (!isConfigProblem(error)) throw error;
+    return ticketNext(issue);
+  }
+}
+
 /**
  * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
- * `gate run --changed`; any other branch passes. A gate refusal is a red report.
+ * `gate run --changed`; any other branch passes. A gate refusal is a red report. The next step
+ * comes from the config as it was before the checks ran.
  */
 async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
   const env = options.env ?? process.env;
@@ -106,19 +130,16 @@ async function judge(root: string, options: StopHookOptions, runner: GateRunner)
   const issue = branch === null ? null : issueFromBranch(branch, prefix);
   if (issue === null) return { kind: "pass" } as const;
   if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" } as const;
+  const config = options.config ?? GATE_CONFIG_PATH;
+  const next = nextStep(root, config, issue);
   const base = options.base === undefined ? {} : { base: options.base };
   try {
-    const gate = await runner(options.config ?? GATE_CONFIG_PATH, {
-      cwd: root,
-      env,
-      changed: true,
-      ...base,
-    });
+    const gate = await runner(config, { cwd: root, env, changed: true, ...base });
     if (gate.green) return { kind: "green" } as const;
-    return { kind: "red", report: gate.report, next: ticketNext(issue) } as const;
+    return { kind: "red", report: gate.report, next } as const;
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
-    return { kind: "red", report: error.message, next: ticketNext(issue) } as const;
+    return { kind: "red", report: error.message, next } as const;
   }
 }
 

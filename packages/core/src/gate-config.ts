@@ -176,7 +176,38 @@ const checkSchema = z
   })
   .transform(toCheck);
 
-/** Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs. */
+/** The placeholder in `stop.next` that receives the ticket's issue number. */
+const ISSUE_PLACEHOLDER = "{issue}";
+
+/** A `{name}` in `stop.next`: `{issue}`, or a misspelt placeholder the schema refuses. */
+const PLACEHOLDER = /\{[\w.-]*\}/g;
+
+/** The distinct placeholders in `next` other than `{issue}`, in order of appearance. */
+function unknownPlaceholders(next: string): string[] {
+  const names = new Set(next.match(PLACEHOLDER));
+  names.delete(ISSUE_PLACEHOLDER);
+  return [...names];
+}
+
+/**
+ * `stop`: what `trellis hook stop` says after a red gate of a ticket branch. `next` is data, from
+ * whichever file `--config` names: printed as the reason's last line, never run. One line, so the
+ * reason stays the capped report plus one line; no placeholder but `{issue}`.
+ */
+const stopSchema = z.strictObject({
+  next: text.regex(/^[^\r\n]*$/, "must be one line").superRefine((next, ctx) => {
+    const unknown = unknownPlaceholders(next);
+    if (unknown.length === 0) return;
+    const noun = unknown.length === 1 ? "placeholder" : "placeholders";
+    const message = `unknown ${noun} ${unknown.join(", ")}; only ${ISSUE_PLACEHOLDER} is replaced`;
+    ctx.addIssue({ code: "custom", message });
+  }),
+});
+
+/**
+ * Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs, and the
+ * next step `trellis hook stop` names after a red gate (`stop`, ignored by `gate run`).
+ */
 const gateConfigSchema = z
   .strictObject({
     schema: z.literal(1),
@@ -186,6 +217,7 @@ const gateConfigSchema = z
       .positive("must be at least 1")
       .optional(),
     checks: z.array(checkSchema).min(1, "must list at least one check"),
+    stop: stopSchema.optional(),
   })
   .superRefine((config, ctx) => {
     const firstIndex = new Map<string, number>();
@@ -201,6 +233,15 @@ const gateConfigSchema = z
   });
 
 export type GateConfig = z.infer<typeof gateConfigSchema>;
+
+/**
+ * The config's `stop.next` for the ticket branch of issue `issue`, every `{issue}` replaced by the
+ * number and nothing else touched; undefined when the config sets none.
+ */
+export function stopNext(config: GateConfig, issue: number): string | undefined {
+  // A replacer function, so `$&` or `$'` in the text stays literal.
+  return config.stop?.next.replaceAll(ISSUE_PLACEHOLDER, () => String(issue));
+}
 
 /** Invalid gate config; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
 export class GateConfigError extends Error {

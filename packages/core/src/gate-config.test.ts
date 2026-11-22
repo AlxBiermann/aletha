@@ -6,6 +6,7 @@ import {
   GateConfigError,
   parseGateConfig,
   planCheck,
+  stopNext,
 } from "./index.ts";
 
 const lint = { id: "lint", run: "pnpm lint", fix: "pnpm lint --fix" };
@@ -118,6 +119,53 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
     expect(issuesOf({ schema: 1, budgetSeconds: "120", checks: [lint] })[0]).toMatch(
       /^budgetSeconds: /,
     );
+  });
+});
+
+describe("parseGateConfig and stopNext: stop", () => {
+  const withStop = (stop: unknown) => ({ schema: 1, checks: [lint], stop });
+  const next = 'Ship it. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
+
+  it("accepts stop with a next holding {issue} and <question>, and a config without stop", () => {
+    expect(parseGateConfig(withStop({ next }))).toEqual(withStop({ next }));
+    expect(parseGateConfig({ schema: 1, checks: [lint] }).stop).toBeUndefined();
+  });
+
+  it("refuses a blank, non-string or multi-line next at stop.next", () => {
+    expect(issuesOf(withStop({ next: "  " }))).toEqual(["stop.next: must not be blank"]);
+    expect(issuesOf(withStop({ next: 7 }))[0]).toMatch(/^stop\.next: .*string/);
+    expect(issuesOf(withStop({ next: "fix it\nthen ship" }))).toEqual([
+      "stop.next: must be one line",
+    ]);
+    expect(issuesOf(withStop({ next: "fix it\r" }))).toEqual(["stop.next: must be one line"]);
+    expect(issuesOf(withStop({ next: "a\0b" }))).toEqual([
+      "stop.next: must not contain a NUL byte",
+    ]);
+  });
+
+  it("refuses a placeholder other than {issue} in stop.next, naming each once", () => {
+    expect(issuesOf(withStop({ next: "see PR {pr}" }))).toEqual([
+      "stop.next: unknown placeholder {pr}; only {issue} is replaced",
+    ]);
+    expect(issuesOf(withStop({ next: "{Issue} {pr} {issue} {pr} {}" }))).toEqual([
+      "stop.next: unknown placeholders {Issue}, {pr}, {}; only {issue} is replaced",
+    ]);
+    // Braces around anything but a name are text: a JSON example stays allowed.
+    expect(parseGateConfig(withStop({ next: 'write { "a": 1 } to it' })).stop?.next).toBe(
+      'write { "a": 1 } to it',
+    );
+  });
+
+  it("refuses an unknown key under stop and a stop that is not an object", () => {
+    expect(issuesOf(withStop({ next, then: "x" }))[0]).toMatch(/^stop: .*"then"/);
+    expect(issuesOf(withStop({}))[0]).toMatch(/^stop\.next: /);
+    expect(issuesOf(withStop("ship"))[0]).toMatch(/^stop: .*object/);
+  });
+
+  it("stopNext replaces every {issue} literally and is undefined without stop", () => {
+    const config = parseGateConfig(withStop({ next: "$& $' `x` $(y) {issue}/{issue}" }));
+    expect(stopNext(config, 42)).toBe("$& $' `x` $(y) 42/42");
+    expect(stopNext(parseGateConfig({ schema: 1, checks: [lint] }), 42)).toBeUndefined();
   });
 });
 
