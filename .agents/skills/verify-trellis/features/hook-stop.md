@@ -35,7 +35,8 @@ status: verified
   ticket's number (`stopNext` of `packages/core/src/gate-config.ts`; schema in feature map
   `gate-run`), else:
   ``Fix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
-  The config is read once before the checks run; a config that is missing, not JSON or invalid
+  The hook reads the config for `stop.next` before the checks run (`runGate` then reads it again
+  for the checks); a config that is missing, not JSON or invalid
   (a blank or multi-line `stop.next`, an unknown placeholder) has no `stop.next`, and the gate's
   refusal naming the key path is the report. `stop.next` is data from whatever file `--config`
   names: it is printed as the reason's next step, never run, never handed to a shell, and the
