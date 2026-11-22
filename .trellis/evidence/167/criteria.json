@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 167,
+  "hash": "b68e16779413cd2cfee77aae86384c86f8417850cadc0b049dac2f15ad22dc5b",
+  "criteria": "- [ ] **P1** A count above the baseline shows the message under it: `node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/three-violations.json --baseline fixtures/ratchet/baseline-two.json` exits 1 (`--expect-exit 1`) and its output matches `^src/c\\.ts: prefer-const 1 > 0 allowed\\n  src/c\\.ts:2:5 'total' is never reassigned\\. Use 'const' instead\\.$`.\n- [ ] **P2** A passing check prints no message lines: `node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/two-violations.json --baseline fixtures/ratchet/baseline-two.json` exits 0 and its output matches `^ratchet ok: 3 file\\(s\\) linted, 2 violation\\(s\\) within the baseline fixtures/ratchet/baseline-two\\.json$`.\n- [ ] **P3** The cap and the order are tested: `NO_COLOR=1 pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t \"messages\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`; one case has 7 messages for one offender and expects 5 lines and `… 2 more`.\n- [ ] **P4** The ratchet driver passes and drives the messages: `node .agents/skills/verify-trellis/scripts/drive.mjs ratchet` exits 0 and its output matches `^  src/c\\.ts:2:5 'total' is never reassigned\\. Use 'const' instead\\.$`.\n- [ ] **P5** `pnpm gate --only format,lint,typecheck,test,boundaries` exits 0.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}
