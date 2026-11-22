@@ -715,16 +715,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       still reports the PR behind although `main` is already in its head, `ship` waits, within
       the merge deadline. At most `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
       usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
-      limit `ship` exits 1 and
-      leaves auto-merge armed and the ticket In review: the PR can merge only after a later push
-      makes it up to date, which re-runs every required check, `evidence` and `review` included.
-      Every other refusal disarms as before. `DIRTY`, `poll` mode and the human path are
-      unchanged; the human path returns after the checks, so the owner clicks "Update branch" on
-      his PRs. A later `ship` first fast-forwards to (or merges) `origin/<branch>` when GitHub
-      changed it (`syncBranch`), so it never pushes the old head or merges `main` twice. A failed
-      `gh pr view` while waiting refuses as before, and a failed `gh pr checks` on the new head
-      counts as a failed check (#190). The loop is `shipWait` in `tools/ticket/catch-up.mjs`, its
-      decisions are in `tools/ticket/wait.mjs`. The call needs `Pull requests: Read and write`
+      limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
+      only after a later push makes it up to date, which re-runs every required check, `evidence`
+      and `review` included. Every other refusal disarms as before. `DIRTY`, `poll` mode and the
+      human path are unchanged; the human path returns after the checks, so the owner clicks
+      "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
+      `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or
+      merges `main` twice. A failed `gh pr view` while waiting refuses as before, and a failed
+      `gh pr checks` on the new head counts as a failed check (#190). The loop is `shipWait` in
+      `tools/ticket/catch-up.mjs`, its decisions are in `tools/ticket/wait.mjs`. The call needs
+      `Pull requests: Read and write`
       ([App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps))
       and write access to the head repository's contents
       ([REST](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch)); whether
