@@ -1,0 +1,1 @@
+smoke failed: vite-react: vite is not installed; run `pnpm --dir fixtures/reference/vite-react install --frozen-lockfile --ignore-scripts`
