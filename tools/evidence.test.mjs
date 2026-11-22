@@ -225,7 +225,7 @@ describe("rerun keeps unchanged runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 });
 
 describe("rerun rewrites changed runs", () => {
@@ -249,7 +249,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: keeps every run after merging a main commit that changes no file of the branch", () => {
     const scratch = scratchBundle();
@@ -272,7 +272,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: rewrites a run recorded without changeHash once", () => {
     const scratch = scratchBundle();
@@ -290,7 +290,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: rewrites a run whose exit code changed", () => {
     const scratch = scratchBundle();
@@ -305,7 +305,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: rewrites a run whose --expect-output verdict changed; a run without one is kept", () => {
     const scratch = scratchBundle();
@@ -323,7 +323,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: --refresh rewrites every transcript; --check --refresh is refused", () => {
     const scratch = scratchBundle();
@@ -344,7 +344,7 @@ describe("rerun rewrites changed runs", () => {
     } finally {
       scratch.cleanup();
     }
-  }, 30_000);
+  });
 
   it("P3: rewriteReason names the first change, or null to keep", () => {
     const stored = { exitCode: 0, changeHash: "a".repeat(64), expectOutput: "^ok$" };

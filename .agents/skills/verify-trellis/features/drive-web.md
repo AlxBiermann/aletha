@@ -165,3 +165,6 @@ start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 - `video chapter` blocks while the card shows (about 2 s with Playwright's default duration), and
   `atMs` is measured by Trellis, so offsets are approximate; a short drive's video is about 100 KB
   for 7 s and a trace about 10 KB, all in the git-ignored output directory.
+- The unit tests (`drive-web*.test.ts`) spawn the CLI and the fake Playwright for every step and
+  run under the suite-wide 60 s timeout of `vitest.config.ts` (#200); they took up to 13 s each
+  with four gates on one machine under the gate's worker cap, and 31 s without it.

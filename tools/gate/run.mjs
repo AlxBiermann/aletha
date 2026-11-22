@@ -5,6 +5,7 @@
 // branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
 // `--phase exec --durations` in the PR checkout.
 import { existsSync, readdirSync, statSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
@@ -16,6 +17,7 @@ import * as ratchet from "./checks/ratchet.mjs";
 import * as repoFiles from "./checks/repo-files.mjs";
 import * as secrets from "./checks/secrets.mjs";
 import * as skills from "./checks/skills.mjs";
+import * as testWorkers from "./checks/test-workers.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 
@@ -45,7 +47,6 @@ const PRETTIER_CONFIG = [
   "--no-editorconfig",
 ];
 const ESLINT_CONFIG = ["--config", "eslint.config.js"];
-const VITEST_CONFIG = ["--config", "vitest.config.ts"];
 
 /** Runs `<root>/node_modules/.bin/<name>` in `root`; a missing binary is a red check. */
 function tool(name, args, root) {
@@ -86,6 +87,14 @@ function boundaries(root) {
   return tool("depcruise", ["--config", ".dependency-cruiser.cjs", ...roots], root);
 }
 
+/** vitest with the worker cap of `checks/test-workers.mjs`; a bad override is red before it runs. */
+function testSuite(root, env) {
+  const vitest = testWorkers.vitestArgs(env, availableParallelism());
+  return vitest.error
+    ? { status: "fail", output: vitest.error }
+    : tool("vitest", vitest.args, root);
+}
+
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
 export const CHECKS = [
   {
@@ -105,7 +114,7 @@ export const CHECKS = [
     id: "test",
     phase: "exec",
     fix: null,
-    run: ({ root }) => tool("vitest", ["run", ...VITEST_CONFIG, "--reporter=dot"], root),
+    run: ({ root, env }) => testSuite(root, env),
   },
   {
     id: "boundaries",
