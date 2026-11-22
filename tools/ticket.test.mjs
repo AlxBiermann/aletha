@@ -2,14 +2,17 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHECK_START_LIMIT_MS,
@@ -1589,7 +1592,9 @@ if (group === "issue" && verb === "view") {
 if (group === "issue" && verb === "list") {
   out(flag("--label") === "main-red" ? state.red.map(pick) : []);
 }
-if (group === "pr" && verb === "list") out([]);
+if (group === "pr" && verb === "list") {
+  out(flag("--state") === "merged" ? ((state.merged ?? {})[flag("--head")] ?? []) : []);
+}
 if (group === "project" && verb === "item-edit") {
   const item = state.items.find((i) => "I" + i.number === flag("--id"));
   item.status = flag("--single-select-option-id");
@@ -1626,9 +1631,11 @@ process.exit(1);
 /**
  * A scratch clone of this repo's `tools/` and policy with a bare `origin` and the stub `gh` first
  * on PATH. `oldJudge`: origin/main's evidence-bundle module predates `criteria.json` (its working
- * tree copy is the current one, uncommitted). Git reads no global or system config.
+ * tree copy is the current one, uncommitted). `pnpm`: main also holds a dependency-free
+ * `package.json` with its `pnpm-lock.yaml` and ignores `node_modules/`, so `pnpm install
+ * --frozen-lockfile` passes in its checkouts. Git reads no global or system config.
  */
-function scratchRepo({ oldJudge = false } = {}) {
+function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "trellis-scratch-"));
   const repo = join(dir, "repo");
   const bin = join(dir, "bin");
@@ -1669,6 +1676,11 @@ function scratchRepo({ oldJudge = false } = {}) {
   const bundleModule = join(repo, "tools", "lib", "evidence-bundle.mjs");
   const current = readFileSync(bundleModule, "utf8");
   if (oldJudge) writeFileSync(bundleModule, "// the judge before frozen proof criteria\n");
+  if (pnpm) {
+    writeFileSync(join(repo, "package.json"), '{ "name": "scratch", "private": true }\n');
+    writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
+    execFileSync("pnpm", ["install", "--prefer-offline"], { cwd: repo, env, stdio: "ignore" });
+  }
   git("add", "-A");
   git("commit", "-qm", "main");
   if (oldJudge) writeFileSync(bundleModule, current);
@@ -1704,6 +1716,13 @@ function scratchRepo({ oldJudge = false } = {}) {
       save();
     },
     ticket: (...args) => node("ticket.mjs", args),
+    /** `node <cwd>/tools/ticket.mjs <args>` in `cwd`, a worktree of the scratch repo. */
+    ticketIn: (cwd, ...args) =>
+      spawnSync(process.execPath, [join(cwd, "tools", "ticket.mjs"), ...args], {
+        cwd,
+        encoding: "utf8",
+        env,
+      }),
     evidence: (...args) => node("evidence.mjs", args),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
@@ -1887,6 +1906,93 @@ describe("start and ship against a stub gh", () => {
       scratch.cleanup();
     }
   }, 60_000);
+});
+
+describe("start --worktree against a stub gh", () => {
+  it("adds <repo>-worktrees/<N> on the branch, resumes it, refuses what is not its own, and ship removes it", () => {
+    const scratch = scratchRepo({ pnpm: true });
+    const { git, ticket, prefix } = scratch;
+    // A symlinked worktrees directory: git spells the worktree by its real path.
+    const trees = join(realpathSync(dirname(scratch.repo)), "trees-real");
+    mkdirSync(trees);
+    symlinkSync(trees, join(dirname(scratch.repo), "repo-worktrees"));
+    const dir = join(trees, "7");
+    const branch = `${prefix}7-probe-7`;
+    const inDir = (...args) => git("-C", dir, ...args);
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.issues[8] = scratchIssue(8);
+        s.items = [
+          { number: 7, status: "Ready" },
+          { number: 8, status: "Ready" },
+        ];
+      });
+      const added = ticket("start", "7", "--worktree");
+      expect(added.stderr).toBe("");
+      expect(added.status).toBe(0);
+      expect(added.stdout).toContain(`start: adding the worktree ${dir}\n`);
+      expect(added.stdout).toContain(`branch: ${prefix}7-probe-7\ncriteria frozen now: `);
+      expect(added.stdout.trimEnd().split("\n").slice(-2)).toEqual([
+        `worktree: ${dir}`,
+        `next: cd ${dir} && <omp|claude>`,
+      ]);
+      expect(inDir("branch", "--show-current").trim()).toBe(`${prefix}7-probe-7`);
+      expect(inDir("status", "--porcelain")).toBe("");
+      expect(existsSync(join(dir, "node_modules"))).toBe(true);
+      // The main checkout stays on main and clean.
+      expect(git("branch", "--show-current").trim()).toBe("main");
+      expect(git("status", "--porcelain")).toBe("");
+
+      const resumed = ticket("start", "7", "--worktree");
+      expect(resumed.status).toBe(0);
+      expect(resumed.stdout).toContain(`start: resuming the worktree ${dir}\n`);
+      expect(resumed.stdout).toContain(`resuming ${prefix}7-probe-7: 1 commit not on main`);
+
+      const plain = ticket("start", "7");
+      expect(plain.stderr).toContain(`ticket start: #7 has a worktree at ${dir}\n`);
+      expect(plain.stderr).toContain(
+        `next: continue there (cd ${dir}), or remove it: git worktree remove ${dir}`,
+      );
+      expect(plain.status).toBe(1);
+
+      mkdirSync(join(trees, "8"));
+      const foreign = ticket("start", "8", "--worktree");
+      expect(foreign.stderr).toContain(
+        `ticket start: ${join(trees, "8")} exists and is not a worktree of this repository\n`,
+      );
+      expect(foreign.status).toBe(1);
+      expect(git("worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2);
+
+      // After the merge, ship in the worktree marks #7 Done and removes it; a locked one is kept.
+      const pr = "https://example.invalid/pull/70";
+      scratch.state((s) => {
+        s.issues[7].state = "CLOSED";
+        s.merged = { [branch]: [{ number: 70, url: pr }] };
+      });
+      git("worktree", "lock", "--reason", "in use", dir);
+      const kept = scratch.ticketIn(dir, "ship");
+      expect(kept.status).toBe(0);
+      expect(kept.stdout).toContain(
+        `merged: ${pr}\nworktree kept: ${dir}: fatal: cannot remove a locked working tree, lock reason: in use`,
+      );
+      expect(kept.stdout).toContain(`git -C ${realpathSync(scratch.repo)} worktree remove ${dir}`);
+      expect(inDir("branch", "--show-current").trim()).toBe(branch);
+      git("worktree", "unlock", dir);
+      const removed = scratch.ticketIn(dir, "ship");
+      expect(removed.stderr).toBe("");
+      expect(removed.status).toBe(0);
+      expect(removed.stdout).toContain(
+        `merged: ${pr}\nworktree removed: ${dir} (branch ${branch} deleted)\n`,
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(git("branch", "--format=%(refname:short)").trim()).toBe("main");
+      expect(git("status", "--porcelain")).toBe("");
+      scratch.state((s) => expect(s.items.find((i) => i.number === 7).status).toBe("Done"));
+    } finally {
+      scratch.cleanup();
+    }
+  }, 120_000);
 });
 
 describe("identity section", () => {

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 163,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "parseWorktrees and worktreeFor read real porcelain output (main, linked, detached, locked, prunable, a path with spaces); worktreeDir derives the sibling directory",
+      "command": "pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"worktree\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P1.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P2",
+      "claim": "the finish plan never checks out main in a linked worktree, removes a clean one after a merge, keeps a dirty or locked one and names it, keeps it on the human path, and is unchanged in the main checkout",
+      "command": "pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"finish plan\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P2.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P3",
+      "claim": "offline, start refuses a ticket whose branch is checked out in another worktree and names it",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'git switch -q -c probe-other && git worktree add -q .wt-999 - && node tools/ticket.mjs start 999 2>&1 | sed \"s#$(pwd -P)#<copy>#g\"; exit ${PIPESTATUS[0]}'",
+      "expectExit": 1,
+      "expectOutput": "#999 has a worktree at <copy>/\\.wt-999",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/163/P3.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P4",
+      "claim": "start --worktree removes a worktree it created when a later step fails, and keeps one it resumed",
+      "command": "pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"rollback\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P4.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P5",
+      "claim": "start --worktree against the stub gh creates <repo>-worktrees/<N> on the branch with dependencies (also through a symlinked worktrees dir), prints worktree: and next:, resumes, refuses a foreign directory; after the merge ship in the worktree marks it Done and removes it, keeping a locked one",
+      "command": "pnpm exec vitest run tools/ticket.test.mjs -t \"start --worktree\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P5.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    },
+    {
+      "id": "P6",
+      "claim": "the gate checks format, lint, test, skills, agents-md and ratchet are green",
+      "command": "pnpm gate --only format,lint,test,skills,agents-md,ratchet",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/163/P6.txt",
+      "sourceHash": "fcbdea929b10370f14445be88c88c3afd0df65c5cba94793323fac1be8e393b7",
+      "changeHash": "1237ee95266f9697c4d2618d7f1de68ed74a4c94308021d1f71648b646a6759b"
+    }
+  ]
+}

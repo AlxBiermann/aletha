@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 163,
+  "hash": "9d96738b2226539a7446ccef65895c72646f4815bc31abc9776ed42035aa0794",
+  "criteria": "- [ ] **P1** `parseWorktrees` and `worktreeFor` read real porcelain output (main and linked trees, detached, locked, prunable, a path with spaces), and `worktreeDir` derives the sibling directory: `pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"worktree\"` exits 0 with `--expect-output 'Tests +[1-9][0-9]* passed'`.\n- [ ] **P2** The finish plan never checks out `main` in a linked worktree, removes it after a merge (a clean one through real git; a dirty or locked one is kept and named), keeps it on the human path, and is unchanged in the main checkout: `pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"finish plan\"` exits 0 with `--expect-output 'Tests +[1-9][0-9]* passed'`.\n- [ ] **P3** Rejecting case, offline: `start` refuses a ticket whose branch is checked out in another worktree and names it: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'git switch -q -c probe-other && git worktree add -q .wt-999 - && node tools/ticket.mjs start 999'` exits 1 (`--expect-exit 1`) with `--expect-output '#999 has a worktree at .*\\.wt-999'`. The `--git` copy's branch is `<branchPrefix>999-probe`; `-` is that branch.\n- [ ] **P4** Rejecting case: `start --worktree` removes a worktree it created when a later step fails, and keeps one it resumed: `pnpm exec vitest run tools/ticket/worktree.test.mjs -t \"rollback\"` exits 0 with `--expect-output 'Tests +[1-9][0-9]* passed'`.\n- [ ] **P5** `start <N> --worktree` against the stub `gh` in a scratch repo creates `<repo>-worktrees/<N>` on #N's branch with its dependencies installed and prints `worktree:` and `next:`, resumes on a second run, and refuses a directory that belongs to something else, naming it: `pnpm exec vitest run tools/ticket.test.mjs -t \"start --worktree\"` exits 0 with `--expect-output 'Tests +[1-9][0-9]* passed'`.\n- [ ] **P6** `pnpm gate --only format,lint,test,skills,agents-md,ratchet` exits 0 with `--expect-output '^gate: GREEN$'` (captured last, after the review).",
+  "frozenAt": "2026-11-22",
+  "changes": [
+    {
+      "at": "2026-11-22",
+      "hash": "edfae024223d52c2e3c2b12842154b1d4e97af704707eb53f5cafab78c9cd220",
+      "reason": "P3's command pipes start's output through sed to replace the copy's random temp path with <copy> (exit code kept via PIPESTATUS), so the transcript holds no temp path; P5 now also covers a symlinked worktrees directory and ship's finish inside the worktree (review round 1, finding 4)"
+    }
+  ]
+}

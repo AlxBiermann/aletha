@@ -11,7 +11,8 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
 1. **Start.** Read the ticket first (`gh issue view <N> --json body --jq .body`): `start` freezes
    its `## Proof criteria`. A criterion you cannot turn into a command is a ticket defect: tighten
    it now with `gh issue edit`, keeping its intent. Then `node tools/ticket.mjs start <N>`. If it
-   refuses, fix the cause it names.
+   refuses, fix the cause it names. In a session started in the ticket's own worktree (the
+   directory `start <N> --worktree` printed), this `start` resumes it; work and `ship` there.
 2. **Restate the proof.** For each criterion `P<n>`, write down the exact command whose exit code
    proves it before you write code. The criteria are frozen in `.trellis/evidence/<N>/criteria.json`.
    Change them after `start` only in the open: a criterion that still cannot become a command, a
