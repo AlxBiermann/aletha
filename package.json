@@ -17,6 +17,7 @@
     "dependency-cruiser": "^18",
     "eslint": "^10",
     "globals": "^17",
+    "playwright": "1.65.1",
     "prettier": "^3",
     "rolldown": "1.2.19",
     "typescript": "~6.0.3",
