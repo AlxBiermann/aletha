@@ -1,0 +1,7 @@
+$ node tools/gate/run.mjs --only boundaries,feature-map,map-drift,ratchet
+✔ boundaries
+✔ feature-map
+✔ map-drift
+✔ ratchet
+
+gate: GREEN
