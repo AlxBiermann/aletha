@@ -134,15 +134,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      # Browser for the proofs (#156): Chrome Headless Shell and FFmpeg, the builds the exact
-      # `playwright` version in pnpm-lock.yaml names, from Playwright's CDN (cdn.playwright.dev);
-      # `--with-deps` installs their OS libraries with apt. Uncached: restoring takes about as long as
-      # downloading, the OS libraries cannot be cached (https://playwright.dev/docs/ci), and a cache
-      # entry a PR-scope run saves is PR-controlled. Pull requests only: push runs re-run no proofs.
-      # Unit tests never launch a browser, so `pnpm gate` keeps running without one.
-      - name: Install the browser for proofs
-        if: github.event_name == 'pull_request'
-        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Gate, exec phase
         shell: bash
         run: |
@@ -153,6 +144,16 @@ jobs:
             echo "::error::the exec gate exited 0 but its last line is not 'gate: GREEN' (got: '$last')"
             exit 1
           fi
+      # Browser for the proofs (#156): Chrome Headless Shell and FFmpeg, the builds the exact
+      # `playwright` version in pnpm-lock.yaml names, from Playwright's CDN (cdn.playwright.dev);
+      # `--with-deps` installs their OS libraries with apt. Uncached: restoring takes about as long as
+      # downloading, the OS libraries cannot be cached (https://playwright.dev/docs/ci), and a cache
+      # entry a PR-scope run saves is PR-controlled. Pull requests only: push runs re-run no proofs.
+      # After the exec gate, so a unit test that launches a browser fails here too: only proofs
+      # may, and `pnpm gate` keeps running without a browser.
+      - name: Install the browser for proofs
+        if: github.event_name == 'pull_request'
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       # tools/evidence.mjs also strips tokens from the proof environment.
       - name: Re-run evidence
         if: github.event_name == 'pull_request'
