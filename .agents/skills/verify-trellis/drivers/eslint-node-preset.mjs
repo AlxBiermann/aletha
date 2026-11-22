@@ -19,17 +19,28 @@ function summarize(message) {
   return `${message.line}:${message.column} ${message.ruleId} ${name}`;
 }
 
+/** The messages of the one linted file in ESLint's JSON output; a `DriveFailure` otherwise. */
+function parseMessages(label, { code, stdout, stderr }) {
+  try {
+    const [result, ...rest] = JSON.parse(stdout);
+    if (!Array.isArray(result?.messages) || rest.length > 0) throw new Error("not one result");
+    return result.messages;
+  } catch (error) {
+    throw new DriveFailure(
+      `${label}: exit ${code}, no ESLint JSON result (${error.message})\n${stdout}${stderr}`,
+    );
+  }
+}
+
 /**
  * Lints one fixture from the repo root (ESLint writes nothing, so no temp copy) and fails unless
  * the exit code matches and the messages are exactly `expected`, each naming its fix.
  */
 function lint({ label, file, exit, expected }) {
   const shown = ["eslint", "--config", CONFIG, "--format", "json", file].join(" ");
-  const { code, stdout, stderr } = node(
-    [ESLINT, "--config", CONFIG, "--format", "json", file],
-    ROOT,
-  );
-  const messages = code === 2 ? [] : (JSON.parse(stdout)[0]?.messages ?? []);
+  const run = node([ESLINT, "--config", CONFIG, "--format", "json", file], ROOT);
+  const { code, stderr } = run;
+  const messages = parseMessages(label, run);
   const lines = messages.map(summarize);
   console.log(`## ${label}\n$ ${shown}\n${[...lines, stderr.trim()].filter(Boolean).join("\n")}`);
   console.log(`exit ${code}\n`);

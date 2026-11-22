@@ -17,19 +17,26 @@ status: verified
   to every file the consumer's config lints, tests included.
 - `trellis/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
-  `window` (dot, bracket, destructuring), a call as well as the function passed on
-  (`promisify(setTimeout)`); an import of one of the three names, a default or namespace import, a
-  re-export, a dynamic `import()` or a `require()` of `timers`, `node:timers`, `timers/promises`
-  or `node:timers/promises`. Scope analysis decides what is global: a parameter, variable, import
-  from elsewhere or script-level `var` of the same name is not reported. Not reported either:
-  `typeof setTimeout`, a type query, an assignment (`globalThis.setTimeout = fake`), type-only
-  imports, `clearTimeout` and friends, `AbortSignal.timeout(ms)`.
+  `window` (dot, bracket, destructuring in a declaration, assignment or parameter default), a call
+  as well as the function passed on (`promisify(setTimeout)`). It reports an import of one of the
+  three names, a default import (also `{ default as x }`), a namespace import, `promises` of
+  `timers`, a re-export, a dynamic `import()`, a `require()` and TypeScript's
+  `import x = require(…)` of `timers`, `node:timers`, `timers/promises` or `node:timers/promises`,
+  named by a string or a template literal without `${}`. Scope analysis decides what is global: a
+  parameter, variable, import from elsewhere or script-level `var` of the same name is not
+  reported. Not reported either: `typeof setTimeout`, `delete globalThis.setTimeout`, a type
+  position (`ReturnType<typeof setTimeout>`, `typeof setTimeout.__promisify__`), an assignment
+  (`globalThis.setTimeout = fake`), type-only imports, `clearTimeout` and friends,
+  `AbortSignal.timeout(ms)`. Out of reach: `self.setTimeout`, chains such as
+  `window.window.setTimeout`, and a timer taken through a value the rule cannot follow.
 - Message, with the timer (or `globalThis.setTimeout`, or the module for a whole-module import):
   "`setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that
   signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits."
 - `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
-  `. Fix: ` and text after it, every rule without `meta.messages` and every `configs.node` rule id
-  that is not `trellis/` plus a rule of the plugin; `src/plugin.test.ts` holds it at zero findings.
+  `. Fix: ` and text after it, every rule without `meta.messages`, every `configs.node` rule id
+  that is not one of the plugin's rules under the prefix the preset registers it as, and a preset
+  that does not register the plugin; `src/plugin.test.ts` holds it at zero findings and holds the
+  sources to `import type` for `eslint`.
 
 ## How to get to it (user POV)
 

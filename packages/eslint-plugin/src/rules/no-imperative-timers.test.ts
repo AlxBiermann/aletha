@@ -92,6 +92,21 @@ ruleTester.run("no-imperative-timers", noImperativeTimers, {
       code: "type Handle = ReturnType<typeof setTimeout>;",
       languageOptions: typescript,
     },
+    {
+      name: "a type query through a qualified name",
+      code: "type Promisified = typeof setTimeout.__promisify__;",
+      languageOptions: typescript,
+    },
+    {
+      name: "a type-only import-equals",
+      code: 'import type timers = require("node:timers");',
+      languageOptions: typescript,
+    },
+    { name: "deleting a fake from globalThis", code: "delete globalThis.setTimeout;" },
+    {
+      name: "a template literal with an expression names no module",
+      code: "const clock = await import(`node:timers${suffix}`);",
+    },
   ],
   invalid: [
     { name: "bare setTimeout", ...invalid("setTimeout(done, 100);", "setTimeout", "setTimeout") },
@@ -185,6 +200,80 @@ ruleTester.run("no-imperative-timers", noImperativeTimers, {
         "setTimeout",
         typescript,
       ),
+    },
+    {
+      name: "setInterval declared through languageOptions.globals",
+      ...invalid("setInterval(poll, 10);", "setInterval", "setInterval", {
+        globals: { setInterval: "readonly" },
+      }),
+    },
+    {
+      name: "setImmediate declared through languageOptions.globals",
+      ...invalid("setImmediate(next);", "setImmediate", "setImmediate", {
+        globals: { setImmediate: "readonly" },
+      }),
+    },
+    {
+      name: 'globalThis["setInterval"]',
+      ...invalid('globalThis["setInterval"](poll, 10);', "globalThis.setInterval", "globalThis"),
+    },
+    {
+      name: 'global["setImmediate"]',
+      ...invalid('global["setImmediate"](next);', "global.setImmediate", "global"),
+    },
+    {
+      name: "globalThis with a template-literal key",
+      ...invalid("globalThis[`setTimeout`](done, 10);", "globalThis.setTimeout", "globalThis"),
+    },
+    {
+      name: "setTimeout destructured from global in an assignment",
+      ...invalid("({ setTimeout: wait } = global);", "global.setTimeout", "setTimeout"),
+    },
+    {
+      name: "setTimeout destructured from globalThis as a parameter default",
+      ...invalid(
+        "function f({ setTimeout } = globalThis) {}",
+        "globalThis.setTimeout",
+        "setTimeout",
+      ),
+    },
+    {
+      name: "a default import written as a named import",
+      ...invalid('import { default as timers } from "node:timers";', "node:timers", "default"),
+    },
+    {
+      name: "a re-export of the default",
+      ...invalid('export { default } from "timers";', "timers", "default"),
+    },
+    {
+      name: "a renamed re-export of the default",
+      ...invalid(
+        'export { default as sleep } from "timers/promises";',
+        "timers/promises",
+        "default",
+      ),
+    },
+    {
+      name: "promises imported from node:timers",
+      ...invalid('import { promises } from "node:timers";', "node:timers/promises", "promises"),
+    },
+    {
+      name: "a dynamic import with a template literal",
+      ...invalid(
+        "const timers = await import(`node:timers/promises`);",
+        "node:timers/promises",
+        "import(",
+      ),
+    },
+    {
+      name: "a require with a template literal",
+      ...invalid("const timers = require(`timers`);", "timers", "require(", {
+        sourceType: "commonjs",
+      }),
+    },
+    {
+      name: "an import-equals require in TypeScript",
+      ...invalid('import timers = require("node:timers");', "node:timers", "import", typescript),
     },
   ],
 });

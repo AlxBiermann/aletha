@@ -6,9 +6,21 @@ import type { Rule, Scope } from "eslint";
 type Node = Rule.Node;
 type Reference = Scope.Reference;
 
+/** The fields of a key, literal or template node this rule reads; any ESTree node fits. */
+interface Key {
+  type: string;
+  name?: unknown;
+  value?: unknown;
+  expressions?: readonly unknown[];
+  quasis?: readonly { value: { cooked?: string | null | undefined } }[];
+}
+
 const TIMERS = new Set(["setTimeout", "setInterval", "setImmediate"]);
 const GLOBAL_OBJECTS = ["globalThis", "global", "window"];
 const TIMER_MODULES = new Set(["timers", "node:timers", "timers/promises", "node:timers/promises"]);
+// A parent that puts an identifier in a type, or `typeof`, `delete`: no run-time wait.
+const TYPE_POSITIONS = new Set(["TSTypeQuery", "TSQualifiedName"]);
+const INERT_OPERATORS = new Set(["typeof", "delete"]);
 
 const messages = {
   imperativeTimer:
@@ -35,27 +47,26 @@ function globalReferences(globalScope: Scope.Scope, name: string): Reference[] {
   return [...new Set([...unresolved, ...configured])];
 }
 
-/** The string value of a literal node, if it is one. */
-function stringValue(node: { type: string; value?: unknown }): string | undefined {
-  return node.type === "Literal" && typeof node.value === "string" ? node.value : undefined;
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue(node: Key): string | undefined {
+  if (node.type === "Literal") return typeof node.value === "string" ? node.value : undefined;
+  if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return undefined;
+  return node.quasis?.[0]?.value.cooked ?? undefined;
 }
 
 /** The name in `object.name`, `object["name"]`, `{ name }`, `{ "name": x }`, `import { name }`. */
-function staticName(
-  key: { type: string; name?: unknown; value?: unknown },
-  computed = false,
-): string | undefined {
+function staticName(key: Key, computed = false): string | undefined {
   if (computed || key.type !== "Identifier") return stringValue(key);
   return typeof key.name === "string" ? key.name : undefined;
 }
 
-/** A use that cannot wait: `typeof x`, a type query, or the target of an assignment. */
+/** A use that cannot wait: in a type, `typeof x`, `delete x.y`, or the target of an assignment. */
 function isInert(node: Node): boolean {
   const parent = node.parent;
   if (parent === null) return false;
-  if (parent.type === "UnaryExpression") return parent.operator === "typeof";
-  if (parent.type === "AssignmentExpression") return parent.left === node;
-  return (parent.type as string) === "TSTypeQuery";
+  if (TYPE_POSITIONS.has(parent.type)) return true;
+  if (parent.type === "UnaryExpression") return INERT_OPERATORS.has(parent.operator);
+  return parent.type === "AssignmentExpression" && parent.left === node;
 }
 
 /** A bare `setTimeout` read: a call, an argument, an alias. */
@@ -65,22 +76,42 @@ function bareTimer(ref: Reference): Finding | undefined {
   return { node, name: ref.identifier.name };
 }
 
+/** The pattern `object` is destructured into: `const {…} = o`, `({…} = o)`, `({…} = o) => …`. */
+function destructuringTarget(object: Node) {
+  const parent = object.parent;
+  if (parent?.type === "VariableDeclarator" && parent.init === object) return parent.id;
+  const assigned = parent?.type === "AssignmentExpression" || parent?.type === "AssignmentPattern";
+  return assigned && parent.right === object ? parent.left : undefined;
+}
+
+/** `{ setTimeout }` and `{ "setInterval": wait }` in the pattern a global object is taken into. */
+function destructuredTimers(object: Node, objectName: string): Finding[] {
+  const target = destructuringTarget(object);
+  if (target?.type !== "ObjectPattern") return [];
+  return target.properties.flatMap((property) => {
+    const name =
+      property.type === "Property" ? staticName(property.key, property.computed) : undefined;
+    if (name === undefined || !TIMERS.has(name)) return [];
+    return [{ node: asNode(property), name: `${objectName}.${name}` }];
+  });
+}
+
 /** `globalThis.setTimeout`, `window["setInterval"]`, or `const { setTimeout } = global`. */
 function memberTimers(ref: Reference): Finding[] {
   const object = asNode(ref.identifier);
   const parent = object.parent;
-  if (parent?.type === "MemberExpression" && parent.object === object) {
-    const name = staticName(parent.property, parent.computed);
-    if (name === undefined || !TIMERS.has(name) || isInert(parent)) return [];
-    return [{ node: parent, name: `${ref.identifier.name}.${name}` }];
+  if (parent?.type !== "MemberExpression" || parent.object !== object) {
+    return destructuredTimers(object, ref.identifier.name);
   }
-  if (parent?.type !== "VariableDeclarator" || parent.id.type !== "ObjectPattern") return [];
-  return parent.id.properties.flatMap((property) => {
-    const name =
-      property.type === "Property" ? staticName(property.key, property.computed) : undefined;
-    if (name === undefined || !TIMERS.has(name)) return [];
-    return [{ node: asNode(property), name: `${ref.identifier.name}.${name}` }];
-  });
+  const name = staticName(parent.property, parent.computed);
+  if (name === undefined || !TIMERS.has(name) || isInert(parent)) return [];
+  return [{ node: parent, name: `${ref.identifier.name}.${name}` }];
+}
+
+/** The timer module a source literal names, if any. */
+function timerModule(source: Key | null | undefined): string | undefined {
+  const module = source ? stringValue(source) : undefined;
+  return module !== undefined && TIMER_MODULES.has(module) ? module : undefined;
 }
 
 /** `require("node:timers")` through the global `require`. */
@@ -88,10 +119,8 @@ function requiredTimers(ref: Reference): Finding | undefined {
   const callee = asNode(ref.identifier);
   const call = callee.parent;
   if (call?.type !== "CallExpression" || call.callee !== callee) return undefined;
-  const [first] = call.arguments;
-  const module = first === undefined ? undefined : stringValue(first);
-  if (module === undefined || !TIMER_MODULES.has(module)) return undefined;
-  return { node: call, name: module };
+  const module = timerModule(call.arguments[0]);
+  return module === undefined ? undefined : { node: call, name: module };
 }
 
 /** Every finding that comes from a reference to a global name. */
@@ -104,7 +133,7 @@ function globalFindings(globalScope: Scope.Scope): Finding[] {
   return [...bare, ...members, ...required].filter((finding) => finding !== undefined);
 }
 
-/** `import type …` and `export type …` have no run-time effect. */
+/** `import type …`, `export type …` and `import { type x }` have no run-time effect. */
 function isTypeOnly(node: object): boolean {
   return (
     ("importKind" in node && node.importKind === "type") ||
@@ -112,16 +141,20 @@ function isTypeOnly(node: object): boolean {
   );
 }
 
-/** The timer module a source literal names, if any. */
-function timerModule(source: { type: string; value?: unknown } | null): string | undefined {
-  const module = source === null ? undefined : stringValue(source);
-  return module !== undefined && TIMER_MODULES.has(module) ? module : undefined;
+/**
+ * What a named import or re-export takes from a timer module: a timer by its name, `default` as
+ * the module, `promises` of `timers` as `timers/promises`; nothing else.
+ */
+function takenName(module: string, key: Key): string | undefined {
+  const name = staticName(key);
+  if (name === "default") return module;
+  if (name === "promises" && !module.endsWith("/promises")) return `${module}/promises`;
+  return name !== undefined && TIMERS.has(name) ? name : undefined;
 }
 
-/** The timer an import or re-export specifier names (`setTimeout`, `"setTimeout"`), if any. */
-function timerName(key: { type: string; name?: unknown; value?: unknown }): string | undefined {
-  const name = staticName(key);
-  return name !== undefined && TIMERS.has(name) ? name : undefined;
+/** The part of TypeScript's `import timers = require("node:timers")` this rule reads. */
+interface ImportEquals {
+  moduleReference: { type: string; expression?: Key };
 }
 
 export const noImperativeTimers: Rule.RuleModule = {
@@ -144,17 +177,20 @@ export const noImperativeTimers: Rule.RuleModule = {
         if (module === undefined || isTypeOnly(node)) return;
         for (const specifier of node.specifiers) {
           const name =
-            specifier.type === "ImportSpecifier" ? timerName(specifier.imported) : module;
-          if (name !== undefined && !isTypeOnly(specifier))
+            specifier.type === "ImportSpecifier" ? takenName(module, specifier.imported) : module;
+          if (name !== undefined && !isTypeOnly(specifier)) {
             report({ node: asNode(specifier), name });
+          }
         }
       },
       ExportNamedDeclaration(node) {
-        if (timerModule(node.source ?? null) === undefined || isTypeOnly(node)) return;
+        const module = timerModule(node.source);
+        if (module === undefined || isTypeOnly(node)) return;
         for (const specifier of node.specifiers) {
-          const name = timerName(specifier.local);
-          if (name !== undefined && !isTypeOnly(specifier))
+          const name = takenName(module, specifier.local);
+          if (name !== undefined && !isTypeOnly(specifier)) {
             report({ node: asNode(specifier), name });
+          }
         }
       },
       ExportAllDeclaration(node) {
@@ -164,6 +200,12 @@ export const noImperativeTimers: Rule.RuleModule = {
       ImportExpression(node) {
         const module = timerModule(node.source);
         if (module !== undefined) report({ node, name: module });
+      },
+      TSImportEqualsDeclaration(node: Node) {
+        const { moduleReference } = node as unknown as ImportEquals;
+        if (moduleReference.type !== "TSExternalModuleReference" || isTypeOnly(node)) return;
+        const module = timerModule(moduleReference.expression);
+        if (module !== undefined) report({ node: asNode(node), name: module });
       },
       "Program:exit"() {
         const globalScope = context.sourceCode.scopeManager.globalScope;
