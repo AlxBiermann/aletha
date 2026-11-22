@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 215,
+  "hash": "0fa4669b4dcaa6c0a23bfdc4860ff38de50246d6415edcaf631c6af458909ae4",
+  "criteria": "- [ ] **P1** `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"SIGTERM\"` exits 0 with output matching `Tests +2 passed`: the existing SIGTERM test and the new one (a SIGTERM raised while the check is being spawned still kills its group).\n- [ ] **P2** The new test fails on the runner of 5cae8c7: in a git copy with `packages/cli/src/gate/run-exec.ts` from 5cae8c7, `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"being spawned\"` exits 1.\n- [ ] **P3** `rg -n \"SLOW_TESTS|attempt < 50\" packages/cli/src/gate/run.test.ts` exits 1.\n- [ ] **P4** `node .agents/skills/verify-trellis/scripts/drive.mjs gate-run` exits 0.\n- [ ] **P5** `pnpm gate` exits 0.",
+  "frozenAt": "2026-11-22",
+  "changes": []
+}
