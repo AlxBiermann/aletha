@@ -1,0 +1,101 @@
+## update --init writes the default baseline from the two-violation fixture
+$ trellis ratchet update --init --eslint-json two-violations.json   (cwd: temp copy)
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+exit 0
+ok
+
+$ cat .trellis/baseline.json
+{
+  "schema": 1,
+  "counts": {
+    "src/a.ts": {
+      "no-unused-vars": 1
+    },
+    "src/b.ts": {
+      "eqeqeq": 1
+    }
+  }
+}
+
+## check accepts the counts the baseline was made from and prints no message lines
+$ trellis ratchet check --eslint-json two-violations.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline .trellis/baseline.json
+exit 0
+ok
+
+## check rejects a new violation, names its file, rule and counts, and shows its message
+$ trellis ratchet check --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## update refuses a grown count and shows its message
+$ trellis ratchet update --eslint-json three-violations.json   (cwd: temp copy)
+src/c.ts: prefer-const 1 > 0 allowed
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+ratchet update refused: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+ratchet update: nothing written to .trellis/baseline.json
+exit 1
+ok
+
+## the refused update left the baseline byte-identical
+ok
+
+## check lists at most five messages per offender, in file order, then the rest's count
+$ trellis ratchet check --eslint-json seven.json   (cwd: temp copy)
+src/c.ts: prefer-const 7 > 0 allowed
+  src/c.ts:2:1 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:2:5 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:4:8 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:7:3 'total' is never reassigned. Use 'const' instead.
+  src/c.ts:9:1 'total' is never reassigned. Use 'const' instead.
+  … 2 more
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+exit 1
+ok
+
+## check fails on a parse error (no rule id)
+$ trellis ratchet check --eslint-json parse-error.json   (cwd: temp copy)
+src/c.ts:4:12 no rule id: Parsing error: Unexpected token )
+ratchet check failed: 0 count(s) above the baseline, 1 message(s) without a rule id
+fix: a message without a rule id comes from ESLint itself: fix the syntax error, remove the unused disable directive, or stop passing ignored files
+exit 1
+ok
+
+## update --init refuses an existing baseline
+$ trellis ratchet update --init --eslint-json one-violation.json   (cwd: temp copy)
+ratchet update --init: .trellis/baseline.json exists; run `trellis ratchet update` to lower it
+exit 1
+ok
+
+## absolute paths outside the working directory are rejected
+$ trellis ratchet check --eslint-json outside.json   (cwd: temp copy)
+eslint json invalid: outside.json: file(s) outside the working directory; run trellis from the directory ESLint ran in
+  "/elsewhere/src/a.ts"
+  "/elsewhere/src/b.ts"
+  "/elsewhere/src/c.ts"
+exit 1
+ok
+
+## absolute paths under the working directory count as repo-relative ones
+$ trellis ratchet check --eslint-json absolute-one.json   (cwd: temp copy)
+ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline .trellis/baseline.json; 1 count(s) below it, run `trellis ratchet update` to lower it
+exit 0
+ok
+
+## update lowers the baseline to the fixed state
+$ trellis ratchet update --eslint-json absolute-one.json   (cwd: temp copy)
+lowered: src/a.ts: no-unused-vars 1 → 0
+ratchet update: wrote .trellis/baseline.json, 1 count(s) lowered, 1 violation(s) remain
+exit 0
+ok
+
+## the baseline now holds only the remaining violation
+ok
+
+drive ratchet: ok

@@ -226,7 +226,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     checkout. A ticket file of `new --status Ready` has no issue yet and always meets the grammar.
     Legacy Scopes are rewritten when groomed or started; nothing converts them in bulk.
   - **A promise, not an enforcement.** The parsed Scope is what the ticket says its PR will
-    change, read by tools that plan work (#160 is to keep tickets with overlapping Scope apart).
+    change, read by tools that plan work (`next` and `start` keep tickets with overlapping Scope
+    apart, see "Worktrees", "Parallel work").
     Nothing compares a PR's changed files with it, and the merge path is decided by the diff
     (`protected-paths`, `agentPaths`), never by the Scope. #196 would make `ship` report changed
     files outside the Scope.
@@ -1113,11 +1114,58 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` decides how many tickets may
     be In progress at once: 5 (owner decision of 2026-11-22, #195), so a sixth `start` refuses.
     A ticket worked next to others is started with `start <N> --worktree`, and each session's
-    working directory is its ticket's worktree; nothing forces that. Not yet controlled: until
-    #160 nothing in the tools keeps two tickets with overlapping Scope apart (#158 makes the Scope
-    machine-readable), so whoever starts tickets picks ones that change different files; until
-    #157 a PR whose branch fell behind `main` while `ship` waited is shipped again by its own
-    session; and sessions on one machine are not isolated from each other (#132).
+    working directory is its ticket's worktree; nothing forces that.
+    - **Overlapping Scope (#160).** A ticket is in flight while its issue is open and its Status
+      is `In progress` or `In review`: its PR changes its files until it merges, and an In-review
+      PR waiting for the owner holds them for hours. `Ready`, `Backlog` (also a ticket parked with
+      `block`) and closed tickets occupy nothing. `next` skips a Ready ticket with closed blockers
+      whose `## Scope` overlaps a ticket in flight, one line each:
+      ``skip #<c> <title>: Scope overlaps #<f> (<status>, <PR URL or "no PR">) on `<a>` ∩ `<b>`[, …][; #<f2> …]``,
+      and when it skipped some and none is left it refuses with
+      `every Ready ticket with closed blockers overlaps work in flight (skipped: #<c>, …)`; a
+      trusted `main-red` issue still comes first, overlap or not. `start` on a Ready ticket that
+      is no trusted `main-red` (never on a resume) refuses an overlap before it fetches, branches,
+      writes a status or comments: `#<n>'s Scope overlaps work in flight:` and one line per ticket
+      in flight, `  #<f> (<status>, <PR URL or "no PR">) on …`; the next step names waiting for
+      those merges, `next`, and `start <n> --allow-overlap "<reason>"`. That flag is the only
+      override (no environment variable): `start` posts and prints the issue comment
+      ``Started with overlapping Scope: #<f> `<a>` ∩ `<b>`[; …]`` / `Reason: <reason>`, and `ship`
+      turns the newest such comment by the code owner or by the login that runs `start` (the
+      App's bot, or the ambient login under the shared identity) into an owner to-do (whichever
+      PR merges second may need another `ship`). `start --worktree` checks in the main checkout
+      and hands the flag on to the worktree's own `start`, which comments once.
+    - **The overlap rule.** `globsOverlap` in `tools/ticket/scope.mjs`: two globs overlap when
+      some path matches both. For the policy's glob subset this is decided by a search over pairs
+      of positions in the two patterns, memoised: first over segments (a `**` segment matches zero
+      or more segments), then over the characters of two segments (`*` matches zero or more, `?`
+      exactly one character other than `/`), with case ignored the way `tools/lib/glob.mjs`'s `i`
+      flag ignores it. It is exact except for one corner where it errs towards overlap: a trailing
+      `**` also matches zero segments, so `a/**` overlaps `a`. `scopeOverlap` reports
+      every overlapping pair of entries except two `shared:` ones: two tickets may append to one
+      seam at once, at the price of a merge conflict or a stale review on the second PR, which
+      `ship` reports (`merging origin/main failed`, a red `gate:review`). A missing or unparseable
+      Scope (on 2026-11-22: prose in 35 of 76 open tickets, 4 of them Ready and 1 In progress;
+      none in 20 Backlog tickets) counts as `**`, with a line
+      `warning: #<n> has no machine-readable Scope (…); treated as overlapping everything. Rewrite it: gh issue edit <n> -R <repo> --body-file <file>`:
+      such a ticket starts only while nothing is in flight, and while in flight it holds every
+      other start back. The case table is `tools/ticket/scope.test.mjs`.
+    - **Cost.** `next`: one `gh issue list --state open --json number,title,state,body` (the
+      bodies of the Ready candidates and of the tickets in flight) instead of one `gh issue view`
+      per candidate, and one `gh pr list` only when it skips a candidate. `start` on a Ready
+      ticket: one `gh issue list` when another ticket is in flight (none otherwise) and one
+      `gh pr list` only when it refuses; `--worktree` checks in both checkouts. `ship` adds
+      `comments` to the issue view it makes anyway, plus one `gh api user` under the shared
+      identity when an override comment exists. The issue list refuses at 1000 open issues,
+      as the label tracker does.
+    - **How the orchestrator picks parallel tickets.** Run `next`, start what it names with
+      `start <N> --worktree`, and repeat until `next` refuses or the WIP limit does. A skipped
+      ticket waits for the named one to merge; `--allow-overlap` only when the owner wants both
+      now. A Ready ticket whose Scope is still prose waits for an empty board: rewrite it as
+      bullets to run it beside others.
+    - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
+      (#196). Until #157 a PR whose branch fell behind `main` while `ship` waited is shipped
+      again by its own session, and sessions on one machine are not isolated from each other
+      (#132).
 
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,

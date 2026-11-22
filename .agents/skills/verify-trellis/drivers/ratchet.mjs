@@ -1,7 +1,9 @@
 // Driver of features/ratchet.md: `trellis ratchet check|update`. Contract: ../SKILL.md.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DriveFailure, expectRun, withFixtures } from "../scripts/drive.mjs";
+import { DriveFailure, expectExact, expectRun, withFixtures } from "../scripts/drive.mjs";
+
+const MESSAGE = "'total' is never reassigned. Use 'const' instead.";
 
 export const fixtures = [
   "ratchet/two-violations.json",
@@ -29,31 +31,69 @@ export default function drive() {
     });
     const initial = readFileSync(baseline, "utf8");
     process.stdout.write(`$ cat .trellis/baseline.json\n${initial}\n`);
-    expectRun({
-      label: "check accepts the counts the baseline was made from",
+    expectExact({
+      label: "check accepts the counts the baseline was made from and prints no message lines",
       args: ["ratchet", "check", "--eslint-json", "two-violations.json"],
       cwd: dir,
       exit: 0,
-      includes: ["ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline"],
+      out: "ratchet ok: 3 file(s) linted, 2 violation(s) within the baseline .trellis/baseline.json\n",
     });
     expectRun({
-      label: "check rejects a new violation and names its file, rule and counts",
+      label:
+        "check rejects a new violation, names its file, rule and counts, and shows its message",
       args: ["ratchet", "check", "--eslint-json", "three-violations.json"],
       cwd: dir,
       exit: 1,
       includes: [
-        "src/c.ts: prefer-const 1 > 0 allowed",
+        `src/c.ts: prefer-const 1 > 0 allowed\n  src/c.ts:2:5 ${MESSAGE}\nratchet check failed`,
         "fix: fix the new violation at its cause; the baseline only shrinks",
       ],
     });
     expectRun({
-      label: "update refuses a grown count",
+      label: "update refuses a grown count and shows its message",
       args: ["ratchet", "update", "--eslint-json", "three-violations.json"],
       cwd: dir,
       exit: 1,
-      includes: ["nothing written to .trellis/baseline.json"],
+      includes: [
+        `src/c.ts: prefer-const 1 > 0 allowed\n  src/c.ts:2:5 ${MESSAGE}\n`,
+        "nothing written to .trellis/baseline.json",
+      ],
     });
     expectBaseline("the refused update left the baseline byte-identical", initial);
+    // Seven messages of one rule in one file, out of file order: the first five by line, then
+    // column, and a count of the rest.
+    const three = JSON.parse(readFileSync(join(dir, "three-violations.json"), "utf8"));
+    const [template] = three[2].messages;
+    const spots = [
+      [9, 1],
+      [2, 5],
+      [7, 3],
+      [2, 1],
+      [11, 2],
+      [4, 8],
+      [13, 1],
+    ];
+    three[2].messages = spots.map(([line, column]) => ({ ...template, line, column }));
+    writeFileSync(join(dir, "seven.json"), JSON.stringify(three));
+    expectRun({
+      label: "check lists at most five messages per offender, in file order, then the rest's count",
+      args: ["ratchet", "check", "--eslint-json", "seven.json"],
+      cwd: dir,
+      exit: 1,
+      includes: [
+        "src/c.ts: prefer-const 7 > 0 allowed\n" +
+          [
+            [2, 1],
+            [2, 5],
+            [4, 8],
+            [7, 3],
+            [9, 1],
+          ]
+            .map(([line, column]) => `  src/c.ts:${line}:${column} ${MESSAGE}\n`)
+            .join("") +
+          "  … 2 more\nratchet check failed",
+      ],
+    });
     expectRun({
       label: "check fails on a parse error (no rule id)",
       args: ["ratchet", "check", "--eslint-json", "parse-error.json"],

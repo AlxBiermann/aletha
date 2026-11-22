@@ -342,16 +342,17 @@ function withIdentity(body, { facts, hits, policy }) {
  * `{ summary, fallback }` of `summaryDecision`; `evidence`, `hits`, `review` and `criteria` as
  * `renderPrBody` takes them; `frozen`, the validated `criteria.json` (null: none); `facts`, the
  * identity `ship` acts as; `opener`, the login that opened the PR (null: the shared login);
- * `policy`.
+ * `overlap`, the to-do of `overlapTodo` (absent or null: none); `policy`.
  */
 export function shipPrBody(parts, plan) {
-  const { issue, summary, hits, review, frozen, facts, opener, policy } = parts;
+  const { issue, summary, hits, review, frozen, facts, opener, overlap, policy } = parts;
   const todos = ownerTodos({
     plan,
     hits,
     opener,
     codeOwner: policy.codeOwner,
     criteriaChanges: frozen?.changes.length ?? 0,
+    overlap,
     review,
     afterMerge: summary.summary?.afterMerge ?? [],
   });
