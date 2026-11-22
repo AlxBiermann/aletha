@@ -275,9 +275,7 @@ describe("planCheck: built-in checks", () => {
     expect(lintPlan.expect.missing).toBe(
       "trellis map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)",
     );
-    expect(driftPlan.expect.line.test("map drift ok: 3 map file(s), 0 changed file(s)")).toBe(
-      true,
-    );
+    expect(driftPlan.expect.line.test("map drift ok: 3 map file(s), 0 changed file(s)")).toBe(true);
     expect(driftPlan.expect.missing).toMatch(/^trellis map drift exited 0 without its result/);
   });
 

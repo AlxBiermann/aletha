@@ -1,0 +1,16 @@
+$ node tools/gate/run.mjs --only format,lint,typecheck,test,boundaries,feature-map
+✖ format
+✔ lint
+✔ typecheck
+✔ test
+✔ boundaries
+✔ feature-map
+
+✖ format
+Checking formatting...
+[warn] packages/core/src/gate-config.test.ts
+[warn] Code style issues found in the above file. Run Prettier with --write to fix.
+fix: pnpm gate --fix
+
+gate: RED (format)
+[ELIFECYCLE] Command failed with exit code 1.
