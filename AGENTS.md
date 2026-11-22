@@ -15,6 +15,8 @@ ticket per session; one ticket in progress repo-wide.
 
 Done means `ship` printed `merged` or `awaiting human merge`. Never report done on your own judgment.
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
+A ticket of its own worktree: `node tools/ticket.mjs start <N> --worktree` in the main checkout,
+then a session in the directory it prints (`docs/architecture.md`, "Worktrees").
 Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"` in
 `.trellis/policy.json`): sessions start through the launcher,
 `node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see

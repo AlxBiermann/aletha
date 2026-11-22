@@ -1016,6 +1016,46 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   environment. Under `identity.agent: shared` the launcher warns that the ticket tools' board
   calls still need the owner's login (#127, #130); sessions started without it are unchanged.
 
+- **Worktrees (#163).** A ticket can live in a linked git worktree of its own, so two sessions
+  work two tickets on one machine without sharing a working tree, and the main checkout (the
+  owner's) stays on `main` and clean. `node tools/ticket.mjs start <N> --worktree`, run in any
+  checkout (normally the main one), uses `<parent>/<name>-worktrees/<N>` beside the main checkout
+  (`~/Develop/trellis` → `~/Develop/trellis-worktrees/163`). It refuses, before the identity
+  mints and before any network call, when #N's branch is checked out in another worktree (also
+  the current checkout) or that directory belongs to something else (a plain directory, a
+  worktree on another branch, a registered worktree whose directory is gone), naming it; a
+  worktree there on #N's branch or detached is resumed. Then it runs `start`'s refusals but
+  "working tree clean", fetches, adds the worktree detached at `origin/main`, runs
+  `pnpm install --frozen-lockfile --prefer-offline` in it and the worktree's own
+  `node tools/ticket.mjs start <N>` there (which checks out the branch as plain `start` does:
+  local, remote, or new from `origin/main`), and prints `worktree: <dir>` and the session line,
+  `next: cd <dir> && node tools/identity/agent-session.mjs -- <omp|claude>` (under `shared`, the
+  harness alone). If the install or that `start` fails, a worktree it added is removed again
+  (`git worktree remove`, never `--force`). Plain `start <N>` refuses too when #N's branch is
+  checked out in another worktree, so the single-checkout flow keeps working beside it.
+  - **Shared and not shared.** Repository config is shared: `core.hooksPath` is the relative
+    `.githooks`, which git resolves in the root of the worktree a hook runs in, so each worktree
+    runs its own `pre-push`. Per worktree: `node_modules` (without it every gate check that needs
+    a tool is red with `<root>/node_modules/.bin/<tool> not found; run pnpm install in <root>`),
+    `.trellis/.cache/` (the stop hook's `stop-last` and `blocked-<N>`; `block <N>` writes its
+    marker into the worktree that holds #N's branch), and other ignored files. Every tool takes
+    `ROOT` from its own file, so evidence, `with-copy.mjs`, the stop hook and the launcher act on
+    the worktree they run from.
+  - **`ship` in a linked worktree** never runs `git checkout main` (the main checkout has it).
+    After `merged:` it removes its own worktree and then the local branch through the main
+    checkout (`git -C <main> worktree remove <dir>`, `git -C <main> branch -D <branch>`), as its
+    last step; git refuses a dirty or locked worktree, which stays with a line naming it and the
+    commands that remove it. On the human path the worktree stays (the ticket may need another
+    `ship`); after the merge, `ship` there again finds the merged PR, marks the ticket Done and
+    removes the worktree. No path needs `git worktree prune`. Nothing updates the main checkout's
+    local `main`: `start` branches from the fetched `origin/main`, and the owner pulls when he
+    wants. In the main checkout `ship` behaves as before.
+  - **Parallel work.** `wip.maxInProgress` in `.trellis/policy.json` still decides how many
+    tickets may be In progress; at 1, a second `start --worktree` refuses. Each session's working
+    directory is its ticket's worktree. Not yet controlled: two tickets that change the same files
+    (#158, #160), `ship` catching up when `main` moves during its wait (#157), and isolation
+    between sessions on one machine (#132).
+
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,
   in their output (`acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")`)
