@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@trellis/core";
 import type { CollectedRun, ListedJob, SnapshotRun } from "@trellis/core";
-import { RateLimited } from "./github-api.ts";
-import type { GithubApi, Reply } from "./github-api.ts";
+import { RateLimited } from "../github/index.ts";
+import type { GithubApi, Reply } from "../github/index.ts";
 
 /** The runs of the snapshot `--out` held before this fetch, and why none when it held some file. */
 export interface PreviousRuns {

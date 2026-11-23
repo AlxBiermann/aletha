@@ -12,7 +12,7 @@ import { PULLS_QUERY, parseGithubSnapshot, serializeGithubSnapshot } from "@trel
 import { afterEach, describe, expect, it } from "vitest";
 import { runFetch } from "./fetch.ts";
 import type { FetchContext, FetchOptions } from "./fetch.ts";
-import type { FetchFn } from "./github-api.ts";
+import type { FetchFn } from "../github/index.ts";
 
 const API = resolve(import.meta.dirname, "../../../../fixtures/metrics/api");
 const fixture = (name: string) => readFileSync(join(API, name), "utf8");
