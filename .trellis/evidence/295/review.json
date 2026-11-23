@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 295,
+  "reviewer": "omp task Ticket295.Review295",
+  "changedHash": "9f87e83bbb413127cbaa122d8dab8d9c1b00f76575abf3f90c3dd55ef5a5b451",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/correction-github-api.ts",
+      "line": 20,
+      "summary": "THREAD_PAGE does not request the first comment's `state` (PullRequestReviewCommentState PENDING|SUBMITTED). An unsubmitted draft thread visible to the token's owner can probably be stored as a `human` thread start, unlike the PENDING reviews that are left out. Request `state`, drop PENDING in `threadsOf` and add a test. (Not checked against the live API.)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/index.ts",
+      "line": 49,
+      "summary": "New barrel exports have no importer outside core (AUTHOR_KINDS, PULL_STATES, REVIEW_STATES, CORRECTION_SNAPSHOT_SCHEMA, authorKind, and the types CollectedSignals, CorrectionPull, CorrectionReview, CorrectionThread, AuthorKind), against checklist 14. Export them when #298 imports them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/fetch.ts",
+      "line": 96,
+      "summary": "gitOutput, repoOf, outOf, writeSnapshot and the planFetch checks copy metrics/fetch.ts almost line for line, and re-implement `originUrl`/`repoRoot` from metrics/git.ts. Move the shared parts into packages/cli/src/github/ and use them from both commands.",
+      "resolution": "ticket:#318"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/fetch.ts",
+      "line": 230,
+      "summary": "`completeFrom` decides the later `since` but is private to the CLI, and its null case (last update read is today, so nothing is written) has no test. Move it to core as a pure exported function and test both cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-github.test.ts",
+      "line": 63,
+      "summary": "`firstPage()` is a hand-made copy of graphql-page-1.json (different cursors and logins), and `expected()` is built by the code under test. Read fixtures/corrections/api/*.json and compare with expected-snapshot.json instead.",
+      "resolution": "wontfix: core tests may not read files (gate:boundaries core-is-pure forbids node:fs in core); the CLI test compares the fixtures with expected-snapshot.json."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-github.ts",
+      "line": 2,
+      "summary": "The header comment says `collect --github` reads the snapshot, but that command arrives only in #298. Say it will read it, as summary.md does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 115,
+      "summary": "The new Repo-contracts row puts '(git-ignored)' in the last column, while the metrics row next to it puts it in the path column. Use the same layout.",
+      "resolution": "wontfix: putting it in the path column widens the first column and rewrites every row of the table; the last column says it."
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/295/summary.md",
+      "line": 21,
+      "summary": "The two 'Decided without asking' bullets describe the [bot]-login rule, the bot-before-pr-author order, the deleted-account rule and filtering by last update, all of which the ticket already specifies. Move them out of the deviations section.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+correct propose: fixtures/corrections/proposals/one-occurrence.json: test-timeout-under-load refused; check not run
+  sources: 1 occurrence (AlxBiermann/trellis#167) of test-timeout-under-load in the queue; a proposal needs at least 2 distinct occurrences (sources of one issue, pull request, review record or commit count once)
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"

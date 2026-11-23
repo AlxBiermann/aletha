@@ -1,0 +1,8 @@
+{"date":"2026-11-01","class":"missing-evidence","source":"https://github.com/acme/widgets/pull/3","note":"Shipped without a proof run.","rule":null}
+{"date":"2026-11-04","class":"missing-evidence","source":"https://github.com/acme/widgets/pull/6","note":"A criterion had no captured run.","rule":null}
+{"date":"2026-11-05","class":"wrong-layer","source":"https://github.com/acme/widgets/pull/9#discussion_r101","note":"A review comment: the parser sits in the CLI, not in core.","rule":null}
+{"date":"2026-11-05","class":"wrong-layer","source":"https://github.com/acme/widgets/pull/9#pullrequestreview-202","note":"The requested change on the same pull request: move the parser to core.","rule":null}
+{"date":"2026-11-02","class":"guard-parses-shell-loosely","source":"https://github.com/acme/widgets/issues/4","note":"The command guard let a wrapped force-push through.","rule":"hook:command-guard"}
+{"date":"2026-11-05","class":"guard-parses-shell-loosely","source":"https://github.com/acme/widgets/issues/7","note":"The command guard missed a flag before the subcommand.","rule":null}
+{"date":"2026-11-06","class":"unclassified","source":"https://github.com/acme/widgets/commit/1111111111111111111111111111111111111111","note":"revert: Revert \"feat: cache\"","rule":null}
+{"date":"2026-11-07","class":"unclassified","source":"https://github.com/acme/widgets/commit/2222222222222222222222222222222222222222","note":"revert: Revert \"feat: retry\"","rule":null}
