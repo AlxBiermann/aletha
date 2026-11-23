@@ -5,6 +5,7 @@ import {
   CORRECTIONS_PATH,
   CorrectionError,
   DISMISSED,
+  REVIEW_RECORD_GLOB,
   SIGNAL_PREFIXES,
   UNCLASSIFIED,
   awaitingTriage,
@@ -162,21 +163,25 @@ export interface CollectOptions {
 
 /**
  * Reads the review records (`.trellis/evidence/<N>/review.json`) each commit of `ref` added, by
- * SHA, in one `git log`; the record's text is read at that commit only when asked for.
+ * SHA, in one `git log` with the root commit and rename detection as `diffOf` has them (a moved
+ * record is not new); the record's text is read at that commit only when asked for.
  */
 function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview[] {
   const log = git(
     [
       "-c",
       "log.showSignature=false",
+      "-c",
+      "log.showRoot=true",
       "log",
       ref,
       "--no-merges",
+      "--find-renames",
       "--diff-filter=A",
       "--name-only",
       "--format=%x00%H",
       "--",
-      ":(glob).trellis/evidence/*/review.json",
+      `:(glob)${REVIEW_RECORD_GLOB}`,
     ],
     root,
   );

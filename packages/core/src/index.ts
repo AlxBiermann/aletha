@@ -46,7 +46,7 @@ export {
   parseReviewAdditions,
   unquoteGitPath,
 } from "./correction-collect.ts";
-export type { AddedReview, CollectResult, CommitHistory } from "./correction-collect.ts";
+export type { AddedReview, CommitHistory } from "./correction-collect.ts";
 export {
   EVIDENCE_ROOT,
   EvidenceError,
@@ -200,8 +200,7 @@ export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
-export { ReviewError, parseReviewRecord } from "./review.ts";
-export type { ReviewFinding, ReviewRecord } from "./review.ts";
+export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
 export {
   STOP_BLOCK_CAP,
   STOP_STATE_PATH,

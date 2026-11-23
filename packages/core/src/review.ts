@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EVIDENCE_ROOT, evidenceDir } from "./evidence.ts";
 
 // The review record of an issue: `.trellis/evidence/<N>/review.json`, written by the author from
 // the findings of a second agent (skill `review-pr`). The reference is Stage 0's `validateReview`
@@ -7,7 +8,10 @@ import { z } from "zod";
 // `fixtures/review/cases.json`. Whether `changedHash` matches the branch's change is IO and stays
 // with Stage 0.
 
-const RECORD_PATH = /^\.trellis\/evidence\/([1-9]\d*)\/review\.json$/;
+const REVIEW_FILE = "review.json";
+
+/** Glob (`*` within one path segment) of every issue's review record path. */
+export const REVIEW_RECORD_GLOB = `${EVIDENCE_ROOT}*/${REVIEW_FILE}`;
 
 /** Finding severities, most severe first. */
 const REVIEW_SEVERITIES = ["blocker", "major", "minor", "nit"] as const;
@@ -21,44 +25,53 @@ const RESOLUTION_MESSAGE = `must be ${RESOLUTION_FORMAT}`;
 
 /** `N` of the path `.trellis/evidence/<N>/review.json` (`N` a positive safe integer), else null. */
 export function reviewRecordIssue(path: string): number | null {
-  const issue = Number(RECORD_PATH.exec(path)?.[1]);
-  return Number.isSafeInteger(issue) && issue > 0 ? issue : null;
+  const issue = Number(path.slice(EVIDENCE_ROOT.length, -`/${REVIEW_FILE}`.length));
+  const valid = Number.isSafeInteger(issue) && issue > 0;
+  return valid && path === `${evidenceDir(issue)}${REVIEW_FILE}` ? issue : null;
 }
 
 /** A string with a non-whitespace character; the value itself stays as written. */
 const nonBlank = (message: string) =>
   z.string({ error: message }).refine((s) => s.trim() !== "", message);
 
-const findingSchema = z.strictObject({
-  severity: z.enum(REVIEW_SEVERITIES, { error: `must be one of ${REVIEW_SEVERITIES.join(", ")}` }),
-  file: nonBlank("must be a non-empty string"),
-  line: z
-    .number({ error: "must be a positive integer or null" })
-    .refine((n) => Number.isInteger(n) && n > 0, "must be a positive integer or null")
-    .nullable(),
-  summary: nonBlank("must be a non-empty string"),
-  resolution: z
-    .string({ error: RESOLUTION_MESSAGE })
-    .regex(RESOLUTION, RESOLUTION_MESSAGE)
-    .optional(),
-});
+const findingSchema = z.strictObject(
+  {
+    severity: z.enum(REVIEW_SEVERITIES, {
+      error: `must be one of ${REVIEW_SEVERITIES.join(", ")}`,
+    }),
+    file: nonBlank("must be a non-empty string"),
+    line: z
+      .number({ error: "must be a positive integer or null" })
+      .refine((n) => Number.isInteger(n) && n > 0, "must be a positive integer or null")
+      .nullable(),
+    summary: nonBlank("must be a non-empty string"),
+    resolution: z
+      .string({ error: RESOLUTION_MESSAGE })
+      .regex(RESOLUTION, RESOLUTION_MESSAGE)
+      .optional(),
+  },
+  { error: "must be an object" },
+);
 
 /** The schema of the record of `issue`: its `issue` key must name it. */
 function recordSchema(issue: number): z.ZodType<ReviewRecord> {
-  return z.strictObject({
-    schema: z.literal(1, { error: "must be 1" }),
-    issue: z.literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
-    reviewer: nonBlank("must name the harness and agent that reviewed"),
-    changedHash: z
-      .string({ error: "must be 64 lowercase hex characters" })
-      .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
-    verdict: z.enum(["approve", "changes-requested"], {
-      error: 'must be "approve" or "changes-requested"',
-    }),
-    findings: z.array(findingSchema, {
-      error: "must be an array (empty when the reviewer found nothing)",
-    }),
-  });
+  return z.strictObject(
+    {
+      schema: z.literal(1, { error: "must be 1" }),
+      issue: z.literal(issue, { error: `must be ${String(issue)}, the issue of its folder` }),
+      reviewer: nonBlank("must name the harness and agent that reviewed"),
+      changedHash: z
+        .string({ error: "must be 64 lowercase hex characters" })
+        .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters"),
+      verdict: z.enum(["approve", "changes-requested"], {
+        error: 'must be "approve" or "changes-requested"',
+      }),
+      findings: z.array(findingSchema, {
+        error: "must be an array (empty when the reviewer found nothing)",
+      }),
+    },
+    { error: "must be a JSON object" },
+  );
 }
 
 export type ReviewFinding = z.infer<typeof findingSchema>;
