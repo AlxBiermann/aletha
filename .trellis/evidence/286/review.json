@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 286,
+  "reviewer": "omp task Ticket286.Review286",
+  "changedHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts",
+      "line": 46,
+      "summary": "The `contextIsolation` risk text says \"the sandbox goes off with it\", which is wrong. Electron's docs (WebPreferences `sandbox`, and the sandbox tutorial line \"Sandboxing is also disabled whenever Node.js integration is enabled\") tie the sandbox to `nodeIntegration`, not `contextIsolation`. Fix: drop that clause from `contextIsolation` and add \"and the sandbox goes off\" to the `nodeIntegration` risk.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts",
+      "line": 258,
+      "summary": "`unsafeOptions` reports a key even when a later duplicate key or a later spread overrides it. `{ sandbox: false, sandbox: true }` and `{ sandbox: false, ...safe }` are both reported (probe), unlike `propertyValue`, where the last property wins, and against the ticket's rule that what it cannot see is not reported. Fix: check only the last property per key, skip keys that a later spread may override, and add both as accepting test cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts",
+      "line": 170,
+      "summary": "A real `require` made by `createRequire(import.meta.url)` is treated like a local fake `require`, so `const { BrowserWindow } = require(\"electron\")` after it is not reported (probe). Fix: also accept a local `require` whose sole initialiser is `createRequire(…)` from `node:module` or `module`, or list this form under \"Out of reach\" in the feature map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts",
+      "line": 25,
+      "summary": "The exported interface `UnsafeOption` has no importer (checklist item 14). Fix: drop its `export` and keep it module-local.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts",
+      "line": 38,
+      "summary": "The `nodeIntegrationInWorker` risk text leaves out that this key also turns the sandbox off when `sandbox` is not set (same `IsSandboxed()` code); fix: add \", and the sandbox goes off with it\", as for `nodeIntegration`.",
+      "resolution": "fixed"
+    }
+  ]
+}
