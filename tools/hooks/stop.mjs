@@ -1,8 +1,8 @@
 // Stop gate for agent sessions: the hook entry of Claude Code (`.claude/settings.json`) and omp
-// (`.omp/hooks/pre/trellis.ts`). It runs the vendored `trellis hook stop` of this checkout, which
-// gates a ticket branch over `.trellis/gate.json`, with the harness's stdin unchanged, and prints
-// the verdict in the harness's format. It judges nothing itself; it only fails closed when the
-// bundle gives no verdict.
+// (`.omp/hooks/pre/trellis.ts`). It runs the vendored `trellis hook stop` of this checkout
+// (`tools/vendor/trellis.mjs`), which gates a ticket branch over `.trellis/gate.json`, with the
+// harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
+// itself; it only fails closed when the bundle gives no verdict.
 // Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
 // usage error at a fresh stop)
 import fs from "node:fs";
