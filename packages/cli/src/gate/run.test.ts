@@ -656,17 +656,33 @@ describe("--root", () => {
     );
   });
 
-  it("root: --changed refuses naming --root when the root is no work tree or below its top level", () => {
+  it("root: --changed refuses naming --root when the root is no work tree, below its top level, or lacks the base", () => {
     const repo = makeRepo("root-changed-below", { "sub/a.md": "a\n" });
     const file = config("root-changed-refused", [{ id: "never", run: "exit 0" }]);
-    expect(gateRun(["--changed", "--config", file, "--root", "../root-tree"], judge).stderr).toBe(
-      "gate: --changed needs a git work tree; --root ../root-tree is not in one\n",
+    const refused = (args: string[], message: string) => {
+      expect(gateRun(["--changed", "--config", file, ...args], judge)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${message}\n`,
+      });
+    };
+    refused(
+      ["--root", "../root-tree"],
+      "gate: --changed needs a git work tree; --root ../root-tree is not in one",
     );
-    expect(gateRun(["--changed", "--config", file, "--root", join(repo, "sub")], judge)).toEqual({
-      code: 1,
-      stdout: "",
-      stderr: `gate: --changed runs from the work tree's top level; --root ${join(repo, "sub")} is sub/ below it\n`,
-    });
+    refused(
+      ["--root", join(repo, "sub")],
+      `gate: --changed runs from the work tree's top level; --root ${join(repo, "sub")} is sub/ below it`,
+    );
+    refused(
+      ["--root", "../root-changed-below", "--base", "refs/remotes/origin/nope"],
+      "gate: base refs/remotes/origin/nope does not resolve to a commit in --root ../root-changed-below; run git fetch or pass --base <ref>",
+    );
+    const unrelated = git(repo, "commit-tree", git(repo, "mktree"), "-m", "unrelated");
+    refused(
+      ["--root", "../root-changed-below", "--base", unrelated],
+      `gate: ${unrelated} and HEAD have no merge base in --root ../root-changed-below; fetch more history or pass another --base`,
+    );
   });
 
   it(

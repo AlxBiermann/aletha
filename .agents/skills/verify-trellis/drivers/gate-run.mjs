@@ -369,7 +369,8 @@ function inheritedVariables(dir) {
   });
   const out = result.stdout + result.stderr;
   console.log("## inherited TRELLIS_GATE_ROOT and TRELLIS_GATE_JUDGE are overridden");
-  console.log(`$ TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere trellis ${args.join(" ")}`);
+  const shown = `TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere trellis ${args.join(" ")}`;
+  console.log(`$ ${shown}   (cwd: temp copy)`);
   console.log(`${out}exit ${String(result.status)}`);
   if (result.status !== 0 || out !== ROOT_GREEN) {
     throw new DriveFailure("inherited variables: expected the green report and exit 0");

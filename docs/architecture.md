@@ -314,7 +314,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   without `--root` both are the working directory. A `<dir>` that is not a directory is refused
   before anything runs. `gate run` and `trellis hook stop` read the config through one function
   (`readGateConfig`), so they cannot disagree about where it comes from; the hook passes no root.
-  Feature map `gate-run`; CI switches to it in #247.
+  Started unlike Stage 0, whose judge is the script's checkout, so it runs from the workspace
+  (`node base/tools/gate/run.mjs --root pr`). The product's judge is its working directory, so a
+  judging job runs it from the judge's checkout (`working-directory: base`, then
+  `node tools/vendor/trellis.mjs gate run --phase static --root ../pr`). Run from the workspace,
+  it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
+  `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
+  it in #247.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own

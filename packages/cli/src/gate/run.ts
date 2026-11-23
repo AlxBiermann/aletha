@@ -136,8 +136,7 @@ function changedFilesOf(options: GateRunOptions, tree: string, env: NodeJS.Proce
     if (options.base !== undefined) throw new GateRefusal("gate: --base needs --changed");
     return undefined;
   }
-  const where = options.root === undefined ? "the working directory" : `--root ${options.root}`;
-  const listed = listChangedFiles(tree, options.base ?? DEFAULT_BASE, env, where);
+  const listed = listChangedFiles(tree, options.base ?? DEFAULT_BASE, env, options.root);
   if ("refusal" in listed) throw new GateRefusal(listed.refusal);
   return listed.files;
 }

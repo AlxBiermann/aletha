@@ -61,7 +61,8 @@ status: verified
   exist or is not a directory is refused before the config is read and anything runs:
   `gate: --root <dir> is not a directory`, quoting the argument as given; an empty one with
   `gate: --root needs a directory`. The `--changed` refusals about the work tree name
-  `--root <dir>` instead of `the working directory`.
+  `--root <dir>` instead of `the working directory`, and those about the base (no commit, no merge
+  base) add `in --root <dir>`, so a judging job sees which checkout needs the fetch.
 - Every check gets `TRELLIS_GATE_ROOT`, the absolute path of the judged tree, and
   `TRELLIS_GATE_JUDGE`, the absolute path of the caller's working directory; without `--root` both
   are that directory. They are set over any value of the same name the gate inherited, so a check
@@ -188,7 +189,7 @@ refused because its built-in is static. Then `--root`, in a third copy of `fixtu
 check), with `judge.json` written into the copy (`judged-tree` tests for `judged-tree.txt`,
 `variables` that the check's directory is `TRELLIS_GATE_ROOT`, which holds that file, and that
 `TRELLIS_GATE_JUDGE` holds `judge.json`; `changed` prints the changed `*.txt` files): with
-`--root root-tree` all three green; without it `judged-tree` and `variables` red; with
+`--root root-tree` all three green; without it, `--only judged-tree,variables` both red; with
 `TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere` in the environment still green;
 `--phase exec --only judged-tree` runs that one check; `--root root-tree` without `--config`
 refused for the missing `.trellis/gate.json` of the caller; `--root no-such-tree` and
