@@ -18,7 +18,7 @@ import { delimiter, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { workflowProblems } from "../gate/checks/actions-pinned.mjs";
 import { ROOT } from "../lib/sh.mjs";
-import { MARKER } from "./evidence-comment.mjs";
+import { MARKER, RETENTION_DAYS } from "./evidence-comment.mjs";
 
 const PATH = ".github/workflows/gate.yml";
 const TEXT = readFileSync(join(ROOT, PATH), "utf8");
@@ -170,7 +170,7 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
       archive: "false",
       "include-hidden-files": "true",
       overwrite: "true",
-      "retention-days": "30",
+      "retention-days": String(RETENTION_DAYS),
       "if-no-files-found": "error",
     });
     expect(workflowProblems(PATH, TEXT)).toEqual([]);

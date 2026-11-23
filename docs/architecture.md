@@ -733,9 +733,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     cancelled (so a head whose `gate-exec` failed also updates the comment), only on
     `pull_request` from this repository (`head.repo.full_name == github.repository`: a fork PR
     gets no comment), and is not a required check: a failed comment blocks no merge. It is the
-    only job of `gate.yml` with a write permission (`pull-requests: write`, beside
-    `contents: read`) and runs no PR code: like `gate`, it checks out the default branch's tip,
-    sparse (`/tools/ci/` and `/.nvmrc`), into `base/`, and never the PR head. The values it gets
+    only job of a pull-request run of `gate.yml` with a write permission (`pull-requests: write`,
+    beside `contents: read`; `main-red`'s `issues: write` runs on pushes to `main` only) and runs
+    no PR code: like `gate`, it checks out the default branch's tip, sparse (`/tools/ci/` and
+    `/.nvmrc`), into `base/`, and never the PR head. The values it gets
     are data: `page-url` comes out of a job that ran PR code, so `tools/ci/evidence-comment.mjs`
     (Node builtins only) refuses any URL other than
     `https://github.com/<repo>/actions/runs/<this run id>/artifacts/<digits>` and any head SHA (from

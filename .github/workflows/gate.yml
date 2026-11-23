@@ -115,7 +115,8 @@ jobs:
         run: node "$JUDGE/tools/ticket.mjs" coverage --root pr
 
   # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
-  # print anything: it guards against honest mistakes, not a deliberate PR. No step gets a token.
+  # print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
+  # token; the upload action authenticates with the runner's runtime token.
   gate-exec:
     runs-on: ubuntu-latest
     # Measured in #204 (docs/architecture.md, "Gate architecture"): 3.7 to 7.3 minutes on the ten
