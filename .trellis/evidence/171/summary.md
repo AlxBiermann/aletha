@@ -4,7 +4,7 @@ The ticket asked to turn on the `node` preset of our own ESLint plugin for this 
 
 ## Changes
 
-- `eslint.config.ratchet.js` spreads the plugin's `node` preset next to the size and complexity thresholds. The line that keeps comments allowed is `"trellis/no-comments": "off",`, with a comment above it pointing at your decision on #16.
+- `eslint.config.ratchet.js` spreads the plugin's `node` preset next to the size and complexity thresholds. The line that keeps comments allowed is `"trellis/no-comments": "off",`: the ticket's default until you decide on #16. The comment above it says so.
 - The config imports the plugin from the path in `TRELLIS_ESLINT_PLUGIN`, which the gate sets to the judging checkout's `tools/vendor/eslint-plugin.mjs`. Without the variable (a hand run) it uses its own checkout's bundle, never `packages/eslint-plugin/src`. A missing judge bundle is red and names `pnpm promote`.
 - New rules enter the baseline only together with a config change. The gate passes `--admit-new-rules` only when `eslint.config.ratchet.js` differs from its merge base with `origin/main`, and such a PR always waits for you. On such a branch `node tools/gate/checks/ratchet.mjs update` prints `admitted: <rule> <n> count(s) in <m> file(s)`, and a second run refuses with `no new rule`.
 - Nothing was admitted into `.trellis/baseline.json`. #282 removed the only two timer reports (both in `packages/cli/src/gate/run-exec.ts`) before this PR, so no file needed an entry and there is no follow-up fix ticket for timers.
