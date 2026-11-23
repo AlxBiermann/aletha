@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/core/src/correction*"
+  - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
 last_verified: 2026-11-23
 status: verified
@@ -39,14 +40,25 @@ status: verified
   and the remark after the tag, never the marker; the line number is the one in that commit.
   Every collected entry has the class `unclassified`: the note prefix, not the class, says the
   kind of signal. Renames are detected, so moving a file adds nothing; lines in
-  `.trellis/corrections.jsonl` and in the `--file` queue are never scanned.
-- `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>`, when the
-  `origin` remote is on github.com (https, ssh or scp form); otherwise the SHA, or
-  `<sha>:<path>:<line>`. A candidate whose `source` is already in the queue is skipped, whatever
-  that entry's class (also one collected before `unclassified`, with class `revert` or
-  `workaround-comment`), so a second run over the same range adds nothing and a dismissed signal
-  stays dismissed. It prints one `+ <class> <source>` line per added entry and the summary
-  `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment), <k> already queued; main since <date>`.
+  `.trellis/corrections.jsonl`, in the `--file` queue and under `.trellis/evidence/` (proof
+  transcripts and review summaries quote code) are never scanned for comments.
+- Per review record `.trellis/evidence/<N>/review.json` (`N` a positive whole number) a commit in
+  range added, it reads the record as it was at that commit with the product schema
+  (`core/src/review.ts`, the structure rules of Stage 0's `validateReview`) and adds one entry per
+  `blocker` or `major` finding, whatever its resolution: dated with the commit's committer date,
+  note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>:<line>: <summary>`
+  (`:<line>` left out when it is null), whitespace folded to one line, clipped and cut like a
+  comment remark. `minor` and `nit` findings add nothing. A record that does not parse adds
+  nothing and prints `skipped <path> at <sha7>: <first problem>` (`<key.path>: <message>`, or
+  `invalid JSON (…)`), on every run; `collect` still exits 0.
+- `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>` (a review
+  finding: `#finding-<i>`, 1-based), when the `origin` remote is on github.com (https, ssh or scp
+  form); otherwise the SHA, `<sha>:<path>:<line>` or `<sha>:<path>#finding-<i>`. A candidate
+  whose `source` is already in the queue is skipped, whatever that entry's class (also one
+  collected before `unclassified`, with class `revert` or `workaround-comment`), so a second run
+  over the same range adds nothing and a dismissed signal stays dismissed. It prints the
+  `skipped …` lines, one `+ <class> <source>` line per added entry and the summary
+  `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment, <f> review finding), <k> already queued; main since <date>`.
 - `correct report` prints `<class> <count>` for every class with at least two distinct
   occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
   occurrences, not entries: sources of one issue or pull request (any comment or review on it),
@@ -65,7 +77,8 @@ From anywhere in the repo, after a human corrected an agent:
 
     trellis correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note "Shipped without a proof run."
 
-Once a week, to pull reverts and new workaround comments from `main`:
+Once a week, to pull reverts, new workaround comments and the blocker and major findings of new
+review records from `main`:
 `trellis correct collect --since 2026-11-01`; then give each new `unclassified` line a class or
 `dismissed` by editing the queue (`.agents/skills/correct/references/triage.md`). To see which
 classes the `correct` skill must turn into an enforcing ticket, and how many lines still wait for
@@ -78,9 +91,11 @@ added entries, or the class lines and the triage line.
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs correct`. It copies
 `fixtures/corrections/queue/` (two unenforced `missing-evidence` entries, two enforced
 `guard-parses-shell-loosely` entries, one `flaky-test`), `fixtures/corrections/invalid/` (line 2
-has class `Missing Evidence`), `fixtures/corrections/repo/` and `fixtures/corrections/triage/`
-(two `missing-evidence`, three `unclassified`, two `dismissed` entries, one `flaky-test`) into
-`trellis-verify-*` temp directories, makes the first three git repos, and asserts: `report` prints
+has class `Missing Evidence`), `fixtures/corrections/repo/`, `fixtures/corrections/triage/`
+(two `missing-evidence`, three `unclassified`, two `dismissed` entries, one `flaky-test`) and
+`fixtures/corrections/reviews/` (the review record of #173 byte for byte as on this repo's
+`main`: findings 1 and 2 `major`, then 3 `minor` and 7 `nit`) into `trellis-verify-*` temp
+directories, makes all but the triage copy git repos, and asserts: `report` prints
 exactly `missing-evidence 2`; `add` appends a `flaky-test` line with today's date that Stage 0's
 `lintCorrections` accepts, after which `report` prints both classes; on the triage queue `report`
 prints exactly `missing-evidence 2` and `triage: 3 entries are unclassified; …`. In the repo copy
@@ -91,7 +106,13 @@ them; their notes start `workaround comment: ` and `revert: `), `report` prints 
 line for two, a second run adds none, `--since 2026-11-02` leaves the comment commit out, a GitHub
 `origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the invalid copy
 `report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:` and the queue stays
-byte-identical. The shared validator cases live in `fixtures/corrections/cases.json`.
+byte-identical. In the reviews copy it commits, in one commit, the #173 record, a record of #9
+whose `major` finding has no resolution and a proof transcript of #173 with a tagged comment;
+`collect` prints the skip line for #9 and adds exactly `<sha>:.trellis/evidence/173/review.json#finding-1`
+and `#finding-2` (Stage 0 accepts the queue; the notes are asserted), nothing from the
+transcript; a second run, and one after a later commit edits both records, add nothing and print
+the same skip line. The shared validator cases live in `fixtures/corrections/cases.json` (queue)
+and `fixtures/review/cases.json` (review record).
 
 ## Gotchas
 
@@ -106,11 +127,15 @@ byte-identical. The shared validator cases live in `fixtures/corrections/cases.j
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
   runtime for the same reason. The text of a collected note after its kind prefix (`revert: `,
-  `workaround comment: `), the comment remark or revert subject, is clipped to 200 characters and
-  then cut before its first tagged marker, so the note holds none; the
-  `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds one
-  (without a GitHub origin), in a committed queue other than the one being collected, is collected
-  like any other file's line.
+  `workaround comment: `, `review finding: `), the comment remark, revert subject or finding, is
+  clipped to 200 characters and then cut before its first tagged marker, so the note holds none;
+  the `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds
+  one (without a GitHub origin), in a committed queue other than the one being collected, is
+  collected like any other file's line.
+- A review record is read only at the commit that added it. Where each ticket lands as one squash
+  commit (this repo), that is the final record; where branch commits reach `main` unsquashed, it is
+  the first version, and later review rounds add nothing. A record deleted and added again counts
+  as a new record under the new commit.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
 - `add` validates the queue before it appends, not the result: the same class, source and note

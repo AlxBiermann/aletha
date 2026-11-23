@@ -60,8 +60,10 @@ export {
   githubRepo,
   isRevertCommit,
   parseCommitLog,
+  parseReviewAdditions,
   unquoteGitPath,
 } from "./correction-collect.ts";
+export type { AddedReview, CommitHistory } from "./correction-collect.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
@@ -234,6 +236,7 @@ export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
+export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
 export {
   STOP_BLOCK_CAP,
   STOP_STATE_PATH,
