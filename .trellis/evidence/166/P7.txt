@@ -1,0 +1,1 @@
+linted: fixtures/reference/next/app/api/health/route.js fixtures/reference/next/next.config.mjs fixtures/reference/next/smoke.mjs

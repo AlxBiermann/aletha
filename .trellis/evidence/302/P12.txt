@@ -1,0 +1,4 @@
+correct propose: detector-misses-equivalent-form: 2 occurrences (AlxBiermann/trellis#49, AlxBiermann/trellis#53); cites de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc, an ancestor of HEAD
+correct propose: fixtures/corrections/walkthrough/detector-misses-equivalent-form.json: detector-misses-equivalent-form refused: the check exits 0 at de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc; it must fail at the cited failure
+the check printed nothing at de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc
+fix: the check must find the mistake at the commit it cites: correct the check, name the files it needs in check.files, or cite a commit with the mistake; an occurrence the check cannot find may belong to another class

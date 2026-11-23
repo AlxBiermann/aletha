@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 325,
+  "reviewer": "omp task Ticket325.Review325",
+  "changedHash": "f1110558d90e71d6e1cfb23f6858918ec3e7931f4da4fe81ac068d7aadd71b7a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current.test.mjs",
+      "line": 502,
+      "summary": "The P4 runs (`fourPrs`) never reach the trial merge, because main only changes `docs.txt`, and change-key's own git calls are not logged; so the read-only check never covers `git merge-tree`. Add a fifth PR whose file main changes away from its hunk (so `mergeKeepsKey` runs), and keep the snapshot and no-push checks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 32,
+      "summary": "`KEEP_CURRENT_USAGE`, `isCodeOwner`, `ownerReview`, `ticketIssue`, `RULES`, `prLine`, `threadResolutionRequired` and `recordedKeysAt` are exported but nothing imports them (checklist 14). Make them module-private, or import them in the tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 268,
+      "summary": "`recordedKeysAt` is a second reader of the `changeHash`/`changedHash` record format next to `recordedKeys` in `tools/review.mjs:46`. Say in its doc comment that the two must change together, or share the key extraction.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 246,
+      "summary": "`diffFiles`, `NO_CHECKS` with `readRequiredChecks`, and the main-red field list `number,title,labels,author` repeat `catch-up.mjs` `diffFiles`, `github.mjs` `checkBuckets` and `ticket.mjs` `RED_FIELDS`. Reuse them, or note the twin.",
+      "resolution": "wontfix: each twin's refusal names its own next step, and RED_FIELDS lives in tools/ticket.mjs, which this module cannot import without an import cycle"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 127,
+      "summary": "When `enabledBy` is missing the line reads `auto-merge enabled by @an unknown login`. Drop the `@` in that case (e.g. `auto-merge enabled by an unknown login, not @<owner>`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current.mjs",
+      "line": 434,
+      "summary": "The code-owner refusal says `…approvals, and .trellis/policy.json names no codeOwner` plus `next: set codeOwner…` instead of the ticket's exact `…approvals; set codeOwner in .trellis/policy.json`. Either match the ticket text or list the split under Risks and deviations in `summary.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket.mjs",
+      "line": 200,
+      "summary": "The USAGE line repeats `KEEP_CURRENT_USAGE` word for word. Interpolate the exported constant so the two cannot drift.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/325/summary.md",
+      "line": 13,
+      "summary": "The text says `eight PRs waiting for you`, but the run below lists 10 PRs (9 ticket PRs plus #34). Make the count match the list, or say which PRs are not waiting for the owner.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/325/summary.md",
+      "line": 3,
+      "summary": "`changes nothing … in any checkout` overstates it: the command runs `git fetch origin`. Add that it only moves remote-tracking refs, as the ticket says.",
+      "resolution": "fixed"
+    }
+  ]
+}

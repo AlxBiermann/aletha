@@ -94,6 +94,43 @@ describe("checkRuns", () => {
   });
 });
 
+describe("checkRuns: a suite-running proof", () => {
+  it("refuses a stored `pnpm gate` run expecting exit 0, naming the run id, the command and the re-capture, and nothing else about it", () => {
+    const whole = bundle({ command: "pnpm gate", changeHash: undefined, exitCode: 1 });
+    const errors = checkRuns({ issue: 7, bundle: whole, keys: KEYS, transcriptOf });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(
+      /^\.trellis\/evidence\/7\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\), which the exec gate already runs once; re-capture it with node tools\/evidence\.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --phase static` \(every static check\) or specific tests by path: /,
+    );
+  });
+
+  it("names the --only list without test for a gate that selects it", () => {
+    const only = bundle({ command: "CI=1 pnpm gate --only lint,test 2>&1" });
+    const errors = checkRuns({ issue: 7, bundle: only, keys: KEYS, transcriptOf });
+    expect(errors).toEqual([
+      expect.stringContaining(
+        'P1: runs the test suite on this tree (`pnpm gate --only lint,test`), which the exec gate already runs once; re-capture it with node tools/evidence.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --only lint` (the same list without test)',
+      ),
+    ]);
+  });
+
+  it("accepts a static gate, a gate inside a with-copy.mjs command, and a test-selecting gate expected to fail", () => {
+    const accepted = [
+      { command: "pnpm gate --phase static" },
+      {
+        command:
+          "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'pnpm gate --only evidence'",
+      },
+      { command: "pnpm gate --only test", expectExit: 1, exitCode: 1 },
+    ];
+    for (const overrides of accepted) {
+      expect(checkRuns({ issue: 7, bundle: bundle(overrides), keys: KEYS, transcriptOf })).toEqual(
+        [],
+      );
+    }
+  });
+});
+
 describe("check", () => {
   let root;
   // The judging policy is this repo's: tests that rely on it hold for any branchPrefix.
@@ -345,5 +382,25 @@ describe("check: summary.md", () => {
     const result = check(root, {});
     expect(result.status).toBe("fail");
     expect(result.output).toContain("P1: stale, the branch's own change differs");
+  });
+
+  it("a suite-running proof: only the branch's record is judged, another ticket's record with one stays unread", () => {
+    summaryRepo({ judgeKnows: false, changed: "a.md", summary: null });
+    // An earlier ticket's record as main holds them: a whole-gate run from before #226, without
+    // transcript or changeHash.
+    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+    const old = bundle({ command: "pnpm gate", changeHash: undefined });
+    writeFileSync(join(root, ".trellis/evidence/7/evidence.json"), JSON.stringify(old));
+    expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
+    const file = join(root, DIR, "evidence.json");
+    const own = JSON.parse(readFileSync(file, "utf8"));
+    own.runs[0].command = "pnpm gate";
+    writeFileSync(file, JSON.stringify(own));
+    const result = check(root, {});
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(
+      /^\.trellis\/evidence\/999\/evidence\.json: P1: runs the test suite on this tree \(`pnpm gate`\).*the command: `pnpm gate --phase static`/,
+    );
+    expect(result.output).not.toContain(".trellis/evidence/7/");
   });
 });

@@ -1,0 +1,2 @@
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`

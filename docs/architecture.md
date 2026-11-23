@@ -448,8 +448,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `status:` labels: `items()` and `item()` refuse while any open issue has two labels of a
   dimension or an unknown `status:`, `priority:` or `size:` label, naming the issue and the
   `gh issue edit … --remove-label` command, so `next`, `start` (and its WIP count) and `new` stop
-  instead of counting wrong. `ensureStatus` repairs the issue it writes without reading through
-  them, so `ship` and `block` finish their own ticket's interrupted change when run again; for an
+  instead of counting wrong. Between the calls of a healthy write the issue shows the same pair, so
+  when every problem a read finds is two names of the model in one dimension, `items()` (the whole
+  list) and `item()` read again up to 3 times, 3 s apart, and refuse only when a pair is still
+  there (`seen on 4 reads over 9 s`); any other problem refuses at the first read (#314).
+  `ensureStatus` repairs the issue it writes without reading through `items()` or `item()`, so
+  `ship` and `block` finish their own ticket's interrupted change when run again; for an
   interrupted `start` or `new`, the stale label is removed by hand, because the labels alone do
   not show which of the two was added last.
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,
@@ -642,7 +646,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
     token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
-    line, so a local `pnpm audit --audit-level high` gives the same verdict.
+    line, so a local `pnpm audit --audit-level high` gives the same verdict. The root lockfile
+    only: each reference fixture's lockfile has its own advisory `audit (<name>)` job in
+    `fixtures.yml`, outside `main-red` (see "Reference fixtures").
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
   - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
     each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
@@ -855,9 +861,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a
   check under `tools/` sees it run on its own tree), and it includes `review`, so it passes only
   after the review. The test suite itself is proven by the
-  exec gate of `gate-exec` alone. `rerun` and `rerun --check` do not apply the rule, so runs
-  captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
-  check refuse them too.
+  exec gate of `gate-exec` alone. Since #229 the rule (the same function) also holds for the
+  stored record: the `evidence` check of `gate` reads each run's `command` and `expectExit` as
+  data and refuses a run the rule refuses, naming the run, its command and the re-capture, so a
+  run captured with older tools or edited by hand turns `gate` red; `rerun`, also `rerun --check`
+  in `gate-exec`, refuses such a record before it executes any proof, so `gate-exec` does not run
+  the suite a second time while `gate` is red. Only the record of the branch's own ticket is
+  judged, as for everything else the check reads: records of earlier tickets stay as they were and
+  are never judged or re-run (when #229 started, 57 of the 101 records on `main` held a run the
+  rule refuses, all from before #226).
 
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
@@ -914,7 +926,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     cannot give (#130). The same holds for a PR into another branch whose `gate.yml` was changed
     there; retargeting it to `main` re-runs `gate` (`edited`).
   - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
-    hash. The exit codes are re-verified in `gate-exec`.
+    hash, and the proof commands as data (#229: no run of the test suite). The exit codes are
+    re-verified in `gate-exec`.
   - The agent identity (#29), at tier convention: the owner's stored `gh` login, keychain, git
     helpers and SSH key stay reachable to a process in an agent session that bypasses the
     launcher on purpose, and to MCP servers or shell start-up files with credentials of their own
@@ -1753,7 +1766,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 V-1 (the `verify-<app>` skill generator) and the web driver (`trellis drive web`) are accepted on
 three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its own folder
 `fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
-only adds a folder. The Vite/React fixture came first (#161).
+only adds a folder. The Vite/React fixture came first (#161); Electron (#168) and Next.js (#166)
+followed.
 
 - **One app, three stacks.** Every fixture is the same small app titled `Trellis reference app`,
   so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
@@ -1764,7 +1778,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   call); the Vite app has none.
 - **No Trellis hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
   find everything itself. What this repo uses to drive a fixture (a `verify-trellis` driver and
-  feature map, such as `reference-vite-react`) lives in the skill, outside the fixture.
+  feature map, such as `reference-vite-react`, `reference-next` and `reference-electron`) lives in
+  the skill, outside the fixture.
 - **Outside the root workspace.** A fixture has its own `package.json` (private, exact versions,
   the root's `packageManager`), its own `pnpm-workspace.yaml` and its own `pnpm-lock.yaml`. The
   workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
@@ -1776,28 +1791,49 @@ only adds a folder. The Vite/React fixture came first (#161).
   `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
   `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
   `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
-  auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
-  the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
-  no cache, and they cannot change what is installed. No fixture holds another protected name
-  (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
-  a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
-  (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
-  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+  auth from it). The app source, `index.html`, `vite.config.*`, `next.config.*` and `smoke.mjs`
+  stay agent paths: the `fixtures` job runs them as PR code with a read-only token that no step
+  gets, no secret and no cache, and they cannot change what is installed. No fixture holds another
+  protected name (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`,
+  `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in
+  `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build
+  output stays git-ignored, in a folder named `dist/`: the root `.gitignore`, `.prettierignore`
+  and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
+  build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
+  flat config no `.gitignore`). A fixture's lockfile is audited by the `audit` job of
+  `fixtures.yml`, not by `gate.yml`'s `audit` (see "CI job `audit`" below).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
-  at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
-  `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
-  file, and `map-drift` sees it through its feature map.
+  at any depth), `lint` sees only the fixture's `.js`, `.mjs` and `.cjs` files (`smoke.mjs`, the
+  bundler config, the Next.js route handler, Electron's `main.js`, `preload.cjs` and
+  `renderer.js`), `typecheck`, `test` and `boundaries` read only `packages/` and `tools/`,
+  `secrets` scans the fixture like any committed file, and `map-drift` sees it through its feature
+  map.
 - **Install scripts.** The Vite/React fixture installs 20 packages, none with a `preinstall`,
   `install` or `postinstall` script; its native parts (rolldown, lightningcss, fsevents on macOS)
   are optional platform packages. So `pnpm install --frozen-lockfile --ignore-scripts` leaves
-  nothing unbuilt. A new fixture checks the same before it is added.
+  nothing unbuilt. The Next.js fixture's lockfile holds 54 packages over all platforms (22 install
+  on macOS), none with such a script or a `binding.gyp` at its root; `@next/swc-<platform>`,
+  `@img/sharp-<platform>` and `@img/sharp-libvips-<platform>` are optional platform packages
+  (sharp serves `next/image`, unused). A new fixture checks the same before it is added.
+- **Next.js offline.** `next build` and `next start` must open no connection beyond the loopback
+  interface. Next.js 16.4 makes two network calls by default: telemetry to
+  `telemetry.nextjs.org` (off only with `NEXT_TELEMETRY_DISABLED=1`, no config key: `smoke.mjs`
+  sets it for every Next.js process and the `fixtures` job sets it too) and a query of npm's
+  security advisories on every `next build` (`experimental.agentUpgrade: false` in
+  `next.config.mjs`). It also writes an `AGENTS.md` into the app when `next dev` detects a coding
+  agent (`agentRules: false`; a protected name and a hint V-1 must not find). `distDir: "dist"`
+  keeps the build output under the ignored name above. The fixture has no TypeScript file, so
+  `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
+  build and start part after a local build: no recorded connection, nothing new for git.
 - **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the
   fixture root (Node builtins only): builds if the stack has a build, starts the app on
-  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`), checks that `/` serves HTML
-  containing `Trellis reference app`, stops every process it started (also on failure, with a
-  60 s overall timeout), and prints `smoke ok: <name>` as its last line. Without the fixture's
-  install it fails at once with `smoke failed: <name>: …` naming the install. It needs no
-  browser.
+  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`; Next.js:
+  `next start -H 127.0.0.1 -p <port>`), checks that `/` serves HTML containing
+  `Trellis reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
+  process it started (also on failure, with a 60 s overall timeout), and prints `smoke ok: <name>`
+  as its last line. Without the fixture's install it fails at once with `smoke failed: <name>: …`
+  naming the install. It needs no browser. Electron serves no HTTP: its smoke checks the window
+  over the Chrome DevTools Protocol instead (**Electron** below).
 - **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
   to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
   drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
@@ -1810,6 +1846,22 @@ only adds a folder. The Vite/React fixture came first (#161).
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
   reports on a PR that does not touch it, and a required check that never reports blocks the
   merge.
+- **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
+  folder the `discover` job lists, so a new fixture is audited without an edit. It runs
+  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
+  lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
+  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
+  ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
+  closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
+  after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
+  advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
+  unreachable: pnpm tries three times, up to about 4 minutes when the endpoint hangs, then prints
+  `fetch failed`) is red and says there is no report, so no finding; exit 0 without a summary
+  line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
+  still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
+  but only the owner can change what a fixture installs, and a fixture is never shipped, so its
+  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:
   the lockfile against the manifest with
@@ -1819,8 +1871,9 @@ only adds a folder. The Vite/React fixture came first (#161).
   workspace does not contain it, that of its files only the manifest, workspace file and lockfile
   are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
-  browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
-  locally after the fixture install and is recorded by its feature map's `last_verified`.
+  browser drives (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`,
+  `… reference-next`) run locally after the fixture install and are recorded by their feature
+  maps' `last_verified`.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
   module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
   `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,

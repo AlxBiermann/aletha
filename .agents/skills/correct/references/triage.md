@@ -1,26 +1,93 @@
 # Triage `unclassified` entries
 
 `trellis correct collect` queues every signal it finds (a revert commit, an added workaround
-comment, later review findings and GitHub signals) in `.trellis/corrections.jsonl` with the class
-`unclassified`. The signal is a hint that something went wrong, not yet a kind of mistake. The note
-starts with the kind of signal, for example:
+comment, a blocker or major review finding, and GitHub signals) in `.trellis/corrections.jsonl`
+with the class `unclassified`. The signal is a hint that something went wrong, not yet a kind of
+mistake. The note starts with the kind of signal, for example:
 
     {"date":"2026-11-03","class":"unclassified","source":"https://github.com/acme/widgets/commit/<sha>","note":"revert: Revert \"feat: cache\"","rule":null}
 
 `trellis correct report` never lists `unclassified` as a class. While such lines wait, it ends
 with `triage: <n> entries are unclassified; …`.
 
+## Weekly run
+
+The owner files the triage as a chore ticket once a week. Its Scope is
+`.trellis/corrections.jsonl`, an agent path, so its PR merges without the owner; proposals and
+their checks go to correction tickets, which the owner merges.
+
+- **Since.** The skill's `collect` line starts at the oldest date in the queue. `collect` skips
+  every `source` already queued, whatever its class, so the overlap adds nothing and a skipped
+  week loses no signal; this repository's whole history takes about two seconds. An empty queue
+  has no date: pass the date of the first commit, `git log --reverse --format=%cs | head -n 1`.
+- **`main`.** `collect` reads the local branch `main`, which a worktree shares with the primary
+  checkout and cannot move. Signals merged after it was last updated arrive with the next run.
+- **GitHub signals.** `trellis correct fetch` needs a token, which agent sessions do not have.
+  When the ticket names a snapshot the owner fetched, run `collect` once more with it, from the
+  snapshot's own first day; an earlier `--since` is refused:
+
+      node packages/cli/src/bin.ts correct collect --since "$(jq -r .since <snapshot>)" --github <snapshot>
+
+- **25 lines.** Take the `unclassified` lines in queue order, oldest first. Stop after 25 or when
+  none is left. If more wait, file the next triage ticket and do not go on in this one: write the
+  file below with today's date in the title (`new` takes an open issue with the same title for
+  the same ticket) and the count `report` prints, then
+  `node tools/ticket.mjs new <file> --status Ready --label loop`. The owner files the weekly one
+  the same way. Its P1 counts the `unclassified` lines before the branch (those on `origin/main`
+  plus every line the branch collected) and fails unless 25 of them, or all, are triaged.
+
+      # Triage the correction queue (<YYYY-MM-DD>)
+
+      ## Goal
+
+      Weekly run of the `correct` skill: collect, triage the oldest 25 `unclassified` lines of
+      `.trellis/corrections.jsonl` (<n> wait), and file a correction ticket for each class
+      `node packages/cli/src/bin.ts correct report` prints.
+
+      ## Proof criteria
+
+      - [ ] **P1** The branch triaged 25 waiting lines, or every one: `git show origin/main:.trellis/corrections.jsonl | jq -se --slurpfile head .trellis/corrections.jsonl '[.[].source] as $old | ([.[] | select(.class == "unclassified")] | length) as $waiting | ([$head[] | select(.source as $s | any($old[]; . == $s) | not)] | length) as $collected | ([$head[] | select(.class == "unclassified")] | length) as $after | "unclassified before: \($waiting + $collected), after: \($after)", ($after <= ([0, $waiting + $collected - 25] | max))'` exits 0.
+      - [ ] **P2** `pnpm gate --phase static` exits 0.
+
+      ## Scope
+
+      - `.trellis/corrections.jsonl`
+
+      ## PRD
+
+      L-1, L-2
+
+      ## Blocked by
+
+      none
+
+      ## Playbook
+
+      chore
+
+## Open the source
+
+- Review finding, `…/blob/<sha>/.trellis/evidence/<N>/review.json#finding-<i>` (or
+  `<sha>:.trellis/evidence/<N>/review.json#finding-<i>`): the note holds the start of its
+  summary. The whole finding, with its resolution:
+  `git show <sha>:.trellis/evidence/<N>/review.json | jq '.findings[<i> - 1]'`. Ticket `#<N>` and
+  its PR show what was changed.
+- Revert, `…/commit/<sha>`: `git show <sha>`, and the commit it reverts.
+- Workaround comment, `…/blob/<sha>/<path>#L<line>`: `git show <sha>:<path>`, at that line.
+- GitHub signals: "GitHub signals" below.
+
 ## Decide each line
 
-Open the `source` and find out what went wrong. Then edit the line in place:
+Find out what went wrong. Then edit the line in place:
 
 - **Classify it.** It is the same kind of mistake as an existing class: set `class` to that class
   (`jq -r .class .trellis/corrections.jsonl | sort | uniq -c` lists them). Otherwise set a new
   kebab-case class that names the mistake, not the signal: `missing-evidence`, not `revert`.
   Rewrite `note` in your own words as one sentence about the mistake, with the ticket or PR it
   happened in.
-- **Dismiss it.** It is not a correction (a planned rollback, a reminder comment, a false match):
-  set `class` to `dismissed`. Keep the note and add why, after a `;`.
+- **Dismiss it.** It is not a correction (a planned rollback, a reminder comment, a false match,
+  a review finding the record itself shows to be wrong): set `class` to `dismissed`. Keep the
+  note and add why, after a `;`.
 
 Keep `date`, `source` and `rule` as they are.
 
@@ -62,8 +129,3 @@ close. Classify the one that names the mistake best and dismiss the others as du
 Entries collected before #289 carry the kind of signal as their class (`revert`,
 `workaround-comment`) and a note without the kind prefix. `report` treats those classes like any
 other. Triage them like `unclassified` lines: give them a real class or `dismissed`.
-
-## Then
-
-Commit the queue in your current PR or a chore ticket. Run `trellis correct report`: a class with
-two entries and no `rule` is ready for a correction ticket (the `correct` skill).

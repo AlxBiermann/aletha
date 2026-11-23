@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "issue": 302,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The skill names correct propose, correct report and both references",
+      "command": "grep -q \"correct propose\" .agents/skills/correct/SKILL.md && grep -q \"correct report\" .agents/skills/correct/SKILL.md && grep -q \"references/triage.md\" .agents/skills/correct/SKILL.md && grep -q \"references/proposals.md\" .agents/skills/correct/SKILL.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P1.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P2",
+      "claim": "The hand-written jq grouping is gone from the skill",
+      "command": "grep -q \"jq -s\" .agents/skills/correct/SKILL.md",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/302/P2.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P3",
+      "claim": "The skill's collect line queues this repo's 107 review findings at 7db02c9 and a second run adds nothing",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\nfx=\"$PWD/fixtures/corrections/walkthrough\"\ngit clone -q --no-checkout . \"$d/repo\"\ncd \"$d/repo\"\ngit update-ref refs/heads/main 7db02c9a91313159386df2155f3368f7605a561e\ngit checkout -q main\ngit remote set-url origin https://github.com/AlxBiermann/trellis.git\nnode \"$cli\" correct collect --since \"$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)\" > \"$d/first.txt\"\ngrep -v '^+ ' \"$d/first.txt\"\nnode \"$cli\" correct collect --since \"$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)\"",
+      "expectExit": 0,
+      "expectOutput": "107 entries added[\\s\\S]*0 entries added to \\S+ \\(0 revert, 0 workaround comment, 0 review finding\\), 107 already queued",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P3.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P4",
+      "claim": "The skill's collect line on a repo without a queue is refused for a missing --since date",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\ncd \"$d\"\ngit init -q -b main\nGIT_AUTHOR_DATE=2026-11-17T12:00:00Z GIT_COMMITTER_DATE=2026-11-17T12:00:00Z git -c user.name=proof -c user.email=proof@example.invalid commit -q --allow-empty -m base\nnode \"$cli\" correct collect --since \"$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)\"",
+      "expectExit": 1,
+      "expectOutput": "--since must be a YYYY-MM-DD date, got \"\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/302/P4.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P5",
+      "claim": "The reference's first-run line collects from the first commit's date",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\ncd \"$d\"\ngit init -q -b main\nGIT_AUTHOR_DATE=2026-11-17T12:00:00Z GIT_COMMITTER_DATE=2026-11-17T12:00:00Z git -c user.name=proof -c user.email=proof@example.invalid commit -q --allow-empty -m base\nnode \"$cli\" correct collect --since \"$(git log --reverse --format=%cs | head -n 1)\"",
+      "expectExit": 0,
+      "expectOutput": "0 entries added .*main since 2026-11-17",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P5.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P6",
+      "claim": "The reference's snapshot line collects the fixture snapshot from its own since",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\ncp -R fixtures/corrections/github/. \"$d/\"\ncd \"$d\"\ngit init -q -b main\ngit remote add origin https://github.com/acme/widgets.git\ngit add -A\nGIT_AUTHOR_DATE=2026-11-17T12:00:00Z GIT_COMMITTER_DATE=2026-11-17T12:00:00Z git -c user.name=proof -c user.email=proof@example.invalid commit -q -m base\nnode \"$cli\" correct collect --since \"$(jq -r .since snapshot.json)\" --github snapshot.json",
+      "expectExit": 0,
+      "expectOutput": "4 entries added .*2 closed agent PR, 1 changes requested, 1 review comment",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P6.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P7",
+      "claim": "collect refuses a --since before the snapshot's since",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\ncp -R fixtures/corrections/github/. \"$d/\"\ncd \"$d\"\ngit init -q -b main\ngit remote add origin https://github.com/acme/widgets.git\ngit add -A\nGIT_AUTHOR_DATE=2026-11-17T12:00:00Z GIT_COMMITTER_DATE=2026-11-17T12:00:00Z git -c user.name=proof -c user.email=proof@example.invalid commit -q -m base\nnode \"$cli\" correct collect --since 2026-10-31 --github snapshot.json",
+      "expectExit": 1,
+      "expectOutput": "is before the snapshot's since 2026-11-01",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/302/P7.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P8",
+      "claim": "Walk-through: the 25 triaged lines replace the first 25 unclassified lines and report lists the three classes and 82 waiting",
+      "command": "set -e\nd=$(mktemp -d)\ntrap 'rm -rf \"$d\"' EXIT\ncli=\"$PWD/packages/cli/src/bin.ts\"\nfx=\"$PWD/fixtures/corrections/walkthrough\"\ngit clone -q --no-checkout . \"$d/repo\"\ncd \"$d/repo\"\ngit update-ref refs/heads/main 7db02c9a91313159386df2155f3368f7605a561e\ngit checkout -q main\ngit remote set-url origin https://github.com/AlxBiermann/trellis.git\nnode \"$cli\" correct collect --since \"$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)\" > \"$d/collect.txt\"\ngrep -v '^+ ' \"$d/collect.txt\"\njq -r 'select(.class == \"unclassified\") | .source' .trellis/corrections.jsonl | head -n 25 > \"$d/top25.txt\"\njq -r .source \"$fx/triaged.jsonl\" > \"$d/triaged.txt\"\ncmp \"$d/top25.txt\" \"$d/triaged.txt\"\necho \"triaged.jsonl holds the sources of the first 25 unclassified lines, in queue order\"\njq -c --slurpfile t \"$fx/triaged.jsonl\" '. as $l | ([$t[] | select(.source == $l.source)][0] // $l)' .trellis/corrections.jsonl > \"$d/queue.jsonl\"\nmv \"$d/queue.jsonl\" .trellis/corrections.jsonl\necho \"lines: $(grep -c '' .trellis/corrections.jsonl), unclassified: $(grep -c '\"class\":\"unclassified\"' .trellis/corrections.jsonl)\"\nnode \"$cli\" correct report > \"$d/report.txt\"\ncat \"$d/report.txt\"\ntest \"$(grep -c '' \"$d/report.txt\")\" -eq 4",
+      "expectExit": 0,
+      "expectOutput": "^decision-from-pr-side-input 2\\ndetector-misses-equivalent-form 2\\ntest-inherits-ambient-env 2\\ntriage: 82 entries are unclassified; ",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P8.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P9",
+      "claim": "report refuses an invalid queue",
+      "command": "node packages/cli/src/bin.ts correct report --file fixtures/corrections/invalid/.trellis/corrections.jsonl",
+      "expectExit": 1,
+      "expectOutput": "is invalid; nothing written",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/302/P9.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P10",
+      "claim": "propose accepts the walk-through's decision-from-pr-side-input proposal; it is kept as the example of a check that greps for the fix's own text and proves nothing",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat fixtures/corrections/walkthrough/triaged.jsonl; } > \"$d/queue.jsonl\"; node packages/cli/src/bin.ts correct propose fixtures/corrections/walkthrough/decision-from-pr-side-input.json --file \"$d/queue.jsonl\"",
+      "expectExit": 0,
+      "expectOutput": "fails at 3d18d5a5ec957f2451dafc8dc1a6732f0a48a67e: exit 1\\npasses on the working tree: exit 0\\ncorrect propose: decision-from-pr-side-input: valid",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P10.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P11",
+      "claim": "propose proves the walk-through's test-inherits-ambient-env check (both occurrences' forms) at the parent of #149's fix",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat fixtures/corrections/walkthrough/triaged.jsonl; } > \"$d/queue.jsonl\"; node packages/cli/src/bin.ts correct propose fixtures/corrections/walkthrough/test-inherits-ambient-env.json --file \"$d/queue.jsonl\"",
+      "expectExit": 0,
+      "expectOutput": "fails at d6a3de13872a71f31c4967973cdb400bd486a065: exit 1\\npasses on the working tree: exit 0\\ncorrect propose: test-inherits-ambient-env: valid",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P11.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P12",
+      "claim": "propose refuses detector-misses-equivalent-form: its occurrences were fixed before merge, so the check passes at #53's merge",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat fixtures/corrections/walkthrough/triaged.jsonl; } > \"$d/queue.jsonl\"; node packages/cli/src/bin.ts correct propose fixtures/corrections/walkthrough/detector-misses-equivalent-form.json --file \"$d/queue.jsonl\"",
+      "expectExit": 1,
+      "expectOutput": "the check exits 0 at de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/302/P12.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P13",
+      "claim": "The skills gate check accepts the rewritten skill",
+      "command": "pnpm gate --phase static --only skills",
+      "expectExit": 0,
+      "expectOutput": "^✔ skills$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P13.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    },
+    {
+      "id": "P14",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/302/P14.txt",
+      "sourceHash": "42c05172b3be42fc56610f3b60e5b677e2f4f8b05bf47662c3641ef026e5071d",
+      "changeHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d"
+    }
+  ]
+}

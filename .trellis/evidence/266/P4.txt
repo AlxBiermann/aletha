@@ -1,0 +1,2 @@
+Severity: 1 high
+::error::fixture probe: pnpm audit reports advisories at high or above (Severity: 1 high); the table above names each package and advisory
