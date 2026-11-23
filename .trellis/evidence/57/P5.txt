@@ -1,0 +1,4 @@
+$ node tools/gate/run.mjs --only nope
+unknown check id(s): nope; valid: format, lint, typecheck, test, boundaries, repo-files, secrets, actions-pinned, codeowners, skills, agents-md, corrections, feature-map, map-drift, ratchet, evidence, review
+[ELIFECYCLE] Command failed with exit code 1.
+gate exit 1, pipeline exit 0
