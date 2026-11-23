@@ -1,0 +1,1 @@
+error: option '--format <format>' argument 'xml' is invalid. Allowed choices are text, csv.

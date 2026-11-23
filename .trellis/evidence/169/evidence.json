@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "issue": 169,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update --admit-new-rules admits a rule the baseline lacks and writes its counts",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json two-violations.json && $t update --admit-new-rules --eslint-json three-violations.json && cat .trellis/baseline.json'",
+      "expectExit": 0,
+      "expectOutput": "^admitted: prefer-const 1 count\\(s\\) in 1 file\\(s\\)$[\\s\\S]*\"src/c\\.ts\": \\{\\n +\"prefer-const\": 1",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P1.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P2",
+      "claim": "with nothing new update --admit-new-rules refuses and a second admission changes nothing",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json two-violations.json && $t update --admit-new-rules --eslint-json three-violations.json && cp .trellis/baseline.json admitted.json && ! $t update --admit-new-rules --eslint-json three-violations.json && cmp admitted.json .trellis/baseline.json'",
+      "expectExit": 0,
+      "expectOutput": "^ratchet update --admit-new-rules: no new rule",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P2.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P3",
+      "claim": "a known rule's count is never raised, not even next to a new rule",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json two-violations.json && cp .trellis/baseline.json before.json && ! $t update --admit-new-rules --eslint-json existing-rule-new-file.json && cmp before.json .trellis/baseline.json'",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])(?![\\s\\S]*admitted:)[\\s\\S]*^src/c\\.ts: eqeqeq 1 > 0 allowed$[\\s\\S]*nothing written",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P3.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P4",
+      "claim": "a rule whose counts all reached zero stays known under cleared",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json three-violations.json && $t update --eslint-json two-violations.json && cat .trellis/baseline.json && cp .trellis/baseline.json before.json && ! $t update --admit-new-rules --eslint-json three-violations.json && cmp before.json .trellis/baseline.json'",
+      "expectExit": 0,
+      "expectOutput": "\"cleared\": \\[\\n +\"prefer-const\"\\n +\\][\\s\\S]*^src/c\\.ts: prefer-const 1 > 0 allowed$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P4.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P5",
+      "claim": "check --base --admit-new-rules accepts a rule the base lacks",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json two-violations.json && git add -A && git -c user.name=probe -c user.email=probe@example.invalid commit -qm base && git update-ref refs/remotes/origin/main HEAD && $t update --admit-new-rules --eslint-json three-violations.json && $t check --eslint-json three-violations.json --base refs/remotes/origin/main --admit-new-rules'",
+      "expectExit": 0,
+      "expectOutput": "^ratchet ok: .*\\nratchet base: new rule prefer-const admitted: 1 count\\(s\\) in 1 file\\(s\\), not in refs/remotes/origin/main's baseline\\nratchet base ok: ",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P5.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P6",
+      "claim": "without the flag the same branch is refused and the flag is named",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'cd fixtures/ratchet && t=\"node ../../packages/cli/src/bin.ts ratchet\" && $t update --init --eslint-json two-violations.json && git add -A && git -c user.name=probe -c user.email=probe@example.invalid commit -qm base && git update-ref refs/remotes/origin/main HEAD && $t update --admit-new-rules --eslint-json three-violations.json && $t check --eslint-json three-violations.json --base refs/remotes/origin/main'",
+      "expectExit": 1,
+      "expectOutput": "src/c\\.ts: prefer-const 1 > 0 allowed on refs/remotes/origin/main[\\s\\S]*--admit-new-rules",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/169/P6.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P7",
+      "claim": "check names the flag for an unadmitted new rule",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/three-violations.json --baseline fixtures/ratchet/baseline-two.json",
+      "expectExit": 1,
+      "expectOutput": "^src/c\\.ts: prefer-const 1 > 0 allowed\\n  src/c\\.ts:2:5 [\\s\\S]*prefer-const[^\\n]*--admit-new-rules",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/169/P7.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P8",
+      "claim": "the driver passes its accepting and rejecting admission cases",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "admit-new-rules",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P8.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P9",
+      "claim": "the admission rule is unit-tested, incl. check --admit-new-rules without --base",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/core/src/baseline.test.ts packages/cli/src/ratchet/ratchet.test.ts -t \"admit\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P9.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    },
+    {
+      "id": "P10",
+      "claim": "format, lint, typecheck, test and boundaries are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/169/P10.txt",
+      "sourceHash": "509e1419b6ca8b30dee609c5704e644d15c1f6760e0889ae8cf4213d24b9783f",
+      "changeHash": "3fa0c179f177da0faa439d14fda2e2c80acd84d8a1821cebc7dcd8f138d15016"
+    }
+  ]
+}

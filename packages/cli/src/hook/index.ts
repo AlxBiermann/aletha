@@ -24,9 +24,10 @@ interface StopFlags {
 }
 
 /**
- * `trellis hook stop --harness claude|omp [--config <path>] [--base <ref>]`: the stop gate a
- * harness calls when a session wants to end. Exit 0; the verdict is on stdout in the harness's
- * format. A missing or unknown `--harness` is a usage error (exit 1): no verdict can be rendered.
+ * `trellis hook stop --harness claude|omp|cursor|codex [--config <path>] [--base <ref>]`: the stop
+ * gate a harness calls when a session wants to end. Exit 0; the verdict is on stdout in the
+ * harness's format. A missing or unknown `--harness` is a usage error (exit 1): no verdict can be
+ * rendered.
  */
 export function hookCommand(): Command {
   const hook = new Command("hook").description(

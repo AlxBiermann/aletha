@@ -1,20 +1,27 @@
-// Driver of features/evidence.md: `trellis evidence run|rerun|summary`. Contract: ../SKILL.md.
+// Driver of features/evidence.md: `trellis evidence run|rerun|summary|artifacts`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   DriveFailure,
   ENV,
+  FIXTURES,
   ROOT,
   commitChange,
+  expectExact,
   expectRun,
   git,
   initGitRepo,
+  node,
   withFixtures,
 } from "../scripts/drive.mjs";
 
-export const fixtures = ["evidence/repo/src/app.js", "evidence/repo/.trellis/policy.json"];
+export const fixtures = [
+  "evidence/repo/src/app.js",
+  "evidence/repo/.trellis/policy.json",
+  "evidence/media/demo.mjs",
+];
 
 /**
  * Reads a bundle with the Stage 0 modules; runs in a child process with `ENV`, so an inherited
@@ -25,13 +32,14 @@ const [bundleModule, hashModule, dir, issue] = process.argv.slice(1);
 const { readBundle } = await import(bundleModule);
 const { sourceHash } = await import(hashModule);
 const { bundle, errors } = readBundle(dir, Number(issue));
-const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash }));
+const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash, artifacts: r.artifacts }));
 process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir) }));
 `;
 
 /**
  * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
  * wrote for `issue` in `dir`, and that every run's `sourceHash` equals Stage 0's `sourceHash`.
+ * Returns what Stage 0 read: `{ errors, runs: [{ id, sourceHash, artifacts }], hash }`.
  */
 function expectStage0Accepts(dir, issue) {
   console.log(`## Stage 0 reads the bundle the CLI wrote`);
@@ -59,6 +67,7 @@ function expectStage0Accepts(dir, issue) {
   }
   console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
   console.log(`tools/lib/source-hash.mjs: ${read.hash} = sourceHash of every run\nok\n`);
+  return read;
 }
 
 const POLICY_FILE = ".trellis/policy.json";
@@ -201,8 +210,162 @@ function driveEvidenceRefusals(dir, prefix, ownPrefix) {
   });
 }
 
+const MEDIA = ".trellis/.cache/drive/demo";
+/** What `fixtures/evidence/media/demo.mjs` prints, in its order: the list P1 must register. */
+const MEDIA_ARTIFACTS = [
+  { kind: "screenshot", path: `${MEDIA}/home.png` },
+  { kind: "video", path: `${MEDIA}/walk.webm` },
+  { kind: "trace", path: `${MEDIA}/flow.zip` },
+];
+
+/** Throws unless run `id` of the bundle of issue 1 in `dir` lists `expected`; `who` wrote it. */
+function expectArtifacts(dir, id, expected, who) {
+  const bundle = JSON.parse(readFileSync(join(dir, ".trellis/evidence/1/evidence.json"), "utf8"));
+  const actual = JSON.stringify(bundle.runs.find((r) => r.id === id)?.artifacts);
+  if (actual !== JSON.stringify(expected)) {
+    throw new DriveFailure(`${who}: ${id} lists ${actual}, expected ${JSON.stringify(expected)}`);
+  }
+  console.log(`evidence.json: ${id} lists ${(expected ?? []).length} artifact(s) after ${who}`);
+}
+
+/**
+ * Makes `repo` a git repo for the media proof: the fixture script at `media/demo.mjs`, an
+ * unchanged copy of this repo's `tools/` (Stage 0 works on the repo it sits in) and
+ * `.trellis/.cache/` both git-ignored, so neither writer's `sourceHash` sees them, `origin/main`
+ * at the base commit for Stage 0's `changeHash`, and branch `<prefix>1-probe` checked out.
+ */
+function prepareMediaRepo(repo, prefix) {
+  cpSync(join(FIXTURES, "evidence/media"), join(repo, "media"), { recursive: true });
+  initGitRepo(repo);
+  appendFileSync(join(repo, ".git/info/exclude"), "/.trellis/.cache/\n/tools/\n");
+  cpSync(join(ROOT, "tools"), join(repo, "tools"), { recursive: true });
+  git(["update-ref", "refs/remotes/origin/main", "main"], repo);
+  git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
+}
+
+/** `node tools/evidence.mjs rerun` in `repo` rewrites P1 (no `changeHash` yet) and keeps its list. */
+function expectStage0RerunKeeps(repo) {
+  console.log("## Stage 0's rerun rewrites P1 and keeps its artifacts");
+  console.log("$ node tools/evidence.mjs rerun   (cwd: temp copy, tools/ copied from this repo)");
+  const { code, stdout, stderr } = node(["tools/evidence.mjs", "rerun"], repo);
+  process.stdout.write(stdout + stderr);
+  console.log(`exit ${code}`);
+  if (code !== 0) throw new DriveFailure(`node tools/evidence.mjs rerun: exit ${code}`);
+  if (!stdout.includes("P1") || !stdout.includes("transcript rewritten")) {
+    throw new DriveFailure(
+      "node tools/evidence.mjs rerun did not rewrite P1, which proves nothing",
+    );
+  }
+  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "node tools/evidence.mjs rerun");
+  console.log("ok\n");
+}
+
+/** A proof that prints `screenshot-1.png` is refused and leaves `evidence.json` as it was. */
+function expectAutoNumberedRefused(repo) {
+  expectRun({
+    label: "a second proof prints an auto-numbered screenshot",
+    args: [
+      "evidence",
+      "run",
+      "P2",
+      "prints screenshot-1.png",
+      "--",
+      "node media/demo.mjs --auto-numbered",
+    ],
+    cwd: repo,
+    exit: 0,
+  });
+  const file = join(repo, ".trellis/evidence/1/evidence.json");
+  const before = readFileSync(file, "utf8");
+  expectRun({
+    label: "artifacts refuses the auto-numbered name",
+    args: ["evidence", "artifacts", "P2"],
+    cwd: repo,
+    exit: 1,
+    includes: [
+      `evidence artifacts: P2 prints screenshot ${MEDIA}/screenshot-1.png, an auto-numbered name`,
+    ],
+  });
+  if (readFileSync(file, "utf8") !== before) {
+    throw new DriveFailure("evidence artifacts P2: the refusal changed evidence.json");
+  }
+  console.log("evidence.json: unchanged by the refusal\n");
+}
+
+/** The exact output of `evidence artifacts P1` for the media proof's three files. */
+const MEDIA_REPORT = [
+  `artifact: P1 screenshot ${MEDIA}/home.png`,
+  `artifact: P1 video ${MEDIA}/walk.webm (2 chapters)`,
+  `artifact: P1 trace ${MEDIA}/flow.zip`,
+  "",
+].join("\n");
+
+/**
+ * On the bundle Stage 0's `rerun` just wrote (P1 now has its `changeHash`): `artifacts P1`
+ * registers again and keeps `changeHash`, the product's `rerun` keeps the list, and a new `run`
+ * of P1 drops it.
+ */
+function expectProductKeepsAndRunDrops(repo) {
+  expectExact({
+    label: "artifacts registers again on the bundle Stage 0 wrote",
+    args: ["evidence", "artifacts", "P1"],
+    cwd: repo,
+    exit: 0,
+    out: MEDIA_REPORT,
+  });
+  const bundle = JSON.parse(readFileSync(join(repo, ".trellis/evidence/1/evidence.json"), "utf8"));
+  if (typeof bundle.runs[0]?.changeHash !== "string") {
+    throw new DriveFailure("evidence artifacts dropped the changeHash Stage 0 wrote for P1");
+  }
+  console.log("evidence.json: P1 keeps the changeHash Stage 0 wrote\n");
+  expectRun({
+    label: "the product's rerun keeps the list",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P1 exit 0 ${evidenceTranscript("P1")}`],
+  });
+  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "trellis evidence rerun");
+  expectRun({
+    label: "a new run of P1 drops the list",
+    args: ["evidence", "run", "P1", "prints its media", "--", "node media/demo.mjs"],
+    cwd: repo,
+    exit: 0,
+  });
+  expectArtifacts(repo, "P1", undefined, "trellis evidence run P1");
+  console.log("");
+}
+
+/** The media proof's files become P1's `artifacts`, which both writers keep; numbered names fail. */
+function driveEvidenceArtifacts(repo, prefix) {
+  prepareMediaRepo(repo, prefix);
+  expectRun({
+    label: "a proof writes three media files and prints their artifact lines",
+    args: ["evidence", "run", "P1", "prints its media", "--", "node media/demo.mjs"],
+    cwd: repo,
+    exit: 0,
+    includes: [`✔ P1 exit 0 ${evidenceTranscript("P1")}`],
+  });
+  expectExact({
+    label: "artifacts registers the three files in transcript order",
+    args: ["evidence", "artifacts", "P1"],
+    cwd: repo,
+    exit: 0,
+    out: MEDIA_REPORT,
+  });
+  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "trellis evidence artifacts P1");
+  const read = expectStage0Accepts(repo, 1);
+  if (JSON.stringify(read.runs[0]?.artifacts) !== JSON.stringify(MEDIA_ARTIFACTS)) {
+    throw new DriveFailure("tools/lib/evidence-bundle.mjs does not read P1's artifacts as written");
+  }
+  console.log("tools/lib/evidence-bundle.mjs: reads P1's artifacts as written\n");
+  expectStage0RerunKeeps(repo);
+  expectProductKeepsAndRunDrops(repo);
+  expectAutoNumberedRefused(repo);
+}
+
 export default function drive() {
-  withFixtures(["evidence/repo", "evidence/repo"], (repo, offBranch) => {
+  withFixtures(["evidence/repo", "evidence/repo", "evidence/repo"], (repo, offBranch, media) => {
     const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
     const ownPrefix = branchPrefixOf(ROOT, POLICY_FILE);
     if (prefix === ownPrefix) {
@@ -218,5 +381,6 @@ export default function drive() {
     driveEvidenceStale(repo);
     initGitRepo(offBranch);
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
+    driveEvidenceArtifacts(media, prefix);
   });
 }

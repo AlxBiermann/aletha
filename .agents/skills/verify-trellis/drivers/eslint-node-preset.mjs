@@ -5,18 +5,23 @@ import { DriveFailure, ROOT, node } from "../scripts/drive.mjs";
 
 const ESLINT = join(ROOT, "node_modules/eslint/bin/eslint.js");
 const CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
-const RULE = "trellis/no-imperative-timers";
+const TIMERS = "trellis/no-imperative-timers";
+const COMMENTS = "trellis/no-comments";
 
 export const fixtures = [
   "eslint-plugin/node-preset.config.mjs",
   "eslint-plugin/node/timers.ts",
+  "eslint-plugin/node/comments.ts",
   "eslint-plugin/node/clean.ts",
 ];
 
-/** One line per ESLint message: `<line>:<column> <rule> <name the message starts with>`. */
+/**
+ * One line per ESLint message: `<line>:<column> <rule>`, then the name the message starts with in
+ * backticks, if any (the timer of `no-imperative-timers`; `no-comments` names none).
+ */
 function summarize(message) {
-  const name = /^`([^`]+)`/.exec(message.message)?.[1] ?? message.message;
-  return `${message.line}:${message.column} ${message.ruleId} ${name}`;
+  const name = /^`([^`]+)`/.exec(message.message)?.[1];
+  return [`${message.line}:${message.column}`, message.ruleId, name].filter(Boolean).join(" ");
 }
 
 /** The messages of the one linted file in ESLint's JSON output; a `DriveFailure` otherwise. */
@@ -58,11 +63,18 @@ export default function drive() {
     file: "fixtures/eslint-plugin/node/timers.ts",
     exit: 1,
     expected: [
-      `1:10 ${RULE} setTimeout`,
-      `2:8 ${RULE} timers`,
-      `7:18 ${RULE} setInterval`,
-      `16:3 ${RULE} globalThis.setTimeout`,
+      `1:10 ${TIMERS} setTimeout`,
+      `2:8 ${TIMERS} timers`,
+      `7:18 ${TIMERS} setInterval`,
+      `16:3 ${TIMERS} globalThis.setTimeout`,
     ],
+  });
+  lint({
+    label:
+      "the preset reports each comment in comments.ts, but not the top reference or @ts-expect-error",
+    file: "fixtures/eslint-plugin/node/comments.ts",
+    exit: 1,
+    expected: [`2:1 ${COMMENTS}`, `5:1 ${COMMENTS}`, `7:31 ${COMMENTS}`],
   });
   lint({
     label: "the preset passes clean.ts (AbortSignal.timeout, clearTimeout, a shadowed setTimeout)",

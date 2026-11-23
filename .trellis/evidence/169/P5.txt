@@ -1,0 +1,6 @@
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+admitted: prefer-const 1 count(s) in 1 file(s)
+ratchet update: wrote .trellis/baseline.json, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain
+ratchet ok: 3 file(s) linted, 3 violation(s) within the baseline .trellis/baseline.json
+ratchet base: new rule prefer-const admitted: 1 count(s) in 1 file(s), not in refs/remotes/origin/main's baseline
+ratchet base ok: .trellis/baseline.json is within refs/remotes/origin/main

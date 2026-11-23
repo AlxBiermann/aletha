@@ -1,13 +1,23 @@
 export {
   RatchetInputError,
+  admitNewRules,
+  clearedRules,
   compareCounts,
   countViolations,
+  forgottenRules,
   isRepoPath,
+  knownRules,
   parseBaseline,
   parseEslintResults,
   serializeBaseline,
 } from "./baseline.ts";
-export type { CountChange, RuleLessMessage, ViolationCounts } from "./baseline.ts";
+export type {
+  AdmittedRule,
+  CountChange,
+  KnownCounts,
+  RuleLessMessage,
+  ViolationCounts,
+} from "./baseline.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export {
   CORRECTIONS_PATH,
@@ -47,6 +57,16 @@ export {
   upsertRun,
 } from "./evidence.ts";
 export type { EvidenceBundle, EvidenceRun } from "./evidence.ts";
+export {
+  chapterFileRefusal,
+  fileRefusal,
+  noRunRefusal,
+  plannedArtifacts,
+  printedArtifacts,
+  videoChapters,
+  videoChaptersPath,
+} from "./evidence-artifacts.ts";
+export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {
@@ -60,11 +80,32 @@ export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
+  stopNext,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
+export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
+export {
+  CHANGES_COLUMNS,
+  CHANGES_NOT_MEASURED,
+  CHANGE_LOG_FORMAT,
+  MetricsError,
+  changeRows,
+  changedBundleIssues,
+  changesCsv,
+  changesText,
+  changesTotals,
+  checkBundle,
+  formatCsv,
+  parseChangeLog,
+  prNumber,
+  revertTarget,
+} from "./metrics.ts";
+export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";

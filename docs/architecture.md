@@ -13,9 +13,9 @@ in `docs/prd.md`.
    `.trellis/evidence/<issue>/evidence.json`, `.trellis/baseline.json`, the feature map under
    `.agents/skills/verify-<app>/features/`, and the rule table in `AGENTS.md`.
 3. **The gate bootstraps like a compiler.** Stage 0 is dependency-free Node scripts under `tools/`
-   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`,
-   updated only by a human-merged promote PR. The gate never runs from the working-tree code it
-   checks.
+   (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`, and
+   the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
+   promote PR. The gate never runs from the working-tree code it checks.
 4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
    locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
@@ -112,6 +112,21 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.github/CODEOWNERS`                        | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
+
+**Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
+`video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
+only by `trellis evidence artifacts <P-id>` (V-5, #239), from the `artifact: <kind> <path>` lines
+of that run's transcript; `evidence run` registers nothing and a new `run` of the same id drops the
+list. Both writers keep the key: Stage 0's reader ignores it and `rerun` of either writer carries
+the stored run over. The paths point into git-ignored files inside the repository (by default
+`.trellis/.cache/drive/<session>/` of `trellis drive web`; the command does not check the
+ignore rules), never into `.trellis/evidence/`, whose folder allowlist holds no media: no binary
+is committed, and the proof writes the files again at the same paths on every re-run, including
+`gate-exec`'s, which is why auto-numbered names are refused. At registration each path
+is a regular file of at most 25 MiB (`ARTIFACT_MAX_BYTES`) with the kind's extension (`.png`,
+`.webm`, `.zip`); a video has a valid chapter file `<stem>.chapters.json` beside it that names
+it. Nothing checks the files again later, so a reader of `artifacts[]` must expect a missing file
+until the proof has run in its checkout.
 
 **Merging the correction queue.** Parallel PRs append to the end of `.trellis/corrections.jsonl`,
 so without help every pair of them conflicted (#58, #67, #69). `.gitattributes` marks the file
@@ -274,7 +289,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
   script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
-  scripts and its Stage 1 bundle.
+  scripts and its Stage 1 bundle. The product config (`.trellis/gate.json`, `trellis gate run`)
+  carries the same split: a `run` check may set `"phase": "static"` or `"exec"`, and one without
+  `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
+  built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
+  empty selection is refused, with or without `--only`); without it every check runs, as in the
+  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -389,17 +409,33 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       without the baseline is red; when `origin/main` has one the output says to merge it (a
       branch from before the baseline). A base without the file passes with `no baseline at`:
       that is the PR that introduces it (#54), on which `main`'s judge does not run the check.
-- **Promote.** The bundle lives under the protected `tools/`, so a promote PR always waits for a
+  - **Plugin bundle (#170).** The same `pnpm promote` bundles `packages/eslint-plugin` (entry
+    `src/index.ts`, tsconfig `packages/eslint-plugin/tsconfig.json`; its `package.json` inlined
+    through the JSON import) into `tools/vendor/eslint-plugin.mjs` (`PLUGIN_BUNDLE` in
+    `tools/promote.mjs`), which loads no module at all: the plugin imports `eslint` only with
+    `import type`. Why a bundle: the gate's ESLint runs (`lint`, `ratchet`) are phase `static`, and
+    a static check may load the judge's code and the judged tree's protected config, never the
+    judged tree's `packages/` (an agent path, so code no human reviewed). A gate config therefore
+    imports the bundle under the protected `tools/`, never `packages/eslint-plugin/src`. It is
+    plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
+    the feature map `eslint-plugin-bundle` drives it and compares its messages on every fixture of
+    `fixtures/eslint-plugin/node/` with the sources'. Nothing in this repo's lint loads it yet:
+    #171 turns the `node` preset on through `eslint.config.ratchet.js`, from the judge's bundle.
+- **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
-  the bundle on `main` can lag the sources: a change to `packages/` without a promote leaves the
-  gate on the promoted version, and no check forces a CLI change to re-promote. A fix to a command
-  the gate uses takes effect when its promote PR merges.
+  the bundles on `main` can lag the sources: a change to `packages/` without a promote leaves the
+  gate on the promoted version, and no check forces a CLI or plugin change to re-promote;
+  `pnpm promote --check` names each bundle that lags. A fix to a command or rule the gate uses
+  takes effect when its promote PR merges. `pnpm promote` always writes both bundles, so a promote
+  for one brings every change to the other since the last promote too; the promote PR's summary
+  names those changes and the tickets they come from.
 - **Reproducible bundle.** Same sources and lockfile give the same bytes, on macOS and Linux and
   wherever `node_modules` lives: rolldown's `// <path>` module comments are repo-relative, and a
   store path reached through a linked `node_modules` (a scratch copy) is written as
-  `node_modules/.pnpm/…`, as in a regular install. `pnpm promote --check` builds into a temp
-  directory, writes nothing, and exits 1 with both sizes and sha256 sums when the committed bundle
-  differs from that build. `promote` fails on any rolldown warning (rolldown keeps an unresolved
+  `node_modules/.pnpm/…`, as in a regular install. `pnpm promote --check` builds both bundles into
+  a temp directory, writes nothing, and exits 1 naming each committed bundle that differs from its
+  build, with both sizes and sha256 sums. `promote` builds both before it writes either, and fails,
+  naming the bundle, on any rolldown warning (rolldown keeps an unresolved
   import as an external and exits 0), on a module comment that still leaves the repo, and on
   anything in the output that loads a module other than a Node builtin (`import … from`, `import()`,
   `require()`, `createRequire`). A reviewer of a promote PR reads the source diff since the last
@@ -724,13 +760,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
       limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
       only after a later push makes it up to date, which re-runs every required check, `evidence`
-      and `review` included. Every other refusal disarms as before. `DIRTY`, `poll` mode and the
+      and `review` included. Every other refusal disarms as before, except a read that failed
+      until its deadline (below). `DIRTY`, `poll` mode and the
       human path are unchanged; the human path returns after the checks, so the owner clicks
       "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
       `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or
-      merges `main` twice. A failed `gh pr view` while waiting refuses as before, and a failed
-      `gh pr checks` on the new head counts as a failed check (#190). The loop is `shipWait` in
-      `tools/ticket/catch-up.mjs`, its decisions are in `tools/ticket/wait.mjs`. The call needs
+      merges `main` twice. A failed read is no failed check (#190): after every
+      `gh pr checks --watch` call `ship` reads the check list (`--required` on the human path), and
+      only a failed check there refuses and disarms. A watch or list call that failed without one,
+      and a failed `gh pr view` (head wait, new-head wait, merge wait) or `gh api …/check-runs`
+      (`protected-paths` wait), is repeated after 15 s within that wait's deadline, printing
+      `ship: gh pr checks failed without a failed check (<error>); watching again` or
+      `ship: gh pr view failed (<error>); reading PR #<n> again`; at the deadline `ship` exits 1
+      with `could not read … within <limit>: …` and leaves the PR as it is (auto-merge armed when
+      it armed it, ticket In review). The check waits are in `tools/ticket/checks.mjs`, the merge
+      loop is `shipWait` in `tools/ticket/catch-up.mjs`, their decisions are in
+      `tools/ticket/wait.mjs`. The call needs
       `Pull requests: Read and write`
       ([App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps))
       and write access to the head repository's contents
@@ -1316,6 +1361,55 @@ only adds a folder. The Vite/React fixture came first (#161).
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
+
+## Metrics
+
+K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
+git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+
+- **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
+  merge order. A squash merge and a merge commit are both one first-parent commit whose diff
+  against its first parent is the whole PR; a rebase merge counts each rebased commit. `pr`: the
+  number of a subject ending in `(#<n>)` or starting with `Merge pull request #<n> from`, else
+  empty. `kind`: `revert` when `isRevertCommit` holds (subject `Revert "…"` or a body line
+  `This reverts commit <sha>`), else `change`. `merged_at`: the committer date in UTC
+  (`YYYY-MM-DDTHH:MM:SSZ`); GitHub sets it to the merge time.
+- **Revert target**, first rule that resolves: a body line `This reverts commit <sha>` naming an
+  earlier first-parent commit (full SHA or unique prefix); a body line `Reverts <owner>/<repo>#<n>`
+  (GitHub's Revert button), the latest earlier change with `pr` `<n>`; a subject `Revert "<s>"`
+  (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
+  none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
+  targets the commit and is not itself reverted, so a revert of the revert re-lands it.
+- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+  against its first parent. `yes` when at least one, read at that commit, passes
+  `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
+  `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
+  `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
+  passing bundle has a run artifact of kind `screenshot` or `video`.
+- **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
+  `change` only; unresolved reverts count reverts.
+
+CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
+quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
+or removed, only appended; an empty cell means "not measured", never zero:
+
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+
+Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
+`ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
+exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
+a `not measured:` line saying so.
+
+Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
+`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+objects, signature display, external diff, textconv, fsmonitor and lazy fetch
+(`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
+start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
+(its history is cut off, so every count would be wrong), and so is a partial clone (reading a
+bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
+repository.
 
 ## Maturity levels
 
