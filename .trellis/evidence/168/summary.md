@@ -8,6 +8,7 @@ The third reference app is here: the same small app as the Vite/React fixture (t
 - Window security: `contextIsolation` on, `nodeIntegration` off, `sandbox` on, new windows and navigation blocked, a Content-Security-Policy; the page reaches the main process only through `window.app.version()`.
 - Electron's binary is not part of the package install. The smoke runs Electron's own installer when it is missing: it downloads `electron-v45.4.1-linux-x64.zip` (123,983,877 bytes) from github.com/electron/electron/releases, checks it against the checksums inside the locked package and unpacks it into the fixture's `node_modules/`, outside git. Locally the same is one command: `pnpm --dir fixtures/reference/electron exec install-electron`; a failed download ends the smoke with one line naming it.
 - The smoke uses no sandbox-disabling flag; the `fixtures` job's existing `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step is what lets Electron's sandbox start on Ubuntu 24.04+. On Linux it runs under `xvfb-run -a`, on macOS natively.
+- The `fixtures (electron)` job ran green on this PR on Ubuntu under `xvfb-run` with Electron's sandbox on: https://github.com/AlxBiermann/trellis/actions/runs/45193287171/job/137757070716 (27 s in total; the binary download took about 3 s, the whole smoke about 7 s).
 - A `verify-trellis` driver and feature map `reference-electron` run the smoke locally and show its missing-binary failure without touching the real install; `docs/architecture.md` ("Reference fixtures") has an Electron note.
 
 ## After merge
@@ -23,4 +24,4 @@ none
 
 ## Untested until merge
 
-The Linux run (xvfb, Electron's sandbox after the `sysctl` step) happens first in the `fixtures` job of this PR; its result is added here before you merge.
+none
