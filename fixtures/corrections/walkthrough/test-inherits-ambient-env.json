@@ -11,9 +11,9 @@
     "source": "https://github.com/AlxBiermann/trellis/issues/147"
   },
   "check": {
-    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=ambient pnpm exec vitest run tools/ticket/identity.test.mjs",
+    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=ambient pnpm exec vitest run tools/ticket/identity.test.mjs && jq '.branchPrefix = \"bot/\"' .trellis/policy.json > policy.tmp && mv policy.tmp .trellis/policy.json && pnpm exec vitest run tools/gate/checks/evidence.test.mjs tools/review.test.mjs",
     "files": [],
     "setup": "pnpm install --frozen-lockfile --offline --ignore-scripts"
   },
-  "rule": "tools/ticket/identity.test.mjs"
+  "rule": "tools/ticket/identity.test.mjs tools/gate/checks/evidence.test.mjs tools/review.test.mjs"
 }

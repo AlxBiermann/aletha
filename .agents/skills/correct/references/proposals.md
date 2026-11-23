@@ -19,7 +19,7 @@ Write `.trellis/proposals/<class>.json` (format: `docs/architecture.md`, "Correc
       "rule": "vitest.config.ts"
     }
 
-- **Sources**: the queue entries of the class, by their `source` (`jq -r 'select(.class == "<class>") | .source' .trellis/corrections.jsonl`).
+- **Sources**: the queue entries of the class the proposal rests on, by their `source` (`jq -r 'select(.class == "<class>") | .source' .trellis/corrections.jsonl`).
 - **Commit to cite** (`failsAt.commit`, the full SHA): a commit of `main` where the mistake is in
   the tree. Usually the merge of the branch where the mistake was made, or the parent of the
   commit that fixed it (`git rev-parse <fix>^`). `failsAt.source` is the occurrence it belongs
@@ -27,8 +27,9 @@ Write `.trellis/proposals/<class>.json` (format: `docs/architecture.md`, "Correc
   reached `main`: cite an occurrence that did (an issue, a revert, a finding filed as
   `ticket:#n`). When none did, there is nothing to cite yet and the class waits in the queue.
 - **Level**: the highest that works, as the `correct` skill orders them: `architecture` (one
-  owner, the wrong import fails), `type`, `lint`, `ci`, `test`. Prose is no level: a class only
-  prose can address stays in the queue.
+  owner, the wrong import fails), `type`, `lint`, `ci`, `test`. Prose is no level: when only
+  skill text can hold the rule, file a chore ticket that writes it and sets the entries' `rule`
+  to that file, and write no proposal.
 - **Check**: one shell line that exits non-zero when the mistake is present and 0 when it is not,
   and that needs nothing outside its copy. It runs in a temporary copy without `.git` and without
   `node_modules`, with a cut-down environment (no tokens, no `GIT_*`). Files the check brings
@@ -52,9 +53,13 @@ the occurrence is a different mistake, give its entry another class (#210 was fi
 running anything.
 
 A valid result is not yet the proof you need: `propose` sees only the exit code at the commit.
-Keep both runs' output with `--transcripts <dir>` and read `fails-at.txt`: the check must fail
-because of the mistake. One that fails because a file it reads or imports did not exist yet at
-that commit is accepted, yet proves nothing; cite a commit where that file exists.
+Keep both runs' output with `--transcripts "$(mktemp -d)"` (outside the worktree, or `ship`
+refuses the untracked files) and read `fails-at.txt`: the check must fail because of the mistake.
+Two kinds fail at any earlier commit and prove nothing, although `propose` accepts them: a check
+that fails because a file it reads or imports did not exist yet, and a check that looks for the
+fix's own text (a name or string the fix added). The walk-through's
+`decision-from-pr-side-input.json` is the second kind: it greps for `basePolicy()`, which the fix
+of #42 introduced. Test behaviour instead: feed the mistake's input and assert the outcome.
 
 ## File the correction ticket
 
@@ -63,7 +68,8 @@ One Ready ticket per class, labelled `correction`:
 in Backlog). Its body:
 
 - **Goal**: the class, its occurrences (the keys `propose` printed), the level, the commit cited,
-  what the check enforces from then on, and the proposal file's content.
+  what the check enforces from then on, and the content of the proposal and of every file in
+  `check.files`.
 - **Scope**: `.trellis/proposals/<class>.json`, every file in `check.files` and where the check
   is wired in (gate config, lint config, test), and `.trellis/corrections.jsonl` (the entries'
   `rule`).
@@ -73,6 +79,7 @@ in Backlog). Its body:
 - **Blocked by**: the triage ticket that classified the entries, while its queue is not on
   `main`: `propose` reads the sources from the queue.
 
-The correction ticket commits the proposal: remove the file from your triage worktree before
-`ship`, or the triage PR waits for the owner too. `.trellis/proposals/` is outside `agentPaths`,
-so the correction PR waits for the owner: merging it accepts the proposal, closing it rejects it.
+The correction ticket commits the proposal and its check files: remove them from your triage
+worktree before `ship`, or the triage PR waits for the owner too. `.trellis/proposals/` is
+outside `agentPaths`, so the correction PR waits for the owner: merging it accepts the proposal,
+closing it rejects it.

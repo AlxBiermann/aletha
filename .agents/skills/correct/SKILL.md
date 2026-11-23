@@ -30,7 +30,7 @@ only `.trellis/corrections.jsonl` and merges without the owner. Details for each
    when it was no mistake. Which lines are the same mistake, and the class name, are your
    judgment; nothing checks them.
 3. Stop after 25 lines or when none is left. If more wait, file the next triage ticket with
-   `node tools/ticket.mjs new <file>`.
+   `node tools/ticket.mjs new <file>` (its body: "Weekly run" in the reference).
 4. Commit the queue, then continue with the next section.
 
 ## Enforce, when a class has two occurrences and no rule
@@ -39,8 +39,9 @@ only `.trellis/corrections.jsonl` and merges without the owner. Details for each
 
 For each class it prints, choose the highest level that can hold the rule: architecture (one
 owner, one way, the wrong import fails), then types, then a lint or CI check whose message names
-the fix, then a test. Skill text comes last and is no proposal: such a class stays in the queue.
-Write the proposal, prove it with
+the fix, then a test. Skill text comes last and is no proposal: a chore ticket writes it and sets
+the entries' `rule` to that file.
+Otherwise write the proposal, prove it with
 `node packages/cli/src/bin.ts correct propose .trellis/proposals/<class>.json`, and file one Ready
 ticket (label `correction`) whose first proof criterion is that command: `references/proposals.md`.
 The correction ticket commits the proposal and its check; the owner merges it, which accepts the

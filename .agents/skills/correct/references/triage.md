@@ -29,9 +29,39 @@ their checks go to correction tickets, which the owner merges.
       node packages/cli/src/bin.ts correct collect --since "$(jq -r .since <snapshot>)" --github <snapshot>
 
 - **25 lines.** Take the `unclassified` lines in queue order, oldest first. Stop after 25 or when
-  none is left. If more wait, file the next triage ticket (`node tools/ticket.mjs new <file>`,
-  Scope `.trellis/corrections.jsonl`, playbook `chore`) with the count `report` prints; do not go
-  on in this one.
+  none is left. If more wait, file the next triage ticket and do not go on in this one: write the
+  file below with the count `report` prints, then
+  `node tools/ticket.mjs new <file> --status Ready --label loop`. The owner files the weekly one
+  the same way.
+
+      # Triage the correction queue
+
+      ## Goal
+
+      Weekly run of the `correct` skill: collect, triage the oldest 25 `unclassified` lines of
+      `.trellis/corrections.jsonl` (<n> wait), and file a correction ticket for each class
+      `node packages/cli/src/bin.ts correct report` prints.
+
+      ## Proof criteria
+
+      - [ ] **P1** `node packages/cli/src/bin.ts correct report` exits 0 (its output records the classes and the lines still waiting).
+      - [ ] **P2** `pnpm gate --phase static` exits 0.
+
+      ## Scope
+
+      - `.trellis/corrections.jsonl`
+
+      ## PRD
+
+      L-1, L-2
+
+      ## Blocked by
+
+      none
+
+      ## Playbook
+
+      chore
 
 ## Open the source
 
