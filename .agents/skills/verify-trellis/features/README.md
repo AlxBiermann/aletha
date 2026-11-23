@@ -31,6 +31,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | Feature                                           | Command                                                                                                                                     | Status   |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | [correct](./correct.md)                           | `trellis correct add\|collect\|report`                                                                                                      | verified |
+| [correct-fetch](./correct-fetch.md)               | `trellis correct fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`                                               | verified |
 | [drive-web](./drive-web.md)                       | `trellis drive web open\|click\|type\|fill\|press\|snapshot\|screenshot\|console\|close`, `video start\|chapter\|stop`, `trace start\|stop` | verified |
 | [eslint-node-preset](./eslint-node-preset.md)     | `eslint --config fixtures/eslint-plugin/node-preset.config.mjs <file>` (`@trellis/eslint-plugin`, `configs.node`)                           | verified |
 | [eslint-plugin-bundle](./eslint-plugin-bundle.md) | `eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs <file>` (`tools/vendor/eslint-plugin.mjs` from `pnpm promote`)        | verified |

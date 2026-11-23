@@ -1,0 +1,1 @@
+correct fetch: refusing to send a token over plain http to example.invalid; use https (plain http only on 127.0.0.1, localhost or [::1])
