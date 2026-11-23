@@ -104,3 +104,7 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   read jumps to the first page and is missed by that fetch; the next one has it. `since` filters
   by the pull request's last update, so a kept pull request carries all its reviews and threads,
   also older ones.
+- `packages/cli/src/correct/index.ts` registers every `correct` subcommand, so a change to
+  another one's options or help text (as #293's `collect` description) drifts this map too: drive
+  `correct-fetch` again and note it here; the snapshot never holds review records, which
+  `collect` reads from `.trellis/evidence/<N>/review.json` in git history.

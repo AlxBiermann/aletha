@@ -105,7 +105,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
 | `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
 | `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)            |
 | `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
 | `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
 | Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
@@ -116,6 +116,16 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
+
+**Review records.** `core/src/review.ts` (`parseReviewRecord(input, issue)`, #293) holds the
+structure rules of Stage 0's `validateReview`: the same keys, verdicts, severities and resolution
+forms, a blocker or major finding needs a resolution, `changes-requested` needs findings, and an
+unknown key is an error in both. Whether `changedHash` matches the branch's change is IO and stays
+with Stage 0, which the gate check `review` and `ship` still run. `fixtures/review/cases.json`
+drives both validators in `cli/src/correct/review-cases.test.ts`, which asserts the same named
+keys on every case and that both accept every `review.json` in this repository; a change to
+either side (#186, #249) changes the cases with it. Today `trellis correct collect` is the only
+product reader.
 
 **Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
 `video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
@@ -181,15 +191,24 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
 `.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
 
 1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
-   workaround comments (#10); later slices of #18 add review findings and GitHub signals. GitHub
-   signals exist only in the API: `trellis correct fetch` copies them into a snapshot first (see
-   "GitHub review signals" below). A human or agent records a correction directly with
-   `trellis correct add`.
+   workaround comments (#10), and for the review records each commit added (#293): every
+   `blocker` or `major` finding of a `.trellis/evidence/<N>/review.json`, whatever its resolution,
+   is one entry dated with that commit's committer date, `source`
+   `<blob URL of the record at that commit>#finding-<i>` (`<sha>:<path>#finding-<i>` without a
+   GitHub `origin`), note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>[:<line>]: <summary>`
+   on one line, clipped and cut like a workaround remark. The record is read at the commit that
+   added it and never again, so a later edit of the record adds nothing; a record that does not
+   parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
+   `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
+   whose transcripts and review summaries quote code. GitHub signals exist only in the API:
+   `trellis correct fetch` copies them into a snapshot first (see "GitHub review signals" below),
+   and `collect --github` (#298) reads them from it. A human or agent records a correction
+   directly with `trellis correct add`.
 2. **`unclassified` entry.** Every collected signal enters the queue with the class
    `unclassified` (#289). The class says nothing about where it came from: the note starts with
-   the kind (`revert: `, `workaround comment: `; the prefixes are `SIGNAL_PREFIXES` in
-   `core/src/correction-collect.ts`). No key is added, so `gate:corrections` and the product parser
-   accept the lines unchanged.
+   the kind (`revert: `, `workaround comment: `, `review finding: `; the prefixes are
+   `SIGNAL_PREFIXES` in `core/src/correction-collect.ts`). No key is added, so `gate:corrections`
+   and the product parser accept the lines unchanged.
 3. **Class.** The `correct` skill or a human triages each `unclassified` line
    (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
