@@ -49,7 +49,8 @@ import {
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
 import { shipWait, syncBranch } from "./ticket/catch-up.mjs";
-import { KEEP_CURRENT_USAGE, keepCurrent } from "./ticket/keep-current.mjs";
+import { KEEP_CURRENT_USAGE } from "./ticket/keep-current.mjs";
+import { keepCurrentCommand } from "./ticket/keep-current-run.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
@@ -1663,7 +1664,7 @@ const COMMANDS = {
   coverage: cmdCoverage,
   ship: cmdShip,
   block: cmdBlock,
-  "keep-current": keepCurrent,
+  "keep-current": keepCurrentCommand,
   "migrate-labels": cmdMigrateLabels,
 };
 
@@ -1691,10 +1692,7 @@ function main(argv) {
     },
   };
   useActor(() => actorFor(ctx.identity));
-  try {
-    command(args, ctx);
-    return 0;
-  } catch (error) {
+  const failed = (error) => {
     if (error instanceof UsageError) {
       process.stderr.write(`ticket ${name}: ${error.message}\n${USAGE}\n`);
       return 1;
@@ -1704,9 +1702,18 @@ function main(argv) {
       return 1;
     }
     throw error;
+  };
+  // A command returns nothing (exit 0), or, like keep-current's update loop, a promise of its
+  // exit code.
+  const exitCode = (result) => (typeof result === "number" ? result : 0);
+  try {
+    const result = command(args, ctx);
+    return result instanceof Promise ? result.then(exitCode, failed) : 0;
+  } catch (error) {
+    return failed(error);
   }
 }
 
 if (import.meta.main) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }
