@@ -100,7 +100,6 @@ const KEYWORDS = new Set(["!", "{", "}", "if", "then", "elif", "else", "do", "wh
 
 /** Commands that run the words after their options (and `operands` leading arguments). */
 const WRAPPERS = {
-  command: { values: [], operands: 0 },
   env: { values: ["-u", "--unset", "-C", "--chdir", "-S", "--split-string"], operands: 0 },
   exec: { values: ["-a"], operands: 0 },
   nice: { values: ["-n", "--adjustment"], operands: 0 },
@@ -127,17 +126,25 @@ const NODE_VALUES = ["-r", "--require", "--import", "--loader", "--experimental-
 /** pnpm options that run the script in another directory or package: not this checkout's gate. */
 const PNPM_ELSEWHERE = ["-C", "--dir", "-F", "--filter", "-r", "--recursive"];
 
+/**
+ * The words a `pnpm`/`npx` launcher runs: after its options and an optional subcommand of
+ * `subcommands` with its options; null when an option runs them in another directory or package.
+ */
+function launched(rest, subcommands) {
+  const start = skipOptions(rest, 0);
+  if (rest.slice(0, start).some((w) => PNPM_ELSEWHERE.includes(splitFlag(w)[0]))) return null;
+  if (!subcommands.includes(rest[start])) return rest.slice(start);
+  return rest.slice(skipOptions(rest, start + 1));
+}
+
 /** The arguments of an invocation of this checkout's Stage 0 gate, or null for anything else. */
 function gateArgs([name, ...rest]) {
   if (name === "node") {
     const script = skipOptions(rest, 0, NODE_VALUES);
     return GATE_SCRIPT.test(rest[script] ?? "") ? rest.slice(script + 1) : null;
   }
-  if (name !== "pnpm") return null;
-  const start = skipOptions(rest, 0);
-  if (rest.slice(0, start).some((w) => PNPM_ELSEWHERE.includes(splitFlag(w)[0]))) return null;
-  const args = rest[start] === "run" ? rest.slice(skipOptions(rest, start + 1)) : rest.slice(start);
-  return args[0] === "gate" ? args.slice(1) : null;
+  const args = name === "pnpm" ? launched(rest, ["run"]) : null;
+  return args?.[0] === "gate" ? args.slice(1) : null;
 }
 
 const GATE_FLAGS = {
@@ -198,9 +205,9 @@ const VITEST_SCOPE_FLAGS = new Set(["--dir", "--root", "-r"]);
 
 /** The arguments of a vitest invocation (`vitest`, `pnpm [exec] vitest`, `npx vitest`), or null. */
 function vitestArgs(words) {
-  const runner = words[0] === "pnpm" || words[0] === "npx";
-  const at = runner ? (["exec", "dlx"].includes(words[1]) ? 2 : 1) : 0;
-  return VITEST_BIN.test(words[at] ?? "") ? words.slice(at + 1) : null;
+  const [name, ...rest] = words;
+  const args = name === "pnpm" || name === "npx" ? launched(rest, ["exec", "dlx"]) : words;
+  return args !== null && VITEST_BIN.test(args[0] ?? "") ? args.slice(1) : null;
 }
 
 /** Whether vitest's `args` run every test file: a test-running command and no file filter. */

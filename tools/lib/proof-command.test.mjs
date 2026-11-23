@@ -63,6 +63,9 @@ const REFUSED = [
   ["env -i PATH=/usr/bin pnpm gate", 0, STATIC_GATE],
   ["time -p pnpm gate", 0, STATIC_GATE],
   ["exec pnpm gate", 0, STATIC_GATE],
+  ["pnpm --silent exec vitest run --config vitest.config.ts", 0, BY_PATH],
+  ["pnpm -s vitest run", 0, BY_PATH],
+  ["npx --yes vitest run", 0, BY_PATH],
 ];
 
 // [command, expected exit]
@@ -98,6 +101,8 @@ const ACCEPTED = [
   ["pnpm exec vitest run --config vitest.config.ts tools/lib/glob.test.mjs 2>&1", 0],
   ["pnpm -C fixtures/reference/vite-react gate", 0],
   ["pnpm --filter @trellis/cli gate", 0],
+  ["command -v vitest", 0],
+  ["pnpm --filter @trellis/cli exec vitest run", 0],
 ];
 
 describe("proofRefusal: the rule's cases", () => {

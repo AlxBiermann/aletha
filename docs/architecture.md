@@ -522,8 +522,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   runs the gate's `test` check on the checkout (`pnpm gate` or `node tools/gate/run.mjs` with
   neither `--phase` nor `--only`, with `--phase exec`, or with an `--only` list that contains
   `test` and no `--phase static`) or vitest without a file filter, and names the replacement
-  (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a gate with `--root` and
-  anything inside a `with-copy.mjs` argument are not refused). A ticket's tests are proven by
+  (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a gate with `--root`, a pnpm
+  call with `-C`, `--dir`, `--filter` or `-r` (another directory or package) and anything inside
+  a `with-copy.mjs` argument are not refused). A ticket's tests are proven by
   path, and its last proof is `pnpm gate --phase static`. That proof is still worth its 12 to
   31 s: the job `gate` runs the static checks with `main`'s `tools/`, so the proof's re-run in
   `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a
