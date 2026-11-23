@@ -9,8 +9,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P1.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectOutput": "specifiers in the lockfile don't match",
       "exitCode": 1,
       "transcript": ".trellis/evidence/166/P2.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "expectOutput": "under fixtures/: 0$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P3.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectOutput": "^fixtures/reference/next/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/next/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/next/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/166/P4.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P5.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectOutput": "TypeScript, jsconfig or agent files: 0$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P6.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "expectOutput": "^linted: fixtures/reference/next/app/api/health/route\\.js fixtures/reference/next/next\\.config\\.mjs fixtures/reference/next/smoke\\.mjs$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P7.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P8",
@@ -85,8 +85,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P8.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P9",
@@ -96,8 +96,8 @@
       "expectOutput": "^smoke failed: next: .*pnpm --dir fixtures/reference/next install",
       "exitCode": 1,
       "transcript": ".trellis/evidence/166/P9.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     },
     {
       "id": "P10",
@@ -106,8 +106,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/166/P10.txt",
-      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
-      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+      "sourceHash": "2134ff0daba70f1185f69e4080aafe5cbb65f53dd715935ad44967527c32bef8",
+      "changeHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0"
     }
   ]
 }

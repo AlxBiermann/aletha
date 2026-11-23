@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 166,
-  "reviewer": "omp task Ticket166.Review166",
-  "changedHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9",
+  "reviewer": "omp task Ticket166.Review166Merge",
+  "changedHash": "310f0ebb76d89b9a81b8a31ffeefc37809782548fdd9e57145f94b69f40048a0",
   "verdict": "approve",
   "findings": [
     {
@@ -80,6 +80,34 @@
       "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
       "line": 128,
       "summary": "The route-list check reads `next build` stdout as plain text, but nothing sets `NO_COLOR`/`FORCE_COLOR=0` for the build. A caller with `FORCE_COLOR` set gets ANSI codes, and the check fails (closed). Fix: set `NO_COLOR=1` and delete `FORCE_COLOR` in `nextEnv`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 1681,
+      "summary": "After the merge, \"`lint` sees only the fixture's `.js` and `.mjs` files (…, Electron's `main.js` and `renderer.js`)\" is wrong: root ESLint lints `**/*.{js,mjs,cjs}`, and `pnpm exec eslint` on the fixtures does lint `fixtures/reference/electron/preload.cjs`; change it to \"`.js`, `.mjs` and `.cjs` files (…, Electron's `main.js`, `preload.cjs` and `renderer.js`)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1702,
+      "summary": "The Smoke contract bullet now gives per-stack variants (Vite:, Next.js:), but its general wording (free port on 127.0.0.1, `/` serves HTML) does not hold for Electron, whose smoke serves no HTTP (only the Electron bullet says so); optionally add \"Electron: no HTTP, see below\" so the list names all three.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/166/summary.md",
+      "line": 30,
+      "summary": "The `docs/architecture.md` change bullet lists only the Next.js notes; since the merge it also updates the intro sentence, the driver/feature-map example list and the `lint` file list to name all three fixtures, so mention that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/166/summary.md",
+      "line": 67,
+      "summary": "The `fixtures (next)` run URL is from a head before this merge (PR #306 head is still `df886cb`); once `efcb3c5` is pushed the matrix also runs `fixtures (electron)`, so record that run's URL and duration, and electron's result next to vite-react's.",
       "resolution": "fixed"
     }
   ]
