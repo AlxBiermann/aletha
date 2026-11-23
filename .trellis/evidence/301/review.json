@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 301,
+  "reviewer": "omp task Ticket301.Review301, re-review Ticket301.ReReview301",
+  "changedHash": "aeb55840c9a77dd1939c8dc5f32bf15a7fbddd98dc77bf29530a4af0107847b5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-verdict.ts",
+      "line": 395,
+      "summary": "On the fail side any non-zero exit counts as the check finding the mistake, including the shell's 128+n when the check's process is killed by a signal (reproduced: a check that segfaults at the cited commit prints `fails at <sha>: exit 139` and the proposal is `valid`); refuse exits above 128 as `killed by <signal>`, as is done for 126/127, and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 156,
+      "summary": "PATH is passed unchanged, so when propose is started under pnpm the check sees the repository's own `<root>/node_modules/.bin` (reproduced: `command -v tsc` inside the copy finds the install of the tree propose was run from), which undercuts 'no link to the repository's node_modules' and makes the verdict depend on how propose was started; drop PATH entries inside the repository root in `checkEnvironment` and test it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 193,
+      "summary": "`killGroup`, the SIGINT/SIGTERM/SIGHUP handler and the exit/close/abort logic in `watch` are near-verbatim copies of `gate/run-exec.ts`, so a future fix to one (e.g. the libuv read-before-exit caveat documented there) will miss the other; move the runner into one shared module that both import.",
+      "resolution": "ticket:#332"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/proposals.md",
+      "line": 51,
+      "summary": "'One Ready ticket per class, label `correction`, written with `node tools/ticket.mjs new <file>`' gives a command that files a Backlog ticket without the label (`new` defaults to `--status Backlog`); write it as `node tools/ticket.mjs new <file> --status Ready --label correction`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/SKILL.md",
+      "line": 20,
+      "summary": "The skill still tells agents to use the jq grouping and an `--expect-exit 1` proof against the reconstructed state, and links neither `references/proposals.md` nor `correct propose`, so an agent following the skill never reaches the new flow; file a follow-up to point SKILL.md's 'Enforce' section at proposals.md (the file is outside this ticket's Scope).",
+      "resolution": "ticket:#302"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-run.ts",
+      "line": 282,
+      "summary": "Overflow empties `output`, so the refusal says '... printed more than 64 MiB ... and was stopped' and then 'the check printed nothing'; keep the last lines (or say 'output dropped') so the tail is not self-contradictory.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-prove.ts",
+      "line": 47,
+      "summary": "Only each side's own directory is shown as `<copy>`, so the temp root (`cd ..; pwd`), the other side's path, or a `tar`/`git archive` error that names `commit.tar` still prints a temp path; also mask the `trellis-propose-*` root (real and given forms).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose.ts",
+      "line": 241,
+      "summary": "`--transcripts` into an existing directory leaves a previous run's `working-tree.txt` in place when this run stops at the fail side, and `--transcripts` with `--no-run` is silently ignored; remove both transcript files before running, and refuse or mention the ignored option.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-prove.ts",
+      "line": 139,
+      "summary": "If `<dir>/fails-at.txt` (or `working-tree.txt`) is a directory, the new `rmSync(..., { force: true })` crashes with an uncaught `SystemError [ERR_FS_EISDIR]` stack trace instead of a `correct propose: --transcripts …` refusal; the `writeFileSync` before this commit had the same problem, but later in the run.",
+      "resolution": "wontfix: a directory the user made under the transcript's own name is a conflict only by hand, and Node's error names the path; a refusal adds code for no real case"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/301/evidence.json",
+      "line": null,
+      "summary": "The P1–P4 transcripts predate fbaeff0 (P4.txt shows 18 tests, the file now has 20), and there is no P5 run; they need to be re-recorded on HEAD before shipping.",
+      "resolution": "fixed"
+    }
+  ]
+}
