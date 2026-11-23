@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "issue": 266,
+  "reviewer": "omp task Ticket266.Review266",
+  "changedHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 128,
+      "summary": "The comment and docs/architecture.md:1776 say pnpm gives up after about 70 s, but that only holds when a request fails fast. If the endpoint hangs, each of the 3 attempts waits for pnpm's `fetch-timeout` (60 s) plus the 10 s and 60 s backoffs, about 250 s. That leaves under a minute of the 5-minute timeout for checkout and setup. If the job times out, it ends without the 'so no finding' error line. Fix: raise `timeout-minutes` (e.g. 10) or pass a shorter `--fetch-timeout`, and correct the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 157,
+      "summary": "The finding branch accepts any summary line, so a non-zero exit after `No known vulnerabilities found` would be reported as 'advisories at high or above'. The ticket defines a finding as a non-zero exit with the `Severity:` line. Fix: test `[[ $summary == Severity:* ]]` in that branch and let the other cases fall through to the 'no report' message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/266/summary.md",
+      "line": 28,
+      "summary": "The ticket asks that the result of this PR's own `audit (vite-react)` and `audit (electron)` runs be noted in summary.md. The summary only lists them as untested because no PR is open yet. Fix: once the PR's fixtures workflow has run, add its result."
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/266/summary.md",
+      "line": null,
+      "summary": "The ticket sets `timeout-minutes: 5`; the job now uses 10 (pnpm makes three tries, each up to the 60 s fetch-timeout, so a hanging endpoint takes about 4 min). Add that deviation from the ticket under 'Risks and deviations'.",
+      "resolution": "fixed"
+    }
+  ]
+}
