@@ -57,6 +57,30 @@ in `docs/prd.md`.
 
 Code paths are relative to `packages/`.
 
+dependency-cruiser presets are pure data in `core`, so a consumer's config and later `cli`'s
+`init` reach them, and `core` does not depend on dependency-cruiser (it declares the rule shape it
+returns). The first is `electronBoundaries` (G-1, feature map `depcruise-electron-preset`): rules
+for Electron's process boundaries, each citing Electron's documentation and naming its fix, over
+the consumer's layout (`main`, `preload` and `renderer` required, `shared` optional; no default).
+A consumer adds two things to its `.dependency-cruiser.cjs`, the `require` and one spread entry in
+`forbidden`, once `@trellis/core` ships as a built package (Node.js loads its ES module with
+`require`); in this repo the fixture configs under `fixtures/depcruise-electron/` import its
+sources by relative path instead:
+
+```js
+const { electronBoundaries } = require("@trellis/core");
+
+module.exports = {
+  forbidden: [
+    ...electronBoundaries({
+      main: "^src/main/",
+      preload: "^src/preload/",
+      renderer: "^src/renderer/",
+    }),
+  ],
+};
+```
+
 ## Packages and dependency rules
 
 ```text
