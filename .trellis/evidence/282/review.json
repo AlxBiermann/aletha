@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 282,
+  "reviewer": "omp task Ticket282.Review282",
+  "changedHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 852,
+      "summary": "The new 20000-line test never exercises output still in the pipe at the shell's exit, because seq blocks until the gate reads, so it cannot fail if output is lost at the exit; rewrite it to hold the gate's loop until the shell has exited with its output (under a pipe's size) still unread, and correct the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/282/summary.md",
+      "line": 18,
+      "summary": "The 600-run measurement cannot back the no-loss argument if it used the same 20000-line case, which never leaves data in the pipe at the exit; measure again with the held-loop scenario or drop the claim, and qualify the test description on line 9.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run-exec.ts",
+      "line": 168,
+      "summary": "The claim that libuv reads the pipes before it reports the exit holds on Linux only while the shell is the gate's only child, since another child's exit makes libuv reap every exited child at once; qualify the claim here, in gate-run.md and in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 853,
+      "summary": "Under 16 KiB is not what every Linux pipe holds (a user over fs.pipe-user-pages-soft gets 8 KiB or 4 KiB pipes), so seq 1 2000 could block and the test fail after its 30 s guard; print under 4 KiB (seq 1 900) and adjust the more-lines expectation, or reword the comment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 853,
+      "summary": "The comment gives the output as 3,393 bytes but seq 1 900 prints 3,492; write 3,492 or about 3.5 KB.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": { "hasNextPage": false, "endCursor": "dGhyZWFkcy00" },
+          "nodes": [
+            {
+              "comments": {
+                "nodes": [
+                  {
+                    "url": "https://github.com/acme/widgets/pull/8#discussion_r4004",
+                    "createdAt": "2026-11-20T08:45:00Z",
+                    "path": "src/util.ts",
+                    "line": 40,
+                    "state": "SUBMITTED",
+                    "author": { "__typename": "User", "login": "mona-reviewer" }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
