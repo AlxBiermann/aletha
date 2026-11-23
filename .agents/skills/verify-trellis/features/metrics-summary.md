@@ -55,7 +55,8 @@ In any full clone, `trellis metrics summary` prints today's 30-day numbers of `m
 `trellis metrics summary --days 30 --format csv > summary.csv` gives the last 30 days, one row
 each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output does not change
 with the clock; `--format json` is for scripts. During development the command is
-`node packages/cli/src/bin.ts metrics summary …`.
+`node packages/cli/src/bin.ts metrics summary …`. `trellis metrics --help` lists it with its
+siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`).
 
 ## Driving it with the CLI harness
 

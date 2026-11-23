@@ -100,6 +100,38 @@ export {
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export {
+  GITHUB_SNAPSHOT_PATH,
+  GITHUB_SNAPSHOT_SCHEMA,
+  GithubSnapshotError,
+  REPO_NAME,
+  buildGithubSnapshot,
+  parseGithubSnapshot,
+  serializeGithubSnapshot,
+} from "./github-snapshot.ts";
+export type {
+  CollectedData,
+  CollectedRun,
+  GithubSnapshot,
+  SnapshotAttempt,
+  SnapshotPull,
+  SnapshotRun,
+} from "./github-snapshot.ts";
+export {
+  DEFAULT_API_URL,
+  GithubResponseError,
+  PULLS_QUERY,
+  checkApiUrl,
+  daysBack,
+  graphqlError,
+  graphqlUrl,
+  nextLink,
+  parseAttempt,
+  parsePullsPage,
+  parseRunsPage,
+  pullsEndBefore,
+} from "./github-snapshot-api.ts";
+export type { ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
   CHANGE_LOG_FORMAT,

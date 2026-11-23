@@ -51,7 +51,8 @@ status: verified
 In any full clone, `trellis metrics changes` prints the merged changes of `main` and the totals;
 `trellis metrics changes --format csv > changes.csv` gives the table for a spreadsheet;
 `--ref origin/main` or a tag reads another branch. During development the command is
-`node packages/cli/src/bin.ts metrics changes …`.
+`node packages/cli/src/bin.ts metrics changes …`. `trellis metrics --help` lists it with its
+siblings `summary` and `fetch` (the only one that goes online: `metrics-fetch.md`).
 
 ## Driving it with the CLI harness
 
