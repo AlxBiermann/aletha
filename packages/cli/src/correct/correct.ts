@@ -4,6 +4,11 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
+  REVIEW_RECORD_GLOB,
+  SIGNAL_PREFIXES,
+  UNCLASSIFIED,
+  awaitingTriage,
   collectCorrections,
   formatCorrectionIssue,
   githubRepo,
@@ -12,10 +17,11 @@ import {
   parseCommitLog,
   parseCorrection,
   parseCorrectionQueue,
+  parseReviewAdditions,
   queueAppendix,
   unenforcedClasses,
 } from "@trellis/core";
-import type { Correction } from "@trellis/core";
+import type { AddedReview, Correction } from "@trellis/core";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
@@ -155,6 +161,38 @@ export interface CollectOptions {
   readonly file?: string | undefined;
 }
 
+/**
+ * Reads the review records (`.trellis/evidence/<N>/review.json`) each commit of `ref` added, by
+ * SHA, in one `git log` with the root commit and rename detection as `diffOf` has them (a moved
+ * record is not new); the record's text is read at that commit only when asked for.
+ */
+function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview[] {
+  const log = git(
+    [
+      "-c",
+      "log.showSignature=false",
+      "-c",
+      "log.showRoot=true",
+      "log",
+      ref,
+      "--no-merges",
+      "--find-renames",
+      "--diff-filter=A",
+      "--name-only",
+      "--format=%x00%H",
+      "--",
+      `:(glob)${REVIEW_RECORD_GLOB}`,
+    ],
+    root,
+  );
+  const added = parseReviewAdditions(log ?? "");
+  return (sha) =>
+    (added.get(sha) ?? []).map((path) => ({
+      path,
+      text: git(["cat-file", "blob", `${sha}:${path}`], root) ?? "",
+    }));
+}
+
 function collect({ since, file }: CollectOptions): void {
   if (!isIsoDate(since)) {
     throw new CorrectFailure([
@@ -214,19 +252,46 @@ function collect({ since, file }: CollectOptions): void {
     repoRelative(root, queue.path) ?? CORRECTIONS_PATH,
   ]);
   const commits = parseCommitLog(log ?? "");
-  const candidates = collectCorrections(commits, since, diffOf, github, queuePaths);
+  const history = { diff: diffOf, addedReviews: reviewsAddedOn(ref, root) };
+  const { entries: candidates, skipped } = collectCorrections(
+    commits,
+    since,
+    history,
+    github,
+    queuePaths,
+  );
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
+  for (const line of skipped) console.log(`skipped ${line}`);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);
-  const reverts = added.filter((entry) => entry.class === "revert").length;
   console.log(
-    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${String(reverts)} revert, ${String(added.length - reverts)} workaround-comment), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
+    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${countsByKind(added)}), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
   );
 }
 
+/** `<n> <kind>` per signal kind, from the note prefix of each added entry: `1 revert, 0 …`. */
+function countsByKind(added: readonly Correction[]): string {
+  return Object.entries(SIGNAL_PREFIXES)
+    .map(([kind, prefix]) => {
+      const count = added.filter(({ note }) => note.startsWith(prefix)).length;
+      return `${String(count)} ${kind}`;
+    })
+    .join(", ");
+}
+
+/** Where an agent or human reads how to triage `unclassified` entries. */
+const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
+
 function report({ file }: { readonly file?: string | undefined }): void {
-  for (const { class: name, count } of unenforcedClasses(readQueue(queueAt(file)).entries)) {
+  const { entries } = readQueue(queueAt(file));
+  for (const { class: name, count } of unenforcedClasses(entries)) {
     console.log(`${name} ${String(count)}`);
+  }
+  const waiting = awaitingTriage(entries);
+  if (waiting > 0) {
+    console.log(
+      `triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} ${UNCLASSIFIED}; give each a class or ${DISMISSED} (${TRIAGE_GUIDE})`,
+    );
   }
 }
 

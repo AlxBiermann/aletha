@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 324,
+  "hash": "25a0e9e4bed0771d49446e74e644afe4fc222a21f27ebcf3885763e72864c643",
+  "criteria": "- [ ] **P1** The approval path's to-dos say approve, enable auto-merge, and that an update keeps the approval: `pnpm exec vitest run --config vitest.config.ts tools/ticket/summary.test.mjs -t \"code-owner approval of a PR the App's bot opened\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; the test expects the two exact texts above and asserts that no to-do contains `dismisses approvals` or `before you approve`.\n- [ ] **P2** The wrong sentence is gone from the code: `grep -c \"dismisses approvals\" tools/ticket/summary.mjs` exits 1 (`--expect-exit 1`) with output matching `^0$`.\n- [ ] **P3** The wrong sentence is gone from the architecture: `grep -c \"the owner's included, as does a changed merge base\" docs/architecture.md` exits 1 (`--expect-exit 1`) with output matching `^0$`.\n- [ ] **P4** The architecture cites the measurement: `grep -c \"#211\" docs/architecture.md` exits 0 with output matching `^[1-9][0-9]*$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}
