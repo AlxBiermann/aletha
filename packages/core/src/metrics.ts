@@ -40,7 +40,47 @@ export type ChangesColumn = (typeof CHANGES_COLUMNS)[number];
 
 /** What git alone cannot tell; the text output ends with it. */
 export const CHANGES_NOT_MEASURED =
-  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
+  "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)";
+
+/** The last line of the text output with a GitHub snapshot (`--github`), which fills the CI and lead-time columns. */
+export const CHANGES_NOT_MEASURED_WITH_GITHUB = "not measured: tokens (no data source; see #256)";
+
+/** Why no CI minutes come from a snapshot without any job data (written before fetch recorded jobs). */
+export const NO_JOB_DATA =
+  "the snapshot holds no job data; write it again with `trellis metrics fetch`";
+
+/**
+ * CI of a change from a GitHub snapshot: counted and flaky attempts of its PR's runs, and the
+ * runner minutes of all their jobs (`metrics-ci.ts`; null when a run lacks job data).
+ */
+export interface ChangeCi {
+  readonly runs: number;
+  readonly flaky: number;
+  readonly minutes: number | null;
+}
+
+/** CI counts by commit SHA; a change missing from the map is not measured. */
+export type ChangesCi = ReadonlyMap<string, ChangeCi>;
+
+/** Lead time of a change from a GitHub snapshot (`metrics-lead-time.ts`). */
+export interface ChangeLeadTime {
+  /** The PR's `createdAt`, `YYYY-MM-DDTHH:MM:SSZ`. */
+  readonly openedAt: string;
+  /** The PR's `firstCommitAt`, or `openedAt` when that is earlier; null without a first commit. */
+  readonly startedAt: string | null;
+  /** `mergedAt − startedAt` in hours, one decimal; null without a start or when negative. */
+  readonly hours: number | null;
+}
+
+/** Lead times by commit SHA; a change missing from the map is not measured. */
+export type ChangesLeadTime = ReadonlyMap<string, ChangeLeadTime>;
+
+/** What a GitHub snapshot adds to the per-change rows; `jobData`: it holds job data at all. */
+export interface ChangesGithub {
+  readonly ci: ChangesCi;
+  readonly leadTimes: ChangesLeadTime;
+  readonly jobData: boolean;
+}
 
 /** A git log record `parseChangeLog` cannot read. */
 export class MetricsError extends Error {
@@ -330,8 +370,43 @@ export function formatCsv(records: readonly (readonly string[])[]): string {
   return records.map((record) => `${record.map(field).join(",")}\n`).join("");
 }
 
-/** The cells of `row` under `CHANGES_COLUMNS`; columns git cannot fill stay empty. */
-function changeCells(row: ChangeRow): string[] {
+/** The columns a GitHub snapshot fills, in the order text appends them to a line. */
+const GITHUB_TEXT_COLUMNS = ["ci_runs", "ci_flaky_runs", "lead_time_hours", "ci_minutes"] as const;
+
+/** The CI cells of a change with `ci`; none without it, `ci_minutes` empty without its minutes. */
+function ciCells(ci: ChangeCi | undefined): Partial<Record<ChangesColumn, string>> {
+  if (ci === undefined) return {};
+  return {
+    ci_runs: String(ci.runs),
+    ci_flaky_runs: String(ci.flaky),
+    ci_minutes: ci.minutes?.toFixed(1) ?? "",
+  };
+}
+
+/** The lead-time cells of a change with `lead`; none without it. */
+function leadTimeCells(lead: ChangeLeadTime | undefined): Partial<Record<ChangesColumn, string>> {
+  if (lead === undefined) return {};
+  return {
+    started_at: lead.startedAt ?? "",
+    opened_at: lead.openedAt,
+    lead_time_hours: lead.hours?.toFixed(1) ?? "",
+  };
+}
+
+/** The cells `github` fills for `row`; a column it has no data of is left out (empty). */
+function githubCells(
+  row: ChangeRow,
+  github: ChangesGithub | null,
+): Partial<Record<ChangesColumn, string>> {
+  if (github === null) return {};
+  return {
+    ...ciCells(github.ci.get(row.commit)),
+    ...leadTimeCells(github.leadTimes.get(row.commit)),
+  };
+}
+
+/** The cells of `row` under `CHANGES_COLUMNS`; columns neither git nor `github` fills stay empty. */
+function changeCells(row: ChangeRow, github: ChangesGithub | null): string[] {
   const measured: Partial<Record<ChangesColumn, string>> = {
     merged_at: row.mergedAt,
     commit: row.commit,
@@ -341,13 +416,20 @@ function changeCells(row: ChangeRow): string[] {
     evidence_issues: row.evidenceIssues.join(" "),
     media_evidence: row.mediaEvidence ? "yes" : "no",
     reverted_by: row.revertedBy ?? "",
+    ...githubCells(row, github),
   };
   return CHANGES_COLUMNS.map((column) => measured[column] ?? "");
 }
 
-/** `trellis metrics changes --format csv`: the header, then one line per row. */
-export function changesCsv(rows: readonly ChangeRow[]): string {
-  return formatCsv([CHANGES_COLUMNS, ...rows.map(changeCells)]);
+/**
+ * `trellis metrics changes --format csv`: the header, then one line per row; `github` (from a
+ * GitHub snapshot) fills the CI counts, CI minutes and lead times of the changes it has.
+ */
+export function changesCsv(
+  rows: readonly ChangeRow[],
+  github: ChangesGithub | null = null,
+): string {
+  return formatCsv([CHANGES_COLUMNS, ...rows.map((row) => changeCells(row, github))]);
 }
 
 /** The totals line's numbers. */
@@ -363,16 +445,64 @@ export function changesTotals(rows: readonly ChangeRow[]): ChangesTotals {
   };
 }
 
-/** `trellis metrics changes --format text`: a line per row, the totals, what is not measured. */
-export function changesText(rows: readonly ChangeRow[]): string {
-  const lines = rows.map(
-    (row) =>
-      `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`,
-  );
+/** The text line of `row`; with `github`, its CI counts and lead time (`-` when not measured). */
+function changeLine(row: ChangeRow, github: ChangesGithub | null): string {
+  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`;
+  if (github === null) return line;
+  const cells = githubCells(row, github);
+  const appended = GITHUB_TEXT_COLUMNS.map((column) => {
+    const cell = cells[column] ?? "";
+    return `${column}=${cell === "" ? "-" : cell}`;
+  });
+  return [line, ...appended].join(" ");
+}
+
+/**
+ * The lead-time totals line: changes (`kind` `change`) with a lead time, and why the others have
+ * none.
+ */
+function leadTimeTotals(rows: readonly ChangeRow[], leadTimes: ChangesLeadTime): string {
+  const changes = rows.filter(({ kind }) => kind === "change");
+  const leads = changes.flatMap(({ commit }) => leadTimes.get(commit) ?? []);
+  const measured = leads.filter(({ hours }) => hours !== null).length;
+  const noStart = leads.filter(({ startedAt }) => startedAt === null).length;
+  const skipped = leads.length - measured - noStart;
+  return `lead time: ${String(measured)} of ${String(changes.length)} changes; ${String(changes.length - leads.length)} without a snapshot PR, ${String(noStart)} without a first commit, ${String(skipped)} skipped (started after the merge)`;
+}
+
+/**
+ * The CI-minutes totals line: changes (`kind` `change`) with CI minutes, and why the others have
+ * none; when the snapshot holds no job data at all, the `not measured:` line saying so.
+ */
+function ciMinutesTotals(rows: readonly ChangeRow[], github: ChangesGithub): string {
+  if (!github.jobData) return `not measured: ci_minutes (${NO_JOB_DATA})`;
+  const changes = rows.filter(({ kind }) => kind === "change");
+  const ci = changes.flatMap(({ commit }) => github.ci.get(commit) ?? []);
+  const measured = ci.filter(({ minutes }) => minutes !== null).length;
+  return `ci minutes: ${String(measured)} of ${String(changes.length)} changes; ${String(changes.length - ci.length)} without their runs in the snapshot, ${String(ci.length - measured)} with a run without job data`;
+}
+
+/**
+ * `trellis metrics changes --format text`: a line per row, the totals, what is not measured;
+ * `github` (from a GitHub snapshot) adds each change's CI counts, lead time and CI minutes, and
+ * the lead-time and CI-minutes totals.
+ */
+export function changesText(
+  rows: readonly ChangeRow[],
+  github: ChangesGithub | null = null,
+): string {
+  const lines = rows.map((row) => changeLine(row, github));
   const t = changesTotals(rows);
   lines.push(
     `${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`,
-    CHANGES_NOT_MEASURED,
   );
+  if (github === null) lines.push(CHANGES_NOT_MEASURED);
+  else {
+    lines.push(
+      leadTimeTotals(rows, github.leadTimes),
+      ciMinutesTotals(rows, github),
+      CHANGES_NOT_MEASURED_WITH_GITHUB,
+    );
+  }
   return `${lines.join("\n")}\n`;
 }

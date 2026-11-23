@@ -1,0 +1,3 @@
+metrics changes: --github fixtures/metrics/github/invalid-first-commit.json is not a valid snapshot; nothing computed:
+pulls.0.firstCommitAt: Invalid ISO datetime
+fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out fixtures/metrics/github/invalid-first-commit.json`

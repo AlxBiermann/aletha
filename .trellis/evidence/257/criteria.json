@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 257,
+  "hash": "e33e80ecf6a6c15fe1d136b892c71987094c940a6453b4799716a9a21a9ae240",
+  "criteria": "- [ ] **P1** The fetch driver records jobs, reuses completed runs from an existing snapshot (the stub counts requests: a second fetch asks for no jobs of reused runs), and on a stubbed rate limit during job calls writes the snapshot, names the runs without jobs and exits 0: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-fetch` exits 0 and its output matches `reused[\\s\\S]*rate limit reached`.\n- [ ] **P2** The summary driver asserts `ci_minutes` and `ci_minutes_per_change`, and the text line for tokens: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary` exits 0 and its output matches `ci_minutes_per_change`.\n- [ ] **P3** The changes driver asserts per-change `ci_minutes`, empty for a change without job data: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes` exits 0 and its output matches `ci_minutes`.\n- [ ] **P4** A job whose `completedAt` is not a timestamp is refused with its key path: `node packages/cli/src/bin.ts metrics summary --github fixtures/metrics/github/invalid-job.json` exits 1 (`--expect-exit 1`) and its output matches `runs\\.0\\.attempts\\.0\\.jobs\\.0\\.completedAt`.\n- [ ] **P5** Minutes, reuse and the older snapshot without `jobs` are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-ci.test.ts packages/core/src/github-snapshot.test.ts packages/cli/src/metrics` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": [
+    {
+      "at": "2026-11-23",
+      "hash": "9a774f58f017cdd5c0af26e668cdef862f754014246dea93d8ced27c190be6f9",
+      "reason": "P1, P2 and P3: the --expect-output patterns matched words every run prints (the CSV header, 'reused', 'ci_minutes'); they now match measured values: 'reused 2 runs\\n3 API calls … rate limit reached: 1 runs without jobs', 'CI minutes 53.1, per change 53.1 (1 changes) … not measured: tokens', 'ci_minutes=14.5 … lead_time_hours=25.3 ci_minutes=-'; commands and intent unchanged (review finding 4)"
+    }
+  ]
+}

@@ -2,10 +2,14 @@
 covers:
   - "packages/core/src/metrics-summary*"
   - "packages/core/src/metrics.ts"
+  - "packages/core/src/metrics-ci*"
+  - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/summary*"
+  - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
+  - "fixtures/metrics/github/**"
 last_verified: 2026-11-23
 status: verified
 ---
@@ -14,10 +18,10 @@ status: verified
 
 ## Sub-features
 
-- `trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+- `trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
   aggregates the per-change rows of `trellis metrics changes` (same `--ref`, default `main`) into
   one row per UTC day, oldest first, ending with `--until` (default today in UTC). Defaults:
-  window 30, days 1, min-sample 1, format text. Offline, git only.
+  window 30, days 1, min-sample 1, format text. Offline: git, plus the `--github` file.
 - Every day of the range has its row, also a day without merges. The row for day `D` covers the
   changes whose `merged_at` lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included;
   a change merged after `D` never counts for `D`.
@@ -32,7 +36,38 @@ status: verified
 - `csv` prints the contract header
   `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change`
   and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` on stay empty: not
-  measured.
+  measured, except the flake-rate, lead-time and CI-minutes groups with `--github`.
+- `--github <file>`, a snapshot of `trellis metrics fetch` checked before git, fills `ci_runs`
+  (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
+  (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
+  definitions in `docs/architecture.md`, "Flake rate". A window that starts before the
+  snapshot's `since` or ends after the UTC day of its `fetchedAt` leaves all three empty. Text
+  starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`) and prints `flake rate 0.2857 (2 of 7 CI attempts)`,
+  `-` with why, or `not measured: flake rate (the snapshot starts <since>)` /
+  `(the snapshot ends <day>)`. Without `--github` the output is byte for byte as before.
+- `--github` also fills `lead_time_n` (the window's changes, by the UTC day of `merged_at`, with
+  a lead time as `metrics changes --github` gives it), `lead_time_p50_hours` and
+  `lead_time_p90_hours`: nearest-rank percentiles (the value at rank ⌈p·n/100⌉ of the sorted lead
+  times, never a mean of two), one decimal, empty when `lead_time_n` is below `--min-sample`
+  (always for 0). The same coverage rule as the flake rate leaves all three empty. Text prints
+  `lead time p50 16.2 h, p90 21.5 h (2 of 3 changes)` (changes with a lead time of all changes),
+  `-` with why (below the minimum sample, no changes in the window, or no change in the window has
+  a lead time), or `not measured: lead time (the snapshot starts <since>)` /
+  `(the snapshot ends <day>)`.
+- `--github` also fills `ci_minutes`: the runner minutes of every job of the snapshot that
+  started in the window (by the UTC day of its `startedAt`), whatever its branch, event or
+  workflow, so unmerged PRs, the push runs on `main` and scheduled runs count too; each job's
+  `completedAt − startedAt` in whole seconds, summed, rounded half up to one decimal. And
+  `ci_minutes_per_change` = `ci_minutes / changes`, the compute of the window per merged change,
+  one decimal, empty below `--min-sample` changes (always for none). Both stay empty when the
+  window is not covered (as the flake rate), when the snapshot holds no job data at all, and when
+  a run without job data (unfinished, or not fetched before a rate limit) has an attempt that
+  started in the window or the day before it (its jobs could fall into the window): an undercount
+  would look like a saving. Text prints `CI minutes 53.1, per change 53.1 (1 changes)`,
+  `per change -` with why, or `not measured: CI minutes (<why>)` (`the snapshot starts <since>`,
+  `the snapshot ends <day>`, `1 run without job data started in the window or the day before`, or
+  the snapshot holds no job data).
 - `json` prints `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space
   indent; each row has the CSV columns as keys in CSV order, numbers as numbers, `null` for an
   empty cell.
@@ -40,14 +75,16 @@ status: verified
   with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
   changes in the window, or below the minimum sample), the unresolved reverts, and one
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
-  snapshot; tokens per change: no data source).
+  snapshot; tokens: no data source; see #256).
 - Text, CSV and JSON render the same computed rows. `readSummary` from
   `packages/cli/src/metrics/index.ts` returns those rows to other modules (`trellis level`).
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
-  an unknown `--format`; then the refusals of `metrics changes` with the prefix
-  `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
+  an unknown `--format`; then the `--github` file: missing, not JSON, breaking the snapshot
+  schema (one line per problem, key path first, `nothing computed`), or of another repository
+  than the `origin` remote on GitHub (naming both); then the refusals of `metrics changes` with
+  the prefix `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
 
 ## How to get to it (user POV)
 
@@ -55,7 +92,13 @@ In any full clone, `trellis metrics summary` prints today's 30-day numbers of `m
 `trellis metrics summary --days 30 --format csv > summary.csv` gives the last 30 days, one row
 each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output does not change
 with the clock; `--format json` is for scripts. During development the command is
-`node packages/cli/src/bin.ts metrics summary …`.
+`node packages/cli/src/bin.ts metrics summary …`. `trellis metrics --help` lists it with its
+siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`). After a
+`fetch --since <day>`, `trellis metrics summary --github .trellis/.cache/metrics/github.json`
+adds the flake rate, the lead time and the CI minutes for every window that starts on or after
+that day: with a recent `--since`, pass a shorter `--window` (for example `--window 7`), else the
+default 30-day window says `not measured: flake rate (the snapshot starts <day>)` and the same for
+lead time and CI minutes.
 
 ## Driving it with the CLI harness
 
@@ -68,7 +111,25 @@ without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert
 `--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
 revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
 text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and the refusals of
-`--days 0` and `--until 2026-02-30`.
+`--days 0` and `--until 2026-02-30`. Then, with `--window 2` and a copy of
+`fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): the whole CSV of 11-01 to
+11-06 (empty on 11-01, before `since`; 7 attempts, 2 flaky on 11-02; 6, 1 on 11-03; 2, 0 on
+11-04; 0, 0 and an empty rate on 11-05; empty on 11-06, after the fetch day; lead times 1 with
+p50 and p90 21.5 on 11-02, 2 with p50 16.2 and p90 21.5 on 11-03 (nearest rank: the lower of two
+for p50), 1 with 16.2 on 11-04, 0 and empty percentiles on 11-05; CI minutes 53.1 and 53.1 per
+change on 11-02 (3183 s of jobs on 11-01 and 11-02, the push run on `main`, the `schedule` run
+and the `pull_request_target` job included), empty on 11-03, 11-04 and 11-05 (the unfinished run
+of 11-03 has no jobs)), the text of 11-01 and 11-02 with the snapshot line, the text of 11-04 to
+11-06 with `--min-sample 3` (one lead time below it;
+`not measured: CI minutes (1 run without job data started in the window or the day before)`), the
+JSON of 11-02, the
+same snapshot with every `jobs` key removed (CSV with empty CI-minutes cells and the text saying
+the snapshot holds no job data), and the refusal of the snapshot once `origin` is
+`acme/gadgets`. The snapshot holds a run re-run from failure to success, a later passing run
+after a failed run of the same commit, a cancelled attempt, a `pull_request_target` and a
+`schedule` failure (left out of the flake rate), a failure on a branch of no merged PR, an
+attempt without `startedAt` and an unfinished one; `feat: b (#4)`'s PR has no first commit, so
+it has no lead time.
 
 ## Gotchas
 
@@ -83,3 +144,21 @@ text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and th
   CSV reader must not treat an empty cell as 0.
 - Every `--days` row recomputes its window from the whole history; `--window 3660 --days 3660`
   on this repo takes about 1.5 s, most of it reading git.
+- The flake rate counts only re-runs that turn green: a red run fixed by a new commit, a flaky
+  test that passed the first time, and local gate runs (stop hook, pre-push) are invisible to
+  it. A flake whose failed attempt lies before the snapshot's `since` is missed.
+- `--github` does not fetch: the numbers are as fresh as the file, and days after its fetch day
+  stay empty rather than zero.
+- Lead time is from the PR's first commit (author date, set by the client and kept by a rebase)
+  to the merge, by the merge day: a branch built on an old commit looks older than it is, and the
+  time a ticket waits in the backlog is not lead time. p90 of a small window is its largest value
+  or close to it; set `--min-sample` before reading trends.
+- `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job
+  rounded up to the whole minute and weighted by the runner's OS; the jobs listing carries no
+  billed figure, so billed minutes are not available from this data. Cost per merged PR is
+  "tokens plus compute" in the PRD: `tokens_per_change` stays empty (no data source; #256), so
+  `ci_minutes_per_change` is only the compute part.
+- A job is counted on the day it started, so a job that started before the snapshot's `since`
+  (of a run created the day before) is missing from the first window the snapshot covers. A run
+  without job data blocks every window that holds its attempt's day and the window that starts
+  the day after; one whose jobs start even later (a job waiting for an approval) is a known gap.

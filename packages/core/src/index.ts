@@ -100,10 +100,45 @@ export {
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export {
+  GITHUB_SNAPSHOT_PATH,
+  GithubSnapshotError,
+  REPO_NAME,
+  buildGithubSnapshot,
+  parseGithubSnapshot,
+  serializeGithubSnapshot,
+} from "./github-snapshot.ts";
+export type {
+  CollectedRun,
+  GithubSnapshot,
+  SnapshotJob,
+  SnapshotPull,
+  SnapshotRun,
+} from "./github-snapshot.ts";
+export {
+  DEFAULT_API_URL,
+  GithubResponseError,
+  PULLS_QUERY,
+  checkApiUrl,
+  daysBack,
+  graphqlError,
+  graphqlUrl,
+  nextLink,
+  parseAttempt,
+  parseJobsPage,
+  parsePullsPage,
+  parseRunsPage,
+  pullsEndBefore,
+  reusableRun,
+  withJobs,
+} from "./github-snapshot-api.ts";
+export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
+  CHANGES_NOT_MEASURED_WITH_GITHUB,
   CHANGE_LOG_FORMAT,
   MetricsError,
+  NO_JOB_DATA,
   changeRows,
   changedBundleIssues,
   changesCsv,
@@ -115,7 +150,35 @@ export {
   prNumber,
   revertTarget,
 } from "./metrics.ts";
-export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
+export type {
+  BundleEntry,
+  BundleFiles,
+  ChangeLeadTime,
+  ChangeRow,
+  ChangesGithub,
+  LoggedCommit,
+} from "./metrics.ts";
+export {
+  changesCi,
+  ciAttempts,
+  ciCounts,
+  ciData,
+  ciGap,
+  ciMinutes,
+  ciMinutesGap,
+  pullCovered,
+  pullOfChange,
+  pullRuns,
+  runSeconds,
+  windowSeconds,
+} from "./metrics-ci.ts";
+export type { CiData } from "./metrics-ci.ts";
+export {
+  changeLeadTime,
+  changesLeadTime,
+  leadTimeHours,
+  nearestRank,
+} from "./metrics-lead-time.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,

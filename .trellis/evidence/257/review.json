@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 257,
+  "reviewer": "omp task Ticket257.Review257",
+  "changedHash": "e4cac26a4f09e921092c7f08505040273d370e715458d4ddc602a843a575c956",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/metrics-ci.ts",
+      "line": 173,
+      "summary": "ciMinutesGap flags a run without job data by the day its attempt started, but windowSeconds counts jobs by the day the job started, so a jobless run that starts late on D-1 and runs into D leaves the window starting on D with a partial sum (repro: that run plus a 600 s run on 11-03 gives gap null and 600 s for window 11-03); also flag jobless runs that started the day before `first`, or name this limit under 'Known limits' and in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/jobs.ts",
+      "line": 90,
+      "summary": "Any jobs-call error other than a rate limit (a 5xx, or a 404 for a run deleted after it was listed) throws a MetricsFailure, so the fetch exits 1 and writes nothing, losing up to ~2100 calls of the hourly budget; at least name this in summary.md 'Risks', or have a run whose jobs call fails keep no `jobs`, as at a rate limit.",
+      "resolution": "wontfix: same contract as every call of #252 (an HTTP error exits 1 and writes nothing); now named in summary.md Risks, the docs' Errors bullet and the fetch feature map"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/github-snapshot-api.ts",
+      "line": 267,
+      "summary": "[INFERENCE, not checkable offline] After 'Re-run failed jobs', GitHub may list the reused successful jobs again under the new attempt with copied times, so `filter=all` would count them twice; say this under 'Untested until merge' in summary.md, or drop a job whose name, startedAt and completedAt equal one of an earlier attempt.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/257/criteria.json",
+      "line": null,
+      "summary": "The frozen criteria still hold the old P1/P2/P3 patterns (`reused[\\s\\S]*rate limit reached`, `ci_minutes_per_change`, …) with `changes: []`, while the ticket and evidence.json use the sharpened ones; ship must run `ship --criteria-changed \"<reason>\"` so the change is recorded, not just mentioned in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 342,
+      "summary": "`rate limit reached: <n> runs without jobs` also counts unfinished runs that were never meant to get a jobs call, so n is more than the runs the limit cut off; count only finished runs without jobs, or reword the line.",
+      "resolution": "wontfix: the line counts the runs the snapshot lacks jobs for, which is what keeps the minutes empty; unfinished ones also get their jobs on the next fetch"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/github-snapshot.ts",
+      "line": 157,
+      "summary": "In byStart, `x ?? \"\"` is dead code because `x` is always a string; compare startedAt, completedAt and name directly instead of their JSON strings.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/257/summary.md",
+      "line": 9,
+      "summary": "'A rate limit while asking for jobs no longer fails the fetch' suggests a change of behaviour, but there were no jobs calls before; write 'does not fail the fetch'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/github-snapshot-api.ts",
+      "line": 268,
+      "summary": "withJobs drops duplicates across all jobs of a run, including within one attempt, so two same-named jobs of one attempt with identical start and end (in practice only skipped jobs, which count 0 s) collapse into one; to match the intent, drop a duplicate only when it is listed under a later attempt than the first copy.",
+      "resolution": "wontfix: a same-named job with the same start and end within one attempt is also what a shifting page lists twice (named in the doc comment), and the only real case, skipped jobs, counts 0 s either way"
+    }
+  ]
+}

@@ -2,10 +2,14 @@
 covers:
   - "packages/core/src/metrics.ts"
   - "packages/core/src/metrics.test.ts"
+  - "packages/core/src/metrics-ci*"
+  - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/changes*"
+  - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
+  - "fixtures/metrics/github/**"
 last_verified: 2026-11-23
 status: verified
 ---
@@ -14,7 +18,7 @@ status: verified
 
 ## Sub-features
 
-- `trellis metrics changes [--ref <ref>] [--format text|csv]` reads the first-parent history of
+- `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` reads the first-parent history of
   `--ref` (default `main`) from git alone, offline. Every first-parent commit but the root is a
   merged change, oldest first in merge order. A squash merge and a merge commit are both one
   first-parent commit whose diff against its first parent is the whole PR.
@@ -39,19 +43,50 @@ status: verified
 - `csv` prints the contract header
   `merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens`
   and one RFC 4180 row per change (LF line ends, a field quoted only when it holds a comma, a
-  quote or a line break); the last seven columns stay empty: not measured.
+  quote or a line break); without `--github` the last seven columns stay empty: not measured.
+- `--github <file>` reads a snapshot of `trellis metrics fetch` (checked before git) and fills
+  `ci_runs` and `ci_flaky_runs`: the counted and flaky attempts (definitions in
+  `docs/architecture.md`, "Flake rate") of the runs on the branch of the change's PR, created
+  from the PR's `createdAt` to its `mergedAt`. The PR is the snapshot PR whose `mergeCommit` is the
+  commit, else the one whose number is `pr`; no PR, or one created before the snapshot's `since`:
+  both empty. It also fills, for a change (`kind` `change`) with a snapshot PR, `opened_at` (the
+  PR's `createdAt`), `started_at` (its `firstCommitAt`, or `opened_at` when that is earlier) and
+  `lead_time_hours` (`merged_at − started_at`, one decimal, rounded half up from whole seconds;
+  definitions in "Lead time"); empty without a first commit, and when negative (skipped). And it
+  fills `ci_minutes`: the runner minutes of every job of every attempt of the change's runs (the
+  same runs as `ci_runs`, but every event and workflow, `pull_request_target` included), each
+  job's `completedAt − startedAt` in whole seconds, summed, rounded half up to one decimal of a
+  minute; empty with `ci_runs`, and when one of those runs has no job data (unfinished, or not
+  fetched before a rate limit): never a part. Text starts with
+  `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`), appends
+  `ci_runs=<n> ci_flaky_runs=<n> lead_time_hours=<h> ci_minutes=<m>` (`-` when empty) to each
+  line, adds the lines
+  `lead time: <m> of <n> changes; <p> without a snapshot PR, <f> without a first commit, <s> skipped (started after the merge)`
+  and `ci minutes: <m> of <n> changes; <p> without their runs in the snapshot, <j> with a run without job data`
+  (for a snapshot without any job data, written before fetch recorded jobs:
+  ``not measured: ci_minutes (the snapshot holds no job data; write it again with `trellis metrics fetch`)``),
+  and ends with `not measured: tokens (no data source; see #256)`. Without `--github` the output
+  is byte for byte as without a snapshot.
 - Refusals, exit 1 with nothing on stdout: outside a git repository, a shallow clone
   (`metrics changes: this repository is a shallow clone; …`, naming `git fetch --unshallow`), a
   partial clone (`metrics changes: this repository is a partial clone; …`), an unknown ref
   (`metrics changes: unknown ref "<ref>"; …`, also any ref starting with `-`), an unknown
-  `--format` (commander names the option and the value).
+  `--format` (commander names the option and the value); a `--github` file that is missing
+  (`cannot read --github <file>: no such file`), not JSON, or breaks the snapshot schema (one line
+  per problem, key path first, `nothing computed`), or a snapshot of another repository than the
+  `origin` remote on GitHub (naming both).
 
 ## How to get to it (user POV)
 
 In any full clone, `trellis metrics changes` prints the merged changes of `main` and the totals;
 `trellis metrics changes --format csv > changes.csv` gives the table for a spreadsheet;
 `--ref origin/main` or a tag reads another branch. During development the command is
-`node packages/cli/src/bin.ts metrics changes …`.
+`node packages/cli/src/bin.ts metrics changes …`. `trellis metrics --help` lists it with its
+siblings `summary` and `fetch` (the only one that goes online: `metrics-fetch.md`). With a
+snapshot from `fetch`, `trellis metrics changes --github .trellis/.cache/metrics/github.json`
+adds each change's CI attempts, when its work started, when its PR opened, its lead time and its
+CI runner minutes.
 
 ## Driving it with the CLI harness
 
@@ -65,13 +100,42 @@ with `fixtures/metrics/history/4/` (a `screenshot` artifact) merged as
 `Reverts acme/widgets#6`; and `Revert "feat: z"`, which names nothing. It asserts the whole text
 output (`4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts`),
 the whole CSV, `--ref <merge commit>` (0 reverted), the refusal of a `--depth 1` clone and of an
-unknown ref.
+unknown ref. Then, with `--github` and a copy of `fixtures/metrics/github/snapshot.json` (PRs #1
+to #4 matched by number): the whole text (`ci_runs=2 ci_flaky_runs=1` for #1, a run re-run from
+failure to success, with a run before the PR opened and a `pull_request_target` failure left out;
+`2`/`1` for #2, a failed run and a later passing run of the same commit; `1`/`0` for #3, a
+cancelled attempt then a success; `1`/`0` for #4; `-` for the reverts; `lead_time_hours=21.5`
+for #1 from its first commit, `21.0` for #2 from its opening because its first commit is dated
+after it, `25.3` for #3's 25 h 15 min, `-` for #4 without a first commit, and the line
+`lead time: 3 of 4 changes; …`; `ci_minutes=14.5` for #1, its `pull_request_target` job
+included, `13.1` for #2's 783 s, `-` for #3, whose unfinished run has no jobs, `4.5` for #4, and
+the line `ci minutes: 3 of 4 changes; …`), the whole CSV with an `origin` of `ACME/widgets`
+(case-insensitive match), the snapshot line without the note, the same snapshot with every
+`jobs` key removed (`ci_minutes=-` and the `not measured: ci_minutes (the snapshot holds no job data; …)`
+line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` naming
+`runs.0.attempts`, of `fixtures/metrics/github/invalid-first-commit.json` naming
+`pulls.0.firstCommitAt` and of `fixtures/metrics/github/invalid-job.json` naming
+`runs.0.attempts.0.jobs.0.completedAt`.
 
 ## Gotchas
 
-- The command reads git only. Lead time, CI runs, flaky runs, CI minutes and the PR's opening
-  time need the GitHub API (a squash merge leaves no branch commits on `main`); `tokens` has no
-  data source. Their columns stay empty and the text output says so.
+- The command reads git only; `--github` adds a snapshot file, read offline. `tokens` has no
+  data source (#256): its column stays empty and the text output says so.
+- `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job
+  rounded up to the whole minute and weighted by the runner's OS; the jobs listing carries no
+  billed figure, so billed minutes are not available from this data. The jobs of a run can run in
+  parallel, so a change's runner minutes can exceed its CI wall-clock time. The push run on `main`
+  after the merge is not part of the change's minutes (it is not among its runs); it counts in
+  `metrics summary`'s `ci_minutes` of its day.
+- Lead time starts at the author date of the PR's first commit, which the client sets and a
+  rebase keeps: a branch built on an old commit looks older than it is. The time a ticket waits
+  in the backlog before `start` is not lead time. `merged_at` is git's committer date, so a PR
+  matched by number to a commit made before the PR's work started gives a negative value: it is
+  left empty and counted as `skipped`.
+- A change's CI runs are matched by its PR's branch and open time, not by the runs'
+  `pull_requests` (GitHub empties it once the branch is deleted). Push runs on `main` after the
+  merge are not counted for the change; a PR opened before the snapshot's `since` stays empty
+  because its first runs are not in the file.
 - A rebase merge puts each rebased commit on the first-parent line, so each counts as a change and
   only the one that carries the bundle has evidence.
 - A revert re-adds or removes the bundle files of what it reverts: a re-land that restores a

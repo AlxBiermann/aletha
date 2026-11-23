@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "2026-11-05T12:00:00Z",
+  "pulls": [],
+  "runs": [
+    {
+      "id": 100,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "headBranch": "agent/1-a",
+      "createdAt": "2026-11-01T11:00:00Z",
+      "attempts": [{ "attempt": 2, "conclusion": "failure", "startedAt": "2026-11-01T11:00:05Z" }]
+    }
+  ]
+}

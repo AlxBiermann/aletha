@@ -1,0 +1,3 @@
+metrics summary: --github fixtures/metrics/github/invalid-attempts.json is not a valid snapshot; nothing computed:
+runs.0.attempts: must hold attempts 1 to n, in order
+fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out fixtures/metrics/github/invalid-attempts.json`

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "2026-11-05T12:00:00Z",
+  "pulls": [
+    {
+      "number": 1,
+      "headRefName": "agent/1-a",
+      "headSha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "createdAt": "2026-11-01T12:00:00Z",
+      "mergedAt": "2026-11-02T09:00:00Z",
+      "mergeCommit": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "firstCommitAt": "2026-11-01 11:30"
+    }
+  ],
+  "runs": []
+}

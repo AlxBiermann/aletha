@@ -42,6 +42,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [map-drift](./map-drift.md)                       | `trellis map drift --base origin/main`                                                                                                      | verified |
 | [map-lint](./map-lint.md)                         | `trellis map lint`                                                                                                                          | verified |
 | [metrics-changes](./metrics-changes.md)           | `trellis metrics changes [--ref <ref>] [--format text\|csv]`                                                                                | verified |
+| [metrics-fetch](./metrics-fetch.md)               | `trellis metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]` (GitHub API; token from the environment)      | verified |
 | [metrics-summary](./metrics-summary.md)           | `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text\|csv\|json]`       | verified |
 | [policy-check](./policy-check.md)                 | `trellis policy check`                                                                                                                      | verified |
 | [ratchet](./ratchet.md)                           | `trellis ratchet check\|update --eslint-json <file>`                                                                                        | verified |

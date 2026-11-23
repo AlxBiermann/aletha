@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 252,
+  "reviewer": "omp task Ticket252.Review252",
+  "changedHash": "907aa731b44e6dfcbe23e27abc21ac40f726bd4db2411e554adfa3ccaf066831",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 172,
+      "summary": "If the rate limit hits while fetching ≤1000 runs (the normal case, e.g. on an attempts call after the whole run list was read), nothing is written, but the ticket says complete UTC days should be written there too; either write the days that are complete there as well (runs come newest first, so this is possible), or get the ticket's rate-limit rule changed to match. The summary does disclose this deviation, and the message 'no whole day was complete' is wrong when the list itself was complete.",
+      "resolution": "wontfix: the ticket limits the partial write to whole days of the per-day mode, and GitHub does not document the run list's order, so a single listing proves no day complete before it ends; the message now says 'no part of the range was complete' and docs/architecture.md gives the reason"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/github-snapshot.ts",
+      "line": 11,
+      "summary": "`REPO_NAME` accepts `.` and `..` as the repository name, so `--repo acme/..` passes, and the REST paths resolve to `/repos/actions/runs…` on the API host (a wrong endpoint that still gets the token); reject names that are only dots in the regex and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 110,
+      "summary": "A token that is only whitespace (e.g. `GITHUB_TOKEN=' '`) counts as set, is sent as `Bearer  `, and the redaction then turns every space in every error line into `***`; trim the token and refuse a blank one like a missing one (or redact only a non-blank token of a sensible length).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/metrics/github-api.ts",
+      "line": 180,
+      "summary": "A `Location` header that is not a valid URL (and likewise a bad `Link` next URL at line 122) throws an uncaught `TypeError: Invalid URL`, so the CLI crashes with a stack trace instead of the usual one-line `metrics fetch: <call>: …` error; catch the parse failure and refuse with a message naming the call.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/github-snapshot-api.ts",
+      "line": 153,
+      "summary": "Paging the PRs with a cursor while they are sorted by `UPDATED_AT DESC` can skip a merged PR that gets updated during the fetch (e.g. by head-branch deletion or a comment), because it moves back onto a page already read; to fix it, re-check the first page after paging, or state this limit in the docs/Gotchas, since a skipped PR is silently missing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/github-api.ts",
+      "line": 160,
+      "summary": "Any 3xx, including 304 Not Modified, is treated as a redirect, and without a Location it reports 'redirect to another host (no location) refused'; handle a missing Location with its own message ('redirect without a Location header').",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": null,
+      "summary": "Nothing outside core imports `GITHUB_SNAPSHOT_SCHEMA`, `CollectedData`, `SnapshotRun` or `SnapshotAttempt` (checklist 14); drop them from the package exports until #253 needs them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/github-snapshot-api.ts",
+      "line": null,
+      "summary": "This new file is not in the ticket's Scope list and the summary does not list it as a deviation; mention it under 'Risks and deviations' (the Goal's line 'mapping … lives in core too' implies it).",
+      "resolution": "fixed"
+    }
+  ]
+}

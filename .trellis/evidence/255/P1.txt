@@ -1,0 +1,111 @@
+## text: one line per change; reverts resolved by SHA, by PR and by subject; totals
+$ trellis metrics changes   (cwd: temp copy)
+2026-11-02T09:00:00Z 0dc87fa #1 change evidence=yes media=no reverted_by=-
+2026-11-03T09:00:00Z e4c3379 #2 change evidence=invalid media=no reverted_by=-
+2026-11-04T09:00:00Z 77a790f #3 change evidence=no media=no reverted_by=a8cb144
+2026-11-05T09:00:00Z a667078 #4 change evidence=yes media=yes reverted_by=-
+2026-11-06T09:00:00Z a8cb144 - revert evidence=no media=no reverted_by=-
+2026-11-07T09:00:00Z 698e796 #6 revert evidence=no media=no reverted_by=ccb0b82
+2026-11-08T09:00:00Z ccb0b82 #7 revert evidence=invalid media=no reverted_by=-
+2026-11-09T09:00:00Z 45c3a47 - revert evidence=no media=no reverted_by=-
+4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts
+not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)
+exit 0
+ok
+
+## csv: the contract header, full SHAs, the unmeasured columns empty
+$ trellis metrics changes --format csv   (cwd: temp copy)
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+2026-11-02T09:00:00Z,0dc87faed81dfd711e696bea63da2e263c44692b,1,change,yes,1,no,,,,,,,,
+2026-11-03T09:00:00Z,e4c337949afc3760208822bd63d95928189a4c6f,2,change,invalid,,no,,,,,,,,
+2026-11-04T09:00:00Z,77a790fc17da29ba3af99ec8b1a0c7aecdfed109,3,change,no,,no,a8cb144ffd1e08e1228c867827daf675e0cb2940,,,,,,,
+2026-11-05T09:00:00Z,a667078536bbb3ac44057eef05065765880e53fa,4,change,yes,4,yes,,,,,,,,
+2026-11-06T09:00:00Z,a8cb144ffd1e08e1228c867827daf675e0cb2940,,revert,no,,no,,,,,,,,
+2026-11-07T09:00:00Z,698e796139f1afe09bbc5245d3afff447f1a1ffb,6,revert,no,,no,ccb0b825a9cb1611ec034e7b38095bfaffaac2aa,,,,,,,
+2026-11-08T09:00:00Z,ccb0b825a9cb1611ec034e7b38095bfaffaac2aa,7,revert,invalid,,no,,,,,,,,
+2026-11-09T09:00:00Z,45c3a479ea46bd08989c4de407f457361dc1a795,,revert,no,,no,,,,,,,,
+exit 0
+ok
+
+## --ref reads the history up to the merge commit
+$ trellis metrics changes --ref a667078536bbb3ac44057eef05065765880e53fa   (cwd: temp copy)
+2026-11-02T09:00:00Z 0dc87fa #1 change evidence=yes media=no reverted_by=-
+2026-11-03T09:00:00Z e4c3379 #2 change evidence=invalid media=no reverted_by=-
+2026-11-04T09:00:00Z 77a790f #3 change evidence=no media=no reverted_by=-
+2026-11-05T09:00:00Z a667078 #4 change evidence=yes media=yes reverted_by=-
+4 changes, 2 with evidence, 1 with media evidence, 0 reverted, 0 unresolved reverts
+not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)
+exit 0
+ok
+
+## a shallow clone is refused
+$ trellis metrics changes   (cwd: temp copy)
+metrics changes: this repository is a shallow clone; its history is cut off, so every count would be wrong
+fix: run `git fetch --unshallow`, then try again
+exit 1
+ok
+
+## an unknown ref is refused
+$ trellis metrics changes --ref no-such-ref   (cwd: temp copy)
+metrics changes: unknown ref "no-such-ref"; name a branch, tag or commit of this repository
+exit 1
+ok
+
+## text --github: ci_runs, ci_flaky_runs and lead_time_hours per change; - without a snapshot PR or a first commit; the lead-time totals
+$ trellis metrics changes --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+2026-11-02T09:00:00Z 0dc87fa #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5
+2026-11-03T09:00:00Z e4c3379 #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.0
+2026-11-04T09:00:00Z 77a790f #3 change evidence=no media=no reverted_by=a8cb144 ci_runs=1 ci_flaky_runs=0 lead_time_hours=25.3
+2026-11-05T09:00:00Z a667078 #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0 lead_time_hours=-
+2026-11-06T09:00:00Z a8cb144 - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-
+2026-11-07T09:00:00Z 698e796 #6 revert evidence=no media=no reverted_by=ccb0b82 ci_runs=- ci_flaky_runs=- lead_time_hours=-
+2026-11-08T09:00:00Z ccb0b82 #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-
+2026-11-09T09:00:00Z 45c3a47 - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-
+4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts
+lead time: 3 of 4 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)
+not measured: ci_minutes (need the GitHub API); tokens (no data source)
+exit 0
+ok
+
+## csv --github: the same numbers in ci_runs, ci_flaky_runs and started_at, opened_at, lead_time_hours; origin matches (any case)
+$ trellis metrics changes --github snapshot.json --format csv   (cwd: temp copy)
+merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+2026-11-02T09:00:00Z,0dc87faed81dfd711e696bea63da2e263c44692b,1,change,yes,1,no,,2026-11-01T11:30:00Z,2026-11-01T12:00:00Z,21.5,2,1,,
+2026-11-03T09:00:00Z,e4c337949afc3760208822bd63d95928189a4c6f,2,change,invalid,,no,,2026-11-02T12:00:00Z,2026-11-02T12:00:00Z,21.0,2,1,,
+2026-11-04T09:00:00Z,77a790fc17da29ba3af99ec8b1a0c7aecdfed109,3,change,no,,no,a8cb144ffd1e08e1228c867827daf675e0cb2940,2026-11-03T07:45:00Z,2026-11-03T08:00:00Z,25.3,1,0,,
+2026-11-05T09:00:00Z,a667078536bbb3ac44057eef05065765880e53fa,4,change,yes,4,yes,,,2026-11-02T20:00:00Z,,1,0,,
+2026-11-06T09:00:00Z,a8cb144ffd1e08e1228c867827daf675e0cb2940,,revert,no,,no,,,,,,,,
+2026-11-07T09:00:00Z,698e796139f1afe09bbc5245d3afff447f1a1ffb,6,revert,no,,no,ccb0b825a9cb1611ec034e7b38095bfaffaac2aa,,,,,,,
+2026-11-08T09:00:00Z,ccb0b825a9cb1611ec034e7b38095bfaffaac2aa,7,revert,invalid,,no,,,,,,,,
+2026-11-09T09:00:00Z,45c3a479ea46bd08989c4de407f457361dc1a795,,revert,no,,no,,,,,,,,
+exit 0
+ok
+
+## text --github with a matching origin: the snapshot line without a note
+$ trellis metrics changes --github snapshot.json --ref 0dc87faed81dfd711e696bea63da2e263c44692b   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z
+2026-11-02T09:00:00Z 0dc87fa #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5
+1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts
+lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)
+not measured: ci_minutes (need the GitHub API); tokens (no data source)
+exit 0
+ok
+
+## an invalid snapshot is refused with its key path; nothing computed
+$ trellis metrics changes --github invalid-attempts.json   (cwd: temp copy)
+metrics changes: --github invalid-attempts.json is not a valid snapshot; nothing computed:
+runs.0.attempts: must hold attempts 1 to n, in order
+fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out invalid-attempts.json`
+exit 1
+ok
+
+## a snapshot whose firstCommitAt is not a timestamp is refused with its key path
+$ trellis metrics changes --github invalid-first-commit.json   (cwd: temp copy)
+metrics changes: --github invalid-first-commit.json is not a valid snapshot; nothing computed:
+pulls.0.firstCommitAt: Invalid ISO datetime
+fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out invalid-first-commit.json`
+exit 1
+ok
+
+drive metrics-changes: ok

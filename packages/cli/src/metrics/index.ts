@@ -1,46 +1,91 @@
+import { DEFAULT_API_URL, GITHUB_SNAPSHOT_PATH } from "@trellis/core";
 import { Command, Option } from "commander";
 import { CHANGES_FORMATS, runChanges } from "./changes.ts";
 import type { ChangesOptions } from "./changes.ts";
+import { runFetch } from "./fetch.ts";
+import type { FetchOptions } from "./fetch.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
 export { readSummary } from "./summary.ts";
 
 /**
- * `trellis metrics changes [--ref <ref>] [--format text|csv]` and `trellis metrics summary [--ref
- * <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format …]`.
+ * `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
+ * [--min-sample <n>] [--github <file>] [--format …]`.
+ */
+function summaryCommand(): Command {
+  return new Command("summary")
+    .description(
+      "one row per UTC day: revert rate, evidence shares and, with --github, flake rate over a rolling window; offline",
+    )
+    .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
+    .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
+    .option("--window <days>", "days per window, ending with each row's day (1-3660)", "30")
+    .option("--days <n>", "rows, one per day ending with --until (1-3660)", "1")
+    .option(
+      "--min-sample <n>",
+      "fewest changes (CI attempts for the flake rate) in a window that give a rate (≥ 1)",
+      "1",
+    )
+    .option(
+      "--github <file>",
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate`,
+    )
+    .addOption(
+      new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
+    )
+    .action((options: SummaryOptions) => {
+      process.exitCode = runSummary(options);
+    });
+}
+
+/**
+ * `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `trellis metrics
+ * summary …` (`summaryCommand`) and `trellis metrics fetch [--repo <owner/name>] --since <date>
+ * [--out <file>] [--api-url <url>]`.
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
-    "K-2 metrics from git: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)",
+    "K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)",
   );
   metrics
     .command("changes")
     .description(
-      "one row per first-parent commit of a branch: PR, revert, evidence status; offline, git only",
+      "one row per first-parent commit of a branch: PR, revert, evidence status, with --github its CI attempts; offline",
     )
     .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
+    .option(
+      "--github <file>",
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills ci_runs and ci_flaky_runs`,
+    )
     .addOption(
       new Option("--format <format>", "output format").choices(CHANGES_FORMATS).default("text"),
     )
     .action((options: ChangesOptions) => {
       process.exitCode = runChanges(options);
     });
+  metrics.addCommand(summaryCommand());
   metrics
-    .command("summary")
+    .command("fetch")
     .description(
-      "one row per UTC day: revert rate and evidence shares over a rolling window; offline, git only",
+      "write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online",
     )
-    .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
-    .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
-    .option("--window <days>", "days per window, ending with each row's day (1-3660)", "30")
-    .option("--days <n>", "rows, one per day ending with --until (1-3660)", "1")
-    .option("--min-sample <n>", "fewest changes in a window that give a rate (≥ 1)", "1")
-    .addOption(
-      new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
+    .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
+    .requiredOption(
+      "--since <YYYY-MM-DD>",
+      "first UTC day: PRs merged and runs created from then on",
     )
-    .action((options: SummaryOptions) => {
-      process.exitCode = runSummary(options);
+    .option(
+      "--out <file>",
+      `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`,
+    )
+    .option(
+      "--api-url <url>",
+      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
+      DEFAULT_API_URL,
+    )
+    .action(async (options: FetchOptions) => {
+      process.exitCode = await runFetch(options);
     });
   return metrics;
 }

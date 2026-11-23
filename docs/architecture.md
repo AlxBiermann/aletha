@@ -97,19 +97,20 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                        | Owning module                  | Schema                               | Stage 0 check                                 |
-| ------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
-| `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
-| `.trellis/gate.json`                        | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
-| `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
-| `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
-| `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
-| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
-| `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
-| Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
-| `.github/ruleset-main.json`                 | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
-| `.github/repo-settings.json`                | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
-| `.github/CODEOWNERS`                        | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                 |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)     |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -1464,10 +1465,11 @@ only adds a folder. The Vite/React fixture came first (#161).
 ## Metrics
 
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
-git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
-and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows; a later
-K-2 ticket adds a GitHub snapshot.
+and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
+`trellis metrics fetch` (below) writes the GitHub snapshot that `--github` reads (flake rate,
+lead time and CI minutes, below).
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1499,8 +1501,12 @@ or removed, only appended; an empty cell means "not measured", never zero:
 
 Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
-exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
-a `not measured:` line saying so.
+exist only there); `tokens` has no data source (#256). They stay empty, and the text output ends
+with a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
+`ci_flaky_runs` ("Flake rate" below), `started_at`, `opened_at`, `lead_time_hours` ("Lead time"
+below) and `ci_minutes` ("CI minutes" below); the text then ends with
+`not measured: tokens (no data source; see #256)`. Without it the output is as without a
+snapshot.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
 `log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
@@ -1513,7 +1519,7 @@ repository.
 
 ### Daily summary
 
-`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
 (core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
 `packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
 call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
@@ -1533,7 +1539,7 @@ min-sample 1, format text.
   `changes`, rounded half up to four decimals from the exact fraction (computed in whole numbers).
   A rate whose denominator is below `--min-sample` is empty, never `0`; with the default 1 that
   is a window without changes. Later rates (`flake_rate`) apply the same minimum to their own
-  denominator.
+  denominator, and the lead-time percentiles to `lead_time_n`.
 - **Options**: checked before git is read, each refusal naming the option: `--until` a real date
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
@@ -1550,11 +1556,236 @@ CSV contract of the summary; columns are never renamed, reordered or removed, on
     date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
 
 The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
-`ci_flaky_runs`, `flake_rate`), lead time (`lead_time_n`, `lead_time_p50_hours`,
-`lead_time_p90_hours`) and CI minutes (`ci_minutes`, `ci_minutes_per_change`);
-`tokens_per_change` has no data source yet. A ticket that fills a group sets its columns in
-`summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place of the
-`not measured:` line.
+`ci_flaky_runs`, `flake_rate`; "Flake rate" below), lead time (`lead_time_n`,
+`lead_time_p50_hours`, `lead_time_p90_hours`; "Lead time" below) and CI minutes (`ci_minutes`,
+`ci_minutes_per_change`; "CI minutes" below), each filled with `--github`; `tokens_per_change`
+has no data source (#256). A ticket that fills a group sets its columns in `summaryRows`, its
+decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:` line
+(`SNAPSHOT_LINES` for a group a snapshot fills).
+
+### GitHub snapshot
+
+`trellis metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+(core: `packages/core/src/github-snapshot.ts`, the schema, and `github-snapshot-api.ts`, the
+mapping of API responses, both pure; HTTP: `packages/cli/src/metrics/github-api.ts`, the only
+product code that talks to the network). Flake rate, lead time and CI minutes need data git does
+not have: a squash merge leaves no branch commits on `main`, and CI runs exist only in the
+GitHub API. This command copies that data into one file; every computation reads the file, so
+the numbers stay reproducible offline and in proofs.
+
+- **Token**: `GITHUB_TOKEN`, else `GH_TOKEN`, from the environment, with read access to pull
+  requests, Actions and contents (in a workflow:
+  `permissions: { contents: read, pull-requests: read, actions: read }`). The CLI never creates
+  or looks one up, never runs `gh`, never prints or writes it, and sends it only in the
+  `Authorization` header to the origin of `--api-url` (default `https://api.github.com`): fetch
+  follows no redirect itself; the command follows one on the same origin (at most 3 in a row) and
+  refuses one, or a `Link` next page, on another origin. `--api-url` must be https, or plain http
+  on `127.0.0.1`, `localhost` or `[::1]` (a local stub); anything else is refused before the
+  token is read.
+- **Calls**, one at a time: GraphQL `pullRequests(states: MERGED)` by update time, newest first,
+  100 per page, until a page's last PR was updated before `--since` (a merge updates a PR);
+  `GET /repos/{o}/{r}/actions/runs?created=>=<since>T00:00:00Z&per_page=100` paged by the `Link`
+  header, and when GitHub counts more than 1000 (its cap per query) one listing per UTC day from
+  the fetch's own day back to `--since` (a single day above 1000 is refused, naming it);
+  `GET …/actions/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; then
+  `GET …/actions/runs/{id}/jobs?filter=all&per_page=100` (paged by `Link`) for every finished run
+  (every attempt has a conclusion) without jobs yet, newest run first: one call per run, the bulk
+  of a fetch. This repository on 2026-11-23, since 2026-11-17: 82 merged PRs and 398 runs, two
+  re-run: 1 + 4 + 2 = 7 calls before the jobs, 398 jobs calls, 405 in all. A first fetch over 30
+  days at about 70 runs a day (2100 runs, so one listing per day): about 5 GraphQL pages + 32
+  listings + some 10 to 20 attempts + 2100 jobs calls, about 2150, more than the 1000 requests an
+  hour the Actions `GITHUB_TOKEN` gets per repository (5000 for a user token): it takes three
+  runs of the command an hour apart. A daily fetch into the same file then needs 5 + 32 + about
+  70 jobs calls (computed from these counts, not measured).
+  Known limit: a merged PR on a later page that is updated while the pages are read (a comment,
+  its branch deleted) moves to the first page and is missed by that fetch; the next fetch has it.
+  A single page (up to 100 PRs updated since `--since`) cannot miss one.
+- **Reuse**: when `--out` already holds a valid snapshot of the same repository (names compared
+  case-insensitively), a run finished there with jobs that the listing names at the same latest
+  attempt, finished, is taken from there with its attempts and jobs, without a call: a finished
+  run's jobs never change. Fetched again: a new run, a run unfinished there (its jobs still
+  change), a run without jobs there (an older snapshot, or a rate limit), a run re-run since (a
+  later attempt). A file at `--out` that is not JSON, breaks the schema or is of another
+  repository is not reused and is replaced; the output says `reused <n> runs` and why.
+- **Errors** exit 1 with `metrics fetch: <METHOD> <path>: <status> <message>` (on 401 and 403
+  also the access needed), name the call and key path of a response without the expected fields,
+  and leave an existing snapshot as it was. A **rate limit** (429; 403 with no requests left or a
+  `retry-after`; GraphQL `RATE_LIMITED`) on the PR list, a runs listing or an attempt stops the
+  command at once, without retry, naming the reset time. When the PR list and whole UTC days of
+  runs were complete (per-day mode only), it writes them with `since` set to the oldest complete
+  day and says to run again after the reset for the full range; otherwise it writes nothing. A
+  single listing proves no day complete before it ends: GitHub does not document the order of the
+  run list. A rate limit on a **jobs** call stops only the jobs calls, never retried: the snapshot
+  is written with every run, those not reached without `jobs`, the command prints
+  `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>` and exits 0; the
+  next fetch into the same file reuses what it got and continues. A job listing that is not final
+  (a job without a start or end, a job of an attempt the listing did not name) adds no jobs to
+  that run at all; a job listed again with the same name, start and end (one a "re-run failed
+  jobs" attempt took over) is kept once, at its first attempt. Any other error of a jobs call (a
+  5xx, a 404 for a run deleted after it was listed) exits 1 and writes nothing, like every other
+  call, so the calls made so far are spent for nothing.
+- **Snapshot**, schema 1, validated on read by `parseGithubSnapshot` (strict: an unknown key, a
+  missing one and a wrong value are named by key path):
+
+      { schema: 1, repo: "<owner>/<name>", since: "YYYY-MM-DD", fetchedAt: "<UTC instant>",
+        pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt }],
+        runs: [{ id, workflow, event, headSha, headBranch, createdAt,
+                 attempts: [{ attempt, conclusion, startedAt,
+                              jobs?: [{ name, startedAt, completedAt }] }] }] }
+
+  `pulls` holds every PR merged from `since` 00:00Z to `fetchedAt`, sorted by `number`;
+  `headSha` is the PR's head commit at merge, `mergeCommit` the commit on the base branch (null
+  if GitHub has none), `firstCommitAt` the author date of the PR's first commit (null without
+  one). `runs` holds every workflow run created in that range, sorted by `id`; `workflow` is the
+  workflow file's path, `headBranch` null for a run without a branch; `attempts` are 1 to n in
+  order, `conclusion` null while one runs. `jobs` is optional, so the schema stays 1 and a
+  snapshot written before jobs were fetched still parses; a run has it on every attempt or on
+  none (`runs.<i>.attempts: must have jobs on every attempt or on none`), and only when every
+  attempt has finished; a job's `startedAt` and `completedAt` are timestamps (a wrong one is
+  named by its path, `runs.0.attempts.0.jobs.0.completedAt`). Schema 2 was not needed: no key
+  changed meaning, and an old reader of schema 1 would refuse the new key rather than misread it.
+  Keys are written in this order with two-space indent, jobs by start, then end, then name, so two
+  fetches of the same data differ only in `fetchedAt`; the file is written to a temp file and
+  renamed. GitHub clears a run's `pull_requests` once the branch is deleted, so readers match runs
+  to PRs by `headBranch`/`headSha` and the PR's `headRefName`/`headSha` and time range, never by
+  that field.
+
+- **Personal data**: no logins, names or e-mail addresses are requested or stored. The file does
+  hold branch names, commit SHAs and when commits and runs happened, so by default it is written
+  to `.trellis/.cache/metrics/github.json` at the repository root, which git ignores; share or
+  commit it only on purpose.
+
+### Flake rate
+
+`--github <file>` on `metrics changes` and `metrics summary` (core:
+`packages/core/src/metrics-ci.ts`, pure; reading and checking the file:
+`packages/cli/src/metrics/snapshot.ts`). PRD: re-runs that turn green without a code change,
+divided by all runs; above 2 % it blocks promotion (level 2, "Maturity levels").
+
+- **Reading**: the file (a path from the working directory) is parsed by `parseGithubSnapshot`
+  before git is read. A missing or unreadable file, invalid JSON or a schema violation exits 1
+  with nothing on stdout (a violation: one line per problem, key path first). A snapshot whose
+  `repo` differs from the GitHub repository of the `origin` remote (compared case-insensitively)
+  exits 1 naming both; without such a remote it is accepted. Text output starts with
+  `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`). Offline: the command never calls GitHub.
+- **Counted attempt**: an attempt with conclusion `success` or `failure` of a run whose `event`
+  is `push`, `pull_request` or `merge_group` (`CI_EVENTS`). Cancelled, skipped, timed-out and
+  unfinished attempts are not counted; `pull_request_target` runs are left out (they run the base
+  branch's workflow; here `protected-paths`, red by design whenever a PR touches a protected
+  path), and so are `schedule`, `workflow_dispatch` and the like (they belong to no change).
+- **Flaky attempt**: the counted attempts of the runs with the same `workflow`, `event` and
+  `headSha` are put in the order they ran (run `createdAt`, run `id`, attempt number); a
+  `success` right after a `failure` in that order is flaky: a re-run attempt of the run, or a
+  later run of the same commit. Uncounted attempts in between are skipped, so failure, cancelled,
+  success is one flake; failure, success, success is one, not two.
+- **Day** of an attempt: the UTC day of its `startedAt`, the run's `createdAt` when null.
+- **Summary**: `ci_runs` = counted attempts in the window, `ci_flaky_runs` = the flaky ones,
+  `flake_rate` = `ci_flaky_runs / ci_runs` (four decimals; empty below `--min-sample` counted
+  attempts, always for none). A window that starts before the snapshot's `since` or ends after
+  the UTC day of its `fetchedAt` leaves all three empty, and the text says
+  `not measured: flake rate (the snapshot starts <since>)` or `(the snapshot ends <day>)`. Text
+  prints `flake rate 0.2857 (2 of 7 CI attempts)` or `-` with why.
+- **Changes**: a change's PR is the snapshot PR whose `mergeCommit` is its commit, else the one
+  whose `number` is its `pr` (`pullOfChange`). Its runs are those on the PR's `headRefName`
+  created from the PR's `createdAt` to its `mergedAt`, both included (`pullRuns`): GitHub empties
+  a run's `pull_requests` once the branch is deleted, so branch and time are the link, and the
+  window keeps out runs of an earlier PR from a reused branch; push runs on `main` after the
+  merge (`headSha` = `mergeCommit`) are not among them. `ci_runs` and `ci_flaky_runs` count their
+  counted and flaky attempts; a change without a PR, or whose PR was created before the
+  snapshot's `since` (its early runs are missing; `pullCovered`), stays empty. Text appends
+  `ci_runs=<n> ci_flaky_runs=<n>` (`-` when empty) to each line.
+- **Known limits**: a failure nobody re-runs is no flake by this definition (a red run fixed by a
+  new commit is invisible), nor is a flaky test that passed the first time; a flake whose failed
+  attempt lies before the snapshot's `since` is missed; local gate runs (stop hook, pre-push) are
+  recorded nowhere, so only CI flakes count.
+- **For lead time and CI minutes**: `ciData` digests a snapshot once; `pullOfChange`, `pullRuns`
+  and `pullCovered` are the matching every per-change number uses, and `ciGap` the coverage rule
+  of every summary window.
+
+### Lead time
+
+`--github <file>` on `metrics changes` and `metrics summary` (core:
+`packages/core/src/metrics-lead-time.ts`, pure). PRD: "Durchlaufzeit", from the start of the work
+on a change to its merge.
+
+- **Start**: the author date of the first commit of the change's PR (`firstCommitAt` of the
+  snapshot), or the PR's `createdAt` when that is earlier: a first commit dated after the PR
+  opened means its history was rewritten after opening (a force-push), and the work existed when
+  it opened. In this repository the first commit is the one `ticket.mjs start` makes
+  (`chore(evidence): #<N> freeze proof criteria`), so the start of the ticket. Git alone cannot
+  give it: a squash merge leaves no branch commit on `main`.
+- **Changes**: a change (`kind` `change`; reverts count for neither table) with a snapshot PR
+  matched as for the flake rate (`pullOfChange`; no `since` rule: the PR's own dates are all it
+  needs). `opened_at` is the PR's `createdAt`, `started_at` the start, and `lead_time_hours`
+  `merged_at − started_at`: whole seconds (a fraction of a second is dropped), then hours rounded
+  half up to one decimal in whole numbers (`⌊(s + 180) / 360⌋ / 10`), so every platform prints the
+  same digits. Empty without a PR or a `firstCommitAt`; a negative value (a start after the
+  change's `merged_at`: a PR matched by number to an older commit, or clock skew) is left empty
+  and counted as skipped. Text appends `lead_time_hours=<h>` (`-` when empty) and the line
+  `lead time: <m> of <n> changes; <p> without a snapshot PR, <f> without a first commit, <s> skipped (started after the merge)`.
+- **Summary**: `lead_time_n` counts the changes of the window (by the UTC day of `merged_at`, as
+  every other column) that have a lead time; `lead_time_p50_hours` and `lead_time_p90_hours` are
+  nearest-rank percentiles of their lead times: the value at rank ⌈p·n/100⌉ (at least 1) of the
+  values sorted ascending, never an interpolation, so p50 of two values is the lower one and p50
+  of four the second; one decimal. Both are empty when `lead_time_n` is below `--min-sample`
+  (always for 0). A window the snapshot does not cover (`ciGap`) leaves all three empty, and the
+  text says `not measured: lead time (the snapshot starts <since>)` or `(the snapshot ends <day>)`.
+  Text prints `lead time p50 16.2 h, p90 21.5 h (2 of 3 changes)` (changes with a lead time of
+  all changes) or `-` with why.
+- **Known limits**: the author date is set by the client and survives rebases, so a branch built
+  on an old commit looks older than it is; the time a ticket waits in the backlog is not lead
+  time. Measured from the API on 2026-11-22 (orientation): first commit to merge over 71 PRs p50
+  0.8 h, p90 8.8 h; PR opened to merged p50 0.3 h, p90 8.3 h (`ship` opens the PR at the end, so
+  the owner's merge wait makes up most of p90).
+
+### CI minutes
+
+`--github <file>` on `metrics changes` and `metrics summary` (core:
+`packages/core/src/metrics-ci.ts`, pure; the jobs come from `metrics fetch`,
+`packages/cli/src/metrics/jobs.ts`). PRD: cost per merged PR is "tokens plus compute"; this is the
+compute part, and only the compute that ran on GitHub Actions. Tokens have no data source (#256):
+`tokens` and `tokens_per_change` stay empty.
+
+- **CI minute**: runner time, not billed time. A job counts `completedAt − startedAt` in whole
+  seconds (a fraction of a second is dropped; a job that completed before it started counts 0);
+  the seconds are summed over every job of every attempt of the runs counted, then turned into
+  minutes rounded half up to one decimal in whole numbers: `⌊(2s + 6) / 12⌋ / 10`, and per change
+  `⌊(2s + 6n) / 12n⌋ / 10` for `n` changes. Jobs of one run that run in parallel all count, so
+  runner time can exceed a run's wall-clock time; the time a job waits for a runner does not
+  count. These are not GitHub's billed minutes: GitHub bills private repositories per job rounded
+  up to the whole minute and weighted by the runner's operating system, and the jobs listing
+  carries no billed figure, so billed minutes are not available from this data.
+- **Changes**: `ci_minutes` of a change sums the jobs of the runs of its PR, matched as for the
+  flake rate (`pullOfChange`, `pullRuns`, `pullCovered`), but every event and workflow counts: a
+  `pull_request_target` run (here `protected-paths`, red by design) still costs compute. The push
+  run on `main` after the merge (`headSha` = `mergeCommit`) is not among the PR's runs and not
+  added: the ticket defines a change's runs as #253 matches them, and that run checks `main`, not
+  the PR; it counts in the summary's `ci_minutes` of its day. Empty when `ci_runs` is (no PR, or
+  one created before `since`), when the snapshot holds no job data at all, and when one of the
+  PR's runs lacks job data (unfinished, or not fetched before a rate limit): never a part. Text
+  appends `ci_minutes=<m>` and the line
+  `ci minutes: <m> of <n> changes; <p> without their runs in the snapshot, <j> with a run without job data`;
+  for a snapshot without any job data
+  ``not measured: ci_minutes (the snapshot holds no job data; write it again with `trellis metrics fetch`)``.
+- **Summary**: `ci_minutes` sums every job of the snapshot that started in the window (by the UTC
+  day of its `startedAt`), whatever its branch, event or workflow, so the compute of PRs that
+  were never merged, of `main` and of scheduled runs is part of the cost; `ci_minutes_per_change`
+  divides it by `changes` (empty below `--min-sample` changes, always for none). Both are empty
+  when the snapshot does not cover the window (`ciGap`), holds no job data at all, or has a run
+  without job data with an attempt that started in the window or the day before it (the day of
+  its `startedAt`, else the run's `createdAt`; jobs start after their attempt, so a run started
+  late the day before can have jobs in the window): an undercount would look like a saving. Text
+  prints
+  `CI minutes 53.1, per change 53.1 (1 changes)`, `per change -` with why, or
+  `not measured: CI minutes (<why>)` (`ciMinutesGap`).
+- **Known limits**: a job is counted on the day it started, so one that started on `since` of a
+  run created the day before is missing; a run without job data whose jobs start more than a day
+  after its attempt (a job waiting for an approval) can leave a later window a partial sum; local
+  gate runs (stop hook, pre-push) and self-hosted machines outside Actions are recorded nowhere.
+  Orientation from 2026-11-22, run wall-clock
+  times rather than job times: p50 5.4 min, p90 14.7 min of workflow time per merged PR, 460 min
+  in all.
 
 ## Maturity levels
 

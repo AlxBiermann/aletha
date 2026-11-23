@@ -265,7 +265,7 @@ describe("rendering", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens per change (no data source)",
+        "  not measured: tokens (no data source; see #256)",
         "",
         "2026-11-10: 1 day, 2026-11-10 to 2026-11-10",
         "  changes 1",
@@ -276,7 +276,7 @@ describe("rendering", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens per change (no data source)",
+        "  not measured: tokens (no data source; see #256)",
         "",
       ].join("\n"),
     );

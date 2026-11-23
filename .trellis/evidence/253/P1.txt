@@ -1,0 +1,217 @@
+## csv: one row per day; the revert counts from its day, the re-land from its day, the unresolved revert while in the window
+$ trellis metrics summary --until 2026-11-08 --window 5 --days 5 --format csv   (cwd: temp copy)
+date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+2026-11-04,5,3,0,0,0.0000,2,0.6667,1,0.3333,,,,,,,,,
+2026-11-05,5,3,1,0,0.3333,2,0.6667,1,0.3333,,,,,,,,,
+2026-11-06,5,3,1,1,0.3333,2,0.6667,1,0.3333,,,,,,,,,
+2026-11-07,5,2,0,1,0.0000,1,0.5000,1,0.5000,,,,,,,,,
+2026-11-08,5,0,0,1,,0,,0,,,,,,,,,,
+exit 0
+ok
+
+## text: a block per day; a window of exactly --min-sample changes has its rates
+$ trellis metrics summary --until 2026-11-05 --window 5 --days 2 --min-sample 3   (cwd: temp copy)
+2026-11-04: 5 days, 2026-10-31 to 2026-11-04
+  changes 3
+  revert rate 0.0000 (0 of 3)
+  unresolved reverts 0
+  evidence share 0.6667 (2 of 3)
+  media evidence share 0.3333 (1 of 3)
+  not measured: flake rate (needs a GitHub snapshot)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+
+2026-11-05: 5 days, 2026-11-01 to 2026-11-05
+  changes 3
+  revert rate 0.3333 (1 of 3)
+  unresolved reverts 0
+  evidence share 0.6667 (2 of 3)
+  media evidence share 0.3333 (1 of 3)
+  not measured: flake rate (needs a GitHub snapshot)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+exit 0
+ok
+
+## text: a one-day window below the minimum sample
+$ trellis metrics summary --until 2026-11-03 --window 1 --min-sample 3   (cwd: temp copy)
+2026-11-03: 1 day, 2026-11-03 to 2026-11-03
+  changes 2
+  revert rate - (0 of 2: below the minimum sample of 3 changes)
+  unresolved reverts 0
+  evidence share - (1 of 2: below the minimum sample of 3 changes)
+  media evidence share - (1 of 2: below the minimum sample of 3 changes)
+  not measured: flake rate (needs a GitHub snapshot)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+exit 0
+ok
+
+## json: the same numbers, null for what is not measured
+$ trellis metrics summary --until 2026-11-03 --window 1 --format json   (cwd: temp copy)
+{
+  "schema": 1,
+  "ref": "15b13f4bce33488bc26b82898c06e5479928216d",
+  "min_sample": 1,
+  "rows": [
+    {
+      "date": "2026-11-03",
+      "window_days": 1,
+      "changes": 2,
+      "reverted": 0,
+      "reverts_unresolved": 0,
+      "revert_rate": 0,
+      "evidence_changes": 1,
+      "evidence_share": 0.5,
+      "media_evidence_changes": 1,
+      "media_evidence_share": 0.5,
+      "ci_runs": null,
+      "ci_flaky_runs": null,
+      "flake_rate": null,
+      "lead_time_n": null,
+      "lead_time_p50_hours": null,
+      "lead_time_p90_hours": null,
+      "ci_minutes": null,
+      "ci_minutes_per_change": null,
+      "tokens_per_change": null
+    }
+  ]
+}
+exit 0
+ok
+
+## --days 0 is refused, naming the option
+$ trellis metrics summary --days 0   (cwd: temp copy)
+metrics summary: --days must be a whole number from 1 to 3660, got "0"
+exit 1
+ok
+
+## an impossible date is refused, naming the option
+$ trellis metrics summary --until 2026-02-30   (cwd: temp copy)
+metrics summary: --until must be a real date YYYY-MM-DD from 1970-01-01 on, got "2026-02-30"
+exit 1
+ok
+
+## csv --github: ci_runs, ci_flaky_runs, flake_rate per window; empty before the snapshot's since and after its fetch day
+$ trellis metrics summary --github github.json --window 2 --until 2026-11-06 --days 6 --format csv   (cwd: temp copy)
+date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+2026-11-01,2,0,0,0,,0,,0,,,,,,,,,,
+2026-11-02,2,1,0,0,0.0000,1,1.0000,0,0.0000,7,2,0.2857,,,,,,
+2026-11-03,2,3,0,0,0.0000,2,0.6667,1,0.3333,6,1,0.1667,,,,,,
+2026-11-04,2,2,0,0,0.0000,1,0.5000,1,0.5000,2,0,0.0000,,,,,,
+2026-11-05,2,0,0,0,,0,,0,,0,0,,,,,,,
+2026-11-06,2,0,0,1,,0,,0,,,,,,,,,,
+exit 0
+ok
+
+## text --github: the snapshot line; flake_rate with its fraction, or why it is empty
+$ trellis metrics summary --github github.json --window 2 --until 2026-11-02 --days 2   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+
+2026-11-01: 2 days, 2026-10-31 to 2026-11-01
+  changes 0
+  revert rate - (0 of 0: no changes in the window)
+  unresolved reverts 0
+  evidence share - (0 of 0: no changes in the window)
+  media evidence share - (0 of 0: no changes in the window)
+  not measured: flake rate (the snapshot starts 2026-11-01)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+
+2026-11-02: 2 days, 2026-11-01 to 2026-11-02
+  changes 1
+  revert rate 0.0000 (0 of 1)
+  unresolved reverts 0
+  evidence share 1.0000 (1 of 1)
+  media evidence share 0.0000 (0 of 1)
+  flake rate 0.2857 (2 of 7 CI attempts)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+exit 0
+ok
+
+## text --github: --min-sample applies to ci_runs; no attempts in the window; after the fetch day
+$ trellis metrics summary --github github.json --window 2 --until 2026-11-06 --days 3 --min-sample 3   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+
+2026-11-04: 2 days, 2026-11-03 to 2026-11-04
+  changes 2
+  revert rate - (0 of 2: below the minimum sample of 3 changes)
+  unresolved reverts 0
+  evidence share - (1 of 2: below the minimum sample of 3 changes)
+  media evidence share - (1 of 2: below the minimum sample of 3 changes)
+  flake rate - (0 of 2 CI attempts: below the minimum sample of 3 CI attempts)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+
+2026-11-05: 2 days, 2026-11-04 to 2026-11-05
+  changes 0
+  revert rate - (0 of 0: no changes in the window)
+  unresolved reverts 0
+  evidence share - (0 of 0: no changes in the window)
+  media evidence share - (0 of 0: no changes in the window)
+  flake rate - (0 of 0 CI attempts: no CI attempts in the window)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+
+2026-11-06: 2 days, 2026-11-05 to 2026-11-06
+  changes 0
+  revert rate - (0 of 0: no changes in the window)
+  unresolved reverts 1
+  evidence share - (0 of 0: no changes in the window)
+  media evidence share - (0 of 0: no changes in the window)
+  not measured: flake rate (the snapshot ends 2026-11-05)
+  not measured: lead time (needs a GitHub snapshot)
+  not measured: CI minutes (needs a GitHub snapshot)
+  not measured: tokens per change (no data source)
+exit 0
+ok
+
+## json --github: the same numbers as csv and text
+$ trellis metrics summary --github github.json --window 2 --until 2026-11-02 --format json   (cwd: temp copy)
+{
+  "schema": 1,
+  "ref": "15b13f4bce33488bc26b82898c06e5479928216d",
+  "min_sample": 1,
+  "rows": [
+    {
+      "date": "2026-11-02",
+      "window_days": 2,
+      "changes": 1,
+      "reverted": 0,
+      "reverts_unresolved": 0,
+      "revert_rate": 0,
+      "evidence_changes": 1,
+      "evidence_share": 1,
+      "media_evidence_changes": 0,
+      "media_evidence_share": 0,
+      "ci_runs": 7,
+      "ci_flaky_runs": 2,
+      "flake_rate": 0.2857,
+      "lead_time_n": null,
+      "lead_time_p50_hours": null,
+      "lead_time_p90_hours": null,
+      "ci_minutes": null,
+      "ci_minutes_per_change": null,
+      "tokens_per_change": null
+    }
+  ]
+}
+exit 0
+ok
+
+## --github: a snapshot of another repository than origin is refused, naming both
+$ trellis metrics summary --github github.json --window 2 --until 2026-11-02   (cwd: temp copy)
+metrics summary: the snapshot is of acme/widgets, but the origin remote is acme/gadgets
+fix: fetch one of this repository with `trellis metrics fetch --since <YYYY-MM-DD>`
+exit 1
+ok
+
+drive metrics-summary: ok

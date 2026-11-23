@@ -1,0 +1,296 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "2026-11-05T12:00:00Z",
+  "pulls": [
+    {
+      "number": 1,
+      "headRefName": "agent/1-a",
+      "headSha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "createdAt": "2026-11-01T12:00:00Z",
+      "mergedAt": "2026-11-02T09:00:00Z",
+      "mergeCommit": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "firstCommitAt": "2026-11-01T11:30:00Z"
+    },
+    {
+      "number": 2,
+      "headRefName": "agent/2-b",
+      "headSha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "createdAt": "2026-11-02T12:00:00Z",
+      "mergedAt": "2026-11-03T09:00:00Z",
+      "mergeCommit": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "firstCommitAt": "2026-11-02T13:00:00Z"
+    },
+    {
+      "number": 3,
+      "headRefName": "agent/3-c",
+      "headSha": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "createdAt": "2026-11-03T08:00:00Z",
+      "mergedAt": "2026-11-03T23:59:59Z",
+      "mergeCommit": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "firstCommitAt": "2026-11-03T07:45:00Z"
+    },
+    {
+      "number": 4,
+      "headRefName": "agent/4-d",
+      "headSha": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+      "createdAt": "2026-11-02T20:00:00Z",
+      "mergedAt": "2026-11-05T09:00:00Z",
+      "mergeCommit": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "firstCommitAt": null
+    }
+  ],
+  "runs": [
+    {
+      "id": 100,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "headBranch": "agent/1-a",
+      "createdAt": "2026-11-01T11:00:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-01T11:00:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-01T11:00:10Z",
+              "completedAt": "2026-11-01T11:04:10Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "headBranch": "agent/1-a",
+      "createdAt": "2026-11-01T12:01:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-01T12:01:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-01T12:01:10Z",
+              "completedAt": "2026-11-01T12:09:10Z"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "conclusion": "success",
+          "startedAt": "2026-11-01T12:30:00Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-01T12:30:05Z",
+              "completedAt": "2026-11-01T12:36:05Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "workflow": ".github/workflows/protected-paths.yml",
+      "event": "pull_request_target",
+      "headSha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "headBranch": "agent/1-a",
+      "createdAt": "2026-11-01T12:01:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-01T12:01:05Z",
+          "jobs": [
+            {
+              "name": "protected-paths",
+              "startedAt": "2026-11-01T12:01:10Z",
+              "completedAt": "2026-11-01T12:01:40Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "push",
+      "headSha": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "headBranch": "main",
+      "createdAt": "2026-11-02T09:00:05Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "success",
+          "startedAt": "2026-11-02T09:00:10Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-02T09:00:15Z",
+              "completedAt": "2026-11-02T09:07:15Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "headBranch": "agent/2-b",
+      "createdAt": "2026-11-02T12:01:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-02T12:01:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-02T12:01:10Z",
+              "completedAt": "2026-11-02T12:06:10Z"
+            },
+            {
+              "name": "lint",
+              "startedAt": "2026-11-02T12:01:10Z",
+              "completedAt": "2026-11-02T12:02:40Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "headBranch": "agent/2-b",
+      "createdAt": "2026-11-02T13:00:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "success",
+          "startedAt": "2026-11-02T13:00:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-02T13:00:10Z",
+              "completedAt": "2026-11-02T13:05:10Z"
+            },
+            {
+              "name": "lint",
+              "startedAt": "2026-11-02T13:00:10Z",
+              "completedAt": "2026-11-02T13:01:43Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+      "headBranch": "agent/4-d",
+      "createdAt": "2026-11-02T20:01:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "success",
+          "startedAt": "2026-11-02T20:01:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-02T20:01:10Z",
+              "completedAt": "2026-11-02T20:05:40Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "workflow": ".github/workflows/nightly.yml",
+      "event": "schedule",
+      "headSha": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "headBranch": "main",
+      "createdAt": "2026-11-02T23:00:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-02T23:00:05Z",
+          "jobs": [
+            {
+              "name": "nightly",
+              "startedAt": "2026-11-02T23:00:10Z",
+              "completedAt": "2026-11-02T23:10:10Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "headBranch": "agent/3-c",
+      "createdAt": "2026-11-03T08:01:00Z",
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "startedAt": "2026-11-03T08:01:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-03T08:01:10Z",
+              "completedAt": "2026-11-03T08:02:10Z"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "conclusion": "success",
+          "startedAt": "2026-11-03T08:20:00Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-03T08:20:05Z",
+              "completedAt": "2026-11-03T08:26:05Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "9999999999999999999999999999999999999999",
+      "headBranch": "agent/9-abandoned",
+      "createdAt": "2026-11-03T10:00:00Z",
+      "attempts": [{ "attempt": 1, "conclusion": "failure", "startedAt": null, "jobs": [] }]
+    },
+    {
+      "id": 110,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+      "headBranch": "agent/3-c",
+      "createdAt": "2026-11-03T21:00:00Z",
+      "attempts": [{ "attempt": 1, "conclusion": null, "startedAt": null }]
+    }
+  ]
+}
