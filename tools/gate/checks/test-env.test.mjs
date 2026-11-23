@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import { ROOT } from "../../lib/sh.mjs";
 
 const CACHE_NAME = "trellis-node-compile-cache";
 const temps = [];
+const ENTRY_HEADER_BYTES = 20;
 
 function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), "trellis-test-env-"));
@@ -55,6 +56,17 @@ function entries(cache) {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+/**
+ * Inverts every byte after an entry's header (five 32-bit words in Node 24's
+ * `src/compile_cache.cc`), so only the check against the entry's own hash can reject it.
+ */
+function flipPayload(file) {
+  const bytes = readFileSync(file);
+  expect(bytes.length).toBeGreaterThan(ENTRY_HEADER_BYTES);
+  for (let i = ENTRY_HEADER_BYTES; i < bytes.length; i++) bytes[i] = 255 - (bytes[i] ?? 0);
+  writeFileSync(file, bytes);
+}
+
 describe("the tests' compile cache", () => {
   it("is set for every test, under the OS temp dir and outside the repository", () => {
     const dir = process.env.NODE_COMPILE_CACHE ?? "";
@@ -89,6 +101,8 @@ describe("the tests' compile cache", () => {
     expect(changed).toBe("cdcdcd\n");
     expect(start(dir, cache)).toBe(changed);
 
+    for (const file of entries(cache)) flipPayload(file);
+    expect(start(dir, cache)).toBe(changed);
     for (const file of entries(cache)) writeFileSync(file, "damaged");
     expect(start(dir, cache)).toBe(changed);
   });
