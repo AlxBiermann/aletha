@@ -64,6 +64,10 @@ none
   offline; 22 instead of 20 packages, but 328 MB instead of 42 MB.
 - The browser drive runs locally only (no fixture install in `gate-exec`); it passed on
   2026-11-23 and is recorded by the feature map's `last_verified`.
+- The `fixtures (next)` CI job on this PR is green in 27 s (install 4.8 s, 22 packages on Linux
+  too; smoke 11 s, ending `smoke ok: next`):
+  https://github.com/AlxBiermann/trellis/actions/runs/45194038284/job/137759714984. It is not a
+  required check; `fixtures (vite-react)` stayed green (19 s).
 
 ## Untested until merge
 
