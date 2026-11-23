@@ -741,8 +741,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     - **Catch-up (#157).** Only on the auto-merge path (native mode, armed by this `ship`). When
       the merge wait sees `mergeStateStatus: BEHIND` (another PR merged first and the strict
       ruleset keeps this one unmerged), `ship` fetches and compares offline the files
-      `origin/main` changed since the merge base with `branchFiles` (`tools/lib/source-hash.mjs`,
-      the files proofs and review are keyed to). None in common: it calls
+      `origin/main` changed since the merge base with `branchFiles` (`tools/lib/source-hash.mjs`).
+      A file in common is checked with a trial merge (#263, `mergeKeepsKey` in
+      `tools/lib/change-key.mjs`): `git merge-tree --write-tree HEAD origin/main` (git 2.38 or
+      later; it writes objects only, never the working tree, the index or a ref) must be clean,
+      the change key of its tree against `origin/main` must equal that of `HEAD` against its merge
+      base, and every record (each run's `changeHash`, the review's `changedHash`) must hold that
+      change key (a content-key record would go stale); then `ship` prints
+      `ship: main changed <files> away from this branch's hunks; proofs and review stay current`.
+      None in common, or a kept key: it calls
       `PUT repos/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head whose
       checks it watched, waits up to 2 min for GitHub's new head, fast-forwards the local branch to
       it, runs `node tools/gate/run.mjs --only evidence,review` there, waits for the checks of the
@@ -751,13 +758,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       disables it only when someone without write access pushes). The update is a push by the
       identity `ship` acts as (the App under `identity.agent: "app"`), so `gate`, `gate-exec`,
       `workflow-lint` and `protected-paths` (`synchronize`) run again; the ruleset dismisses the
-      old approval and `protected-paths` approves the new head. A file in common: `ship` cancels
-      auto-merge, merges `origin/main` locally (a conflict is aborted and named), re-runs and
-      commits the proofs, runs the same two checks and stops without pushing, naming the files
-      and, when `review` is red, the re-review round. A red re-check after an update (`main`
-      moved again between the fetch and GitHub's merge, or `main`'s change of a judging tool
-      turned `evidence` or `review` red) stops too, disarmed. A refused call stops with GitHub's
-      line: `HTTP 422` "expected head sha" means someone pushed to the branch, `HTTP 403` a
+      old approval and `protected-paths` approves the new head. A file in common whose merge does
+      not keep the key (a conflict, an edit inside or within 3 lines of a hunk, a content-key
+      record): `ship` cancels auto-merge, merges `origin/main` locally (a conflict is aborted and
+      named), re-runs and commits the proofs, runs the same two checks and stops without pushing,
+      naming the files and, when `review` is red, the re-review round. After an update the local
+      re-check alone decides: green keeps waiting; red (`main` moved again next to a hunk between
+      the fetch and GitHub's merge, GitHub's merge tree differs from the trial merge's, or
+      `main`'s change of a judging tool turned `evidence` or `review` red) stops, disarmed. A
+      refused call stops with GitHub's line: `HTTP 422` "expected head sha" means someone pushed
+      to the branch, `HTTP 403` a
       missing permission (until it is granted the owner clicks "Update branch"). While GitHub
       still reports the PR behind although `main` is already in its head, `ship` waits, within
       the merge deadline. At most `CATCH_UP_LIMIT` (3) updates per `ship`; each head keeps the
@@ -911,23 +921,63 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 - **Evidence re-runs in CI.** Both jobs check out the PR head commit, not the merge ref.
   `gate-exec` runs `node tools/evidence.mjs rerun --check` (exit code and output, no hash);
   `gate` runs `ticket.mjs coverage --root pr` from the base's tools. **When a proof is current.**
-  Each run records `changeHash`, the `branchHash` of `tools/lib/source-hash.mjs` (path and blob id
-  of every file the branch changes against its merge base with origin/main, committed or not,
-  evidence folder excluded; the review's `changedHash` is the same value), and the `evidence`
-  check compares only that. A run goes stale when one of those files, or the set of them, differs
-  from when it ran: an edit on the branch, or a merge of `main` that changed one of the branch's
-  files. It stays current when anything else on `main` moves, merged or not, so "Update branch"
-  keeps the gate green. What that gives up: a proof that passed against an older `main` is not
-  re-run by the `evidence` check when `main` changes a file the proof depends on but the branch
-  does not change. What still catches it: `gate-exec` re-runs every proof on the PR head, and the
-  ruleset requires the branch to be up to date, so that head contains `main`'s tip and is the tree
-  the squash merge produces; the push run on `main` runs the static gate and the tests but no proof
-  (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue. A bypass
-  merge does not enforce "up to date". `sourceHash` (the whole tree) is still written and
-  format-checked but compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and
-  accepts an optional `changeHash`, which the product keeps as read (#192).
-  `rerun` keeps a run byte-identical while its `changeHash`, its exit code and its
-  `--expect-output` verdict match, and rewrites a run without `changeHash` once.
+  Each run records `changeHash` and the review record `changedHash`, both a key of the branch's
+  own change (`branchKeys` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
+  checks compare only that. The **change key** covers every file the branch changes against its
+  merge base with origin/main (committed or not, untracked included, evidence folder excluded):
+  a text file by the hunks of a blob-to-blob `git diff` of the merge base's version against the
+  current one (the working-tree side written to the object database first, so it is what is on
+  disk, whatever the index says) with 3 lines of context (`CONTEXT_LINES`), each hunk header
+  reduced to `@@` and the number of the place in the merge base's version that holds the hunk's
+  old lines (so moving an edit to another place with the same lines around it changes the key),
+  every other line verbatim (whitespace included), plus its mode on both sides; an added file by
+  its whole content, a deleted one by the merge base's version, a binary file (a NUL byte or a
+  byte sequence that is not UTF-8 on either side, which a UTF-8 reader could not tell apart), a
+  symlink or a type change by both sides whole. A blob-to-blob diff has no path, so no
+  attribute shapes it; every diff option config could change is pinned (`DIFF_OPTIONS`), the
+  user's and the system's attributes files are off, and `GIT_DIFF_OPTS` and `GIT_EXTERNAL_DIFF`
+  are removed. Only the repo's own `.gitattributes` and a clone's `.git/info/attributes` still
+  shape the blobs (line endings, filters), as they do for every commit; a difference there between
+  a laptop and CI can only make a record stale, never current. Locally, before a merge of `main`,
+  the base is the old fork point; in CI, after it, the merged `main` commit. Both diffs show the
+  branch's hunks; they differ when `main` changed a line inside or within 3 lines of one, and
+  rarely also further away (a deletion between two hunks that joins them, a new copy of a hunk's
+  old lines above it), and are equal otherwise. So a run or a review goes stale on an edit on the
+  branch, a change in the set of its files, a merge of `main` that changes a line inside or within
+  3 lines of a hunk, a conflict resolved by hand, or a `main` change to a file the branch deletes,
+  a binary file or a symlink. It stays current when `main` moves anywhere else, in other files or
+  in other parts of the same file, merged cleanly or not merged yet, so "Update branch" keeps the
+  gate green. Three lines are
+  what a reviewer is handed (`git diff origin/main...HEAD`, GitHub's PR view): a `main` edit inside
+  what the reviewer read asks for a new round, one outside it does not. On 2026-11-22 and 23,
+  merges of `main` into ticket branches touched a file the branch also changed 28 times, and each
+  made proofs and review stale; under the change key 22 stay current, and the 6 that do not are the
+  3 conflicts and 3 edits within 3 lines (the "collisions" tests in
+  `tools/lib/change-key.test.mjs` rebuild three of them).
+  **What that gives up:** a proof or a review is not repeated when `main` changes another part of
+  a file the PR changes, exactly as it is not repeated when `main` changes another file (#155). A
+  proof that passed against an older `main` is not re-run by the `evidence` check when `main`
+  changes something it depends on away from the branch's hunks, and no reviewer reads the merged
+  file again. What still catches a bad combination: `gate-exec` re-runs every proof on the PR head,
+  and the ruleset requires the branch to be up to date, so that head contains `main`'s tip and is
+  the tree the squash merge produces; the push run on `main` runs the static gate and the tests but
+  no proof (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue; a
+  conflict or an edit within 3 lines of a hunk still asks for a re-review. A bypass merge does not
+  enforce "up to date". `sourceHash` (the whole tree) is still written and format-checked but
+  compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
+  optional `changeHash`, which the product keeps as read (#192). `rerun` keeps a run
+  byte-identical while its `changeHash` is current and the key a new record gets, its exit code
+  and its `--expect-output` verdict match, and rewrites a run without `changeHash` once.
+  **Transition (#263):** `gate` judges with `main`'s tools and `review.json` refuses unknown keys,
+  so a record holds one key in its existing field. A recorded key is current when it equals the
+  change key or the content key of #155 (`branchHash` in `tools/lib/source-hash.mjs`: path and
+  blob id of every file the branch changes) computed now. New records (`evidence.mjs run` and
+  `rerun`, `node tools/review.mjs hash`) get the change key once origin/main has
+  `tools/lib/change-key.mjs`, the content key before, so #263's own PR met the judge it replaces;
+  `rerun` rewrites a content-key run once the judge knows the change key. A PR open when #263
+  merged keeps its content-key records current until one of its files changes, as before; its
+  next `ship` merges `main`, `rerun` writes the change key, and a stale review needs one re-review
+  round, recorded with the change key. #269 drops the content key once no open PR holds one.
   **Transition (#155):** a PR is judged by the base's tools, so the PR that introduced
   `changeHash` was judged by `sourceHash` and refreshed its evidence (`rerun --refresh`) right
   before its last `ship`; merged tickets' bundles are never judged again (the check reads only the

@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { changedHash } from "../review.mjs";
+import { branchKeys } from "./change-key.mjs";
 import { run } from "./sh.mjs";
 import { branchHash, hashEntries, sourceHash } from "./source-hash.mjs";
 
@@ -207,9 +207,10 @@ describe("branchHash", () => {
     );
   });
 
-  // origin/main's `changedHash` judges this repo's review records in CI: the value must stay the
-  // sha256 over `path\0blob-oid\n` of the branch's files, pinned here independently of the code.
-  it("is the review's changedHash on the same tree, in the format the review record uses", () => {
+  // A judge without `tools/lib/change-key.mjs` compares records with this content key: the value
+  // must stay the sha256 over `path\0blob-oid\n` of the branch's files, pinned here independently
+  // of the code. `branchKeys` accepts it and, while origin/main lacks that module, records it.
+  it("is the content key of branchKeys, which a record holds while the judge lacks the change key", () => {
     branchRepo();
     write("new.txt", "new\n");
     const lines = (entries) => entries.map(([path, oid]) => `${path}\0${oid}\n`).join("");
@@ -222,10 +223,10 @@ describe("branchHash", () => {
       ]),
     );
     expect(branchHash(root)).toBe(expected);
-    expect(changedHash(root)).toBe(expected);
+    expect(branchKeys(root)).toMatchObject({ content: expected, record: expected });
     mergeMain(DOC, text(["main", ...LINES.slice(1)]));
     const mergedDoc = blob(text(["main", ...LINES.slice(1, 7), "branch"]));
-    expect(changedHash(root)).toBe(
+    expect(branchKeys(root).content).toBe(
       sha(
         lines([
           [DOC, mergedDoc],
@@ -233,7 +234,7 @@ describe("branchHash", () => {
         ]),
       ),
     );
-    expect(changedHash(root, [DOC])).toBe(sha(lines([[DOC, mergedDoc]])));
+    expect(branchKeys(root, [DOC]).content).toBe(sha(lines([[DOC, mergedDoc]])));
   });
 
   it("hashEntries is independent of input order and changes with any oid", () => {

@@ -13,33 +13,34 @@ import {
 } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, ticketBranch } from "../../lib/git.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { branchHash } from "../../lib/source-hash.mjs";
+import { CONTEXT_LINES, branchKeys, keyCurrent } from "../../lib/change-key.mjs";
 import { reviewRequired } from "../../review.mjs";
 import { SUMMARY_HINT, judgeKnowsSummary, lintSummary } from "../../ticket/summary.mjs";
 
 /**
  * Checks the runs of a validated bundle: each passed (exit code and output assertion against its
- * transcript, `transcriptOf(run)`) and ran on the files the branch changes now (`changeHash`
- * equal to `currentHash`, the `branchHash` of the checkout). `sourceHash` is not compared: a merge
- * of `main` that changes no file of the branch keeps every run current. Pure.
+ * transcript, `transcriptOf(run)`) and ran on the branch's change as it is now (`changeHash` current
+ * against `keys`, the `branchKeys` of the checkout). `sourceHash` is not compared: a merge of `main`
+ * that changes no file of the branch, or only lines away from its hunks, keeps every run current.
+ * Pure.
  */
-export function checkRuns({ issue, bundle, currentHash, transcriptOf }) {
+export function checkRuns({ issue, bundle, keys, transcriptOf }) {
   const errors = [];
   for (const r of bundle.runs) {
     const where = `${bundlePath(issue)}: ${r.id}`;
     const failure = runFailure(r, transcriptOf(r));
     if (failure) errors.push(`${where}: ${failure}`);
-    const stale = staleness(r, currentHash);
+    const stale = staleness(r, keys);
     if (stale) errors.push(`${where}: stale, ${stale}; re-run: node tools/evidence.mjs rerun`);
   }
   return errors;
 }
 
-/** Why a run is stale against `currentHash`, or null when its `changeHash` equals it. Pure. */
-function staleness(r, currentHash) {
+/** Why a run is stale against `keys`, or null when its `changeHash` is current. Pure. */
+function staleness(r, keys) {
   if (r.changeHash === undefined) return "recorded without changeHash";
-  if (r.changeHash === currentHash) return null;
-  return "files this branch changes differ from when it ran (changeHash differs)";
+  if (keyCurrent(r.changeHash, keys)) return null;
+  return `the branch's own change differs from when it ran (its edit, or a merge of main inside or within ${CONTEXT_LINES} lines of its hunks; changeHash differs)`;
 }
 
 /**
@@ -100,7 +101,7 @@ export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   const failures = checkRuns({
     issue,
     bundle,
-    currentHash: branchHash(root),
+    keys: branchKeys(root),
     transcriptOf: (r) => readFileSync(join(root, r.transcript), "utf8"),
   });
   return failures.length === 0

@@ -217,33 +217,37 @@ export function fileList(paths, max = 5) {
 /**
  * How `ship` catches up a behind PR, decided locally after `git fetch origin`. `upToDate`:
  * origin/main is already in `HEAD` (GitHub lags behind its own merge); `branchFiles`: the files
- * the branch changes (`branchFiles` of `tools/lib/source-hash.mjs`, which key proofs and review);
- * `mainFiles`: the files origin/main changed since the merge base. Returns `{ action: "wait" }`,
- * `{ action: "update" }` (main changed none of the branch's files: update on GitHub's side, proofs
- * and review stay current) or `{ action: "merge-here", overlap }` (both changed `overlap`).
+ * the branch changes (`branchFiles` of `tools/lib/source-hash.mjs`); `mainFiles`: the files
+ * origin/main changed since the merge base; `keyKept`: a trial merge of origin/main is clean and
+ * keeps the change key that every record holds (`mergeKeepsKey` of `tools/lib/change-key.mjs`).
+ * Returns `{ action: "wait" }`, `{ action: "update", overlap }` (main changed none of the branch's
+ * files, or only lines away from its hunks: update on GitHub's side, proofs and review stay current;
+ * `overlap` names the files both changed) or `{ action: "merge-here", overlap }`. Pure.
  */
-export function catchUpDecision({ upToDate, branchFiles, mainFiles }) {
+export function catchUpDecision({ upToDate, branchFiles, mainFiles, keyKept = false }) {
   if (upToDate) return { action: "wait" };
   const overlap = overlapOf(branchFiles, mainFiles);
-  return overlap.length > 0 ? { action: "merge-here", overlap } : { action: "update" };
+  if (overlap.length > 0 && !keyKept) return { action: "merge-here", overlap };
+  return { action: "update", overlap };
 }
 
 const STALE_NEXT = `${SHIP} re-runs the proofs; when gate:review is red, do a re-review round first (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks that came from main)`;
 
 /**
  * After GitHub updated the PR to `sha`: `checks` is the local `gate --only evidence,review` on it
- * (`{ green, failed }`), `overlap` the files of the branch that the update changed (main moved again
- * between the fetch and GitHub's merge). Returns `{ action: "wait" }` or a refusal: the merge on
- * the PR changed the branch's files, or made proofs or review red for another reason (for example
- * main changed the tools that judge them).
+ * (`{ green, failed }`), which alone decides: proofs and review current on the new head. `overlap`
+ * names the files of the branch that the update changed, for the message. Returns
+ * `{ action: "wait" }` or a refusal: the merge on the PR made proofs or review red (main moved
+ * again next to the branch's hunks between the fetch and GitHub's merge, GitHub's merge differs
+ * from the trial merge, or main changed the tools that judge them).
  */
 export function recheckDecision({ checks, overlap, pr, sha }) {
-  if (checks.green && overlap.length === 0) return { action: "wait" };
+  if (checks.green) return { action: "wait" };
   const at = `PR #${pr} at ${sha.slice(0, 7)}`;
-  const red = checks.green ? "" : `${checks.failed.join(", ")} red`;
+  const red = `${checks.failed.join(", ")} red`;
   const cause =
     overlap.length > 0
-      ? `main changed files this branch changes while GitHub updated ${at} (${fileList(overlap)}${red ? `; ${red}` : ""})`
+      ? `main changed files this branch changes while GitHub updated ${at} (${fileList(overlap)}; ${red})`
       : `the merge of main that GitHub made on ${at} left ${red}`;
   return refuse(`${cause}; auto-merge is cancelled`, STALE_NEXT);
 }

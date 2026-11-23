@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 263,
+  "reviewer": "omp task Ticket263.Review263",
+  "changedHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/lib/change-key.mjs",
+      "line": 88,
+      "summary": "Blob text and the diff are read through `run`'s UTF-8 decoding, so any invalid byte becomes U+FFFD and changing one invalid byte to another keeps the change key (reproduced: a committed edit of a Latin-1 file from `caf\\xe9 x` to `caf\\xe8 x` kept `changeKey`); fix: count a blob that is not valid UTF-8 as binary (whole-file entry), for example `isBinary` returning true for a NUL byte or U+FFFD, or read the bytes as a Buffer, and add a test that swaps one invalid byte for another.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/263/summary.md",
+      "line": 7,
+      "summary": "'Your git settings and diff options cannot change the key' says more than the docs: a clone's `.git/info/attributes` (line endings, filters) still shapes the working-tree blobs; say 'your global git settings' or add 'only the repo's own attributes shape it'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "tools/lib/change-key.mjs",
+      "line": 94,
+      "summary": "Every hunk header becomes a bare `@@` and nothing else records where the hunk sits, so moving the branch's own edit to another place with the same 3 lines above and below keeps the key, and the review and proofs stay current (reproduced: an `if (!user.admin) return deny();` moved from `deleteRepo` to `readDoc` with the same 7-line window kept `changeKey`); fix: add to each hunk entry which occurrence of its old-side lines (context plus removed lines) it is in the merge-base file, or count the file whole when that window is not unique, and add a test that moves a hunk between two identical windows.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/change-key.mjs",
+      "line": 88,
+      "summary": "Whether a file counts as binary depends on attributes that are not pinned (`-diff` or `binary` in `.git/info/attributes` or a user's `core.attributesFile`, or `diff.<driver>.binary`; checked: each changes the key), and `worktreeObjects`/`hash-object` run without the `core.autocrlf=false` pin, so a local key can differ from CI's (only ever stale); fix: pass `-c core.attributesFile=/dev/null` with `GIT_ATTR_NOSYSTEM=1` and run hash-object with the same options, or decide binary from the content, and add the attribute cases to the config test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 931,
+      "summary": "'Every diff option that config, attributes or the environment could change is pinned' (and 'Git settings cannot change the key.' in `.trellis/evidence/263/summary.md`) claims more than the code does, since diff and binary attributes still change it; fix the code as in the finding above or narrow the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/change-key.mjs",
+      "line": 142,
+      "summary": "For the working tree, `hunksOf` diffs through the index (`git diff <base> -- path`) while `afterObjects` reads the file itself, so a path removed from the index but still on disk (checked: `git rm --cached` and then edits keep the key), or one marked assume-unchanged or skip-worktree, gives a key that ignores edits on disk; fix: diff the merge-base blob against the working-tree blob (`hash-object -w`, then a blob-to-blob `git diff`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 121,
+      "summary": "After GitHub's update only `origin <branch>` is fetched, so when main moved between the fetch and GitHub's merge, the local re-check computes the merge base against the old `origin/main`, counts main's newer changes as the branch's own, and always goes red and cancels auto-merge, not only 'when main moved again next to a hunk' as docs/architecture.md:766 says; fix: `git fetch origin` (main included) before `staticChecks`, or correct the doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/catch-up.mjs",
+      "line": 153,
+      "summary": "An error inside `ops.mergeKeepsKey()` (git older than 2.38 rejecting `merge-tree --write-tree`, or any git failure) is a plain `Error`, not a `Refusal`, so `settleShip` rethrows it without `refuseAfterPr`: auto-merge stays armed and the ticket stays In review with a stack trace; fix: catch it and fall back to merge-here or a `Refusal` that names git 2.38.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/catch-up.test.mjs",
+      "line": 240,
+      "summary": "The positive P5 case runs with `recorded = []` by default (line 150), so the check that every record holds the change key passes on an empty list and is never shown to pass with real records; fix: pass `recorded: [branchKeys(w.local).change]` (the review and run keys) in that test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/change-key.test.mjs",
+      "line": 179,
+      "summary": "P1 lists an 'added binary file', but the test only edits a binary that already exists on main; add a binary file that the branch creates.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 935,
+      "summary": "'their context lines are equal exactly when main changed nothing within 3 lines' overstates it: a main deletion inside a 7-line gap between two hunks joins them into one hunk and changes the key (only ever stale), and so can a shifted Myers alignment; say 'only when' instead of 'exactly when'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/change-key.mjs",
+      "line": 25,
+      "summary": "`CHANGE_KEY_MODULE`, `DIFF_OPTIONS`, `mergeBase` and `judgeKnowsChangeKey` are exported but nothing imports them (checklist item 14); remove the `export`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/evidence.mjs",
+      "line": 104,
+      "summary": "One gate run computes `branchKeys` (ls-tree, hash-object, one `git diff` per changed file, cat-file) separately in the evidence check and in the review check, and `rerun` computes it again for each proof run; diff all files in one `git diff` call or reuse the keys within a run.",
+      "resolution": "wontfix: measured 0.5 s per branchKeys on this branch's 20 files; per-run keys in rerun keep a proof that writes files visible, and a shared cache across checks would be a second code path for 1 s"
+    }
+  ]
+}

@@ -170,9 +170,9 @@ function validateRun(entry, i, issue, seen) {
 }
 
 /**
- * Errors of a run's hashes: `sourceHash` (whole tree) is required; `changeHash` (`branchHash`) is
- * optional, because product-written bundles have none, and the gate reports a run without one as
- * stale.
+ * Errors of a run's hashes: `sourceHash` (whole tree) is required; `changeHash` (a `branchKeys`
+ * value of `tools/lib/change-key.mjs`) is optional, because product-written bundles have none, and
+ * the gate reports a run without one as stale.
  */
 function hashErrors(entry, where) {
   const errors = [];

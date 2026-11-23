@@ -14,6 +14,7 @@ import {
   shellJoin,
   upsertRun,
 } from "./evidence.mjs";
+import { branchKeys } from "./lib/change-key.mjs";
 import { bundlePath, transcriptPath } from "./lib/evidence-bundle.mjs";
 import { POLICY_FILE, loadPolicy } from "./lib/policy.mjs";
 
@@ -236,8 +237,8 @@ describe("rerun rewrites changed runs", () => {
       writeFileSync(join(scratch.repo, "tools", "new.mjs"), "export {};\n");
       const rerun = scratch.evidence(["rerun"]);
       expect(rerun.status).toBe(0);
-      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: changed files differ)");
-      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: changed files differ)");
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: the branch's change differs)");
+      expect(rerun.stdout).toContain("P2.txt (transcript rewritten: the branch's change differs)");
       expect(scratch.files().P1).toBe("Duration 2 ms\nok\n");
       expect(scratch.files().P2).toBe("Duration 3 ms\nok\n");
       const after = scratch.runs();
@@ -349,10 +350,12 @@ describe("rerun rewrites changed runs", () => {
   it("P3: rewriteReason names the first change, or null to keep", () => {
     const stored = { exitCode: 0, changeHash: "a".repeat(64), expectOutput: "^ok$" };
     const same = { stored, storedTranscript: "x\nok\n", exitCode: 0, output: "y\nok\n" };
-    const keep = { ...same, currentHash: stored.changeHash, refresh: false };
+    const keys = { change: stored.changeHash, content: "c".repeat(64), record: stored.changeHash };
+    const keep = { ...same, keys, refresh: false };
     expect(rewriteReason(keep)).toBeNull();
     expect(rewriteReason({ ...keep, refresh: true })).toBe("--refresh");
-    expect(rewriteReason({ ...keep, currentHash: "b".repeat(64) })).toBe("changed files differ");
+    const moved = { change: "b".repeat(64), content: "c".repeat(64), record: "b".repeat(64) };
+    expect(rewriteReason({ ...keep, keys: moved })).toBe("the branch's change differs");
     const old = { ...stored, changeHash: undefined, sourceHash: "a".repeat(64) };
     expect(rewriteReason({ ...keep, stored: old })).toBe("no changeHash");
     expect(rewriteReason({ ...keep, exitCode: 1 })).toBe("exit code 0 → 1");
@@ -360,5 +363,55 @@ describe("rerun rewrites changed runs", () => {
     expect(rewriteReason({ ...keep, storedTranscript: "no\n" })).toBe("output matches /^ok$/ now");
     const bare = { ...keep, stored: { ...stored, expectOutput: undefined }, output: "other\n" };
     expect(rewriteReason(bare)).toBeNull();
+  });
+
+  it("branch change key: rewriteReason keeps a content-key run while the judge reads it, rewrites it once the judge knows the change key", () => {
+    const content = "c".repeat(64);
+    const stored = { exitCode: 0, changeHash: content };
+    const run = { stored, storedTranscript: "ok\n", exitCode: 0, output: "ok\n", refresh: false };
+    const keys = { change: "a".repeat(64), content, record: content };
+    expect(rewriteReason({ ...run, keys })).toBeNull();
+    expect(rewriteReason({ ...run, keys: { ...keys, record: keys.change } })).toBe(
+      "recorded with the other key",
+    );
+  });
+
+  it("branch change key: run and review.mjs hash record the content key until origin/main has tools/lib/change-key.mjs; rerun then rewrites to the change key", () => {
+    const scratch = scratchBundle();
+    try {
+      const branch = scratch.git("branch", "--show-current").trim();
+      writeFileSync(join(scratch.repo, "notes.mjs"), "export const notes = 1;\n");
+      scratch.git("add", "notes.mjs");
+      scratch.git("commit", "-qm", "branch adds notes.mjs");
+      const keys = branchKeys(scratch.repo);
+      expect(keys.change).not.toBe(keys.content);
+      // origin/main without the module: the judge CI uses reads only the content key.
+      scratch.git("switch", "-q", "-c", "old-judge", "main");
+      scratch.git("rm", "-q", "tools/lib/change-key.mjs");
+      scratch.git("commit", "-qm", "judge before #263");
+      scratch.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      scratch.git("switch", "-q", branch);
+      const hash = () =>
+        spawnSync(process.execPath, [join(scratch.repo, "tools", "review.mjs"), "hash"], {
+          cwd: scratch.repo,
+          encoding: "utf8",
+          env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+        }).stdout.trim();
+      expect(hash()).toBe(keys.content);
+      const asserted = ["run", "P1", "asserts", "--expect-output", "^ok$", "--", VOLATILE];
+      expect(scratch.evidence(asserted).status).toBe(0);
+      expect(scratch.runs()[0].changeHash).toBe(keys.content);
+      expect(scratch.evidence(["rerun"]).stdout).toContain("P1.txt (transcript kept)");
+      // origin/main with the module: the change key from now on.
+      scratch.git("update-ref", "refs/remotes/origin/main", "main");
+      expect(hash()).toBe(keys.change);
+      const rerun = scratch.evidence(["rerun"]);
+      expect(rerun.status).toBe(0);
+      expect(rerun.stdout).toContain("P1.txt (transcript rewritten: recorded with the other key)");
+      expect(scratch.runs().map((r) => r.changeHash)).toEqual([keys.change, keys.change]);
+      expect(scratch.evidence(["rerun"]).stdout).toContain("P1.txt (transcript kept)");
+    } finally {
+      scratch.cleanup();
+    }
   });
 });
