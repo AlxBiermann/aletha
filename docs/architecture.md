@@ -874,6 +874,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   are never judged or re-run (when #229 started, 57 of the 101 records on `main` held a run the
   rule refuses, all from before #226).
 
+  Since #280 `run` also prints a `warning:` line, never a refusal, when a proof that expects exit 0
+  has an `--expect-output` pattern that matches on its own a part of the output the command prints
+  whatever it measured (a table header, i.e. a line of at least three `,` or tab separated fields
+  none of which starts with a digit, followed by a row of as many of which one does, or a `usage:`
+  line and the indented lines after it), naming the run, the pattern, the line and the fix (anchor
+  the pattern on the measured value), while the record, `rerun` and the gate stay as they were
+  (`tools/lib/expect-output.mjs`; on `main` it flags 3 of the 524 recorded runs with a pattern,
+  each a column name, and the reviewer-caught patterns of #255 and #257).
+
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
   `trellis-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),
@@ -1214,6 +1223,48 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       has it since 2026-11-21). Several armed PRs: each merge leaves the others behind, each
       `ship` updates its own PR and CI runs again, so they merge one after another; with three
       armed at once the second needs one update and the third up to two.
+    - **Keep-current (#326).** The same catch-up for PRs that wait for the owner, whose `ship`
+      returned after the checks. Who runs it: the orchestrator session, acting as the App, on the
+      owner's word, in the background:
+      `node tools/ticket.mjs keep-current [<PR>…]` (`--dry-run` only judges, #325). It works the
+      PRs one at a time (oldest open PR first, or the given list), so no two updates are in flight
+      (the up-to-date rule would waste the CI of all but one). For each PR it polls every 10 s
+      (`tools/ticket/keep-current-run.mjs`): before every update it reads the selection of #325
+      again (`qualify`: the code owner's approval at the head, auto-merge armed by him, threads,
+      checks, no conflict, and the #263 trial merge from git objects), and a trusted `main-red`
+      issue stops the run. A PR the selection leaves alone is skipped with its reason (without a
+      list, one left alone at its first read is listed `left alone` and does not count toward the
+      exit code); a behind PR where `main` changed lines next to its change (`agent`) is never
+      updated, since its gate would turn red, and is skipped for its agent's re-ship; a qualifying
+      behind PR gets
+      `PUT repos/<repo>/pulls/<n>/update-branch` with `expected_head_sha`, at most 3 times. Then it
+      waits for the new head's required checks (pending and `cancelled` checks are waited for, a
+      failed one skips the PR) and for the owner's auto-merge; behind again goes back to the
+      selection. What it can do: that one call, on a PR that qualified at that moment, plus
+      `git fetch origin` and the trial merge. What it cannot do: approve, arm, merge, cancel
+      auto-merge, push, label, comment, or edit a PR, an issue or the tracker; `ship` and `start`
+      still cancel the owner's auto-merge when an agent re-ships (#42, #264), this command never
+      does. Measured on 2026-11-23 with a shell prototype that updated as the owner (13 owner PRs
+      merged through it): every update kept the owner's approval and armed auto-merge; GitHub reads
+      `UNKNOWN` for up to a minute after a merge, then `BEHIND`; a PR can fall behind again while
+      its checks run (#307: two updates); the old head's runs show `cancelled` right after an
+      update; a conflicting PR (#306, #308) was skipped; one round takes 5 to 7 minutes of CI.
+      Unmeasured: whether an update by the App keeps a code owner's approval and his arming (#271
+      and #311 kept a `github-actions[bot]` approval). So after each of its updates it reads the PR
+      again and stops the whole run when the approval or the arming is gone
+      (`GitHub dismissed @<codeOwner>'s approval on PR #<n> after an update by <identity>; …: approve PR #<n> again`):
+      once the new head's checks are green or red, or before the next update, but no earlier than
+      2 min after the update (GitHub moves the approval to the new head on its own time), and in
+      any case before the PR ends unmerged; a read that fails there is repeated, and at the end of
+      a PR it stops the run.
+      A `403` on the update stops the run too (a missing permission fails every PR); a `422`
+      "expected head sha" skips the PR. Limits on the injected clock: 25 min for a head's checks,
+      15 min from green to merge, 60 min per PR, 3 h per run; a failed read is repeated after 15 s
+      within the PR's time (#190). `SIGINT` or `SIGTERM` ends its wait at once and stops the run.
+      Each event is one line `keep-current: PR #<n>: <event>`; the run ends with
+      `keep-current: <a> merged, <b> skipped, <c> still waiting, <d> left alone` and one line per
+      PR, and exits 0 only when every PR it was given (without a list: every PR that qualified at
+      its first read) merged.
 - **Ruleset drift.** Native auto-merge merges as soon as GitHub finds the PR mergeable, so it is
   only as strong as the ruleset on `main`. `.github/ruleset-main.json` (protected) holds the
   expected ruleset as a readable, order-independent subset without ids or timestamps:
@@ -1823,7 +1874,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       `start <N> --worktree`, and repeat until `next` refuses or the WIP limit does. A skipped
       ticket waits for the named one to merge; `--allow-overlap` only when the owner wants both
       now. A Ready ticket whose Scope is still prose waits for an empty board: rewrite it as
-      bullets to run it beside others.
+      bullets to run it beside others. With PRs awaiting the owner, run
+      `node tools/ticket.mjs keep-current` once he has approved and armed them.
     - **Gates side by side (#200).** Each session runs the whole gate on its own: every stop, the
       pre-push hook, and up to three test-suite runs per `ship` (proof re-run, a whole-gate proof,
       the pre-push gate; #206 cuts that down). vitest alone starts cores − 1 workers per run, so

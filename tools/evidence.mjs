@@ -11,6 +11,7 @@ import {
   sortRuns,
   transcriptPath,
 } from "./lib/evidence-bundle.mjs";
+import { vacuousMatches, vacuousWarnings } from "./lib/expect-output.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { proofRefusal, storedRunRefusals } from "./lib/proof-command.mjs";
@@ -265,6 +266,13 @@ function parseRunArgs(argv) {
   return { id, claim: claim.trim(), command, expectExit, expectOutput };
 }
 
+/** `run` only (#280): a warning per part of `output` that the run's pattern matches vacuously. */
+function warnVacuous({ id, expectOutput, expectExit }, output) {
+  if (expectOutput === undefined) return;
+  const findings = vacuousMatches(expectOutput, output, expectExit);
+  for (const line of vacuousWarnings(id, expectOutput, findings)) console.log(line);
+}
+
 function cmdRun(argv) {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
   const refusal = proofRefusal(command, expectExit);
@@ -288,7 +296,9 @@ function cmdRun(argv) {
   };
   writeTranscript(transcript, output);
   writeBundle(issue, upsertRun(bundle?.runs ?? [], entry));
-  return report(entry, output) ? 0 : 1;
+  const passed = report(entry, output);
+  warnVacuous(entry, output);
+  return passed ? 0 : 1;
 }
 
 function loadRuns(issue) {

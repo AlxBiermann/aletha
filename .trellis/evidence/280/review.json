@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 280,
+  "reviewer": "omp task Ticket280.Review280",
+  "changedHash": "a4bcbf7bd7996c7a387a64e580365308f9f88d8c59970e47cbe6c01b4598a483",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/280/evidence.json",
+      "line": null,
+      "summary": "The frozen criteria include P5 (`pnpm gate --phase static`), but the bundle only holds P1–P4, while bundles such as 168, 171 and 226 record that command as a run; capture P5 with `node tools/evidence.mjs run P5 … -- pnpm gate --phase static` before shipping.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/evidence.mjs",
+      "line": 300,
+      "summary": "The ticket asks for a warning 'after a run whose pattern matched', but `warnVacuous` runs even when the pattern failed against the whole output, so a cross-line lookaround pattern can print a misleading 'also matches' line next to the ✖ verdict; call it only when `outputMatches(expectOutput, output)` is true.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/expect-output.mjs",
+      "line": 51,
+      "summary": "`new RegExp(pattern, \"m\")` repeats the flags of `outputMatches` in `tools/lib/evidence-bundle.mjs` (checklist 13), so the two can drift apart; export the flag (or a `patternRegex` helper) from evidence-bundle and use it in both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/280/summary.md",
+      "line": null,
+      "summary": "The measurement range '(#266 back to #263, 195 runs …)' does not read as 30 tickets; give the real first and last ticket of the sample, or drop the range.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/280/evidence.json",
+      "line": null,
+      "summary": "P1–P4 still hold sourceHash b39737e7… from daa891b and P1.txt shows `Tests 13 passed`, while 3a6eab1 has 14 tests, so the transcripts are stale. Run `node tools/evidence.mjs rerun` before capturing P5 and shipping.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 294,
+  "hash": "cf53f28547ebce33984c33537c962e5411018dbdc6825d1ca58e446ea9b28838",
+  "criteria": "- [ ] **P1** The README holds no table and no `## Features` section: `n=$(grep -cE '^## Features$|^\\|' .agents/skills/verify-trellis/features/README.md); echo \"table lines: $n\"; test \"$n\" -eq 0` exits 0 and prints `table lines: 0`.\n- [ ] **P2** The README names the listing command: `grep -F \"grep -H '^status:' .agents/skills/verify-trellis/features/*.md\" .agents/skills/verify-trellis/features/README.md` exits 0.\n- [ ] **P3** That command lists every feature map once: `out=$(grep -H '^status:' .agents/skills/verify-trellis/features/*.md); echo \"$out\"; test \"$(echo \"$out\" | wc -l)\" -eq \"$(ls .agents/skills/verify-trellis/features/*.md | grep -vc '/README\\.md$')\"` exits 0 and prints one line per map.\n- [ ] **P4** `node .agents/skills/verify-trellis/scripts/drive.mjs doctor` exits 0.\n- [ ] **P5** `node packages/cli/src/bin.ts map lint` exits 0.\n- [ ] **P6** The gate checks that read the folder pass: `pnpm gate --only feature-map,map-drift` exits 0.\n- [ ] **P7** Two branches that each add a feature (a map file and a driver file, as the README says) touch only their own files and merge without conflict: in `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git`, branches `zz-one` and `zz-two` from `agent/999-probe` each copy the `map-lint` map and driver to their id and commit; `git diff --name-only HEAD~1 HEAD` on each lists only its two files, `git merge zz-one` on `zz-two` exits 0, then `drive.mjs doctor` exits 0 and the listing command prints both maps.\n- [ ] **P8** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}
