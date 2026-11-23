@@ -1764,10 +1764,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.trellis/gate.json`); three
       capped suites at once took 153–155 s (128 s uncapped, at lower load), so a stop while two
       other gates run reports `test` as timed out and every check after it as not run (#209).
-      Measured on 2026-11-23 on a ticket-branch copy, the whole hook: Stage 0's 77 s, the
-      product's 87 s (load average 2 to 8); while the load average rose to 65 both used the 150 s,
-      Stage 0's with no check result in its report, the product's with `format`, `lint` and
-      `typecheck` green and the rest timed out or not run.
+      Measured on 2026-11-23 on a ticket-branch copy, the whole hook, two runs each: Stage 0's
+      77 s and 100 s, the product's 87 s and 113 s (load average 2 to 11); while the load average
+      rose to 65 both used the 150 s, Stage 0's with no check result in its report, the product's
+      with `format`, `lint` and `typecheck` green and the rest timed out or not run.
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
       changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
