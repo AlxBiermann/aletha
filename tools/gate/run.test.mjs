@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHECKS, PHASES, parseArgs, runGate, selectChecks } from "./run.mjs";
@@ -131,6 +131,36 @@ describe("check durations", () => {
     const yaml = readFileSync(join(ROOT, ".github", "workflows", "gate.yml"), "utf8");
     const job = /^ {2}gate-exec:\n([\s\S]*?)(?=^ {2}\S)/m.exec(yaml)?.[1] ?? "";
     expect(job).toMatch(/^ +pnpm gate --phase exec --durations 2>&1 \| tee /m);
+  });
+
+  it("check durations: a check's detail follows its seconds, only with --durations", () => {
+    const detailed = [
+      { id: "test", fix: null, run: () => ({ status: "pass", detail: "2 cores, --maxWorkers=2" }) },
+      { id: "a", fix: null, run: () => ({ status: "pass" }) },
+    ];
+    const report = (durations) =>
+      runGate({ checks: detailed, root: ROOT, durations, clock: clockOf(ticks()) }).report;
+    expect(report(true)).toBe(
+      "✔ test (1.2 s; 2 cores, --maxWorkers=2)\n✔ a (0.0 s)\n\ngate: GREEN",
+    );
+    expect(report(false)).toBe("✔ test\n✔ a\n\ngate: GREEN");
+  });
+
+  it("check durations: the test check's detail is this machine's cores and its worker count", () => {
+    const test = CHECKS.find((c) => c.id === "test");
+    // No node_modules under this root: the check is red before vitest would start.
+    const missing = join(ROOT, "no-such-dir");
+    const cores = availableParallelism();
+    const ci = test?.run({ root: missing, env: { GITHUB_ACTIONS: "true" } });
+    expect(ci?.status).toBe("fail");
+    expect(ci?.detail).toBe(
+      `${cores} ${cores === 1 ? "core" : "cores"}, --maxWorkers=${Math.max(2, cores)}`,
+    );
+    const override = test?.run({ root: missing, env: { TRELLIS_TEST_WORKERS: "3" } });
+    expect(override?.detail).toMatch(/, --maxWorkers=3$/);
+    expect(
+      test?.run({ root: missing, env: { TRELLIS_TEST_WORKERS: "x" } })?.detail,
+    ).toBeUndefined();
   });
 });
 

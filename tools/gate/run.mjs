@@ -87,12 +87,18 @@ function boundaries(root) {
   return tool("depcruise", ["--config", ".dependency-cruiser.cjs", ...roots], root);
 }
 
-/** vitest with the worker cap of `checks/test-workers.mjs`; a bad override is red before it runs. */
+/**
+ * vitest with the worker count of `checks/test-workers.mjs`; a bad override is red before it
+ * runs. `detail` (cores and workers) goes on the `--durations` line, so CI logs show both.
+ */
 function testSuite(root, env) {
-  const vitest = testWorkers.vitestArgs(env, availableParallelism());
-  return vitest.error
-    ? { status: "fail", output: vitest.error }
-    : tool("vitest", vitest.args, root);
+  const cores = availableParallelism();
+  const vitest = testWorkers.vitestArgs(env, cores);
+  if (vitest.error) return { status: "fail", output: vitest.error };
+  return {
+    ...tool("vitest", vitest.args, root),
+    detail: testWorkers.workersDetail(cores, vitest.workers),
+  };
 }
 
 /** Ordered registry. `run({ root, env })` judges the tree at `root`. */
@@ -300,12 +306,17 @@ function runCheck(check, { root, env, clock }) {
   return { check, result, seconds: (clock() - start) / 1000 };
 }
 
-/** The check's report line; with `durations`, followed by its seconds: `✔ test (12.3 s)`. */
+/**
+ * The check's report line; with `durations`, followed by its seconds and the check's `detail`, if
+ * any: `✔ test (12.3 s; 2 cores, --maxWorkers=2)`.
+ */
 function statusLine({ check, result, seconds }, durations) {
   let line = `✖ ${check.id}`;
   if (result.status === "pass") line = `✔ ${check.id}`;
   else if (result.status === "skip") line = `– ${check.id} (${result.reason})`;
-  return durations ? `${line} (${seconds.toFixed(1)} s)` : line;
+  if (!durations) return line;
+  const detail = result.detail ? `; ${result.detail}` : "";
+  return `${line} (${seconds.toFixed(1)} s${detail})`;
 }
 
 /**

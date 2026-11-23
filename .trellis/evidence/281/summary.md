@@ -1,0 +1,24 @@
+## Summary
+
+The `gate-exec` job ran the whole test suite on one worker: the CI runner has two cores, vitest's default uses one fewer, and the gate's `test` check passed no worker count in CI. Now the check passes every core in CI (at least 2), so the suite runs on two workers there. Outside CI nothing changes (half the cores, at least 2), and `TRELLIS_TEST_WORKERS` still overrides everywhere. With `--durations`, as `gate-exec` runs it, the `test` line now also names the cores the runner reports and the worker count, so the log shows how many workers ran.
+
+## Changes
+
+- In CI (`GITHUB_ACTIONS=true`) the `test` check runs vitest with `--maxWorkers` set to every core the machine reports (`os.availableParallelism()`), at least 2.
+- Outside CI the worker cap stays half the cores, at least 2; `TRELLIS_TEST_WORKERS` still wins in and outside CI, and a bad value still turns `test` red before vitest starts. Its error now names the default for the environment it runs in.
+- `pnpm gate --durations` prints the `test` line as `✔ test (N s; 2 cores, --maxWorkers=2)`; without `--durations` the report is unchanged.
+- `docs/architecture.md` records the measurement under "`gate-exec` time" and corrects the "Gates side by side" sentence that said CI keeps vitest's default.
+
+## After merge
+
+none
+
+## Risks and deviations
+
+- Before (the ten last successful pull-request runs of PRs merged into `main`, 2026-11-23): the `test` check took 203.3 to 338.6 s (median 286.0 s), the whole `gate-exec` job 298 to 457 s (median 375 s). This PR's own runs measure the after; their numbers follow once CI has run.
+- The ticket did not say where the core count should appear; I put it on the `--durations` line of the `test` check (a change to `tools/gate/run.mjs` and its test, added to the ticket's Scope and proof criteria before `start`) instead of a new workflow step.
+- With two workers on two cores, tests that spawn processes compete for the CPU. Every test has 60 s; if one turns flaky in CI, it is reported, not given a longer timeout here.
+
+## Untested until merge
+
+none

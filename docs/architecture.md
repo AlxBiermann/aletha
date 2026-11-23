@@ -557,6 +557,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
   check refuse them too.
 
+  **Workers in CI (#281).** `ubuntu-latest` for a private repository has 2 vCPUs, and vitest's
+  default (cores − 1 workers) ran the whole suite on one worker there. Since #281 the `test` check
+  passes `--maxWorkers` with every core in CI (`os.availableParallelism()`, at least 2), and with
+  `--durations` its line names both: `✔ test (N s; 2 cores, --maxWorkers=2)`. Before, the ten
+  last successful pull-request runs of PRs merged into `main` (2026-11-23, 10:51 to 13:57 UTC,
+  runs 45159872718 to 45189049392: #263, #244, #251 twice, #226 twice, #252, #253, #255, #257),
+  in seconds: the `test` check 203.3 to 338.6 (median 286.0), the whole `gate-exec` job 298 to
+  457 (median 375; its evidence re-run step varies with each ticket's proofs).
+
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
@@ -1356,7 +1365,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       outside CI the gate's `test` check passes `--maxWorkers` with half the cores, at least 2
       (`tools/gate/checks/test-workers.mjs`; 5 on the 10-core machine). CI is recognised by
       `GITHUB_ACTIONS=true`, as `tools/lib/git.mjs` does (`CI=true` is set in agent shells too);
-      there vitest keeps its default. `TRELLIS_TEST_WORKERS=<n>`, a positive whole number,
+      there the VM runs one suite, so the check passes every core, at least 2 (#281; vitest's
+      default of cores − 1 ran the suite on one worker of the runner's two cores; measurement
+      under "`gate-exec` time"). `TRELLIS_TEST_WORKERS=<n>`, a positive whole number,
       overrides the cap in and outside CI (a lone session on a quiet machine:
       `TRELLIS_TEST_WORKERS=9`); any other value turns `test` red before vitest starts.
       `vitest.config.ts` gives every test and hook 60 s (vitest's defaults: 5 s and 10 s), since
