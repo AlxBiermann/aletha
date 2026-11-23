@@ -35,7 +35,7 @@ export const UNSAFE_OPTIONS: Readonly<Record<string, UnsafeOption>> = {
   },
   nodeIntegrationInWorker: {
     secure: false,
-    risk: "the page's web workers can call Node",
+    risk: "the page's web workers can call Node, and the sandbox goes off with it",
   },
   nodeIntegrationInSubFrames: {
     secure: false,
