@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/hook/**"
   - "packages/core/src/stop-guard*"
   - "fixtures/hook/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -28,17 +28,21 @@ status: verified
 - On a ticket branch it runs `trellis gate run --changed` in-process (`runGate` of
   `packages/cli/src/gate`) in the work tree's top level with `--config` (default
   `.trellis/gate.json`, relative to the top level) and `--base` (default
-  `refs/remotes/origin/main`), within the config's budget (`budgetSeconds`, default 120 s).
+  `refs/remotes/origin/main`), within the config's budget (`budgetSeconds`, default 120 s). It
+  passes no `--root`: the work tree is both judge and judged tree, so the checks' `TRELLIS_GATE_ROOT`
+  and `TRELLIS_GATE_JUDGE` both name the top level.
 - Reason of a block: the gate report capped at 60 lines (the first 58, `… <n> more lines`, the last
   line), a blank line, then the next step, one line. On a ticket branch (a red gate, or a gate
   refusal) it is the config's `stop.next` when the config sets one, every `{issue}` replaced by the
   ticket's number (`stopNext` of `packages/core/src/gate-config.ts`; schema in feature map
   `gate-run`), else:
   ``Fix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
-  The hook reads the config for `stop.next` before the checks run (`runGate` then reads it again
-  for the checks); a config that is missing, not JSON or invalid
-  (a blank or multi-line `stop.next`, an unknown placeholder) has no `stop.next`, and the gate's
-  refusal naming the key path is the report. `stop.next` is data from whatever file `--config`
+  The hook reads the config for `stop.next` before the checks run, with the gate's own reader
+  (`readGateConfig` of `packages/cli/src/gate`, from the same top level `runGate` then reads it
+  from again for the checks), so the two cannot disagree about which file is the config; a config
+  that reader refuses (missing, not JSON or invalid: a blank or multi-line `stop.next`, an unknown
+  placeholder) has no `stop.next`, and the gate's refusal naming the key path is the report.
+  `stop.next` is data from whatever file `--config`
   names: it is printed as the reason's next step, never run, never handed to a shell, and the
   number is inserted literally. The schema keeps it to one line, so the reason stays the capped
   report plus one line however long the text is. Example, this repo's Stage 0 wording:

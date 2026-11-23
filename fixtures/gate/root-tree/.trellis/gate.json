@@ -1,0 +1,4 @@
+{
+  "schema": 1,
+  "checks": [{ "id": "permissive", "run": "exit 0" }]
+}

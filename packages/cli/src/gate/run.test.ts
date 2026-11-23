@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -540,6 +541,169 @@ describe("--changed", () => {
   });
 });
 
+describe("--root", () => {
+  // The judge (the caller's directory, holding the config) and the judged tree are siblings, so a
+  // relative --root shows what it resolves against; only the tree holds `judged-tree.txt`.
+  const judge = join(SCRATCH, "root-judge");
+  const tree = join(SCRATCH, "root-tree");
+  writeFiles(judge, { "keep.txt": "judge\n" });
+  writeFiles(tree, {
+    "judged-tree.txt": "tree\n",
+    // A permissive config of the judged tree's own: never read.
+    ".trellis/gate.json": JSON.stringify({ schema: 1, checks: [{ id: "own", run: "exit 0" }] }),
+  });
+  /** Prints the working directory and both variables, one per line, and exits 1. */
+  const WHERE = {
+    id: "where",
+    run: 'pwd -P; echo "$TRELLIS_GATE_ROOT"; echo "$TRELLIS_GATE_JUDGE"; exit 1',
+  };
+  /** The report of `WHERE` (after `before`): its working directory, then both variables. */
+  const shown = (dir: string, variables: [string, string], before = "") =>
+    `${before}✖ where\n\n✖ where\n${dir}\n${variables.join("\n")}\n\ngate: RED (where)`;
+
+  it("root: checks run in the judged tree with the caller's config; the variables name both", async () => {
+    const file = config("root-run", [{ id: "judged-tree", run: "test -f judged-tree.txt" }, WHERE]);
+    const result = await runGate(file, { cwd: judge, root: "../root-tree", env: ENV });
+    expect(result.report).toBe(shown(tree, [tree, judge], "✔ judged-tree\n"));
+    expect(gateRun(["--config", file, "--root", "../root-tree"], judge).stdout).toBe(
+      `${result.report}\n`,
+    );
+  });
+
+  it("root: without --root both variables name the working directory", async () => {
+    const result = await runGate(config("root-none", [WHERE]), { cwd: judge, env: ENV });
+    expect(result.report).toBe(shown(judge, [judge, judge]));
+  });
+
+  it("root: inherited TRELLIS_GATE_ROOT and TRELLIS_GATE_JUDGE are overridden, with and without --root", async () => {
+    const env = { ...ENV, TRELLIS_GATE_ROOT: "/nowhere", TRELLIS_GATE_JUDGE: "/nowhere" };
+    const file = config("root-inherited", [WHERE]);
+    expect((await runGate(file, { cwd: judge, root: tree, env })).report).toBe(
+      shown(tree, [tree, judge]),
+    );
+    expect((await runGate(file, { cwd: judge, env })).report).toBe(shown(judge, [judge, judge]));
+  });
+
+  it("root: the config comes from the caller's directory, never from the root", async () => {
+    expect(await refusalOf(".trellis/gate.json", { cwd: judge, root: tree, env: ENV })).toBe(
+      "gate: no config at .trellis/gate.json; create it or pass --config",
+    );
+    expect(gateRun(["--root", "../root-tree"], judge)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "gate: no config at .trellis/gate.json; create it or pass --config\n",
+    });
+  });
+
+  it("root: a missing root, a root that is a file, and an empty root are refused before any check runs", async () => {
+    const marker = join(SCRATCH, "root-ran");
+    const touch = config("root-touch", [{ id: "touch", run: `touch '${marker}'` }]);
+    const refusals: [string, string][] = [
+      ["../no-such-tree", "gate: --root ../no-such-tree is not a directory"],
+      ["keep.txt", "gate: --root keep.txt is not a directory"],
+      ["keep.txt/below", "gate: --root keep.txt/below is not a directory"],
+      ["", "gate: --root needs a directory"],
+    ];
+    for (const [root, message] of refusals) {
+      expect(await refusalOf(touch, { cwd: judge, root, env: ENV })).toBe(message);
+      expect(gateRun(["--config", touch, "--root", root], judge)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `${message}\n`,
+      });
+    }
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("root: --only, --phase and the budget select from the caller's config", async () => {
+    const file = config(
+      "root-select",
+      [
+        { id: "static-tree", phase: "static", run: "test -f judged-tree.txt" },
+        { id: "exec-red", run: "exit 1" },
+        { id: "static-slow", phase: "static", run: "sleep 30" },
+      ],
+      { budgetSeconds: 1 },
+    );
+    const options = { cwd: judge, root: "../root-tree", env: ENV };
+    expect(await runGate(file, { ...options, phase: "static", only: ["static-tree"] })).toEqual({
+      report: "✔ static-tree\n\ngate: GREEN",
+      green: true,
+    });
+    const { report } = await runGate(file, { ...options, phase: "static" });
+    expect(report).toMatch(
+      /^✔ static-tree\n✖ static-slow\n\n✖ static-slow\ntimed out after the gate's budget of 1 s\n/,
+    );
+    expect(await refusalOf(file, { ...options, only: ["own"] })).toBe(
+      "unknown check id(s): own; valid: static-tree, exec-red, static-slow",
+    );
+  });
+
+  it("root: --changed lists the changed files of the root's repository while the caller sits elsewhere", () => {
+    const repo = makeRepo("root-changed", { "a.md": "a\n", "b.md": "b\n" });
+    writeFiles(repo, { "a.md": "a, changed\n", "new.md": "untracked\n" });
+    const file = config("root-changed", [
+      { id: "list", files: ["**/*.md"], run: "exit 1", changed: PRINT_ARGS },
+    ]);
+    expect(gateRun(["--changed", "--config", file, "--root", "../root-changed"], judge)).toEqual({
+      code: 1,
+      stdout: "✖ list\n\n✖ list\na.md\nnew.md\n\ngate: RED (list)\n",
+      stderr: "",
+    });
+    // The caller's directory is no work tree: without --root the same run refuses.
+    expect(gateRun(["--changed", "--config", file], judge).stderr).toBe(
+      "gate: --changed needs a git work tree; the working directory is not in one\n",
+    );
+  });
+
+  it("root: --changed refuses naming --root when the root is no work tree or below its top level", () => {
+    const repo = makeRepo("root-changed-below", { "sub/a.md": "a\n" });
+    const file = config("root-changed-refused", [{ id: "never", run: "exit 0" }]);
+    expect(gateRun(["--changed", "--config", file, "--root", "../root-tree"], judge).stderr).toBe(
+      "gate: --changed needs a git work tree; --root ../root-tree is not in one\n",
+    );
+    expect(gateRun(["--changed", "--config", file, "--root", join(repo, "sub")], judge)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: `gate: --changed runs from the work tree's top level; --root ${join(repo, "sub")} is sub/ below it\n`,
+    });
+  });
+
+  it(
+    "root: trellis/map-lint lints the root's maps and trellis/map-drift measures the root's history",
+    { timeout: 60_000 },
+    () => {
+      const map = ".agents/skills/verify-demo/features/greet.md";
+      const repo = join(SCRATCH, "root-maps");
+      cpSync(join(REPO_ROOT, "fixtures/feature-map/repo"), repo, { recursive: true });
+      git(repo, "init", "-q", "-b", "main");
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "base");
+      git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+      git(repo, "switch", "-q", "-c", "feature");
+      const file = config("root-maps", [
+        { id: "feature-map", use: "trellis/map-lint" },
+        { id: "map-drift", use: "trellis/map-drift" },
+      ]);
+      const run = () => gateRun(["--config", file, "--root", "../root-maps"], judge);
+      expect(run()).toEqual({
+        code: 0,
+        stdout: "✔ feature-map\n✔ map-drift\n\ngate: GREEN\n",
+        stderr: "",
+      });
+      writeFiles(repo, { "src/greet/index.js": "export const greet = 'changed';\n" });
+      git(repo, "commit", "-qam", "covered only");
+      const drift = run();
+      expect(drift.stdout).toMatch(/^✔ feature-map\n✖ map-drift\n/);
+      expect(drift.stdout).toContain(map);
+      writeFiles(repo, { [map]: `${readFileSync(join(repo, map), "utf8")}\nTODO\n` });
+      expect(run().stdout).toMatch(
+        new RegExp(`^✖ feature-map\\n[^]*${map.replaceAll(".", "\\.")}`),
+      );
+    },
+  );
+});
+
 describe("budget", () => {
   const dir = join(SCRATCH, "budget");
   mkdirSync(dir);
@@ -737,7 +901,7 @@ type Stage0Result =
 interface Stage0Check {
   id: string;
   fix: string | null;
-  run: () => Stage0Result;
+  run: (context: { root: string }) => Stage0Result;
 }
 type Phase = "static" | "exec";
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
@@ -747,7 +911,7 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")
     checks?: Stage0Check[];
     error?: string;
   };
-  parseArgs: (argv: string[]) => { error?: string };
+  parseArgs: (argv: string[], cwd?: string) => { error?: string; root?: string };
 };
 
 const numbered = (count: number) =>
@@ -796,6 +960,39 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
   it("renders a green gate byte for byte like Stage 0", async () => {
     const green = PARITY_CASES.filter(({ code }) => code === 0);
     expect(await product("parity-green", green)).toEqual(stage0Report(green));
+  });
+
+  it("renders a --root run like Stage 0, with the root its parseArgs resolves", async () => {
+    // The outputs live only in the judged tree; the config only in the caller's directory.
+    const judge = join(SCRATCH, "parity-root-judge");
+    const tree = join(SCRATCH, "parity-root-tree");
+    mkdirSync(judge);
+    mkdirSync(tree);
+    const checks = PARITY_CASES.map(({ id, code, output, fix }) => {
+      writeFileSync(join(tree, `${id}.out`), output);
+      return {
+        id,
+        run: `cat ${id}.out; exit ${String(code)}`,
+        ...(fix === undefined ? {} : { fix }),
+      };
+    });
+    writeFileSync(join(judge, "gate.json"), JSON.stringify({ schema: 1, checks }));
+    const parsed = stage0.parseArgs(["--root", "../parity-root-tree"], judge);
+    expect(parsed).toMatchObject({ root: tree });
+    const product = await runGate("gate.json", { cwd: judge, root: "../parity-root-tree" });
+    expect(product).toEqual(
+      stage0.runGate({
+        root: String(parsed.root),
+        checks: PARITY_CASES.map(({ id, code, fix }) => ({
+          id,
+          fix: fix ?? null,
+          run: ({ root }) =>
+            code === 0
+              ? { status: "pass" }
+              : { status: "fail", output: readFileSync(join(root, `${id}.out`), "utf8") },
+        })),
+      }),
+    );
   });
 
   it("renders a skipped (changed), a timed-out and an unrun (budget) check like Stage 0", async () => {

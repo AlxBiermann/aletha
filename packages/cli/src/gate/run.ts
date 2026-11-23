@@ -1,38 +1,34 @@
-import { readFileSync } from "node:fs";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
   GATE_PHASES,
-  GateConfigError,
   checkPhase,
   isGatePhase,
-  parseGateConfig,
   planCheck,
 } from "@trellis/core";
 import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@trellis/core";
 import type { Command } from "commander";
 import { listChangedFiles } from "./run-changed.ts";
+import { GateRefusal, readGateConfig } from "./run-config.ts";
 import { executeCheck, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { CheckResult } from "./run-report.ts";
 
-/**
- * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, an
- * unknown `--phase` or one that selects no check, a bad `--budget`, a `--changed` run whose
- * changed files cannot be listed, or a built-in check without a known CLI entry script.
- */
-export class GateRefusal extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "GateRefusal";
-  }
-}
-
 export interface GateRunOptions {
-  /** Working directory of every check; the config path resolves against it. Default: the cwd. */
+  /**
+   * The caller's working directory, the judge: the config path resolves against it, and without
+   * `root` every check runs in it. Default: the process's working directory.
+   */
   readonly cwd?: string;
+  /**
+   * The tree the gate judges (`--root`): every check's working directory, the repository of
+   * `changed`, and so what the built-ins read. Relative to `cwd`; never the source of the config.
+   * Default: `cwd`.
+   */
+  readonly root?: string;
   /** Ids of the checks to run, in any order; they still run in file order. Default: all. */
   readonly only?: readonly string[];
   /**
@@ -40,7 +36,10 @@ export interface GateRunOptions {
    * order. Default: every check, both phases.
    */
   readonly phase?: GatePhase;
-  /** Environment of the checks and of git, before colour is turned off. Default: `process.env`. */
+  /**
+   * Environment of the checks and of git, before colour is turned off and `TRELLIS_GATE_ROOT` and
+   * `TRELLIS_GATE_JUDGE` are set for the checks. Default: `process.env`.
+   */
   readonly env?: NodeJS.ProcessEnv;
   /** Run each check on the files changed since the merge base with `base` (`--changed`). */
   readonly changed?: boolean;
@@ -59,29 +58,25 @@ export interface GateRunOptions {
   readonly cliEntry?: string;
 }
 
-function invalidConfig(configPath: string, problems: readonly string[]): GateRefusal {
-  return new GateRefusal(
-    [`gate config invalid: ${configPath}`, ...problems.map((problem) => `  ${problem}`)].join("\n"),
-  );
+/** True when `path` is a directory; false when it is missing, something else, or unreadable. */
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
-/** Reads and validates the config; refuses a missing, unreadable, non-JSON or invalid file. */
-function readConfig(configPath: string, cwd: string): GateConfig {
-  let input: unknown;
-  try {
-    input = JSON.parse(readFileSync(resolve(cwd, configPath), "utf8"));
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new GateRefusal(`gate: no config at ${configPath}; create it or pass --config`);
-    }
-    throw invalidConfig(configPath, [error instanceof Error ? error.message : String(error)]);
-  }
-  try {
-    return parseGateConfig(input);
-  } catch (error) {
-    if (!(error instanceof GateConfigError)) throw error;
-    throw invalidConfig(configPath, error.issues);
-  }
+/**
+ * The absolute path of the judged tree: `root` resolved against `judge`, else `judge`. Refuses an
+ * empty `root` and one that is no directory, quoting it as given.
+ */
+function judgedTree(root: string | undefined, judge: string): string {
+  if (root === undefined) return judge;
+  if (root === "") throw new GateRefusal("gate: --root needs a directory");
+  const tree = resolve(judge, root);
+  if (!isDirectory(tree)) throw new GateRefusal(`gate: --root ${root} is not a directory`);
+  return tree;
 }
 
 /** The checks `only` names, in file order; refuses an empty list or an unknown id. */
@@ -132,13 +127,17 @@ function budgetOf(config: GateConfig, override: number | undefined): number {
   throw budgetRefusal(String(override));
 }
 
-/** The changed files of a `--changed` run (`undefined` without it); refuses when git cannot list them. */
-function changedFilesOf(options: GateRunOptions, cwd: string, env: NodeJS.ProcessEnv) {
+/**
+ * The changed files of a `--changed` run (`undefined` without it), listed by git in the judged
+ * `tree`; refuses when git cannot list them, naming `--root` when one was given.
+ */
+function changedFilesOf(options: GateRunOptions, tree: string, env: NodeJS.ProcessEnv) {
   if (options.changed !== true) {
     if (options.base !== undefined) throw new GateRefusal("gate: --base needs --changed");
     return undefined;
   }
-  const listed = listChangedFiles(cwd, options.base ?? DEFAULT_BASE, env);
+  const where = options.root === undefined ? "the working directory" : `--root ${options.root}`;
+  const listed = listChangedFiles(tree, options.base ?? DEFAULT_BASE, env, where);
   if ("refusal" in listed) throw new GateRefusal(listed.refusal);
   return listed.files;
 }
@@ -189,25 +188,30 @@ async function runChecks(
 }
 
 /**
- * Runs the checks of the gate config at `configPath` and returns the report and the verdict.
- * Rejects with a `GateRefusal`, before running anything, when the config is missing or invalid,
- * `options.only` names no known check, `options.phase` selects no check, the budget is not a
- * positive whole number, `base` comes without `changed`, the changed files of a `changed` run
- * cannot be listed, or a selected built-in check has no CLI entry script to run.
+ * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
+ * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
+ * default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. Rejects with a
+ * `GateRefusal`, before running anything, when `root` is not a directory, the config is missing
+ * or invalid, `options.only` names no known check, `options.phase` selects no check, the budget
+ * is not a positive whole number, `base` comes without `changed`, the changed files of a
+ * `changed` run cannot be listed, or a selected built-in check has no CLI entry script to run.
  */
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
   options: GateRunOptions = {},
 ): Promise<{ report: string; green: boolean }> {
-  const cwd = options.cwd ?? process.cwd();
+  const judge = resolve(options.cwd ?? process.cwd());
+  const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
-  const config = readConfig(configPath, cwd);
+  const config = readGateConfig(configPath, judge);
   const checks = selectChecks(config.checks, options.only, options.phase);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
-  const changedFiles = changedFilesOf(options, cwd, env);
+  const changedFiles = changedFilesOf(options, tree, env);
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
   const plan = { changedFiles, cli, base: options.base };
-  const results = await runChecks(checks, plan, { cwd, env, budgetSeconds });
+  // Set over any inherited value: a check must not trust a TRELLIS_GATE_* the caller passed on.
+  const checkEnv = { ...env, TRELLIS_GATE_ROOT: tree, TRELLIS_GATE_JUDGE: judge };
+  const results = await runChecks(checks, plan, { cwd: tree, env: checkEnv, budgetSeconds });
   return {
     report: renderReport(results),
     green: results.every((result) => result.status !== "fail"),
@@ -216,6 +220,7 @@ export async function runGate(
 
 interface RunFlags {
   readonly config: string;
+  readonly root?: string | undefined;
   readonly only?: string | undefined;
   readonly phase?: string | undefined;
   readonly changed?: true | undefined;
@@ -237,13 +242,14 @@ function phaseFlag(phase: string): GatePhase {
 }
 
 /** The `runGate` options of the command line flags. */
-function optionsOf({ only, phase, changed, base, budget }: RunFlags): GateRunOptions {
+function optionsOf({ root, only, phase, changed, base, budget }: RunFlags): GateRunOptions {
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
     .map((id) => id.trim())
     .filter((id) => id !== "");
   return {
+    ...(root === undefined ? {} : { root }),
     ...(ids === undefined ? {} : { only: ids }),
     ...(phase === undefined ? {} : { phase: phaseFlag(phase) }),
     ...(changed === undefined ? {} : { changed: true }),
@@ -266,14 +272,18 @@ async function runCommand(flags: RunFlags): Promise<number> {
 }
 
 /**
- * Adds `trellis gate run [--config <path>] [--only a,b] [--phase static|exec]
+ * Adds `trellis gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
  * [--changed [--base <ref>]] [--budget <s>]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
     .command("run")
     .description("run the checks of the gate config in file order; exit 1 when one is red")
-    .option("--config <path>", "gate config", GATE_CONFIG_PATH)
+    .option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH)
+    .option(
+      "--root <dir>",
+      "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it",
+    )
     .option("--only <ids>", "comma-separated ids of the checks to run")
     .option(
       "--phase <phase>",

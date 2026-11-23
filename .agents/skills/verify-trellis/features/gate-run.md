@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/gate-config*"
   - "packages/cli/src/gate/run*"
-last_verified: 2026-11-22
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -11,7 +11,8 @@ status: verified
 ## Sub-features
 
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
-  `--config <path>` (relative to the working directory):
+  `--config <path>` (relative to the working directory, also with `--root`; one reader,
+  `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `trellis hook stop`):
   `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>" } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `files`, `changed`,
   `dir`, `base` and `stop` optional. At least one check, unique ids, no
@@ -49,10 +50,27 @@ status: verified
   `trellis map lint exited 0 without its result line (<pattern>)` (or `map drift`). Without its
   own `fix` it shows the fix text of Stage 0's `feature-map` or `map-drift` check. Under
   `--changed` a built-in runs in full and is never skipped.
-- Runs every selected check in file order with `/bin/sh -c` in the working directory, stderr
-  interleaved into stdout, with `NO_COLOR=1` and `FORCE_COLOR=0` added to the inherited
-  environment. A check is green on exit 0 (a built-in also needs its result line); every check
-  runs, also after a red one.
+- `--root <dir>` judges another tree (CI's `pr/` checkout) with the caller's config. The caller's
+  working directory is the judge: `--config` resolves against it and the config is never read
+  from `<dir>`, so a judged tree that carries its own permissive `.trellis/gate.json` changes
+  nothing. `<dir>`, relative to the working directory, is every check's working directory, the
+  repository `--changed` lists the changed files of (and resolves `--base` in), and so what the
+  built-ins read: `trellis/map-lint` lints `<dir>`'s maps (`dir` relative to it), `trellis/map-drift`
+  measures `<dir>`'s history; both still run with the CLI that runs the gate. `--only`, `--phase`
+  and the budget select from the caller's config as without `--root`. A `<dir>` that does not
+  exist or is not a directory is refused before the config is read and anything runs:
+  `gate: --root <dir> is not a directory`, quoting the argument as given; an empty one with
+  `gate: --root needs a directory`. The `--changed` refusals about the work tree name
+  `--root <dir>` instead of `the working directory`.
+- Every check gets `TRELLIS_GATE_ROOT`, the absolute path of the judged tree, and
+  `TRELLIS_GATE_JUDGE`, the absolute path of the caller's working directory; without `--root` both
+  are that directory. They are set over any value of the same name the gate inherited, so a check
+  can run judge code against the judged tree
+  (`node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --only secrets --root "$TRELLIS_GATE_ROOT"`).
+- Runs every selected check in file order with `/bin/sh -c` in the judged tree (the working
+  directory without `--root`), stderr interleaved into stdout, with `NO_COLOR=1`, `FORCE_COLOR=0`
+  and the two variables above added to the inherited environment. A check is green on exit 0 (a
+  built-in also needs its result line); every check runs, also after a red one.
 - `--only a,b` runs only the named checks, still in file order; ids are trimmed and empty entries
   dropped.
 - Phases, Stage 0's split (`tools/gate/run.mjs`, `docs/architecture.md` "Phases"): a `run` check
@@ -106,28 +124,31 @@ status: verified
 - A check that cannot start (for example in a working directory that no longer exists) is red with
   `cannot run: <error>`; one killed by a signal is red with `killed by <signal>`; one printing more
   than 256 MiB is stopped (its group killed) and red with `stopped: printed more than 256 MiB`.
-- Refusals on stderr, exit 1, nothing run: no config file
-  (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or invalid
-  file (`gate config invalid: <path>`, then one indented line per problem, `<key.path>: <message>`
-  for schema issues, a duplicate id naming both indexes); an `--only` list with an unknown id or
-  no id (`unknown check id(s): <ids or (none given)>; valid: <ids>`); an unknown `--phase` or one
-  that selects no check (above); a bad `--budget`
+- Refusals on stderr, exit 1, nothing run: a `--root` that is not a directory (above); no config
+  file (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or
+  invalid file (`gate config invalid: <path>`, then one indented line per problem,
+  `<key.path>: <message>` for schema issues, a duplicate id naming both indexes); an `--only` list
+  with an unknown id or no id (`unknown check id(s): <ids or (none given)>; valid: <ids>`); an
+  unknown `--phase` or one that selects no check (above); a bad `--budget`
   (`gate: --budget must be a whole number of seconds, at least 1, not <value>`); `--base` without
-  `--changed`; and for `--changed`: no git work tree, a working directory below its top level, a
-  base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
+  `--changed`; and for `--changed`: no git work tree, a working directory (or root) below its top
+  level, a base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
   no merge base, or a failing git listing.
-- `packages/cli/src/gate/index.ts` exports the runner for the `hook` module:
-  `runGate(configPath, { cwd, only, phase, env, changed, base, budgetSeconds, cliEntry })` returns a
-  promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal text, also
-  when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]` names the CLI.
+- `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
+  module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry })`
+  returns a promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal
+  text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
+  names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
+  `configPath` resolved against `judge` or throws that `GateRefusal`.
 
 ## How to get to it (user POV)
 
 Write `.trellis/gate.json` with the repo's checks, then run `trellis gate run` from the repo root
 (`trellis gate run --only lint,test` for a subset, `trellis gate run --changed` for the files
-changed since `origin/main`, `--budget 600` for more time). During development the command is
-`node packages/cli/src/bin.ts gate run`. A user sees one line per check and `gate: GREEN`, or the
-output and fix of each red check and `gate: RED (<ids>)`.
+changed since `origin/main`, `--budget 600` for more time). To judge another checkout with this
+one's config, run from this one: `trellis gate run --phase static --root ../pr`. During
+development the command is `node packages/cli/src/bin.ts gate run`. A user sees one line per
+check and `gate: GREEN`, or the output and fix of each red check and `gate: RED (<ids>)`.
 
 ## Driving it with the CLI harness
 
@@ -162,7 +183,21 @@ phases: `--phase static` runs `reads`, `--phase exec` runs `executes` and `undec
 `--phase` runs all three, `--phase exec --only reads,undeclared` runs `undeclared`,
 `--phase static --only executes,undeclared` and `--phase later` are refused, `phase-invalid.json`
 is refused at `checks.0.phase` and `checks.1.phase`, and `--phase exec` on `builtins.json` is
-refused because its built-in is static.
+refused because its built-in is static. Then `--root`, in a third copy of `fixtures/gate/`
+(`root-tree/` holds `judged-tree.txt` and a permissive `.trellis/gate.json` with one green
+check), with `judge.json` written into the copy (`judged-tree` tests for `judged-tree.txt`,
+`variables` that the check's directory is `TRELLIS_GATE_ROOT`, which holds that file, and that
+`TRELLIS_GATE_JUDGE` holds `judge.json`; `changed` prints the changed `*.txt` files): with
+`--root root-tree` all three green; without it `judged-tree` and `variables` red; with
+`TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere` in the environment still green;
+`--phase exec --only judged-tree` runs that one check; `--root root-tree` without `--config`
+refused for the missing `.trellis/gate.json` of the caller; `--root no-such-tree` and
+`--root judge.json` refused; `--changed --root root-tree` refused naming `--root root-tree`, and,
+once `root-tree` is a git repo with a changed `judged-tree.txt`, `changed` printing that file
+while the caller's directory is no repo. Last, `fixtures/feature-map/repo` copied to `maps-tree/`
+(a git repo): `builtins.json --root maps-tree` green; after a committed change to
+`src/greet/index.js`, `drift.json --root maps-tree` red naming `greet.md`; after a `TODO` in the
+map, `builtins.json --root maps-tree` red naming it.
 
 ## Gotchas
 
@@ -179,7 +214,10 @@ refused because its built-in is static.
   list and skips checks. It narrows a local stop gate; it is no merge decision, which CI's full
   gate makes.
 - `--changed` must run from the work tree's top level: git lists names relative to it, and checks
-  run in the working directory. A stop hook runs there anyway.
+  run in the working directory (with `--root`, in the root). A stop hook runs there anyway.
+- `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` are absolute but not resolved through symlinks
+  (`path.resolve`): on macOS a check's `pwd -P` under `/var/…` prints `/private/var/…`.
+  `trellis hook stop` passes no root, so its checks see the work tree in both.
 - The budget starts with the first check; reading the config and listing the changed files are not
   counted. Checks run one after another, never in parallel.
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
@@ -187,7 +225,11 @@ refused because its built-in is static.
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
   (ids and phases) into a config and compares, for both phases with and without `--only`, the
   product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
-  runners' refusals of an empty selection and of an unknown phase.
+  runners' refusals of an empty selection and of an unknown phase. For `--root` it resolves a
+  relative root with Stage 0's `parseArgs` from the judge's directory and compares the product's
+  report of checks that print files only the root holds with Stage 0's report of checks reading
+  them from the root they are handed. The refusal of a root that is not a directory differs on
+  purpose: Stage 0 adds the absolute path, the product quotes only the argument.
 - Without `--only`, a phase that selects nothing is refused in the product's own words
   (`--phase exec selects no check (…)`); Stage 0 refuses that case too, with its `--only` text and
   an empty list, which its fixed registry never reaches.
