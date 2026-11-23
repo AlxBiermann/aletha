@@ -22,7 +22,7 @@ interface Key {
 }
 
 /** An unsafe option: its secure value (Electron's default) and what the insecure one opens. */
-export interface UnsafeOption {
+interface UnsafeOption {
   secure: boolean;
   risk: string;
 }
@@ -31,7 +31,7 @@ export interface UnsafeOption {
 export const UNSAFE_OPTIONS: Readonly<Record<string, UnsafeOption>> = {
   nodeIntegration: {
     secure: false,
-    risk: "the page can call Node, so any script it runs can read files and start programs",
+    risk: "the page can call Node, so any script it runs can read files and start programs, and the sandbox goes off with it",
   },
   nodeIntegrationInWorker: {
     secure: false,
@@ -43,7 +43,7 @@ export const UNSAFE_OPTIONS: Readonly<Record<string, UnsafeOption>> = {
   },
   contextIsolation: {
     secure: true,
-    risk: "the page shares the preload script's context and reaches the Electron APIs it holds, and the sandbox goes off with it",
+    risk: "the page shares the preload script's context and reaches the Electron APIs it holds",
   },
   sandbox: {
     secure: true,
@@ -244,28 +244,37 @@ function electronExport(sourceCode: SourceCode, node: Node, depth = DEPTH): stri
     : destructuredExport(sourceCode, definition, depth);
 }
 
-/** The value of the last property `name` of an object literal (a later one overrides). */
-function propertyValue(object: ObjectNode, name: string): Node | undefined {
-  const named = object.properties.filter(
-    (property): property is Property =>
-      property.type === "Property" && staticName(property.key, property.computed) === name,
-  );
-  const last = named.at(-1);
-  return last ? asNode(last.value) : undefined;
+/**
+ * The properties of an object literal whose values stand, by key in source order: the last one per
+ * key, and none before a spread or a computed key that is not a literal, which may override them.
+ */
+function standingProperties(object: ObjectNode): [string, Property][] {
+  const standing = new Map<string, Property>();
+  for (const property of [...object.properties].reverse()) {
+    if (property.type !== "Property") break;
+    const key = staticName(property.key, property.computed);
+    if (key === undefined) break;
+    if (!standing.has(key)) standing.set(key, property);
+  }
+  return [...standing].reverse();
 }
 
 /** Each checked key of a `webPreferences` literal whose value is not the secure boolean literal. */
 function unsafeOptions(preferences: ObjectNode): Finding[] {
-  return preferences.properties.flatMap((property) => {
-    if (property.type !== "Property") return [];
-    const key = staticName(property.key, property.computed);
-    const option =
-      key !== undefined && Object.hasOwn(UNSAFE_OPTIONS, key) ? UNSAFE_OPTIONS[key] : undefined;
-    if (key === undefined || option === undefined) return [];
+  return standingProperties(preferences).flatMap(([key, property]) => {
+    const option = Object.hasOwn(UNSAFE_OPTIONS, key) ? UNSAFE_OPTIONS[key] : undefined;
+    if (option === undefined) return [];
     const value = unwrapped(property.value);
     const secure = value.type === "Literal" && value.value === option.secure;
     return secure ? [] : [{ property, key, ...option }];
   });
+}
+
+/** The `webPreferences` object literal of a constructor's options, when the rule can see it. */
+function preferencesOf(sourceCode: SourceCode, options: Node): ObjectNode | undefined {
+  const object = objectLiteral(sourceCode, options);
+  const preferences = object && new Map(standingProperties(object)).get("webPreferences");
+  return preferences && objectLiteral(sourceCode, asNode(preferences.value));
 }
 
 export const noUnsafeWebPreferences: Rule.RuleModule = {
@@ -287,10 +296,10 @@ export const noUnsafeWebPreferences: Rule.RuleModule = {
         if (options === undefined) return;
         const name = electronExport(sourceCode, asNode(node.callee));
         if (name === undefined || !WINDOW_CLASSES.has(name)) return;
-        const object = objectLiteral(sourceCode, asNode(options));
-        const preferences = object && propertyValue(object, "webPreferences");
-        const literal = preferences && objectLiteral(sourceCode, preferences);
-        for (const { property, key, secure, risk } of literal ? unsafeOptions(literal) : []) {
+        const preferences = preferencesOf(sourceCode, asNode(options));
+        for (const { property, key, secure, risk } of preferences
+          ? unsafeOptions(preferences)
+          : []) {
           context.report({
             node: asNode(property),
             messageId: "unsafe",

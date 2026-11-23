@@ -59,13 +59,20 @@ status: verified
   (`const options = { webPreferences: { sandbox: false } }; new BrowserWindow(options)` is
   reported). A parameter, a reassigned `let`, a call result, a spread (`{ ...base }`, also inside
   `webPreferences`) and a key set later (`options.webPreferences.sandbox = false`) are not followed.
+  In each object literal only the value that stands counts: of two equal keys the last
+  (`{ sandbox: true, sandbox: false }` is reported, `{ sandbox: false, sandbox: true }` is not),
+  and a key followed by a spread or a computed key that is not a literal is not reported
+  (`{ sandbox: false, ...safe }`, `{ webPreferences: { sandbox: false }, ...overrides }`), since
+  that may override it; a key after a spread is (`{ ...base, sandbox: false }`).
   A `webPreferences` object no constructor receives (`open({ webPreferences: { … } })`) and the
   same keys elsewhere (`payments({ sandbox: false })`) are not reported.
 - Out of reach: `enableBlinkFeatures` (item 10: a string with no secure literal),
   `<webview>` attributes (items 11 and 12) and `webviewTag`, the options a
-  `setWindowOpenHandler` returns as `overrideBrowserWindowOptions`, `Reflect.construct`,
-  `enableRemoteModule` (the `remote` module was removed in Electron 14 and Electron 45 ignores the
-  key) and `@electron/remote` (an import: the dependency-cruiser preset's concern, #285).
+  `setWindowOpenHandler` returns as `overrideBrowserWindowOptions`, `Reflect.construct`, a
+  `require` made by `createRequire(import.meta.url)` (a local binding named `require`, so treated
+  like any local function of that name), `enableRemoteModule` (the `remote` module was removed in
+  Electron 14 and Electron 45 ignores the key) and `@electron/remote` (an import: the
+  dependency-cruiser preset's concern, #285).
 - Message, with the key, its secure value and a risk per key: "`webPreferences.sandbox` is not
   `true`: the renderer runs outside the operating system's sandbox and its preload script gets
   Node. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only

@@ -153,6 +153,16 @@ const valueForms = [
     `${IMPORT} new BrowserWindow({ webPreferences: {}, webPreferences: { sandbox: false } });`,
     ["sandbox", "sandbox"],
   ),
+  invalid(
+    "the last of two equal keys wins",
+    `${IMPORT} new BrowserWindow({ webPreferences: { sandbox: true, sandbox: false } });`,
+    ["sandbox", "sandbox: false"],
+  ),
+  invalid(
+    "a key after a spread overrides it",
+    `${IMPORT} new BrowserWindow({ webPreferences: { ...base, nodeIntegration: true } });`,
+    ["nodeIntegration", "nodeIntegration"],
+  ),
 ];
 
 const typescriptForms = [
@@ -251,6 +261,22 @@ ruleTester.run("no-unsafe-web-preferences", noUnsafeWebPreferences, {
     {
       name: "a spread as options and as webPreferences",
       code: `${IMPORT} const base = { webPreferences: { sandbox: false } }; new BrowserWindow({ ...base }); new BrowserWindow({ webPreferences: { ...base.webPreferences } });`,
+    },
+    {
+      name: "a later equal key overrides an unsafe one",
+      code: `${IMPORT} new BrowserWindow({ webPreferences: { sandbox: false, sandbox: true } });`,
+    },
+    {
+      name: "a later spread may override an unsafe key",
+      code: `${IMPORT} new BrowserWindow({ webPreferences: { sandbox: false, ...safe } });`,
+    },
+    {
+      name: "a later computed key that is no literal may override an unsafe key",
+      code: `${IMPORT} new BrowserWindow({ webPreferences: { sandbox: false, [name]: true } });`,
+    },
+    {
+      name: "a later spread in the options may override webPreferences",
+      code: `${IMPORT} new BrowserWindow({ webPreferences: { sandbox: false }, ...overrides });`,
     },
     {
       name: "TypeScript: true as const",
