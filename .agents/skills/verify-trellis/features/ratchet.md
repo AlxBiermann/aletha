@@ -117,7 +117,7 @@ which the check sets to the judging checkout's `tools/vendor/eslint-plugin.mjs`)
 `packages tools`, then `check --base refs/remotes/origin/main`. After fixing violations,
 `node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`. The bundle prints the
 ESLint messages under each offender, knows `cleared` and accepts `--admit-new-rules`; the gate
-passes the flag (to `check` and `update`) only when `eslint.config.ratchet.js` differs from its
+check and `ratchet.mjs update` pass the flag only when `eslint.config.ratchet.js` differs from its
 merge base with `refs/remotes/origin/main` (#171).
 
 ## Driving it with the CLI harness
