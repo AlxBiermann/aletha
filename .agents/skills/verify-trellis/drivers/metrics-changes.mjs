@@ -21,14 +21,15 @@ export const fixtures = [
   "metrics/history/4/P1.txt",
   "metrics/github/snapshot.json",
   "metrics/github/invalid-attempts.json",
+  "metrics/github/invalid-first-commit.json",
 ];
 
 const NOT_MEASURED =
   "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
-const NOT_MEASURED_WITH_CI =
-  "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)";
+const NOT_MEASURED_WITH_GITHUB =
+  "not measured: ci_minutes (need the GitHub API); tokens (no data source)";
 const SNAPSHOT_LINE = "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z";
 
 /** Copies the fixture bundle of `issue` into `.trellis/evidence/<issue>/` of `repo`. */
@@ -173,30 +174,34 @@ export default function drive() {
  * from failure to success (2 attempts, 1 flaky), a `pull_request_target` failure (left out). #2: a
  * failed run and a later passing run of the same commit (2, 1). #3: a cancelled attempt then a
  * success (1, 0) and an unfinished run. #4: one passing run (1, 0). Reverts without a snapshot PR
- * stay empty.
+ * stay empty. Lead times to the change's `merged_at`: #1 from its first commit, 21.5 h; #2 from
+ * its opening, 21.0 h, because its first commit is dated after it (a force-push); #3 25 h 15 min,
+ * rounded half up to 25.3; #4 has no first commit: empty.
  */
 function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
   const s = (sha) => sha.slice(0, 7);
-  for (const name of ["snapshot", "invalid-attempts"]) {
+  for (const name of ["snapshot", "invalid-attempts", "invalid-first-commit"]) {
     cpSync(join(FIXTURES, `metrics/github/${name}.json`), join(repo, `${name}.json`));
   }
   expectExact({
-    label: "text --github: ci_runs and ci_flaky_runs per change; - without a snapshot PR",
+    label:
+      "text --github: ci_runs, ci_flaky_runs and lead_time_hours per change; - without a snapshot PR or a first commit; the lead-time totals",
     args: ["metrics", "changes", "--github", "snapshot.json"],
     cwd: repo,
     exit: 0,
     out: [
       `${SNAPSHOT_LINE}; not compared: no GitHub origin remote`,
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
-      `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
-      `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)} ci_runs=1 ci_flaky_runs=0`,
-      `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0`,
-      `2026-11-06T09:00:00Z ${s(e)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
-      `2026-11-07T09:00:00Z ${s(f)} #6 revert evidence=no media=no reverted_by=${s(g)} ci_runs=- ci_flaky_runs=-`,
-      `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
-      `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5`,
+      `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.0`,
+      `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)} ci_runs=1 ci_flaky_runs=0 lead_time_hours=25.3`,
+      `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0 lead_time_hours=-`,
+      `2026-11-06T09:00:00Z ${s(e)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-`,
+      `2026-11-07T09:00:00Z ${s(f)} #6 revert evidence=no media=no reverted_by=${s(g)} ci_runs=- ci_flaky_runs=- lead_time_hours=-`,
+      `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-`,
+      `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-`,
       "4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts",
-      NOT_MEASURED_WITH_CI,
+      "lead time: 3 of 4 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
+      NOT_MEASURED_WITH_GITHUB,
       "",
     ].join("\n"),
   });
@@ -206,16 +211,17 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
     "2026-11-10T09:00:00Z",
   );
   expectExact({
-    label: "csv --github: the same counts in ci_runs and ci_flaky_runs; origin matches (any case)",
+    label:
+      "csv --github: the same numbers in ci_runs, ci_flaky_runs and started_at, opened_at, lead_time_hours; origin matches (any case)",
     args: ["metrics", "changes", "--github", "snapshot.json", "--format", "csv"],
     cwd: repo,
     exit: 0,
     out: [
       HEADER,
-      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,,,,2,1,,`,
-      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,,,,2,1,,`,
-      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},,,,1,0,,`,
-      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,,,1,0,,`,
+      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,2026-11-01T11:30:00Z,2026-11-01T12:00:00Z,21.5,2,1,,`,
+      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,2026-11-02T12:00:00Z,2026-11-02T12:00:00Z,21.0,2,1,,`,
+      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},2026-11-03T07:45:00Z,2026-11-03T08:00:00Z,25.3,1,0,,`,
+      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,2026-11-02T20:00:00Z,,1,0,,`,
       `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,`,
       `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,`,
       `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,`,
@@ -230,9 +236,10 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
     exit: 0,
     out: [
       SNAPSHOT_LINE,
-      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=21.5`,
       "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-      NOT_MEASURED_WITH_CI,
+      "lead time: 1 of 1 changes; 0 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)",
+      NOT_MEASURED_WITH_GITHUB,
       "",
     ].join("\n"),
   });
@@ -245,6 +252,18 @@ function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
       "metrics changes: --github invalid-attempts.json is not a valid snapshot; nothing computed:",
       "runs.0.attempts: must hold attempts 1 to n, in order",
       "fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out invalid-attempts.json`",
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "a snapshot whose firstCommitAt is not a timestamp is refused with its key path",
+    args: ["metrics", "changes", "--github", "invalid-first-commit.json"],
+    cwd: repo,
+    exit: 1,
+    out: [
+      "metrics changes: --github invalid-first-commit.json is not a valid snapshot; nothing computed:",
+      "pulls.0.firstCommitAt: Invalid ISO datetime",
+      "fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out invalid-first-commit.json`",
       "",
     ].join("\n"),
   });

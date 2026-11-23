@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHANGES_NOT_MEASURED_WITH_CI,
+  CHANGES_NOT_MEASURED_WITH_GITHUB,
   changesCi,
   changesCsv,
   changesText,
@@ -16,7 +16,13 @@ import {
   summaryRows,
   summaryText,
 } from "./index.ts";
-import type { ChangeRow, GithubSnapshot, SnapshotPull, SnapshotRun } from "./index.ts";
+import type {
+  ChangeLeadTime,
+  ChangeRow,
+  GithubSnapshot,
+  SnapshotPull,
+  SnapshotRun,
+} from "./index.ts";
 
 const sha = (digit: string) => digit.repeat(40);
 
@@ -246,18 +252,22 @@ describe("matching changes to PRs and runs", () => {
 
 describe("the CI columns of metrics changes", () => {
   const rows = [change(sha("9"), 1), change(sha("8"), null)];
-  const ci = new Map([[sha("9"), { runs: 2, flaky: 1 }]]);
+  const github = {
+    ci: new Map([[sha("9"), { runs: 2, flaky: 1 }]]),
+    leadTimes: new Map<string, ChangeLeadTime>(),
+  };
 
   it("fills ci_runs and ci_flaky_runs in CSV and text; a change without counts stays empty", () => {
-    expect(changesCsv(rows, ci).split("\n").slice(1, 3)).toEqual([
+    expect(changesCsv(rows, github).split("\n").slice(1, 3)).toEqual([
       `2026-11-03T09:00:00Z,${sha("9")},1,change,no,,no,,,,,2,1,,`,
       `2026-11-03T09:00:00Z,${sha("8")},,change,no,,no,,,,,,,,`,
     ]);
-    expect(changesText(rows, ci).split("\n")).toEqual([
-      "2026-11-03T09:00:00Z 9999999 #1 change evidence=no media=no reverted_by=- ci_runs=2 ci_flaky_runs=1",
-      "2026-11-03T09:00:00Z 8888888 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-",
+    expect(changesText(rows, github).split("\n")).toEqual([
+      "2026-11-03T09:00:00Z 9999999 #1 change evidence=no media=no reverted_by=- ci_runs=2 ci_flaky_runs=1 lead_time_hours=-",
+      "2026-11-03T09:00:00Z 8888888 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-",
       "2 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-      CHANGES_NOT_MEASURED_WITH_CI,
+      "lead time: 0 of 2 changes; 2 without a snapshot PR, 0 without a first commit, 0 skipped (started after the merge)",
+      CHANGES_NOT_MEASURED_WITH_GITHUB,
       "",
     ]);
   });

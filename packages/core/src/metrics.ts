@@ -42,9 +42,9 @@ export type ChangesColumn = (typeof CHANGES_COLUMNS)[number];
 export const CHANGES_NOT_MEASURED =
   "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
 
-/** The last line of the text output with a GitHub snapshot (`--github`), which fills the CI counts. */
-export const CHANGES_NOT_MEASURED_WITH_CI =
-  "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)";
+/** The last line of the text output with a GitHub snapshot (`--github`), which fills CI counts and lead times. */
+export const CHANGES_NOT_MEASURED_WITH_GITHUB =
+  "not measured: ci_minutes (need the GitHub API); tokens (no data source)";
 
 /** CI counts of a change from a GitHub snapshot: counted and flaky attempts of its PR's runs. */
 export interface ChangeCi {
@@ -54,6 +54,25 @@ export interface ChangeCi {
 
 /** CI counts by commit SHA; a change missing from the map is not measured. */
 export type ChangesCi = ReadonlyMap<string, ChangeCi>;
+
+/** Lead time of a change from a GitHub snapshot (`metrics-lead-time.ts`). */
+export interface ChangeLeadTime {
+  /** The PR's `createdAt`, `YYYY-MM-DDTHH:MM:SSZ`. */
+  readonly openedAt: string;
+  /** The PR's `firstCommitAt`, or `openedAt` when that is earlier; null without a first commit. */
+  readonly startedAt: string | null;
+  /** `mergedAt − startedAt` in hours, one decimal; null without a start or when negative. */
+  readonly hours: number | null;
+}
+
+/** Lead times by commit SHA; a change missing from the map is not measured. */
+export type ChangesLeadTime = ReadonlyMap<string, ChangeLeadTime>;
+
+/** What a GitHub snapshot adds to the per-change rows. */
+export interface ChangesGithub {
+  readonly ci: ChangesCi;
+  readonly leadTimes: ChangesLeadTime;
+}
 
 /** A git log record `parseChangeLog` cannot read. */
 export class MetricsError extends Error {
@@ -343,9 +362,36 @@ export function formatCsv(records: readonly (readonly string[])[]): string {
   return records.map((record) => `${record.map(field).join(",")}\n`).join("");
 }
 
-/** The cells of `row` under `CHANGES_COLUMNS`; columns neither git nor `ci` fills stay empty. */
-function changeCells(row: ChangeRow, ci: ChangesCi | null): string[] {
-  const counts = ci?.get(row.commit);
+/** The columns a GitHub snapshot fills, in the order text appends them to a line. */
+const GITHUB_TEXT_COLUMNS = ["ci_runs", "ci_flaky_runs", "lead_time_hours"] as const;
+
+/** The lead-time cells of a change with `lead`; none without it. */
+function leadTimeCells(lead: ChangeLeadTime | undefined): Partial<Record<ChangesColumn, string>> {
+  if (lead === undefined) return {};
+  return {
+    started_at: lead.startedAt ?? "",
+    opened_at: lead.openedAt,
+    lead_time_hours: lead.hours?.toFixed(1) ?? "",
+  };
+}
+
+/** The cells `github` fills for `row`; a column it has no data of is left out (empty). */
+function githubCells(
+  row: ChangeRow,
+  github: ChangesGithub | null,
+): Partial<Record<ChangesColumn, string>> {
+  if (github === null) return {};
+  const counts = github.ci.get(row.commit);
+  return {
+    ...(counts === undefined
+      ? {}
+      : { ci_runs: String(counts.runs), ci_flaky_runs: String(counts.flaky) }),
+    ...leadTimeCells(github.leadTimes.get(row.commit)),
+  };
+}
+
+/** The cells of `row` under `CHANGES_COLUMNS`; columns neither git nor `github` fills stay empty. */
+function changeCells(row: ChangeRow, github: ChangesGithub | null): string[] {
   const measured: Partial<Record<ChangesColumn, string>> = {
     merged_at: row.mergedAt,
     commit: row.commit,
@@ -355,18 +401,20 @@ function changeCells(row: ChangeRow, ci: ChangesCi | null): string[] {
     evidence_issues: row.evidenceIssues.join(" "),
     media_evidence: row.mediaEvidence ? "yes" : "no",
     reverted_by: row.revertedBy ?? "",
-    ci_runs: counts === undefined ? "" : String(counts.runs),
-    ci_flaky_runs: counts === undefined ? "" : String(counts.flaky),
+    ...githubCells(row, github),
   };
   return CHANGES_COLUMNS.map((column) => measured[column] ?? "");
 }
 
 /**
- * `trellis metrics changes --format csv`: the header, then one line per row; `ci` (from a GitHub
- * snapshot) fills `ci_runs` and `ci_flaky_runs` of the changes it has.
+ * `trellis metrics changes --format csv`: the header, then one line per row; `github` (from a
+ * GitHub snapshot) fills the CI counts and lead times of the changes it has.
  */
-export function changesCsv(rows: readonly ChangeRow[], ci: ChangesCi | null = null): string {
-  return formatCsv([CHANGES_COLUMNS, ...rows.map((row) => changeCells(row, ci))]);
+export function changesCsv(
+  rows: readonly ChangeRow[],
+  github: ChangesGithub | null = null,
+): string {
+  return formatCsv([CHANGES_COLUMNS, ...rows.map((row) => changeCells(row, github))]);
 }
 
 /** The totals line's numbers. */
@@ -382,25 +430,46 @@ export function changesTotals(rows: readonly ChangeRow[]): ChangesTotals {
   };
 }
 
-/** The text line of `row`; with `ci`, its CI counts (`-` when not measured). */
-function changeLine(row: ChangeRow, ci: ChangesCi | null): string {
+/** The text line of `row`; with `github`, its CI counts and lead time (`-` when not measured). */
+function changeLine(row: ChangeRow, github: ChangesGithub | null): string {
   const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`;
-  if (ci === null) return line;
-  const counts = ci.get(row.commit);
-  if (counts === undefined) return `${line} ci_runs=- ci_flaky_runs=-`;
-  return `${line} ci_runs=${String(counts.runs)} ci_flaky_runs=${String(counts.flaky)}`;
+  if (github === null) return line;
+  const cells = githubCells(row, github);
+  const appended = GITHUB_TEXT_COLUMNS.map((column) => {
+    const cell = cells[column] ?? "";
+    return `${column}=${cell === "" ? "-" : cell}`;
+  });
+  return [line, ...appended].join(" ");
 }
 
 /**
- * `trellis metrics changes --format text`: a line per row, the totals, what is not measured; `ci`
- * (from a GitHub snapshot) adds each change's CI counts.
+ * The lead-time totals line: changes (`kind` `change`) with a lead time, and why the others have
+ * none.
  */
-export function changesText(rows: readonly ChangeRow[], ci: ChangesCi | null = null): string {
-  const lines = rows.map((row) => changeLine(row, ci));
+function leadTimeTotals(rows: readonly ChangeRow[], leadTimes: ChangesLeadTime): string {
+  const changes = rows.filter(({ kind }) => kind === "change");
+  const leads = changes.flatMap(({ commit }) => leadTimes.get(commit) ?? []);
+  const measured = leads.filter(({ hours }) => hours !== null).length;
+  const noStart = leads.filter(({ startedAt }) => startedAt === null).length;
+  const skipped = leads.length - measured - noStart;
+  return `lead time: ${String(measured)} of ${String(changes.length)} changes; ${String(changes.length - leads.length)} without a snapshot PR, ${String(noStart)} without a first commit, ${String(skipped)} skipped (started after the merge)`;
+}
+
+/**
+ * `trellis metrics changes --format text`: a line per row, the totals, what is not measured;
+ * `github` (from a GitHub snapshot) adds each change's CI counts and lead time, and the lead-time
+ * totals.
+ */
+export function changesText(
+  rows: readonly ChangeRow[],
+  github: ChangesGithub | null = null,
+): string {
+  const lines = rows.map((row) => changeLine(row, github));
   const t = changesTotals(rows);
   lines.push(
     `${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`,
-    ci === null ? CHANGES_NOT_MEASURED : CHANGES_NOT_MEASURED_WITH_CI,
   );
+  if (github === null) lines.push(CHANGES_NOT_MEASURED);
+  else lines.push(leadTimeTotals(rows, github.leadTimes), CHANGES_NOT_MEASURED_WITH_GITHUB);
   return `${lines.join("\n")}\n`;
 }

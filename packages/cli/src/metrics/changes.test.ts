@@ -294,8 +294,9 @@ const snapshotRun = (id: number, branch: string, createdAt: string, conclusions:
 
 /**
  * A snapshot of `squashHistory`: PR #9 merged as commit `a` (matched by commit, not by `a`'s
- * `#1`), with a run re-run from failure to success; PR #2 of an unknown merge commit (matched by
- * number) with a failed run, and a run on its branch after the merge (left out).
+ * `#1`), with a run re-run from failure to success and a first commit 1.5 h before `a`; PR #2 of
+ * an unknown merge commit (matched by number) without a first commit, with a failed run, and a
+ * run on its branch after the merge (left out).
  */
 function writeSnapshot(a: string): string {
   const pull = (number: number, branch: string, createdAt: string, mergedAt: string) => ({
@@ -305,7 +306,7 @@ function writeSnapshot(a: string): string {
     createdAt,
     mergedAt,
     mergeCommit: number === 9 ? a : "e".repeat(40),
-    firstCommitAt: null,
+    firstCommitAt: number === 9 ? "2026-11-01T06:30:00Z" : null,
   });
   const file = join(tempDir(), "github.json");
   const document = {
@@ -328,7 +329,7 @@ function writeSnapshot(a: string): string {
 }
 
 describe("trellis metrics changes --github", () => {
-  it("fills ci_runs and ci_flaky_runs of the changes whose PR the snapshot has", () => {
+  it("fills the CI counts and lead times of the changes whose PR the snapshot has", () => {
     const dir = tempRepo();
     const { a, b, revert, reland } = squashHistory(dir);
     const file = writeSnapshot(a);
@@ -337,8 +338,8 @@ describe("trellis metrics changes --github", () => {
     expect(csv.stdout).toBe(
       [
         HEADER,
-        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,2,1,,`,
-        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,1,0,,`,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,,`,
         `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,`,
         `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,`,
         "",
@@ -349,13 +350,15 @@ describe("trellis metrics changes --github", () => {
       "github snapshot: acme/widgets from 2026-10-31, fetched 2026-11-05T00:00:00Z; not compared: no GitHub origin remote",
     );
     expect(text.slice(1, 4).map((line) => line.replace(/^.* reverted_by=\S+ /, ""))).toEqual([
-      "ci_runs=2 ci_flaky_runs=1",
-      "ci_runs=1 ci_flaky_runs=0",
-      "ci_runs=- ci_flaky_runs=-",
+      "ci_runs=2 ci_flaky_runs=1 lead_time_hours=1.5",
+      "ci_runs=1 ci_flaky_runs=0 lead_time_hours=-",
+      "ci_runs=- ci_flaky_runs=- lead_time_hours=-",
     ]);
-    expect(text.at(-2)).toBe(
-      "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)",
-    );
+    expect(text.slice(-3)).toEqual([
+      "lead time: 1 of 2 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
+      "not measured: ci_minutes (need the GitHub API); tokens (no data source)",
+      "",
+    ]);
   });
 
   it("prints byte for byte what it printed before when --github is absent", () => {
