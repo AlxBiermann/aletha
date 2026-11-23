@@ -627,7 +627,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
     token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
-    line, so a local `pnpm audit --audit-level high` gives the same verdict.
+    line, so a local `pnpm audit --audit-level high` gives the same verdict. The root lockfile
+    only: each reference fixture's lockfile has its own advisory `audit (<name>)` job in
+    `fixtures.yml`, outside `main-red` (see "Reference fixtures").
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
   - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
     each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
@@ -1774,7 +1776,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
   a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
   (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
-  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+  git-ignored. A fixture's lockfile is audited by the `audit` job of `fixtures.yml`, not by
+  `gate.yml`'s `audit` (see "CI job `audit`" below).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
@@ -1802,6 +1805,22 @@ only adds a folder. The Vite/React fixture came first (#161).
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
   reports on a PR that does not touch it, and a required check that never reports blocks the
   merge.
+- **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
+  folder the `discover` job lists, so a new fixture is audited without an edit. It runs
+  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
+  lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
+  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
+  ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
+  closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
+  after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
+  advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
+  unreachable: pnpm tries three times, up to about 4 minutes when the endpoint hangs, then prints
+  `fetch failed`) is red and says there is no report, so no finding; exit 0 without a summary
+  line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
+  still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
+  but only the owner can change what a fixture installs, and a fixture is never shipped, so its
+  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:
   the lockfile against the manifest with
