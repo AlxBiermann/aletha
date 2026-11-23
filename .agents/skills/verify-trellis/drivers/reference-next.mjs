@@ -17,6 +17,7 @@ const NEXT = join(APP, "node_modules/next/dist/bin/next");
 const INSTALL = `pnpm --dir ${APP_PATH} install --frozen-lockfile --ignore-scripts`;
 const TITLE = "Trellis reference app";
 const START_TIMEOUT_MS = 30_000;
+const STOP_TIMEOUT_MS = 10_000;
 /** A session of this run only; printed as `<session>`. */
 const SESSION = `reference-next-${process.pid}`;
 /** Where `trellis drive web` keeps the session's files by default. */
@@ -29,26 +30,32 @@ const DRIVE_ENV = Object.fromEntries(
   ),
 );
 /**
- * Preloaded into every Next.js process (and the workers it forks, through NODE_OPTIONS): appends
- * each DNS lookup, socket connect and fetch that does not target the loopback interface to the
- * file in TRELLIS_VERIFY_NETLOG. Sees Node's network APIs only, not native code.
+ * Preloaded into every Next.js process (and the workers it forks or starts, through NODE_OPTIONS):
+ * appends each socket connect, `dns.lookup` and `fetch` that does not target the loopback
+ * interface to the file in TRELLIS_VERIFY_NETLOG. Sees Node's network APIs only, not native code.
  */
 const RECORDER = `const fs = require("node:fs");
 const net = require("node:net");
 const dns = require("node:dns");
-const LOCAL = new Set([undefined, "localhost", "127.0.0.1", "::1"]);
+const LOCAL = new Set([undefined, null, "", "localhost", "127.0.0.1", "::1"]);
 const record = (what) => fs.appendFileSync(process.env.TRELLIS_VERIFY_NETLOG, what + "\\n");
 const connect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function (...args) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
   const options = typeof first === "object" && first !== null ? first : { port: first, host: args[1] };
-  if (options.path === undefined && !LOCAL.has(options.host)) record("connect " + options.host + ":" + options.port);
+  // Only a string path is a local socket file; http passes \`path: null\` for TCP.
+  if (typeof options.path !== "string" && !LOCAL.has(options.host)) record("connect " + options.host + ":" + options.port);
   return connect.apply(this, args);
 };
 const lookup = dns.lookup;
 dns.lookup = function (host, ...rest) {
   if (!LOCAL.has(host)) record("lookup " + host);
   return lookup.call(this, host, ...rest);
+};
+const lookupPromise = dns.promises.lookup;
+dns.promises.lookup = function (host, ...rest) {
+  if (!LOCAL.has(host)) record("lookup " + host);
+  return lookupPromise.call(this, host, ...rest);
 };
 const realFetch = globalThis.fetch;
 globalThis.fetch = function (input, init) {
@@ -57,6 +64,13 @@ globalThis.fetch = function (input, init) {
   return realFetch.call(this, input, init);
 };
 `;
+/** Reaches for 192.0.2.1 (TEST-NET-1, never routed) over http and fetch, then quits. */
+const PROBE = [
+  'const request = require("node:http").get("http://192.0.2.1/");',
+  'request.on("error", () => {});',
+  'fetch("http://192.0.2.1/", { signal: AbortSignal.timeout(100) }).catch(() => {});',
+  "setTimeout(() => process.exit(0), 200);",
+].join(" ");
 
 /** The temp files of the network recorder: `{ preload, log }`. */
 function makeRecorder() {
@@ -94,12 +108,11 @@ function fixtureStatus() {
   return result.stdout;
 }
 
-/** Builds the fixture with its own Next.js; fails when the build adds a file git would see. */
+/** Builds the fixture with its own Next.js; fails unless `/` is static and the handler dynamic. */
 function build(env) {
   if (!existsSync(NEXT)) {
     throw new DriveFailure(`the fixture is not installed: run \`${INSTALL}\` first`);
   }
-  const before = fixtureStatus();
   console.log("## build the fixture for production");
   console.log("$ next build");
   const result = spawnSync(process.execPath, [NEXT, "build"], {
@@ -112,14 +125,44 @@ function build(env) {
     throw new DriveFailure(`next build exited ${result.status}:\n${result.stdout}${result.stderr}`);
   }
   if (!existsSync(join(APP, "dist/BUILD_ID"))) throw new DriveFailure("next build wrote no dist/");
-  console.log("ok\n");
-  console.log("## the build leaves nothing git would see (no tsconfig, next-env.d.ts, AGENTS.md)");
+  const routes = ["○ /", "ƒ /api/health"];
+  const missing = routes.filter(
+    (route) => !result.stdout.split("\n").some((l) => l.endsWith(route)),
+  );
+  if (missing.length > 0) {
+    throw new DriveFailure(`next build route list lacks ${missing.join(", ")}:\n${result.stdout}`);
+  }
+  console.log(`routes: ${routes.join(", ")} (○ prerendered, ƒ rendered on demand)\nok\n`);
+}
+
+/** Fails unless the fixture shows git the same changed and untracked files as `before`. */
+function checkTree(label, before) {
+  console.log(`## ${label}`);
   console.log(`$ git status --porcelain --untracked-files=all -- ${APP_PATH}`);
   const after = fixtureStatus();
   if (after !== before) {
-    throw new DriveFailure(`next build changed what git sees:\nbefore:\n${before}after:\n${after}`);
+    throw new DriveFailure(`${label}: git status changed:\nbefore:\n${before}after:\n${after}`);
   }
   console.log("unchanged\nok\n");
+}
+
+/** Runs PROBE under the recorder; fails unless both of its connections were recorded. */
+function checkRecorder({ preload, log }) {
+  console.log("## the recorder sees a connection beyond 127.0.0.1 (self-check)");
+  console.log("$ node -e '<http.get and fetch of http://192.0.2.1/>'");
+  spawnSync(process.execPath, ["-e", PROBE], { env: nextEnv({ preload, log }), timeout: 10_000 });
+  const recorded = readRecorded(log);
+  console.log(`recorded: ${recorded.join(", ")}`);
+  const expected = ["connect 192.0.2.1:80", "fetch http://192.0.2.1/"];
+  const missing = expected.filter((entry) => !recorded.includes(entry));
+  if (missing.length > 0) throw new DriveFailure(`the recorder missed ${missing.join(", ")}`);
+  writeFileSync(log, "");
+  console.log("ok\n");
+}
+
+/** The distinct entries of the recorder's log, sorted. */
+function readRecorded(log) {
+  return [...new Set(readFileSync(log, "utf8").split("\n").filter(Boolean))].sort();
 }
 
 /** A port that was free on 127.0.0.1 a moment ago. */
@@ -134,15 +177,23 @@ function freePort() {
   });
 }
 
-/** `fetch(url)` as `{ status, type, body }`, or null when nothing answers there. */
+/** `fetch(url)` as `{ status, type, body }`, or null when nothing answers there within 5 s. */
 async function get(url) {
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
     const body = await response.text();
     return { status: response.status, type: response.headers.get("content-type"), body };
   } catch {
     return null;
   }
+}
+
+/** Sends SIGTERM to `child`, SIGKILL after STOP_TIMEOUT_MS; resolves once it has ended. */
+async function stopProcess(child, exited) {
+  child.kill("SIGTERM");
+  const timer = setTimeout(() => child.kill("SIGKILL"), STOP_TIMEOUT_MS);
+  await exited;
+  clearTimeout(timer);
 }
 
 /** Starts `next start` at a free port; resolves to `{ child, exited, origin }` once `/` answers. */
@@ -157,14 +208,15 @@ async function startServer(env) {
   child.stdout.on("data", (chunk) => (out += chunk));
   child.stderr.on("data", (chunk) => (out += chunk));
   const exited = new Promise((resolve) => child.once("exit", resolve));
-  const server = { child, exited, origin };
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline && child.exitCode === null) {
-    if ((await get(`${origin}/`))?.body.includes(TITLE)) return server;
+    if ((await get(`${origin}/`))?.body.includes(TITLE)) return { child, exited, origin };
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  child.kill("SIGTERM");
-  throw new DriveFailure(`next start did not serve "${TITLE}" at <origin>/:\n${out}`);
+  await stopProcess(child, exited);
+  throw new DriveFailure(
+    `next start did not serve "${TITLE}" at <origin>/:\n${stable(out, origin)}`,
+  );
 }
 
 /** Runs `command args` in ROOT without blocking the server; resolves to `{ code, out }`. */
@@ -280,9 +332,9 @@ async function driveDarkModeAndConsole(origin, snapshot) {
     includes: ['checkbox "Dark mode" [checked]'],
   });
   await step(origin, {
-    label: "console lists the start message",
+    label: "console lists the start message once, and nothing else (no hydration error)",
     args: ["console"],
-    includes: ["[INFO] reference app ready"],
+    includes: ["Total messages: 1 (Errors: 0, Warnings: 0)", "[INFO] reference app ready"],
   });
 }
 
@@ -321,8 +373,7 @@ async function driveApp(origin) {
 /** Stops the server; fails unless it ended and its port no longer answers. */
 async function stopServer({ child, exited, origin }) {
   console.log("## stop the server");
-  child.kill("SIGTERM");
-  await exited;
+  await stopProcess(child, exited);
   if ((await get(`${origin}/`)) !== null) throw new DriveFailure("<origin>/ still answers");
   console.log("next start ended; <origin>/ refuses connections\nok\n");
 }
@@ -330,7 +381,7 @@ async function stopServer({ child, exited, origin }) {
 /** Fails when a Next.js process recorded a connection beyond the loopback interface. */
 function checkNetwork({ log }) {
   console.log("## no connection beyond 127.0.0.1 at build or start");
-  const recorded = [...new Set(readFileSync(log, "utf8").split("\n").filter(Boolean))];
+  const recorded = readRecorded(log);
   console.log(`recorded: ${recorded.length === 0 ? "none" : recorded.join(", ")}`);
   if (recorded.length > 0) throw new DriveFailure(`Next.js went online: ${recorded.join(", ")}`);
   console.log("ok\n");
@@ -338,19 +389,25 @@ function checkNetwork({ log }) {
 
 export default async function drive() {
   const recorder = makeRecorder();
+  checkRecorder(recorder);
   const env = nextEnv(recorder);
+  const before = fixtureStatus();
   build(env);
+  checkTree(
+    "the build leaves nothing git would see (no tsconfig, next-env.d.ts, AGENTS.md)",
+    before,
+  );
   const server = await startServer(env);
   try {
     await driveHealth(server.origin);
     await driveApp(server.origin);
     await stopServer(server);
     checkNetwork(recorder);
+    checkTree("the whole run leaves nothing git would see", before);
   } finally {
     await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION]);
     if (server.child.exitCode === null && server.child.signalCode === null) {
-      server.child.kill("SIGTERM");
-      await server.exited;
+      await stopProcess(server.child, server.exited);
     }
     rmSync(OUT, { recursive: true, force: true });
     try {

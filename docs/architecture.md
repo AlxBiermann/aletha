@@ -1423,15 +1423,15 @@ only adds a folder. The Vite/React fixture came first (#161), the Next.js fixtur
   `@img/sharp-<platform>` and `@img/sharp-libvips-<platform>` are optional platform packages
   (sharp serves `next/image`, unused). A new fixture checks the same before it is added.
 - **Next.js offline.** `next build` and `next start` must open no connection beyond the loopback
-  interface. Next.js 16.4 reaches out by default in three ways: telemetry to
+  interface. Next.js 16.4 makes two network calls by default: telemetry to
   `telemetry.nextjs.org` (off only with `NEXT_TELEMETRY_DISABLED=1`, no config key: `smoke.mjs`
-  sets it for every Next.js process and the `fixtures` job sets it too), npm's security advisories
-  on every `next build` (`experimental.agentUpgrade: false` in `next.config.mjs`), and an
-  `AGENTS.md` that `next dev` writes into the app for a detected coding agent (`agentRules: false`;
-  a protected name and a hint V-1 must not find). `distDir: "dist"` keeps the build output under
-  the ignored name above. The fixture has no TypeScript file, so `next build` writes no
-  `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the build and start part
-  after a local build: no recorded connection, nothing new for git.
+  sets it for every Next.js process and the `fixtures` job sets it too) and a query of npm's
+  security advisories on every `next build` (`experimental.agentUpgrade: false` in
+  `next.config.mjs`). It also writes an `AGENTS.md` into the app when `next dev` detects a coding
+  agent (`agentRules: false`; a protected name and a hint V-1 must not find). `distDir: "dist"`
+  keeps the build output under the ignored name above. The fixture has no TypeScript file, so
+  `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
+  build and start part after a local build: no recorded connection, nothing new for git.
 - **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the
   fixture root (Node builtins only): builds if the stack has a build, starts the app on
   `127.0.0.1` on a free port (Vite: `vite preview --strictPort`; Next.js:

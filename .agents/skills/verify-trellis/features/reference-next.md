@@ -16,8 +16,9 @@ status: verified
   that name, a counter button `Count: 0` that one click raises to `Count: 1`, a todo form (textbox
   `New todo`, button `Add`) that shows the alert `Enter a todo first` and adds nothing on an empty
   input and lists a todo added with Enter, and a `Dark mode` checkbox stored in `localStorage`.
-  `console.info("reference app ready")` runs once after hydration; `trellis drive web console`
-  lists it as `[INFO] reference app ready`.
+  `console.info("reference app ready")` runs once when the page's client code loads (also under
+  `next dev`); `trellis drive web console` lists it as `[INFO] reference app ready`, the only
+  message (no hydration error or warning).
 - What only Next.js has: the route handler `app/api/health/route.js`, rendered on the server for
   every request (`ƒ /api/health` in the build's route list), answers `GET /api/health` with
   `200`, `application/json` and `{"ok":true}`. `/` is prerendered at build time.
@@ -46,27 +47,33 @@ starts `next start` on a free port, checks `/` and `/api/health` and prints `smo
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs reference-next` after the fixture
-install above; without it the driver fails at once and names the install. It builds the fixture in
-place with `node_modules/next/dist/bin/next build` (output in the git-ignored `dist/`) and compares
-`git status --porcelain --untracked-files=all` of the fixture before and after: the build must add
-or change nothing git sees. It starts `next start -H 127.0.0.1 -p <free port>` and waits up to
-30 s for `/`. Both Next.js processes run with `NEXT_TELEMETRY_DISABLED=1`, without `CI`, and with a
-preload (written into a `trellis-verify-*` temp dir) that records every DNS lookup, socket connect
-and `fetch` that does not target the loopback interface. It asserts: `GET /api/health` answers
-`200`, `application/json`, `{"ok":true}`; then the same `trellis drive web` steps as
-`reference-vite-react` (session `reference-next-` plus the PID, printed as `<session>`, the origin
-as `<origin>`): `open` prints `opened: <origin>/`; `snapshot` shows the heading
-`Trellis reference app`, `button "Count: 0"`, `textbox "New todo"`, `button "Add"` and
-`checkbox "Dark mode"`; a click on the counter, then `button "Count: 1"`; a click on `Add` with the
-input empty, then an alert `Enter a todo first` and no list item; `fill` with `Buy milk` and
-`press Enter`, then `Buy milk` listed and the alert gone; a click on the checkbox, then
-`checkbox "Dark mode" [checked]`; `console` lists `[INFO] reference app ready`; `close` prints
+install above; without it the driver fails at once and names the install. It writes a preload into
+a `trellis-verify-*` temp dir that records every socket connect, `dns.lookup` and `fetch` that does
+not target the loopback interface, and first checks the recorder itself: a `node -e` probe that
+reaches for `http://192.0.2.1/` (TEST-NET-1, never routed) with `http.get` and `fetch` must be
+recorded as `connect 192.0.2.1:80` and `fetch http://192.0.2.1/`. Both Next.js processes then run
+with that preload, `NEXT_TELEMETRY_DISABLED=1` and without `CI`. It builds the fixture in place
+with `node_modules/next/dist/bin/next build` (output in the git-ignored `dist/`), asserts the route
+list shows `○ /` (prerendered) and `ƒ /api/health` (rendered on demand), and compares
+`git status --porcelain --untracked-files=all` of the fixture with the one before the build. It
+starts `next start -H 127.0.0.1 -p <free port>` and waits up to 30 s for `/`. It asserts:
+`GET /api/health` answers `200`, `application/json`, `{"ok":true}`; then the same
+`trellis drive web` steps as `reference-vite-react` (session `reference-next-` plus the PID,
+printed as `<session>`, the origin as `<origin>`): `open` prints `opened: <origin>/`; `snapshot`
+shows the heading `Trellis reference app`, `button "Count: 0"`, `textbox "New todo"`,
+`button "Add"` and `checkbox "Dark mode"`; a click on the counter, then `button "Count: 1"`; a
+click on `Add` with the input empty, then an alert `Enter a todo first` and no list item; `fill`
+with `Buy milk` and `press Enter`, then `Buy milk` listed and the alert gone; a click on the
+checkbox, then `checkbox "Dark mode" [checked]`; `console` shows
+`Total messages: 1 (Errors: 0, Warnings: 0)` and `[INFO] reference app ready`; `close` prints
 `closed: session <session>` and `playwright cli list` no longer shows the session. Then it stops
-the server and asserts that the process ended and `<origin>/` refuses connections, and that the
-recorder logged nothing. Every step must exit 0. A `finally` closes the session, stops the server
-if it still runs and removes the session's output directory; the temp dir is removed when the
-process ends. Not a proof criterion re-run in CI: `gate-exec` has no fixture install and no
-network to make one; the `fixtures` job installs, builds and runs the HTTP smoke instead.
+the server (SIGTERM, SIGKILL after 10 s) and asserts that the process ended and `<origin>/`
+refuses connections, that the recorder logged nothing, and that `git status` of the fixture is
+still the one from before the build. Every step must exit 0. A `finally` closes the session,
+stops the server if it still runs and removes the session's output directory; the temp dir is
+removed when the process ends. Not a proof criterion re-run in CI: `gate-exec` has no fixture
+install and no network to make one; the `fixtures` job installs, builds and runs the HTTP smoke
+instead.
 
 ## Gotchas
 

@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 
 const DARK_MODE_KEY = "dark-mode";
 
+// Once when the page's client code loads, as in the Vite fixture: the server also evaluates this
+// module while rendering, and an effect would run twice under `next dev` (React Strict Mode).
+if (typeof window !== "undefined") console.info("reference app ready");
+
 function Counter() {
   const [count, setCount] = useState(0);
   return (
@@ -73,9 +77,6 @@ function DarkMode() {
 }
 
 export function ReferenceApp() {
-  useEffect(() => {
-    console.info("reference app ready");
-  }, []);
   return (
     <main>
       <h1>Trellis reference app</h1>
