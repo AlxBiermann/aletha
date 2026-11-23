@@ -1603,7 +1603,10 @@ the numbers stay reproducible offline and in proofs.
   `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>` and exits 0; the
   next fetch into the same file reuses what it got and continues. A job listing that is not final
   (a job without a start or end, a job of an attempt the listing did not name) adds no jobs to
-  that run at all.
+  that run at all; a job listed again with the same name, start and end (one a "re-run failed
+  jobs" attempt took over) is kept once, at its first attempt. Any other error of a jobs call (a
+  5xx, a 404 for a run deleted after it was listed) exits 1 and writes nothing, like every other
+  call, so the calls made so far are spent for nothing.
 - **Snapshot**, schema 1, validated on read by `parseGithubSnapshot` (strict: an unknown key, a
   missing one and a wrong value are named by key path):
 
@@ -1753,13 +1756,17 @@ compute part, and only the compute that ran on GitHub Actions. Tokens have no da
   were never merged, of `main` and of scheduled runs is part of the cost; `ci_minutes_per_change`
   divides it by `changes` (empty below `--min-sample` changes, always for none). Both are empty
   when the snapshot does not cover the window (`ciGap`), holds no job data at all, or has a run
-  without job data with an attempt in the window (the day of its `startedAt`, else the run's
-  `createdAt`): an undercount would look like a saving. Text prints
+  without job data with an attempt that started in the window or the day before it (the day of
+  its `startedAt`, else the run's `createdAt`; jobs start after their attempt, so a run started
+  late the day before can have jobs in the window): an undercount would look like a saving. Text
+  prints
   `CI minutes 53.1, per change 53.1 (1 changes)`, `per change -` with why, or
   `not measured: CI minutes (<why>)` (`ciMinutesGap`).
 - **Known limits**: a job is counted on the day it started, so one that started on `since` of a
-  run created the day before is missing; local gate runs (stop hook, pre-push) and self-hosted
-  machines outside Actions are recorded nowhere. Orientation from 2026-11-22, run wall-clock
+  run created the day before is missing; a run without job data whose jobs start more than a day
+  after its attempt (a job waiting for an approval) can leave a later window a partial sum; local
+  gate runs (stop hook, pre-push) and self-hosted machines outside Actions are recorded nowhere.
+  Orientation from 2026-11-22, run wall-clock
   times rather than job times: p50 5.4 min, p90 14.7 min of workflow time per merged PR, 460 min
   in all.
 

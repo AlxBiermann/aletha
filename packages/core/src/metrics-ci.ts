@@ -156,8 +156,10 @@ const within = (day: string, first: string, last: string) => first <= day && day
 /**
  * Why the CI minutes of the UTC days `first` to `last` cannot be measured from `ci`: the snapshot
  * does not cover them (`ciGap`), holds no job data at all, or has a run without job data
- * (unfinished, or not fetched before a rate limit) with an attempt on one of the days (the day of
- * its `startedAt`, the run's `createdAt` when null). Null when they can.
+ * (unfinished, or not fetched before a rate limit) with an attempt that started on one of the
+ * days or the day before `first` (the day of its `startedAt`, the run's `createdAt` when null):
+ * jobs start after their attempt, so a run started late the day before can have jobs in the
+ * window. Null when they can.
  */
 export function ciMinutesGap(
   ci: Pick<CiData, "since" | "until" | "runs" | "jobData">,
@@ -167,15 +169,17 @@ export function ciMinutesGap(
   const gap = ciGap(ci, first, last);
   if (gap !== null) return gap;
   if (!ci.jobData) return NO_JOB_DATA;
+  const before = new Date(Date.parse(`${first}T00:00:00Z`) - 86_400_000).toISOString();
   const missing = ci.runs.filter(
     (run) =>
       runSeconds(run) === null &&
       run.attempts.some(({ startedAt }) =>
-        within((startedAt ?? run.createdAt).slice(0, 10), first, last),
+        within((startedAt ?? run.createdAt).slice(0, 10), before.slice(0, 10), last),
       ),
   ).length;
   if (missing === 0) return null;
-  return `${String(missing)} ${missing === 1 ? "run" : "runs"} in the window without job data`;
+  const runs = missing === 1 ? "1 run" : `${String(missing)} runs`;
+  return `${runs} without job data started in the window or the day before`;
 }
 
 /**

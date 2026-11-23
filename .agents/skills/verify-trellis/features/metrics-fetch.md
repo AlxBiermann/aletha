@@ -46,8 +46,11 @@ status: verified
   optional `jobs`: `name`, `startedAt`, `completedAt`). A run has `jobs` on every attempt or on
   none, and only once every attempt has finished; a snapshot without any `jobs` (written before
   #257) still parses. A job listing that is not final (a job without a start or end, a job of an
-  attempt the listing did not name) adds no jobs to that run at all. Sorted (jobs by start, then
-  end, then name), keys in that order: two fetches of the same data differ only in `fetchedAt`.
+  attempt the listing did not name) adds no jobs to that run at all; a job listed again with the
+  same name, start and end (one a "re-run failed jobs" attempt took over) is kept once, at its
+  first attempt. Any other error of a jobs call exits 1 and writes nothing, as for every call.
+  Sorted (jobs by start, then end, then name), keys in that order: two fetches of the same data
+  differ only in `fetchedAt`.
   Written to a temp file and renamed.
 - Output:
   `fetched <p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs) of <repo> since <date>: <file>`,

@@ -520,15 +520,39 @@ describe("the CI-minutes columns of metrics summary", () => {
     expect(minutes("2026-11-03", 1)).toEqual([0, null]);
   });
 
-  it("leaves both empty when the snapshot does not cover the window, holds no job data, or a run in it lacks jobs", () => {
+  it("leaves both empty when the snapshot does not cover the window, holds no job data, or a run started in it or the day before lacks jobs", () => {
     expect(minutes("2026-11-02", 3)).toEqual([null, null]);
     expect(minutes("2026-11-06", 1)).toEqual([null, null]);
     expect(minutes("2026-11-04", 1)).toEqual([null, null]);
+    expect(minutes("2026-11-05", 1)).toEqual([null, null]);
     expect(ciMinutesGap(data, "2026-11-04", "2026-11-05")).toBe(
-      "1 run in the window without job data",
+      "1 run without job data started in the window or the day before",
     );
     const old = ciData(snapshot([], [run(1, "2026-11-01T10:00:00Z", ["success"])]));
     expect(minutes("2026-11-02", 2, 1, old)).toEqual([null, null]);
+  });
+
+  it("never sums part of a window whose jobs may include those of a run started late the day before", () => {
+    const late = ciData(
+      snapshot(
+        [],
+        [
+          run(1, "2026-11-03T23:30:00Z", [null]),
+          timed(run(2, "2026-11-04T10:00:00Z", ["success"]), [600]),
+        ],
+      ),
+    );
+    expect(minutes("2026-11-04", 1, 1, late)).toEqual([null, null]);
+    expect(minutes("2026-11-05", 1, 1, late)).toEqual([0, null]);
+    const two = ciData(
+      snapshot(
+        [],
+        [run(1, "2026-11-03T23:30:00Z", [null]), run(2, "2026-11-04T01:00:00Z", [null])],
+      ),
+    );
+    expect(ciMinutesGap({ ...two, jobData: true }, "2026-11-04", "2026-11-04")).toBe(
+      "2 runs without job data started in the window or the day before",
+    );
   });
 
   it("words CI minutes and tokens in text", () => {
@@ -541,7 +565,7 @@ describe("the CI-minutes columns of metrics summary", () => {
       "  CI minutes 0.0, per change - (0 changes: no changes in the window)",
     );
     expect(text("2026-11-04", 1)[0]).toBe(
-      "  not measured: CI minutes (1 run in the window without job data)",
+      "  not measured: CI minutes (1 run without job data started in the window or the day before)",
     );
     expect(text("2026-11-02", 3)[0]).toBe(
       "  not measured: CI minutes (the snapshot starts 2026-11-01)",

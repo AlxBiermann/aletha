@@ -215,7 +215,7 @@ export default function drive() {
  * by the day they started, every event and branch: 1110 s on 11-01 (the `pull_request_target`
  * job included), 2073 s on 11-02 (the push run on main and the nightly `schedule` run included),
  * so 3183 s = 53.05 min, rounded half up to 53.1, in the window to 11-02; the unfinished run of
- * 11-03 has no jobs, so every window holding 11-03 has none.
+ * 11-03 has no jobs, so no window that holds 11-03 or starts the day after has CI minutes.
  */
 function driveGithub(repo, head) {
   cpSync(join(FIXTURES, "metrics/github/snapshot.json"), join(repo, "github.json"));
@@ -256,7 +256,7 @@ function driveGithub(repo, head) {
         ["2026-11-05", "2", "0", "0", "0", "", "0", "", "0", ""],
         ["0", "0", ""],
         ["0", "", ""],
-        ["0.0", ""],
+        ["", ""],
       ),
       csvRow(
         ["2026-11-06", "2", "0", "0", "1", "", "0", "", "0", ""],
@@ -317,7 +317,7 @@ function driveGithub(repo, head) {
       "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
       "  flake rate - (0 of 2 CI attempts: below the minimum sample of 3 CI attempts)",
       "  lead time - (1 of 2 changes: below the minimum sample of 3 changes)",
-      "  not measured: CI minutes (1 run in the window without job data)",
+      "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
       "",
       "2026-11-05: 2 days, 2026-11-04 to 2026-11-05",
@@ -328,7 +328,7 @@ function driveGithub(repo, head) {
       "  media evidence share - (0 of 0: no changes in the window)",
       "  flake rate - (0 of 0 CI attempts: no CI attempts in the window)",
       "  lead time - (0 of 0 changes: no changes in the window)",
-      "  CI minutes 0.0, per change - (0 changes: no changes in the window)",
+      "  not measured: CI minutes (1 run without job data started in the window or the day before)",
       TOKENS,
       "",
       "2026-11-06: 2 days, 2026-11-05 to 2026-11-06",

@@ -248,19 +248,26 @@ export function parseJobsPage(json: unknown): ListedJob[] {
 
 /**
  * `run` with the jobs of each attempt from `jobs` (every page of its jobs listing); an attempt
- * without jobs gets `[]`. `run` unchanged (without `jobs`) when the listing is not final: an
- * attempt of `run` is unfinished, a job lacks its start or completion, or a job belongs to an
- * attempt `run` does not have (a re-run started after the runs were listed). Never a part.
+ * without jobs gets `[]`. A job listed again with the same name, start and end (a job a
+ * "re-run failed jobs" attempt took over from an earlier one, or one a shifting page listed
+ * twice) is kept once, at its first attempt, so its time is not counted twice. `run` unchanged
+ * (without `jobs`) when the listing is not final: an attempt of `run` is unfinished, a job lacks
+ * its start or completion, or a job belongs to an attempt `run` does not have (a re-run started
+ * after the runs were listed). Never a part.
  */
 export function withJobs(run: CollectedRun, jobs: readonly ListedJob[]): CollectedRun {
   const byAttempt = new Map<number, SnapshotJob[]>(
     run.attempts.map(({ attempt }) => [attempt, []]),
   );
   if (run.attempts.some(({ conclusion }) => conclusion === null)) return run;
-  for (const { attempt, name, startedAt, completedAt } of jobs) {
+  const ordered = [...jobs].sort((a, b) => a.attempt - b.attempt);
+  const seen = new Set<string>();
+  for (const { attempt, name, startedAt, completedAt } of ordered) {
     const list = byAttempt.get(attempt);
     if (list === undefined || startedAt === null || completedAt === null) return run;
-    list.push({ name, startedAt, completedAt });
+    const key = JSON.stringify([name, startedAt, completedAt]);
+    if (!seen.has(key)) list.push({ name, startedAt, completedAt });
+    seen.add(key);
   }
   const attempts = run.attempts.map((attempt) => ({
     ...attempt,

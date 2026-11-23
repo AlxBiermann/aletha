@@ -62,11 +62,12 @@ status: verified
   `ci_minutes_per_change` = `ci_minutes / changes`, the compute of the window per merged change,
   one decimal, empty below `--min-sample` changes (always for none). Both stay empty when the
   window is not covered (as the flake rate), when the snapshot holds no job data at all, and when
-  a run with an attempt in the window has no job data (unfinished, or not fetched before a rate
-  limit): an undercount would look like a saving. Text prints
-  `CI minutes 53.1, per change 53.1 (1 changes)`, `per change -` with why, or
-  `not measured: CI minutes (<why>)` (`the snapshot starts <since>`, `the snapshot ends <day>`,
-  `1 run in the window without job data`, or the snapshot holds no job data).
+  a run without job data (unfinished, or not fetched before a rate limit) has an attempt that
+  started in the window or the day before it (its jobs could fall into the window): an undercount
+  would look like a saving. Text prints `CI minutes 53.1, per change 53.1 (1 changes)`,
+  `per change -` with why, or `not measured: CI minutes (<why>)` (`the snapshot starts <since>`,
+  `the snapshot ends <day>`, `1 run without job data started in the window or the day before`, or
+  the snapshot holds no job data).
 - `json` prints `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space
   indent; each row has the CSV columns as keys in CSV order, numbers as numbers, `null` for an
   empty cell.
@@ -117,10 +118,11 @@ text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and th
 p50 and p90 21.5 on 11-02, 2 with p50 16.2 and p90 21.5 on 11-03 (nearest rank: the lower of two
 for p50), 1 with 16.2 on 11-04, 0 and empty percentiles on 11-05; CI minutes 53.1 and 53.1 per
 change on 11-02 (3183 s of jobs on 11-01 and 11-02, the push run on `main`, the `schedule` run
-and the `pull_request_target` job included), empty on 11-03 and 11-04 (the unfinished run of
-11-03 has no jobs), 0.0 with an empty per-change value on 11-05), the text of 11-01 and 11-02
-with the snapshot line, the text of 11-04 to 11-06 with `--min-sample 3` (one lead time below
-it; `not measured: CI minutes (1 run in the window without job data)`), the JSON of 11-02, the
+and the `pull_request_target` job included), empty on 11-03, 11-04 and 11-05 (the unfinished run
+of 11-03 has no jobs)), the text of 11-01 and 11-02 with the snapshot line, the text of 11-04 to
+11-06 with `--min-sample 3` (one lead time below it;
+`not measured: CI minutes (1 run without job data started in the window or the day before)`), the
+JSON of 11-02, the
 same snapshot with every `jobs` key removed (CSV with empty CI-minutes cells and the text saying
 the snapshot holds no job data), and the refusal of the snapshot once `origin` is
 `acme/gadgets`. The snapshot holds a run re-run from failure to success, a later passing run
@@ -157,4 +159,6 @@ it has no lead time.
   "tokens plus compute" in the PRD: `tokens_per_change` stays empty (no data source; #256), so
   `ci_minutes_per_change` is only the compute part.
 - A job is counted on the day it started, so a job that started before the snapshot's `since`
-  (of a run created the day before) is missing from the first window the snapshot covers.
+  (of a run created the day before) is missing from the first window the snapshot covers. A run
+  without job data blocks every window that holds its attempt's day and the window that starts
+  the day after; one whose jobs start even later (a job waiting for an approval) is a known gap.

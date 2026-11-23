@@ -453,6 +453,21 @@ describe("jobs", () => {
     expect(withJobs(running, [])).toBe(running);
   });
 
+  it("keeps a job listed again under a later attempt with the same name, start and end once, at its first attempt", () => {
+    const r = run(501, "2026-11-05T08:00:00Z", "failure", "success");
+    const lint = ["2026-11-05T08:00:10Z", "2026-11-05T08:01:10Z"] as const;
+    const jobs = [
+      apiJob(2, "lint", ...lint),
+      apiJob(2, "test", "2026-11-05T08:30:05Z", "2026-11-05T08:36:05Z"),
+      apiJob(1, "lint", ...lint),
+      apiJob(1, "test", "2026-11-05T08:00:10Z", "2026-11-05T08:04:10Z"),
+    ];
+    const names = withJobs(r, parseJobsPage({ total_count: 4, jobs })).attempts.map((a) =>
+      a.jobs?.map(({ name }) => name),
+    );
+    expect(names).toEqual([["lint", "test"], ["test"]]);
+  });
+
   it("reuses a run only when it finished with jobs at the attempt the listing names", () => {
     const r = run(501, "2026-11-05T08:00:00Z");
     const listed = (attempt: number, conclusion: string | null) => ({

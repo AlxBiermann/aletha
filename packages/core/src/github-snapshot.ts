@@ -153,8 +153,10 @@ export interface CollectedData {
 
 /** `a` before `b` by start, then completion, then name: the order jobs are written in. */
 function byStart(a: SnapshotJob, b: SnapshotJob): number {
-  const [x, y] = [a, b].map((job) => JSON.stringify([job.startedAt, job.completedAt, job.name]));
-  return x === y ? 0 : (x ?? "") < (y ?? "") ? -1 : 1;
+  const order = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return (
+    order(a.startedAt, b.startedAt) || order(a.completedAt, b.completedAt) || order(a.name, b.name)
+  );
 }
 
 /** An attempt with its keys in schema order; `jobs` only when it has them, sorted by `byStart`. */
