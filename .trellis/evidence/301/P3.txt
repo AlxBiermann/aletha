@@ -1,0 +1,130 @@
+## valid
+$ trellis correct propose .trellis/proposals/valid.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+fails at 4bf2de43147337c77ba1dc50aeb7389bca742cde: exit 1
+passes on the working tree: exit 0
+correct propose: missing-evidence: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## source not queued
+$ trellis correct propose .trellis/proposals/source-not-queued.json   (cwd: temp copy)
+correct propose: .trellis/proposals/source-not-queued.json: missing-evidence refused; check not run
+  sources.2: https://github.com/acme/widgets/pull/12 is the source of no queue entry
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## foreign rule
+$ trellis correct propose .trellis/proposals/foreign-rule.json   (cwd: temp copy)
+correct propose: .trellis/proposals/foreign-rule.json: guard-parses-shell-loosely refused; check not run
+  class: guard-parses-shell-loosely is enforced already: the entry from https://github.com/acme/widgets/issues/4 has rule "hook:command-guard", not null or the proposal's "gate:lint"
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## same rule
+$ trellis correct propose .trellis/proposals/same-rule.json   (cwd: temp copy)
+correct propose: guard-parses-shell-loosely: 2 occurrences (acme/widgets#4, acme/widgets#7); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+fails at 4bf2de43147337c77ba1dc50aeb7389bca742cde: exit 1
+passes on the working tree: exit 0
+correct propose: guard-parses-shell-loosely: valid
+exit 0
+ok: repository unchanged, one worktree, no copy left
+
+## one pull request
+$ trellis correct propose .trellis/proposals/one-pull-request.json   (cwd: temp copy)
+correct propose: .trellis/proposals/one-pull-request.json: wrong-layer refused; check not run
+  sources: 1 occurrence (acme/widgets#9) of wrong-layer in the queue; a proposal needs at least 2 distinct occurrences (sources of one issue, pull request, review record or commit count once)
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit unknown
+$ trellis correct propose .trellis/proposals/commit-unknown.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-unknown.json: missing-evidence refused; check not run
+  failsAt.commit: ffffffffffffffffffffffffffffffffffffffff is not a commit of this repository
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit not an ancestor
+$ trellis correct propose .trellis/proposals/commit-not-an-ancestor.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-not-an-ancestor.json: missing-evidence refused; check not run
+  failsAt.commit: 79eb74f44f55a9792e7b01660a9edf5f6614f23c is not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## commit is head
+$ trellis correct propose .trellis/proposals/commit-is-head.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-is-head.json: missing-evidence refused; check not run
+  failsAt.commit: 48861f43a98b9b39cdc6c1357a9433d1914be335 is HEAD itself, not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## check file outside
+$ trellis correct propose .trellis/proposals/check-file-outside.json   (cwd: temp copy)
+correct propose: .trellis/proposals/check-file-outside.json: missing-evidence refused; check not run
+  check.files.0: ../evidence.mjs leaves the repository
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## reserved class
+$ trellis correct propose .trellis/proposals/reserved-class.json   (cwd: temp copy)
+correct propose: .trellis/proposals/reserved-class.json is invalid; check not run
+  class: is a queue state (unclassified, dismissed), not the class of a mistake
+fix: correct each named key; the format is in docs/architecture.md, "Correction loop"
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## fails on the working tree
+$ trellis correct propose .trellis/proposals/fails-on-the-working-tree.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+fails at 4bf2de43147337c77ba1dc50aeb7389bca742cde: exit 1
+correct propose: .trellis/proposals/fails-on-the-working-tree.json: missing-evidence refused: the check exits 1 on the working tree; it must pass there
+the check printed nothing on the working tree
+fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## setup fails
+$ trellis correct propose .trellis/proposals/setup-fails.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+correct propose: .trellis/proposals/setup-fails.json: missing-evidence refused: setup exits 1 at 4bf2de43147337c77ba1dc50aeb7389bca742cde
+output of setup at 4bf2de43147337c77ba1dc50aeb7389bca742cde, the copy's path shown as <copy>:
+  no package.json here
+fix: setup runs in a copy without .git or node_modules and must install what the check needs there (this repository: pnpm install --frozen-lockfile --offline --ignore-scripts)
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## cannot start
+$ trellis correct propose .trellis/proposals/cannot-start.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+correct propose: .trellis/proposals/cannot-start.json: missing-evidence refused: the check cannot start at 4bf2de43147337c77ba1dc50aeb7389bca742cde: exit 127 (command not found)
+the check printed nothing at 4bf2de43147337c77ba1dc50aeb7389bca742cde
+fix: a script the check runs belongs in check.files, a tool it needs comes from check.setup or PATH; exit 126 or 127 is never the failure a check looks for
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## times out
+$ trellis correct propose .trellis/proposals/times-out.json --timeout 1   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites 4bf2de43147337c77ba1dc50aeb7389bca742cde, an ancestor of HEAD
+correct propose: .trellis/proposals/times-out.json: missing-evidence refused: the check timed out after 1 s at 4bf2de43147337c77ba1dc50aeb7389bca742cde
+the check printed nothing at 4bf2de43147337c77ba1dc50aeb7389bca742cde
+fix: make the check faster, or allow more with --timeout <seconds>
+exit 1
+ok: repository unchanged, one worktree, no copy left
+
+## terminated: SIGTERM while the check runs
+propose ended by SIGTERM; the check's process is gone
+ok: repository unchanged, one worktree, no copy left
+
+## report lists what propose accepts
+missing-evidence 2
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+ok
+
+drive correct-propose: ok
