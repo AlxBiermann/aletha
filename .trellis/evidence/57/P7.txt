@@ -1,0 +1,22 @@
+## covered file changed without its map drifts: map and path named
+$ trellis map drift --base main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## covered file changed together with its map is accepted
+$ trellis map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 2 changed file(s) since main
+exit 0
+ok
+
+## change outside every covers is accepted
+$ trellis map drift --base main   (cwd: temp copy)
+map drift ok: 1 map file(s), 1 changed file(s) since main
+exit 0
+ok
+
+drive map-drift: ok

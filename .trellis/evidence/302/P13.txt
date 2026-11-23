@@ -1,0 +1,4 @@
+$ node tools/gate/run.mjs --phase static --only skills
+✔ skills
+
+gate: GREEN

@@ -52,4 +52,5 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [policy-check](./policy-check.md)                           | `trellis policy check`                                                                                                                      | verified |
 | [ratchet](./ratchet.md)                                     | `trellis ratchet check\|update --eslint-json <file>`                                                                                        | verified |
 | [reference-electron](./reference-electron.md)               | `pnpm --dir fixtures/reference/electron run smoke`: the Electron app checked over CDP                                                       | verified |
+| [reference-next](./reference-next.md)                       | `trellis drive web` against `next start` of a production build of `fixtures/reference/next`, plus its route handler                         | verified |
 | [reference-vite-react](./reference-vite-react.md)           | `trellis drive web` against a production build of `fixtures/reference/vite-react`                                                           | verified |

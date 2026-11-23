@@ -1,0 +1,7 @@
+✖ agents-md
+
+✖ agents-md
+AGENTS.md:70: hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token
+fix: add the enforcer or delete the rule
+
+gate: RED (agents-md)

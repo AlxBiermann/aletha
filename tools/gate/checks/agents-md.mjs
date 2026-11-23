@@ -1,12 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { ROOT } from "../../lib/sh.mjs";
+import { HARNESS_FILES, hookErrors } from "./agents-md-hooks.mjs";
 
-export const AGENTS_FILE = "AGENTS.md";
-export const RULES_HEADING = "## Rules and what enforces them";
-export const MAX_LINES = 120;
-export const CLAUDE_SETTINGS = ".claude/settings.json";
-export const OMP_HOOK = ".omp/hooks/pre/trellis.ts";
+const AGENTS_FILE = "AGENTS.md";
+const RULES_HEADING = "## Rules and what enforces them";
+const MAX_LINES = 120;
 const WORKFLOWS_DIR = ".github/workflows";
 const HOOKS_DIR = "tools/hooks";
 // The judged tree's gate registry: read as text, never imported (see `declaredCheckIds`).
@@ -46,8 +45,8 @@ export function workflowJobIds(yaml) {
  * Lints AGENTS.md. Inputs are plain data so the check needs no repo state:
  * - `checkIds`: ids of the gate CHECKS
  * - `workflowJobs`: job ids from `.github/workflows/*.yml`
- * - `hooks`: `{ files: string[] }` names of existing `tools/hooks/<name>.mjs`,
- *   `claudeSettings` and `ompHook` file contents ("" when missing)
+ * - `hooks`: `{ files, contents }`: names of the existing `tools/hooks/<name>.mjs`, and each
+ *   harness file (`HARNESS_FILES`) → its content, or null when missing (see `hookErrors`)
  * - `pathExists(path)`: whether a repo-relative path exists
  */
 export function lintAgentsMd({ content, checkIds, workflowJobs, hooks, pathExists }) {
@@ -93,14 +92,20 @@ export function lintAgentsMd({ content, checkIds, workflowJobs, hooks, pathExist
       continue;
     }
     for (const token of tokens) {
-      const error = tokenError(token, { checkIds, workflowJobs, hooks, pathExists });
-      if (error) errors.push(`${where}: ${error}`);
+      const tokenProblems = tokenErrors(token, { checkIds, workflowJobs, hooks, pathExists });
+      errors.push(...tokenProblems.map((error) => `${where}: ${error}`));
     }
   }
   return errors;
 }
 
-function tokenError(token, { checkIds, workflowJobs, hooks, pathExists }) {
+function tokenErrors(token, context) {
+  if (token.startsWith("hook:")) return hookErrors(token.slice(5), context.hooks);
+  const error = tokenError(token, context);
+  return error === null ? [] : [error];
+}
+
+function tokenError(token, { checkIds, workflowJobs, pathExists }) {
   if (token.startsWith("gate:")) {
     const id = token.slice(5);
     return checkIds.includes(id)
@@ -112,18 +117,6 @@ function tokenError(token, { checkIds, workflowJobs, hooks, pathExists }) {
     return workflowJobs.includes(job)
       ? null
       : `unknown CI job "${token}"; no \`  ${job}:\` job in ${WORKFLOWS_DIR}/*.yml`;
-  }
-  if (token.startsWith("hook:")) {
-    const name = token.slice(5);
-    const problems = [];
-    if (!hooks.files.includes(name)) problems.push(`${HOOKS_DIR}/${name}.mjs does not exist`);
-    if (!hooks.claudeSettings.includes(`${name}.mjs`)) {
-      problems.push(`${CLAUDE_SETTINGS} does not reference ${name}.mjs`);
-    }
-    if (!hooks.ompHook.includes(`${name}.mjs`)) {
-      problems.push(`${OMP_HOOK} does not reference ${name}.mjs`);
-    }
-    return problems.length === 0 ? null : `hook "${token}": ${problems.join("; ")}`;
   }
   return pathExists(token)
     ? null
@@ -167,8 +160,12 @@ export function check(checkIds, root = ROOT) {
   );
   const hooks = {
     files: listFiles(join(root, HOOKS_DIR), ".mjs").map((name) => name.slice(0, -4)),
-    claudeSettings: readOrEmpty(join(root, CLAUDE_SETTINGS)),
-    ompHook: readOrEmpty(join(root, OMP_HOOK)),
+    contents: Object.fromEntries(
+      HARNESS_FILES.map((file) => {
+        const path = join(root, file);
+        return [file, existsSync(path) ? readFileSync(path, "utf8") : null];
+      }),
+    ),
   };
   const pathExists = (path) => {
     const absolute = resolve(root, path);
