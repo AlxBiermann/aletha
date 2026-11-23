@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 303,
+  "hash": "44f50bfdabd00606ae138c7e2177eb1d3e968bcf7f3166ba06d4437a3522d83e",
+  "criteria": "- [ ] **P1** The tests run with the cache directory: `node --input-type=module -e 'const { default: c } = await import(\"./vitest.config.ts\"); const { basename } = await import(\"node:path\"); console.log(basename(c.test.env.NODE_COMPILE_CACHE))'` exits 0 with output matching `^trellis-node-compile-cache$`.\n- [ ] **P2** A test sees it, a spawned Node child inherits it, and a child's output does not depend on the cache: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-env.test.mjs` exits 0 with output matching `Tests +[1-9][0-9]* passed`; the test asserts that `process.env.NODE_COMPILE_CACHE` ends in `trellis-node-compile-cache`, that `node -p process.env.NODE_COMPILE_CACHE`, spawned with `process.env`, prints the same value, and that a `.ts` child started with a missing cache directory, a warm one, a stale one (its source changed after the entry was written) and a damaged one (every entry overwritten) prints the same output as without a cache, the stale case the new source's output.\n- [ ] **P3** The cache leaves nothing in the repository: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-env.test.mjs >/dev/null 2>&1; git status --porcelain --untracked-files=all | grep -c node-compile-cache` prints `0` (`--expect-exit 1`, `--expect-output '^0$'`).\n- [ ] **P4** Test results do not depend on the cache: a script that removes the cache directory, runs `pnpm exec vitest run --config vitest.config.ts packages/cli/src/map/drift.test.ts` cold, again warm, then overwrites every cache entry and runs it a third time prints `cold=N warm=N damaged=N entries=K` from the three pass counts and the number of entries after the warm run; output matches `^cold=([1-9][0-9]*) warm=\\1 damaged=\\1 entries=[1-9][0-9]*$` (the CLI children that test spawns wrote entries, so they inherit the variable).\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": [
+    {
+      "at": "2026-11-23",
+      "hash": "25bf4bccb5ac485cbea7c45e5a9e7528fd15a1d0798ba02f56958da94c0d4feb",
+      "reason": "Review finding: P4 now also checks that the cache holds the entry for packages/cli/src/bin.ts (bin=1), because vitest's own workers write entries too and the entry count alone did not show that the CLI children inherit the variable"
+    }
+  ]
+}
