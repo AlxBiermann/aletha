@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 290,
+  "reviewer": "omp task Ticket290.Review290",
+  "changedHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/fetch.ts",
+      "line": 305,
+      "summary": "The `fetch: (url, init) => fetch(url, init)` default stays in `metrics`, so the new architecture sentence \"network code lives only in cli/src/github\" is slightly overstated and `correct fetch` (#295) will need its own copy; either make Node's `fetch` the client's default in `cli/src/github` or say in docs/architecture.md that callers only pass in `fetch`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/github/client.test.ts",
+      "line": null,
+      "summary": "No test covers the \"at most 3 redirects\" limit or the refused redirect of a POST (`redirect not followed (a POST, or more than 3 in a row)`), here or in fetch.test.ts; add one case with four same-origin 302s on a GET and one with a 302 on `graphql`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/290/summary.md",
+      "line": null,
+      "summary": "The \"Risks and deviations\" bullet about P6 is not a deviation (P6 was frozen as `pnpm gate --phase static`); drop it, or keep it only as a note that P6 is captured last, after the review.",
+      "resolution": "fixed"
+    }
+  ]
+}

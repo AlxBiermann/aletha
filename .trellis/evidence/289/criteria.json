@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 289,
+  "hash": "2ecccc679e9740083bcbb295f28710d81e5b622b03b701ddb03e12fe9bb99a80",
+  "criteria": "- [ ] **P1** The driver collects reverts and workaround comments as `unclassified` and checks the kind prefix of each note: `node .agents/skills/verify-trellis/scripts/drive.mjs correct` exits 0 and its output matches `\\+ unclassified [0-9a-f]{40}:src/app\\.js:2`.\n- [ ] **P2** `report` lists a real class next to reserved ones: `node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl` exits 0 and its output matches `missing-evidence 2`.\n- [ ] **P3** `report` never lists a reserved class as a `<class> <count>` line, whatever its count (the fixture holds three `unclassified` and two `dismissed` entries): `node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl | grep -E \"^(unclassified|dismissed) \"` exits 1 (`--expect-exit 1`).\n- [ ] **P4** `report` says how many entries wait for triage: `node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl` exits 0 and its output matches `^triage: 3 entries are unclassified`.\n- [ ] **P5** Class, note prefixes, the summary counts by kind, the reserved classes in `unenforcedClasses`, `awaitingTriage`, the triage line and `add` with a reserved class are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction.test.ts packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

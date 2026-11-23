@@ -8,9 +8,11 @@
 //   naming the issue, until a write repairs it (`ensureStatus`, which `ship` and `block` use when
 //   run again) or the stale label is removed by hand;
 // - an open issue without a `status:` label is Backlog; a closed issue is Done whatever its labels;
-//   writing Done closes the issue and removes its `status:` labels;
+//   writing Done closes the issue and removes its `status:` labels; a close that fails because
+//   GitHub closed the issue meanwhile (the merged PR's `Closes #n`) counts as done (#268).
 // - names compare case-insensitively, as GitHub's label names do.
 import { Refusal, gh, ghJson, ghOk, tail } from "../github.mjs";
+import { errorLine } from "../wait.mjs";
 
 export const NAME = "github-labels";
 
@@ -111,6 +113,30 @@ function holds(snap, option) {
   const current = labelsOf(snap.labels, option.field).map(lower);
   if (option.label === null) return snap.state === "CLOSED" && current.length === 0;
   return current.length === 1 && current[0] === lower(option.label);
+}
+
+const RUN_AGAIN =
+  "check `gh auth status` and the message above, then run the command again (it completes the change)";
+
+/**
+ * What a failed `gh issue close` of issue `n` means (#268), decided by one more read of the issue.
+ * gh skips an issue it reads as closed, so its close fails on a closed issue only when GitHub closed
+ * it (the merged PR's `Closes #n`) between gh's read and its mutation. `failed`: `{ command, error,
+ * out }` of the close (`error`: its first error line); `reread`: `{ state }`, or `{ error }` when
+ * the read failed. Closed: returns the line `ship` prints, and the write counts as done. Still
+ * open or unread: refuses with gh's output; the labels stay, and running the command again
+ * repeats the write.
+ */
+export function afterFailedClose(n, failed, reread) {
+  if (reread.state === "CLOSED") {
+    return `#${n} was closed by GitHub first (gh issue close: ${failed.error}); it counts as Done, its status labels are removed`;
+  }
+  const now =
+    reread.state === undefined ? `could not be read again (${reread.error})` : "is still open";
+  throw new Refusal(
+    `${failed.command} failed and #${n} ${now}:\n${tail(failed.out, 20)}`,
+    RUN_AGAIN,
+  );
 }
 
 /** GitHub issues with labels as the tracker. `ref` is the issue's snapshot (`snapshot`). */
@@ -214,10 +240,15 @@ export class GithubLabels {
     return `gh issue edit ${issue.number} -R ${this.repo} --add-label status:backlog (or status:ready)`;
   }
 
-  /** Writes `option` to the issue of `ref` and updates `ref` to match. */
+  /**
+   * Writes `option` to the issue of `ref` and updates `ref` to match; returns `close`'s line or
+   * null. Done closes first and then removes the status labels: a crash in between leaves a closed
+   * issue with a status label, which reads as Done, and a re-run removes the label.
+   */
   set(ref, option) {
+    let line = null;
     if (option.label === null) {
-      if (ref.state !== "CLOSED") this.close(ref.number);
+      if (ref.state !== "CLOSED") line = this.close(ref.number);
       ref.state = "CLOSED";
     } else if (!labelsOf(ref.labels, option.field).some((l) => lower(l) === lower(option.label))) {
       this.addLabel(ref.number, option.label);
@@ -228,12 +259,16 @@ export class GithubLabels {
     );
     for (const label of stale) this.removeLabel(ref.number, label);
     ref.labels = ref.labels.filter((l) => !stale.includes(l));
+    return line;
   }
 
-  /** Re-reads issue `n` and writes the status only when it differs; repairs broken labels. */
+  /**
+   * Re-reads issue `n` and writes the status only when it differs; repairs broken labels. Returns
+   * a line to print (GitHub closed the issue first, `afterFailedClose`) or null.
+   */
   ensureStatus(n, url, option) {
     const ref = this.read(n);
-    if (!holds(ref, option)) this.set(ref, option);
+    return holds(ref, option) ? null : this.set(ref, option);
   }
 
   /** Creates `name` (colour and description of `LABELS`) unless the repository has it. */
@@ -271,13 +306,29 @@ export class GithubLabels {
     const args = ["api", path, "--method", "DELETE"];
     const result = gh(args);
     if (result.code === 0 || /Label does not exist/i.test(result.out)) return;
-    throw new Refusal(
-      `gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`,
-      "check `gh auth status` and the message above, then run the command again (it completes the change)",
-    );
+    throw new Refusal(`gh ${args.join(" ")} failed:\n${tail(result.out, 20)}`, RUN_AGAIN);
   }
 
+  /**
+   * Closes issue `n`; returns null, or `afterFailedClose`'s line when the close failed because
+   * GitHub had closed the issue meanwhile. A refusal of the `gh` wrapper itself (a call the App
+   * lacks the permission for) passes unchanged.
+   */
   close(n) {
-    ghOk(["issue", "close", String(n), "-R", this.repo, "--reason", "completed"]);
+    const args = ["issue", "close", String(n), "-R", this.repo, "--reason", "completed"];
+    const result = gh(args);
+    if (result.code === 0) return null;
+    const failed = { command: `gh ${args.join(" ")}`, error: errorLine(result), out: result.out };
+    return afterFailedClose(n, failed, this.reread(n));
+  }
+
+  /** `{ state }` of issue `n`, or `{ error }` (the last line of the refusal) when it cannot be read. */
+  reread(n) {
+    try {
+      return { state: this.read(n).state };
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return { error: tail(error.message, 1) };
+    }
   }
 }

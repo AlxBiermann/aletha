@@ -1,8 +1,13 @@
 ---
 covers:
-  - "packages/eslint-plugin/src/**"
-  - "fixtures/eslint-plugin/**"
-last_verified: 2026-11-22
+  - "packages/eslint-plugin/src/index.ts"
+  - "packages/eslint-plugin/src/message-contract.ts"
+  - "packages/eslint-plugin/src/plugin.test.ts"
+  - "packages/eslint-plugin/src/rules/no-comments*"
+  - "packages/eslint-plugin/src/rules/no-imperative-timers*"
+  - "fixtures/eslint-plugin/node/**"
+  - "fixtures/eslint-plugin/node-preset.config.mjs"
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -11,10 +16,11 @@ status: verified
 ## Sub-features
 
 - `@trellis/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export) is an ESLint 10
-  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, and `configs.node`, a flat
-  config named `trellis/node` that registers the plugin as `trellis` and sets
-  `trellis/no-comments` and `trellis/no-imperative-timers` to `error`. The preset has no `files`
-  and no `ignores`: it applies to every file the consumer's config lints, tests included.
+  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, `configs.node` and
+  `configs.react` (feature `eslint-react-preset`). `configs.node` is a flat config named
+  `trellis/node` that registers the plugin as `trellis` and sets `trellis/no-comments` and
+  `trellis/no-imperative-timers` to `error`. The preset has no `files` and no `ignores`: it
+  applies to every file the consumer's config lints, tests included.
 - `trellis/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
   `window` (dot, bracket, destructuring in a declaration, assignment or parameter default), a call
@@ -50,17 +56,19 @@ status: verified
   extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's
   config; record the reason for a decision in the commit message or the architecture doc."
 - `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
-  `. Fix: ` and text after it, every rule without `meta.messages`, every `configs.node` rule id
-  that is not one of the plugin's rules under the prefix the preset registers it as, and a preset
-  that does not register the plugin; `src/plugin.test.ts` holds it at zero findings and holds the
-  sources to `import type` for `eslint`.
+  `. Fix: ` and text after it, every rule without `meta.messages`, and for every preset in
+  `configs` (`node`, `react`) each rule id that is not one of the plugin's rules under the prefix
+  the preset registers it as, and a preset that does not register the plugin, each finding
+  starting with `configs.<name>:`; `src/plugin.test.ts` holds it at zero findings, pins both
+  presets and holds the sources to `import type` for `eslint`.
 
 ## How to get to it (user POV)
 
 A consumer's flat config imports the plugin and spreads nothing: `configs.node` is one config
 object. In this repo the entry is the source file, loaded by Node >= 24 through type stripping (a
-relative path, or `@trellis/eslint-plugin` as a workspace dependency); a gate config will load the
-promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171, feature `eslint-plugin-bundle`):
+relative path, or `@trellis/eslint-plugin` as a workspace dependency); this repo's gate config
+`eslint.config.ratchet.js` loads the promoted bundle `tools/vendor/eslint-plugin.mjs` instead
+(#171, feature `eslint-plugin-bundle`):
 
     import tseslint from "typescript-eslint";
     import trellis from "../../packages/eslint-plugin/src/index.ts";
@@ -75,8 +83,9 @@ prints four errors, each ending in `trellis/no-imperative-timers`, and exits 1; 
 `fixtures/eslint-plugin/node/comments.ts` it prints three errors ending in `trellis/no-comments`
 and exits 1; on `fixtures/eslint-plugin/node/clean.ts` it prints nothing and exits 0. A layer that
 may use timers or comments is a config entry after the preset (`ignores`, or the rule `off` for
-its `files`). This repo's own lint does not load the plugin yet: #171 turns the preset on through
-the ratchet from the promoted bundle, with `trellis/no-comments` off until the owner decides on #16.
+its `files`). In this repo the gate check `ratchet` runs the preset from the promoted bundle
+(`eslint.config.ratchet.js`, #171), with `trellis/no-comments` off until the owner decides on #16;
+the regular `lint` (`eslint.config.js`) does not load the plugin.
 
 ## Driving it with the CLI harness
 
@@ -100,8 +109,9 @@ the reports `1:10 setTimeout` (renamed import from `node:timers/promises`), `2:8
   every file below it, and `**/eslint.config.*` is a protected path.
 - Node strips types only outside `node_modules`: the plugin loads from `packages/eslint-plugin/src`
   (directly or through pnpm's workspace symlink, whose real path is in the repo); a copy under
-  `node_modules` fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is why a gate
-  config will load the promoted bundle `tools/vendor/eslint-plugin.mjs` instead (#171).
+  `node_modules` fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. That is one reason the
+  gate config `eslint.config.ratchet.js` loads the promoted bundle `tools/vendor/eslint-plugin.mjs`
+  instead (#171).
 - The rule tests run ESLint's `RuleTester` inside vitest (`RuleTester.describe`, `it`, `itOnly`
   set from vitest); TS cases use `typescript-eslint`'s parser. A new rule's test copies those three
   lines.

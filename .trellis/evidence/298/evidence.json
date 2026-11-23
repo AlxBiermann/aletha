@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 298,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver collects exactly the closed agent PR, the human CHANGES_REQUESTED review and the human thread start from the fixture snapshot, nothing from bot, author, smoke/ or approval signals, and nothing on a second run",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "\\+ unclassified https://github\\.com/acme/widgets/pull/8#discussion_r[0-9]+",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/298/P1.txt",
+      "sourceHash": "a0f68526f762e2697931d8be2ec3f89c8342366843174ed3994c6caacfb73457",
+      "changeHash": "611698d580e67b075a1ae90f60f5641d68f5b4d1ed7bf356a1261ac6b588628a"
+    },
+    {
+      "id": "P2",
+      "claim": "Signal selection, dates against --since, notes without text or logins, idempotence and the unchanged output without --github are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github.test.ts packages/cli/src/correct/correct.test.ts -t github",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/298/P2.txt",
+      "sourceHash": "a0f68526f762e2697931d8be2ec3f89c8342366843174ed3994c6caacfb73457",
+      "changeHash": "611698d580e67b075a1ae90f60f5641d68f5b4d1ed7bf356a1261ac6b588628a"
+    },
+    {
+      "id": "P3",
+      "claim": "Refusals before git history is read, each writing nothing (schema violation by key path, another repository, --since before the snapshot, missing policy) are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/correct.test.ts -t 'github refuses'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/298/P3.txt",
+      "sourceHash": "a0f68526f762e2697931d8be2ec3f89c8342366843174ed3994c6caacfb73457",
+      "changeHash": "611698d580e67b075a1ae90f60f5641d68f5b4d1ed7bf356a1261ac6b588628a"
+    },
+    {
+      "id": "P4",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/298/P4.txt",
+      "sourceHash": "a0f68526f762e2697931d8be2ec3f89c8342366843174ed3994c6caacfb73457",
+      "changeHash": "611698d580e67b075a1ae90f60f5641d68f5b4d1ed7bf356a1261ac6b588628a"
+    }
+  ]
+}
