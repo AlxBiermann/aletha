@@ -182,6 +182,20 @@ describe("branch change key", () => {
     expect(key()).not.toBe(reviewed);
   });
 
+  // Round 2 of the review: git output is read as UTF-8, so every invalid byte reads as U+FFFD.
+  it("changes when the branch swaps one byte that is not UTF-8 for another", () => {
+    const latin1 = (word) => Buffer.from(`${lines(5).join("\n")}\n${word} x\n`, "latin1");
+    repo({ "menu.txt": latin1("caf\u00e9") });
+    commit("branch: one invalid byte", () =>
+      writeFileSync(join(root, "menu.txt"), latin1("caf\u00e8")),
+    );
+    const first = key();
+    commit("branch: another invalid byte", () =>
+      writeFileSync(join(root, "menu.txt"), latin1("caf\u00ea")),
+    );
+    expect(key()).not.toBe(first);
+  });
+
   it("reads what is on disk, not what the index says", () => {
     repo({ [DOC]: text(lines(10)) });
     commit("branch", () => replace(DOC, 5, "branch's line 5"));
@@ -327,6 +341,7 @@ describe("branch change key", () => {
     expect(hunkText(diff.replace("@@ -5,3 +5,3", "@@ -1,3 +1,3"), base)).toMatch(/^@@ 0\n/);
     expect(hunkText("diff --git a/x b/x\nold mode 100644\nnew mode 100755\n", base)).toBe("");
     expect(isBinary("a\0b")).toBe(true);
+    expect(isBinary("caf\uFFFD x\n")).toBe(true);
     expect(isBinary("a\nb\n")).toBe(false);
     const side = (mode, oid) => ({ mode, oid });
     expect(fileEntry(null, side("100644", "1"), null)).toBe("add 100644 1");

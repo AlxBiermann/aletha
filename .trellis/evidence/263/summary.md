@@ -4,7 +4,7 @@ Until now a proof and a review went stale whenever `main` changed any line of a 
 
 ## Changes
 
-- A new key for proofs (`changeHash`) and the review record (`changedHash`): per changed file, the PR's own hunks with 3 lines of context against the point where it branched from `main`, each with the place in the file it sits at (so moving a reviewed edit elsewhere counts as a change); added, deleted, binary and symlinked files count with their whole content. Your git settings and diff options cannot change the key.
+- A new key for proofs (`changeHash`) and the review record (`changedHash`): per changed file, the PR's own hunks with 3 lines of context against the point where it branched from `main`, each with the place in the file it sits at (so moving a reviewed edit elsewhere counts as a change); added, deleted, binary, symlinked and non-UTF-8 files count with their whole content. Your global git settings and diff options cannot change the key; only the repo's own attribute files shape the file contents it reads.
 - The `evidence` and `review` checks accept both the new key and the old one (whole content of the changed files) while the old one still matches, so no open PR turns red when this merges.
 - New records get the new key only once `main` has it; this PR's own records carry the old key, so today's `gate` on `main` can judge it.
 - When `main` moves while an armed PR waits, `ship` now also updates the PR on GitHub if `main` changed a shared file away from the PR's changes, checked with a trial merge that never touches the working copy. It prints `ship: main changed <files> away from this branch's hunks; proofs and review stay current`.

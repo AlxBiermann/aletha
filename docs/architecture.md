@@ -931,8 +931,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   reduced to `@@` and the number of the place in the merge base's version that holds the hunk's
   old lines (so moving an edit to another place with the same lines around it changes the key),
   every other line verbatim (whitespace included), plus its mode on both sides; an added file by
-  its whole content, a deleted one by the merge base's version, a binary file (a NUL byte on either
-  side), a symlink or a type change by both sides whole. A blob-to-blob diff has no path, so no
+  its whole content, a deleted one by the merge base's version, a binary file (a NUL byte or a
+  byte sequence that is not UTF-8 on either side, which a UTF-8 reader could not tell apart), a
+  symlink or a type change by both sides whole. A blob-to-blob diff has no path, so no
   attribute shapes it; every diff option config could change is pinned (`DIFF_OPTIONS`), the
   user's and the system's attributes files are off, and `GIT_DIFF_OPTS` and `GIT_EXTERNAL_DIFF`
   are removed. Only the repo's own `.gitattributes` and a clone's `.git/info/attributes` still

@@ -84,9 +84,13 @@ function splitZ(out) {
   return out.split("\0").filter((entry) => entry !== "");
 }
 
-/** Whether a blob's text counts as binary: it holds a NUL byte. Pure. */
+/**
+ * Whether a blob's text (read as UTF-8) counts as binary, keyed by its whole content: it holds a
+ * NUL byte, or U+FFFD, which is where decoding replaced bytes that are not UTF-8 (so two different
+ * invalid bytes would read the same); a real U+FFFD only costs a whole-file entry. Pure.
+ */
 export function isBinary(text) {
-  return text.includes("\0");
+  return text.includes("\0") || text.includes("\uFFFD");
 }
 
 /**
