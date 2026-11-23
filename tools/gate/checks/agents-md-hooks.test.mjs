@@ -1,0 +1,162 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  HARNESS_FILES,
+  claudeHookScripts,
+  codeStrings,
+  hookErrors,
+  nodeScript,
+  ompHookScripts,
+} from "./agents-md-hooks.mjs";
+
+const ROOT = join(import.meta.dirname, "..", "..", "..");
+const repoFile = (path) => readFileSync(join(ROOT, path), "utf8");
+
+function settings(hooks, extra = {}) {
+  return JSON.stringify({ hooks, ...extra });
+}
+
+const stopEntry = { type: "command", command: 'node "$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs"' };
+
+describe("nodeScript", () => {
+  it("returns the script node runs, without the project directory", () => {
+    expect(nodeScript('node "$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs" --harness claude')).toBe(
+      "tools/hooks/stop.mjs",
+    );
+    expect(nodeScript("node ${CLAUDE_PROJECT_DIR}/tools/hooks/stop.mjs")).toBe(
+      "tools/hooks/stop.mjs",
+    );
+    expect(nodeScript("/usr/bin/node --no-warnings ./tools/hooks/a.mjs")).toBe("tools/hooks/a.mjs");
+    expect(nodeScript("node 'tools/hooks/a b.mjs'")).toBe("tools/hooks/a b.mjs");
+  });
+
+  it("returns null for another program, a script in a later command, or no script", () => {
+    expect(nodeScript("bash tools/hooks/stop.mjs")).toBeNull();
+    expect(nodeScript("true && node tools/hooks/stop.mjs")).toBeNull();
+    expect(nodeScript("nodejs tools/hooks/stop.mjs")).toBeNull();
+    expect(nodeScript("node --version")).toBeNull();
+    expect(nodeScript("")).toBeNull();
+  });
+});
+
+describe("claudeHookScripts", () => {
+  it("reads the scripts of this repo's settings", () => {
+    expect(claudeHookScripts(repoFile(".claude/settings.json"))).toEqual({
+      scripts: ["tools/hooks/stop.mjs", "tools/hooks/command-guard.mjs"],
+      error: null,
+    });
+  });
+
+  it("counts only command entries under hooks.<Event>[].hooks", () => {
+    const text = settings(
+      {
+        Stop: [{ hooks: [{ type: "prompt", command: "node tools/hooks/a.mjs" }] }],
+        PreToolUse: [
+          { matcher: "Bash", hooks: [stopEntry, { type: "command" }, "node tools/hooks/b.mjs"] },
+          { hooks: { type: "command", command: "node tools/hooks/c.mjs" } },
+        ],
+        Notification: { hooks: [{ type: "command", command: "node tools/hooks/d.mjs" }] },
+      },
+      { note: "node tools/hooks/e.mjs", env: { X: "node tools/hooks/f.mjs" } },
+    );
+    expect(claudeHookScripts(text)).toEqual({ scripts: ["tools/hooks/stop.mjs"], error: null });
+  });
+
+  it("does not count a script named as an argument of another hook's command", () => {
+    const entry = {
+      type: "command",
+      command: 'node "$CLAUDE_PROJECT_DIR/tools/hooks/command-guard.mjs" tools/hooks/stop.mjs',
+    };
+    expect(claudeHookScripts(settings({ PreToolUse: [{ hooks: [entry] }] })).scripts).toEqual([
+      "tools/hooks/command-guard.mjs",
+    ]);
+  });
+
+  it("reports text that is no JSON, and finds nothing without hooks", () => {
+    expect(claudeHookScripts("{ nope")).toEqual({
+      scripts: [],
+      error: expect.stringMatching(/^is not valid JSON \(.+\)$/),
+    });
+    expect(claudeHookScripts("[]")).toEqual({ scripts: [], error: null });
+    expect(claudeHookScripts('{"hooks": null}')).toEqual({ scripts: [], error: null });
+  });
+});
+
+describe("codeStrings", () => {
+  it("returns literal values outside line and block comments", () => {
+    const source = [
+      'import x from "a.mjs"; // "b.mjs"',
+      "/* 'c.mjs'",
+      "   still a comment */ const y = 'd\\'s.mjs';",
+      "const url = `e/${y}.mjs`; const z = a / b / c;",
+      'const s = "f // not a comment"; /* unclosed "g.mjs"',
+    ].join("\n");
+    expect(codeStrings(source)).toEqual(["a.mjs", "d's.mjs", "e/${y}.mjs", "f // not a comment"]);
+  });
+});
+
+describe("ompHookScripts", () => {
+  it("reads the scripts this repo's omp extension names", () => {
+    expect(ompHookScripts(repoFile(".omp/hooks/pre/trellis.ts"))).toEqual([
+      "tools/hooks/command-guard.mjs",
+      "tools/hooks/stop.mjs",
+    ]);
+  });
+
+  it("does not count a script named only in a comment or in a longer path", () => {
+    const source = [
+      "// tools/hooks/stop.mjs",
+      '/* spawn("tools/hooks/stop.mjs") */',
+      'const other = "tools/hooks/stop.mjs.bak";',
+      'const near = "tools/hooks/sub/stop.mjs";',
+      'const mine = "../../../tools/hooks/guard.mjs";',
+    ].join("\n");
+    expect(ompHookScripts(source)).toEqual(["tools/hooks/guard.mjs"]);
+  });
+});
+
+describe("hookErrors", () => {
+  const wired = {
+    files: ["stop"],
+    contents: {
+      ".claude/settings.json": settings({ Stop: [{ hooks: [stopEntry] }] }),
+      ".omp/hooks/pre/trellis.ts": 'spawnSync("node", ["../../../tools/hooks/stop.mjs"]);',
+    },
+  };
+
+  it("lists the harness files this repo ships", () => {
+    expect(HARNESS_FILES).toEqual([".claude/settings.json", ".omp/hooks/pre/trellis.ts"]);
+  });
+
+  it("accepts a hook that exists and both harnesses register", () => {
+    expect(hookErrors("stop", wired)).toEqual([]);
+  });
+
+  it("names the token, the file without an entry, and the fix", () => {
+    const hooks = {
+      files: [],
+      contents: {
+        ".claude/settings.json": settings({}, { note: "node tools/hooks/stop.mjs" }),
+        ".omp/hooks/pre/trellis.ts": "// tools/hooks/stop.mjs\n",
+      },
+    };
+    expect(hookErrors("stop", hooks)).toEqual([
+      "hook:stop: tools/hooks/stop.mjs does not exist; fix: add the script or drop the token",
+      'hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\""} to a "hooks" event\'s "hooks" list, or drop the token',
+      'hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+    ]);
+  });
+
+  it("names a missing harness file and settings that are no JSON", () => {
+    const hooks = { files: ["stop"], contents: { ".claude/settings.json": "{" } };
+    const errors = hookErrors("stop", hooks);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatch(
+      /^hook:stop: \.claude\/settings\.json is not valid JSON \(.+\); fix: repair the file$/,
+    );
+    expect(errors[1]).toBe(
+      'hook:stop: .omp/hooks/pre/trellis.ts is missing; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+    );
+  });
+});
