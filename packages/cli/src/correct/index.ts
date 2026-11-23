@@ -4,7 +4,7 @@ import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
 import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
-import { runPropose } from "./propose.ts";
+import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 
 const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
@@ -76,15 +76,28 @@ export function correctCommand(): Command {
   return correct;
 }
 
-/** `trellis correct propose <file> [--file <queue>]`. */
+/**
+ * `trellis correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>]
+ * [--no-run]`.
+ */
 function proposeCommand(): Command {
   return new Command("propose")
     .description(
-      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history; never runs its check`,
+      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history, then run its check in temporary copies: it must exit non-zero at the cited commit (check files overlaid) and 0 on the working tree`,
     )
     .argument("<file>", "proposal file, relative to the working directory")
     .option("--file <path>", FILE_HELP)
-    .action((file: string, options: ProposeOptions) => {
-      process.exitCode = runPropose(file, options);
+    .option(
+      "--timeout <seconds>",
+      "seconds setup and the check may each run; then their process group is killed",
+      DEFAULT_TIMEOUT,
+    )
+    .option(
+      "--transcripts <dir>",
+      "write each side's full output to <dir>/fails-at.txt and <dir>/working-tree.txt",
+    )
+    .option("--no-run", "validate only; copy and run nothing")
+    .action(async (file: string, options: ProposeOptions) => {
+      process.exitCode = await runPropose(file, options);
     });
 }
