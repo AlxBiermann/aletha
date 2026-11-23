@@ -30,6 +30,11 @@ A classified or dismissed line stays in the queue. `collect` skips every `source
 whatever its class: delete the line and the next `collect` adds the signal again as
 `unclassified`. For the same reason, do not change `source`.
 
+A merge of two branches can leave both versions of a triaged line: the queue merges with
+`merge=union`, which keeps the old `unclassified` line next to its classified or dismissed
+version. An `unclassified` line whose `source` also appears on a classified or dismissed line is
+such a leftover: delete it instead of triaging it again, or the signal counts twice.
+
 ## Lines from before `unclassified`
 
 Entries collected before #289 carry the kind of signal as their class (`revert`,

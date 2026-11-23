@@ -265,7 +265,7 @@ describe("trellis correct collect: reverts", () => {
     expect(read(join(repo, QUEUE))).toBe(queue);
   });
 
-  it("P2: skips an entry queued before the unclassified class, which still has its kind as class", () => {
+  it("P2: skips a source already queued under any class: one from before unclassified, a dismissed one", () => {
     const { repo, newRevert } = revertRepo();
     const legacy = JSON.stringify({
       date: "2026-11-02",
@@ -274,11 +274,20 @@ describe("trellis correct collect: reverts", () => {
       note: 'Revert "feat: change"',
       rule: null,
     });
-    writeFileSync(join(repo, "q.jsonl"), `${legacy}\n`);
-    expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "q.jsonl").stdout).toBe(
-      `correct collect: 0 entries added to q.jsonl (0 revert, 0 workaround comment), 1 already queued; main since 2026-01-01\n`,
-    );
-    expect(read(join(repo, "q.jsonl"))).toBe(`${legacy}\n`);
+    const dismissed = JSON.stringify({
+      date: "2026-11-02",
+      class: "dismissed",
+      source: newRevert,
+      note: "A planned rollback of the change, not a mistake.",
+      rule: null,
+    });
+    for (const line of [legacy, dismissed]) {
+      writeFileSync(join(repo, "q.jsonl"), `${line}\n`);
+      expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "q.jsonl").stdout).toBe(
+        `correct collect: 0 entries added to q.jsonl (0 revert, 0 workaround comment), 1 already queued; main since 2026-01-01\n`,
+      );
+      expect(read(join(repo, "q.jsonl"))).toBe(`${line}\n`);
+    }
   });
 
   it("P2: recognises a revert by its subject alone and by its body alone", () => {

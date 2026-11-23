@@ -99,8 +99,9 @@ byte-identical. The shared validator cases live in `fixtures/corrections/cases.j
 - A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
-  runtime for the same reason. A collected note (comment remark or revert subject) is clipped to
-  200 characters and then cut before its first tagged marker, so the note holds none; the
+  runtime for the same reason. The text of a collected note after its kind prefix (`revert: `,
+  `workaround comment: `), the comment remark or revert subject, is clipped to 200 characters and
+  then cut before its first tagged marker, so the note holds none; the
   `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds one
   (without a GitHub origin), in a committed queue other than the one being collected, is collected
   like any other file's line.

@@ -4,7 +4,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
   SIGNAL_PREFIXES,
+  UNCLASSIFIED,
   awaitingTriage,
   collectCorrections,
   formatCorrectionIssue,
@@ -246,7 +248,7 @@ function report({ file }: { readonly file?: string | undefined }): void {
   const waiting = awaitingTriage(entries);
   if (waiting > 0) {
     console.log(
-      `triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} unclassified; give each a class or dismissed (${TRIAGE_GUIDE})`,
+      `triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} ${UNCLASSIFIED}; give each a class or ${DISMISSED} (${TRIAGE_GUIDE})`,
     );
   }
 }
