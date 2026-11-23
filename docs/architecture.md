@@ -1316,14 +1316,19 @@ only adds a folder. The Vite/React fixture came first (#161).
   workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
   the folder installs the root workspace instead. The root workspace (`packages/*`) and lockfile
   stay untouched, so fixtures add nothing to the root install, `gate` or `gate-exec`.
-- **Agent paths, for now.** Fixture folders are agent paths (`fixtures/**`). No fixture holds a
-  protected name (`tsconfig*.json`, `.npmrc`, `eslint.config.*`, `AGENTS.md`, `CLAUDE.md`,
-  `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX
-  in `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`).
-  Build output stays git-ignored. A fixture's manifest, workspace file and lockfile are agent
-  paths too, outside `ci:audit` (root lockfile only), until #216 makes them owner paths; so is a
-  fixture-level `.pnpmfile.*` (the policy protects it only at the root), which runs during
-  `pnpm install` even with `--ignore-scripts`, and #216 covers it too.
+- **What needs the owner.** Fixture folders sit inside the agent path `fixtures/**`, but the files
+  that decide what a fixture installs need the owner (#216): its manifest
+  `fixtures/reference/*/package.json` (the file the `discover` job finds, with the `smoke` script,
+  `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
+  `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
+  auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
+  the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
+  no cache, and they cannot change what is installed. No fixture holds another protected name
+  (`tsconfig*.json`, `eslint.config.*`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, a folder named
+  `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files (root ESLint
+  lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays git-ignored.
+  A fixture's lockfile stays outside `ci:audit` (root lockfile only).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
