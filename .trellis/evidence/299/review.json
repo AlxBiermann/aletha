@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 299,
+  "reviewer": "omp task Ticket299.Review299",
+  "changedHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/correct/propose.ts",
+      "line": 155,
+      "summary": "Paths that end up inside `.git` are accepted with exit 0 (reproduced in a temp repo): `gl/config` through an in-repo symlink `gl -> .git`, the case variant `.GIT/config` on macOS's case-insensitive filesystem, and nested ones like `sub/.git/config`; the check at lines 139-142 only looks at the path text, and the realpath check only catches paths that leave the repo. Fix: refuse a path unless `realpathSync.native(full)` equals `join(realpathSync.native(root), posix.normalize(path))` (no symlink on the way, case as on disk), refuse any `.git` path segment, and add a rejecting case for each to propose.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose.ts",
+      "line": 118,
+      "summary": "`failsAt.commit` set to an annotated tag object's SHA passes: `rev-parse --verify <sha>^{commit}` resolves the tag to its commit and `merge-base` does the same, so `propose` prints `fails at <tag sha>, an ancestor of HEAD` although the SHA is not a commit (reproduced); fix by requiring the `rev-parse` stdout to equal `sha` and add that case to the commit-refusal test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/correct-propose.md",
+      "line": 24,
+      "summary": "The feature map says a missing file, invalid JSON or a schema problem all print `<file> is invalid; check not run` with key lines and a `fix:` line, but the first two print `cannot read <file>: no such file` and `<file> is not valid JSON (…)` with no `fix:` line; name each message separately.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-proposal.ts",
+      "line": 70,
+      "summary": "`check.files` 'no path twice' compares the raw text, so `checks/a.mjs` and `./checks/a.mjs` both pass (reproduced); compare `posix.normalize`d paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-proposal.ts",
+      "line": 16,
+      "summary": "`PROPOSALS_DIR` is exported through `packages/core/src/index.ts` but nothing imports it, while the `propose` description in `packages/cli/src/correct/index.ts` writes `.trellis/proposals/<class>.json` out by hand; use the constant there or drop the export.",
+      "resolution": "fixed"
+    }
+  ]
+}

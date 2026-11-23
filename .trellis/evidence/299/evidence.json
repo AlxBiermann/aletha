@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 299,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The worked example test-timeout-under-load (#167, #200; failing at e9d98eb, an ancestor of HEAD) validates against this repo's history",
+      "command": "node packages/cli/src/bin.ts correct propose fixtures/corrections/proposals/test-timeout-under-load.json --file fixtures/corrections/proposals/corrections.jsonl",
+      "expectExit": 0,
+      "expectOutput": "2 occurrences \\(AlxBiermann/trellis#167, AlxBiermann/trellis#200\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/299/P1.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    },
+    {
+      "id": "P2",
+      "claim": "The class as the queue held it (#167 alone) is refused with 1 occurrence",
+      "command": "node packages/cli/src/bin.ts correct propose fixtures/corrections/proposals/one-occurrence.json --file fixtures/corrections/proposals/corrections.jsonl",
+      "expectExit": 1,
+      "expectOutput": "sources: 1 occurrence \\(AlxBiermann/trellis#167\\) of test-timeout-under-load",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/299/P2.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    },
+    {
+      "id": "P3",
+      "claim": "A proposal at level doc is refused by the key level",
+      "command": "node packages/cli/src/bin.ts correct propose fixtures/corrections/proposals/doc-level.json --file fixtures/corrections/proposals/corrections.jsonl",
+      "expectExit": 1,
+      "expectOutput": "^  level: must be one of architecture, type, lint, ci, test \\(no doc",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/299/P3.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    },
+    {
+      "id": "P4",
+      "claim": "The driver checks one valid proposal and each refusal in temp repos, and that the repository is unchanged afterwards",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "failsAt\\.commit: [0-9a-f]{40} is not a strict ancestor of HEAD",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/299/P4.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    },
+    {
+      "id": "P5",
+      "claim": "Schema (check command as text), occurrence keys, report counting occurrences, and report and propose agreeing on every class are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-proposal.test.ts packages/core/src/correction.test.ts packages/cli/src/correct/propose.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/299/P5.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/299/P6.txt",
+      "sourceHash": "c4358e5ab7c56c2d820cfce61597840b286e2ee607da27ae006deeb499965ab8",
+      "changeHash": "fcfbc6a4b5302f0c6e1e46bb3e31358711abfbeff542fe48aa232980ad234fd2"
+    }
+  ]
+}
