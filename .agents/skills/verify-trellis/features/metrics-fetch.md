@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/github-snapshot*"
   - "packages/cli/src/metrics/fetch*"
-  - "packages/cli/src/metrics/github-api.ts"
+  - "packages/cli/src/github/**"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
@@ -110,9 +110,10 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
 ## Gotchas
 
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
-  (`packages/cli/src/metrics/fetch.test.ts`) a stub `fetch`. They cover the per-day split with
-  `Link` pages, a day above 1000 runs, a same-host redirect (followed and counted), a next page on
-  another host, the rate limits and the partial write, `GH_TOKEN` and GitHub Enterprise Server.
+  (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
+  client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000
+  runs, a same-host redirect (followed and counted), a next page on another host, the rate limits
+  and the partial write, `GH_TOKEN` and GitHub Enterprise Server.
 - GitHub clears a run's `pull_requests` once the PR's branch is deleted, so runs are matched to
   PRs by `headBranch`/`headSha` against `headRefName`/`headSha`, never by `pull_requests`.
 - The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and
