@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <title>Trellis reference app</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="renderer.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Trellis reference app</h1>
+      <p id="version"></p>
+      <button type="button" id="counter">Count: 0</button>
+      <section aria-label="Todos">
+        <h2>Todos</h2>
+        <form id="todo-form">
+          <label for="new-todo">New todo</label>
+          <input id="new-todo" />
+          <button type="submit">Add</button>
+        </form>
+        <p id="todo-error" role="alert" hidden></p>
+        <ul id="todos"></ul>
+      </section>
+      <label><input type="checkbox" id="dark-mode" /> Dark mode</label>
+    </main>
+  </body>
+</html>
