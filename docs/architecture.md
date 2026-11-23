@@ -567,8 +567,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   298 to 457 (median 375; its evidence re-run step varies with each ticket's proofs). After, on
   #281's own PR (run 45195628648, 2026-11-23 14:34 UTC): the runner reported 2 cores, `test` took
   309.7 s with `--maxWorkers=2`, the job 553 s (of which 175 s for the browser install, usually
-  14 s). That is no measurable gain: the eight other `gate` runs of 14:04 to 14:36 UTC (pull
-  requests and `main`, one worker) took 225.8 to 356.5 s (median 302.6) for `test`, so the runner
+  14 s). That is no measurable gain: the nine other `gate` runs of 14:04 to 14:36 UTC (pull
+  requests and `main`, one worker) took 225.8 to 356.5 s (median 269.5) for `test`, so the runner
   varies by more than the second worker saves. Most likely the suite's time goes into the
   processes its tests spawn, which already used the second core beside the one worker (not
   measured per process); that cost is what #303 and per-file fixture reuse cut.
