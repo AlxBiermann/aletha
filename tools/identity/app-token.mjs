@@ -15,11 +15,12 @@ import { constants, homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
+import { fileTokenSource } from "./token-file.mjs";
 
 /** Environment variable naming the App config file; proofs get a path that cannot exist. */
 export const CONFIG_ENV = "TRELLIS_APP_CONFIG";
 const DEFAULT_CONFIG = join(homedir(), ".config", "trellis", "agent-app.json");
-const CONFIG_KEYS = ["appId", "privateKeyFile", "installationId"];
+const CONFIG_KEYS = ["appId", "privateKeyFile", "tokenFile", "installationId"];
 const USAGE =
   "usage: node tools/identity/app-token.mjs check | exec -- <cmd> [args…] | git-credential <op>";
 
@@ -54,18 +55,26 @@ function configError(key, problem) {
   return new Error(`App config: "${key}" ${problem}`);
 }
 
+/** An absolute path, or absent; the value is never echoed. */
+function optionalPath(value) {
+  return value === undefined || (typeof value === "string" && isAbsolute(value))
+    ? null
+    : "must be an absolute path (no ~)";
+}
+
 /** Field checks of the config; each returns a problem or null. Values are never echoed. */
 const CONFIG_FIELDS = {
   appId: (value) => (isPositiveInteger(value) ? null : "must be a positive integer"),
-  privateKeyFile: (value) =>
-    typeof value === "string" && isAbsolute(value) ? null : "must be an absolute path (no ~)",
+  privateKeyFile: optionalPath,
+  tokenFile: optionalPath,
   installationId: (value) =>
     value === undefined || isPositiveInteger(value) ? null : "must be a positive integer when set",
 };
 
 /**
- * Parses the App config text `{ appId, privateKeyFile, installationId? }`. Throws naming the key
- * path; unknown keys are refused. Pure.
+ * Parses the App config text `{ appId, privateKeyFile | tokenFile, installationId? }`: exactly one
+ * token source, the App's key (signed here) or the token file an isolated session's launcher keeps
+ * current (#132, `token-file.mjs`). Throws naming the key path; unknown keys are refused. Pure.
  */
 export function parseAppConfig(text) {
   let value;
@@ -83,12 +92,15 @@ export function parseAppConfig(text) {
     const problem = check(value[key]);
     if (problem !== null) throw configError(key, problem);
   }
-  const { appId, privateKeyFile, installationId } = value;
-  return { appId, privateKeyFile, ...(installationId === undefined ? {} : { installationId }) };
+  if ((value.privateKeyFile === undefined) === (value.tokenFile === undefined)) {
+    throw configError("privateKeyFile", 'or "tokenFile" is required, exactly one of them');
+  }
+  const present = CONFIG_KEYS.filter((key) => value[key] !== undefined);
+  return Object.fromEntries(present.map((key) => [key, value[key]]));
 }
 
 /** Reads and parses the config at `path`; a missing file names the path and nothing else. */
-function readConfig(path) {
+export function readAppConfig(path) {
   let text;
   try {
     text = readFileSync(path, "utf8");
@@ -322,10 +334,14 @@ export function appConfigPath(env) {
 /**
  * The token getter of this checkout (`tokenSource`, refreshed `marginMs` before expiry): config,
  * key and `policy.board.repo`. Each value also carries the config's `appId`. The only code that
- * reads the App's private key.
+ * reads the App's private key. A config with `tokenFile` (inside an isolated session, #132) reads
+ * the token the launcher keeps current instead and never needs a key.
  */
 export function appTokenSource({ env, http, marginMs }) {
-  const config = readConfig(appConfigPath(env));
+  const config = readAppConfig(appConfigPath(env));
+  if (config.tokenFile !== undefined) {
+    return fileTokenSource({ file: config.tokenFile, marginMs: marginMs ?? REFRESH_MARGIN_MS });
+  }
   const key = readPrivateKey(config.privateKeyFile);
   const repo = loadPolicy(ROOT).board.repo;
   const mint = async (now) => ({
