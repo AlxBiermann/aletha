@@ -1,0 +1,1 @@
+smoke failed: next: next is not installed; run `pnpm --dir fixtures/reference/next install --frozen-lockfile --ignore-scripts`
