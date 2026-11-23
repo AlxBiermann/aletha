@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 314,
+  "hash": "215c2729645fc141516efe0eae1ad3e201cfd7f191f84ab315561603e127dccb",
+  "criteria": "- [ ] **P1** A pair that clears is read again and passes: `pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"a status change in flight\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; with a stub world switch that removes the old label after the first read (the other process's `DELETE`), `items()` returns the issue with its new status after two `issue list` calls and one recorded pause of 3000 ms, and `item(n)` does the same with two `issue view` calls.\n- [ ] **P2** A pair that stays still refuses: `pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"two status labels refuse every read\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; `items()` and `item(n)` throw a refusal naming the issue and both labels and containing `seen on 4 reads over 9 s`, after 4 reads and the pauses `[3000, 3000, 3000]`.\n- [ ] **P3** Anything else refuses at once: `pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"refuses without reading again\"` exits 0 with output matching `Tests +[1-9][0-9]* passed`; an issue with three `status:` labels, one with an unknown `status:` label, and one with a status pair plus an unknown `size:` label each make `items()` refuse after one `issue list` call with no pause recorded.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

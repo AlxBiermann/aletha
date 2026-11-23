@@ -1,7 +1,10 @@
 // The rule for proof commands (#226): a proof never runs the test suite on this checkout. The exec
 // gate runs it once per tree (`gate-exec` in CI, the pre-push hook's gate in `ship`); a proof that
 // runs it again doubles the slowest step (docs/architecture.md, "`gate-exec` time").
-// `tools/evidence.mjs run` refuses such a command before it executes; `rerun` does not apply it.
+// `tools/evidence.mjs run` refuses such a command before it executes. Since #229 the rule also
+// holds for a stored bundle (`storedRunRefusals`): the gate's `evidence` check refuses its runs as
+// data, and `rerun` (also `rerun --check` in `gate-exec`) refuses before executing any of them. Both
+// read only the bundle of the branch's own ticket, so records of earlier tickets are never judged.
 //
 // The command is split into simple commands at unquoted `;`, `&&`, `||`, `|`, `&`, newlines and
 // parentheses, with quotes and backslashes resolved and redirections (`2>&1`, `> out.txt`) dropped;
@@ -238,24 +241,48 @@ function shellText(words) {
 }
 
 /**
- * Why `command`, captured as a proof expecting exit `expectExit`, is refused, or null when it is
- * not: it runs this checkout's gate with the `test` check selected (no `--phase` and no `--only`,
- * `--phase exec`, or an `--only` list with `test` and no `--phase static`; `--root` is another
- * tree), or vitest without a file filter. A proof expecting a non-zero exit is a rejecting case
- * and never refused. Pure.
+ * The simple command of `command` that runs the test suite on this checkout, as text, with the
+ * replacements the rule names, or null: this checkout's gate with the `test` check selected (no
+ * `--phase` and no `--only`, `--phase exec`, or an `--only` list with `test` and no
+ * `--phase static`; `--root` is another tree), or vitest without a file filter. A proof expecting
+ * a non-zero exit is a rejecting case and never refused. Pure.
  */
-export function proofRefusal(command, expectExit = 0) {
+function suiteRun(command, expectExit) {
   if (expectExit !== 0) return null;
   for (const words of simpleCommands(command).map(commandWords)) {
     const replacement = gateFinding(words) ?? vitestFinding(words);
-    if (replacement === null) continue;
-    const named = `\`${shellText(words)}\``;
-    return [
-      `${named} runs the test suite on this checkout, and the exec gate already runs it once (\`gate-exec\` in CI, the pre-push hook in \`ship\`): no proof runs it again.`,
-      `capture instead: ${replacement[0]}`,
-      ...replacement.slice(1).map((line) => `  ${line}`),
-      `A frozen criterion that names ${named} is captured with the replacement: no criteria change (\`coverage\` compares proof ids and the frozen criteria text, not commands); say so in summary.md under "Risks and deviations".`,
-    ].join("\n");
+    if (replacement !== null) return { named: `\`${shellText(words)}\``, replacement };
   }
   return null;
+}
+
+/**
+ * Why `command`, captured as a proof expecting exit `expectExit`, is refused (`suiteRun`), or null
+ * when it is not. Pure.
+ */
+export function proofRefusal(command, expectExit = 0) {
+  const found = suiteRun(command, expectExit);
+  if (found === null) return null;
+  const { named, replacement } = found;
+  return [
+    `${named} runs the test suite on this checkout, and the exec gate already runs it once (\`gate-exec\` in CI, the pre-push hook in \`ship\`): no proof runs it again.`,
+    `capture instead: ${replacement[0]}`,
+    ...replacement.slice(1).map((line) => `  ${line}`),
+    `A frozen criterion that names ${named} is captured with the replacement: no criteria change (\`coverage\` compares proof ids and the frozen criteria text, not commands); say so in summary.md under "Risks and deviations".`,
+  ].join("\n");
+}
+
+/**
+ * One line per stored run of `runs` (the bundle `file`) that the rule refuses (`suiteRun` of its
+ * `command` and `expectExit`), naming the run, the command and the re-capture. Pure.
+ */
+export function storedRunRefusals(file, runs) {
+  return runs.flatMap(({ id, command, expectExit }) => {
+    const found = suiteRun(command, expectExit);
+    if (found === null) return [];
+    const capture = `node tools/evidence.mjs run ${id} "<claim>" -- <command>`;
+    return [
+      `${file}: ${id}: runs the test suite on this tree (${found.named}), which the exec gate already runs once; re-capture it with ${capture}, the command: ${found.replacement.join(" ")}; a frozen criterion that names it needs no criteria change (say so in summary.md)`,
+    ];
+  });
 }

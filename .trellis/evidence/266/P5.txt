@@ -1,0 +1,1 @@
+::error::fixture probe: pnpm audit exited 0 without its summary line

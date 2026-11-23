@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 57,
+  "reviewer": "omp task Ticket57.Review57",
+  "changedHash": "2b7c3fb7d476daf102bff014416baa2b7140e3cbb96fd5969155106e27405d19",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 46,
+      "summary": "Step 9 lists ship's order as 're-runs the proofs, commits .trellis/evidence/<N>/, merges origin/main, waits for CI and the merge'. ship merges origin/main first, then re-runs and commits the evidence, and on the human path it waits for the checks but not for the merge. Fix: 'merges origin/main, re-runs the proofs, commits .trellis/evidence/<N>/, pushes, waits for CI (and, when it may merge, for the merge)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 69,
+      "summary": "'while it waits on an armed PR, it stops the same way when main changed one of your files' is wrong twice. It stops only when main changed lines inside or within 3 lines of your hunks (or the trial merge fails); when main changed other parts of your files, ship updates the PR on GitHub and keeps waiting. When the local merge is clean, it stops after merging (not pushed) with no conflict, and the step is a re-review round, not 'resolve by hand'. Fix: limit 'resolve by hand' to the conflict case and say that the clean case needs only the re-review round and another ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 73,
+      "summary": "'run it again; it picks up where GitHub is and pushes nothing for an unchanged branch' is false in the case it describes. ship stops with the PR armed when main kept moving (catch-up limit), so the re-ship merges origin/main locally and pushes. The tool's own message already gives the next step. Fix: delete the bullet, or drop 'pushes nothing for an unchanged branch'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 42,
+      "summary": "'again in CI on plain Ubuntu without network' is not true of the tools: proofs run with no network isolation, and the same gate-exec job downloads Playwright just before rerunning them. Fix: 'without a GitHub token, so it must not need the network: no gh, no rg (use grep)'. The same wrong claim is in docs/architecture.md:1764 (out of this ticket's scope).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 37,
+      "summary": "Lost guidance no tool gives: the old step said ship already writes how to merge under 'What you need to do', so '## After merge' must not repeat it. lintSummary does not catch an 'approve and merge' bullet. Fix: add '(not the merge itself: ship adds that)' to the '## After merge' description.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 44,
+      "summary": "Lost warning: the old text said 'never a hand-built mktemp copy'. No tool says it, and a hand-built copy that links node_modules rewrites this repo's install when pnpm runs in it (#102). Fix: append ', never a copy you build by hand (a pnpm command there rewrites this repo's install, #102)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 43,
+      "summary": "'no temp paths in its output' is stated as a rule but nothing enforces it, and evidence.mjs's rerun deliberately tolerates a temp path in the output. Fix: drop it, or limit it to --expect-output patterns.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 10,
+      "summary": "'each step names its section' is untrue: only steps 1, 4, 5 and 9 name a gotchas section. Step 8 does not cite Proofs, which repeats it. Fix: 'steps cite its sections', or add '(gotchas: \"Proofs\")' to step 8.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 45,
+      "summary": "'Commit small conventional commits' sits at step 9, after the review, but an agent commits during step 4 and must commit before step 7. Fix: move the sentence to step 4 and have step 9 say 'commit what is left, then ship'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/57/summary.md",
+      "line": 22,
+      "summary": "'its findings are resolved in the branch' was written before this review finished. Make it true, or reword it, before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/work-ticket/references/gotchas.md",
+      "line": 73,
+      "summary": "'After a clean merge only the re-review round and another ship remain' is not always true. When the review record is not stale (e.g. a Markdown-only branch that needs no review), only another ship remains. When another check is red, it needs a fix first. Fix: 'After a clean merge, do what its message names (usually a re-review round), then ship again'.",
+      "resolution": "fixed"
+    }
+  ]
+}
