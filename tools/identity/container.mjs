@@ -129,14 +129,19 @@ function canonical(path) {
  * What the clone must neither hold nor lie in: the launcher's checkout and its git common dir
  * (for a launcher in a linked worktree, the primary checkout's `.git`, whose config and hooks the
  * host runs). git runs in the launcher's checkout, which the container cannot write, without
- * inherited `GIT_*` variables.
+ * inherited `GIT_*` variables; when it cannot name the common dir, the launcher refuses.
  */
 function launcherPaths(launcherRoot) {
   const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" };
   const args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
   const common = run("git", args, { cwd: launcherRoot, env, replaceEnv: true });
-  const paths = [launcherRoot, ...(common.code === 0 ? [common.stdout.trim()] : [])];
-  return paths.map(canonical).filter((path) => path !== null);
+  const paths = [launcherRoot, common.stdout.trim()].map(canonical);
+  if (common.code !== 0 || paths.includes(null)) {
+    throw new Error(
+      `git rev-parse --git-common-dir in the launcher's checkout ${launcherRoot} exited ${common.code}: ${firstLine(common.out)}; the launcher's git directory is unknown, so no clone can be checked against it`,
+    );
+  }
+  return paths;
 }
 
 /**
