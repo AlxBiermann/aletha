@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 326,
+  "reviewer": "omp task Ticket326.Review326",
+  "changedHash": "dd485f79b9eced3420dfbcfc7049da0a49280e3fc62d646556eff8308006c0f7",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 143,
+      "summary": "checkHold clears c.held before ownerHold reads the reviews, so a failed reviews read (retried by step as #190) skips the after-update approval/arming check for good (reproduced: auto-merge cancelled by the update plus one failed reviews read, no stop, next PR updated); clear c.held only after ownerHold returned and add a test with a failing reviews read at the check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 261,
+      "summary": "After its own update, a PR that ends still waiting (checks not green in 25 min, the 60 min PR limit at line 322, or the 2 min head wait) never runs checkHold, so the next PR is updated without the unmeasured approval/arming check (reproduced: auto-merge cancelled and checks stuck pending, second PR still updated); run checkHold (or stop) before any outcome while c.held is set and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 220,
+      "summary": "When a PR reads BEHIND right after its own update, the check in select runs at once, while GitHub may still be moving the review to the new head (the summary itself calls this asynchronous), which can stop the run falsely and tell the owner to approve again; give it the same settle delay (e.g. wait until UPDATE_HEAD_WAIT_MS has passed since the update) and test that path, which has no rejecting test now.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/326/summary.md",
+      "line": 3,
+      "summary": "The Summary says the approval/auto-merge check runs 'after its first update of each PR', but the code checks after every update of its own (and, per the findings above, not on timeout paths); reword it to match the behaviour.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 153,
+      "summary": "The phase decisions (settled, the checks/merge state and time limits, act) are mixed in with gh reads and are only covered through the integration loop (checklist item 9); pull them into pure exported functions with unit tests, as updateVerdict/summaryLines/exitCode are.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 288,
+      "summary": "A signal or the 3 h limit that hits between two PRs is thrown inside the next PR's keepOne, so a PR that was never read is listed 'the run stopped on …' / 'the run reached its limit' instead of 'not reached'; run guardRun in keepAll before starting a PR.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": 402,
+      "summary": "r.lazy passes liveRunOps' async sleep to lazyPr, whose readMergeState calls ops.sleep without await (harmless today only because select returns early on UNKNOWN); pass a sync sleep or make that path explicit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1204,
+      "summary": "'A PR left alone is skipped with its reason' leaves out that, without a list, a PR left alone at its first read is listed 'left alone' and does not count toward the exit code; say so here.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": null,
+      "summary": "finalHold judges with now:true, so a PR that hits PR_LIMIT_MS (or ends closed) less than HOLD_SETTLE_MS after its own update is judged before GitHub may have moved the approval and can stop the run falsely blaming GitHub; skip the next update instead of judging early (e.g. no update when fewer than HOLD_SETTLE_MS + a poll remain of the PR's 60 min), or wait out the rest of the settle time in finalHold.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current-run.test.mjs",
+      "line": null,
+      "summary": "No test covers finalHold's read-failure stop ('could not read PR #n to confirm …'); add one with failReviews set at the checks timeout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/326/summary.md",
+      "line": null,
+      "summary": "After merge tells the owner to run `node tools/ticket.mjs keep-current 341`, but PR #341 is already MERGED (gh pr view 341, checked 2026-11-23), so that run only skips it as not open and measures nothing; name no fixed PR: have the owner pick one with `node tools/ticket.mjs keep-current --dry-run`, then run `node tools/ticket.mjs keep-current <PR>` on a PR it lists as qualifying that he approved and armed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/keep-current-run.mjs",
+      "line": null,
+      "summary": "A SIGINT/SIGTERM during finalHold's settle sleep ends the sleep early, so the update is judged before HOLD_SETTLE_MS and could stop the run with a false 'GitHub dismissed …' cause; when stopRequested() is set after that sleep, throw the signal's RunStop with left 'update not confirmed' instead of judging.",
+      "resolution": "fixed"
+    }
+  ]
+}
