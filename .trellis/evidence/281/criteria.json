@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 281,
+  "hash": "d4202826b8fbfb5f2997ee9c3116bdbd42069f87187a794b83a3bdc83f5e1a08",
+  "criteria": "- [ ] **P1** The worker count per environment: `pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-workers.test.mjs` exits 0 with output matching `Tests +[1-9][0-9]* passed`; the cases: in CI (`GITHUB_ACTIONS=true`) 2 cores give `--maxWorkers=2`, 4 cores `--maxWorkers=4`, 1 core `--maxWorkers=2`; outside CI 10 cores still give `--maxWorkers=5`; `TRELLIS_TEST_WORKERS=3` gives `--maxWorkers=3` in and outside CI; `TRELLIS_TEST_WORKERS=zero` is refused with the error naming the variable (rejecting case).\n- [ ] **P2** On the runner's two cores the check asks vitest for two workers: `node --input-type=module -e 'const m = await import(\"./tools/gate/checks/test-workers.mjs\"); console.log(m.vitestArgs({ GITHUB_ACTIONS: \"true\" }, 2).args.join(\" \"))'` exits 0 with output matching `^run --config vitest\\.config\\.ts --maxWorkers=2 --reporter=dot$`.\n- [ ] **P3** With `--durations` the `test` check's line names the core count and the worker count, other check lines and the report without `--durations` stay unchanged: `pnpm exec vitest run --config vitest.config.ts tools/gate/run.test.mjs` exits 0 with output matching `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}
