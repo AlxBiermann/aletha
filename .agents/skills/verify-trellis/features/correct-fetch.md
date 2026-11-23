@@ -105,7 +105,8 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   by the pull request's last update, so a kept pull request carries all its reviews and threads,
   also older ones.
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand, so a change to
-  another one's options or help text (as #293's `collect` description, or #299's `propose`)
+  another one's options or help text (as #293's `collect` description, #299's `propose`, or the
+  `--timeout`, `--transcripts` and `--no-run` options #301 gave `propose`)
   drifts this map too: drive `correct-fetch` again and note it here; the snapshot never holds
   review records, which `collect` reads from `.trellis/evidence/<N>/review.json` in git history.
 - `packages/core/src/correction-github.ts` also holds what `collect --github` (#298) makes of a

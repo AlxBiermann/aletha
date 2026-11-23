@@ -1,0 +1,4 @@
+correct propose: test-timeout-under-load: 2 occurrences (AlxBiermann/trellis#167, AlxBiermann/trellis#200); cites e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb, an ancestor of HEAD
+fails at e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb: exit 1
+passes on the working tree: exit 0
+correct propose: test-timeout-under-load: valid

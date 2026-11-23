@@ -36,7 +36,7 @@ import {
 } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
-import { ROOT, run } from "./lib/sh.mjs";
+import { ROOT, run, sleep } from "./lib/sh.mjs";
 import { branchKeys, mergeKeepsKey } from "./lib/change-key.mjs";
 import { branchFiles } from "./lib/source-hash.mjs";
 import {
@@ -49,6 +49,7 @@ import {
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
 import { shipWait, syncBranch } from "./ticket/catch-up.mjs";
+import { KEEP_CURRENT_USAGE, keepCurrent } from "./ticket/keep-current.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
@@ -196,6 +197,7 @@ const USAGE = `usage:
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
+  ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
@@ -282,10 +284,6 @@ class UsageError extends Error {}
 
 function say(text) {
   process.stdout.write(`${text}\n`);
-}
-
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /** The clock, sleep and output of `ship`'s wait loops (`tools/ticket/checks.mjs`). */
@@ -1665,6 +1663,7 @@ const COMMANDS = {
   coverage: cmdCoverage,
   ship: cmdShip,
   block: cmdBlock,
+  "keep-current": keepCurrent,
   "migrate-labels": cmdMigrateLabels,
 };
 
