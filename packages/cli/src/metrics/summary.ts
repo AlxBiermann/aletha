@@ -41,10 +41,10 @@ export interface Summary {
 /**
  * The daily summary of the first-parent history of `ref` in the repository at `cwd`: the reader
  * `trellis metrics summary` prints and `trellis level` reads. Checks `input`, then the GitHub
- * snapshot `github` (a path from `cwd`; it fills the flake-rate columns), before reading git, then
- * refuses like `metrics changes` (outside a repository, shallow or partial clone, unknown ref);
- * every refusal is a `MetricsFailure` whose lines name the option or the fix. Offline; runs
- * nothing from the repository.
+ * snapshot `github` (a path from `cwd`; it fills the flake-rate and lead-time columns), before
+ * reading git, then refuses like `metrics changes` (outside a repository, shallow or partial clone,
+ * unknown ref); every refusal is a `MetricsFailure` whose lines name the option or the fix.
+ * Offline; runs nothing from the repository.
  */
 export function readSummary(
   ref: string,

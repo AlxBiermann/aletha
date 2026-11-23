@@ -3,6 +3,7 @@ covers:
   - "packages/core/src/metrics.ts"
   - "packages/core/src/metrics.test.ts"
   - "packages/core/src/metrics-ci*"
+  - "packages/core/src/metrics-lead-time*"
   - "packages/cli/src/metrics/changes*"
   - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/git.ts"
@@ -48,10 +49,17 @@ status: verified
   `docs/architecture.md`, "Flake rate") of the runs on the branch of the change's PR, created
   from the PR's `createdAt` to its `mergedAt`. The PR is the snapshot PR whose `mergeCommit` is the
   commit, else the one whose number is `pr`; no PR, or one created before the snapshot's `since`:
-  both empty. Text starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
-  `; not compared: no GitHub origin remote`), appends `ci_runs=<n> ci_flaky_runs=<n>` (`-` when
-  empty) to each line and drops the two from the `not measured:` line. Without `--github` the
-  output is byte for byte as before.
+  both empty. It also fills, for a change (`kind` `change`) with a snapshot PR, `opened_at` (the
+  PR's `createdAt`), `started_at` (its `firstCommitAt`, or `opened_at` when that is earlier) and
+  `lead_time_hours` (`merged_at − started_at`, one decimal, rounded half up from whole seconds;
+  definitions in "Lead time"); empty without a first commit, and when negative (skipped). Text
+  starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`), appends
+  `ci_runs=<n> ci_flaky_runs=<n> lead_time_hours=<h>` (`-` when empty) to each line, adds the
+  line
+  `lead time: <m> of <n> changes; <p> without a snapshot PR, <f> without a first commit, <s> skipped (started after the merge)`
+  and drops the filled columns from the `not measured:` line. Without `--github` the output is
+  byte for byte as before.
 - Refusals, exit 1 with nothing on stdout: outside a git repository, a shallow clone
   (`metrics changes: this repository is a shallow clone; …`, naming `git fetch --unshallow`), a
   partial clone (`metrics changes: this repository is a partial clone; …`), an unknown ref
@@ -69,7 +77,7 @@ In any full clone, `trellis metrics changes` prints the merged changes of `main`
 `node packages/cli/src/bin.ts metrics changes …`. `trellis metrics --help` lists it with its
 siblings `summary` and `fetch` (the only one that goes online: `metrics-fetch.md`). With a
 snapshot from `fetch`, `trellis metrics changes --github .trellis/.cache/metrics/github.json`
-adds each change's CI attempts.
+adds each change's CI attempts, when its work started, when its PR opened and its lead time.
 
 ## Driving it with the CLI harness
 
@@ -87,15 +95,24 @@ unknown ref. Then, with `--github` and a copy of `fixtures/metrics/github/snapsh
 to #4 matched by number): the whole text (`ci_runs=2 ci_flaky_runs=1` for #1, a run re-run from
 failure to success, with a run before the PR opened and a `pull_request_target` failure left out;
 `2`/`1` for #2, a failed run and a later passing run of the same commit; `1`/`0` for #3, a
-cancelled attempt then a success; `1`/`0` for #4; `-` for the reverts), the whole CSV with an
-`origin` of `ACME/widgets` (case-insensitive match), the snapshot line without the note, and the
-refusal of `fixtures/metrics/github/invalid-attempts.json` naming `runs.0.attempts`.
+cancelled attempt then a success; `1`/`0` for #4; `-` for the reverts; `lead_time_hours=21.5`
+for #1 from its first commit, `21.0` for #2 from its opening because its first commit is dated
+after it, `25.3` for #3's 25 h 15 min, `-` for #4 without a first commit, and the line
+`lead time: 3 of 4 changes; …`), the whole CSV with an `origin` of `ACME/widgets`
+(case-insensitive match), the snapshot line without the note, and the refusals of
+`fixtures/metrics/github/invalid-attempts.json` naming `runs.0.attempts` and of
+`fixtures/metrics/github/invalid-first-commit.json` naming `pulls.0.firstCommitAt`.
 
 ## Gotchas
 
-- The command reads git only; `--github` adds a snapshot file, read offline. Lead time, CI
-  minutes and the PR's opening time still need it (later tickets); `tokens` has no data source.
-  Their columns stay empty and the text output says so.
+- The command reads git only; `--github` adds a snapshot file, read offline. CI minutes still
+  need it (a later ticket); `tokens` has no data source. Their columns stay empty and the text
+  output says so.
+- Lead time starts at the author date of the PR's first commit, which the client sets and a
+  rebase keeps: a branch built on an old commit looks older than it is. The time a ticket waits
+  in the backlog before `start` is not lead time. `merged_at` is git's committer date, so a PR
+  matched by number to a commit made before the PR's work started gives a negative value: it is
+  left empty and counted as `skipped`.
 - A change's CI runs are matched by its PR's branch and open time, not by the runs'
   `pull_requests` (GitHub empties it once the branch is deleted). Push runs on `main` after the
   merge are not counted for the change; a PR opened before the snapshot's `since` stays empty

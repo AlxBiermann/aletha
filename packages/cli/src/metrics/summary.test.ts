@@ -266,10 +266,22 @@ const snapshotRun = (id: number, createdAt: string, conclusions: string[], headS
   })),
 });
 
+/** A merged PR `number` of `history()` matched by number, opened at `createdAt`. */
+const snapshotPull = (number: number, createdAt: string, firstCommitAt: string) => ({
+  number,
+  headRefName: `agent/${String(number)}-a`,
+  headSha: "1".repeat(40),
+  createdAt,
+  mergedAt: "2026-11-04T00:00:00Z",
+  mergeCommit: null,
+  firstCommitAt,
+});
+
 /**
  * Writes a snapshot of `repo` from 11-02, fetched on 11-08, into a temp dir and returns its path:
  * on 11-02 a run re-run from failure to success (1 flaky of 2), on 11-03 a passing run and a
- * `pull_request_target` failure (left out); `extra` overrides keys.
+ * `pull_request_target` failure (left out); PR #1 (`feat: a`) started 3 h and PR #2 (`feat: b`)
+ * 12 h before their merge; `extra` overrides keys.
  */
 function writeSnapshot(extra: Record<string, unknown> = {}): string {
   const file = join(tempDir(), "github.json");
@@ -278,7 +290,10 @@ function writeSnapshot(extra: Record<string, unknown> = {}): string {
     repo: "acme/widgets",
     since: "2026-11-02",
     fetchedAt: "2026-11-08T00:00:00Z",
-    pulls: [],
+    pulls: [
+      snapshotPull(1, "2026-11-02T08:00:00Z", "2026-11-02T06:00:00Z"),
+      snapshotPull(2, "2026-11-03T12:00:00Z", "2026-11-03T11:59:59Z"),
+    ],
     runs: [
       snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"]),
       snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2"),
@@ -301,7 +316,7 @@ const csvCells = (stdout: string) =>
 describe("trellis metrics summary --github", () => {
   const range = ["--until", "2026-11-04", "--window", "2", "--days", "3"];
 
-  it("fills ci_runs, ci_flaky_runs and flake_rate and leaves every git column as it was", () => {
+  it("fills the flake-rate and lead-time columns and leaves every git column as it was", () => {
     const dir = history();
     const file = writeSnapshot();
     const plain = summary(dir, [...range, "--format", "csv"]);
@@ -313,9 +328,15 @@ describe("trellis metrics summary --github", () => {
       ["3", "1", "0.3333"],
       ["1", "0", "0.0000"],
     ]);
+    const lead = csvCells(filled.stdout).map((cells) => cells.slice(13, 16));
+    expect(lead).toEqual([
+      ["", "", ""],
+      ["2", "3.0", "12.0"],
+      ["1", "12.0", "12.0"],
+    ]);
     expect(
-      csvCells(filled.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(13)]),
-    ).toEqual(csvCells(plain.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(13)]));
+      csvCells(filled.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(16)]),
+    ).toEqual(csvCells(plain.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(16)]));
     expect(filled.stdout.split("\n")[0]).toBe(HEADER);
   });
 
@@ -332,12 +353,24 @@ describe("trellis metrics summary --github", () => {
       "  flake rate 0.3333 (1 of 3 CI attempts)",
       "  flake rate 0.0000 (0 of 1 CI attempts)",
     ]);
+    expect(text.stdout.split("\n").filter((line) => line.includes("lead time"))).toEqual([
+      "  not measured: lead time (the snapshot starts 2026-11-02)",
+      "  lead time p50 3.0 h, p90 12.0 h (2 of 2 changes)",
+      "  lead time p50 12.0 h, p90 12.0 h (1 of 1 changes)",
+    ]);
     const json = summary(dir, [...range, "--github", file, "--format", "json"]);
     const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
     expect(rows.map((row) => [row.ci_runs, row.ci_flaky_runs, row.flake_rate])).toEqual([
       [null, null, null],
       [3, 1, 0.3333],
       [1, 0, 0],
+    ]);
+    expect(
+      rows.map((row) => [row.lead_time_n, row.lead_time_p50_hours, row.lead_time_p90_hours]),
+    ).toEqual([
+      [null, null, null],
+      [2, 3, 12],
+      [1, 12, 12],
     ]);
   });
 
@@ -414,12 +447,12 @@ describe("trellis metrics summary --github", () => {
     const file = writeSnapshot();
     const script = `import { readSummary } from ${JSON.stringify(ENTRY)};
 const { rows } = readSummary("main", { until: "2026-11-03", window: 2, days: 1, minSample: 1 }, process.cwd(), ${JSON.stringify(file)});
-process.stdout.write(JSON.stringify([rows[0].ci_runs, rows[0].ci_flaky_runs, rows[0].flake_rate]));`;
+process.stdout.write(JSON.stringify([rows[0].ci_runs, rows[0].ci_flaky_runs, rows[0].flake_rate, rows[0].lead_time_p90_hours]));`;
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
       cwd: dir,
       encoding: "utf8",
       env: ENV,
     });
-    expect(result.stdout).toBe("[3,1,0.3333]");
+    expect(result.stdout).toBe("[3,1,0.3333,12]");
   });
 });

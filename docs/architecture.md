@@ -1451,8 +1451,8 @@ K-2 (#22). Every K-2 number is aggregated from one table: one row per merged cha
 git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
 and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
-`trellis metrics fetch` (below) writes the GitHub snapshot that `--github` reads (flake rate,
-below; lead time and CI minutes later).
+`trellis metrics fetch` (below) writes the GitHub snapshot that `--github` reads (flake rate and
+lead time, below; CI minutes later).
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1486,7 +1486,8 @@ Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_fla
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
 exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
 a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
-`ci_flaky_runs` ("Flake rate" below); without it the output is byte for byte as before.
+`ci_flaky_runs` ("Flake rate" below) and `started_at`, `opened_at`, `lead_time_hours` ("Lead
+time" below); without it the output is byte for byte as before.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
 `log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
@@ -1519,7 +1520,7 @@ min-sample 1, format text.
   `changes`, rounded half up to four decimals from the exact fraction (computed in whole numbers).
   A rate whose denominator is below `--min-sample` is empty, never `0`; with the default 1 that
   is a window without changes. Later rates (`flake_rate`) apply the same minimum to their own
-  denominator.
+  denominator, and the lead-time percentiles to `lead_time_n`.
 - **Options**: checked before git is read, each refusal naming the option: `--until` a real date
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
   number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
@@ -1537,10 +1538,11 @@ CSV contract of the summary; columns are never renamed, reordered or removed, on
 
 The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
 `ci_flaky_runs`, `flake_rate`; filled with `--github`, "Flake rate" below), lead time
-(`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`) and CI minutes (`ci_minutes`,
-`ci_minutes_per_change`); `tokens_per_change` has no data source yet. A ticket that fills a group
-sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
-of the `not measured:` line.
+(`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`; filled with `--github`, "Lead time"
+below) and CI minutes (`ci_minutes`, `ci_minutes_per_change`); `tokens_per_change` has no data
+source yet. A ticket that fills a group sets its columns in `summaryRows`, its decimals in
+`SUMMARY_DECIMALS`, and its text line in place of the `not measured:` line (`SNAPSHOT_LINES` for
+a group a snapshot fills).
 
 ### GitHub snapshot
 
@@ -1650,6 +1652,42 @@ divided by all runs; above 2 % it blocks promotion (level 2, "Maturity levels").
 - **For lead time and CI minutes**: `ciData` digests a snapshot once; `pullOfChange`, `pullRuns`
   and `pullCovered` are the matching every per-change number uses, and `ciGap` the coverage rule
   of every summary window.
+
+### Lead time
+
+`--github <file>` on `metrics changes` and `metrics summary` (core:
+`packages/core/src/metrics-lead-time.ts`, pure). PRD: "Durchlaufzeit", from the start of the work
+on a change to its merge.
+
+- **Start**: the author date of the first commit of the change's PR (`firstCommitAt` of the
+  snapshot), or the PR's `createdAt` when that is earlier: a first commit dated after the PR
+  opened means its history was rewritten after opening (a force-push), and the work existed when
+  it opened. In this repository the first commit is the one `ticket.mjs start` makes
+  (`chore(evidence): #<N> freeze proof criteria`), so the start of the ticket. Git alone cannot
+  give it: a squash merge leaves no branch commit on `main`.
+- **Changes**: a change (`kind` `change`; reverts count for neither table) with a snapshot PR
+  matched as for the flake rate (`pullOfChange`; no `since` rule: the PR's own dates are all it
+  needs). `opened_at` is the PR's `createdAt`, `started_at` the start, and `lead_time_hours`
+  `merged_at − started_at`: whole seconds (a fraction of a second is dropped), then hours rounded
+  half up to one decimal in whole numbers (`⌊(s + 180) / 360⌋ / 10`), so every platform prints the
+  same digits. Empty without a PR or a `firstCommitAt`; a negative value (a start after the
+  change's `merged_at`: a PR matched by number to an older commit, or clock skew) is left empty
+  and counted as skipped. Text appends `lead_time_hours=<h>` (`-` when empty) and the line
+  `lead time: <m> of <n> changes; <p> without a snapshot PR, <f> without a first commit, <s> skipped (started after the merge)`.
+- **Summary**: `lead_time_n` counts the changes of the window (by the UTC day of `merged_at`, as
+  every other column) that have a lead time; `lead_time_p50_hours` and `lead_time_p90_hours` are
+  nearest-rank percentiles of their lead times: the value at rank ⌈p·n/100⌉ (at least 1) of the
+  values sorted ascending, never an interpolation, so p50 of two values is the lower one and p50
+  of four the second; one decimal. Both are empty when `lead_time_n` is below `--min-sample`
+  (always for 0). A window the snapshot does not cover (`ciGap`) leaves all three empty, and the
+  text says `not measured: lead time (the snapshot starts <since>)` or `(the snapshot ends <day>)`.
+  Text prints `lead time p50 16.2 h, p90 21.5 h (2 of 3 changes)` (changes with a lead time of
+  all changes) or `-` with why.
+- **Known limits**: the author date is set by the client and survives rebases, so a branch built
+  on an old commit looks older than it is; the time a ticket waits in the backlog is not lead
+  time. Measured from the API on 2026-11-22 (orientation): first commit to merge over 71 PRs p50
+  0.8 h, p90 8.8 h; PR opened to merged p50 0.3 h, p90 8.3 h (`ship` opens the PR at the end, so
+  the owner's merge wait makes up most of p90).
 
 ## Maturity levels
 

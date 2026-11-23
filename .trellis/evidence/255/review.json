@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 255,
+  "reviewer": "omp task Ticket255.Review255",
+  "changedHash": "c8fe86e033c3ed5b945b40d3b958b77711a25cf7d87428a154be6303068524d8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/255/evidence.json",
+      "line": null,
+      "summary": "P1's pattern `lead_time_hours` and P2's pattern `lead_time_p90_hours` already match the CSV header and the `not measured:` line on main (P2.txt line 3 is the header), so the output part of both proofs is vacuous and only the drivers' exact-output checks (exit 0) carry the claim; the fix is to match a measured value instead, such as `lead_time_hours=25\\.3` and `lead time p50 16\\.2 h, p90 21\\.5 h`, via `ship --criteria-changed`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 148,
+      "summary": "The new type export `ChangesGithub` has no importer anywhere (checklist item 14); the fix is to drop it from the index, or to use it in `packages/cli/src/metrics/changes.ts`, which currently builds the object inline.",
+      "resolution": "wontfix: it is the parameter type of the exported changesCsv and changesText, so the package names it for callers (the CLI infers it today; #257 extends the same object)"
+    }
+  ]
+}

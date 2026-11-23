@@ -1,7 +1,8 @@
 import { ciCounts, ciGap } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
+import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
-import type { ChangeRow } from "./metrics.ts";
+import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 
 // K-2 metrics, the daily summary: one row per UTC day over a rolling window of the per-change
 // rows of `metrics.ts`. Pure; the definitions are in `docs/architecture.md`, "Metrics". Text, CSV
@@ -46,6 +47,8 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   evidence_share: 4,
   media_evidence_share: 4,
   flake_rate: 4,
+  lead_time_p50_hours: 1,
+  lead_time_p90_hours: 1,
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
@@ -145,10 +148,11 @@ function revertedAsOf(sha: string, day: string, byTarget: Map<string, ChangeRow[
   );
 }
 
-/** The per-change rows and, per SHA, the reverts that target it. */
+/** The per-change rows, per SHA the reverts that target it, and the lead times of the changes. */
 interface History {
   readonly rows: readonly ChangeRow[];
   readonly byTarget: Map<string, ChangeRow[]>;
+  readonly leadTimes: ChangesLeadTime;
 }
 
 /** The git-measured columns of the window `[first, day]`. */
@@ -198,17 +202,44 @@ function flakeColumns(ci: CiData | null, first: string, day: string, minSample: 
 }
 
 /**
+ * The lead-time columns of the window `[first, day]` from `ci`; none (they stay null) when the
+ * snapshot does not cover the whole window. `lead_time_n` counts the window's changes with a lead
+ * time; the nearest-rank p50 and p90 are empty when it is below `--min-sample` (always for 0).
+ */
+function leadTimeColumns(
+  history: History,
+  ci: CiData | null,
+  window: { readonly first: string; readonly day: string },
+  minSample: number,
+) {
+  if (ci === null || ciGap(ci, window.first, window.day) !== null) return {};
+  const hours = history.rows
+    .filter((row) => window.first <= dayOf(row) && dayOf(row) <= window.day)
+    .flatMap(({ commit }) => history.leadTimes.get(commit)?.hours ?? []);
+  const enough = hours.length >= Math.max(1, minSample);
+  return {
+    lead_time_n: hours.length,
+    lead_time_p50_hours: enough ? nearestRank(hours, 50) : null,
+    lead_time_p90_hours: enough ? nearestRank(hours, 90) : null,
+  };
+}
+
+/**
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
  * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
- * flake-rate columns.
+ * flake-rate and lead-time columns.
  */
 export function summaryRows(
   rows: readonly ChangeRow[],
   spec: SummarySpec,
   ci: CiData | null = null,
 ): SummaryRow[] {
-  const history = { rows, byTarget: revertsByTarget(rows) };
+  const history: History = {
+    rows,
+    byTarget: revertsByTarget(rows),
+    leadTimes: ci === null ? new Map<string, ChangeLeadTime>() : changesLeadTime(ci.pulls, rows),
+  };
   return Array.from({ length: spec.days }, (_, i) => {
     const date = addDays(spec.until, i - spec.days + 1);
     const first = addDays(date, 1 - spec.window);
@@ -218,6 +249,7 @@ export function summaryRows(
       ...measuredRow(history, first, date, spec.minSample),
       ...UNMEASURED,
       ...flakeColumns(ci, first, date, spec.minSample),
+      ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
     };
   });
 }
@@ -281,14 +313,18 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
 /** What a snapshot covers: its first and last UTC day. */
 type Coverage = Pick<CiData, "since" | "until">;
 
+/** The first day of `row`'s window. */
+const windowFirst = (row: SummaryRow, spec: SummarySpec) =>
+  addDays(row.date, 1 - (row.window_days ?? spec.window));
+
 /**
  * The flake-rate line of `row` computed with a snapshot covering `ci`: the rate with its fraction
  * of CI attempts, `-` and why, or why the snapshot cannot measure the window.
  */
 function flakeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
   if (row.ci_runs === null || row.ci_flaky_runs === null) {
-    const first = addDays(row.date, 1 - (row.window_days ?? spec.window));
-    return `  not measured: flake rate (${ciGap(ci, first, row.date) ?? "needs a GitHub snapshot"})`;
+    const why = ciGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
+    return `  not measured: flake rate (${why})`;
   }
   const fraction = `${String(row.ci_flaky_runs)} of ${String(row.ci_runs)} CI attempts`;
   if (row.flake_rate !== null) return `  flake rate ${row.flake_rate.toFixed(4)} (${fraction})`;
@@ -299,10 +335,40 @@ function flakeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
   return `  flake rate - (${fraction}: ${why})`;
 }
 
+/**
+ * The lead-time line of `row` computed with a snapshot covering `ci`: p50 and p90 with the changes
+ * that have a lead time out of all changes, `-` and why, or why the snapshot cannot measure the
+ * window.
+ */
+function leadTimeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
+  if (row.lead_time_n === null) {
+    const why = ciGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
+    return `  not measured: lead time (${why})`;
+  }
+  const fraction = `${String(row.lead_time_n)} of ${String(row.changes)} changes`;
+  if (row.lead_time_p50_hours !== null && row.lead_time_p90_hours !== null) {
+    const p50 = cell(row, "lead_time_p50_hours");
+    return `  lead time p50 ${p50} h, p90 ${cell(row, "lead_time_p90_hours")} h (${fraction})`;
+  }
+  const why =
+    row.lead_time_n > 0
+      ? `below the minimum sample of ${String(spec.minSample)} changes`
+      : row.changes === 0
+        ? "no changes in the window"
+        : "no change in the window has a lead time";
+  return `  lead time - (${fraction}: ${why})`;
+}
+
+/** The text line of each group a GitHub snapshot fills, by group name. */
+const SNAPSHOT_LINES: Readonly<
+  Record<string, (row: SummaryRow, spec: SummarySpec, ci: Coverage) => string>
+> = { "flake rate": flakeLine, "lead time": leadTimeLine };
+
 /** The lines of the column groups git cannot fill: `not measured:` and why, or their values. */
 function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {
   return SUMMARY_UNMEASURED_GROUPS.flatMap((group) => {
-    if (ci !== null && group.name === "flake rate") return [flakeLine(row, spec, ci)];
+    const line = ci === null ? undefined : SNAPSHOT_LINES[group.name];
+    if (ci !== null && line !== undefined) return [line(row, spec, ci)];
     if (group.columns.every((column) => row[column] === null)) {
       return [`  not measured: ${group.name} (${group.why})`];
     }

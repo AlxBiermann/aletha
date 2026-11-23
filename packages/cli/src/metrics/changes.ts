@@ -1,4 +1,4 @@
-import { changeRows, changesCi, changesCsv, changesText } from "@trellis/core";
+import { changeRows, changesCi, changesCsv, changesLeadTime, changesText } from "@trellis/core";
 import type { ChangeRow } from "@trellis/core";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -30,9 +30,15 @@ export function readChanges(ref: string, cwd: string): { sha: string; rows: Chan
 function render(options: ChangesOptions, cwd: string): string {
   const snapshot = options.github === undefined ? null : readSnapshot(COMMAND, options.github, cwd);
   const { rows } = readChanges(options.ref, cwd);
-  const ci = snapshot === null ? null : changesCi(snapshot.ci, rows);
-  if (options.format === "csv") return changesCsv(rows, ci);
-  const text = changesText(rows, ci);
+  const github =
+    snapshot === null
+      ? null
+      : {
+          ci: changesCi(snapshot.ci, rows),
+          leadTimes: changesLeadTime(snapshot.ci.pulls, rows),
+        };
+  if (options.format === "csv") return changesCsv(rows, github);
+  const text = changesText(rows, github);
   return snapshot === null ? text : `${snapshot.line}\n${text}`;
 }
 

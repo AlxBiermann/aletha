@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 255,
+  "hash": "dd321117ee5f7c5cac87430b8600c1c92dc9778df01ab12a8f2e793726009754",
+  "criteria": "- [ ] **P1** The driver's snapshot gives the per-change lead times (one PR without `firstCommitAt`, one whose first commit is dated after the PR opened, one rounded half up): `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes` exits 0 and its output matches `lead_time_hours`.\n- [ ] **P2** The driver's summary rows carry `lead_time_n`, p50 and p90, and leave them empty for a window that starts before the snapshot: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary` exits 0 and its output matches `lead_time_p90_hours`.\n- [ ] **P3** A snapshot whose `firstCommitAt` is not a timestamp is refused with its key path: `node packages/cli/src/bin.ts metrics changes --github fixtures/metrics/github/invalid-first-commit.json` exits 1 (`--expect-exit 1`) and its output matches `pulls\\.0\\.firstCommitAt`.\n- [ ] **P4** The percentiles and the skips are unit-tested (one value, two values, an even count, `--min-sample`, negative and null starts, a first commit after opening): `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-lead-time.test.ts packages/core/src/metrics-ci.test.ts packages/cli/src/metrics` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": [
+    {
+      "at": "2026-11-23",
+      "hash": "63032c6af8a0540cfaee98e151fc1ab96e53b1c40cf508f70dc2950ecfd7bb56",
+      "reason": "Review finding (minor): P1 and P2 matched the CSV header, so their output check was vacuous; they now match measured values: P1 `ci_flaky_runs=1 lead_time_hours=21\\.0$` (PR #2 from its opening), P2 `,2,16\\.2,21\\.5,,,$` (the 11-03 nearest-rank row). Commands unchanged."
+    }
+  ]
+}

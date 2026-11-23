@@ -126,7 +126,7 @@ export type { ListedRun, PullsPage } from "./github-snapshot-api.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
-  CHANGES_NOT_MEASURED_WITH_CI,
+  CHANGES_NOT_MEASURED_WITH_GITHUB,
   CHANGE_LOG_FORMAT,
   MetricsError,
   changeRows,
@@ -140,7 +140,14 @@ export {
   prNumber,
   revertTarget,
 } from "./metrics.ts";
-export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
+export type {
+  BundleEntry,
+  BundleFiles,
+  ChangeLeadTime,
+  ChangeRow,
+  ChangesGithub,
+  LoggedCommit,
+} from "./metrics.ts";
 export {
   changesCi,
   ciAttempts,
@@ -152,6 +159,12 @@ export {
   pullRuns,
 } from "./metrics-ci.ts";
 export type { CiData } from "./metrics-ci.ts";
+export {
+  changeLeadTime,
+  changesLeadTime,
+  leadTimeHours,
+  nearestRank,
+} from "./metrics-lead-time.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,
