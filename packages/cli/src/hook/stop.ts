@@ -1,19 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   GATE_CONFIG_PATH,
-  GateConfigError,
   blockedMarkerPath,
   guardStop,
   issueFromBranch,
   normalizeReport,
-  parseGateConfig,
   stopNext,
 } from "@trellis/core";
 import type { StopInput } from "@trellis/core";
-import { GateRefusal, runGate } from "../gate/index.ts";
+import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
 import type { Harness, StopVerdict } from "./codecs.ts";
@@ -98,22 +96,16 @@ function branchPrefix(root: string): string {
   );
 }
 
-/** True for the errors of reading a config that is missing, unreadable, not JSON or invalid. */
-function isConfigProblem(error: unknown): boolean {
-  if (error instanceof SyntaxError || error instanceof GateConfigError) return true;
-  return error instanceof Error && "code" in error && typeof error.code === "string";
-}
-
 /**
  * The next step after a red gate of issue `issue`: the gate config's `stop.next`, else
- * `ticketNext`. A config that cannot be read or parsed has none here; `runGate` reports why.
+ * `ticketNext`. The config is read as `gate run` reads it (`readGateConfig`, from `root`, the
+ * directory the gate runs from); one it refuses has none here, and `runGate` reports why.
  */
 function nextStep(root: string, configPath: string, issue: number): string {
   try {
-    const config = parseGateConfig(JSON.parse(readFileSync(resolve(root, configPath), "utf8")));
-    return stopNext(config, issue) ?? ticketNext(issue);
+    return stopNext(readGateConfig(configPath, root), issue) ?? ticketNext(issue);
   } catch (error) {
-    if (!isConfigProblem(error)) throw error;
+    if (!(error instanceof GateRefusal)) throw error;
     return ticketNext(issue);
   }
 }

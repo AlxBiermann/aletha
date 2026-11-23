@@ -1,0 +1,4 @@
+✔ judged-tree
+✔ variables
+
+gate: GREEN
