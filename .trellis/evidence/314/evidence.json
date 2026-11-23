@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 314,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A label pair in flight is read again and passes: items() after two issue list calls, item(n) after two issue view calls, one 3000 ms pause each",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"a status change in flight\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/314/P1.txt",
+      "sourceHash": "c9f40647f9488fbb6502c9acfdafae75326d7819f62603aea8f6adce4d4cb95e",
+      "changeHash": "990b8938f6595ad5c31a692c605c5b657b84ee841af49cac1aaeab803607d5ef"
+    },
+    {
+      "id": "P2",
+      "claim": "A pair that stays refuses after 4 reads and pauses [3000, 3000, 3000], naming the issue, both labels and 'seen on 4 reads over 9 s'",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"two status labels refuse every read\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/314/P2.txt",
+      "sourceHash": "c9f40647f9488fbb6502c9acfdafae75326d7819f62603aea8f6adce4d4cb95e",
+      "changeHash": "990b8938f6595ad5c31a692c605c5b657b84ee841af49cac1aaeab803607d5ef"
+    },
+    {
+      "id": "P3",
+      "claim": "Three status labels, an unknown status label, and a pair next to an unknown size label refuse after one issue list call, no pause",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/tracker/github-labels.test.mjs -t \"refuses without reading again\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/314/P3.txt",
+      "sourceHash": "c9f40647f9488fbb6502c9acfdafae75326d7819f62603aea8f6adce4d4cb95e",
+      "changeHash": "990b8938f6595ad5c31a692c605c5b657b84ee841af49cac1aaeab803607d5ef"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green, review included",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/314/P4.txt",
+      "sourceHash": "c9f40647f9488fbb6502c9acfdafae75326d7819f62603aea8f6adce4d4cb95e",
+      "changeHash": "990b8938f6595ad5c31a692c605c5b657b84ee841af49cac1aaeab803607d5ef"
+    }
+  ]
+}
