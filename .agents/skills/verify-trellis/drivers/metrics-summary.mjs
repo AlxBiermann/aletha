@@ -17,6 +17,7 @@ export const fixtures = [
   "metrics/history/1/P2.txt",
   "metrics/history/4/evidence.json",
   "metrics/history/4/P1.txt",
+  "metrics/github/snapshot.json",
 ];
 
 const HEADER =
@@ -27,6 +28,12 @@ const NOT_MEASURED = [
   "  not measured: CI minutes (needs a GitHub snapshot)",
   "  not measured: tokens per change (no data source)",
 ];
+const SNAPSHOT_LINE =
+  "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote";
+const LATER_GROUPS = NOT_MEASURED.slice(1);
+
+/** A CSV row: the ten git columns, the three flake-rate columns, then six empty ones. */
+const csvRow = (git, ci) => [...git, ...ci, "", "", "", "", "", ""].join(",");
 
 /** Copies the fixture bundle of `issue` into `.trellis/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -189,5 +196,165 @@ export default function drive() {
     cwd: repo,
     exit: 1,
     out: 'metrics summary: --until must be a real date YYYY-MM-DD from 1970-01-01 on, got "2026-02-30"\n',
+  });
+  driveGithub(repo, head);
+}
+
+/**
+ * The flake-rate columns from `fixtures/metrics/github/snapshot.json` (since 11-01, fetched
+ * 11-05): counted attempts 3 on 11-01 (a failed run before the PR existed; a run re-run from
+ * failure to success: 1 flaky), 4 on 11-02 (a push run; a failed run and a later passing run of
+ * the same commit: 1 flaky; a passing run), 2 on 11-03 (a cancelled attempt then a success; a
+ * failure on a branch of no merged PR, day from `createdAt`); left out: a `pull_request_target`
+ * failure, a `schedule` failure, an unfinished attempt.
+ */
+function driveGithub(repo, head) {
+  cpSync(join(FIXTURES, "metrics/github/snapshot.json"), join(repo, "github.json"));
+  const args = ["metrics", "summary", "--github", "github.json", "--window", "2"];
+  expectExact({
+    label:
+      "csv --github: ci_runs, ci_flaky_runs, flake_rate per window; empty before the snapshot's since and after its fetch day",
+    args: [...args, "--until", "2026-11-06", "--days", "6", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      csvRow(["2026-11-01", "2", "0", "0", "0", "", "0", "", "0", ""], ["", "", ""]),
+      csvRow(
+        ["2026-11-02", "2", "1", "0", "0", "0.0000", "1", "1.0000", "0", "0.0000"],
+        ["7", "2", "0.2857"],
+      ),
+      csvRow(
+        ["2026-11-03", "2", "3", "0", "0", "0.0000", "2", "0.6667", "1", "0.3333"],
+        ["6", "1", "0.1667"],
+      ),
+      csvRow(
+        ["2026-11-04", "2", "2", "0", "0", "0.0000", "1", "0.5000", "1", "0.5000"],
+        ["2", "0", "0.0000"],
+      ),
+      csvRow(["2026-11-05", "2", "0", "0", "0", "", "0", "", "0", ""], ["0", "0", ""]),
+      csvRow(["2026-11-06", "2", "0", "0", "1", "", "0", "", "0", ""], ["", "", ""]),
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "text --github: the snapshot line; flake_rate with its fraction, or why it is empty",
+    args: [...args, "--until", "2026-11-02", "--days", "2"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      "",
+      "2026-11-01: 2 days, 2026-10-31 to 2026-11-01",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 0",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  not measured: flake rate (the snapshot starts 2026-11-01)",
+      ...LATER_GROUPS,
+      "",
+      "2026-11-02: 2 days, 2026-11-01 to 2026-11-02",
+      "  changes 1",
+      "  revert rate 0.0000 (0 of 1)",
+      "  unresolved reverts 0",
+      "  evidence share 1.0000 (1 of 1)",
+      "  media evidence share 0.0000 (0 of 1)",
+      "  flake rate 0.2857 (2 of 7 CI attempts)",
+      ...LATER_GROUPS,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label:
+      "text --github: --min-sample applies to ci_runs; no attempts in the window; after the fetch day",
+    args: [...args, "--until", "2026-11-06", "--days", "3", "--min-sample", "3"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      "",
+      "2026-11-04: 2 days, 2026-11-03 to 2026-11-04",
+      "  changes 2",
+      "  revert rate - (0 of 2: below the minimum sample of 3 changes)",
+      "  unresolved reverts 0",
+      "  evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      "  media evidence share - (1 of 2: below the minimum sample of 3 changes)",
+      "  flake rate - (0 of 2 CI attempts: below the minimum sample of 3 CI attempts)",
+      ...LATER_GROUPS,
+      "",
+      "2026-11-05: 2 days, 2026-11-04 to 2026-11-05",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 0",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  flake rate - (0 of 0 CI attempts: no CI attempts in the window)",
+      ...LATER_GROUPS,
+      "",
+      "2026-11-06: 2 days, 2026-11-05 to 2026-11-06",
+      "  changes 0",
+      "  revert rate - (0 of 0: no changes in the window)",
+      "  unresolved reverts 1",
+      "  evidence share - (0 of 0: no changes in the window)",
+      "  media evidence share - (0 of 0: no changes in the window)",
+      "  not measured: flake rate (the snapshot ends 2026-11-05)",
+      ...LATER_GROUPS,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "json --github: the same numbers as csv and text",
+    args: [...args, "--until", "2026-11-02", "--format", "json"],
+    cwd: repo,
+    exit: 0,
+    out: `${JSON.stringify(
+      {
+        schema: 1,
+        ref: head,
+        min_sample: 1,
+        rows: [
+          {
+            date: "2026-11-02",
+            window_days: 2,
+            changes: 1,
+            reverted: 0,
+            reverts_unresolved: 0,
+            revert_rate: 0,
+            evidence_changes: 1,
+            evidence_share: 1,
+            media_evidence_changes: 0,
+            media_evidence_share: 0,
+            ci_runs: 7,
+            ci_flaky_runs: 2,
+            flake_rate: 0.2857,
+            lead_time_n: null,
+            lead_time_p50_hours: null,
+            lead_time_p90_hours: null,
+            ci_minutes: null,
+            ci_minutes_per_change: null,
+            tokens_per_change: null,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  });
+  gitAt(
+    ["remote", "add", "origin", "https://github.com/acme/gadgets.git"],
+    repo,
+    "2026-11-10T09:00:00Z",
+  );
+  expectExact({
+    label: "--github: a snapshot of another repository than origin is refused, naming both",
+    args: [...args, "--until", "2026-11-02"],
+    cwd: repo,
+    exit: 1,
+    out: [
+      "metrics summary: the snapshot is of acme/widgets, but the origin remote is acme/gadgets",
+      "fix: fetch one of this repository with `trellis metrics fetch --since <YYYY-MM-DD>`",
+      "",
+    ].join("\n"),
   });
 }

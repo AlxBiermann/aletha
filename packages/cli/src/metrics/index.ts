@@ -10,9 +10,39 @@ import type { SummaryOptions } from "./summary.ts";
 export { readSummary } from "./summary.ts";
 
 /**
- * `trellis metrics changes [--ref <ref>] [--format text|csv]`, `trellis metrics summary [--ref
- * <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format …]` and
- * `trellis metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
+ * `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
+ * [--min-sample <n>] [--github <file>] [--format …]`.
+ */
+function summaryCommand(): Command {
+  return new Command("summary")
+    .description(
+      "one row per UTC day: revert rate, evidence shares and, with --github, flake rate over a rolling window; offline",
+    )
+    .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
+    .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
+    .option("--window <days>", "days per window, ending with each row's day (1-3660)", "30")
+    .option("--days <n>", "rows, one per day ending with --until (1-3660)", "1")
+    .option(
+      "--min-sample <n>",
+      "fewest changes (CI attempts for the flake rate) in a window that give a rate (≥ 1)",
+      "1",
+    )
+    .option(
+      "--github <file>",
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills the flake rate`,
+    )
+    .addOption(
+      new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
+    )
+    .action((options: SummaryOptions) => {
+      process.exitCode = runSummary(options);
+    });
+}
+
+/**
+ * `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]`, `trellis metrics
+ * summary …` (`summaryCommand`) and `trellis metrics fetch [--repo <owner/name>] --since <date>
+ * [--out <file>] [--api-url <url>]`.
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
@@ -21,31 +51,20 @@ export function metricsCommand(): Command {
   metrics
     .command("changes")
     .description(
-      "one row per first-parent commit of a branch: PR, revert, evidence status; offline, git only",
+      "one row per first-parent commit of a branch: PR, revert, evidence status, with --github its CI attempts; offline",
     )
     .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
+    .option(
+      "--github <file>",
+      `snapshot of \`metrics fetch\` (e.g. ${GITHUB_SNAPSHOT_PATH}): fills ci_runs and ci_flaky_runs`,
+    )
     .addOption(
       new Option("--format <format>", "output format").choices(CHANGES_FORMATS).default("text"),
     )
     .action((options: ChangesOptions) => {
       process.exitCode = runChanges(options);
     });
-  metrics
-    .command("summary")
-    .description(
-      "one row per UTC day: revert rate and evidence shares over a rolling window; offline, git only",
-    )
-    .option("--ref <ref>", "branch, tag or commit whose first-parent history to read", "main")
-    .option("--until <YYYY-MM-DD>", "the last day, in UTC (default: today)")
-    .option("--window <days>", "days per window, ending with each row's day (1-3660)", "30")
-    .option("--days <n>", "rows, one per day ending with --until (1-3660)", "1")
-    .option("--min-sample <n>", "fewest changes in a window that give a rate (≥ 1)", "1")
-    .addOption(
-      new Option("--format <format>", "output format").choices(SUMMARY_FORMATS).default("text"),
-    )
-    .action((options: SummaryOptions) => {
-      process.exitCode = runSummary(options);
-    });
+  metrics.addCommand(summaryCommand());
   metrics
     .command("fetch")
     .description(

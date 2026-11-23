@@ -1,6 +1,7 @@
-import { changeRows, changesCsv, changesText } from "@trellis/core";
+import { changeRows, changesCi, changesCsv, changesText } from "@trellis/core";
 import type { ChangeRow } from "@trellis/core";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
+import { readSnapshot } from "./snapshot.ts";
 
 const COMMAND = "metrics changes";
 
@@ -9,6 +10,7 @@ export const CHANGES_FORMATS = ["text", "csv"] as const;
 
 export interface ChangesOptions {
   readonly ref: string;
+  readonly github?: string;
   readonly format: (typeof CHANGES_FORMATS)[number];
 }
 
@@ -24,11 +26,20 @@ export function readChanges(ref: string, cwd: string): { sha: string; rows: Chan
   return { sha, rows: changeRows(commits, (commit, issue) => readBundleAt(commit, issue, cwd)) };
 }
 
+/** The output of `metrics changes`; `--github` is read and checked before git. */
+function render(options: ChangesOptions, cwd: string): string {
+  const snapshot = options.github === undefined ? null : readSnapshot(COMMAND, options.github, cwd);
+  const { rows } = readChanges(options.ref, cwd);
+  const ci = snapshot === null ? null : changesCi(snapshot.ci, rows);
+  if (options.format === "csv") return changesCsv(rows, ci);
+  const text = changesText(rows, ci);
+  return snapshot === null ? text : `${snapshot.line}\n${text}`;
+}
+
 /** `trellis metrics changes`: prints the rows; a refusal goes to stderr. Returns the exit code. */
 export function runChanges(options: ChangesOptions, cwd = process.cwd()): number {
   try {
-    const { rows } = readChanges(options.ref, cwd);
-    process.stdout.write(options.format === "csv" ? changesCsv(rows) : changesText(rows));
+    process.stdout.write(render(options, cwd));
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure)) throw error;

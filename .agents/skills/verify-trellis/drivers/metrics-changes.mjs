@@ -19,12 +19,17 @@ export const fixtures = [
   "metrics/history/2/P1.txt",
   "metrics/history/4/evidence.json",
   "metrics/history/4/P1.txt",
+  "metrics/github/snapshot.json",
+  "metrics/github/invalid-attempts.json",
 ];
 
 const NOT_MEASURED =
   "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
 const HEADER =
   "merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens";
+const NOT_MEASURED_WITH_CI =
+  "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)";
+const SNAPSHOT_LINE = "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z";
 
 /** Copies the fixture bundle of `issue` into `.trellis/evidence/<issue>/` of `repo`. */
 function addBundle(repo, issue) {
@@ -158,5 +163,89 @@ export default function drive() {
     cwd: repo,
     exit: 1,
     out: 'metrics changes: unknown ref "no-such-ref"; name a branch, tag or commit of this repository\n',
+  });
+  driveGithub(repo, { a, b, c, d, e, f, g, h });
+}
+
+/**
+ * `--github fixtures/metrics/github/snapshot.json`: PRs #1 to #4 matched by number (their merge
+ * commits are not in this history). #1: a run before the PR was opened (left out), a run re-run
+ * from failure to success (2 attempts, 1 flaky), a `pull_request_target` failure (left out). #2: a
+ * failed run and a later passing run of the same commit (2, 1). #3: a cancelled attempt then a
+ * success (1, 0) and an unfinished run. #4: one passing run (1, 0). Reverts without a snapshot PR
+ * stay empty.
+ */
+function driveGithub(repo, { a, b, c, d, e, f, g, h }) {
+  const s = (sha) => sha.slice(0, 7);
+  for (const name of ["snapshot", "invalid-attempts"]) {
+    cpSync(join(FIXTURES, `metrics/github/${name}.json`), join(repo, `${name}.json`));
+  }
+  expectExact({
+    label: "text --github: ci_runs and ci_flaky_runs per change; - without a snapshot PR",
+    args: ["metrics", "changes", "--github", "snapshot.json"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      `${SNAPSHOT_LINE}; not compared: no GitHub origin remote`,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
+      `2026-11-03T09:00:00Z ${s(b)} #2 change evidence=invalid media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
+      `2026-11-04T09:00:00Z ${s(c)} #3 change evidence=no media=no reverted_by=${s(e)} ci_runs=1 ci_flaky_runs=0`,
+      `2026-11-05T09:00:00Z ${s(d)} #4 change evidence=yes media=yes reverted_by=- ci_runs=1 ci_flaky_runs=0`,
+      `2026-11-06T09:00:00Z ${s(e)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
+      `2026-11-07T09:00:00Z ${s(f)} #6 revert evidence=no media=no reverted_by=${s(g)} ci_runs=- ci_flaky_runs=-`,
+      `2026-11-08T09:00:00Z ${s(g)} #7 revert evidence=invalid media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
+      `2026-11-09T09:00:00Z ${s(h)} - revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-`,
+      "4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts",
+      NOT_MEASURED_WITH_CI,
+      "",
+    ].join("\n"),
+  });
+  gitAt(
+    ["remote", "add", "origin", "https://github.com/ACME/widgets.git"],
+    repo,
+    "2026-11-10T09:00:00Z",
+  );
+  expectExact({
+    label: "csv --github: the same counts in ci_runs and ci_flaky_runs; origin matches (any case)",
+    args: ["metrics", "changes", "--github", "snapshot.json", "--format", "csv"],
+    cwd: repo,
+    exit: 0,
+    out: [
+      HEADER,
+      `2026-11-02T09:00:00Z,${a},1,change,yes,1,no,,,,,2,1,,`,
+      `2026-11-03T09:00:00Z,${b},2,change,invalid,,no,,,,,2,1,,`,
+      `2026-11-04T09:00:00Z,${c},3,change,no,,no,${e},,,,1,0,,`,
+      `2026-11-05T09:00:00Z,${d},4,change,yes,4,yes,,,,,1,0,,`,
+      `2026-11-06T09:00:00Z,${e},,revert,no,,no,,,,,,,,`,
+      `2026-11-07T09:00:00Z,${f},6,revert,no,,no,${g},,,,,,,`,
+      `2026-11-08T09:00:00Z,${g},7,revert,invalid,,no,,,,,,,,`,
+      `2026-11-09T09:00:00Z,${h},,revert,no,,no,,,,,,,,`,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "text --github with a matching origin: the snapshot line without a note",
+    args: ["metrics", "changes", "--github", "snapshot.json", "--ref", a],
+    cwd: repo,
+    exit: 0,
+    out: [
+      SNAPSHOT_LINE,
+      `2026-11-02T09:00:00Z ${s(a)} #1 change evidence=yes media=no reverted_by=- ci_runs=2 ci_flaky_runs=1`,
+      "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+      NOT_MEASURED_WITH_CI,
+      "",
+    ].join("\n"),
+  });
+  expectExact({
+    label: "an invalid snapshot is refused with its key path; nothing computed",
+    args: ["metrics", "changes", "--github", "invalid-attempts.json"],
+    cwd: repo,
+    exit: 1,
+    out: [
+      "metrics changes: --github invalid-attempts.json is not a valid snapshot; nothing computed:",
+      "runs.0.attempts: must hold attempts 1 to n, in order",
+      "fix: write it again with `trellis metrics fetch --since <YYYY-MM-DD> --out invalid-attempts.json`",
+      "",
+    ].join("\n"),
   });
 }

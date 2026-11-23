@@ -276,3 +276,117 @@ function probe() {
   chmodSync(script, 0o755);
   return { marker, script };
 }
+
+/** A run on `branch` created at `createdAt` with `conclusions` as its attempts. */
+const snapshotRun = (id: number, branch: string, createdAt: string, conclusions: string[]) => ({
+  id,
+  workflow: ".github/workflows/gate.yml",
+  event: "pull_request",
+  headSha: String(id).repeat(40).slice(0, 40),
+  headBranch: branch,
+  createdAt,
+  attempts: conclusions.map((conclusion, i) => ({
+    attempt: i + 1,
+    conclusion,
+    startedAt: createdAt,
+  })),
+});
+
+/**
+ * A snapshot of `squashHistory`: PR #9 merged as commit `a` (matched by commit, not by `a`'s
+ * `#1`), with a run re-run from failure to success; PR #2 of an unknown merge commit (matched by
+ * number) with a failed run, and a run on its branch after the merge (left out).
+ */
+function writeSnapshot(a: string): string {
+  const pull = (number: number, branch: string, createdAt: string, mergedAt: string) => ({
+    number,
+    headRefName: branch,
+    headSha: "1".repeat(40),
+    createdAt,
+    mergedAt,
+    mergeCommit: number === 9 ? a : "e".repeat(40),
+    firstCommitAt: null,
+  });
+  const file = join(tempDir(), "github.json");
+  const document = {
+    schema: 1,
+    repo: "acme/widgets",
+    since: "2026-10-31",
+    fetchedAt: "2026-11-05T00:00:00Z",
+    pulls: [
+      pull(2, "agent/2-b", "2026-11-01T12:00:00Z", "2026-11-02T09:00:00Z"),
+      pull(9, "agent/9-a", "2026-11-01T07:00:00Z", "2026-11-01T08:00:00Z"),
+    ],
+    runs: [
+      snapshotRun(1, "agent/9-a", "2026-11-01T07:10:00Z", ["failure", "success"]),
+      snapshotRun(2, "agent/2-b", "2026-11-01T13:00:00Z", ["failure"]),
+      snapshotRun(3, "agent/2-b", "2026-11-02T10:00:00Z", ["success"]),
+    ],
+  };
+  writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
+  return file;
+}
+
+describe("trellis metrics changes --github", () => {
+  it("fills ci_runs and ci_flaky_runs of the changes whose PR the snapshot has", () => {
+    const dir = tempRepo();
+    const { a, b, revert, reland } = squashHistory(dir);
+    const file = writeSnapshot(a);
+    const csv = metrics(dir, ["--format", "csv", "--github", file]);
+    expect([csv.code, csv.stderr]).toEqual([0, ""]);
+    expect(csv.stdout).toBe(
+      [
+        HEADER,
+        `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,,,,2,1,,`,
+        `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,,,1,0,,`,
+        `2026-11-03T09:00:00Z,${revert},,revert,no,,no,${reland},,,,,,,`,
+        `2026-11-04T09:00:00Z,${reland},,revert,invalid,,no,,,,,,,,`,
+        "",
+      ].join("\n"),
+    );
+    const text = metrics(dir, ["--github", file]).stdout.split("\n");
+    expect(text[0]).toBe(
+      "github snapshot: acme/widgets from 2026-10-31, fetched 2026-11-05T00:00:00Z; not compared: no GitHub origin remote",
+    );
+    expect(text.slice(1, 4).map((line) => line.replace(/^.* reverted_by=\S+ /, ""))).toEqual([
+      "ci_runs=2 ci_flaky_runs=1",
+      "ci_runs=1 ci_flaky_runs=0",
+      "ci_runs=- ci_flaky_runs=-",
+    ]);
+    expect(text.at(-2)).toBe(
+      "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)",
+    );
+  });
+
+  it("prints byte for byte what it printed before when --github is absent", () => {
+    const dir = tempRepo();
+    const { a } = squashHistory(dir);
+    const { stdout } = metrics(dir, ["--ref", a]);
+    expect(stdout).toBe(
+      [
+        `2026-11-01T08:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
+        "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("refuses a snapshot of another repository and an invalid one, before reading git", () => {
+    const dir = tempRepo();
+    const { a } = squashHistory(dir);
+    const file = writeSnapshot(a);
+    git(dir, ["remote", "add", "origin", "https://github.com/acme/gadgets"]);
+    const other = metrics(dir, ["--github", file]);
+    expect([other.code, other.stdout]).toEqual([1, ""]);
+    expect(other.stderr.split("\n")[0]).toBe(
+      "metrics changes: the snapshot is of acme/widgets, but the origin remote is acme/gadgets",
+    );
+    const invalid = join(tempDir(), "invalid.json");
+    writeFileSync(invalid, JSON.stringify({ schema: 2 }));
+    const bad = metrics(tempDir(), ["--github", invalid]);
+    expect([bad.code, bad.stdout]).toEqual([1, ""]);
+    expect(bad.stderr).toContain("\nschema: Invalid input: expected 1\n");
+    expect(bad.stderr).not.toContain("not inside a git repository");
+  });
+});

@@ -42,6 +42,19 @@ export type ChangesColumn = (typeof CHANGES_COLUMNS)[number];
 export const CHANGES_NOT_MEASURED =
   "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)";
 
+/** The last line of the text output with a GitHub snapshot (`--github`), which fills the CI counts. */
+export const CHANGES_NOT_MEASURED_WITH_CI =
+  "not measured: started_at, opened_at, lead_time_hours, ci_minutes (need the GitHub API); tokens (no data source)";
+
+/** CI counts of a change from a GitHub snapshot: counted and flaky attempts of its PR's runs. */
+export interface ChangeCi {
+  readonly runs: number;
+  readonly flaky: number;
+}
+
+/** CI counts by commit SHA; a change missing from the map is not measured. */
+export type ChangesCi = ReadonlyMap<string, ChangeCi>;
+
 /** A git log record `parseChangeLog` cannot read. */
 export class MetricsError extends Error {
   constructor(message: string) {
@@ -330,8 +343,9 @@ export function formatCsv(records: readonly (readonly string[])[]): string {
   return records.map((record) => `${record.map(field).join(",")}\n`).join("");
 }
 
-/** The cells of `row` under `CHANGES_COLUMNS`; columns git cannot fill stay empty. */
-function changeCells(row: ChangeRow): string[] {
+/** The cells of `row` under `CHANGES_COLUMNS`; columns neither git nor `ci` fills stay empty. */
+function changeCells(row: ChangeRow, ci: ChangesCi | null): string[] {
+  const counts = ci?.get(row.commit);
   const measured: Partial<Record<ChangesColumn, string>> = {
     merged_at: row.mergedAt,
     commit: row.commit,
@@ -341,13 +355,18 @@ function changeCells(row: ChangeRow): string[] {
     evidence_issues: row.evidenceIssues.join(" "),
     media_evidence: row.mediaEvidence ? "yes" : "no",
     reverted_by: row.revertedBy ?? "",
+    ci_runs: counts === undefined ? "" : String(counts.runs),
+    ci_flaky_runs: counts === undefined ? "" : String(counts.flaky),
   };
   return CHANGES_COLUMNS.map((column) => measured[column] ?? "");
 }
 
-/** `trellis metrics changes --format csv`: the header, then one line per row. */
-export function changesCsv(rows: readonly ChangeRow[]): string {
-  return formatCsv([CHANGES_COLUMNS, ...rows.map(changeCells)]);
+/**
+ * `trellis metrics changes --format csv`: the header, then one line per row; `ci` (from a GitHub
+ * snapshot) fills `ci_runs` and `ci_flaky_runs` of the changes it has.
+ */
+export function changesCsv(rows: readonly ChangeRow[], ci: ChangesCi | null = null): string {
+  return formatCsv([CHANGES_COLUMNS, ...rows.map((row) => changeCells(row, ci))]);
 }
 
 /** The totals line's numbers. */
@@ -363,16 +382,25 @@ export function changesTotals(rows: readonly ChangeRow[]): ChangesTotals {
   };
 }
 
-/** `trellis metrics changes --format text`: a line per row, the totals, what is not measured. */
-export function changesText(rows: readonly ChangeRow[]): string {
-  const lines = rows.map(
-    (row) =>
-      `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`,
-  );
+/** The text line of `row`; with `ci`, its CI counts (`-` when not measured). */
+function changeLine(row: ChangeRow, ci: ChangesCi | null): string {
+  const line = `${row.mergedAt} ${row.commit.slice(0, 7)} ${row.pr === null ? "-" : `#${String(row.pr)}`} ${row.kind} evidence=${row.evidence} media=${row.mediaEvidence ? "yes" : "no"} reverted_by=${row.revertedBy === null ? "-" : row.revertedBy.slice(0, 7)}`;
+  if (ci === null) return line;
+  const counts = ci.get(row.commit);
+  if (counts === undefined) return `${line} ci_runs=- ci_flaky_runs=-`;
+  return `${line} ci_runs=${String(counts.runs)} ci_flaky_runs=${String(counts.flaky)}`;
+}
+
+/**
+ * `trellis metrics changes --format text`: a line per row, the totals, what is not measured; `ci`
+ * (from a GitHub snapshot) adds each change's CI counts.
+ */
+export function changesText(rows: readonly ChangeRow[], ci: ChangesCi | null = null): string {
+  const lines = rows.map((row) => changeLine(row, ci));
   const t = changesTotals(rows);
   lines.push(
     `${String(t.changes)} changes, ${String(t.withEvidence)} with evidence, ${String(t.withMediaEvidence)} with media evidence, ${String(t.reverted)} reverted, ${String(t.unresolvedReverts)} unresolved reverts`,
-    CHANGES_NOT_MEASURED,
+    ci === null ? CHANGES_NOT_MEASURED : CHANGES_NOT_MEASURED_WITH_CI,
   );
   return `${lines.join("\n")}\n`;
 }

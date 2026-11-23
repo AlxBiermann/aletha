@@ -1448,10 +1448,11 @@ only adds a folder. The Vite/React fixture came first (#161).
 ## Metrics
 
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
-git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
 and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
-`trellis metrics fetch` (below) writes the GitHub snapshot that later K-2 numbers read.
+`trellis metrics fetch` (below) writes the GitHub snapshot that `--github` reads (flake rate,
+below; lead time and CI minutes later).
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1484,7 +1485,8 @@ or removed, only appended; an empty cell means "not measured", never zero:
 Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
 exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
-a `not measured:` line saying so.
+a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
+`ci_flaky_runs` ("Flake rate" below); without it the output is byte for byte as before.
 
 Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
 `log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
@@ -1497,7 +1499,7 @@ repository.
 
 ### Daily summary
 
-`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
 (core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
 `packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
 call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
@@ -1534,11 +1536,11 @@ CSV contract of the summary; columns are never renamed, reordered or removed, on
     date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
 
 The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
-`ci_flaky_runs`, `flake_rate`), lead time (`lead_time_n`, `lead_time_p50_hours`,
-`lead_time_p90_hours`) and CI minutes (`ci_minutes`, `ci_minutes_per_change`);
-`tokens_per_change` has no data source yet. A ticket that fills a group sets its columns in
-`summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place of the
-`not measured:` line.
+`ci_flaky_runs`, `flake_rate`; filled with `--github`, "Flake rate" below), lead time
+(`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`) and CI minutes (`ci_minutes`,
+`ci_minutes_per_change`); `tokens_per_change` has no data source yet. A ticket that fills a group
+sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place
+of the `not measured:` line.
 
 ### GitHub snapshot
 
@@ -1600,6 +1602,54 @@ the numbers stay reproducible offline and in proofs.
   hold branch names, commit SHAs and when commits and runs happened, so by default it is written
   to `.trellis/.cache/metrics/github.json` at the repository root, which git ignores; share or
   commit it only on purpose.
+
+### Flake rate
+
+`--github <file>` on `metrics changes` and `metrics summary` (core:
+`packages/core/src/metrics-ci.ts`, pure; reading and checking the file:
+`packages/cli/src/metrics/snapshot.ts`). PRD: re-runs that turn green without a code change,
+divided by all runs; above 2 % it blocks promotion (level 2, "Maturity levels").
+
+- **Reading**: the file (a path from the working directory) is parsed by `parseGithubSnapshot`
+  before git is read. A missing or unreadable file, invalid JSON or a schema violation exits 1
+  with nothing on stdout (a violation: one line per problem, key path first). A snapshot whose
+  `repo` differs from the GitHub repository of the `origin` remote (compared case-insensitively)
+  exits 1 naming both; without such a remote it is accepted. Text output starts with
+  `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`). Offline: the command never calls GitHub.
+- **Counted attempt**: an attempt with conclusion `success` or `failure` of a run whose `event`
+  is `push`, `pull_request` or `merge_group` (`CI_EVENTS`). Cancelled, skipped, timed-out and
+  unfinished attempts are not counted; `pull_request_target` runs are left out (they run the base
+  branch's workflow; here `protected-paths`, red by design whenever a PR touches a protected
+  path), and so are `schedule`, `workflow_dispatch` and the like (they belong to no change).
+- **Flaky attempt**: the counted attempts of the runs with the same `workflow`, `event` and
+  `headSha` are put in the order they ran (run `createdAt`, run `id`, attempt number); a
+  `success` right after a `failure` in that order is flaky: a re-run attempt of the run, or a
+  later run of the same commit. Uncounted attempts in between are skipped, so failure, cancelled,
+  success is one flake; failure, success, success is one, not two.
+- **Day** of an attempt: the UTC day of its `startedAt`, the run's `createdAt` when null.
+- **Summary**: `ci_runs` = counted attempts in the window, `ci_flaky_runs` = the flaky ones,
+  `flake_rate` = `ci_flaky_runs / ci_runs` (four decimals; empty below `--min-sample` counted
+  attempts, always for none). A window that starts before the snapshot's `since` or ends after
+  the UTC day of its `fetchedAt` leaves all three empty, and the text says
+  `not measured: flake rate (the snapshot starts <since>)` or `(the snapshot ends <day>)`. Text
+  prints `flake rate 0.2857 (2 of 7 CI attempts)` or `-` with why.
+- **Changes**: a change's PR is the snapshot PR whose `mergeCommit` is its commit, else the one
+  whose `number` is its `pr` (`pullOfChange`). Its runs are those on the PR's `headRefName`
+  created from the PR's `createdAt` to its `mergedAt`, both included (`pullRuns`): GitHub empties
+  a run's `pull_requests` once the branch is deleted, so branch and time are the link, and the
+  window keeps out runs of an earlier PR from a reused branch; push runs on `main` after the
+  merge (`headSha` = `mergeCommit`) are not among them. `ci_runs` and `ci_flaky_runs` count their
+  counted and flaky attempts; a change without a PR, or whose PR was created before the
+  snapshot's `since` (its early runs are missing; `pullCovered`), stays empty. Text appends
+  `ci_runs=<n> ci_flaky_runs=<n>` (`-` when empty) to each line.
+- **Known limits**: a failure nobody re-runs is no flake by this definition (a red run fixed by a
+  new commit is invisible), nor is a flaky test that passed the first time; a flake whose failed
+  attempt lies before the snapshot's `since` is missed; local gate runs (stop hook, pre-push) are
+  recorded nowhere, so only CI flakes count.
+- **For lead time and CI minutes**: `ciData` digests a snapshot once; `pullOfChange`, `pullRuns`
+  and `pullCovered` are the matching every per-change number uses, and `ciGap` the coverage rule
+  of every summary window.
 
 ## Maturity levels
 

@@ -1,0 +1,333 @@
+import { describe, expect, it } from "vitest";
+import {
+  CHANGES_NOT_MEASURED_WITH_CI,
+  changesCi,
+  changesCsv,
+  changesText,
+  ciAttempts,
+  ciCounts,
+  ciData,
+  ciGap,
+  parseGithubSnapshot,
+  pullCovered,
+  pullOfChange,
+  pullRuns,
+  summaryCsv,
+  summaryRows,
+  summaryText,
+} from "./index.ts";
+import type { ChangeRow, GithubSnapshot, SnapshotPull, SnapshotRun } from "./index.ts";
+
+const sha = (digit: string) => digit.repeat(40);
+
+/** A run of `.github/workflows/<workflow>` with `conclusions` as its attempts 1 to n. */
+function run(
+  id: number,
+  createdAt: string,
+  conclusions: readonly (string | null)[],
+  extra: Partial<SnapshotRun> = {},
+): SnapshotRun {
+  return {
+    id,
+    workflow: ".github/workflows/gate.yml",
+    event: "pull_request",
+    headSha: sha("1"),
+    headBranch: "agent/1-a",
+    createdAt,
+    attempts: conclusions.map((conclusion, i) => ({
+      attempt: i + 1,
+      conclusion,
+      startedAt: createdAt,
+    })),
+    ...extra,
+  };
+}
+
+/** A merged PR `number` from `agent/<number>-a`, open from `createdAt` to `mergedAt`. */
+function pull(number: number, createdAt: string, mergedAt: string): SnapshotPull {
+  return {
+    number,
+    headRefName: `agent/${String(number)}-a`,
+    headSha: sha("1"),
+    createdAt,
+    mergedAt,
+    mergeCommit: sha(String(number)),
+    firstCommitAt: null,
+  };
+}
+
+/** A change row of commit `commit` with PR `pr`. */
+function change(commit: string, pr: number | null, mergedAt = "2026-11-03T09:00:00Z"): ChangeRow {
+  return {
+    mergedAt,
+    commit,
+    pr,
+    kind: "change",
+    evidence: "no",
+    evidenceIssues: [],
+    mediaEvidence: false,
+    revertedBy: null,
+    reverts: null,
+  };
+}
+
+/** A snapshot from 11-01, fetched on 11-05, checked by `parseGithubSnapshot`. */
+function snapshot(pulls: SnapshotPull[], runs: SnapshotRun[]): GithubSnapshot {
+  return parseGithubSnapshot({
+    schema: 1,
+    repo: "acme/widgets",
+    since: "2026-11-01",
+    fetchedAt: "2026-11-05T12:00:00Z",
+    pulls,
+    runs,
+  });
+}
+
+/** `[runId, attempt, flaky]` of every counted attempt. */
+const judged = (runs: SnapshotRun[]) =>
+  ciAttempts(runs).map(({ runId, attempt, flaky }) => [runId, attempt, flaky]);
+
+describe("ciAttempts", () => {
+  it("judges a re-run attempt that passes right after a failed one flaky", () => {
+    expect(judged([run(1, "2026-11-02T10:00:00Z", ["failure", "success"])])).toEqual([
+      [1, 1, false],
+      [1, 2, true],
+    ]);
+  });
+
+  it("judges the first success of a later run of the same workflow, event and commit flaky", () => {
+    const runs = [
+      run(1, "2026-11-02T10:00:00Z", ["failure"]),
+      run(2, "2026-11-02T11:00:00Z", ["success"]),
+      run(3, "2026-11-02T12:00:00Z", ["success"]),
+    ];
+    expect(judged(runs)).toEqual([
+      [1, 1, false],
+      [2, 1, true],
+      [3, 1, false],
+    ]);
+  });
+
+  it("skips cancelled, skipped, timed-out and unfinished attempts, also between a failure and a success", () => {
+    const runs = [
+      run(1, "2026-11-02T10:00:00Z", ["failure", "cancelled", "skipped", "timed_out", null]),
+      run(2, "2026-11-02T11:00:00Z", ["cancelled", "success"]),
+    ];
+    expect(judged(runs)).toEqual([
+      [1, 1, false],
+      [2, 2, true],
+    ]);
+  });
+
+  it("orders runs by createdAt, then id, not by id alone", () => {
+    const runs = [
+      run(1, "2026-11-02T12:00:00Z", ["success"]),
+      run(2, "2026-11-02T10:00:00Z", ["failure"]),
+    ];
+    expect(judged(runs)).toEqual([
+      [1, 1, true],
+      [2, 1, false],
+    ]);
+  });
+
+  it("does not link runs of another workflow, event or commit", () => {
+    const runs = [
+      run(1, "2026-11-02T10:00:00Z", ["failure"]),
+      run(2, "2026-11-02T11:00:00Z", ["success"], { workflow: ".github/workflows/other.yml" }),
+      run(3, "2026-11-02T11:00:00Z", ["success"], { event: "push", headBranch: "main" }),
+      run(4, "2026-11-02T11:00:00Z", ["success"], { headSha: sha("2") }),
+    ];
+    expect(judged(runs).map(([, , flaky]) => flaky)).toEqual([false, false, false, false]);
+  });
+
+  it("counts push, pull_request and merge_group runs and leaves out pull_request_target and others", () => {
+    const events = ["push", "pull_request", "merge_group", "pull_request_target", "schedule"];
+    const runs = events.map((event, i) =>
+      run(i + 1, "2026-11-02T10:00:00Z", ["failure"], { event }),
+    );
+    expect(judged(runs).map(([id]) => id)).toEqual([1, 2, 3]);
+  });
+
+  it("puts an attempt on the UTC day of its startedAt, the run's createdAt when null", () => {
+    const late = run(1, "2026-11-02T23:59:00Z", ["failure", "success"]);
+    const attempts = late.attempts.map((attempt, i) =>
+      i === 0 ? { ...attempt, startedAt: null } : { ...attempt, startedAt: "2026-11-03T00:10:00Z" },
+    );
+    expect(ciAttempts([{ ...late, attempts }]).map(({ day }) => day)).toEqual([
+      "2026-11-02",
+      "2026-11-03",
+    ]);
+  });
+});
+
+describe("ciGap and ciCounts", () => {
+  const ci = { since: "2026-11-01", until: "2026-11-05" };
+
+  it("names the snapshot's first or last day when the window reaches past it", () => {
+    expect(ciGap(ci, "2026-10-31", "2026-11-02")).toBe("the snapshot starts 2026-11-01");
+    expect(ciGap(ci, "2026-11-04", "2026-11-06")).toBe("the snapshot ends 2026-11-05");
+    expect(ciGap(ci, "2026-11-01", "2026-11-05")).toBeNull();
+  });
+
+  it("counts the attempts of the days from first to last, both included", () => {
+    const attempts = ciAttempts([
+      run(1, "2026-11-01T23:00:00Z", ["failure", "success"]),
+      run(2, "2026-11-02T00:00:00Z", ["success"], { headSha: sha("2") }),
+      run(3, "2026-11-04T00:00:00Z", ["success"], { headSha: sha("3") }),
+    ]);
+    expect(ciCounts(attempts, "2026-11-01", "2026-11-02")).toEqual({ runs: 3, flaky: 1 });
+    expect(ciCounts(attempts, "2026-11-02", "2026-11-03")).toEqual({ runs: 1, flaky: 0 });
+  });
+});
+
+describe("matching changes to PRs and runs", () => {
+  const one = pull(1, "2026-11-02T08:00:00Z", "2026-11-03T09:00:00Z");
+  const two = pull(2, "2026-11-02T08:00:00Z", "2026-11-03T09:00:00Z");
+
+  it("matches the PR whose mergeCommit is the change's commit before the one with its number", () => {
+    expect(pullOfChange([one, two], change(sha("2"), 1))).toBe(two);
+    expect(pullOfChange([one, two], change(sha("9"), 1))).toBe(one);
+    expect(pullOfChange([one, two], change(sha("9"), 3))).toBeNull();
+    expect(pullOfChange([one, two], change(sha("9"), null))).toBeNull();
+  });
+
+  it("takes the runs on the PR's branch from its createdAt to its mergedAt, both included", () => {
+    const runs = [
+      run(1, "2026-11-02T07:59:59Z", ["failure"]),
+      run(2, "2026-11-02T08:00:00Z", ["success"]),
+      run(3, "2026-11-03T09:00:00Z", ["success"]),
+      run(4, "2026-11-03T09:00:01Z", ["success"]),
+      run(5, "2026-11-02T10:00:00Z", ["success"], { headBranch: "agent/2-a" }),
+      run(6, "2026-11-03T09:00:00Z", ["success"], { headBranch: "main", event: "push" }),
+    ];
+    expect(pullRuns(runs, one).map(({ id }) => id)).toEqual([2, 3]);
+  });
+
+  it("counts only PRs created on or after the snapshot's since", () => {
+    expect(pullCovered("2026-11-02", one)).toBe(true);
+    expect(pullCovered("2026-11-03", one)).toBe(false);
+  });
+
+  it("gives each change with a covered PR its counted and flaky attempts; others stay unmeasured", () => {
+    const early = pull(3, "2026-10-31T08:00:00Z", "2026-11-02T09:00:00Z");
+    const data = ciData(
+      snapshot(
+        [one, two, early],
+        [
+          run(1, "2026-11-02T09:00:00Z", ["failure", "success"]),
+          run(2, "2026-11-02T09:00:00Z", ["failure"], {
+            workflow: ".github/workflows/protected-paths.yml",
+            event: "pull_request_target",
+          }),
+          run(3, "2026-11-02T10:00:00Z", ["success"], { headBranch: "agent/3-a" }),
+        ],
+      ),
+    );
+    const rows = [
+      change(sha("9"), 1),
+      change(sha("2"), null),
+      change(sha("3"), 3),
+      change(sha("8"), 7),
+    ];
+    expect([...changesCi(data, rows)]).toEqual([
+      [sha("9"), { runs: 2, flaky: 1 }],
+      [sha("2"), { runs: 0, flaky: 0 }],
+    ]);
+  });
+});
+
+describe("the CI columns of metrics changes", () => {
+  const rows = [change(sha("9"), 1), change(sha("8"), null)];
+  const ci = new Map([[sha("9"), { runs: 2, flaky: 1 }]]);
+
+  it("fills ci_runs and ci_flaky_runs in CSV and text; a change without counts stays empty", () => {
+    expect(changesCsv(rows, ci).split("\n").slice(1, 3)).toEqual([
+      `2026-11-03T09:00:00Z,${sha("9")},1,change,no,,no,,,,,2,1,,`,
+      `2026-11-03T09:00:00Z,${sha("8")},,change,no,,no,,,,,,,,`,
+    ]);
+    expect(changesText(rows, ci).split("\n")).toEqual([
+      "2026-11-03T09:00:00Z 9999999 #1 change evidence=no media=no reverted_by=- ci_runs=2 ci_flaky_runs=1",
+      "2026-11-03T09:00:00Z 8888888 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=-",
+      "2 changes, 0 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
+      CHANGES_NOT_MEASURED_WITH_CI,
+      "",
+    ]);
+  });
+
+  it("prints exactly what it printed before without a snapshot", () => {
+    expect(changesCsv(rows, null)).toBe(changesCsv(rows));
+    expect(changesText(rows, null)).toBe(changesText(rows));
+    expect(changesText(rows)).not.toContain("ci_runs=");
+  });
+});
+
+describe("the flake-rate columns of metrics summary", () => {
+  const data = ciData(
+    snapshot(
+      [],
+      [
+        run(1, "2026-11-01T10:00:00Z", ["failure", "success"]),
+        run(2, "2026-11-02T10:00:00Z", ["success"], { headSha: sha("2") }),
+        run(3, "2026-11-02T11:00:00Z", ["failure"], { headSha: sha("3") }),
+      ],
+    ),
+  );
+  const spec = (until: string, window: number, minSample = 1) => ({
+    until,
+    window,
+    days: 1,
+    minSample,
+  });
+  const flake = (until: string, window: number, minSample = 1) => {
+    const [row] = summaryRows([], spec(until, window, minSample), data);
+    return [row?.ci_runs, row?.ci_flaky_runs, row?.flake_rate];
+  };
+
+  it("counts the window's attempts and rounds the rate to four decimals", () => {
+    expect(flake("2026-11-02", 2)).toEqual([4, 1, 0.25]);
+    expect(flake("2026-11-02", 1)).toEqual([2, 0, 0]);
+    expect(summaryCsv(summaryRows([], spec("2026-11-02", 2), data))).toContain(",4,1,0.2500,");
+  });
+
+  it("applies --min-sample to ci_runs and leaves the rate of no attempts empty", () => {
+    expect(flake("2026-11-02", 2, 5)).toEqual([4, 1, null]);
+    expect(flake("2026-11-04", 1)).toEqual([0, 0, null]);
+  });
+
+  it("leaves all three empty for a window the snapshot does not cover", () => {
+    expect(flake("2026-11-02", 3)).toEqual([null, null, null]);
+    expect(flake("2026-11-06", 1)).toEqual([null, null, null]);
+  });
+
+  it("computes nothing without a snapshot", () => {
+    expect(summaryRows([], spec("2026-11-02", 2))).toEqual(
+      summaryRows([], spec("2026-11-02", 2), null),
+    );
+    const [row] = summaryRows([], spec("2026-11-02", 2));
+    expect([row?.ci_runs, row?.ci_flaky_runs, row?.flake_rate]).toEqual([null, null, null]);
+  });
+
+  it("words the flake rate in text: rate and fraction, too few attempts, or the snapshot's bounds", () => {
+    const text = (until: string, window: number, minSample = 1) =>
+      summaryText(
+        summaryRows([], spec(until, window, minSample), data),
+        spec(until, window, minSample),
+        data,
+      )
+        .split("\n")
+        .filter((line) => line.includes("flake rate"));
+    expect(text("2026-11-02", 2)).toEqual(["  flake rate 0.2500 (1 of 4 CI attempts)"]);
+    expect(text("2026-11-02", 2, 5)).toEqual([
+      "  flake rate - (1 of 4 CI attempts: below the minimum sample of 5 CI attempts)",
+    ]);
+    expect(text("2026-11-04", 1)).toEqual([
+      "  flake rate - (0 of 0 CI attempts: no CI attempts in the window)",
+    ]);
+    expect(text("2026-11-02", 3)).toEqual([
+      "  not measured: flake rate (the snapshot starts 2026-11-01)",
+    ]);
+    expect(text("2026-11-06", 1)).toEqual([
+      "  not measured: flake rate (the snapshot ends 2026-11-05)",
+    ]);
+  });
+});
