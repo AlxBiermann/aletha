@@ -137,6 +137,15 @@ ruleTester.run("no-flake-workarounds", noFlakeWorkarounds, {
       name: "retry keys in each's table",
       code: 'it.each([{ retry: 3 }])("a", () => {});',
     },
+    {
+      name: "an empty skip reason, which node:test reads as no skip",
+      code: 'import { test } from "node:test"; test("a", { skip: "" }, () => {}); test("b", { todo: `` }, () => {});',
+    },
+    {
+      name: "this.retries(0 as const)",
+      code: 'it("a", function () { this.retries(0 as const); });',
+      languageOptions: typescript,
+    },
   ],
   invalid: [
     invalid("it.skip as a global", 'it.skip("a", () => {});', "skipped", "it.skip"),
@@ -381,5 +390,42 @@ ruleTester.run("no-flake-workarounds", noFlakeWorkarounds, {
       "(page as Page).waitForTimeout",
       { languageOptions: typescript },
     ),
+    invalid(
+      "a TypeScript test file: skip through a cast",
+      'import { it } from "vitest"; (it as Runner).skip("a", () => {});',
+      "skipped",
+      "(it as Runner).skip",
+      { languageOptions: typescript },
+    ),
+    invalid(
+      "a TypeScript test file: skip through a non-null assertion",
+      'import { it } from "vitest"; it!.skip("a", () => {});',
+      "skipped",
+      "it!.skip",
+      { languageOptions: typescript },
+    ),
+    invalid(
+      "Playwright's test.describe.skip with a computed title has no conditional form",
+      'import { test } from "@playwright/test"; for (const c of cases) test.describe.skip(c.name, () => {});',
+      "skipped",
+      "test.describe.skip",
+    ),
+    invalid(
+      "Playwright's test.step.skip with a computed title",
+      'import { test } from "@playwright/test"; test("a", async () => { await test.step.skip(title, async () => {}); });',
+      "skipped",
+      "test.step.skip",
+    ),
+    invalid(
+      "Playwright's test.skip with a computed title and a test body",
+      'import { test } from "@playwright/test"; test.skip(c.name, async ({ page }) => {});',
+      "skipped",
+      "test.skip",
+    ),
+    {
+      name: "a chain over two lines is shown on one",
+      code: 'describe\n  .skip("a", () => {});',
+      errors: [{ messageId: "skipped", data: { call: "describe.skip" }, line: 1, column: 1 }],
+    },
   ],
 });

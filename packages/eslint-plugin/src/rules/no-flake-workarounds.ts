@@ -4,7 +4,7 @@
 // named `it` is never reported; only literals decide, so a value the rule cannot see is not
 // reported. `setTimeout` sleeps are `no-imperative-timers`' reports; the `test` preset turns both on.
 import type { Rule } from "eslint";
-import { rootFindings, type Finding } from "./no-flake-workarounds-forms.ts";
+import { isLiteral, rootFindings, type Finding } from "./no-flake-workarounds-forms.ts";
 import { asNode, runnerRoots, staticName } from "./no-flake-workarounds-roots.ts";
 
 type Node = Rule.Node;
@@ -60,7 +60,7 @@ export const noFlakeWorkarounds: Rule.RuleModule = {
           return;
         }
         const [count] = node.arguments;
-        const zero = count?.type === "Literal" && count.value === 0;
+        const zero = isLiteral(count, 0);
         if (name === "retries" && callee.object.type === "ThisExpression" && count && !zero) {
           retries.push({ call: node, body: thisFunction(node) });
         }

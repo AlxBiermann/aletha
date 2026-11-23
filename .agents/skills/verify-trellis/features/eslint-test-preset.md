@@ -38,14 +38,18 @@ status: verified
 
 - `skipped`, reported at the chain or option: a member chain from a test binding that holds
   `skip`, `todo` or `fixme` (`it.skip`, `it.concurrent.skip`, `test.describe.skip`,
-  `it.skip.each(…)` once, `test.step.skip`); `xit`, `xtest`, `xdescribe`, `xcontext`, `xspecify`;
+  `it.skip.each(…)` once, `test.step.skip`; also through TypeScript's `as`, `!` and `satisfies`:
+  `(it as Runner).skip`, `it!.skip`); `xit`, `xtest`, `xdescribe`, `xcontext`, `xspecify`;
   `skipIf(true)`, `todoIf(true)` (Bun), `runIf(false)`, `if(false)` (Bun); an options object of a
-  test call (second or third argument) with `skip` or `todo` set to `true` or a text
-  (`node:test`'s reason: `{ skip: "flaky" }`). On Playwright's `test`, `skip(…)` and `fixme(…)`
-  with a title, without arguments or with `true` are reported; with any other first argument
+  test call (second or third argument) with `skip` or `todo` set to `true` or a non-empty text
+  (`node:test`'s reason: `{ skip: "flaky" }`; `node:test` reads `""` as no skip). On Playwright's
+  `test` itself, `skip(…)` and `fixme(…)` with a title, a test body as second argument, without
+  arguments or with `true` are reported; with any other first argument
   (`test.skip(browserName === "webkit", "…")`, a callback) they are a condition and are not judged.
-  Not reported either: `skipIf(c)` / `runIf(c)` and `{ skip: c }` with a computed `c` (where the
-  test can run), `skipIf(false)`, `{ skip: false }`, `.only`.
+  `test.describe.skip` and `test.step.skip` have no conditional form: they are reported with any
+  title. Not reported either: `skipIf(c)` / `runIf(c)` and `{ skip: c }` with a computed `c`
+  (where the test can run), `skipIf(false)`, `{ skip: false }`, `.only`. The message shows the
+  chain on one line (`describe\n  .skip` as `describe.skip`).
 - `retried`, reported at the key or call: `retry` or `retries` whose value is not the literal `0`,
   an expression too (`process.env.CI ? 2 : 0`), in the options object of a test call (second or
   third argument), in the argument of `<test>.describe.configure(…)`, and at any depth of the object

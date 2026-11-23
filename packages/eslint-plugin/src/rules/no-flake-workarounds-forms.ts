@@ -9,7 +9,7 @@ type Node = Rule.Node;
 type CallNode = Extract<Node, { type: "CallExpression" }>;
 type ObjectNode = Extract<Node, { type: "ObjectExpression" }>;
 
-export type MessageId = "skipped" | "retried" | "slept";
+type MessageId = "skipped" | "retried" | "slept";
 
 /** A report: its node, message id and the data its message shows. */
 export interface Finding {
@@ -19,7 +19,7 @@ export interface Finding {
 }
 
 /** What one root yields: its findings, and the `function` bodies its test calls receive. */
-export interface RootResult {
+interface RootResult {
   findings: Finding[];
   bodies: Node[];
 }
@@ -48,28 +48,39 @@ function unwrapped(node: { type: string }): Node {
 }
 
 /** Whether `node` is the literal `value` (through TypeScript wrappers). */
-function isLiteral(node: { type: string } | undefined, value: boolean | number): boolean {
+export function isLiteral(node: { type: string } | undefined, value: boolean | number): boolean {
   const literal = node === undefined ? undefined : unwrapped(node);
   return literal?.type === "Literal" && literal.value === value;
 }
 
+/** A text that is not empty: a string literal, or a template literal with text or `${}`. */
+function isText(node: { type: string }): boolean {
+  const value = unwrapped(node);
+  if (value.type === "TemplateLiteral") {
+    return value.expressions.length > 0 || value.quasis.some((quasi) => quasi.value.raw !== "");
+  }
+  return value.type === "Literal" && typeof value.value === "string" && value.value !== "";
+}
+
 /** A skip reason: `true`, or a text (`node:test` shows a string as the reason). */
 function skipsOff(node: { type: string }): boolean {
-  const value = unwrapped(node);
-  if (value.type === "TemplateLiteral") return true;
-  return value.type === "Literal" && (value.value === true || typeof value.value === "string");
+  return isLiteral(node, true) || isText(node);
+}
+
+/** The next link after `current`: a member or call on it, through TypeScript wrappers. */
+function nextLink(current: Node): Node | undefined {
+  let inner = current;
+  while (inner.parent !== null && TS_WRAPPERS.has(inner.parent.type)) inner = inner.parent;
+  const parent = inner.parent;
+  if (parent?.type === "MemberExpression" && parent.object === inner) return parent;
+  return parent?.type === "CallExpression" && parent.callee === inner ? parent : undefined;
 }
 
 /** The links of the member and call chain that starts at `start`: `it`, `it.skip`, `it.skip(…)`. */
 function chainOf(start: Node): Node[] {
   const links = [start];
-  for (let current = start; ;) {
-    const parent = current.parent;
-    const member = parent?.type === "MemberExpression" && parent.object === current;
-    if (!member && !(parent?.type === "CallExpression" && parent.callee === current)) return links;
-    links.push(parent);
-    current = parent;
-  }
+  for (let link = nextLink(start); link !== undefined; link = nextLink(link)) links.push(link);
+  return links;
 }
 
 /** The name of a member link; undefined for a call or a computed member. */
@@ -83,8 +94,10 @@ function callOf(link: Node): CallNode | undefined {
   return parent?.type === "CallExpression" && parent.callee === link ? parent : undefined;
 }
 
+/** A `skipped` report showing `node`'s source on one line (`describe\n  .skip` as `describe.skip`). */
 function skipped(sourceCode: SourceCode, node: Node): Finding {
-  return { node, messageId: "skipped", data: { call: sourceCode.getText(node) } };
+  const call = sourceCode.getText(node).replace(/\s*\n\s*/g, "");
+  return { node, messageId: "skipped", data: { call } };
 }
 
 function retried(node: Node, key: string): Finding {
@@ -92,16 +105,16 @@ function retried(node: Node, key: string): Finding {
 }
 
 /**
- * Playwright's `test.skip(…)` and `test.fixme(…)`: a title, no argument or `true` switch the test
- * off; `false` does not; any other first argument is a condition and is not judged.
+ * Playwright's `test.skip(…)` and `test.fixme(…)`: a title, a test body, no argument or `true`
+ * switch the test off; `false` does not; any other first argument is a condition and is not
+ * judged.
  */
 function playwrightSwitchesOff(call: CallNode | undefined): boolean {
-  const first = call?.arguments[0];
+  const [first, second] = call?.arguments ?? [];
   if (first === undefined) return true;
-  const value = unwrapped(first);
-  if (value.type === "TemplateLiteral") return true;
-  if (value.type !== "Literal") return false;
-  return typeof value.value === "string" || value.value === true;
+  const body = second?.type === "FunctionExpression" || second?.type === "ArrowFunctionExpression";
+  if (body || isText(first)) return true;
+  return isLiteral(first, true);
 }
 
 /** Whether `skipIf(c)`, `todoIf(c)`, `runIf(c)` or `if(c)` switch the test off for good. */
@@ -110,12 +123,22 @@ function conditionSwitchesOff(name: string, condition: { type: string } | undefi
   return OFF_WHEN_FALSE.has(name) && isLiteral(condition, false);
 }
 
+/**
+ * Whether a `skip` or `fixme` link may be Playwright's conditional form: only on `test` itself
+ * (`test.skip(condition)`); `test.describe.skip` and `test.step.skip` have no such form.
+ */
+function isConditionalForm(root: Root, link: Node): boolean {
+  return (
+    root.playwright && link.type === "MemberExpression" && unwrapped(link.object) === root.node
+  );
+}
+
 /** The skip one link of a test chain makes, if any. */
 function linkSkip(sourceCode: SourceCode, root: Root, link: Node): Finding | undefined {
   const name = memberName(link);
   if (name === undefined) return undefined;
   if (SKIPS.has(name)) {
-    const off = !root.playwright || playwrightSwitchesOff(callOf(link));
+    const off = !isConditionalForm(root, link) || playwrightSwitchesOff(callOf(link));
     return off ? skipped(sourceCode, link) : undefined;
   }
   const call = callOf(link);
