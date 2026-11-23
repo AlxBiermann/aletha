@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 303,
+  "reviewer": "omp task Ticket303.Review303",
+  "changedHash": "84bddfaed70a254f0756856a01d72e4f643c15053b51cfe6d085c0e1f11628f5",
+  "verdict": "changes-requested",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture.md",
+      "line": 575,
+      "summary": "Still open: the PR's own gate-exec `✔ test (N s)` numbers, compared with the earlier runs (median 149.5 s in the #204 table), are missing from the docs and summary.md (now named as pending in summary.md line 25); fix: add them after the PR's first runs and send it back for re-review, and approve follows if nothing else changes.",
+      "resolution": "wontfix: not yet possible: the PR's own gate-exec runs exist only after ship opens the PR; summary.md names the measurement as pending, and the numbers go into docs/architecture.md and summary.md after its first two runs, then back to review"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/303/evidence.json",
+      "line": null,
+      "summary": "P4's `entries=[1-9]…` cannot fail when the CLI children don't inherit the variable: vitest 5.1 starts its own worker processes with `test.env` (index.Di8au7q4.js:6118-6122), and a copy whose config pointed at a private cache dir got 47 entries from `test-workers.test.mjs`, which starts no Node child; fix: also check that the entry for `packages/cli/src/bin.ts` exists (its file name is the CRC32 of the module type plus the absolute path), or drop the inheritance claim from P4, since P2 already proves inheritance.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "vitest.config.ts",
+      "line": 17,
+      "summary": "`join(tmpdir(), \"trellis-node-compile-cache\")` is a fixed name under `/tmp` on Linux, which every user can write to, so on a shared Linux machine another user can create the folder first and plant crafted V8 code-cache entries (Node's checks are only CRC32 hashes, and V8 does not guard against malicious cache data), which then run as the tester; macOS `$TMPDIR` and the throwaway CI runner are not exposed; fix: use a per-user or in-checkout cache dir (e.g. one ignored by git under `node_modules/.cache`, or a name that includes the uid), or state the risk in the docs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 574,
+      "summary": "The docs name only the `review.mjs hash` call in `tools/evidence.test.mjs` as a scratch-environment Node start, but `tools/identity/agent-session.test.mjs:435`, `tools/identity/app-token.test.mjs:423` and `tools/ticket.test.mjs:2233` also start Node without `process.env`; fix: say 'for example' or list them all.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 562,
+      "summary": "The docs and the comment in `vitest.config.ts` describe the cache as covering 'every test and every process it starts', but vitest also starts its own worker processes with the variable (and turns the cache off under v8 coverage); fix: mention the workers so the scope and the P4 entry count read correctly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 567,
+      "summary": "'One folder per Node version' leaves out that Node's folder is per Node version, architecture, V8 cache-data tag and uid (`GetCacheVersionTag`), and the uid part matters for the shared-`/tmp` case; fix: name all four.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "vitest.config.ts",
+      "line": 12,
+      "summary": "The comment says the CLI 'and the tools' gain from the cache and that a warm entry 'saves about half of each start', while the docs measured no change for `.mjs` tools and a 43 % saving for the CLI (209 → 119 ms); fix: limit the claim to the CLI started from TypeScript.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/test-env.test.mjs",
+      "line": 92,
+      "summary": "The 'damaged' case overwrites each entry with 7 bytes, which only exercises Node's 'header too short' path and never the check against the entry's own hash that the docs cite; fix: also keep a valid header and corrupt only the data after it, so that hash check is what rejects it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/303/evidence.json",
+      "line": null,
+      "summary": "P4 builds bin.ts's key from `resolve(...)`, but Node keys the entry by the real path, so in a checkout whose path goes through a symlink (e.g. a with-copy copy under macOS $TMPDIR, /var -> /private/var) it prints bin=0 although the cache works; fix: use `fs.realpathSync(\"packages/cli/src/bin.ts\")` before `pathToFileURL`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "vitest.config.ts",
+      "line": 13,
+      "summary": "The config comment and summary.md say entries are keyed by the module's 'absolute path', while the docs now say 'absolute URL' (the URL for ES modules and TypeScript files, the path for CommonJS); fix: use the same wording in all three.",
+      "resolution": "fixed"
+    }
+  ]
+}
