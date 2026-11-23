@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P1.txt",
-      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
-      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
+      "sourceHash": "6ac15809f4fe597b3470022348e0c3700f98eb64a7b1fd254f5b542ef6047bc6",
+      "changeHash": "fe12334a2d2037bebd6e5d73b280bc4bf1387e743a466f90ec8d6c4c0ccfc5eb"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^run --config vitest\\.config\\.ts --maxWorkers=2 --reporter=dot$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P2.txt",
-      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
-      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
+      "sourceHash": "6ac15809f4fe597b3470022348e0c3700f98eb64a7b1fd254f5b542ef6047bc6",
+      "changeHash": "fe12334a2d2037bebd6e5d73b280bc4bf1387e743a466f90ec8d6c4c0ccfc5eb"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P3.txt",
-      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
-      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
+      "sourceHash": "6ac15809f4fe597b3470022348e0c3700f98eb64a7b1fd254f5b542ef6047bc6",
+      "changeHash": "fe12334a2d2037bebd6e5d73b280bc4bf1387e743a466f90ec8d6c4c0ccfc5eb"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P4.txt",
-      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
-      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
+      "sourceHash": "6ac15809f4fe597b3470022348e0c3700f98eb64a7b1fd254f5b542ef6047bc6",
+      "changeHash": "fe12334a2d2037bebd6e5d73b280bc4bf1387e743a466f90ec8d6c4c0ccfc5eb"
     }
   ]
 }

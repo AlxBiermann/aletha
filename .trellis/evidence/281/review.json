@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 281,
   "reviewer": "omp task Ticket281.Review281",
-  "changedHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd",
+  "changedHash": "fe12334a2d2037bebd6e5d73b280bc4bf1387e743a466f90ec8d6c4c0ccfc5eb",
   "verdict": "approve",
   "findings": [
     {
@@ -17,6 +17,20 @@
       "file": "tools/gate/run.mjs",
       "line": 34,
       "summary": "The header comment (\"`--durations` appends each check's seconds to its line\") and the `runGate` doc comment (around line 323) don't mention the check's `detail`, which `statusLine` now prints too. Fix: add \"and the check's detail, if any\", as the `statusLine` doc already says.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 570,
+      "summary": "The text says \"the eight other `gate` runs of 14:04 to 14:36 UTC … 225.8 to 356.5 s (median 302.6)\", but there were nine; it leaves out run 45191687032 (ticket #245, `✔ test (269.5 s)`, one worker); with all nine the median is 269.5. Fix: add that run and write \"nine other runs … (median 269.5)\", or name the rule that excludes it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/281/summary.md",
+      "line": 18,
+      "summary": "The same claim appears here (\"Eight other runs … 14:04 to 14:36 … median 302.6 s\"). Fix: change it the same way as in docs/architecture.md.",
       "resolution": "fixed"
     }
   ]
