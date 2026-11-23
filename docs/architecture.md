@@ -690,8 +690,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec --durations` and, on pull requests,
-    `node tools/evidence.mjs rerun --check`.
-    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
+    `node tools/evidence.mjs rerun --check`, then builds and uploads the evidence page (below).
+    No `run:` step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
     requests, between the exec gate and the evidence re-run,
     `pnpm exec playwright install --with-deps --only-shell chromium` fetches the browser for proofs
     (#156): Chrome Headless Shell and FFmpeg (video) from Playwright's CDN, at the builds the exact
@@ -707,6 +707,59 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     once per machine, into Playwright's shared cache outside the repo; `--no-remove` keeps the builds
     other Playwright installations use. A proof without it fails with one line naming that command
     (`fixtures/playwright/probe.mjs`).
+  - **Evidence page (#241, V-5).** After the evidence re-run, whose proofs wrote their media again
+    at the registered paths, the step `Evidence page` runs `node packages/cli/src/bin.ts evidence page`
+    (#240) and fails closed: it passes on exactly three outcomes, exit 0 with `page: <path>` under
+    `.trellis/.cache/evidence/<N>/`, exit 0 with `page: none (…)` (no proof registered media, the
+    common case), and the not-on-a-ticket-branch refusal (a PR from another branch, which the
+    re-run passes the same way). Any other output fails `gate-exec`, so the caps of the two earlier
+    slices hold through the product command's own refusal: 25 MiB per registered file
+    (`trellis evidence artifacts`, #239, checked again at build time) and 50 MiB of embedded files
+    per page (#240), counted before base64. Only when a path was printed,
+    `actions/upload-artifact` (v7, pinned) uploads that one HTML file unzipped (`archive: false`,
+    so the artifact is named after the file), kept 30 days, with `include-hidden-files` (the path
+    lies under `.trellis/.cache/`) and `overwrite` (a re-run attempt replaces its first attempt's
+    page); a failed upload turns `gate-exec` red. The job's output `page-url` is the upload's
+    `artifact-url`, empty without a page. The job keeps `contents: read` and no token reaches a
+    `run:` step: the upload authenticates with the runner's runtime token
+    (`ACTIONS_RUNTIME_TOKEN`), which the runner gives to actions only, and an upload from a private
+    repository needs no other permission
+    ([actions/upload-artifact#197](https://github.com/actions/upload-artifact/issues/197#issuecomment-3154708082)).
+    Still exposed: a proof process left running after the re-run could read that token from the
+    upload action's process and add or overwrite artifacts and cache entries of this PR run. That
+    is the exposure `setup-node`'s cache save after the proofs already has, and the page is
+    PR-produced evidence anyway, trusted by nobody.
+  - **`evidence-link`** links the page from the PR. It needs `gate-exec`, runs unless the run was
+    cancelled (so a head whose `gate-exec` failed also updates the comment), only on
+    `pull_request` from this repository (`head.repo.full_name == github.repository`: a fork PR
+    gets no comment), and is not a required check: a failed comment blocks no merge. It is the
+    only job of `gate.yml` with a write permission (`pull-requests: write`, beside
+    `contents: read`) and runs no PR code: like `gate`, it checks out the default branch's tip,
+    sparse (`/tools/ci/` and `/.nvmrc`), into `base/`, and never the PR head. The values it gets
+    are data: `page-url` comes out of a job that ran PR code, so `tools/ci/evidence-comment.mjs`
+    (Node builtins only) refuses any URL other than
+    `https://github.com/<repo>/actions/runs/<this run id>/artifacts/<digits>` and any head SHA (from
+    the event payload) other than 40 hex digits, and builds the comment from the run id, the
+    artifact id and the head SHA only; no value is written into a `run:` line (`${{ }}` only in
+    `env`), and nothing from the page or the artifact is read or executed. The comment starts with
+    the marker `<!-- trellis:evidence-page -->` and is found among the PR's comments by that
+    marker and its author `github-actions[bot]`: updated in place on every run, created only when
+    there is a page, so a PR without media never gets one; with no page an existing comment is
+    edited to say that `gate-exec` uploaded none for that head. A comment, not the PR body:
+    `gate.yml` runs on `edited`, so a body edit would restart `gate` and `gate-exec`, whose new
+    artifact would need another edit. `pull_request` and not `workflow_run` or
+    `pull_request_target`: the job reads the upload's output directly, in the same run, with no
+    artifact lookup. What it does not stop: on `pull_request` the job's definition comes from the
+    PR's merge commit, so a same-repository PR that edits `gate.yml` runs its own version with this
+    token before anyone merges it. Whoever can push such a branch already has write access here
+    (and could add any workflow); a fork PR's token is read-only and the job is skipped for it.
+    While the script is not on the default branch (the runs of #241's own PR) the job prints a
+    notice and exits 0. How many clicks the page takes: GitHub serves an
+    unzipped artifact itself
+    ([changelog 2026-02-26](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts)),
+    so the comment's link should open the page and the browser's player plays the video (two
+    clicks); not yet measured, since no PR with media has run since: the owner records the count
+    here on the first one.
 - **`gate-exec` time (#204).** The job's limit is `timeout-minutes: 20`, close to three times its
   longest measured run: a real hang is still stopped, and the growth of the next weeks does not
   cancel a required check. Measured from the step times and logs of the ten last successful
