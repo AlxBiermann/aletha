@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "issue": 166,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the fixture's lockfile matches its manifest, checked offline without the fixture's packages",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'pnpm --dir fixtures/reference/next install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P1.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P2",
+      "claim": "the P1 command rejects a manifest that drifted from its lockfile",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/19\\.3\\.1/19.3.0/g\" fixtures/reference/next/package.json && pnpm --dir fixtures/reference/next install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 1,
+      "expectOutput": "specifiers in the lockfile don't match",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/166/P2.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P3",
+      "claim": "the root workspace does not contain the fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P3.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P4",
+      "claim": "the fixture's manifest, lockfile and workspace file need the owner",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/next)",
+      "expectExit": 1,
+      "expectOutput": "^fixtures/reference/next/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/next/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/next/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/166/P4.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P5",
+      "claim": "no other file of the fixture is protected",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference/next | grep -vxE 'fixtures/reference/next/(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml)')",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P5.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P6",
+      "claim": "the fixture is JavaScript and carries no agent hints",
+      "command": "git ls-files fixtures/reference/next | node -e 'const f = require(\"node:fs\").readFileSync(0, \"utf8\").split(\"\\n\").filter(Boolean); const bad = f.filter((p) => /\\.(ts|tsx|mts|cts)$|\\/(tsconfig[^/]*|jsconfig)\\.json$|\\/(AGENTS|CLAUDE)\\.md$|\\/\\.agents\\//.test(p)); console.log(\"files: \" + f.length + \", TypeScript, jsconfig or agent files: \" + bad.length); process.exit(f.length > 0 && bad.length === 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "TypeScript, jsconfig or agent files: 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P6.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P7",
+      "claim": "root ESLint lints exactly the fixture's Node files, cleanly, and no .jsx",
+      "command": "pnpm exec eslint --max-warnings 0 --format json fixtures/reference/next | node -e 'const r = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = r.map((x) => require(\"node:path\").relative(process.cwd(), x.filePath)).sort(); console.log(\"linted: \" + f.join(\" \")); process.exit(r.some((x) => x.errorCount + x.warningCount > 0) ? 1 : 0)'",
+      "expectExit": 0,
+      "expectOutput": "^linted: fixtures/reference/next/app/api/health/route\\.js fixtures/reference/next/next\\.config\\.mjs fixtures/reference/next/smoke\\.mjs$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P7.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P8",
+      "claim": "the new driver keeps the driver contract, has its feature map, and its fixture exists",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P8.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P9",
+      "claim": "without the fixture's install the smoke fails closed and names the install",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node fixtures/reference/next/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: next: .*pnpm --dir fixtures/reference/next install",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/166/P9.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    },
+    {
+      "id": "P10",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/166/P10.txt",
+      "sourceHash": "83905c23f0c61d9693fb76cd44b16c6c6495e0ebea4356db139ed110a64da5ff",
+      "changeHash": "5f64519ca586740f978587051d2f2374135df67562276537c83e8bac3698d6b9"
+    }
+  ]
+}
