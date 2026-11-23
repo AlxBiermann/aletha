@@ -1,6 +1,6 @@
-// Driver of features/evidence.md: `trellis evidence run|rerun|summary|artifacts`. Contract: ../SKILL.md.
+// Driver of features/evidence.md: `trellis evidence run|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -364,6 +364,100 @@ function driveEvidenceArtifacts(repo, prefix) {
   expectAutoNumberedRefused(repo);
 }
 
+const PAGE = ".trellis/.cache/evidence/1/evidence-1.html";
+const PAGE_CSP = "default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'";
+
+/** Throws unless the page `html` shows P3's fixture media and nothing that runs or fetches. */
+function expectPageContent(html) {
+  const problems = [];
+  const count = (text) => html.split(text).length - 1;
+  if (count("<video") !== 1) problems.push(`${count("<video")} <video, expected 1`);
+  if (count("<img") !== 1) problems.push(`${count("<img")} <img, expected 1`);
+  if (count("download=") !== 1) problems.push(`${count("download=")} download=, expected 1`);
+  const first = html.indexOf("open the page");
+  if (first === -1 || html.indexOf("submit the form") < first) {
+    problems.push("the chapter titles are missing or out of order");
+  }
+  if (!html.includes(`<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`)) {
+    problems.push("no Content-Security-Policy meta tag");
+  }
+  if (!html.includes("&lt;b&gt;the&lt;/b&gt;") || html.includes("<b>")) {
+    problems.push("the claim's <b> is not escaped");
+  }
+  if (html.includes("<script")) problems.push("a <script");
+  // `http-equiv` of the CSP meta tag is an attribute name, not a URL.
+  if (/https?:/.test(html)) problems.push("an http: or https: URL");
+  const values = [...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
+  if (values.some((value) => !value.startsWith("data:"))) problems.push("a non-data: src or href");
+  if (problems.length > 0) throw new DriveFailure(`${PAGE}: ${problems.join("; ")}`);
+  console.log(
+    `${PAGE}: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, ${values.length} src/href all data:\nok\n`,
+  );
+}
+
+/** Builds the page again and compares it with `cmp` to the first build. */
+function expectSameBytes(repo) {
+  writeFileSync(join(repo, "first.html"), readFileSync(join(repo, PAGE)));
+  expectExact({
+    label: "a second build",
+    args: ["evidence", "page"],
+    cwd: repo,
+    exit: 0,
+    out: `page: ${PAGE}\n`,
+  });
+  const result = spawnSync("cmp", ["first.html", PAGE], { cwd: repo, encoding: "utf8" });
+  console.log(`$ cmp first.html ${PAGE}\n${result.stdout}${result.stderr}exit ${result.status}`);
+  if (result.status !== 0) throw new DriveFailure("the second build is not byte-identical");
+  rmSync(join(repo, "first.html"));
+  console.log("ok\n");
+}
+
+/**
+ * On the media repo after the artifacts drive (no run lists artifacts): `page: none`; then a proof
+ * P3 whose claim holds `<b>` registers the fixture media, the page shows them, a second build is
+ * byte-identical, and with the PNG deleted the build is refused and the earlier page is gone.
+ */
+function driveEvidencePage(repo) {
+  expectExact({
+    label: "page without registered artifacts writes nothing",
+    args: ["evidence", "page"],
+    cwd: repo,
+    exit: 0,
+    out: "page: none (no run registered artifacts)\n",
+  });
+  expectRun({
+    label: "a proof whose claim holds markup prints the media again",
+    args: ["evidence", "run", "P3", "shows <b>the</b> media", "--", "node media/demo.mjs"],
+    cwd: repo,
+    exit: 0,
+  });
+  expectRun({
+    label: "artifacts registers them for P3",
+    args: ["evidence", "artifacts", "P3"],
+    cwd: repo,
+    exit: 0,
+  });
+  expectExact({
+    label: "page writes the page and prints its path",
+    args: ["evidence", "page"],
+    cwd: repo,
+    exit: 0,
+    out: `page: ${PAGE}\n`,
+  });
+  expectPageContent(readFileSync(join(repo, PAGE), "utf8"));
+  expectSameBytes(repo);
+  rmSync(join(repo, MEDIA, "home.png"));
+  expectRun({
+    label: "with the registered PNG deleted, page is refused naming run and path",
+    args: ["evidence", "page"],
+    cwd: repo,
+    exit: 1,
+    includes: [`evidence page: P3 screenshot ${MEDIA}/home.png does not exist; re-run the proof`],
+  });
+  if (existsSync(join(repo, PAGE))) throw new DriveFailure(`${PAGE} was left by the refused build`);
+  console.log(`${PAGE}: removed by the refused build\n`);
+}
+
 export default function drive() {
   withFixtures(["evidence/repo", "evidence/repo", "evidence/repo"], (repo, offBranch, media) => {
     const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
@@ -382,5 +476,6 @@ export default function drive() {
     initGitRepo(offBranch);
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     driveEvidenceArtifacts(media, prefix);
+    driveEvidencePage(media);
   });
 }

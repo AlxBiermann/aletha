@@ -28,6 +28,11 @@ function repoRoot(cwd: string): string {
   return git(["rev-parse", "--show-toplevel"], cwd).trim();
 }
 
+/** `git rev-parse --short HEAD` of the repo at `root`: the commit the evidence page names. */
+export function shortHead(root: string): string {
+  return git(["rev-parse", "--short", "HEAD"], root).trim();
+}
+
 /**
  * Current branch of the checkout at `cwd`. `GITHUB_HEAD_REF` names the PR branch only inside
  * GitHub Actions (`GITHUB_ACTIONS=true`), where the checkout is a detached head; elsewhere it is

@@ -67,6 +67,16 @@ export {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
+export {
+  NO_PAGE,
+  SIGNATURE_BYTES,
+  checkedPage,
+  evidencePagePath,
+  plannedPage,
+  renderEvidencePage,
+  unreadableRefusal,
+} from "./evidence-page.ts";
+export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { findFeatureMapDrift, lintFeatureMap, readFeatureMapCovers } from "./feature-map.ts";
 export type {

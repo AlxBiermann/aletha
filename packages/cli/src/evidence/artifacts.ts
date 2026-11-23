@@ -21,7 +21,7 @@ import { EvidenceFailure } from "./repo.ts";
 // and writes the bundle only once every artifact passed.
 
 /** What the file system says about `path` in the repo at `root`, whose real path is `realRoot`. */
-function fileState(root: string, realRoot: string, path: string): ArtifactFileState {
+export function fileState(root: string, realRoot: string, path: string): ArtifactFileState {
   const file = join(root, path);
   let stat;
   try {
@@ -39,7 +39,7 @@ function fileState(root: string, realRoot: string, path: string): ArtifactFileSt
 }
 
 /** The text of `file`, or null when it cannot be read as a file. */
-function readText(file: string): string | null {
+export function readText(file: string): string | null {
   try {
     return readFileSync(file, "utf8");
   } catch {
