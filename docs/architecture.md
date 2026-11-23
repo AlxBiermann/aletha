@@ -448,8 +448,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `status:` labels: `items()` and `item()` refuse while any open issue has two labels of a
   dimension or an unknown `status:`, `priority:` or `size:` label, naming the issue and the
   `gh issue edit … --remove-label` command, so `next`, `start` (and its WIP count) and `new` stop
-  instead of counting wrong. `ensureStatus` repairs the issue it writes without reading through
-  them, so `ship` and `block` finish their own ticket's interrupted change when run again; for an
+  instead of counting wrong. Between the calls of a healthy write the issue shows the same pair, so
+  when every problem a read finds is two names of the model in one dimension, `items()` (the whole
+  list) and `item()` read again up to 3 times, 3 s apart, and refuse only when a pair is still
+  there (`seen on 4 reads over 9 s`); any other problem refuses at the first read (#314).
+  `ensureStatus` repairs the issue it writes without reading through `items()` or `item()`, so
+  `ship` and `block` finish their own ticket's interrupted change when run again; for an
   interrupted `start` or `new`, the stale label is removed by hand, because the labels alone do
   not show which of the two was added last.
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,

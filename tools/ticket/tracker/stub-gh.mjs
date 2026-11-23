@@ -103,16 +103,38 @@ function closeIssue(state, issue) {
   return failure ? fail(failure.error) : 0;
 }
 
-function issueCall(state, verb, args) {
-  const issue = state.issues[args[2]];
-  if (verb === "view" && state.viewFails) return fail(state.viewFails);
-  if (verb === "view" && issue) return out(pick(issue, args));
-  if (verb === "close" && issue) return closeIssue(state, issue);
-  if (verb !== "list") return fail(`stub gh: unknown issue call ${args.join(" ")}`);
+/**
+ * After a read (`issue view` or `issue list`): with the world switch `labelGoes: { number, label,
+ * after }`, the `after`-th read is the last that shows `label` on issue `number`; then it is gone
+ * (another process's `DELETE` of a status change in flight, #314).
+ */
+function afterRead(state) {
+  const goes = state.labelGoes;
+  if (!goes || --goes.after > 0) return;
+  const issue = state.issues[goes.number];
+  issue.labels = issue.labels.filter((name) => name !== goes.label);
+  delete state.labelGoes;
+}
+
+function listIssues(state, args) {
   const label = args.includes("--label") ? flag(args, "--label") : null;
   const open = Object.values(state.issues).filter((i) => i.state === "OPEN");
   const listed = open.filter((i) => label === null || i.labels.includes(label));
   return out(listed.map((i) => pick(i, args)));
+}
+
+function readIssues(state, verb, args) {
+  const code = verb === "view" ? out(pick(state.issues[args[2]], args)) : listIssues(state, args);
+  afterRead(state);
+  return code;
+}
+
+function issueCall(state, verb, args) {
+  const issue = state.issues[args[2]];
+  if (verb === "view" && state.viewFails) return fail(state.viewFails);
+  if (verb === "close" && issue) return closeIssue(state, issue);
+  if ((verb === "view" && issue) || verb === "list") return readIssues(state, verb, args);
+  return fail(`stub gh: unknown issue call ${args.join(" ")}`);
 }
 
 function projectCall(state, verb, args) {

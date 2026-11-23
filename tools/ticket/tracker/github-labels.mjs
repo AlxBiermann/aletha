@@ -4,13 +4,17 @@
 // The label model:
 // - one label per dimension; a write adds the new label first and then removes every other label
 //   of that dimension (REST POST, then DELETE per label), so a label someone else adds meanwhile
-//   is never dropped; a crash in between leaves two labels, which `items()` and `item()` refuse,
-//   naming the issue, until a write repairs it (`ensureStatus`, which `ship` and `block` use when
-//   run again) or the stale label is removed by hand;
+//   is never dropped; between the two calls the issue carries two labels of the dimension. When
+//   every problem a read of `items()` or `item()` finds is such a pair (two names of the model),
+//   it reads again up to `PAIR_REREADS` times, `PAIR_PAUSE_MS` apart (#314); a pair still there,
+//   as a crash in between leaves, and every other problem refuse, naming the issue, until a write
+//   repairs it (`ensureStatus`, which `ship` and `block` use when run again) or the stale label is
+//   removed by hand;
 // - an open issue without a `status:` label is Backlog; a closed issue is Done whatever its labels;
 //   writing Done closes the issue and removes its `status:` labels; a close that fails because
 //   GitHub closed the issue meanwhile (the merged PR's `Closes #n`) counts as done (#268).
 // - names compare case-insensitively, as GitHub's label names do.
+import { sleep } from "../../lib/sh.mjs";
 import { Refusal, gh, ghJson, ghOk, tail } from "../github.mjs";
 import { errorLine } from "../wait.mjs";
 
@@ -30,6 +34,9 @@ const MODEL = [
 const DONE = "Done";
 /** Open issues `items()` reads at most; it refuses rather than count from a truncated list. */
 const LIST_LIMIT = 1000;
+/** Extra reads while every problem is a label pair in flight (#314), and the pause before each. */
+const PAIR_REREADS = 3;
+const PAIR_PAUSE_MS = 3000;
 
 const lower = (name) => name.toLowerCase();
 
@@ -43,6 +50,11 @@ function dimension(field) {
 export function labelOf(field, value) {
   if (field === "Status" && value === DONE) return null;
   return `${dimension(field).prefix}:${lower(value).replaceAll(" ", "-")}`;
+}
+
+/** The value of `dim` whose label is `name`, or undefined for a name outside the model. */
+function valueOf(dim, name) {
+  return dim.values.find((v) => lower(labelOf(dim.field, v) ?? "") === lower(name));
 }
 
 /** Every label of the model with its colour and description, for `gh label create`. */
@@ -63,40 +75,70 @@ function labelsOf(names, field) {
 }
 
 /**
- * `{ value, problem, labels }` of one dimension: a value, none (null), or a problem naming the
- * labels that break the model (`labels`).
+ * `{ value, problem, labels, pair }` of one dimension: a value, none (null), or a problem naming
+ * the labels that break the model (`labels`); `pair`: the problem is two names of the model, what
+ * a write in flight leaves between its POST and its DELETE.
  */
 function readDimension(names, dim) {
   const found = labelsOf(names, dim.field);
   if (found.length > 1) {
     const problem = `${found.length} ${dim.prefix} labels (${found.join(", ")})`;
-    return { value: null, problem, labels: found };
+    const pair = found.length === 2 && found.every((name) => valueOf(dim, name) !== undefined);
+    return { value: null, problem, labels: found, pair };
   }
-  if (found.length === 0) return { value: null, problem: null, labels: [] };
-  const value = dim.values.find((v) => lower(labelOf(dim.field, v) ?? "") === lower(found[0]));
+  if (found.length === 0) return { value: null, problem: null, labels: [], pair: false };
+  const value = valueOf(dim, found[0]);
   if (value === undefined) {
     const problem = `${found[0]} is not a ${dim.prefix} of the label model`;
-    return { value: null, problem, labels: found };
+    return { value: null, problem, labels: found, pair: false };
   }
-  return { value, problem: null, labels: [] };
+  return { value, problem: null, labels: [], pair: false };
 }
 
 /**
  * Status, priority and size of an issue `{ state, labels: [names] }`, with the problems of its
- * labels and the labels involved (empty lists when it follows the model).
+ * labels, the labels involved (empty lists when it follows the model) and how many of the
+ * problems are pairs of a write in flight (`pairs`).
  */
 function readLabels(issue) {
   const values = {};
   const problems = [];
   const involved = [];
+  let pairs = 0;
   for (const dim of MODEL) {
-    const { value, problem, labels } = readDimension(issue.labels, dim);
+    const { value, problem, labels, pair } = readDimension(issue.labels, dim);
     values[dim.field] = value;
     if (problem !== null) problems.push(problem);
+    if (pair) pairs += 1;
     involved.push(...labels);
   }
   const status = issue.state === "CLOSED" ? DONE : (values.Status ?? "Backlog");
-  return { status, priority: values.Priority, size: values.Size, problems, involved };
+  return { status, priority: values.Priority, size: values.Size, problems, involved, pairs };
+}
+
+/** Whether `broken` (issues `{ problems, pairs }`) holds problems, all of them pairs in flight. */
+function inFlight(broken) {
+  return broken.length > 0 && broken.every((issue) => issue.pairs === issue.problems.length);
+}
+
+/**
+ * Reads with `readOnce` (returns `{ value, broken }`: the result and the issues whose labels break
+ * the model, `[{ number, problems, involved, pairs }]`) until a read shows no pair of a label
+ * change in flight (#314): while every problem is such a pair, up to `PAIR_REREADS` more reads,
+ * each after `pause(PAIR_PAUSE_MS)`. Any other problem ends the reads at once. Returns the last
+ * read with the number of reads made (`reads`). The count is per read, not per issue: a read
+ * with a pair on any issue counts, so a pair that moved to another issue meanwhile counts too
+ * (a busy repository waits the full time, never longer).
+ */
+function readSettled(readOnce, pause) {
+  let last = readOnce();
+  let reads = 1;
+  while (reads <= PAIR_REREADS && inFlight(last.broken)) {
+    pause(PAIR_PAUSE_MS);
+    last = readOnce();
+    reads += 1;
+  }
+  return { ...last, reads };
 }
 
 /** The issue as `items()` and `item()` hold it: number, state and label names. */
@@ -147,6 +189,8 @@ export class GithubLabels {
     this.where = "the label tracker";
     this.repo = policy.board.repo;
     this.existing = null;
+    /** The pause between reads of a pair in flight (`readSettled`); tests replace it. */
+    this.sleep = sleep;
   }
 
   fields() {
@@ -171,17 +215,22 @@ export class GithubLabels {
   }
 
   /**
-   * Refusal for issues whose labels break the model (`[{ number, problems, involved }]`): names
-   * each issue, its problem and the command that removes one of the labels involved.
+   * Refusal for issues whose labels break the model (`[{ number, problems, involved, pairs }]`)
+   * after `reads` reads: names each issue, its problem and the command that removes one of the
+   * labels involved; pairs that stayed over several reads say so.
    */
-  broken(issues) {
+  broken(issues, reads = 1) {
     const lines = issues.map(({ number, problems }) => `  #${number}: ${problems.join("; ")}`);
     const fixes = issues.map(
       ({ number, involved }) =>
         `gh issue edit ${number} -R ${this.repo} --remove-label <one of ${involved.join(", ")}>`,
     );
+    const seen =
+      reads > 1 && inFlight(issues)
+        ? `, seen on ${reads} reads over ${((reads - 1) * PAIR_PAUSE_MS) / 1000} s`
+        : "";
     return new Refusal(
-      `the tracker labels of ${issues.length} issue(s) break the label model (one label per dimension, only its names):\n${lines.join("\n")}`,
+      `the tracker labels of ${issues.length} issue(s) break the label model (one label per dimension, only its names)${seen}:\n${lines.join("\n")}`,
       `keep the label each issue should have and remove the others: ${fixes.join("; ")}. A crash between adding and removing a status label leaves two; ship and block finish their own ticket's change when run again, every other command refuses until the label is removed`,
     );
   }
@@ -200,13 +249,24 @@ export class GithubLabels {
     return list.map((issue) => ({ ...snapshot(issue), title: issue.title }));
   }
 
-  /** Every open issue of the repo (an unlabelled one is Backlog); refuses on broken labels. */
+  /**
+   * Every open issue of the repo (an unlabelled one is Backlog); refuses on broken labels. A pair
+   * in flight reads the whole list again (`readSettled`).
+   */
   items() {
-    const rows = this.openIssues().map((issue) => ({ issue, read: readLabels(issue) }));
-    const broken = rows.filter((row) => row.read.problems.length > 0);
-    if (broken.length) {
-      throw this.broken(broken.map((row) => ({ ...row.read, number: row.issue.number })));
-    }
+    const {
+      value: rows,
+      broken,
+      reads,
+    } = readSettled(() => {
+      const listed = this.openIssues().map((issue) => ({ issue, read: readLabels(issue) }));
+      const problems = listed.filter((row) => row.read.problems.length > 0);
+      return {
+        value: listed,
+        broken: problems.map((row) => ({ ...row.read, number: row.issue.number })),
+      };
+    }, this.sleep);
+    if (broken.length) throw this.broken(broken, reads);
     return rows.map(({ issue, read }) => ({
       ref: snapshot(issue),
       number: issue.number,
@@ -223,12 +283,18 @@ export class GithubLabels {
     return snapshot(ghJson(args));
   }
 
-  /** `{ ref, status }` of issue `n`; refuses on broken labels. */
+  /** `{ ref, status }` of issue `n`; refuses on broken labels, a pair in flight after re-reads. */
   item(n) {
-    const ref = this.read(n);
-    const read = readLabels(ref);
-    if (read.problems.length) throw this.broken([{ ...read, number: n }]);
-    return { ref, status: read.status };
+    const { value, broken, reads } = readSettled(() => {
+      const ref = this.read(n);
+      const read = readLabels(ref);
+      return {
+        value: { ref, status: read.status },
+        broken: read.problems.length ? [{ ...read, number: n }] : [],
+      };
+    }, this.sleep);
+    if (broken.length) throw this.broken(broken, reads);
+    return value;
   }
 
   /** Every issue of the repo is on this tracker: reads it. */
