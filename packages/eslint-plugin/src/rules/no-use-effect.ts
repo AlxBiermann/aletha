@@ -86,7 +86,7 @@ function isInert(node: Node): boolean {
 /** `node` with the TypeScript wrappers around it: `(React as typeof React)`, `React!`. */
 function unwrapped(node: Node): Node {
   let outer = node;
-  while (TS_WRAPPERS.has(outer.parent.type)) outer = outer.parent;
+  while (outer.parent !== null && TS_WRAPPERS.has(outer.parent.type)) outer = outer.parent;
   return outer;
 }
 
@@ -125,7 +125,7 @@ function destructuredHooks(object: Node, objectName: string): Finding[] {
  */
 function moduleUses(object: Node, objectName: string): Finding[] {
   const parent = object.parent;
-  if (parent.type === "ExportDefaultDeclaration" || parent.type === "ExportSpecifier") {
+  if (parent?.type === "ExportDefaultDeclaration" || parent?.type === "ExportSpecifier") {
     return [{ node: object, name: REACT }];
   }
   return destructuredHooks(object, objectName);
@@ -136,7 +136,7 @@ function memberHooks(ref: Reference): Finding[] {
   const object = unwrapped(asNode(ref.identifier));
   if (!ref.isRead() || isInert(object)) return [];
   const parent = object.parent;
-  if (parent.type !== "MemberExpression" || parent.object !== object) {
+  if (parent?.type !== "MemberExpression" || parent.object !== object) {
     return moduleUses(object, ref.identifier.name);
   }
   const name = staticName(parent.property, parent.computed);
