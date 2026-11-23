@@ -250,3 +250,176 @@ describe("trellis metrics summary", () => {
     expect(outside.stderr).toContain("metrics summary: not inside a git repository");
   });
 });
+
+/** A run on `agent/1-a` created at `createdAt` with `conclusions` as its attempts. */
+const snapshotRun = (id: number, createdAt: string, conclusions: string[], headSha = "1") => ({
+  id,
+  workflow: ".github/workflows/gate.yml",
+  event: "pull_request",
+  headSha: headSha.repeat(40),
+  headBranch: "agent/1-a",
+  createdAt,
+  attempts: conclusions.map((conclusion, i) => ({
+    attempt: i + 1,
+    conclusion,
+    startedAt: createdAt,
+  })),
+});
+
+/**
+ * Writes a snapshot of `repo` from 11-02, fetched on 11-08, into a temp dir and returns its path:
+ * on 11-02 a run re-run from failure to success (1 flaky of 2), on 11-03 a passing run and a
+ * `pull_request_target` failure (left out); `extra` overrides keys.
+ */
+function writeSnapshot(extra: Record<string, unknown> = {}): string {
+  const file = join(tempDir(), "github.json");
+  const document = {
+    schema: 1,
+    repo: "acme/widgets",
+    since: "2026-11-02",
+    fetchedAt: "2026-11-08T00:00:00Z",
+    pulls: [],
+    runs: [
+      snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"]),
+      snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2"),
+      { ...snapshotRun(3, "2026-11-03T08:00:00Z", ["failure"]), event: "pull_request_target" },
+    ],
+    ...extra,
+  };
+  writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
+  return file;
+}
+
+/** The CSV rows of `stdout` without the header, each split into cells. */
+const csvCells = (stdout: string) =>
+  stdout
+    .trimEnd()
+    .split("\n")
+    .slice(1)
+    .map((line) => line.split(","));
+
+describe("trellis metrics summary --github", () => {
+  const range = ["--until", "2026-11-04", "--window", "2", "--days", "3"];
+
+  it("fills ci_runs, ci_flaky_runs and flake_rate and leaves every git column as it was", () => {
+    const dir = history();
+    const file = writeSnapshot();
+    const plain = summary(dir, [...range, "--format", "csv"]);
+    const filled = summary(dir, [...range, "--format", "csv", "--github", file]);
+    expect([filled.code, filled.stderr]).toEqual([0, ""]);
+    const ci = csvCells(filled.stdout).map((cells) => cells.slice(10, 13));
+    expect(ci).toEqual([
+      ["", "", ""],
+      ["3", "1", "0.3333"],
+      ["1", "0", "0.0000"],
+    ]);
+    expect(
+      csvCells(filled.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(13)]),
+    ).toEqual(csvCells(plain.stdout).map((cells) => [...cells.slice(0, 10), ...cells.slice(13)]));
+    expect(filled.stdout.split("\n")[0]).toBe(HEADER);
+  });
+
+  it("prints the same numbers in text and JSON, with the snapshot line and why a rate is empty", () => {
+    const dir = history();
+    const file = writeSnapshot();
+    const text = summary(dir, [...range, "--github", file]);
+    expect(text.code).toBe(0);
+    expect(text.stdout.split("\n")[0]).toBe(
+      "github snapshot: acme/widgets from 2026-11-02, fetched 2026-11-08T00:00:00Z; not compared: no GitHub origin remote",
+    );
+    expect(text.stdout.split("\n").filter((line) => line.includes("flake rate"))).toEqual([
+      "  not measured: flake rate (the snapshot starts 2026-11-02)",
+      "  flake rate 0.3333 (1 of 3 CI attempts)",
+      "  flake rate 0.0000 (0 of 1 CI attempts)",
+    ]);
+    const json = summary(dir, [...range, "--github", file, "--format", "json"]);
+    const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
+    expect(rows.map((row) => [row.ci_runs, row.ci_flaky_runs, row.flake_rate])).toEqual([
+      [null, null, null],
+      [3, 1, 0.3333],
+      [1, 0, 0],
+    ]);
+  });
+
+  it("prints byte for byte what it printed before when --github is absent", () => {
+    const dir = history();
+    for (const format of ["text", "csv", "json"]) {
+      const { stdout } = summary(dir, [...range, "--format", format]);
+      expect(stdout).not.toContain("github snapshot");
+      expect(stdout).not.toMatch(/flake rate \d|"ci_runs": \d/);
+    }
+    expect(summary(dir, [...range, "--format", "csv"]).stdout.split("\n")[2]).toBe(
+      "2026-11-03,2,2,0,0,0.0000,1,0.5000,0,0.0000,,,,,,,,,",
+    );
+    expect(summary(dir, ["--until", "2026-11-03", "--window", "2"]).stdout).toBe(
+      [
+        "2026-11-03: 2 days, 2026-11-02 to 2026-11-03",
+        "  changes 2",
+        "  revert rate 0.0000 (0 of 2)",
+        "  unresolved reverts 0",
+        "  evidence share 0.5000 (1 of 2)",
+        "  media evidence share 0.0000 (0 of 2)",
+        "  not measured: flake rate (needs a GitHub snapshot)",
+        "  not measured: lead time (needs a GitHub snapshot)",
+        "  not measured: CI minutes (needs a GitHub snapshot)",
+        "  not measured: tokens per change (no data source)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("refuses a snapshot of another repository than origin, naming both, and accepts any case", () => {
+    const dir = history();
+    const file = writeSnapshot();
+    git(dir, ["remote", "add", "origin", "git@github.com:acme/gadgets.git"]);
+    const other = summary(dir, [...range, "--github", file]);
+    expect([other.code, other.stdout]).toEqual([1, ""]);
+    expect(other.stderr.split("\n")[0]).toBe(
+      "metrics summary: the snapshot is of acme/widgets, but the origin remote is acme/gadgets",
+    );
+    git(dir, ["remote", "set-url", "origin", "https://github.com/Acme/Widgets.git"]);
+    const same = summary(dir, [...range, "--github", file]);
+    expect(same.code).toBe(0);
+    expect(same.stdout.split("\n")[0]).toBe(
+      "github snapshot: acme/widgets from 2026-11-02, fetched 2026-11-08T00:00:00Z",
+    );
+  });
+
+  it("refuses an invalid or missing snapshot before reading git, with one line per problem", () => {
+    const outside = tempDir();
+    const invalid = writeSnapshot({ since: "2026-02-30", runs: [{ id: 1 }] });
+    const bad = summary(outside, ["--github", invalid]);
+    expect([bad.code, bad.stdout]).toEqual([1, ""]);
+    const lines = bad.stderr.trimEnd().split("\n");
+    expect(lines[0]).toBe(
+      `metrics summary: --github ${invalid} is not a valid snapshot; nothing computed:`,
+    );
+    expect(lines).toContain("since: must be a YYYY-MM-DD date");
+    expect(lines).toContain("runs.0.workflow: required");
+    expect(bad.stderr).not.toContain("not inside a git repository");
+    const missing = summary(outside, ["--github", "no-such-file.json"]);
+    expect([missing.code, missing.stdout]).toEqual([1, ""]);
+    expect(missing.stderr.split("\n")[0]).toBe(
+      "metrics summary: cannot read --github no-such-file.json: no such file",
+    );
+    const notJson = join(tempDir(), "github.json");
+    writeFileSync(notJson, "{");
+    expect(summary(outside, ["--github", notJson]).stderr).toMatch(
+      /^metrics summary: --github .* is not JSON: /,
+    );
+  });
+
+  it("reads the snapshot through readSummary for other modules", () => {
+    const dir = history();
+    const file = writeSnapshot();
+    const script = `import { readSummary } from ${JSON.stringify(ENTRY)};
+const { rows } = readSummary("main", { until: "2026-11-03", window: 2, days: 1, minSample: 1 }, process.cwd(), ${JSON.stringify(file)});
+process.stdout.write(JSON.stringify([rows[0].ci_runs, rows[0].ci_flaky_runs, rows[0].flake_rate]));`;
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: dir,
+      encoding: "utf8",
+      env: ENV,
+    });
+    expect(result.stdout).toBe("[3,1,0.3333]");
+  });
+});

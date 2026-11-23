@@ -107,7 +107,7 @@ export {
   parseGithubSnapshot,
   serializeGithubSnapshot,
 } from "./github-snapshot.ts";
-export type { CollectedRun, GithubSnapshot, SnapshotPull } from "./github-snapshot.ts";
+export type { CollectedRun, GithubSnapshot, SnapshotPull, SnapshotRun } from "./github-snapshot.ts";
 export {
   DEFAULT_API_URL,
   GithubResponseError,
@@ -126,6 +126,7 @@ export type { ListedRun, PullsPage } from "./github-snapshot-api.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
+  CHANGES_NOT_MEASURED_WITH_CI,
   CHANGE_LOG_FORMAT,
   MetricsError,
   changeRows,
@@ -140,6 +141,17 @@ export {
   revertTarget,
 } from "./metrics.ts";
 export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
+export {
+  changesCi,
+  ciAttempts,
+  ciCounts,
+  ciData,
+  ciGap,
+  pullCovered,
+  pullOfChange,
+  pullRuns,
+} from "./metrics-ci.ts";
+export type { CiData } from "./metrics-ci.ts";
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,

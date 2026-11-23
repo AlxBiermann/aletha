@@ -1,0 +1,2 @@
+metrics changes: cannot read --github fixtures/metrics/github/no-such-file.json: no such file
+fix: write it with `trellis metrics fetch --since <YYYY-MM-DD> --out fixtures/metrics/github/no-such-file.json`

@@ -2,10 +2,13 @@
 covers:
   - "packages/core/src/metrics-summary*"
   - "packages/core/src/metrics.ts"
+  - "packages/core/src/metrics-ci*"
   - "packages/cli/src/metrics/summary*"
+  - "packages/cli/src/metrics/snapshot.ts"
   - "packages/cli/src/metrics/index.ts"
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
+  - "fixtures/metrics/github/**"
 last_verified: 2026-11-23
 status: verified
 ---
@@ -14,10 +17,10 @@ status: verified
 
 ## Sub-features
 
-- `trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+- `trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
   aggregates the per-change rows of `trellis metrics changes` (same `--ref`, default `main`) into
   one row per UTC day, oldest first, ending with `--until` (default today in UTC). Defaults:
-  window 30, days 1, min-sample 1, format text. Offline, git only.
+  window 30, days 1, min-sample 1, format text. Offline: git, plus the `--github` file.
 - Every day of the range has its row, also a day without merges. The row for day `D` covers the
   changes whose `merged_at` lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included;
   a change merged after `D` never counts for `D`.
@@ -32,7 +35,16 @@ status: verified
 - `csv` prints the contract header
   `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change`
   and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` on stay empty: not
-  measured.
+  measured, except the flake-rate group with `--github`.
+- `--github <file>`, a snapshot of `trellis metrics fetch` checked before git, fills `ci_runs`
+  (counted CI attempts whose day is in the window), `ci_flaky_runs` and `flake_rate`
+  (`ci_flaky_runs / ci_runs`, four decimals, empty below `--min-sample` attempts and for none);
+  definitions in `docs/architecture.md`, "Flake rate". A window that starts before the
+  snapshot's `since` or ends after the UTC day of its `fetchedAt` leaves all three empty. Text
+  starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (plus
+  `; not compared: no GitHub origin remote`) and prints `flake rate 0.2857 (2 of 7 CI attempts)`,
+  `-` with why, or `not measured: flake rate (the snapshot starts <since>)` /
+  `(the snapshot ends <day>)`. Without `--github` the output is byte for byte as before.
 - `json` prints `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space
   indent; each row has the CSV columns as keys in CSV order, numbers as numbers, `null` for an
   empty cell.
@@ -46,8 +58,10 @@ status: verified
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
-  an unknown `--format`; then the refusals of `metrics changes` with the prefix
-  `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
+  an unknown `--format`; then the `--github` file: missing, not JSON, breaking the snapshot
+  schema (one line per problem, key path first, `nothing computed`), or of another repository
+  than the `origin` remote on GitHub (naming both); then the refusals of `metrics changes` with
+  the prefix `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
 
 ## How to get to it (user POV)
 
@@ -56,7 +70,11 @@ In any full clone, `trellis metrics summary` prints today's 30-day numbers of `m
 each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output does not change
 with the clock; `--format json` is for scripts. During development the command is
 `node packages/cli/src/bin.ts metrics summary …`. `trellis metrics --help` lists it with its
-siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`).
+siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`). After a
+`fetch --since <day>`, `trellis metrics summary --github .trellis/.cache/metrics/github.json`
+adds the flake rate for every window that starts on or after that day: with a recent `--since`,
+pass a shorter `--window` (for example `--window 7`), else the default 30-day window says
+`not measured: flake rate (the snapshot starts <day>)`.
 
 ## Driving it with the CLI harness
 
@@ -69,7 +87,15 @@ without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert
 `--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
 revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
 text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and the refusals of
-`--days 0` and `--until 2026-02-30`.
+`--days 0` and `--until 2026-02-30`. Then, with `--window 2` and a copy of
+`fixtures/metrics/github/snapshot.json` (since 11-01, fetched 11-05): the whole CSV of 11-01 to
+11-06 (empty on 11-01, before `since`; 7 attempts, 2 flaky on 11-02; 6, 1 on 11-03; 2, 0 on
+11-04; 0, 0 and an empty rate on 11-05; empty on 11-06, after the fetch day), the text of 11-01
+and 11-02 with the snapshot line, the text of 11-04 to 11-06 with `--min-sample 3`, the JSON of
+11-02, and the refusal of the snapshot once `origin` is `acme/gadgets`. The snapshot holds a
+run re-run from failure to success, a later passing run after a failed run of the same commit, a
+cancelled attempt, a `pull_request_target` and a `schedule` failure (left out), a failure on a
+branch of no merged PR, an attempt without `startedAt` and an unfinished one.
 
 ## Gotchas
 
@@ -84,3 +110,8 @@ text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and th
   CSV reader must not treat an empty cell as 0.
 - Every `--days` row recomputes its window from the whole history; `--window 3660 --days 3660`
   on this repo takes about 1.5 s, most of it reading git.
+- The flake rate counts only re-runs that turn green: a red run fixed by a new commit, a flaky
+  test that passed the first time, and local gate runs (stop hook, pre-push) are invisible to
+  it. A flake whose failed attempt lies before the snapshot's `since` is missed.
+- `--github` does not fetch: the numbers are as fresh as the file, and days after its fetch day
+  stay empty rather than zero.

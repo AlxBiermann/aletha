@@ -1,3 +1,5 @@
+import { ciCounts, ciGap } from "./metrics-ci.ts";
+import type { CiData } from "./metrics-ci.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
 import type { ChangeRow } from "./metrics.ts";
 
@@ -186,11 +188,26 @@ const UNMEASURED = {
 } as const;
 
 /**
+ * The flake-rate columns of the window `[first, day]` from `ci`; none (they stay null) when the
+ * snapshot does not cover the whole window. `--min-sample` applies to `ci_runs`.
+ */
+function flakeColumns(ci: CiData | null, first: string, day: string, minSample: number) {
+  if (ci === null || ciGap(ci, first, day) !== null) return {};
+  const { runs, flaky } = ciCounts(ci.attempts, first, day);
+  return { ci_runs: runs, ci_flaky_runs: flaky, flake_rate: summaryRate(flaky, runs, minSample) };
+}
+
+/**
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
- * with it. Changes merged after a day never count for it.
+ * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
+ * flake-rate columns.
  */
-export function summaryRows(rows: readonly ChangeRow[], spec: SummarySpec): SummaryRow[] {
+export function summaryRows(
+  rows: readonly ChangeRow[],
+  spec: SummarySpec,
+  ci: CiData | null = null,
+): SummaryRow[] {
   const history = { rows, byTarget: revertsByTarget(rows) };
   return Array.from({ length: spec.days }, (_, i) => {
     const date = addDays(spec.until, i - spec.days + 1);
@@ -200,6 +217,7 @@ export function summaryRows(rows: readonly ChangeRow[], spec: SummarySpec): Summ
       window_days: spec.window,
       ...measuredRow(history, first, date, spec.minSample),
       ...UNMEASURED,
+      ...flakeColumns(ci, first, date, spec.minSample),
     };
   });
 }
@@ -260,8 +278,40 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
   { name: "tokens per change", columns: ["tokens_per_change"], why: "no data source" },
 ];
 
+/** What a snapshot covers: its first and last UTC day. */
+type Coverage = Pick<CiData, "since" | "until">;
+
+/**
+ * The flake-rate line of `row` computed with a snapshot covering `ci`: the rate with its fraction
+ * of CI attempts, `-` and why, or why the snapshot cannot measure the window.
+ */
+function flakeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
+  if (row.ci_runs === null || row.ci_flaky_runs === null) {
+    const first = addDays(row.date, 1 - (row.window_days ?? spec.window));
+    return `  not measured: flake rate (${ciGap(ci, first, row.date) ?? "needs a GitHub snapshot"})`;
+  }
+  const fraction = `${String(row.ci_flaky_runs)} of ${String(row.ci_runs)} CI attempts`;
+  if (row.flake_rate !== null) return `  flake rate ${row.flake_rate.toFixed(4)} (${fraction})`;
+  const why =
+    row.ci_runs === 0
+      ? "no CI attempts in the window"
+      : `below the minimum sample of ${String(spec.minSample)} CI attempts`;
+  return `  flake rate - (${fraction}: ${why})`;
+}
+
+/** The lines of the column groups git cannot fill: `not measured:` and why, or their values. */
+function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {
+  return SUMMARY_UNMEASURED_GROUPS.flatMap((group) => {
+    if (ci !== null && group.name === "flake rate") return [flakeLine(row, spec, ci)];
+    if (group.columns.every((column) => row[column] === null)) {
+      return [`  not measured: ${group.name} (${group.why})`];
+    }
+    return group.columns.map((column) => `  ${column} ${cell(row, column) || "-"}`);
+  });
+}
+
 /** The lines of one row; a rate reads `<label> 0.9859 (70 of 71)`, an empty one `-` and why. */
-function rowLines(row: SummaryRow, spec: SummarySpec): string[] {
+function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {
   const days = row.window_days ?? spec.window;
   const why =
     row.changes === 0
@@ -273,25 +323,25 @@ function rowLines(row: SummaryRow, spec: SummarySpec): string[] {
       ? `  ${label} - (${fraction}: ${why})`
       : `  ${label} ${rate.toFixed(4)} (${fraction})`;
   };
-  const lines = [
+  return [
     `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${addDays(row.date, 1 - days)} to ${row.date}`,
     `  changes ${String(row.changes)}`,
     rateLine("revert rate", row.revert_rate, row.reverted),
     `  unresolved reverts ${String(row.reverts_unresolved)}`,
     rateLine("evidence share", row.evidence_share, row.evidence_changes),
     rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
+    ...groupLines(row, spec, ci),
   ];
-  for (const group of SUMMARY_UNMEASURED_GROUPS) {
-    if (group.columns.every((column) => row[column] === null)) {
-      lines.push(`  not measured: ${group.name} (${group.why})`);
-    } else {
-      lines.push(...group.columns.map((column) => `  ${column} ${cell(row, column) || "-"}`));
-    }
-  }
-  return lines;
 }
 
-/** `trellis metrics summary --format text`: a block per row, oldest first, blank-line separated. */
-export function summaryText(rows: readonly SummaryRow[], spec: SummarySpec): string {
-  return `${rows.map((row) => rowLines(row, spec).join("\n")).join("\n\n")}\n`;
+/**
+ * `trellis metrics summary --format text`: a block per row, oldest first, blank-line separated.
+ * `ci`, the coverage of the GitHub snapshot the rows were computed with, words the flake rate.
+ */
+export function summaryText(
+  rows: readonly SummaryRow[],
+  spec: SummarySpec,
+  ci: Coverage | null = null,
+): string {
+  return `${rows.map((row) => rowLines(row, spec, ci).join("\n")).join("\n\n")}\n`;
 }
