@@ -341,7 +341,9 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     expect(check(root)).toEqual({ status: "pass" });
     log.mockClear();
     expect(main(["update"], root)).toBe(1);
-    expect(log.mock.calls.join("\n")).toContain("no new rule");
+    expect(log.mock.calls.join("\n")).toContain(
+      "no new rule: every rule in <eslint json> is known to .trellis/baseline.json",
+    );
   });
 
   it("admit: decided by the config at the merge base with origin/main, committed changes included", () => {

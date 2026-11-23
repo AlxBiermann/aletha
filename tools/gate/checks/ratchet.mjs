@@ -73,12 +73,17 @@ function lintInto(out, root, toolsRoot) {
   return { status: "fail", output };
 }
 
-/** Calls `use(<path of the ESLint JSON>)` in a scratch directory, or returns ESLint's failure. */
+/**
+ * Calls `use(<path of the ESLint JSON>)` in a scratch directory, or returns ESLint's failure. The
+ * output names the scratch file `<eslint json>`: it is gone once this returns.
+ */
 function withEslintJson(root, toolsRoot, use) {
   const scratch = mkdtempSync(join(tmpdir(), "trellis-ratchet-"));
   try {
     const out = join(scratch, "eslint.json");
-    return lintInto(out, root, toolsRoot) ?? use(out);
+    const result = lintInto(out, root, toolsRoot) ?? use(out);
+    const output = result.output?.replaceAll(out, "<eslint json>");
+    return output === undefined ? result : { ...result, output };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -436,10 +436,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
       files as the thresholds, with `trellis/no-imperative-timers` on and
       `"trellis/no-comments": "off"` on its own line: requiring comment-free code here is the
-      owner's decision on #16 (about 1,900 comment lines in 70 files today), a one-line change
-      when it comes. The plugin comes from `TRELLIS_ESLINT_PLUGIN`, which `ratchet.mjs` sets to
-      the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`, the default
-      branch's tip; a missing one is red naming `pnpm promote`); a plain
+      owner's decision on #16 (on #171's tree it would admit 2,086 counts in 126 files), a
+      one-line change when it comes. The plugin comes from `TRELLIS_ESLINT_PLUGIN`, which
+      `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`,
+      the default branch's tip; a missing one is red naming `pnpm promote`); a plain
       `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
       checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
       repo's ratchet only through a promote PR. A new timer is red with the rule's message and
