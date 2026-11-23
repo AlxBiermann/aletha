@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 253,
+  "hash": "93dec07e47053ad538d2038d1352a0bc1d6cca170f8297f78baf5932e795961d",
+  "criteria": "- [ ] **P1** The driver runs `summary` and `changes` with `--github fixtures/metrics/github/snapshot.json` over its history (a run re-run from failure to success; a later run of the same commit that passes after a failed one; a cancelled attempt; a `pull_request_target` failure; a run on a branch of no merged PR) and asserts the CI columns: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary` exits 0 and its output matches `flake_rate`.\n- [ ] **P2** The per-change CI columns are driven: `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes` exits 0 and its output matches `ci_flaky_runs`.\n- [ ] **P3** An invalid snapshot is refused with its key path: `node packages/cli/src/bin.ts metrics summary --github fixtures/metrics/github/invalid-attempts.json` exits 1 (`--expect-exit 1`) and its output matches `runs\\.0\\.attempts`.\n- [ ] **P4** A missing snapshot file is refused: `node packages/cli/src/bin.ts metrics changes --github fixtures/metrics/github/no-such-file.json` exits 1 (`--expect-exit 1`) and its output matches `no-such-file\\.json`.\n- [ ] **P5** The flake rule is unit-tested, including a snapshot of another repository (exit 1) and a window that starts before the snapshot's `since` (empty columns): `pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-ci.test.ts packages/cli/src/metrics` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}
