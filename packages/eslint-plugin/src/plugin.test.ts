@@ -1,3 +1,4 @@
+import { Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import plugin from "./index.ts";
@@ -63,6 +64,41 @@ describe("plugin", () => {
     expect(plugin.configs.react.ignores).toBeUndefined();
   });
 
+  it("the electron preset registers the plugin as trellis and turns no-unsafe-web-preferences on", () => {
+    expect(plugin.configs.electron.name).toBe("trellis/electron");
+    expect(plugin.configs.electron.plugins).toEqual({ trellis: plugin });
+    expect(plugin.configs.electron.rules).toEqual({
+      "trellis/no-unsafe-web-preferences": "error",
+    });
+    expect(plugin.configs.electron.files).toBeUndefined();
+    expect(plugin.configs.electron.ignores).toBeUndefined();
+  });
+
+  it("node, react and electron stack in one config: each preset's rule reports", () => {
+    const code = [
+      'import { BrowserWindow } from "electron";',
+      'import { useEffect } from "react";',
+      "setTimeout(run);",
+      "useEffect(run);",
+      "new BrowserWindow({ webPreferences: { sandbox: false } });",
+    ].join("\n");
+    const { node, react, electron } = plugin.configs;
+    const messages = new Linter().verify(code, [node, react, electron], "main.js");
+    expect(messages.map(({ line, ruleId }) => `${String(line)} ${String(ruleId)}`)).toEqual([
+      "3 trellis/no-imperative-timers",
+      "4 trellis/no-use-effect",
+      "5 trellis/no-unsafe-web-preferences",
+    ]);
+  });
+
+  it("a second plugin object registered as trellis fails ESLint's config validation", () => {
+    const copy = { ...plugin };
+    const stacked = [plugin.configs.node, { plugins: { trellis: copy } }];
+    expect(() => new Linter().verify("", stacked, "main.js")).toThrow(
+      'Cannot redefine plugin "trellis"',
+    );
+  });
+
   it("imports eslint only with `import type`, so nothing loads it at run time", () => {
     const sources = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"], {
       query: "?raw",
@@ -76,6 +112,7 @@ describe("plugin", () => {
       expect.arrayContaining([
         "./rules/no-comments.ts",
         "./rules/no-imperative-timers.ts",
+        "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
       ]),
     );
@@ -111,6 +148,11 @@ describe("message contract", () => {
   it("covers no-use-effect, which the react preset turns on as error", () => {
     expect(plugin.rules["no-use-effect"].meta?.messages).toHaveProperty("effect");
     expect(plugin.configs.react.rules?.["trellis/no-use-effect"]).toBe("error");
+  });
+
+  it("covers no-unsafe-web-preferences, which the electron preset turns on as error", () => {
+    expect(plugin.rules["no-unsafe-web-preferences"].meta?.messages).toHaveProperty("unsafe");
+    expect(plugin.configs.electron.rules?.["trellis/no-unsafe-web-preferences"]).toBe("error");
   });
 
   it("names a rule and message id whose message lacks a fix", () => {

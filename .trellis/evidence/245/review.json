@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 245,
+  "reviewer": "omp task Ticket245.Review245",
+  "changedHash": "9ec93ba80bb48d8490d3a13f0b7dcc43dea521e13141a6670c14aea42104d5c6",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/245/evidence.json",
+      "line": 10,
+      "summary": "P1's recorded expectOutput still has the old frozen text `--phase static with --only test selects no check`, but P1.txt shows `with --only selects`, so `node tools/gate/run.mjs --only evidence` fails ('P1: output does not match'); re-record P1 with the corrected pattern (`node tools/evidence.mjs run P1 ...`) and record the change with `node tools/ticket.mjs ship --criteria-changed \"<reason>\"`, because criteria.json still has `changes: []` and only the issue body was edited, at 14:01:45Z, after the reviewed commit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/245/summary.md",
+      "line": 22,
+      "summary": "The summary says 'I corrected the expected output of proof P1', but only the issue body changed: the recorded proof and the frozen criteria still have the old text, so this claims more than the evidence shows; reword it once the proof is re-recorded and the change is recorded through ship --criteria-changed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 12,
+      "summary": "The test checks budgetSeconds and stop.next against its own copies (BUDGET_SECONDS, STOP_NEXT) of GATE_TIMEOUT_MS and the next-step text in tools/hooks/stop.mjs, not against the stop hook itself, so a change to the stop hook would not make the test fail even though summary.md says the test keeps the file 'in step with Stage 0' for budget and next step; either export these values from stop.mjs and compare against them, or change the summary and docs to say the values are pinned constants.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 118,
+      "summary": "Nothing in the gate checks `.trellis/gate.json` against the product schema (`parseGateConfig`/`readGateConfig`): the drift test cannot import core (dependency-cruiser rule `tools-standalone`), and only P1 shows once that the file is valid, so a schema change in core, or a Stage 0 fix text the schema refuses, would keep the drift test passing while the product refuses the file; add a packages/cli test that reads the repo's file through readGateConfig, or leave it to #246 and say so.",
+      "resolution": "wontfix: tools/ may not import packages/ (tools-standalone), P1 to P3 show the source CLI accepts the file, and once #246 or #247 reads it a refused file is itself a red gate; docs and summary say so"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 129,
+      "summary": "Three constraints have no rejecting case: `schema` other than 1, a `stop` that is missing or has an extra key, and a row that drops a fix Stage 0 has (only a changed fix and an added fix are tested); add one case for each.",
+      "resolution": "fixed"
+    }
+  ]
+}
