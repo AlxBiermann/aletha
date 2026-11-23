@@ -753,8 +753,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   in `gate-exec`, refuses such a record before it executes any proof, so `gate-exec` does not run
   the suite a second time while `gate` is red. Only the record of the branch's own ticket is
   judged, as for everything else the check reads: records of earlier tickets stay as they were and
-  are never judged or re-run (57 of the 99 records on `main` when #229 was captured hold a
-  whole-gate run from before #226).
+  are never judged or re-run (when #229 started, 57 of the 101 records on `main` held a run the
+  rule refuses, all from before #226).
 
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
