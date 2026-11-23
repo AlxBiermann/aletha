@@ -86,6 +86,18 @@ describe("GithubApi", () => {
     expect(seen.map(({ url }) => url.origin)).toEqual([BASE]);
   });
 
+  it("follows at most 3 same-origin redirects of a GET and none of a POST", async () => {
+    const again = { status: 302, headers: { location: `${BASE}/x` } };
+    const { seen, fetch } = stub(() => new Response(null, again));
+    const api = client(fetch);
+    const refused = (method: string) =>
+      `probe fetch: ${method} /x: 302 redirect not followed (a POST, or more than 3 in a row)`;
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([refused("GET")]);
+    expect(seen.length).toBe(4);
+    expect(await failure(api.graphql(api.url("/x"), {}, parse))).toEqual([refused("POST")]);
+    expect([seen.length, api.calls]).toEqual([5, 5]);
+  });
+
   it("refuses a next page on another origin", async () => {
     const link = { link: '<https://elsewhere.test/x?page=2>; rel="next"' };
     const { fetch } = stub(() => new Response("[]", { headers: link }));

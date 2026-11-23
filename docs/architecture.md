@@ -69,7 +69,7 @@ Code paths are relative to `packages/`.
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
 - Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
-  command that talks to GitHub reaches through that module's entry.
+  command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,
