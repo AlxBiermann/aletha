@@ -3,7 +3,7 @@
 // CI job runs it, and its failure when Electron's binary is missing. Needs the fixture's install
 // and the binary; never downloads: without them it fails at once and names the command.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { DriveFailure, ENV, FIXTURES, makeTempDir } from "../scripts/drive.mjs";
@@ -61,6 +61,13 @@ function closedPort() {
   });
 }
 
+/**
+ * Electron download settings that take precedence over `ELECTRON_MIRROR` in `@electron/get`
+ * (`npm_config_electron_mirror`, a package config, a custom dir or file name); none reaches the
+ * smoke.
+ */
+const DOWNLOAD_OVERRIDES = /^(npm_config_electron_|npm_package_config_electron_|electron_custom_)/i;
+
 /** Runs the smoke with `env` added; Linux without a display gets one from `xvfb-run -a`. */
 function smoke(env) {
   const script = join(APP, "smoke.mjs");
@@ -68,10 +75,15 @@ function smoke(env) {
   const [command, args] = headless
     ? ["xvfb-run", ["-a", process.execPath, script]]
     : [process.execPath, [script]];
-  const result = spawnSync(command, args, { cwd: APP, encoding: "utf8", env: { ...ENV, ...env } });
+  const base = Object.entries(ENV).filter(([key]) => !DOWNLOAD_OVERRIDES.test(key));
+  const full = { ...Object.fromEntries(base), ...env };
+  const result = spawnSync(command, args, { cwd: APP, encoding: "utf8", env: full });
   if (result.error) throw result.error;
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
+
+/** When Electron's installer last wrote the real install (it rewrites `path.txt` on every unpack). */
+const installStamp = () => statSync(join(ELECTRON, "path.txt")).mtimeMs;
 
 /** Prints a step's exit code; fails with `problems` when there are any. */
 function report(label, code, problems) {
@@ -100,8 +112,8 @@ function driveSmoke() {
 
 /**
  * The binary missing: Electron's own `ELECTRON_OVERRIDE_DIST_PATH` names a folder that does not
- * exist, its download cache is empty and its mirror a closed port, so the real install stays as
- * it is and nothing is downloaded.
+ * exist, its download cache is empty and its mirror a closed port, so nothing is downloaded and
+ * the real install (which the installer would unpack into) stays as it is.
  */
 async function driveMissingBinary() {
   const label = "a missing binary fails and names the download command";
@@ -111,6 +123,7 @@ async function driveMissingBinary() {
       "ELECTRON_MIRROR=http://127.0.0.1:<closed port>/ node fixtures/reference/electron/smoke.mjs",
   );
   const temp = makeTempDir();
+  const before = installStamp();
   const { code, stdout, stderr } = smoke({
     ELECTRON_OVERRIDE_DIST_PATH: join(temp, "missing"),
     electron_config_cache: join(temp, "cache"),
@@ -122,7 +135,7 @@ async function driveMissingBinary() {
     ...(code === 1 ? [] : [`expected exit 1, got ${code}`]),
     ...(last === MISSING ? [] : [`expected the last line "${MISSING}"`]),
     ...(stdout.includes("smoke ok") ? ['unexpected "smoke ok"'] : []),
-    ...(existsSync(join(temp, "missing")) ? ["the installer extracted a binary"] : []),
+    ...(installStamp() === before ? [] : ["the installer rewrote the real install"]),
   ];
   report(label, code, problems);
 }

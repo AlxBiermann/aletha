@@ -1446,9 +1446,10 @@ only adds a folder. The Vite/React fixture came first (#161).
   locally after the fixture install and is recorded by its feature map's `last_verified`.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
   module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
-  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows and
-  navigation, and has a Content-Security-Policy; the page reaches the main process only through
-  `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`), its stack-only part.
+  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
+  navigation and permission requests, and has a Content-Security-Policy; the page reaches the main
+  process only through `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`,
+  answered only to the app's own page), its stack-only part.
   Browser code sits in `renderer.js`, so `lint` sees it as Node code: it takes `document` and
   `localStorage` from `globalThis`. Its 13 packages have no install script; Electron's binary is
   no package: `smoke.mjs` runs Electron's own installer when it is missing (the zip of the locked

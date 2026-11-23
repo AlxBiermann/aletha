@@ -21,7 +21,8 @@ status: verified
 - The Electron-only part: the page shows `Electron 45.4.1`, which the main process answers over
   IPC (`ipcMain.handle("app:version")`) to the one call the preload exposes, `window.app.version()`.
 - The window is locked down: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`,
-  new windows denied, navigation away prevented; closing the window quits the app on every
+  new windows denied, navigation away prevented, every permission request denied, and
+  `app:version` answers only the app's own page; closing the window quits the app on every
   platform. `--hidden` opens it without showing it.
 - `smoke.mjs` downloads Electron's binary with Electron's own installer when it is missing, starts
   the app hidden with `--remote-debugging-port=0` and a temp profile, checks all of the above over
@@ -58,7 +59,10 @@ trusted Enter; `Dark mode` checked and still checked after a reload; the console
 `window.close()` quitting with exit 0; no process left), `smoke ok: electron` as the last line, and
 no port or temp path in the output. Then it runs the smoke with `ELECTRON_OVERRIDE_DIST_PATH` on a
 missing folder, `electron_config_cache` on an empty one and `ELECTRON_MIRROR` on a closed port of
-127.0.0.1, and asserts exit 1, no `smoke ok`, nothing extracted, and the last line
+127.0.0.1 (and without any `npm_config_electron_*`, `npm_package_config_electron_*` or
+`ELECTRON_CUSTOM_*` variable, which `@electron/get` would prefer to the mirror), and asserts exit
+1, no `smoke ok`, the real install untouched (its `path.txt`, which the installer rewrites on
+every unpack, keeps its time), and the last line
 `smoke failed: electron: the Electron 45.4.1 binary is missing and its download failed; run`
 followed by the command. The transcript shows the smoke's output and only the last line of the
 failure, so it carries no port, PID or temp path. Not a proof criterion re-run in CI: `gate-exec`
@@ -76,10 +80,13 @@ has no fixture install and no network; the `fixtures` job runs the smoke on Linu
 - `Runtime.enable` replays console messages logged before it, so the start message is seen even
   though the smoke connects after the page loaded.
 - Electron's installer treats an existing `ELECTRON_OVERRIDE_DIST_PATH` folder as installed
-  without looking for the binary inside it; the driver points it at a folder that does not exist.
-- Electron's helper processes (GPU, network, renderer) carry `--user-data-dir` on their command
-  line and run from the real path of `node_modules/.pnpm/electron@45.4.1/…/dist`; the smoke looks
-  for either in `ps -A -ww` to prove nothing is left. Another Electron started from the same
-  fixture install at the same time makes that check fail.
+  without looking for the binary inside it, and always unpacks into the package's own `dist/`
+  whatever that variable says; the driver points it at a folder that does not exist and makes the
+  download fail.
+- Electron's helper processes (GPU, network, renderer) are descendants of its main process and
+  carry `--user-data-dir` on their command line. Before it quits the app, the smoke notes the main
+  process, its descendants and every process with its temp profile (`ps -A -ww -o pid,ppid,command`);
+  after the quit it waits up to 10 s for all of them to end. Other Electron processes, also from
+  the same fixture install, are never matched or touched.
 - macOS prints `sandbox_extension_issue_file_to_process failed … (Operation not permitted)` when
   Electron starts inside a sandboxed shell; the app runs anyway.

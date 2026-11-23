@@ -23,10 +23,14 @@ const WAIT_MS = 10_000;
 const POLL_MS = 100;
 const OUTPUT_LINES = 40;
 
-/** The running app `{ child, exited, output }` and its temp profile; both go on every way out. */
-const run = { app: null, profile: null };
+/**
+ * The running app `{ child, exited, output, quitting }`, its temp profile, the app timer and the
+ * PIDs of the app's processes; app, profile and timer go on every way out.
+ */
+const run = { app: null, profile: null, timer: null, tracked: new Set() };
 
 function cleanup() {
+  clearTimeout(run.timer);
   run.app?.child.kill("SIGKILL");
   if (run.profile !== null) rmSync(run.profile, { recursive: true, force: true });
 }
@@ -96,7 +100,9 @@ function launch(binary) {
       resolve(new URL(endpoint));
     });
     void app.exited.then((code) => {
-      if (!listening) fail(`Electron exited (${code}) before DevTools listened`);
+      if (app.quitting) return;
+      const when = listening ? "before the smoke quit it" : "before DevTools listened";
+      fail(`Electron exited (${code}) ${when}`);
     });
   });
 }
@@ -136,17 +142,27 @@ async function connect(url) {
   });
   const pending = new Map();
   const events = [];
+  const drop = (reason) => {
+    for (const { reject } of pending.values()) reject(new Error(reason));
+    pending.clear();
+  };
+  socket.addEventListener("close", () => drop("the CDP connection closed"));
+  socket.addEventListener("error", () => drop("the CDP connection failed"));
   socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(data);
     if (message.id === undefined) events.push(message);
-    else pending.get(message.id)?.(message);
+    else pending.get(message.id)?.resolve(message);
+    pending.delete(message.id);
   });
   let next = 0;
   const send = (method, params = {}) => {
+    if (socket.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error("the CDP connection is closed"));
+    }
     next += 1;
     const id = next;
     socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve) => pending.set(id, resolve));
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
   };
   return { send, events, close: () => socket.close() };
 }
@@ -252,9 +268,37 @@ async function checkDarkModeAndConsole(cdp) {
   console.log('ok: the console shows "reference app ready"');
 }
 
+/** `{ pid, ppid, command }` of every process, from `ps`. */
+function processTable() {
+  const ps = spawnSync("ps", ["-A", "-ww", "-o", "pid=,ppid=,command="], { encoding: "utf8" });
+  if (ps.status !== 0) fail(`ps exited ${ps.status}`);
+  return ps.stdout
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [pid, ppid, ...command] = line.trim().split(/\s+/);
+      return { pid: Number(pid), ppid: Number(ppid), command: command.join(" ") };
+    });
+}
+
+/** PIDs of this run's app: its main process, all its descendants, and all with its profile. */
+function appProcesses(root) {
+  const table = processTable();
+  const mark = basename(run.profile);
+  const pids = new Set([root, ...table.filter((p) => p.command.includes(mark)).map((p) => p.pid)]);
+  let size;
+  do {
+    size = pids.size;
+    for (const p of table) if (pids.has(p.ppid)) pids.add(p.pid);
+  } while (pids.size !== size);
+  return pids;
+}
+
 /** Closes the window from the page; the app must quit by itself with exit 0. */
 async function quit(cdp) {
-  void cdp.send("Runtime.evaluate", { expression: "window.close()" });
+  run.tracked = appProcesses(run.app.child.pid);
+  run.app.quitting = true;
+  cdp.send("Runtime.evaluate", { expression: "window.close()" }).catch(() => {});
   const timeout = new Promise((resolve) => setTimeout(resolve, WAIT_MS, "timeout").unref());
   const code = await Promise.race([run.app.exited, timeout]);
   cdp.close();
@@ -263,28 +307,34 @@ async function quit(cdp) {
   console.log("ok: window.close() quit the app with exit 0");
 }
 
-/** PIDs of processes still running from this run's binary folder or with its profile. */
-function leftovers(marks) {
-  const ps = spawnSync("ps", ["-A", "-ww", "-o", "pid=,command="], { encoding: "utf8" });
-  if (ps.status !== 0) fail(`ps exited ${ps.status}`);
-  return ps.stdout
-    .split("\n")
-    .filter((line) => marks.some((mark) => line.includes(mark)))
-    .map((line) => Number.parseInt(line.trim(), 10));
+/** PIDs of this run's app (tracked before it quit, or carrying its profile) still running. */
+function survivors() {
+  const mark = basename(run.profile);
+  return processTable()
+    .filter((p) => run.tracked.has(p.pid) || p.command.includes(mark))
+    .map((p) => p.pid);
 }
 
-/** Waits until no process of the app is left; kills and fails on any that stays. */
-async function checkNothingLeft(binary) {
-  const marks = [realpathSync(distDir()), basename(run.profile)];
+/** Waits until no process of this run's app is left; kills any that stays, and fails. */
+async function checkNothingLeft() {
   const deadline = Date.now() + WAIT_MS;
-  let pids = leftovers(marks);
+  let pids = survivors();
   while (pids.length > 0 && Date.now() < deadline) {
     await sleep(POLL_MS);
-    pids = leftovers(marks);
+    pids = survivors();
   }
-  for (const pid of pids) process.kill(pid, "SIGKILL");
-  if (pids.length > 0) fail(`${pids.length} process(es) of ${basename(binary)} still running`);
-  console.log("ok: no process of the app is left");
+  if (pids.length === 0) {
+    console.log("ok: no process of the app is left");
+    return;
+  }
+  for (const pid of pids) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Ended between `ps` and the kill.
+    }
+  }
+  fail(`${pids.length} process(es) of the app still ran ${WAIT_MS / 1000} s after it quit`);
 }
 
 async function main() {
@@ -293,7 +343,7 @@ async function main() {
   }
   const { version } = JSON.parse(readFileSync(join(ELECTRON, "package.json"), "utf8"));
   const binary = ensureBinary(version);
-  setTimeout(() => fail(`timed out after ${APP_TIMEOUT_MS / 1000} s`), APP_TIMEOUT_MS).unref();
+  run.timer = setTimeout(() => fail(`timed out after ${APP_TIMEOUT_MS / 1000} s`), APP_TIMEOUT_MS);
   run.profile = mkdtempSync(join(tmpdir(), `reference-${NAME}-`));
   const endpoint = await launch(binary);
   if (endpoint.hostname !== "127.0.0.1") fail(`DevTools listen on ${endpoint.hostname}`);
@@ -304,7 +354,7 @@ async function main() {
   await checkTodos(cdp);
   await checkDarkModeAndConsole(cdp);
   await quit(cdp);
-  await checkNothingLeft(binary);
+  await checkNothingLeft();
   cleanup();
   console.log(`smoke ok: ${NAME}`);
 }
