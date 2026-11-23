@@ -116,6 +116,17 @@ export {
   revertTarget,
 } from "./metrics.ts";
 export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
+export {
+  SUMMARY_COLUMNS,
+  SUMMARY_DECIMALS,
+  summaryCsv,
+  summaryJson,
+  summaryRate,
+  summaryRows,
+  summarySpec,
+  summaryText,
+} from "./metrics-summary.ts";
+export type { SummaryColumn, SummaryInput, SummaryRow, SummarySpec } from "./metrics-summary.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
