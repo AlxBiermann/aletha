@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 253,
+  "reviewer": "omp task Ticket253.ReReview253 (round 1: Ticket253.Review253)",
+  "changedHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/253/summary.md",
+      "line": 3,
+      "summary": "The owner is told to run `metrics fetch --since 2026-11-17` and then `metrics summary --github .trellis/.cache/metrics/github.json`, but with the default 30-day window that window starts before `since`, so the output is `not measured: flake rate (the snapshot starts 2026-11-17)` (reproduced in a --git copy). Fix: add `--window 7` (or any window that starts on or after `since`), or tell the owner to fetch with `--since` at least 30 days before `--until`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/metrics-summary.md",
+      "line": 73,
+      "summary": "'After a `fetch`, `trellis metrics summary --github …` adds the flake rate' is only true when the snapshot's `since` is at or before the default 30-day window's first day. Fix: say so, or show `--window` in the example (`metrics-fetch.md`'s new sentence has the same gap).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/index.ts",
+      "line": null,
+      "summary": "`CI_EVENTS` and the type `CiAttempt` are new public exports that nothing imports, not even a test (checklist item 14). `ChangeCi` and `ChangesCi` are also exported from the index with no importer outside `metrics.ts`. Fix: drop these from the index, or name the importer.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-ci.test.ts",
+      "line": 122,
+      "summary": "The test named 'orders runs by createdAt, then id' only uses different `createdAt` values, so the tie-break by run `id` (two runs with the same `createdAt`, the lower id first) is never tested. Fix: add a case with equal `createdAt` and ids in reverse array order.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-ci.ts",
+      "line": 122,
+      "summary": "The fallback to matching by `number` can give two changes the same PR, and so count its runs twice, when another commit's subject ends in `(#n)` for a PR whose `mergeCommit` is a different commit in the history (for example a cherry-pick). This is the ticket's rule as written. Possible fix: use the `number` fallback only when no row's commit equals that PR's `mergeCommit`.",
+      "resolution": "wontfix: it is the ticket's matching rule and the shared contract #255 and #257 build on; this repository squash-merges, and summary.md records the risk"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/253/summary.md",
+      "line": null,
+      "summary": "'A flaky attempt is a success right after a failure of the same workflow on the same commit' leaves out that the event must match too (the code groups by workflow, event and headSha). Fix: add 'and event'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 110,
+      "summary": "The ticket's scope line for index.ts says to export `SnapshotRun` and `SnapshotAttempt`. After the round-1 fix only `SnapshotRun` is exported. Dropping `SnapshotAttempt` is right under checklist item 14, since nothing imports it, but it differs from the ticket text and summary.md does not say so. Fix: add one line under summary.md 'Risks and deviations' saying `SnapshotAttempt` is not exported because nothing imports it.",
+      "resolution": "fixed"
+    }
+  ]
+}
