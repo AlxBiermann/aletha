@@ -71,7 +71,7 @@ Die Prinzipien folgen Tans umgekehrter Vertrauenspyramide: Korrekturen landen so
 4. **Das Repo ist die Quelle der Wahrheit.** Skills, Feature Map, Regeln und Merge-Politik liegen als Dateien im Repo und sind harness-neutral.
 5. **Bring your own agent.** Trellis ersetzt keinen Harness, sondern macht jeden vorhandenen verlässlicher.
 6. **Nur bei Irreversiblem fragen.** Agenten warten nicht auf Menschen. Ausnahmen sind Migrationen, Löschungen, Deploys und Geheimnisse.
-7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Trellis-Politik sind geschützte Pfade.
+7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Trellis-Politik sind geschützte Pfade. CI urteilt mit dem Stand des Default-Branch, nicht mit dem des PR.
 8. **Weniger, aber besserer Code.** Trellis belohnt Löschen und Ursachen-Fixes, nicht Volumen.
 
 ## Lösung: Produktaufbau
@@ -134,7 +134,7 @@ Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der W
 
 ## Funktionale Anforderungen
 
-Das MVP braucht 14 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Korrektur-Loop und die Gates ab. Auto-Merge und die Factory folgen erst in Beta und GA.
+Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Korrektur-Loop und die Gates ab. Auto-Merge und die Factory folgen erst in Beta und GA.
 
 | ID | Anforderung | Priorität | Akzeptanzkriterium |
 | --- | --- | --- | --- |
@@ -149,13 +149,14 @@ Das MVP braucht 14 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | G-2 | Baseline-Ratchet: Der Altbestand bleibt erlaubt, darf aber nur schrumpfen | P0 · MVP | CI wird rot bei einem neuen Verstoß oder einer wachsenden Baseline |
 | G-3 | Bereinigungsaufträge: Der Altbestand geht in Paketen an Agenten | P1 · Beta | Die Baseline sinkt jede Woche messbar |
 | G-4 | Presets für Python (ruff, import-linter) und Go (golangci-lint, depguard) | P2 · GA | Je ein Referenz-Repo mit aktivem Preset |
+| G-5 | Regel für flaky Tests: kein Überspringen, keine Sleeps, kein Wiederholen bis grün | P0 · MVP | Das Preset meldet Skip, Retry und Sleep in Tests und nennt die Ursachen-Lösung. Wer einen Test löscht, notiert den Grund |
 | L-1 | Erfassung von Korrekturen aus Review-Kommentaren, Reverts, Workaround-Kommentaren und manuellen Einträgen | P0 · MVP | Jeder Eintrag in der Queue verlinkt seine Quelle |
 | L-2 | Klassenbildung ab zwei Vorkommen und Vorschlag der höchsten wirksamen Ebene | P0 · MVP | Der Vorschlag enthält den Check und den Nachweis an einem früheren Fehler |
 | L-3 | Die Durchsetzungstabelle in AGENTS.md wird automatisch gepflegt | P1 · Beta | Regeln ohne Durchsetzung sind markiert und liegen in der Queue |
 | L-4 | Transkript-Analyse für wiederkehrende Agentenfehler | P2 · GA | Opt-in, die Auswertung läuft lokal |
-| H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden, und Endlosschleifen sind abgefangen |
+| H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex. Nach drei roten Runden in Folge hört der Agent auf zu reparieren und übergibt an einen Menschen | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden. Das Stop-Gate gibt eine rote Session erst frei, nachdem es die Übergabe verlangt hat. Am Merge wird nie durchgelassen |
 | H-2 | GitHub App mit Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
-| H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Trellis-Konfiguration | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe |
+| H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Trellis-Konfiguration und die Regeln des Reviewers. CI urteilt mit den Gate-Werkzeugen und der Politik des Default-Branch, nie mit denen aus dem PR | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe. Ein PR, der ein Gate-Werkzeug oder die Politik lockert, wird noch nach dem Stand des Default-Branch geprüft |
 | F-1 | Auto-Merge mit Pfad-Allowlist, erst ab Stufe 3 | P1 · Beta | Freischaltung nur bei erfüllten Gates, jede Aktion steht im Audit-Log |
 | F-2 | Auto-Revert bei roter Hauptlinie oder Smoke-Fehler nach dem Merge | P1 · Beta | Revert in höchstens 10 Minuten, der PR geht zurück an den Autor-Agenten |
 | F-3 | Signal-Automationen: Slack, Sentry, Linear → Triage → Repro → Fix | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
@@ -283,3 +284,4 @@ Das größte Risiko ist, dass Harness-Anbieter Stufen und Gates selbst einbauen.
 - [Playwright CLI](https://playwright.dev/docs/getting-started-cli)
 - [Cursor Automations](https://cursor.com/docs/cloud-agent/automations)
 - [eslint-plugin-react-you-might-not-need-an-effect](https://www.npmjs.com/package/eslint-plugin-react-you-might-not-need-an-effect)
+- [Addy Osmani: How the Claude Code team thinks about verification, claude.dev, 16.11.2026](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)
