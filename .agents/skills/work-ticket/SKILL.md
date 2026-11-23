@@ -33,7 +33,15 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    hand-built `mktemp` copy. Every proof runs with colour off, `CI=1`, and no GitHub tokens. Assert
    output with `--expect-output '<regex>'` (multiline, ANSI stripped) instead of a hand-built
    `grep` wrapper. Prove that a check rejects bad input with `--expect-exit 1`. If a `verify-*`
-   skill exists, drive the feature through it.
+   skill exists, drive the feature through it. No proof runs the test suite: the exec gate runs
+   it once (`gate-exec` in CI, the pre-push hook in `ship`), and `run` refuses `pnpm gate` without
+   `--phase static`, an `--only` list with `test`, and vitest without a file filter. Prove the
+   ticket's tests by path:
+   `pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"` with
+   `--expect-output 'Tests +[1-9][0-9]* passed'`. A frozen criterion that names such a command is
+   captured with the replacement the refusal names (`pnpm gate --phase static`, the `--only` list
+   without `test`, or tests by path): no criteria change, since `coverage` compares proof ids and
+   the frozen criteria text, not commands. Say so in `summary.md` under "Risks and deviations".
 6. **Summary for the owner.** When the branch changes more than Markdown, write
    `.trellis/evidence/<N>/summary.md` before the review. `ship` puts it at the top of the PR; the
    owner reads only that to decide what to do and to merge. Write for him: plain words, the action
@@ -60,8 +68,8 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
 7. **Get an independent review** when the branch changes more than Markdown: commit, then follow
    the `review-pr` skill. A second agent reviews the diff and `summary.md`; you record
    `review.json`, resolve every blocker and major finding, and send changed files back until the
-   gate check `review` is green. A proof that runs the whole `pnpm gate` passes only after this
-   step: capture it last.
+   gate check `review` is green. The static-gate proof (`pnpm gate --phase static`) includes
+   `review` and passes only after this step: capture it last.
 8. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again. `ship` re-runs every proof but
    rewrites a transcript only when the branch's own change (its hunks with 3 lines of context,
