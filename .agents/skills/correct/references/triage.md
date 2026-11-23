@@ -30,11 +30,13 @@ their checks go to correction tickets, which the owner merges.
 
 - **25 lines.** Take the `unclassified` lines in queue order, oldest first. Stop after 25 or when
   none is left. If more wait, file the next triage ticket and do not go on in this one: write the
-  file below with the count `report` prints, then
+  file below with today's date in the title (`new` takes an open issue with the same title for
+  the same ticket) and the count `report` prints, then
   `node tools/ticket.mjs new <file> --status Ready --label loop`. The owner files the weekly one
-  the same way.
+  the same way. Its P1 fails when the branch triaged fewer than 25 of the lines it adds or edits
+  (all of them, when there are fewer).
 
-      # Triage the correction queue
+      # Triage the correction queue (<YYYY-MM-DD>)
 
       ## Goal
 
@@ -44,7 +46,7 @@ their checks go to correction tickets, which the owner merges.
 
       ## Proof criteria
 
-      - [ ] **P1** `node packages/cli/src/bin.ts correct report` exits 0 (its output records the classes and the lines still waiting).
+      - [ ] **P1** The branch triaged 25 lines, or every waiting one: `d=$(git diff origin/main...HEAD -- .trellis/corrections.jsonl); added=$(printf '%s\n' "$d" | grep -c '^+{' || true); open=$(printf '%s\n' "$d" | grep '^+{' | grep -c '"class":"unclassified"' || true); echo "added or changed: $added, unclassified: $open"; test "$open" -le $(( added > 25 ? added - 25 : 0 ))` exits 0.
       - [ ] **P2** `pnpm gate --phase static` exits 0.
 
       ## Scope
