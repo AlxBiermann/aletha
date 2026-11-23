@@ -57,8 +57,9 @@ function isVerdict(harness, value) {
 }
 
 function tail(text) {
-  const lines = text.trimEnd().split("\n");
-  return lines.slice(-MAX_CAUSE_LINES).join("\n");
+  const trimmed = text.trim();
+  if (trimmed === "") return "(no output)";
+  return trimmed.split("\n").slice(-MAX_CAUSE_LINES).join("\n");
 }
 
 /**
@@ -75,8 +76,7 @@ export function bundleProblem(harness, { code, stdout, out }) {
   if (code !== 0) return `${command} failed (exit ${code}):\n${tail(out)}\n${RESTORE}`;
   if (harness === "claude" && stdout === "") return null;
   if (isVerdict(harness, parseJson(stdout))) return null;
-  const printed = stdout.trim() === "" ? "nothing" : tail(stdout);
-  return `${command} printed no ${harness} verdict:\n${printed}\n${RESTORE}`;
+  return `${command} printed no ${harness} verdict:\n${tail(stdout)}\n${RESTORE}`;
 }
 
 /**

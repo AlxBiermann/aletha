@@ -67,7 +67,7 @@ describe("bundleProblem", () => {
 
   it("names output that is no verdict of the harness, with the fix", () => {
     expect(bundleProblem("omp", ok(""))).toBe(
-      "`node tools/vendor/trellis.mjs hook stop --harness omp` printed no omp verdict:\nnothing\n" +
+      "`node tools/vendor/trellis.mjs hook stop --harness omp` printed no omp verdict:\n(no output)\n" +
         "restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` " +
         "(`pnpm promote --check` says whether it is the build of this checkout's source)",
     );
@@ -87,6 +87,9 @@ describe("bundleProblem", () => {
       /\nline 30\nrestore it with `git checkout origin\/main -- tools\/vendor\/trellis\.mjs`/,
     );
     expect(failed).not.toContain("line 10\n");
+    expect(bundleProblem("claude", { code: 3, stdout: "", out: "" })).toMatch(
+      /failed \(exit 3\):\n\(no output\)\nrestore it with/,
+    );
     expect(bundleProblem("omp", { code: 124, stdout: "", out: "" })).toBe(
       "`node tools/vendor/trellis.mjs hook stop --harness omp` did not finish within 170 s; " +
         "find the check that hangs with `node tools/vendor/trellis.mjs gate run --changed`",
