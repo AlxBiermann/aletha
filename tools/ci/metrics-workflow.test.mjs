@@ -246,17 +246,17 @@ describe(PATH, () => {
     });
   });
 
-  it("shows the latest complete day's row in the job summary; rows end yesterday, runs from 60 days back", () => {
-    const summary = script(stepNamed("Job summary")).join("\n");
-    expect(summary).toMatch(/cat "\$RUNNER_TEMP\/metrics-out\/latest\.txt"/);
-    expect(summary).toMatch(/>> "\$GITHUB_STEP_SUMMARY"$/);
+  it("shows the latest row in the job summary; rows end where the fetch says, runs from 60 days back", () => {
+    const summary = stepNamed("Job summary");
+    expect(script(summary).join("\n")).toMatch(/cat "\$RUNNER_TEMP\/metrics-out\/latest\.txt"/);
+    expect(script(summary).join("\n")).toMatch(/>> "\$GITHUB_STEP_SUMMARY"$/);
+    expect(mapping(summary, "env").UNTIL).toBe("${{ steps.fetch.outputs.until }}");
     expect(script(stepNamed("Dates"))).toEqual([
       'echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"',
-      'echo "until=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"',
       'echo "since=$(date -u -d \'60 days ago\' +%F)" >> "$GITHUB_OUTPUT"',
     ]);
     const compute = stepNamed("Compute the CSVs");
-    expect(mapping(compute, "env")).toEqual({ UNTIL: "${{ steps.dates.outputs.until }}" });
+    expect(mapping(compute, "env")).toEqual({ UNTIL: "${{ steps.fetch.outputs.until }}" });
     const summaries = script(compute).filter((l) => l.includes(" summary "));
     expect(summaries).toHaveLength(3);
     for (const line of summaries) expect(line).toContain('--until "$UNTIL" --window 30 ');

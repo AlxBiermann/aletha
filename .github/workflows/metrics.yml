@@ -44,15 +44,12 @@ jobs:
           node-version-file: .nvmrc
       - name: Install
         run: pnpm install --frozen-lockfile --ignore-scripts
-      # The rows end with yesterday, the last complete UTC day: today is not over, and this run is
-      # a run of today without job data, which would leave today's CI minutes empty. 60 days of
-      # runs, so each of the 30 daily rows has its whole 30-day window.
+      # 60 days of runs, so each of the 30 daily rows has its whole 30-day window.
       - name: Dates
         id: dates
         shell: bash
         run: |
           echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-          echo "until=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"
           echo "since=$(date -u -d '60 days ago' +%F)" >> "$GITHUB_OUTPUT"
       # The snapshot of the latest run on main: its finished runs are reused, their jobs not
       # fetched again. None on a cold start or after the cache evicted it: the fetch starts over
@@ -66,7 +63,9 @@ jobs:
       # The only step with the token. The wrapper fails the step on a real error and keeps it
       # green, with a warning and a note in the job summary, when GitHub's rate limit stopped the
       # fetch: the next run continues from the snapshot. Should the stop leave a snapshot of fewer
-      # days than the restored one, the wrapper puts the restored one back.
+      # days than the restored one, the wrapper puts the restored one back. Its output `until`
+      # is the last day the snapshot holds completely, at most yesterday: today is not over, and
+      # this run is a run of today without job data, which would empty today's CI minutes.
       - name: Fetch the GitHub snapshot
         id: fetch
         shell: bash
@@ -87,7 +86,7 @@ jobs:
       - name: Compute the CSVs
         shell: bash
         env:
-          UNTIL: ${{ steps.dates.outputs.until }}
+          UNTIL: ${{ steps.fetch.outputs.until }}
         run: |
           snapshot="$RUNNER_TEMP/metrics/github.json"
           out="$RUNNER_TEMP/metrics-out"
@@ -141,12 +140,12 @@ jobs:
         shell: bash
         env:
           TODAY: ${{ steps.dates.outputs.today }}
-          UNTIL: ${{ steps.dates.outputs.until }}
+          UNTIL: ${{ steps.fetch.outputs.until }}
         run: |
           {
             echo "## K-2 metrics of main at $(git rev-parse --short HEAD), $TODAY"
             echo
-            echo "The latest row: the 30 days ending $UNTIL, the last complete UTC day. Thirty daily rows (summary.csv, summary.json) and one row per merged change (changes.csv): artifact metrics-$TODAY of this run, kept 90 days."
+            echo "The latest row: the 30 days ending $UNTIL, the last day the GitHub snapshot holds completely. Thirty daily rows (summary.csv, summary.json) and one row per merged change (changes.csv): artifact metrics-$TODAY of this run, kept 90 days."
             echo
             echo '```text'
             cat "$RUNNER_TEMP/metrics-out/latest.txt"

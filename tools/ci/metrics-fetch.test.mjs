@@ -10,6 +10,7 @@ import {
   commandArgs,
   commandText,
   fetchVerdict,
+  lastCompleteDay,
   limitNote,
   listingOutcome,
   outArg,
@@ -110,7 +111,8 @@ describe("listingOutcome", () => {
 
   it("keeps the new snapshot when there was none before, or it reaches as far back", () => {
     const after = snap("2026-11-22", "2026-11-23T05:40:00Z");
-    for (const before of [null, snap("2026-11-22"), snap("2026-11-23"), "not json"]) {
+    const older = snap("2026-09-20", "2026-11-21T05:40:00Z");
+    for (const before of [null, snap("2026-11-22"), snap("2026-11-23"), "not json", older]) {
       expect(listingOutcome(before, after)).toEqual({
         outcome: "partial",
         restore: false,
@@ -130,6 +132,22 @@ describe("listingOutcome", () => {
       `${NEXT.none} Columns of days the snapshot does not cover stay empty.`,
       "",
     ]);
+  });
+});
+
+describe("lastCompleteDay", () => {
+  const now = new Date("2026-11-23T05:41:00Z");
+  const fetched = (fetchedAt) => JSON.stringify({ schema: 1, since: "2026-09-24", fetchedAt });
+
+  it("is yesterday for a snapshot fetched today, and without a readable one", () => {
+    for (const text of [fetched("2026-11-23T05:40:00Z"), null, "not json", fetched("soon")]) {
+      expect(lastCompleteDay(text, now)).toBe("2026-11-22");
+    }
+  });
+
+  it("is the day before an older snapshot's fetch, whose own day it holds only in part", () => {
+    expect(lastCompleteDay(fetched("2026-11-22T05:40:00Z"), now)).toBe("2026-11-21");
+    expect(lastCompleteDay(fetched("2026-11-20T23:59:59Z"), now)).toBe("2026-11-19");
   });
 });
 
@@ -242,32 +260,61 @@ function node(args, env) {
   });
 }
 
-/**
- * Runs the wrapper in `dir` around `command` (default: `metrics fetch --repo acme/widgets --since
- * <since> --out snap.json` against the stub), with the dummy token and a job-summary file;
- * resolves to its exit code, its output (stdout, then stderr) and the job summary it wrote (null
- * for none).
- */
-async function wrapFetch(since, command) {
-  const fetch = [CLI, "metrics", "fetch", "--repo", "acme/widgets", "--since", since];
-  const args = command ?? [...fetch, "--out", "snap.json", "--api-url", stub.url];
-  const summary = join(dir, "step-summary.md");
-  const env = { ...cleanEnv(), GITHUB_TOKEN: TOKEN, GITHUB_STEP_SUMMARY: summary };
-  const { code, stdout, stderr } = await node([WRAPPER, "--", process.execPath, ...args], env);
-  const note = existsSync(summary) ? readFileSync(summary, "utf8") : null;
-  return { code, out: stdout + stderr, note };
-}
+/** The line with the day the rows end, which the wrapper prints on exit 0. */
+const ROWS_END = /^metrics-fetch: rows end (\d{4}-\d\d-\d\d)\n/m;
 
 /** The UTC day `days` before today. */
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const snapFile = () => join(dir, "snap.json");
 
+/**
+ * Runs the wrapper in `dir` around `command` (default: `metrics fetch --repo acme/widgets --since
+ * <since> --out snap.json` against the stub), with the dummy token, a job-summary and a
+ * step-output file. Resolves to its exit code; its output (stdout, then stderr) without the
+ * `rows end` line; that line's day (null without one); the job summary and the step output it
+ * wrote (null for none); and yesterday as of the start and the end of the run.
+ */
+async function wrapFetch(since, command) {
+  const fetch = [CLI, "metrics", "fetch", "--repo", "acme/widgets", "--since", since];
+  const args = command ?? [...fetch, "--out", "snap.json", "--api-url", stub.url];
+  const summary = join(dir, "step-summary.md");
+  const outputs = join(dir, "step-output.txt");
+  const env = {
+    ...cleanEnv(),
+    GITHUB_TOKEN: TOKEN,
+    GITHUB_STEP_SUMMARY: summary,
+    GITHUB_OUTPUT: outputs,
+  };
+  const yesterday = [daysAgo(1)];
+  const { code, stdout, stderr } = await node([WRAPPER, "--", process.execPath, ...args], env);
+  yesterday.push(daysAgo(1));
+  const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : null);
+  const out = stdout + stderr;
+  const rowsEnd = ROWS_END.exec(out)?.[1] ?? null;
+  return {
+    code,
+    out: out.replace(ROWS_END, ""),
+    rowsEnd,
+    note: read(summary),
+    output: read(outputs),
+    yesterday,
+  };
+}
+
+/** `snapshot` (text) with `since` and a `fetchedAt` `days` days before now. */
+function aged(snapshot, since, days) {
+  const fetchedAt = new Date(Date.now() - days * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
+  return `${JSON.stringify({ ...JSON.parse(snapshot), since, fetchedAt }, null, 2)}\n`;
+}
+
 describe("metrics-fetch.mjs around the CLI", () => {
-  it("exits 0 on a complete fetch and writes no note", async () => {
-    const { code, out, note } = await wrapFetch("2026-11-01");
+  it("exits 0 on a complete fetch, writes no note, and ends the rows yesterday", async () => {
+    const { code, out, note, rowsEnd, output, yesterday } = await wrapFetch("2026-11-01");
     expect(out).toBe(`${FETCHED}\nreused 0 runs\n6 API calls\nmetrics-fetch: complete\n`);
     expect(code).toBe(0);
     expect(note).toBeNull();
+    expect(yesterday).toContain(rowsEnd);
+    expect(output).toBe(`until=${rowsEnd}\n`);
     expect(existsSync(snapFile())).toBe(true);
     expect(stub.state.requests.every((r) => r.auth === `Bearer ${TOKEN}`)).toBe(true);
   });
@@ -296,15 +343,18 @@ describe("metrics-fetch.mjs around the CLI", () => {
     expect(existsSync(snapFile())).toBe(false);
   });
 
-  it("keeps the restored snapshot unchanged when the rate limit stops the PR list", async () => {
-    const restored = fixture("expected-snapshot.json");
+  it("keeps the restored snapshot unchanged when the rate limit stops the PR list, and ends the rows before its fetch", async () => {
+    const restored = aged(fixture("expected-snapshot.json"), "2026-09-24", 1);
     writeFileSync(snapFile(), restored);
     stub.state.answer = () => LIMITED;
-    const { code, out, note } = await wrapFetch("2026-11-01");
+    const { code, out, note, rowsEnd, output } = await wrapFetch("2026-11-01");
     expect(code).toBe(0);
     expect(out).toContain(`metrics-fetch: ${NEXT.unchanged}\n`);
     expect(note).toContain(NEXT.unchanged);
     expect(readFileSync(snapFile(), "utf8")).toBe(restored);
+    const dayBeforeFetch = new Date(Date.parse(JSON.parse(restored).fetchedAt) - 86_400_000);
+    expect(rowsEnd).toBe(dayBeforeFetch.toISOString().slice(0, 10));
+    expect(output).toBe(`until=${rowsEnd}\n`);
   });
 
   it("keeps the shorter snapshot a day's listing left when there was none before", async () => {
@@ -322,7 +372,7 @@ describe("metrics-fetch.mjs around the CLI", () => {
   });
 
   it("puts the restored snapshot back when a day's listing left one of fewer days", async () => {
-    const restored = fixture("expected-snapshot.json");
+    const restored = aged(fixture("expected-snapshot.json"), "2026-09-24", 1);
     writeFileSync(snapFile(), restored);
     const since = daysAgo(1);
     stub.state.answer = (method, url) => perDayLimitAnswer(since, method, url);
@@ -331,6 +381,16 @@ describe("metrics-fetch.mjs around the CLI", () => {
     expect(out).toContain(`metrics-fetch: ${NEXT["kept-previous"]}\n`);
     expect(note).toContain(NEXT["kept-previous"]);
     expect(readFileSync(snapFile(), "utf8")).toBe(restored);
+  });
+
+  it("keeps the shorter new snapshot when the restored one was fetched two or more days before", async () => {
+    writeFileSync(snapFile(), aged(fixture("expected-snapshot.json"), "2026-09-24", 3));
+    const since = daysAgo(1);
+    stub.state.answer = (method, url) => perDayLimitAnswer(since, method, url);
+    const { code, out } = await wrapFetch(since);
+    expect(code).toBe(0);
+    expect(out).toContain(`metrics-fetch: ${NEXT.partial}\n`);
+    expect(JSON.parse(readFileSync(snapFile(), "utf8")).since > since).toBe(true);
   });
 
   it("exits 1 with an error and no note on any other failure", async () => {

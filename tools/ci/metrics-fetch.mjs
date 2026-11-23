@@ -5,9 +5,11 @@
 // through, and judges it (docs/architecture.md, "Daily metrics run"). Exit 0 for a complete fetch,
 // and for one GitHub's rate limit stopped: then a `::warning::` line and a note in
 // `$GITHUB_STEP_SUMMARY` saying what the next run does. A stop in a listing that left a snapshot
-// of fewer days than the one before puts the earlier one back, so the cache keeps the longer one.
-// Exit 1 with `::error::metrics fetch failed: …` for anything else, also for exit 0 without the
-// command's `fetched` line. Prints nothing of the environment.
+// of fewer days than the one before puts the earlier one back (unless that is two or more days
+// older), so the cache keeps the longer one. On exit 0 it writes `until=<day>` to `$GITHUB_OUTPUT`:
+// the last day the snapshot holds completely, so the CSV rows end there. Exit 1 with
+// `::error::metrics fetch failed: …` for anything else, also for exit 0 without the command's
+// `fetched` line. Prints nothing of the environment.
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -83,30 +85,60 @@ export function fetchVerdict({ code, stdout, stderr }) {
   return failed(code === null ? "ended by a signal" : `exit ${String(code)}`);
 }
 
-/** The `since` of a snapshot's text, or null when it has none. */
-function sinceOf(text) {
+/** The string `key` of a snapshot's text, or null when it has none. */
+function fieldOf(text, key) {
   try {
-    const since = JSON.parse(text)?.since;
-    return typeof since === "string" ? since : null;
+    const value = text === null ? undefined : JSON.parse(text)?.[key];
+    return typeof value === "string" ? value : null;
   } catch {
     return null;
   }
 }
 
+/** How much older the restored snapshot may be than the new one and still be put back. */
+const KEEP_PREVIOUS_MS = 2 * 86_400_000;
+
+/**
+ * True when the snapshot `before` reaches further back than `after` (or `after` has no `since`)
+ * and was not fetched two or more days before it.
+ */
+function previousIsLonger(before, after) {
+  const earlier = fieldOf(before, "since");
+  const now = fieldOf(after, "since");
+  if (earlier === null) return false;
+  if (now === null) return true;
+  const fetched = (text) => Date.parse(fieldOf(text, "fetchedAt") ?? "");
+  const older = fetched(after) - fetched(before) >= KEEP_PREVIOUS_MS;
+  return earlier < now && !older;
+}
+
 /**
  * How a stop in a listing left the snapshot, from its text `before` and `after` the command (null:
  * no file). Returns `{ outcome, restore }`, a key of `NEXT` and whether to put `before` back: when
- * the command wrote a snapshot that starts later than the one before (fewer days). Pure.
+ * the command wrote a snapshot that starts later than the one before (fewer days) and the one
+ * before is not two or more days older, so repeated stops still move the snapshot forward. Pure.
  */
 export function listingOutcome(before, after) {
   if (after === before) return { outcome: before === null ? "none" : "unchanged", restore: false };
   if (after === null) return { outcome: "unchanged", restore: true };
-  const earlier = before === null ? null : sinceOf(before);
-  const now = sinceOf(after);
-  if (earlier !== null && (now === null || earlier < now)) {
-    return { outcome: "kept-previous", restore: true };
-  }
+  if (previousIsLonger(before, after)) return { outcome: "kept-previous", restore: true };
   return { outcome: "partial", restore: false };
+}
+
+/** The UTC day before the instant `ms`, `YYYY-MM-DD`. */
+const dayBefore = (ms) => new Date(ms - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The last UTC day the CSV rows may end with: the day before `now`, and no later than the day
+ * before the snapshot's `fetchedAt` (`text`; null: no snapshot), whose own day it holds only up to
+ * the fetch. Pure.
+ */
+export function lastCompleteDay(text, now) {
+  const yesterday = dayBefore(now.getTime());
+  const fetched = Date.parse(fieldOf(text, "fetchedAt") ?? "");
+  if (Number.isNaN(fetched)) return yesterday;
+  const covered = dayBefore(fetched);
+  return covered < yesterday ? covered : yesterday;
 }
 
 /** The command after `--`, or null when the arguments are anything else. */
@@ -179,7 +211,13 @@ async function main(argv) {
   const verdict = fetchVerdict(await runCommand(command));
   console.log(verdict.annotation ?? "metrics-fetch: complete");
   if (verdict.stop !== null) settle(verdict, out, before);
-  return verdict.code;
+  if (verdict.code !== 0) return verdict.code;
+  // The day the rows end with: the CSV steps read it as this step's output `until`.
+  const until = lastCompleteDay(readOrNull(out), new Date());
+  console.log(`metrics-fetch: rows end ${until}`);
+  const output = process.env.GITHUB_OUTPUT;
+  if (output) appendFileSync(output, `until=${until}\n`);
+  return 0;
 }
 
 if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
