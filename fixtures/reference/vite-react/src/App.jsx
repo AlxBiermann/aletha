@@ -1,0 +1,72 @@
+import { useEffect, useState } from "react";
+
+const DARK_MODE_KEY = "dark-mode";
+
+function Counter() {
+  const [count, setCount] = useState(0);
+  return (
+    <button type="button" onClick={() => setCount((n) => n + 1)}>
+      Count: {count}
+    </button>
+  );
+}
+
+function Todos() {
+  const [todos, setTodos] = useState([]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  function add(event) {
+    event.preventDefault();
+    const todo = text.trim();
+    if (todo === "") {
+      setError("Enter a todo first");
+      return;
+    }
+    setTodos((list) => [...list, todo]);
+    setText("");
+    setError("");
+  }
+
+  return (
+    <section aria-label="Todos">
+      <h2>Todos</h2>
+      <form onSubmit={add}>
+        <label htmlFor="new-todo">New todo</label>
+        <input id="new-todo" value={text} onChange={(event) => setText(event.target.value)} />
+        <button type="submit">Add</button>
+      </form>
+      {error !== "" && <p role="alert">{error}</p>}
+      <ul>
+        {todos.map((todo, index) => (
+          <li key={index}>{todo}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DarkMode() {
+  const [dark, setDark] = useState(() => localStorage.getItem(DARK_MODE_KEY) === "on");
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem(DARK_MODE_KEY, dark ? "on" : "off");
+  }, [dark]);
+  return (
+    <label>
+      <input type="checkbox" checked={dark} onChange={(event) => setDark(event.target.checked)} />
+      Dark mode
+    </label>
+  );
+}
+
+export function App() {
+  return (
+    <main>
+      <h1>Trellis reference app</h1>
+      <Counter />
+      <Todos />
+      <DarkMode />
+    </main>
+  );
+}
