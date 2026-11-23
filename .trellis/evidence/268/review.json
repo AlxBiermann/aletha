@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 268,
+  "reviewer": "omp task Ticket268.Review268",
+  "changedHash": "71a72c333733dbca84e486dd56237eececbc9afb721f26873ba8246de5b77223",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/tracker/github-labels.test.mjs",
+      "line": 188,
+      "summary": "No test shows that a refusal the gh wrapper raises itself on `issue close` (an App permission denial) passes unchanged and is not followed by a second read. The code does this already, because `gh()` throws before `close()` sees the result. The P2 test only uses a 403 text with no actor set. Fix: add a case that sets an actor through `useActor` whose `ghDenied` refuses `issue close`, and check that the same Refusal comes back and that only one `issue view` is recorded.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 326,
+      "summary": "The `reread` path is tested only through the pure `afterFailedClose`: a Refusal turned into `{ error: tail(message, 1) }`, and a non-Refusal error thrown on. Neither is run against the stub. Fix: add a stub world switch that makes the `issue view` after a failed close fail, and check that the refusal names both failures.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 132,
+      "summary": "The line says the issue 'was closed by GitHub first', but the second read only shows that something closed it (GitHub, a human, or a close that took effect on the server and still reported failure). Fix: say '#N was already closed when gh issue close failed (…)', or note that the closer is assumed.",
+      "resolution": "wontfix: the ticket asks for a line saying GitHub closed the issue first, which is the only closer seen in practice after a merge; whoever closed it, the outcome (Done) is the same"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 15,
+      "summary": "The tracker adapter now imports `errorLine` from `wait.mjs`, which holds ship's wait-loop policy, to get a general gh-result helper. Fix: move `errorLine` next to `gh`/`ghOk` in `tools/ticket/github.mjs` and import it from there.",
+      "resolution": "wontfix: the assignment asked to reuse the #190 failed-read helpers rather than duplicate them; moving `errorLine` touches github.mjs, wait.mjs and its callers outside this ticket's Scope"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 210,
+      "summary": "The `github-labels` paragraph still says only that 'writing Done closes an open issue and removes its status labels'. The new rule (a failed close followed by a read that shows the issue closed counts as Done, and one line is printed before `merged:`) is not documented. This file is outside the ticket's Scope, so fix it with one sentence here or in a follow-up.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/268/summary.md",
+      "line": 3,
+      "summary": "'prints `merged:` and removes the worktree in the same run' holds only when `ship` runs in a linked worktree; in the main checkout it returns to an up-to-date main instead. Fix: add 'when run in a linked worktree'.",
+      "resolution": "fixed"
+    }
+    ,{
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 210,
+      "summary": "The new sentence says 'a close that fails is decided by one more read' and lists only 'closed' and 'still open'. It leaves out that an issue that cannot be read again also refuses, naming both failures, and that a refusal from the gh wrapper (App permission) passes unchanged without a read. Fix: say 'still open or unreadable refuses; a refusal of the gh wrapper itself passes unchanged'.",
+      "resolution": "wontfix: the architecture paragraph states the label model; the unreadable and wrapper cases are spelled out where they are decided, in the comments of `afterFailedClose` and `close`, and a docs-only edit would cost another review round for no behaviour"
+    }
+  ]
+}
