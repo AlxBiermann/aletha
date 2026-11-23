@@ -64,11 +64,14 @@ globalThis.fetch = function (input, init) {
   return realFetch.call(this, input, init);
 };
 `;
-/** Reaches for 192.0.2.1 (TEST-NET-1, never routed) over http and fetch, then quits. */
+/**
+ * Reaches for TEST-NET-1 addresses (never routed), `http.get` and `fetch` each to its own, so the
+ * self-check fails when the recorder misses either one; then quits.
+ */
 const PROBE = [
   'const request = require("node:http").get("http://192.0.2.1/");',
   'request.on("error", () => {});',
-  'fetch("http://192.0.2.1/", { signal: AbortSignal.timeout(100) }).catch(() => {});',
+  'fetch("http://192.0.2.2/", { signal: AbortSignal.timeout(100) }).catch(() => {});',
   "setTimeout(() => process.exit(0), 200);",
 ].join(" ");
 
@@ -84,16 +87,19 @@ function makeRecorder() {
 
 /**
  * The environment of the Next.js processes: telemetry off (https://nextjs.org/telemetry), the
- * recorder preloaded, and without `CI`, so Next.js behaves as on a developer's machine.
+ * recorder preloaded, no colour (the build's route list is read as text), and without `CI`, so
+ * Next.js behaves as on a developer's machine.
  */
 function nextEnv({ preload, log }) {
   const env = {
     ...ENV,
     NEXT_TELEMETRY_DISABLED: "1",
+    NO_COLOR: "1",
     NODE_OPTIONS: `--require ${JSON.stringify(preload)}`,
     TRELLIS_VERIFY_NETLOG: log,
   };
   delete env.CI;
+  delete env.FORCE_COLOR;
   return env;
 }
 
@@ -149,11 +155,11 @@ function checkTree(label, before) {
 /** Runs PROBE under the recorder; fails unless both of its connections were recorded. */
 function checkRecorder({ preload, log }) {
   console.log("## the recorder sees a connection beyond 127.0.0.1 (self-check)");
-  console.log("$ node -e '<http.get and fetch of http://192.0.2.1/>'");
+  console.log("$ node -e '<http.get of http://192.0.2.1/, fetch of http://192.0.2.2/>'");
   spawnSync(process.execPath, ["-e", PROBE], { env: nextEnv({ preload, log }), timeout: 10_000 });
   const recorded = readRecorded(log);
   console.log(`recorded: ${recorded.join(", ")}`);
-  const expected = ["connect 192.0.2.1:80", "fetch http://192.0.2.1/"];
+  const expected = ["connect 192.0.2.1:80", "fetch http://192.0.2.2/"];
   const missing = expected.filter((entry) => !recorded.includes(entry));
   if (missing.length > 0) throw new DriveFailure(`the recorder missed ${missing.join(", ")}`);
   writeFileSync(log, "");
@@ -233,7 +239,10 @@ function run(command, args) {
 
 /** Replaces the run's port and session name, so transcripts are identical between runs. */
 const stable = (text, origin) =>
-  text.replaceAll(origin, "<origin>").replaceAll(SESSION, "<session>");
+  text
+    .replaceAll(origin, "<origin>")
+    .replaceAll(origin.replace("http://", ""), "<origin>")
+    .replaceAll(SESSION, "<session>");
 
 /**
  * Runs `trellis drive web <args> --session <session>`, prints the stable transcript and fails

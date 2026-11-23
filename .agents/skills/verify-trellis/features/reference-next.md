@@ -49,10 +49,11 @@ starts `next start` on a free port, checks `/` and `/api/health` and prints `smo
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs reference-next` after the fixture
 install above; without it the driver fails at once and names the install. It writes a preload into
 a `trellis-verify-*` temp dir that records every socket connect, `dns.lookup` and `fetch` that does
-not target the loopback interface, and first checks the recorder itself: a `node -e` probe that
-reaches for `http://192.0.2.1/` (TEST-NET-1, never routed) with `http.get` and `fetch` must be
-recorded as `connect 192.0.2.1:80` and `fetch http://192.0.2.1/`. Both Next.js processes then run
-with that preload, `NEXT_TELEMETRY_DISABLED=1` and without `CI`. It builds the fixture in place
+not target the loopback interface, and first checks the recorder itself: a `node -e` probe whose
+`http.get` reaches for `http://192.0.2.1/` and whose `fetch` reaches for `http://192.0.2.2/`
+(TEST-NET-1, never routed) must be recorded as `connect 192.0.2.1:80` and
+`fetch http://192.0.2.2/`. Both Next.js processes then run with that preload,
+`NEXT_TELEMETRY_DISABLED=1`, `NO_COLOR=1`, and without `CI`. It builds the fixture in place
 with `node_modules/next/dist/bin/next build` (output in the git-ignored `dist/`), asserts the route
 list shows `○ /` (prerendered) and `ƒ /api/health` (rendered on demand), and compares
 `git status --porcelain --untracked-files=all` of the fixture with the one before the build. It
