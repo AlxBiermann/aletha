@@ -33,8 +33,8 @@ their checks go to correction tickets, which the owner merges.
   file below with today's date in the title (`new` takes an open issue with the same title for
   the same ticket) and the count `report` prints, then
   `node tools/ticket.mjs new <file> --status Ready --label loop`. The owner files the weekly one
-  the same way. Its P1 fails when the branch triaged fewer than 25 of the lines it adds or edits
-  (all of them, when there are fewer).
+  the same way. Its P1 counts the `unclassified` lines before the branch (those on `origin/main`
+  plus every line the branch collected) and fails unless 25 of them, or all, are triaged.
 
       # Triage the correction queue (<YYYY-MM-DD>)
 
@@ -46,7 +46,7 @@ their checks go to correction tickets, which the owner merges.
 
       ## Proof criteria
 
-      - [ ] **P1** The branch triaged 25 lines, or every waiting one: `d=$(git diff origin/main...HEAD -- .trellis/corrections.jsonl); added=$(printf '%s\n' "$d" | grep -c '^+{' || true); open=$(printf '%s\n' "$d" | grep '^+{' | grep -c '"class":"unclassified"' || true); echo "added or changed: $added, unclassified: $open"; test "$open" -le $(( added > 25 ? added - 25 : 0 ))` exits 0.
+      - [ ] **P1** The branch triaged 25 waiting lines, or every one: `git show origin/main:.trellis/corrections.jsonl | jq -se --slurpfile head .trellis/corrections.jsonl '[.[].source] as $old | ([.[] | select(.class == "unclassified")] | length) as $waiting | ([$head[] | select(.source as $s | any($old[]; . == $s) | not)] | length) as $collected | ([$head[] | select(.class == "unclassified")] | length) as $after | "unclassified before: \($waiting + $collected), after: \($after)", ($after <= ([0, $waiting + $collected - 25] | max))'` exits 0.
       - [ ] **P2** `pnpm gate --phase static` exits 0.
 
       ## Scope
