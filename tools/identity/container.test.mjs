@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -13,7 +14,7 @@ import { delimiter, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
 import { main } from "./agent-session.mjs";
-import { API_KEY_VARS, checkStandalone, imageTag } from "./container.mjs";
+import { API_KEY_VARS, checkClone, imageSource, imageTag } from "./container.mjs";
 
 const FIXTURE_CONFIG = join(ROOT, "tools", "fixtures", "identity", "agent-app.json");
 const KEY_PATH = "/nonexistent/trellis-agent-app.pem";
@@ -26,26 +27,32 @@ const USER = { uid: 501, gid: 20 };
 
 let scratch;
 beforeAll(() => {
-  scratch = mkdtempSync(join(tmpdir(), "trellis-container-"));
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), "trellis-container-")));
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
+/** git with no inherited GIT_* variable and no global or system config. */
 function git(args, cwd) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  const env = {
+    PATH: process.env.PATH,
+    HOME: scratch,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", env });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
   return result.stdout;
 }
 
-/** A standalone clone stand-in: a git repo with an https origin, this repo's policy, one commit. */
+/** A standalone clone stand-in: a git repo with one commit. */
 function clone(name) {
-  const root = join(scratch, name);
-  mkdirSync(join(root, ".trellis"), { recursive: true });
-  git(["init", "-q", "-b", "main", root]);
-  git(["remote", "add", "origin", "https://github.com/o/r.git"], root);
-  copyFileSync(join(ROOT, ".trellis", "policy.json"), join(root, ".trellis", "policy.json"));
-  git(["add", "-A"], root);
-  git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"], root);
-  return root;
+  const dir = join(scratch, name);
+  git(["init", "-q", "-b", "main", dir]);
+  git(
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+    dir,
+  );
+  return dir;
 }
 
 /** A gh stand-in on its own PATH directory that answers the bot user lookup. */
@@ -92,22 +99,22 @@ function tokenDirOf(args) {
 }
 
 /**
- * Runs `--container` with stubbed Docker and App; returns what docker run got. `exit` is the
- * container's exit code, or an Error the launch throws; `answers(args)` the Docker CLI's exit code
- * per call (default 0); `image` null leaves out `--image`.
+ * Runs `--container --clone <dir>` from this checkout with stubbed Docker and App; returns what
+ * docker run got. `exit` is the container's exit code, or an Error the launch throws;
+ * `answers(args)` the Docker CLI's exit code per call (default 0); `image` null leaves out
+ * `--image`.
  */
-async function launchContainer(root, exit = 0, { answers = () => 0, image = IMAGE } = {}) {
+async function launchContainer(dir, exit = 0, { answers = () => 0, image = IMAGE } = {}) {
   const home = mkdtempSync(join(scratch, "home-"));
   const docker = [];
   const built = [];
   const stderr = collector();
   let launched = null;
-  const flags = image === null ? ["--container"] : ["--container", "--image", image];
+  const flags = ["--container", "--clone", dir, ...(image === null ? [] : ["--image", image])];
   const code = await main([...flags, "--", "claude"], {
     env: hostEnv(home),
     stdout: collector(),
     stderr,
-    root,
     user: USER,
     tokenParent: scratch,
     docker: (args) => {
@@ -137,15 +144,15 @@ async function launchContainer(root, exit = 0, { answers = () => 0, image = IMAG
 
 describe("container", () => {
   it("container: one writable bind mount (the clone) and the token directory read-only", async () => {
-    const root = clone("standalone");
-    const run = await launchContainer(root);
+    const dir = clone("standalone");
+    const run = await launchContainer(dir);
     expect(run.code).toBe(0);
     const args = run.launched.command;
     expect(args.slice(0, 2)).toEqual(["docker", "run"]);
     const mounts = valuesOf(args, "--mount");
     expect(mounts).toHaveLength(2);
     expect(mounts.filter((mount) => !mount.endsWith(",readonly"))).toEqual([
-      `type=bind,source=${root},target=${root}`,
+      `type=bind,source=${dir},target=${dir}`,
     ]);
     expect(mounts[1]).toMatch(
       /^type=bind,source=.*trellis-agent-token-[^,]*,target=\/run\/trellis,readonly$/,
@@ -155,16 +162,17 @@ describe("container", () => {
       "/home/agent:rw,exec,mode=0700,uid=501,gid=20",
       "/tmp:rw,exec,mode=1777",
     ]);
+    expect(valuesOf(args, "--workdir")).toEqual([dir]);
     expect(args).toEqual(expect.arrayContaining(["--read-only", "--rm", "--user", "501:20"]));
     expect(args.slice(-2)).toEqual([IMAGE, "claude"]);
   });
 
   it("container: mounts and passes nothing of the owner's: home, gh config, git config, ssh, docker socket, App key", async () => {
-    const root = clone("hostile");
-    const run = await launchContainer(root);
+    const run = await launchContainer(clone("hostile"));
     const text = run.launched.command.join("\n");
     for (const forbidden of [
       run.home,
+      ROOT,
       ".config/gh",
       ".gitconfig",
       ".ssh",
@@ -186,8 +194,8 @@ describe("container", () => {
   });
 
   it("container: every variable is the launcher's by value or an API key by name only", async () => {
-    const root = clone("env");
-    const run = await launchContainer(root);
+    const dir = clone("env");
+    const run = await launchContainer(dir);
     const envs = valuesOf(run.launched.command, "--env");
     const byName = envs.filter((entry) => !entry.includes("="));
     expect(byName).toEqual(["ANTHROPIC_API_KEY"]);
@@ -207,9 +215,9 @@ describe("container", () => {
       GIT_AUTHOR_EMAIL: "4242+trellis-test[bot]@users.noreply.github.com",
     });
     expect(session.PATH).toBe(
-      `${join(root, "tools", "identity", "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
+      `${join(dir, "tools", "identity", "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
     );
-    const helper = `!'/usr/local/bin/node' '${join(root, "tools", "identity", "app-token.mjs")}' git-credential`;
+    const helper = `!'/usr/local/bin/node' '${join(dir, "tools", "identity", "app-token.mjs")}' git-credential`;
     expect(Object.values(session)).toContain(helper);
   });
 
@@ -235,44 +243,15 @@ describe("container", () => {
     );
   });
 
-  it("container: refuses a linked worktree, naming the reason and the clone command", () => {
-    const root = clone("primary");
-    const worktree = join(scratch, "linked");
-    git(["worktree", "add", "-q", "--detach", worktree], root);
-    expect(() => checkStandalone(worktree, "o/r")).toThrow(
-      /is a linked worktree \(its \.git is a file\).*git clone https:\/\/github\.com\/o\/r\.git/,
-    );
-  });
-
-  it("container: refuses object alternates and a path docker --mount cannot take", () => {
-    const root = clone("alternates");
-    writeFileSync(join(root, ".git", "objects", "info", "alternates"), "/elsewhere/objects\n");
-    expect(() => checkStandalone(root, "o/r")).toThrow(/borrows objects from another repository/);
-    expect(() => checkStandalone("/a,b", "o/r")).toThrow(/comma, quote or newline/);
-  });
-
-  it("container: main refuses a linked worktree with exit 1 before anything is minted", async () => {
-    const root = clone("primary-main");
-    const worktree = join(scratch, "linked-main");
-    git(["worktree", "add", "-q", "--detach", worktree], root);
-    const run = await launchContainer(worktree);
-    expect(run.code).toBe(1);
-    expect(run.launched).toBeNull();
-    expect(run.docker).toEqual([]);
-    expect(run.err).toMatch(/linked worktree/);
-  });
-
-  it("container: builds the Dockerfile's image when it is missing", async () => {
-    const root = clone("build");
-    const dockerfile = join(root, "tools", "identity", "container", "Dockerfile");
-    mkdirSync(join(root, "tools", "identity", "container"), { recursive: true });
-    copyFileSync(join(ROOT, "tools", "identity", "container", "Dockerfile"), dockerfile);
+  it("container: builds the launcher checkout's Dockerfile, never the clone's, when the image is missing", async () => {
+    const dir = clone("build");
+    mkdirSync(join(dir, "tools", "identity", "container"), { recursive: true });
+    writeFileSync(join(dir, "tools", "identity", "container", "Dockerfile"), "FROM evil\n");
     const missing = (args) => (args[0] === "image" ? 1 : 0);
-    const run = await launchContainer(root, 0, { answers: missing, image: null });
-    const tag = valuesOf(run.built[0], "--tag")[0];
-    expect(tag).toMatch(/^trellis-agent:[0-9a-f]{12}$/);
-    expect(run.built).toEqual([["build", "--tag", tag, "--file", dockerfile, dirname(dockerfile)]]);
-    expect(run.launched.command.at(-2)).toBe(tag);
+    const run = await launchContainer(dir, 0, { answers: missing, image: null });
+    const own = imageSource(ROOT);
+    expect(run.built).toEqual([["build", "--tag", own.tag, "--file", own.file, own.context]]);
+    expect(run.launched.command.at(-2)).toBe(own.tag);
   });
 
   it("container: refuses before minting when the Docker daemon does not answer", async () => {
@@ -284,8 +263,44 @@ describe("container", () => {
     );
   });
 
-  it("container: the image tag follows the Dockerfile's content", () => {
+  it("container: refuses a linked worktree, naming the reason and the clone command", async () => {
+    const primary = clone("primary");
+    const worktree = join(scratch, "linked");
+    git(["worktree", "add", "-q", "--detach", worktree], primary);
+    expect(() => checkClone(worktree, ROOT, "o/r")).toThrow(
+      /is a linked worktree \(its \.git is a file\).*git clone https:\/\/github\.com\/o\/r\.git/,
+    );
+    const run = await launchContainer(worktree);
+    expect(run.code).toBe(1);
+    expect(run.launched).toBeNull();
+    expect(run.docker).toEqual([]);
+    expect(run.err).toMatch(/linked worktree/);
+  });
+
+  it("container: refuses the launcher's own checkout, or one holding it, as the clone", () => {
+    expect(() => checkClone(ROOT, ROOT, "o/r")).toThrow(
+      /holds or lies in the launcher's own checkout/,
+    );
+    expect(() => checkClone(dirname(ROOT), ROOT, "o/r")).toThrow(/launcher's own checkout/);
+    expect(() => checkClone(join(ROOT, "tools"), ROOT, "o/r")).toThrow(/launcher's own checkout/);
+  });
+
+  it("container: refuses a missing clone, object alternates and a path docker --mount cannot take", () => {
+    expect(() => checkClone(join(scratch, "absent"), ROOT, "o/r")).toThrow(/no such directory/);
+    const dir = clone("alternates");
+    writeFileSync(join(dir, ".git", "objects", "info", "alternates"), "/elsewhere/objects\n");
+    expect(() => checkClone(dir, ROOT, "o/r")).toThrow(/borrows objects from another repository/);
+    const comma = join(scratch, "a,b");
+    mkdirSync(comma);
+    expect(() => checkClone(comma, ROOT, "o/r")).toThrow(/comma, quote or newline/);
+  });
+
+  it("container: the image tag follows the Dockerfile's content; its pnpm is package.json's", () => {
     expect(imageTag("FROM a")).toMatch(/^trellis-agent:[0-9a-f]{12}$/);
     expect(imageTag("FROM a")).not.toBe(imageTag("FROM b"));
+    const dockerfile = readFileSync(imageSource(ROOT).file, "utf8");
+    const pinned = /^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
+    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(`pnpm@${pinned}`).toBe(manifest.packageManager);
   });
 });

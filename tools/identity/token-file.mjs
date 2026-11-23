@@ -22,7 +22,7 @@ export const RENEW_MARGIN_MS = 30 * 60_000;
 /** The launcher renews this long after the margin is reached, so its token source mints anew. */
 const PAST_MARGIN_MS = 1_000;
 /** After a failed renewal the launcher tries again this much later. */
-export const RETRY_MS = 60_000;
+const RETRY_MS = 60_000;
 
 const isText = (value) => typeof value === "string" && value !== "";
 const isId = (value) => Number.isSafeInteger(value) && value > 0;
@@ -86,13 +86,13 @@ export function fileTokenSource({ file, marginMs, clock = Date.now }) {
 }
 
 /** The container's App config text: the App id and the token file, never a key path. Pure. */
-export function containerConfigText(appId) {
+function containerConfigText(appId) {
   const tokenFile = `${CONTAINER_TOKEN_DIR}/${TOKEN_FILE}`;
   return `${JSON.stringify({ appId, tokenFile })}\n`;
 }
 
 /** Replaces `token.json` in `dir` in one rename, readable by the owner only. */
-export function writeTokenFile(dir, minted) {
+function writeTokenFile(dir, minted) {
   const next = join(dir, `${TOKEN_FILE}.next`);
   writeFileSync(next, tokenFileText(minted), { mode: 0o600 });
   chmodSync(next, 0o600);
@@ -124,11 +124,10 @@ export async function startTokenFile({
   clock = Date.now,
   retryMs = RETRY_MS,
 }) {
+  let current = await tokens();
   const dir = mkdtempSync(join(parent, "trellis-agent-token-"));
-  chmodSync(dir, 0o700);
-  let current;
   try {
-    current = await tokens();
+    chmodSync(dir, 0o700);
     writeTokenFile(dir, current);
     const config = join(dir, CONTAINER_CONFIG_FILE);
     writeFileSync(config, containerConfigText(current.appId), { mode: 0o600 });

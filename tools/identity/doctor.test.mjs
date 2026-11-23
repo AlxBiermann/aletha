@@ -1,8 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ROOT } from "../lib/sh.mjs";
 import { main } from "./agent-session.mjs";
 import { classify, observe } from "./doctor.mjs";
 
@@ -19,6 +19,7 @@ const NONE = {
   netrc: null,
   sshAgent: null,
   sshKeys: null,
+  docker: null,
 };
 
 /** The observations of a session; `over` replaces fields, `owner` owner findings. */
@@ -39,7 +40,7 @@ const ISOLATED = {
   claimed: "isolated",
   container: "/.dockerenv",
   wrapperGh: true,
-  app: { kind: "file", path: "/run/trellis/token.json" },
+  app: { kind: "file", path: "/run/trellis/token.json", readable: true },
 };
 const CONVENTION = {
   claimed: "convention",
@@ -57,7 +58,7 @@ describe("doctor classify", () => {
     expect(verdict.code).toBe(0);
     expect(lastLine(verdict)).toBe("doctor: tier isolated; owner-capable credential reachable: no");
     expect(verdict.lines).toContain(
-      "doctor: App token source: the launcher's token file /run/trellis/token.json; no key",
+      "doctor: App token source: the launcher's token file /run/trellis/token.json (readable); no key",
     );
   });
 
@@ -115,6 +116,18 @@ describe("doctor classify", () => {
     ],
     ["an ssh agent", {}, { sshAgent: "/tmp/agent.sock" }, "reachable: ssh agent socket"],
     [
+      "an unreadable token file",
+      { app: { kind: "file", path: "/run/trellis/token.json", readable: false } },
+      {},
+      "the launcher's token file is not readable",
+    ],
+    [
+      "a Docker socket",
+      {},
+      { docker: "/var/run/docker.sock" },
+      "reachable: Docker daemon socket (it can mount the host's files)",
+    ],
+    [
       "the real gh's login",
       {},
       { ghLogin: "owner, keyring" },
@@ -146,22 +159,33 @@ describe("doctor observe", () => {
     mkdirSync(join(home, ".config", "gh"), { recursive: true });
     writeFileSync(join(home, ".config", "gh", "hosts.yml"), "github.com:\n  oauth_token: x\n");
     mkdirSync(join(home, ".ssh"));
-    writeFileSync(join(home, ".ssh", "id_test"), "stand-in\n");
-    chmodSync(join(home, ".ssh", "id_test"), 0o600);
-    writeFileSync(join(home, ".ssh", "id_test.pub"), "stand-in\n");
+    for (const name of ["id_test", "deploy_key", "id_test.pub", "known_hosts", "config"]) {
+      writeFileSync(join(home, ".ssh", name), "stand-in\n");
+      chmodSync(join(home, ".ssh", name), 0o600);
+    }
+    const repo = join(home, "clone");
+    const gitEnv = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
+    expect(spawnSync("git", ["init", "-q", repo], { env: gitEnv }).status).toBe(0);
+    const realGh = join(home, "gh");
+    writeFileSync(
+      realGh,
+      "#!/bin/sh\necho 'You are not logged into any GitHub hosts.' >&2\nexit 1\n",
+    );
+    chmodSync(realGh, 0o755);
     const env = {
-      HOME: home,
-      PATH: "/nonexistent",
-      GIT_CONFIG_NOSYSTEM: "1",
+      ...gitEnv,
+      TRELLIS_REAL_GH: realGh,
       TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
       GH_TOKEN: APP_TOKEN,
       GITHUB_TOKEN: OWNER_TOKEN,
     };
-    const seen = observe({ env, root: ROOT, platform: "linux" });
+    const seen = observe({ env, root: repo, platform: "linux" });
     expect(seen.owner.hostsFile).toBe(join(home, ".config", "gh", "hosts.yml"));
-    expect(seen.owner.sshKeys).toBe("id_test");
+    expect(seen.owner.sshKeys).toBe("deploy_key, id_test");
     expect(seen.owner.keychain).toBeNull();
     expect(seen.owner.ghLogin).toBeNull();
+    expect(seen.owner.gitHelper).toBeNull();
+    expect(seen.commonDirInside).toBe(true);
     expect(seen.app).toEqual({ kind: "none" });
     expect(seen.wrapperGh).toBe(false);
     expect(seen.tokenVars).toEqual([

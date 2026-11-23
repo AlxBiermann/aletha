@@ -1,23 +1,23 @@
 // The container of an isolated agent session (#132): what `agent-session.mjs --container` mounts
-// and passes, as a pure `docker run` argument list, and the checks of the checkout it mounts. The
-// checkout (a standalone clone) is the only writable host mount; the token directory the launcher
-// keeps current is mounted read-only; home and /tmp are tmpfs; nothing else of the host is mounted
-// and no host variable passes except the allowlist below. See docs/architecture.md,
-// "Agent sessions".
+// and passes, as a pure `docker run` argument list, and the checks of the clone it mounts. The
+// clone (standalone, apart from the launcher's own checkout) is the only writable host mount; the
+// token directory the launcher keeps current is mounted read-only; home and /tmp are tmpfs;
+// nothing else of the host is mounted and no host variable passes except the allowlist below.
+// See docs/architecture.md, "Agent sessions".
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { run } from "../lib/sh.mjs";
-import { firstLine } from "./session-check.mjs";
+import { GITHUB_URL, firstLine } from "./session-check.mjs";
 import { CONTAINER_CONFIG_FILE, CONTAINER_TOKEN_DIR } from "./token-file.mjs";
 
 /** The image's Dockerfile, relative to the checkout. */
-export const DOCKERFILE = join("tools", "identity", "container", "Dockerfile");
+const DOCKERFILE = join("tools", "identity", "container", "Dockerfile");
 /** The session's home inside the container: a tmpfs, empty at every start. */
 export const CONTAINER_HOME = "/home/agent";
 /** `PATH`, `node` and the real `gh` as the image installs them. */
-export const IMAGE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const IMAGE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 export const IMAGE_NODE = "/usr/local/bin/node";
 export const IMAGE_GH = "/usr/bin/gh";
 /** The App config inside the container: `{ appId, tokenFile }`, no key. */
@@ -39,6 +39,12 @@ export const API_KEY_VARS = [
 const DOCKER_TIMEOUT_MS = 30_000;
 /** Characters `docker run --mount` cannot take in a path without quoting. */
 const UNMOUNTABLE = /[,"\n]/;
+/** What a dry run prints for the values only a launch knows, and the line saying so. */
+export const DRY_RUN = {
+  identity: { login: "APP-SLUG[bot]", id: "BOT-ID" },
+  tokenDir: "TOKEN-DIR",
+  note: "agent session: dry run; nothing is built, minted or created. TOKEN-DIR, APP-SLUG and BOT-ID stand for what a launch fills in",
+};
 
 /** The image tag for the Dockerfile text: `trellis-agent:<first 12 hex of its sha256>`. Pure. */
 export function imageTag(dockerfileText) {
@@ -94,24 +100,51 @@ export function ensureImage(io, root, explicit) {
 }
 
 /**
- * The clone command a refusal names: a standalone clone of `repo`, then the install and the
- * harness inside the container.
+ * What a refusal tells to do: a standalone clone of `repo`, and the launcher started from a
+ * checkout the container cannot write, naming the clone.
  */
 function cloneHint(repo) {
   return (
-    `clone the repository standalone and start there: git clone https://github.com/${repo}.git <dir>, ` +
-    "then in <dir>: node tools/identity/agent-session.mjs --container -- pnpm install --frozen-lockfile, " +
-    "and node tools/identity/agent-session.mjs --container -- <omp|claude>"
+    `make a standalone clone (git clone ${GITHUB_URL}${repo}.git <dir>) and start from a checkout the container cannot write, such as the primary one: ` +
+    "node tools/identity/agent-session.mjs --container --clone <dir> -- pnpm install --frozen-lockfile, " +
+    "then --container --clone <dir> -- <omp|claude>"
   );
 }
 
+/** Whether path `a` is `b` or lies inside it. */
+function within(a, b) {
+  return a === b || a.startsWith(`${b}${sep}`);
+}
+
 /**
- * Refuses a checkout the container cannot hold whole: a linked worktree or submodule (`.git` is a
+ * The clone `dir` (resolved) after its checks: it neither holds nor lies in `launcherRoot`, the
+ * checkout the launcher runs from (the container writes the clone, so the host must never run
+ * code, read policy or call git there), and it is standalone (`checkStandalone`).
+ */
+export function checkClone(dir, launcherRoot, repo) {
+  let clone;
+  try {
+    clone = realpathSync(resolve(dir));
+  } catch {
+    throw new Error(`--clone ${dir}: no such directory; ${cloneHint(repo)}`);
+  }
+  const own = realpathSync(launcherRoot);
+  if (within(clone, own) || within(own, clone)) {
+    throw new Error(
+      `--clone ${clone} holds or lies in the launcher's own checkout ${own}: the container writes the clone, so the host must never run code from it; ${cloneHint(repo)}`,
+    );
+  }
+  checkStandalone(clone, repo);
+  return clone;
+}
+
+/**
+ * Refuses a clone the container cannot hold whole: a linked worktree or submodule (`.git` is a
  * file pointing at a git directory outside it: writable there, its `config` or hooks would run in
  * the host's next git call with the owner's credentials), a checkout without a `.git` directory,
  * object alternates (objects outside the mount), and a path `--mount` cannot take.
  */
-export function checkStandalone(root, repo) {
+function checkStandalone(root, repo) {
   if (UNMOUNTABLE.test(root)) {
     throw new Error(
       `${root}: the path holds a comma, quote or newline, which docker --mount cannot take; ${cloneHint(repo)}`,
@@ -137,6 +170,14 @@ export function checkStandalone(root, repo) {
   }
 }
 
+/** Refuses an App config without the key: one with `tokenFile` is already inside a container. */
+export function checkHostConfig(config) {
+  if (config.tokenFile === undefined) return;
+  throw new Error(
+    "the App config reads a token file, so this already is an isolated session; --container starts on the host",
+  );
+}
+
 /** The environment `sessionEnv` starts from inside: the image's PATH, the tmpfs home, terminal and locale. Pure. */
 export function containerBaseEnv(hostEnv) {
   const passed = PASSED_VARS.filter((name) => hostEnv[name]).map((name) => [name, hostEnv[name]]);
@@ -149,13 +190,13 @@ export function apiKeyNames(hostEnv) {
 }
 
 /**
- * The `docker run` arguments, pure: `root` mounted read-write at its own path (git's paths stay
+ * The `docker run` arguments, pure: `clone` mounted read-write at its own path (git's paths stay
  * valid) and as working directory, `tokenDir` read-only at /run/trellis, tmpfs home and /tmp
  * owned by `user` (`{ uid, gid }`, the host user, so files in the clone stay the owner's), a
  * read-only root filesystem, no capabilities, `session` by value and `keyNames` by name, then
  * `image` and `command`. The network is Docker's default bridge: egress is not restricted.
  */
-export function containerArgs({ root, tokenDir, image, user, session, keyNames, tty, command }) {
+export function containerArgs({ clone, tokenDir, image, user, session, keyNames, tty, command }) {
   const env = Object.entries(session).flatMap(([name, value]) => ["--env", `${name}=${value}`]);
   const keys = keyNames.flatMap((name) => ["--env", name]);
   const owner = `uid=${user.uid},gid=${user.gid}`;
@@ -177,7 +218,7 @@ export function containerArgs({ root, tokenDir, image, user, session, keyNames, 
     "--hostname",
     "trellis-agent",
     "--mount",
-    `type=bind,source=${root},target=${root}`,
+    `type=bind,source=${clone},target=${clone}`,
     "--mount",
     `type=bind,source=${tokenDir},target=${CONTAINER_TOKEN_DIR},readonly`,
     "--tmpfs",
@@ -185,7 +226,7 @@ export function containerArgs({ root, tokenDir, image, user, session, keyNames, 
     "--tmpfs",
     "/tmp:rw,exec,mode=1777",
     "--workdir",
-    root,
+    clone,
     ...env,
     ...keys,
     image,

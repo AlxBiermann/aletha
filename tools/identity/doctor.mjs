@@ -22,7 +22,7 @@ import {
 } from "./session-check.mjs";
 
 /** The tiers, weakest first. */
-export const TIERS = ["none", "convention", "isolated"];
+const TIERS = ["none", "convention", "isolated"];
 /** The prefix of a GitHub App installation token; any other token can be the owner's. */
 const INSTALLATION_PREFIX = "ghs_";
 /** Files a container runtime leaves in the root of a container (Docker, Podman). */
@@ -30,6 +30,8 @@ const CONTAINER_MARKERS = ["/.dockerenv", "/run/.containerenv"];
 /** `security`'s exit code when no keychain item matches. */
 const NOT_IN_KEYCHAIN = 44;
 const PROBE_TIMEOUT_MS = 30_000;
+/** Files in `~/.ssh` that hold no private key. */
+const NOT_A_KEY = /^(known_hosts.*|config|authorized_keys.*|.*\.pub)$/;
 
 function readable(file) {
   try {
@@ -70,7 +72,7 @@ function keychainFinding(platform) {
   return result.code === NOT_IN_KEYCHAIN ? null : `unrecognised: security exited ${result.code}`;
 }
 
-/** Readable SSH private key files (`~/.ssh/id_*` without `.pub`), by name; never opened. */
+/** Readable files in `~/.ssh` other than public keys, `known_hosts`, `config`; by name, never opened. */
 function sshKeyFinding(home) {
   let names;
   try {
@@ -78,17 +80,32 @@ function sshKeyFinding(home) {
   } catch {
     return null;
   }
-  const keys = names.filter((name) => name.startsWith("id_") && !name.endsWith(".pub"));
+  const keys = names.filter((name) => !NOT_A_KEY.test(name));
   const found = keys.filter((name) => readable(join(home, ".ssh", name)));
-  return found.length > 0 ? found.join(", ") : null;
+  return found.length > 0 ? found.sort().join(", ") : null;
 }
 
-/** The App's token source per the App config: `key` (readable or not), `file`, or `none`. */
+/** A Docker daemon this session could drive (it can mount the host's files): socket or `DOCKER_HOST`. */
+function dockerFinding(env, home) {
+  if (env.DOCKER_HOST) return "DOCKER_HOST is set";
+  const sockets = [
+    "/var/run/docker.sock",
+    "/run/docker.sock",
+    join(home, ".docker", "run", "docker.sock"),
+  ];
+  return sockets.find((socket) => existsSync(socket)) ?? null;
+}
+
+/** The App's token source per the App config: `key` or `file` (each readable or not), or `none`. */
 function appSource(env) {
   try {
     const config = readAppConfig(appConfigPath(env));
-    if (config.tokenFile !== undefined) return { kind: "file", path: config.tokenFile };
-    return { kind: "key", path: config.privateKeyFile, readable: readable(config.privateKeyFile) };
+    const path = config.tokenFile ?? config.privateKeyFile;
+    return {
+      kind: config.tokenFile === undefined ? "key" : "file",
+      path,
+      readable: readable(path),
+    };
   } catch {
     return { kind: "none" };
   }
@@ -121,6 +138,7 @@ function observeOwnerSources({ env, root, home, platform }) {
     netrc: netrcFinding({ env, home }),
     sshAgent: agent && existsSync(agent) ? agent : null,
     sshKeys: sshKeyFinding(home),
+    docker: dockerFinding(env, home),
   };
 }
 
@@ -154,7 +172,8 @@ const OWNER_LABELS = {
   gitHeaders: "git extra headers for github.com URLs in git's config files",
   netrc: "netrc entry for github.com",
   sshAgent: "ssh agent socket",
-  sshKeys: "readable ssh private keys",
+  sshKeys: "readable files in ~/.ssh that can be private keys",
+  docker: "Docker daemon socket (it can mount the host's files)",
 };
 
 /** The owner findings as `[key, finding]`, the token variables first. Pure. */
@@ -180,7 +199,8 @@ function isolatedGaps(observed, reachable) {
   if (observed.container === null) gaps.push("this is not a container");
   if (observed.app.kind !== "file")
     gaps.push("the App token source is not the launcher's token file");
-  if (observed.app.readable) gaps.push("the App key is readable");
+  else if (!observed.app.readable) gaps.push("the launcher's token file is not readable");
+  if (observed.app.kind === "key" && observed.app.readable) gaps.push("the App key is readable");
   if (!observed.commonDirInside) gaps.push("the git common dir lies outside the checkout");
   for (const [key] of reachable) gaps.push(`reachable: ${OWNER_LABELS[key]}`);
   return gaps;
@@ -191,7 +211,8 @@ function yesNo(finding) {
 }
 
 function appLine(app) {
-  if (app.kind === "file") return `the launcher's token file ${app.path}; no key`;
+  if (app.kind === "file")
+    return `the launcher's token file ${app.path} (${app.readable ? "readable" : "not readable"}); no key`;
   if (app.kind === "key")
     return `the App key ${app.path} (${app.readable ? "readable" : "not readable"})`;
   return "none (no readable App config)";

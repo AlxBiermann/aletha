@@ -1638,15 +1638,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   environment. Under `identity.agent: shared` the launcher warns that the ticket tools' board
   calls still need the owner's login (#127, #130); sessions started without it are unchanged.
 
-- **Tier isolated (#132).** In a standalone clone,
-  `node tools/identity/agent-session.mjs --container -- pnpm install --frozen-lockfile` once, then
-  `node tools/identity/agent-session.mjs --container -- omp` (or `-- claude`) runs the harness in a
-  container (Docker CLI; `--dry-run` prints the `docker run` line and creates nothing,
-  `--image <tag>` takes a local image). The image comes from `tools/identity/container/Dockerfile` (Node 24
-  base pinned by digest; `git`, `gh`, `pnpm` and both harnesses, pinned versions; no credential, no
-  repository), tagged `trellis-agent:<hash of the Dockerfile>` and built when missing. The
-  guarantee: the session's process tree reaches exactly one credential source, the App's
-  installation token, and nothing of the owner's; nothing on the host is writable but the clone.
+- **Tier isolated (#132).** From a checkout the container cannot write (the primary one, on
+  `main`), with a standalone clone beside it,
+  `node tools/identity/agent-session.mjs --container --clone <dir> -- pnpm install --frozen-lockfile`
+  once, then `node tools/identity/agent-session.mjs --container --clone <dir> -- omp` (or
+  `-- claude`) runs the harness in a container (Docker CLI; `--dry-run` prints the `docker run`
+  line and creates nothing, `--image <tag>` takes a local image). The image comes from the
+  launcher checkout's `tools/identity/container/Dockerfile` (Node 24 base pinned by digest; `git`,
+  `gh`, `pnpm` and both harnesses, pinned versions; no credential, no repository), tagged
+  `trellis-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
+  process tree reaches exactly one credential source, the App's installation token, and nothing
+  of the owner's; nothing on the host is writable but the clone.
+  - **The launcher never runs the clone.** The container writes the clone, so the host must not
+    run anything from it: the launcher's code, `.trellis/policy.json` and Dockerfile come from the
+    launcher's own checkout, it calls no git in the clone, and `--clone` is refused when it is or
+    holds or lies in that checkout. Starting the launcher from inside the clone would run code the
+    container wrote, with the owner's environment and the App key, at the next start.
   - **Mounts:** the clone read-write at its own host path (git's paths stay valid; also the
     working directory) and the token directory read-only at `/run/trellis`; tmpfs for
     `/home/agent` and `/tmp`; a read-only root filesystem, no capabilities,
@@ -1666,8 +1673,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     feature outgrows. Cost: a clone and an install per session (`node_modules` is built inside,
     for Linux), no object store shared with the primary checkout, and the ticket flow there is
     `node tools/ticket.mjs start <N>` without `--worktree` (WIP, overlap and status live in the
-    issue labels, so nothing needs the primary checkout). Treat the clone as the container's: a git
-    command run in it on the host reads a `.git/config` the container may have written.
+    issue labels, so nothing needs the primary checkout). Treat the clone as the container's: run
+    nothing from it on the host, git included (its `.git/config` may set `core.fsmonitor`).
   - **Token source:** the App key never enters the container. The launcher, on the host and the
     only process that reads the key (through `app-token.mjs`), mints an installation token and
     keeps it in `token.json` in a private directory under the OS temp dir (mode 700, the file 600,
@@ -1678,7 +1685,10 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `app-token.mjs` reads the token from the file (`tokenFile` instead of `privateKeyFile`; exactly
     one of them), refusing one that expires within the caller's margin; so the `gh` wrapper, git's
     helper and the ticket tools work unchanged. The token is on the host's disk for the session's
-    life, readable by the owner's user, which can read the key anyway.
+    life, readable by the owner's user, which can read the key anyway. The launcher mints before it
+    creates the directory; a launcher killed with `SIGKILL` or a crash mid-session leaves the
+    directory behind (`trellis-agent-token-*` under the OS temp dir), with a token valid for at
+    most an hour.
   - **Environment:** built by the launcher, never inherited: `TERM`, `COLORTERM`, `LANG`,
     `LC_ALL`, the image's `PATH` and the tmpfs home, then the convention session's variables for
     the image's paths (`/usr/local/bin/node`, `/usr/bin/gh`) with `TRELLIS_AGENT_SESSION=isolated`.
@@ -1692,9 +1702,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - **Not controlled:** the network. The container is on Docker's default bridge: it reaches
     GitHub and the package registry, and any other host, including services the host publishes
     (`host.docker.internal` under Docker Desktop). The Docker CLI cannot restrict egress to a list
-    of hosts without a proxy. Also not controlled: an MCP server or plugin the harness is
-    configured with inside, and what the clone's files make the host do when the owner runs them
-    later (hooks, scripts: reviewed in the PR as always).
+    of hosts without a proxy (#354). Also not controlled: an MCP server or plugin the harness is
+    configured with inside, and what the clone's files make a reviewer's machine do once a PR
+    from it merges (reviewed in the PR as always).
 
 - **Tier doctor (#132).** `node tools/identity/agent-session.mjs doctor` prints the claimed tier
   (`TRELLIS_AGENT_SESSION`: `isolated`, `convention`, else `none`) and one line per observation,
@@ -1706,18 +1716,25 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   login and storage); a readable `gh` `hosts.yml`; a macOS keychain item `gh:github.com`
   (`security find-generic-password` without `-w`, exit code only); git credential helpers and
   github.com extra headers in git's config files; a netrc entry for github.com; an SSH agent
-  socket; readable `~/.ssh/id_*` private keys, by name, never opened. The last line is
+  socket; readable files in `~/.ssh` other than public keys, `known_hosts`, `config` and
+  `authorized_keys`, by name, never opened; a Docker daemon (`DOCKER_HOST`, or a socket at
+  `/var/run/docker.sock`, `/run/docker.sock`, `~/.docker/run/docker.sock`), which can mount the
+  host's files. The last line is
   `doctor: tier <tier>; owner-capable credential reachable: yes|no`, `<tier>` the highest the
   observations support: convention needs the wrapper first and no owner token variable; isolated
-  needs that, a container, the token file as App source with no readable key, the common dir
-  inside the checkout and no owner source. It exits 1, after a line naming every gap, when the
-  claimed tier is higher than that; else 0. The verdict is a pure function (`classify` in
-  `tools/identity/doctor.mjs`). `--check` stays the convention session's start check.
+  needs that, a container, a readable token file as App source and no readable key, the common
+  dir inside the checkout and no owner source. It exits 1, after a line naming every gap, when
+  the claimed tier is higher than that; else 0. The verdict is a pure function (`classify` in
+  `tools/identity/doctor.mjs`). `--check` stays the convention session's start check. The doctor
+  reports from inside the session, whose process can set every variable it reads: it shows a
+  session what it can reach, it does not attest the tier to anyone else.
 
 - **Tiers and the levels (K-1, #23).** Proposal for the K-1 criteria, the owner's to confirm
   there: tier isolated is a criterion for auto-merge and for parallel agents (level 3), because
   only there a session cannot act as the owner; tier convention suffices for supervised work,
-  where a human reads every PR before it merges.
+  where a human reads every PR before it merges. For a criterion, the tier must be attested from
+  outside the session (by the launcher, for example in the PR's identity section), not by the
+  doctor's own report.
 
 - **Worktrees (#163).** A ticket can live in a linked git worktree of its own, so two sessions
   work two tickets on one machine without sharing a working tree, and the main checkout (the

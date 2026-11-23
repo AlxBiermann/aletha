@@ -446,8 +446,10 @@ describe("main", () => {
     [["omp"]],
     [["--dry-run", "--", "true"]],
     [["--image", "x", "--", "true"]],
-    [["--container", "--check", "--", "true"]],
-    [["--container"]],
+    [["--clone", "/c", "--", "true"]],
+    [["--container", "--", "true"]],
+    [["--container", "--clone", "/c", "--check", "--", "true"]],
+    [["--container", "--clone", "/c"]],
     [["doctor", "--json"]],
   ])("refuses usage %j", async (argv) => {
     const stderr = collector();
