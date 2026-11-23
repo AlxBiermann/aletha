@@ -1,16 +1,20 @@
 import { z } from "zod";
 
+/** What a rule forbids: paths, or Node.js built-in modules other than Electron's own. */
+type Target = { path: string } | { dependencyTypes: ["core"]; pathNot: string };
+
 /**
  * A `forbidden` rule of dependency-cruiser 18, the part of its shape this preset uses. Declared
  * here because `core` may not depend on dependency-cruiser (`core-only-zod`); a consumer spreads
- * the rules into its own config.
+ * the rules into its own config. `to.dependencyTypesNot` leaves out the imports TypeScript erases
+ * (seen with `tsPreCompilationDeps`): they load nothing at run time.
  */
 export interface ElectronBoundaryRule {
   name: string;
   severity: "error";
   comment: string;
   from: { path: string };
-  to: { path: string } | { dependencyTypes: ["core"] };
+  to: Target & { dependencyTypesNot: ("type-only" | "type-import" | "pre-compilation-only")[] };
 }
 
 /** Where the processes' code lives: regular expressions over the paths dependency-cruiser reports. */
@@ -47,12 +51,15 @@ const pattern = z
   .min(1, "must not be empty")
   .refine(compiles, "is not a valid regular expression");
 
-const layoutSchema = z.strictObject({
-  main: pattern,
-  preload: pattern,
-  renderer: pattern,
-  shared: pattern.optional(),
-});
+const layoutSchema = z.strictObject(
+  {
+    main: pattern,
+    preload: pattern,
+    renderer: pattern,
+    shared: pattern.optional(),
+  },
+  { error: "expected an object with the keys main, preload, renderer and optionally shared" },
+);
 
 type Layout = z.infer<typeof layoutSchema>;
 
@@ -83,18 +90,28 @@ function anyOf(...patterns: string[]): string {
   return patterns.map((each) => `(?:${each})`).join("|");
 }
 
-function rule(
-  name: string,
-  text: string,
-  from: string,
-  to: ElectronBoundaryRule["to"],
-): ElectronBoundaryRule {
-  return { name, severity: "error", comment: text, from: { path: from }, to };
+function rule(name: string, text: string, from: string, target: Target): ElectronBoundaryRule {
+  const erased: ElectronBoundaryRule["to"]["dependencyTypesNot"] = [
+    "type-only",
+    "type-import",
+    "pre-compilation-only",
+  ];
+  return {
+    name,
+    severity: "error",
+    comment: text,
+    from: { path: from },
+    to: { ...target, dependencyTypesNot: erased },
+  };
 }
 
-/** A fresh `to` for Node.js built-in modules (dependency-cruiser's dependency type `core`). */
-function nodeBuiltins(): ElectronBoundaryRule["to"] {
-  return { dependencyTypes: ["core"] };
+/**
+ * A fresh target for Node.js built-in modules (dependency-cruiser's dependency type `core`), except
+ * Electron's, which dependency-cruiser counts as built in when a config adds `electron` to
+ * `builtInModules` (as its documentation suggests for Electron code).
+ */
+function nodeBuiltins(): Target {
+  return { dependencyTypes: ["core"], pathNot: ELECTRON_MODULES };
 }
 
 function rendererRules({ main, preload, renderer }: Layout): ElectronBoundaryRule[] {
@@ -204,6 +221,14 @@ function sharedRules({ main, preload, renderer, shared }: Layout): ElectronBound
   ];
 }
 
+/** One `<key>: <message>` line; `(root)` when the layout itself is no object, as `parsePolicy` says. */
+function issueLine(issue: z.core.$ZodIssue): string {
+  if (issue.code === "unrecognized_keys") {
+    return `${issue.keys.join(", ")}: unknown key; expected main, preload, renderer, shared`;
+  }
+  return `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`;
+}
+
 /**
  * dependency-cruiser `forbidden` rules that hold Electron's process boundaries for the layout:
  * the renderer imports no Node.js, no `electron`, no main-process and no preload code; the
@@ -212,15 +237,7 @@ function sharedRules({ main, preload, renderer, shared }: Layout): ElectronBound
  */
 export function electronBoundaries(layout: ElectronLayout): ElectronBoundaryRule[] {
   const result = layoutSchema.safeParse(layout);
-  if (!result.success) {
-    throw new ElectronBoundariesError(
-      result.error.issues.map((issue) =>
-        issue.code === "unrecognized_keys"
-          ? `${issue.keys.join(", ")}: unknown key; expected main, preload, renderer, shared`
-          : `${issue.path.map(String).join(".")}: ${issue.message}`,
-      ),
-    );
-  }
+  if (!result.success) throw new ElectronBoundariesError(result.error.issues.map(issueLine));
   return [
     ...rendererRules(result.data),
     ...preloadRules(result.data),

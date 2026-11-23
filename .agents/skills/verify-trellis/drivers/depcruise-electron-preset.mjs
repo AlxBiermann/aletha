@@ -2,30 +2,50 @@
 // preset of `@trellis/core`, loaded from its `.ts` sources by the fixture configs, against a
 // well-layered app, an app with one crossing per rule, and the Electron reference app.
 // Contract: ../SKILL.md.
-import { appendFileSync, copyFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, cpSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { DriveFailure, ROOT, makeTempDir, node } from "../scripts/drive.mjs";
 
 const DEPCRUISE = join(ROOT, "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs");
 const APP_CONFIG = "fixtures/depcruise-electron/app.config.mjs";
+const BUILTIN_CONFIG = "fixtures/depcruise-electron/electron-builtin.config.mjs";
 const REFERENCE_CONFIG = "fixtures/depcruise-electron/reference.config.mjs";
+const GOOD = "fixtures/depcruise-electron/good";
+const BAD = "fixtures/depcruise-electron/bad";
 const REFERENCE = "fixtures/reference/electron";
-const REFERENCE_FILES = ["main.js", "preload.cjs", "renderer.js"];
-const BAD = "fixtures/depcruise-electron/bad/src";
+const REFERENCE_FILES = ["main.js", "preload.cjs", "renderer.js"].map(
+  (file) => `${REFERENCE}/${file}`,
+);
 
 export const fixtures = [
   "depcruise-electron/app.config.mjs",
+  "depcruise-electron/electron-builtin.config.mjs",
   "depcruise-electron/reference.config.mjs",
   "depcruise-electron/good/src/main/index.js",
+  "depcruise-electron/good/src/preload/api.ts",
   "depcruise-electron/good/src/preload/index.cjs",
   "depcruise-electron/good/src/renderer/index.js",
+  "depcruise-electron/good/src/renderer/version.ts",
   "depcruise-electron/good/src/shared/channels.js",
   "depcruise-electron/bad/src/main/window.js",
   "depcruise-electron/bad/src/preload/index.cjs",
   "depcruise-electron/bad/src/renderer/index.js",
   "depcruise-electron/bad/src/renderer/view.js",
   "depcruise-electron/bad/src/shared/channels.js",
-  ...REFERENCE_FILES.map((file) => `reference/electron/${file}`),
+  ...REFERENCE_FILES.map((file) => file.replace(/^fixtures\//, "")),
+];
+
+/** One violation per rule in `bad/`, as `<rule>: <from> → <to>`. */
+const BAD_VIOLATIONS = [
+  `electron-renderer-no-node: ${BAD}/src/renderer/index.js → fs`,
+  `electron-renderer-no-electron: ${BAD}/src/renderer/index.js → electron`,
+  `electron-renderer-no-main: ${BAD}/src/renderer/index.js → ${BAD}/src/main/window.js`,
+  `electron-renderer-no-preload: ${BAD}/src/renderer/index.js → ${BAD}/src/preload/index.cjs`,
+  `electron-preload-no-node: ${BAD}/src/preload/index.cjs → path`,
+  `electron-preload-no-main: ${BAD}/src/preload/index.cjs → ${BAD}/src/main/window.js`,
+  `electron-main-no-renderer: ${BAD}/src/main/window.js → ${BAD}/src/renderer/view.js`,
+  `electron-shared-no-node: ${BAD}/src/shared/channels.js → os`,
+  `electron-shared-no-process-code: ${BAD}/src/shared/channels.js → ${BAD}/src/renderer/view.js`,
 ];
 
 /** `<rule>: <from> → <to>` for every violation of dependency-cruiser's `err-long` output, sorted. */
@@ -62,55 +82,90 @@ function cruise({ label, config, targets, cwd = ROOT, exit, expected }) {
   }
 }
 
-/** The reference app's three files in a temp root, the preload requiring the main process. */
-function referenceWithPreloadImportingMain() {
+/**
+ * A temp root with copies of the repo-relative `paths` (files or folders) at the same relative
+ * paths, then each `[path, text]` of `appended` appended (the file is created when missing).
+ */
+function tempTree(paths, appended) {
   const root = makeTempDir();
-  const dir = join(root, REFERENCE);
-  mkdirSync(dir, { recursive: true });
-  for (const file of REFERENCE_FILES) copyFileSync(join(ROOT, REFERENCE, file), join(dir, file));
-  appendFileSync(join(dir, "preload.cjs"), 'require("./main.js");\n');
+  for (const path of paths) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+  for (const [path, text] of appended) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    appendFileSync(join(root, path), text);
+  }
   return root;
 }
 
-export default function drive() {
+function driveApps() {
+  for (const config of [APP_CONFIG, BUILTIN_CONFIG]) {
+    cruise({
+      label: `a well-layered app passes (${config}): shared code and type-only imports are allowed`,
+      config,
+      targets: [GOOD],
+      exit: 0,
+      expected: [],
+    });
+    cruise({
+      label: `an app with one crossing per rule fails with all nine, each with its fix (${config})`,
+      config,
+      targets: [BAD],
+      exit: 9,
+      expected: BAD_VIOLATIONS,
+    });
+  }
+}
+
+function driveTypeOnlyElectron() {
+  const event = [
+    `${GOOD}/src/renderer/event.ts`,
+    'import type { IpcRendererEvent } from "electron";\n\nexport type Event = IpcRendererEvent;\n',
+  ];
   cruise({
-    label: "a well-layered app passes: main, preload and renderer import shared code",
-    config: APP_CONFIG,
-    targets: ["fixtures/depcruise-electron/good"],
+    label: "an `import type` of a built-in `electron` in the renderer passes",
+    config: BUILTIN_CONFIG,
+    targets: [GOOD],
+    cwd: tempTree([GOOD], [event]),
     exit: 0,
     expected: [],
   });
   cruise({
-    label: "an app with one crossing per rule fails with all nine, each with its fix",
+    label: "an `import type` of an unresolved `electron` (not installed) is reported",
     config: APP_CONFIG,
-    targets: ["fixtures/depcruise-electron/bad"],
-    exit: 9,
-    expected: [
-      `electron-renderer-no-node: ${BAD}/renderer/index.js → fs`,
-      `electron-renderer-no-electron: ${BAD}/renderer/index.js → electron`,
-      `electron-renderer-no-main: ${BAD}/renderer/index.js → ${BAD}/main/window.js`,
-      `electron-renderer-no-preload: ${BAD}/renderer/index.js → ${BAD}/preload/index.cjs`,
-      `electron-preload-no-node: ${BAD}/preload/index.cjs → path`,
-      `electron-preload-no-main: ${BAD}/preload/index.cjs → ${BAD}/main/window.js`,
-      `electron-main-no-renderer: ${BAD}/main/window.js → ${BAD}/renderer/view.js`,
-      `electron-shared-no-node: ${BAD}/shared/channels.js → os`,
-      `electron-shared-no-process-code: ${BAD}/shared/channels.js → ${BAD}/renderer/view.js`,
-    ],
+    targets: [GOOD],
+    cwd: tempTree([GOOD], [event]),
+    exit: 1,
+    expected: [`electron-renderer-no-electron: ${GOOD}/src/renderer/event.ts → electron`],
   });
-  const targets = REFERENCE_FILES.map((file) => `${REFERENCE}/${file}`);
+}
+
+function driveReference() {
   cruise({
     label: "the reference app passes",
     config: REFERENCE_CONFIG,
-    targets,
+    targets: REFERENCE_FILES,
     exit: 0,
     expected: [],
   });
   cruise({
     label: "the reference app's preload requiring main.js fails with electron-preload-no-main",
     config: REFERENCE_CONFIG,
-    targets,
-    cwd: referenceWithPreloadImportingMain(),
+    targets: REFERENCE_FILES,
+    cwd: tempTree(REFERENCE_FILES, [[`${REFERENCE}/preload.cjs`, 'require("./main.js");\n']]),
     exit: 1,
     expected: [`electron-preload-no-main: ${REFERENCE}/preload.cjs → ${REFERENCE}/main.js`],
   });
+  cruise({
+    label: "the reference app's renderer importing node:fs fails with electron-renderer-no-node",
+    config: REFERENCE_CONFIG,
+    targets: REFERENCE_FILES,
+    cwd: tempTree(REFERENCE_FILES, [[`${REFERENCE}/renderer.js`, 'import "node:fs";\n']]),
+    exit: 1,
+    expected: [`electron-renderer-no-node: ${REFERENCE}/renderer.js → fs`],
+  });
+}
+
+export default function drive() {
+  driveApps();
+  driveTypeOnlyElectron();
+  driveReference();
 }

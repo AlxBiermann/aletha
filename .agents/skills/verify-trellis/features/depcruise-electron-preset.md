@@ -14,12 +14,20 @@ status: verified
   (`packages/core/src/electron-boundaries.ts`, exported from the package entry) returns plain
   dependency-cruiser `forbidden` rules that a consumer spreads into its own config. `core` imports
   nothing from dependency-cruiser (`core-only-zod`): it declares the rule type it returns,
-  `ElectronBoundaryRule` (`name`, `severity: "error"`, `comment`, `from.path`, and either
-  `to.path` or `to.dependencyTypes: ["core"]`), which type-checks as dependency-cruiser 18's
-  `IConfiguration["forbidden"]` entries.
+  `ElectronBoundaryRule` (`name`, `severity: "error"`, `comment`, `from.path`, and `to` with
+  either `path` or `dependencyTypes: ["core"]` plus `pathNot`, always with `dependencyTypesNot`).
+  It was checked by hand with `tsc` against dependency-cruiser 18.7's `IConfiguration`; no test
+  pins that, since `core` tests may import only zod and vitest.
 - The layout is the parameter, never a default: `main`, `preload` and `renderer` are required
   regular expressions over the paths dependency-cruiser reports (relative to where it runs);
   `shared` is optional and adds the two shared-code rules. Each call returns fresh objects.
+- Every rule leaves out the imports TypeScript erases (`dependencyTypesNot`: `type-only`,
+  `type-import`, `pre-compilation-only`), which dependency-cruiser sees with
+  `tsPreCompilationDeps`: `import type { AppApi } from "../preload/api"` in the renderer passes.
+- The Node.js rules (`dependencyTypes: ["core"]`) leave out Electron's modules (`pathNot`), so a
+  config that counts `electron` as built in (`options.builtInModules.add`, as dependency-cruiser's
+  documentation suggests for Electron code) gets the same verdicts: the preload may still require
+  `electron`, and a renderer import of `electron` is one `electron-renderer-no-electron`.
 - Rules, in order, each with a comment that says why, names its source in Electron's
   documentation and its fix after `. Fix: `:
   - `electron-renderer-no-node`: renderer to Node built-ins (security checklist 4, process
@@ -41,7 +49,8 @@ status: verified
 - A missing, empty or non-compiling pattern, or an unknown key, throws `ElectronBoundariesError`
   with one `key: message` line per problem (`renderer: expected a regular expression (a string)`,
   `main: must not be empty`, `preload: is not a valid regular expression`,
-  `render: unknown key; expected main, preload, renderer, shared`).
+  `render: unknown key; expected main, preload, renderer, shared`); a layout that is no object
+  gives `(root): expected an object with the keys main, preload, renderer and optionally shared`.
 
 ## How to get to it (user POV)
 
@@ -62,7 +71,7 @@ electron-vite style layout:
           shared: role("shared"),
         }),
       ],
-      options: { doNotFollow: { path: "node_modules" } },
+      options: { doNotFollow: { path: "node_modules" }, tsPreCompilationDeps: true },
     };
 
 From the repo root,
@@ -81,19 +90,28 @@ repo's dependency-cruiser (`node_modules/dependency-cruiser/bin/dependency-cruis
 (`rule: from → to`) and a `Fix:` in every violation:
 
 - `fixtures/depcruise-electron/good` (main imports `electron`, `node:path` and shared code, the
-  preload requires `electron` and shared code, the renderer imports shared code) exits 0 with no
-  violation.
-- `fixtures/depcruise-electron/bad` exits 9 with exactly one violation per rule: the renderer
-  imports `node:fs`, `electron`, `main/window.js` and `preload/index.cjs`; the preload requires
-  `node:path` and `main/window.js`; `main/window.js` imports `renderer/view.js`; shared code
-  imports `node:os` and `renderer/view.js`.
+  preload requires `electron` and shared code, the renderer imports shared code and, in
+  `version.ts`, the preload's API type with `import type`) exits 0 with no violation, with
+  `app.config.mjs` and with `electron-builtin.config.mjs` (the same config with `electron` added
+  to `builtInModules`).
+- `fixtures/depcruise-electron/bad` exits 9 with exactly one violation per rule, with both
+  configs: the renderer imports `node:fs`, `electron`, `main/window.js` and `preload/index.cjs`;
+  the preload requires `node:path` and `main/window.js`; `main/window.js` imports
+  `renderer/view.js`; shared code imports `node:os` and `renderer/view.js`.
+- A temp copy of `good/` whose renderer gains `event.ts` with
+  `import type { IpcRendererEvent } from "electron"` exits 0 with `electron-builtin.config.mjs`,
+  and exits 1 with exactly `electron-renderer-no-electron` with `app.config.mjs`, where `electron`
+  is not installed (see Gotchas).
 - The Electron reference app (`fixtures/reference/electron/main.js`, `preload.cjs`,
   `renderer.js`) with `fixtures/depcruise-electron/reference.config.mjs` exits 0 with no
   violation.
-- A temp copy of those three files under `fixtures/reference/electron/` in a temp root, whose
-  `preload.cjs` gains `require("./main.js")`, run with the temp root as working directory (so the
-  reported paths stay repo-relative), exits 1 with exactly
-  `electron-preload-no-main: fixtures/reference/electron/preload.cjs → fixtures/reference/electron/main.js`.
+- Temp copies of those three files under `fixtures/reference/electron/` in a temp root, run with
+  the temp root as working directory (so the reported paths stay repo-relative): with
+  `require("./main.js")` appended to `preload.cjs` it exits 1 with exactly
+  `electron-preload-no-main: fixtures/reference/electron/preload.cjs → fixtures/reference/electron/main.js`;
+  with `import "node:fs";` appended to `renderer.js` it exits 1 with exactly
+  `electron-renderer-no-node: fixtures/reference/electron/renderer.js → fs`, which shows the
+  config's `renderer` pattern matches.
 
 ## Gotchas
 
@@ -102,6 +120,12 @@ repo's dependency-cruiser (`node_modules/dependency-cruiser/bin/dependency-cruis
   `node_modules/electron/…` path (also under pnpm's `.pnpm/`).
 - `err-long` wraps the comment at about 80 columns, so `Fix:` can end a line; match it with
   whitespace after it, not a single space.
+- dependency-cruiser drops the type-only mark of an import it cannot resolve: an
+  `import type … from "electron"` is `unknown`, not `type-only`, while `electron` is not
+  installed, and `electron-renderer-no-electron` reports it. Cruise after installing the app's
+  dependencies, or count `electron` as built in. dependency-cruiser also counts
+  `import { type X } from "electron"` as type-only, although TypeScript with
+  `verbatimModuleSyntax` keeps an empty import of the module: write `import type`.
 - The reference app's page script is `renderer.js`, loaded by `index.html`; dependency-cruiser
   reads no HTML, so the renderer is cruised as that one file. The reference app has no shared
   code, so its config passes no `shared`. Its `package.json` and lockfile are protected: the

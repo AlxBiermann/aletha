@@ -60,16 +60,13 @@ describe("electronBoundaries", () => {
 
   it("puts the given patterns into from.path and to.path", () => {
     const rules = electronBoundaries({ ...layout, shared: "^src/shared/" });
-    expect(ruleNamed(rules, "electron-renderer-no-node")).toMatchObject({
-      from: { path: "^src/renderer/" },
-      to: { dependencyTypes: ["core"] },
-    });
-    expect(ruleNamed(rules, "electron-renderer-no-main").to).toEqual({ path: "^src/main/" });
-    expect(ruleNamed(rules, "electron-renderer-no-preload").to).toEqual({
+    expect(ruleNamed(rules, "electron-renderer-no-node").from).toEqual({ path: "^src/renderer/" });
+    expect(ruleNamed(rules, "electron-renderer-no-main").to).toMatchObject({ path: "^src/main/" });
+    expect(ruleNamed(rules, "electron-renderer-no-preload").to).toMatchObject({
       path: "^src/preload/",
     });
     expect(ruleNamed(rules, "electron-preload-no-node").from).toEqual({ path: "^src/preload/" });
-    expect(ruleNamed(rules, "electron-preload-no-main").to).toEqual({
+    expect(ruleNamed(rules, "electron-preload-no-main").to).toMatchObject({
       path: "(?:^src/main/)|(?:^electron/main$)",
     });
     expect(ruleNamed(rules, "electron-main-no-renderer")).toMatchObject({
@@ -80,9 +77,34 @@ describe("electronBoundaries", () => {
     const shared = ruleNamed(rules, "electron-shared-no-process-code");
     expect(shared.from).toEqual({ path: "^src/shared/" });
     const electron = pathOf(ruleNamed(rules, "electron-renderer-no-electron"));
-    expect(shared.to).toEqual({
+    expect(shared.to).toMatchObject({
       path: `(?:${electron})|(?:^src/main/)|(?:^src/preload/)|(?:^src/renderer/)`,
     });
+  });
+
+  it("forbids Node.js built-ins other than Electron's, which a config may count as built in", () => {
+    const rules = electronBoundaries({ ...layout, shared: "^src/shared/" });
+    const electron = pathOf(ruleNamed(rules, "electron-renderer-no-electron"));
+    for (const name of [
+      "electron-renderer-no-node",
+      "electron-preload-no-node",
+      "electron-shared-no-node",
+    ]) {
+      expect(ruleNamed(rules, name).to, name).toMatchObject({
+        dependencyTypes: ["core"],
+        pathNot: electron,
+      });
+    }
+  });
+
+  it("leaves out the imports TypeScript erases, in every rule", () => {
+    for (const rule of electronBoundaries({ ...layout, shared: "^src/shared/" })) {
+      expect(rule.to.dependencyTypesNot, rule.name).toEqual([
+        "type-only",
+        "type-import",
+        "pre-compilation-only",
+      ]);
+    }
   });
 
   it("matches electron and @electron/remote, resolved or not, but not look-alikes", () => {
@@ -127,5 +149,9 @@ describe("electronBoundaries", () => {
       "render: unknown key; expected main, preload, renderer, shared",
     ]);
     expect(() => electronBoundaries({ ...layout, shared: "[" })).toThrow(/^shared: /);
+    const notAnObject =
+      "(root): expected an object with the keys main, preload, renderer and optionally shared";
+    expect(refusal(undefined)).toEqual([notAnObject]);
+    expect(refusal("^src/")).toEqual([notAnObject]);
   });
 });
