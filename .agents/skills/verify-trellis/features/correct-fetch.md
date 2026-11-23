@@ -27,9 +27,10 @@ status: verified
   redirects of a GET only; a POST is never redirected and a redirect to another host is refused
   before anything is sent there.
 - Calls, one at a time, all GraphQL `POST /graphql`: `pullRequests` ordered by update time,
-  newest first, 50 a page, each with `number url headRefName state createdAt closedAt mergedAt
-updatedAt author { login }`, its first 100 reviews (`url state submittedAt author`) and first
-  100 review threads (the first comment's `url createdAt path line author`), paged until a page's
+  newest first, 50 a page, each with its number, URL, head branch, state, creation, close, merge
+  and update times and its author's login, its first 100 reviews (URL, state, submission time,
+  author) and its first 100 review threads (the first comment's URL, time, path, line, state and
+  author), paged until a page's
   last pull request was updated before `--since`; a kept pull request with more reviews or
   threads gets each further page of 100 by its own cursor (`pullRequest(number:)`). No body,
   title or other text is requested. This repository since 2026-11-17: 2 calls.
@@ -39,8 +40,9 @@ updatedAt author { login }`, its first 100 reviews (`url state submittedAt autho
   `state` (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`), `submittedAt`, `author`;
   `threads`: `url`, `createdAt`, `path`, `line` (null: none), `author`). `author` is a kind,
   never a login: `unknown` (a deleted account), `bot` (`__typename` `Bot`, or a login ending in
-  `[bot]`), `pr-author` (the pull request's author), else `human`. A pending review and a thread
-  without a comment are left out. Strict: an unknown key (a `login`, a `body`), a missing one, a
+  `[bot]`), `pr-author` (the pull request's author), else `human`. A pending review, a thread
+  started in a pending review and a thread without a comment are left out. Strict: an unknown key
+  (a `login`, a `body`), a missing one, a
   state that contradicts `closedAt`/`mergedAt` and an unsorted list are named by key path. Pulls
   by number, reviews and threads by time, then URL, keys in that order, two-space indent: two
   fetches of the same data differ only in `fetchedAt`. Written to a temp file and renamed.

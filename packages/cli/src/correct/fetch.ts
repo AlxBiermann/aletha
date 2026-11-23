@@ -1,6 +1,6 @@
 // `trellis correct fetch`: the pull requests of a GitHub repository with their reviews and review
-// threads, as links and metadata, into a git-ignored snapshot that `collect --github` reads
-// offline. Talks to GitHub only through `../github/`.
+// threads, as links and metadata, into a git-ignored snapshot that `collect --github` (#298) is to
+// read offline. Talks to GitHub only through `../github/`.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +13,7 @@ import {
   REPO_NAME,
   buildCorrectionSnapshot,
   checkApiUrl,
+  completeFrom,
   githubRepo,
   graphqlUrl,
   isIsoDate,
@@ -38,8 +39,6 @@ const CALLER: GithubCaller = {
   access:
     "the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)",
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface CorrectFetchOptions {
   readonly repo?: string;
@@ -221,17 +220,6 @@ function snapshotOf(plan: Plan, since: string, pulls: readonly CollectedPull[]) 
     if (!(error instanceof CorrectionSnapshotError)) throw error;
     return refuse("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
   }
-}
-
-/**
- * The first UTC day from which on every pull request is complete after a stop: the day after the
- * last update read (that day may continue on the next page); null when that is after today.
- */
-function completeFrom(lastRead: string | null, today: string): string | null {
-  if (lastRead === null) return null;
-  const next = new Date(Date.parse(`${lastRead.slice(0, 10)}T00:00:00Z`) + DAY_MS);
-  const day = next.toISOString().slice(0, 10);
-  return day > today ? null : day;
 }
 
 /** After a rate limit: writes the complete days if there are any, says when and how to go on. */

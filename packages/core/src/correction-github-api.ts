@@ -16,9 +16,12 @@ import { issueLines, timestamp } from "./github-snapshot.ts";
 const REVIEW_PAGE = `pageInfo { hasNextPage endCursor }
         nodes { url state submittedAt author { __typename login } }`;
 
-/** A page of review threads, each by its first comment: where and who, never what. */
+/**
+ * A page of review threads, each by its first comment: where and who, never what; `state` tells
+ * a comment of a pending review (a draft only its author sees) apart.
+ */
 const THREAD_PAGE = `pageInfo { hasNextPage endCursor }
-        nodes { comments(first: 1) { nodes { url createdAt path line author { __typename login } } } }`;
+        nodes { comments(first: 1) { nodes { url createdAt path line state author { __typename login } } } }`;
 
 /**
  * Pull requests in every state, most recently updated first, 50 a page, with their first 100
@@ -97,6 +100,7 @@ const threadsSchema = z.object({
             createdAt: timestamp,
             path: z.string().min(1),
             line: z.number().int().positive().nullable(),
+            state: z.enum(["PENDING", "SUBMITTED"]),
             author: actorSchema.nullable(),
           }),
         ),
@@ -147,12 +151,15 @@ function reviewsOf(connection: z.infer<typeof reviewsSchema>, prAuthor: string |
   return { reviews, next: nextOf(connection.pageInfo) };
 }
 
-/** The threads of `connection` by their first comment; a thread without one is left out. */
+/**
+ * The threads of `connection` by their first comment; a thread without one, or whose first comment
+ * belongs to a pending review (a draft), is left out.
+ */
 function threadsOf(connection: z.infer<typeof threadsSchema>, prAuthor: string | null) {
   const threads: CorrectionThread[] = [];
   for (const { comments } of connection.nodes) {
     const first = comments.nodes[0];
-    if (first === undefined) continue;
+    if (first === undefined || first.state === "PENDING") continue;
     const { url, createdAt, path, line, author } = first;
     threads.push({ url, createdAt, path, line, author: authorKind(author, prAuthor) });
   }
@@ -239,4 +246,18 @@ export function parseThreadsPage(json: unknown, prAuthor: string | null) {
 export function pageEndsBefore(page: CorrectionPullsPage, since: string): boolean {
   const last = page.pulls.at(-1);
   return last === undefined || Date.parse(last.pull.updatedAt) < Date.parse(`${since}T00:00:00Z`);
+}
+
+/**
+ * After a fetch stopped between pages: the first UTC day from which on every pull request is
+ * complete, given `lastRead`, the update time of the last pull request of the last whole page (null:
+ * no page whole). Pages run from the latest update back, so the day after `lastRead`'s day is
+ * complete (that day itself may go on on the next page). Null when there is no such day up to
+ * `today`.
+ */
+export function completeFrom(lastRead: string | null, today: string): string | null {
+  if (lastRead === null) return null;
+  const next = new Date(Date.parse(`${lastRead.slice(0, 10)}T00:00:00Z`) + 24 * 60 * 60 * 1000);
+  const day = next.toISOString().slice(0, 10);
+  return day > today ? null : day;
 }

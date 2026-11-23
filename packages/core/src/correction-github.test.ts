@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { authorKind } from "./correction-github-api.ts";
 import {
   CORRECTION_PULLS_QUERY,
   CORRECTION_REVIEWS_QUERY,
   CORRECTION_THREADS_QUERY,
   CorrectionSnapshotError,
   GithubResponseError,
-  authorKind,
   buildCorrectionSnapshot,
+  completeFrom,
   pageEndsBefore,
   parseCorrectionPullsPage,
   parseCorrectionSnapshot,
@@ -36,7 +37,7 @@ const apiReview = (id: number, state: string, submittedAt: string, author: unkno
 
 function apiThread(id: number, at: string, path: string, line: number | null, author: unknown) {
   const url = `${PULL}/8#discussion_r${String(id)}`;
-  return { comments: { nodes: [{ url, createdAt: at, path, line, author }] } };
+  return { comments: { nodes: [{ url, createdAt: at, path, line, state: "SUBMITTED", author }] } };
 }
 
 /** A pull request node as GitHub sends it: open, without reviews or threads unless `more` says. */
@@ -254,7 +255,7 @@ describe("parseCorrectionPullsPage", () => {
     ]);
   });
 
-  it("leaves out a pending review and a thread without a comment; a deleted author is unknown", () => {
+  it("leaves out pending reviews and threads and a thread without a comment; a deleted author is unknown", () => {
     const json = editablePage();
     const node = json.data.repository.pullRequests.nodes[0];
     if (node === undefined) throw new Error("no node");
@@ -263,12 +264,18 @@ describe("parseCorrectionPullsPage", () => {
       { url, state: "PENDING", submittedAt: null, author: { __typename: "User", login: "x" } },
       { url, state: "COMMENTED", submittedAt: "2026-11-19T13:00:00Z", author: null },
     ]);
-    node.reviewThreads = connection([{ comments: { nodes: [] } }]);
+    const draftUrl = `${PULL}/8#discussion_r4009`;
+    const draft = { url: draftUrl, createdAt: "2026-11-19T14:00:00Z", path: "a.ts", line: 1 };
+    const pending = { comments: { nodes: [{ ...draft, state: "PENDING", author: null }] } };
+    const kept = apiThread(4010, "2026-11-19T15:00:00Z", "src/app.ts", 2, null);
+    node.reviewThreads = connection([{ comments: { nodes: [] } }, pending, kept]);
     const pulled = parseCorrectionPullsPage(json).pulls[0]?.pull;
     expect(pulled?.reviews).toEqual([
       { url, state: "COMMENTED", submittedAt: "2026-11-19T13:00:00Z", author: "unknown" },
     ]);
-    expect(pulled?.threads).toEqual([]);
+    expect(pulled?.threads.map((thread) => [thread.url.slice(-4), thread.author])).toEqual([
+      ["4010", "unknown"],
+    ]);
   });
 
   it("names the key path of a response without the expected fields", () => {
@@ -292,6 +299,18 @@ describe("parseCorrectionPullsPage", () => {
     expect(pageEndsBefore(first, "2026-11-06")).toBe(true);
     expect(pageEndsBefore(second, "2026-11-01")).toBe(true);
     expect(pageEndsBefore({ pulls: [], next: "x" }, "2026-11-01")).toBe(true);
+  });
+});
+
+describe("completeFrom", () => {
+  it("is the day after the last update read, if not after today", () => {
+    expect(completeFrom("2026-11-05T10:00:00Z", "2026-11-23")).toBe("2026-11-06");
+    expect(completeFrom("2026-11-30T23:59:59Z", "2026-12-01")).toBe("2026-12-01");
+  });
+
+  it("is null without a whole page, or when the last update read is today", () => {
+    expect(completeFrom(null, "2026-11-23")).toBeNull();
+    expect(completeFrom("2026-11-23T08:00:00Z", "2026-11-23")).toBeNull();
   });
 });
 

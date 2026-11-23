@@ -234,7 +234,8 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
 
   `pulls` holds every pull request updated from `since` 00:00Z to `fetchedAt`, sorted by number,
   each with all its submitted reviews (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`;
-  a pending one is left out) and review threads, sorted by time, then URL. `author` is a kind,
+  a pending one is left out) and review threads (one started in a pending review is left out),
+  sorted by time, then URL. `author` is a kind,
   never a login: `unknown` (a deleted account), `bot` (`__typename` `Bot`, or a login ending in
   `[bot]`), `pr-author` (the pull request's author), else `human`. Logins are read only to decide
   the kind. An agent pull request is one whose `headRefName` starts with the policy's

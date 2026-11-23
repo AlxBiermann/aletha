@@ -1,6 +1,6 @@
 // The snapshot `trellis correct fetch` writes: pull requests of every state with their reviews and
 // the starts of their review threads, as links and metadata only (no text, no login). Pure; the
-// CLI fetches and writes it, `collect --github` reads it.
+// CLI fetches and writes it; `collect --github` (#298) is to read it.
 import { z } from "zod";
 import { isIsoDate } from "./correction.ts";
 import { REPO_NAME, issueLines, timestamp } from "./github-snapshot.ts";

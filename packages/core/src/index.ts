@@ -46,30 +46,18 @@ export {
   unquoteGitPath,
 } from "./correction-collect.ts";
 export {
-  AUTHOR_KINDS,
   CORRECTION_SNAPSHOT_PATH,
-  CORRECTION_SNAPSHOT_SCHEMA,
   CorrectionSnapshotError,
-  PULL_STATES,
-  REVIEW_STATES,
   buildCorrectionSnapshot,
   parseCorrectionSnapshot,
   serializeCorrectionSnapshot,
 } from "./correction-github.ts";
-export type {
-  AuthorKind,
-  CollectedPull,
-  CollectedSignals,
-  CorrectionPull,
-  CorrectionReview,
-  CorrectionSnapshot,
-  CorrectionThread,
-} from "./correction-github.ts";
+export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
 export {
   CORRECTION_PULLS_QUERY,
   CORRECTION_REVIEWS_QUERY,
   CORRECTION_THREADS_QUERY,
-  authorKind,
+  completeFrom,
   pageEndsBefore,
   parseCorrectionPullsPage,
   parseReviewsPage,
