@@ -1,0 +1,5 @@
+$ node tools/gate/run.mjs --phase static --only lint,ratchet
+✔ lint
+✔ ratchet
+
+gate: GREEN
