@@ -49,7 +49,7 @@ in `docs/prd.md`.
 | PRD module | Code                                                                                                                                                                            | MVP (stages 0–2)                                                                                                                                 | Later               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | Verify     | `cli/src/verify`, `cli/src/map`, `cli/src/evidence`, skill `create-verification-skill` (template shipped by `init`)                                                             | V-1…V-5: skill generator = skill + CLI validation; drivers wrap Playwright CLI and CDP behind `trellis drive`; map lint + drift; evidence bundle | V-6, V-7            |
-| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (size and complexity thresholds of `eslint.config.ratchet.js` via `gate:ratchet`)                                                       | G-3, G-4            |
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (thresholds and the `node` preset from the judge's plugin bundle in `eslint.config.ratchet.js` via `gate:ratchet`)                      | G-3, G-4            |
 | Loop       | `cli/src/correct`, skill `correct`                                                                                                                                              | L-1, L-2                                                                                                                                         | L-3, L-4            |
 | Gates      | `cli/src/gate`, `cli/src/hook` (adapters: Claude Code, Cursor, Codex, omp), GitHub Action publishing check runs `trellis/guardrails`, `trellis/evidence`, `trellis/feature-map` | H-1, H-2, H-3                                                                                                                                    | GitHub App          |
 | Cockpit    | `cli/src/level`, `cli/src/metrics` (CSV)                                                                                                                                        | K-1, K-2 via CLI                                                                                                                                 | web app (K-3, K-4)  |
@@ -607,7 +607,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     blamed for `main`'s changes, and spelled as a full ref, so a tag named `origin/main` cannot
     stand in for the branch. A missing base ref is red, never a skip. Locally the base is
     `origin/main` as of the last `git fetch`; committed changes count, uncommitted ones do not.
-  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds.
+  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds and
+    the `node` preset of `@trellis/eslint-plugin` (G-1; see "The `node` preset" below).
     The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
     threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
     and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
@@ -634,7 +635,33 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       `dist/`, since a force-added one would then escape the check.
     - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
       made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
-      override), not in the baseline.
+      override, or a newly enabled rule whose existing violations are admitted), not in the
+      baseline.
+    - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
+      files as the thresholds, with `trellis/no-imperative-timers` on and
+      `"trellis/no-comments": "off"` on its own line, the default until the owner decides (#16)
+      whether to require comment-free code here (on #171's tree it would admit 2,086 counts in 126
+      files), a one-line change when it comes. The plugin comes from `TRELLIS_ESLINT_PLUGIN`, which
+      `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`,
+      the default branch's tip; a missing one is red naming `pnpm promote`); a plain
+      `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
+      checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
+      repo's ratchet only through a promote PR. A new timer is red with the rule's message and
+      its fix text under the count.
+    - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
+      `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
+      the judged tree (working tree included) differs from the one at its merge base with
+      `refs/remotes/origin/main`, which only a protected, human-merged change can do. On such a
+      branch `update` writes the counts of rules no baseline has seen
+      (`admitted: <rule> <n> count(s) in <m> file(s)`) and refuses with `no new rule` when there
+      is none, so there the baseline is lowered only once the config change is on `main`; the
+      check accepts the `ratchet base: new rule … admitted` lines between `ratchet ok:` and
+      `ratchet base ok:`. Limits: a rule is known only through a count or `cleared`, so an
+      enabled rule without any violation (`trellis/no-imperative-timers` since #282) stays new,
+      and the next config change would admit violations of it that arrive with that change.
+      And the judge is `main`'s `ratchet.mjs`: the PR that first enables a rule with existing
+      violations is judged by code that may not admit yet. #171's own `gate` run admitted
+      nothing, which is why #282 removed the two timers first (#283 tracks the general case).
     - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
       lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
       without the baseline is red; when `origin/main` has one the output says to merge it (a
@@ -650,8 +677,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     imports the bundle under the protected `tools/`, never `packages/eslint-plugin/src`. It is
     plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
     the feature map `eslint-plugin-bundle` drives it and compares its messages on every fixture of
-    `fixtures/eslint-plugin/node/` with the sources'. Nothing in this repo's lint loads it yet:
-    #171 turns the `node` preset on through `eslint.config.ratchet.js`, from the judge's bundle.
+    `fixtures/eslint-plugin/node/` with the sources'. `eslint.config.ratchet.js` loads it through
+    `TRELLIS_ESLINT_PLUGIN` (#171, above); `eslint.config.js` (`lint`) does not load the plugin.
 - **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
   the bundles on `main` can lag the sources: a change to `packages/` without a promote leaves the
@@ -1721,6 +1748,24 @@ only adds a folder. The Vite/React fixture came first (#161).
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
+- **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
+  module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
+  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
+  navigation and permission requests, and has a Content-Security-Policy; the page reaches the main
+  process only through `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`,
+  answered only to the app's own page), its stack-only part.
+  Browser code sits in `renderer.js`, so `lint` sees it as Node code: it takes `document` and
+  `localStorage` from `globalThis`. Its 13 packages have no install script; Electron's binary is
+  no package: `smoke.mjs` runs Electron's own installer when it is missing (the zip of the locked
+  version from `github.com/electron/electron/releases`, checked against the `checksums.json` of
+  the locked package, unpacked into `node_modules/electron/dist/`), so the download happens in the
+  `fixtures` job's smoke step, and a failed download ends the smoke naming
+  `pnpm --dir fixtures/reference/electron exec install-electron`. Its smoke serves no HTTP: it
+  starts the app hidden (`--hidden`) with `--remote-debugging-port=0` and a temp profile, checks
+  the reference behaviour and the IPC answer over the Chrome DevTools Protocol, quits through
+  `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
+  job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
+  sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
 
 ## Metrics
 
