@@ -611,7 +611,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   workers, load 3 to 12) took 32.0 and 32.6 s without it and 21.3 and 26.6 s with it, tools tests
   with plain `.mjs` children no measurable change. On the runner every job starts with an empty
   cache: the first start of each module pays the cold cost and writes the entry when it exits,
-  every later start in the same job reads it.
+  every later start in the same job reads it. Measured on the PR of #303 with one vitest worker,
+  as `gate-exec` runs on `main` before #281 gives it two: the `test` check (`✔ test (N s)`) took
+  156.2 and 205.1 s on its first two runs (45204068232, 45205338963), against 237.8 to 356.6 s,
+  median 318.8 s, on the ten pull-request runs before it with one worker (45195952047 to
+  45203149144, 2026-11-23, 14:36 to 15:15 UTC; #281's two-worker runs left out). The runner's
+  own spread is large (the ten runs vary by half), but both runs are below the fastest of the ten:
+  36 and 51 % less than the median.
 
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
