@@ -1,8 +1,13 @@
 ---
 covers:
-  - "packages/eslint-plugin/src/**"
-  - "fixtures/eslint-plugin/**"
-last_verified: 2026-11-22
+  - "packages/eslint-plugin/src/index.ts"
+  - "packages/eslint-plugin/src/message-contract.ts"
+  - "packages/eslint-plugin/src/plugin.test.ts"
+  - "packages/eslint-plugin/src/rules/no-comments*"
+  - "packages/eslint-plugin/src/rules/no-imperative-timers*"
+  - "fixtures/eslint-plugin/node/**"
+  - "fixtures/eslint-plugin/node-preset.config.mjs"
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -11,10 +16,11 @@ status: verified
 ## Sub-features
 
 - `@trellis/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export) is an ESLint 10
-  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, and `configs.node`, a flat
-  config named `trellis/node` that registers the plugin as `trellis` and sets
-  `trellis/no-comments` and `trellis/no-imperative-timers` to `error`. The preset has no `files`
-  and no `ignores`: it applies to every file the consumer's config lints, tests included.
+  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, `configs.node` and
+  `configs.react` (feature `eslint-react-preset`). `configs.node` is a flat config named
+  `trellis/node` that registers the plugin as `trellis` and sets `trellis/no-comments` and
+  `trellis/no-imperative-timers` to `error`. The preset has no `files` and no `ignores`: it
+  applies to every file the consumer's config lints, tests included.
 - `trellis/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
   `window` (dot, bracket, destructuring in a declaration, assignment or parameter default), a call
@@ -50,10 +56,11 @@ status: verified
   extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's
   config; record the reason for a decision in the commit message or the architecture doc."
 - `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
-  `. Fix: ` and text after it, every rule without `meta.messages`, every `configs.node` rule id
-  that is not one of the plugin's rules under the prefix the preset registers it as, and a preset
-  that does not register the plugin; `src/plugin.test.ts` holds it at zero findings and holds the
-  sources to `import type` for `eslint`.
+  `. Fix: ` and text after it, every rule without `meta.messages`, and for every preset in
+  `configs` (`node`, `react`) each rule id that is not one of the plugin's rules under the prefix
+  the preset registers it as, and a preset that does not register the plugin, each finding
+  starting with `configs.<name>:`; `src/plugin.test.ts` holds it at zero findings, pins both
+  presets and holds the sources to `import type` for `eslint`.
 
 ## How to get to it (user POV)
 
