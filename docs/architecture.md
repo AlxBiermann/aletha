@@ -1678,10 +1678,11 @@ followed.
   build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
   flat config no `.gitignore`). A fixture's lockfile stays outside `ci:audit` (root lockfile only).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
-  at any depth), `lint` sees only the fixture's `.js` and `.mjs` files (`smoke.mjs`, the bundler
-  config, the Next.js route handler, Electron's `main.js` and `renderer.js`), `typecheck`, `test`
-  and `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any
-  committed file, and `map-drift` sees it through its feature map.
+  at any depth), `lint` sees only the fixture's `.js`, `.mjs` and `.cjs` files (`smoke.mjs`, the
+  bundler config, the Next.js route handler, Electron's `main.js`, `preload.cjs` and
+  `renderer.js`), `typecheck`, `test` and `boundaries` read only `packages/` and `tools/`,
+  `secrets` scans the fixture like any committed file, and `map-drift` sees it through its feature
+  map.
 - **Install scripts.** The Vite/React fixture installs 20 packages, none with a `preinstall`,
   `install` or `postinstall` script; its native parts (rolldown, lightningcss, fsevents on macOS)
   are optional platform packages. So `pnpm install --frozen-lockfile --ignore-scripts` leaves
@@ -1706,7 +1707,8 @@ followed.
   `Trellis reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
   process it started (also on failure, with a 60 s overall timeout), and prints `smoke ok: <name>`
   as its last line. Without the fixture's install it fails at once with `smoke failed: <name>: …`
-  naming the install. It needs no browser.
+  naming the install. It needs no browser. Electron serves no HTTP: its smoke checks the window
+  over the Chrome DevTools Protocol instead (**Electron** below).
 - **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
   to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
   drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
