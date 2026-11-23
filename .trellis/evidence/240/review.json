@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 240,
+  "reviewer": "omp task Ticket240.Review240 (round 1, ff00be7; round 2, 6676699; round 3 after the merge of main, 4d264a6)",
+  "changedHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/evidence-page.ts",
+      "line": 134,
+      "summary": "`plannedPage` checks the extension and duplicate path for all artifacts before any file is checked, so a later run's bad extension or duplicate path is reported ahead of an earlier run's missing file, against the ticket's \"first problem in run and stored order wins\"; run the name checks and file checks together per artifact in one ordered pass.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/page.ts",
+      "line": 31,
+      "summary": "`readHead` (`openSync`) and `embedded` (`readFileSync`, line 55) are not guarded, so an unreadable artifact (EACCES) crashes with a stack trace instead of the one-line `evidence page: <run> <kind> <path> <cause>; <fix>` refusal; catch the read error and turn it into an `EvidenceFailure` naming run, path and the re-run fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-page.ts",
+      "line": 194,
+      "summary": "In `chaptersOf`, a chapter file that is a symlink, not a regular file, outside the repo or over 25 MiB gets the artifact's fix text (RERUN / \"record a shorter video or a smaller screenshot\") instead of CHAPTERS_FIX; give `fileBytes` the fix for every non-file state, not only for a missing file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-page.ts",
+      "line": 126,
+      "summary": "A path listed twice within the same run is refused as \"is registered by P1 too … let one proof write it under another --name\", naming the run itself; word the same-run case separately (e.g. \"is listed twice\").",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/evidence-page.ts",
+      "line": 22,
+      "summary": "`PAGE_MAX_BYTES` and `escapeHtml` (line 250) are exported but nothing imports them, and the `PageRun` export in `packages/core/src/index.ts:79` is never imported (checklist item 14); drop the unused exports.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/evidence.md",
+      "line": 66,
+      "summary": "The wrapped code span `page: none (no run registered artifacts)` puts its continuation line at column 0 inside a list item, so the code span's text contains a line break; keep the span on one line or indent the continuation.",
+      "resolution": "fixed"
+    }
+  ]
+}
