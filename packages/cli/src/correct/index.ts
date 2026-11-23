@@ -1,14 +1,19 @@
-import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL } from "@trellis/core";
+import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@trellis/core";
 import { Command } from "commander";
 import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
 import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
+import { DEFAULT_TIMEOUT, runPropose } from "./propose.ts";
+import type { ProposeOptions } from "./propose.ts";
 
 const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
+const SINCE_HELP =
+  "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
+const GITHUB_HELP = `snapshot of \`trellis correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 
 /**
- * `trellis correct add|collect|report [--file <path>]` and `trellis correct fetch [--repo
+ * `trellis correct add|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
  * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
@@ -31,9 +36,10 @@ export function correctCommand(): Command {
   correct
     .command("collect")
     .description(
-      "queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; skips known sources",
+      "queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; with --github also closed agent PRs, human change requests and human review-thread starts of a correct fetch snapshot; skips known sources",
     )
-    .requiredOption("--since <date>", "YYYY-MM-DD; commits with this committer date or later")
+    .requiredOption("--since <date>", SINCE_HELP)
+    .option("--github <file>", GITHUB_HELP)
     .option("--file <path>", FILE_HELP)
     .action((options: CollectOptions) => {
       process.exitCode = runCorrect("collect", options);
@@ -41,12 +47,13 @@ export function correctCommand(): Command {
   correct
     .command("report")
     .description(
-      "print `<class> <count>` for each class with 2+ entries and no rule, then the unclassified count",
+      "print `<class> <count>` for each class with 2+ distinct occurrences and no rule, then the unclassified count",
     )
     .option("--file <path>", FILE_HELP)
     .action((options: { file?: string }) => {
       process.exitCode = runCorrect("report", options);
     });
+  correct.addCommand(proposeCommand());
   correct
     .command("fetch")
     .description(
@@ -67,4 +74,30 @@ export function correctCommand(): Command {
       process.exitCode = await runCorrectFetch(options);
     });
   return correct;
+}
+
+/**
+ * `trellis correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>]
+ * [--no-run]`.
+ */
+function proposeCommand(): Command {
+  return new Command("propose")
+    .description(
+      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history, then run its check in temporary copies: it must exit non-zero at the cited commit (check files overlaid) and 0 on the working tree`,
+    )
+    .argument("<file>", "proposal file, relative to the working directory")
+    .option("--file <path>", FILE_HELP)
+    .option(
+      "--timeout <seconds>",
+      "seconds setup and the check may each run; then their process group is killed",
+      DEFAULT_TIMEOUT,
+    )
+    .option(
+      "--transcripts <dir>",
+      "write each side's full output to <dir>/fails-at.txt and <dir>/working-tree.txt",
+    )
+    .option("--no-run", "validate only; copy and run nothing")
+    .action(async (file: string, options: ProposeOptions) => {
+      process.exitCode = await runPropose(file, options);
+    });
 }

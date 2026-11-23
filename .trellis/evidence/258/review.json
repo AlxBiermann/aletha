@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 258,
+  "reviewer": "omp task Ticket258.Review258",
+  "changedHash": "61b66c5e2a66f85b689fa6a4c899d86ae686d881283d7df4679c20a734bb65ce",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ci/metrics-workflow.test.mjs",
+      "line": 199,
+      "summary": "The fail-closed CSV header check is only proven as text (variable names, `head -n 1`, last line `exit \"$code\"`), so no test shows it rejects anything and a reordered `code=1` or an inverted comparison would still pass; extract the step's script and run it with `bash -eo pipefail` against a matching, a wrong-header and a missing CSV, expecting exit 0, 1 and 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/metrics.yml",
+      "line": 74,
+      "summary": "Once 60 days hold more than 1000 runs (one listing per day), a rate limit in a day's listing makes the CLI write a snapshot with only the newest complete days over the restored, fuller file, and the Save step caches that smaller snapshot, so the next runs must fetch the dropped runs' jobs again and the CI columns stay partial for days; fetch into a separate file and keep the restored snapshot when the new one starts later, or at least record this as a known limit in docs/architecture.md \"Daily metrics run\" and summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ci/metrics-fetch.mjs",
+      "line": 34,
+      "summary": "The rate-limit note always says the next run restores \"this snapshot\" and \"continues where this one stopped\", which is wrong when the CLI wrote nothing (with no earlier cached snapshot there is nothing to restore and the next run starts over) and when it wrote a shortened snapshot; word it by case, e.g. 'nothing was written; the next run starts again' vs 'the next run reuses what this one fetched'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1789,
+      "summary": "\"Only the fetch step gets the token\" (also in summary.md, Changes) overstates it: actions/checkout clones with `github.token` and actions/setup-node and pnpm/action-setup take it as a default input; say \"only the fetch step's commands get the token in their environment\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1825,
+      "summary": "The Tests bullet says \"exit 0 without output\", but the test's command prints `done` and lacks only the `fetched` line; write \"exit 0 without its `fetched` line\" to match the wrapper and the ticket.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/metrics.yml",
+      "line": 101,
+      "summary": "summary.json and latest.txt get no content check (only the two CSV headers are compared, and `if-no-files-found: error` only checks the file exists), so an empty or non-JSON summary.json would be uploaded green; add `node -e` JSON.parse (or a `jq -e` length check) of summary.json to the 'Check the CSV headers' step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/metrics-workflow.test.mjs",
+      "line": 174,
+      "summary": "No test enforces checklist item 1's rule against `${{ }}` inside `run:` scripts (today none is there; values come through `env`); add `expect(runs).not.toMatch(/\\$\\{\\{/)` so a later edit cannot add template injection unnoticed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/metrics.yml",
+      "line": 129,
+      "summary": "The job summary names the artifact `metrics-$TODAY` before the upload step has run, so a failed upload leaves a summary pointing to an artifact that does not exist; move the Job summary step after the upload, or word it as 'uploaded below'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ci/metrics-fetch.mjs",
+      "line": 30,
+      "summary": "In the `unchanged` and `kept-previous` outcomes the CSVs are computed from yesterday's snapshot, whose CiData `until` is the day of its `fetchedAt` (metrics-ci.ts:99), so the latest row (yesterday, `--until` = yesterday) counts as covered although the snapshot only holds yesterday up to about 05:37: ci_runs/flake_rate and lead time for that day are silently low, and the note's 'Columns of days the snapshot does not cover stay empty' is wrong for that day. Fix: when the snapshot was not refreshed, cap `--until` at the day before the snapshot's `fetchedAt` (e.g. the wrapper writes that day as a step output), or at least say in the note and in docs that the last day is partial.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/metrics-fetch.mjs",
+      "line": 101,
+      "summary": "`listingOutcome` compares only `since`, so an older restored snapshot (fetched several days ago, a cache entry kept alive by restores) wins over a fresh partial one that has the newest days, and repeated listing stops never move the snapshot forward; also compare `fetchedAt` (for example, put the previous one back only when it was fetched no more than one day before) or document the trade-off.",
+      "resolution": "fixed"
+    }
+  ]
+}

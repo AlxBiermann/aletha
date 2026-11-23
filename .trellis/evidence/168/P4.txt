@@ -1,0 +1,4 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/electron/package.json ← fixtures/reference/*/package.json
+fixtures/reference/electron/pnpm-lock.yaml ← **/pnpm-lock.yaml
+fixtures/reference/electron/pnpm-workspace.yaml ← **/pnpm-workspace.yaml

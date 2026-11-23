@@ -23,18 +23,35 @@ export {
   CORRECTIONS_PATH,
   CorrectionError,
   DISMISSED,
+  MIN_OCCURRENCES,
   UNCLASSIFIED,
   awaitingTriage,
+  distinctOccurrences,
   formatCorrectionIssue,
   isIsoDate,
+  isReservedClass,
   newCorrections,
+  occurrenceOf,
   parseCorrection,
   parseCorrectionQueue,
   queueAppendix,
   serializeCorrection,
   unenforcedClasses,
 } from "./correction.ts";
-export type { Correction } from "./correction.ts";
+export type { Correction, Occurrence } from "./correction.ts";
+export {
+  CorrectionProposalError,
+  PROPOSALS_DIR,
+  PROPOSAL_LEVELS,
+  occurrencesText,
+  parseCorrectionProposal,
+  proposalQueueVerdict,
+} from "./correction-proposal.ts";
+export type {
+  CorrectionProposal,
+  ProposalIssue,
+  ProposalQueueVerdict,
+} from "./correction-proposal.ts";
 export {
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
@@ -50,9 +67,11 @@ export type { AddedReview, CommitHistory } from "./correction-collect.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
+  GITHUB_SIGNAL_PREFIXES,
   buildCorrectionSnapshot,
   parseCorrectionSnapshot,
   serializeCorrectionSnapshot,
+  snapshotCorrections,
 } from "./correction-github.ts";
 export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
 export {
@@ -66,6 +85,8 @@ export {
   parseThreadsPage,
 } from "./correction-github-api.ts";
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
+export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
+export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
 export {
   EVIDENCE_ROOT,
   EvidenceError,

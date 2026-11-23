@@ -1,0 +1,4 @@
+$ node tools/gate/run.mjs --only actions-pinned
+✔ actions-pinned
+
+gate: GREEN

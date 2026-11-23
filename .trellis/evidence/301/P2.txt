@@ -1,0 +1,4 @@
+correct propose: test-timeout-under-load: 2 occurrences (AlxBiermann/trellis#167, AlxBiermann/trellis#210); cites 5cae8c798e245e5b15bfda79f5541c067c0ac7f2, an ancestor of HEAD
+correct propose: fixtures/corrections/proposals/misfiled-flake.json: test-timeout-under-load refused: the check exits 0 at 5cae8c798e245e5b15bfda79f5541c067c0ac7f2; it must fail at the cited failure
+the check printed nothing at 5cae8c798e245e5b15bfda79f5541c067c0ac7f2
+fix: the check must find the mistake at the commit it cites: correct the check, name the files it needs in check.files, or cite a commit with the mistake; an occurrence the check cannot find may belong to another class

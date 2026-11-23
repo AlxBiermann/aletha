@@ -1,0 +1,15 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+:root.dark {
+  color: #f0f0f0;
+  background: #1a1a1a;
+}
+
+main {
+  max-width: 32rem;
+  margin: 2rem auto;
+}

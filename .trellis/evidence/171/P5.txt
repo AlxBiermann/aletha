@@ -1,0 +1,6 @@
+admitted: trellis/no-comments 2122 count(s) in 129 file(s)
+ratchet update: wrote .trellis/baseline.json, 0 count(s) lowered, 1 new rule(s) admitted, 2176 violation(s) remain
+$ node tools/gate/run.mjs --only ratchet
+✔ ratchet
+
+gate: GREEN

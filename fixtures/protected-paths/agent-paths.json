@@ -137,6 +137,11 @@
       "why": "the policy"
     },
     {
+      "file": ".trellis/gate.json",
+      "needs": ".trellis/gate.json",
+      "why": "the gate config, protected by name although it is outside agentPaths anyway"
+    },
+    {
       "file": ".trellis/corrections.jsonl",
       "needs": null,
       "why": "the correction queue"

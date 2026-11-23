@@ -1,0 +1,1 @@
+cold=6 warm=6 damaged=6 entries=295 bin=1

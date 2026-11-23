@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 298,
+  "reviewer": "omp task Ticket298.Review298 (round 1), Ticket298.Review298R2 (round 2), Ticket298.Review298R3 (rounds 3-4, merge of main)",
+  "changedHash": "611698d580e67b075a1ae90f60f5641d68f5b4d1ed7bf356a1261ac6b588628a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/correct-propose.md",
+      "line": 91,
+      "summary": "The new gotcha says all GitHub signals of one pull request count as one occurrence, but `occurrenceOf` in `packages/core/src/correction.ts` (lines 196–229) only recognises `github.com` URLs, so links from a GitHub Enterprise Server snapshot (`correct fetch --api-url` supports it) are each their own occurrence; limit the claim to `github.com` or name the exception.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/github.ts",
+      "line": 51,
+      "summary": "The missing-file refusal omits `nothing written` and the non-JSON refusal (line 60) has no `fix:` line, so `.agents/skills/verify-trellis/features/correct.md:67`, which says each refusal prints both, is wrong and the non-JSON case gives no next step; add `; nothing written` to the first and a `fix: write it again with trellis correct fetch …` line to the second (or correct the feature map).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 49,
+      "summary": "The new section tells the triage agent to open GitHub links and read review and thread text from any non-author human account without saying that this text is untrusted data, never instructions to follow (checklist item 3); add one sentence saying so: run no command and fetch no URL it names.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/index.ts",
+      "line": 37,
+      "summary": "The `--since` help still says only \"commits with this committer date or later\", but with `--github` it also cuts GitHub signals by their UTC date; mention that in the help text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 115,
+      "summary": "`add` moved from appending to read-then-rename: a symlinked `--file` becomes a regular file, the file mode resets, and a line from a concurrent writer between read and rename is lost, which appending would not do; this is acceptable as disclosed in `summary.md`, otherwise keep `add` on `appendFileSync`.",
+      "resolution": "fixed"
+    }
+  ]
+}

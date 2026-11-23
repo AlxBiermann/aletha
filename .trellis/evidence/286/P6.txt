@@ -1,0 +1,25 @@
+## the preset reports every unsafe form in main.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/main.ts
+10:7 trellis/no-unsafe-web-preferences nodeIntegration
+11:7 trellis/no-unsafe-web-preferences contextIsolation
+16:18 trellis/no-unsafe-web-preferences sandbox
+23:44 trellis/no-unsafe-web-preferences webSecurity
+32:52 trellis/no-unsafe-web-preferences nodeIntegrationInSubFrames
+exit 1
+
+## the preset passes clean.ts (secure literals, defaults, a foreign class, a parameter)
+$ eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/clean.ts
+
+exit 0
+
+## the preset passes the reference app's main process as shipped
+$ eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json fixtures/reference/electron/main.js
+
+exit 0
+
+## the reference main process with sandbox: false on stdin is reported once
+$ eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json --stdin --stdin-filename fixtures/reference/electron/main.js < (seeded copy)
+23:7 trellis/no-unsafe-web-preferences sandbox
+exit 1
+
+drive eslint-electron-preset: ok
