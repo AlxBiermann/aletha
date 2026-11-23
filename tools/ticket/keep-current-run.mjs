@@ -161,11 +161,13 @@ function holdSettled(r, c, view, { pr = prOf(r, c, view), now = false } = {}) {
 
 /**
  * Before a PR ends unmerged while its update is not judged yet (a time limit, a failed head
- * wait): judges it now. A read that fails here stops the run, so no further PR is updated while
- * this one is unchecked.
+ * wait): waits out the rest of `HOLD_SETTLE_MS`, then judges it. A read that fails here stops the
+ * run, so no further PR is updated while this one is unchecked.
  */
-function finalHold(r, c) {
+async function finalHold(r, c) {
   if (!c.held) return;
+  const rest = c.updatedAt + HOLD_SETTLE_MS - r.ops.now();
+  if (rest > 0) await r.ops.sleep(rest);
   try {
     holdSettled(r, c, readView(r.repo, c.n), { now: true });
   } catch (error) {
@@ -387,7 +389,7 @@ async function keepOne(r, n) {
     guardRun(r);
     const { result, pause } = stepOrLimit(r, c);
     if (result !== null) {
-      if (result.kind !== "merged") finalHold(r, c);
+      if (result.kind !== "merged") await finalHold(r, c);
       return result;
     }
     await r.ops.sleep(pause);

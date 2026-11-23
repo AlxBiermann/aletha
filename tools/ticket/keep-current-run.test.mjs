@@ -502,6 +502,31 @@ describe("approval dismissed, never left unchecked", () => {
     expect(reads(state, 6)).toEqual([]);
     expect(code).toBe(1);
   });
+
+  it("the check at the end of a PR cannot read the reviews: the run stops rather than update the next PR unchecked", async () => {
+    const w = world();
+    const sim = { round: [PENDING] };
+    const gh = github(w, {
+      5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim },
+      6: { name: "agent/6-six", files: { "six.txt": "6\n" } },
+    });
+    const hook = (state, ticks) => {
+      if (ticks === 2) state.failReviews[5] = 1;
+    };
+    const { said, code, state } = await runLoop(w, gh, [5, 6], { hook, warp: 30 });
+    expect(said).toContainEqual(
+      expect.stringMatching(
+        /^keep-current: stopped: could not read PR #5 to confirm that GitHub kept @AlxBiermann's approval and auto-merge after the update by the shared login \(gh api --paginate .*\); keep-current stops so no other PR is updated unchecked$/,
+      ),
+    );
+    expect(lastLines(said, 2)).toEqual([
+      "  PR #5: still waiting: update not confirmed: check PR #5's approval and auto-merge",
+      "  PR #6: still waiting: not reached",
+    ]);
+    expect(updates(state)).toHaveLength(1);
+    expect(reads(state, 6)).toEqual([]);
+    expect(code).toBe(1);
+  });
 });
 
 describe("approval dismissed", () => {
