@@ -1201,9 +1201,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       (`tools/ticket/keep-current-run.mjs`): before every update it reads the selection of #325
       again (`qualify`: the code owner's approval at the head, auto-merge armed by him, threads,
       checks, no conflict, and the #263 trial merge from git objects), and a trusted `main-red`
-      issue stops the run. A PR left alone is skipped with its reason; a behind PR where `main`
-      changed lines next to its change (`agent`) is never updated, since its gate would turn red,
-      and is skipped for its agent's re-ship; a qualifying behind PR gets
+      issue stops the run. A PR the selection leaves alone is skipped with its reason (without a
+      list, one left alone at its first read is listed `left alone` and does not count toward the
+      exit code); a behind PR where `main` changed lines next to its change (`agent`) is never
+      updated, since its gate would turn red, and is skipped for its agent's re-ship; a qualifying
+      behind PR gets
       `PUT repos/<repo>/pulls/<n>/update-branch` with `expected_head_sha`, at most 3 times. Then it
       waits for the new head's required checks (pending and `cancelled` checks are waited for, a
       failed one skips the PR) and for the owner's auto-merge; behind again goes back to the
@@ -1217,10 +1219,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       its checks run (#307: two updates); the old head's runs show `cancelled` right after an
       update; a conflicting PR (#306, #308) was skipped; one round takes 5 to 7 minutes of CI.
       Unmeasured: whether an update by the App keeps a code owner's approval and his arming (#271
-      and #311 kept a `github-actions[bot]` approval). So after each of its updates, once the new
-      head's checks settled or before the next update, it reads the PR again and stops the whole
-      run when the approval or the arming is gone
-      (`GitHub dismissed @<codeOwner>'s approval on PR #<n> after an update by <identity>; …: approve PR #<n> again`).
+      and #311 kept a `github-actions[bot]` approval). So after each of its updates it reads the PR
+      again and stops the whole run when the approval or the arming is gone
+      (`GitHub dismissed @<codeOwner>'s approval on PR #<n> after an update by <identity>; …: approve PR #<n> again`):
+      once the new head's checks are green or red, or before the next update, but no earlier than
+      2 min after the update (GitHub moves the approval to the new head on its own time), and in
+      any case before the PR ends unmerged; a read that fails there is repeated, and at the end of
+      a PR it stops the run.
       A `403` on the update stops the run too (a missing permission fails every PR); a `422`
       "expected head sha" skips the PR. Limits on the injected clock: 25 min for a head's checks,
       15 min from green to merge, 60 min per PR, 3 h per run; a failed read is repeated after 15 s

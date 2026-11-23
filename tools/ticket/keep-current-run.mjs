@@ -43,8 +43,15 @@ export const CHECKS_LIMIT_MS = CHECK_START_LIMIT_MS + MERGE_TIMEOUT_MS;
 export const PR_LIMIT_MS = 60 * MINUTE_MS;
 /** How long one run may take; then it stops before its next read. */
 export const RUN_LIMIT_MS = 180 * MINUTE_MS;
+/**
+ * How long after its update the loop waits before it judges whether GitHub kept the owner's
+ * approval and arming: GitHub moves the approval to the new head on its own time (#211).
+ */
+const HOLD_SETTLE_MS = 2 * MINUTE_MS;
 /** The signals that stop a run cleanly. */
 const SIGNALS = ["SIGINT", "SIGTERM"];
+/** Merge states that send a waiting PR back to `select`. */
+const BACK = ["BEHIND", "DIRTY"];
 const NOT_FOUND = /Could not resolve to a PullRequest/;
 const PERMISSION =
   'the acting identity may not update branches: an App needs Pull requests and Contents: Read and write (the owner grants them, checklist on #29); until then the owner clicks "Update branch"';
@@ -134,27 +141,78 @@ function prOf(r, c, view) {
 }
 
 /**
- * After an update of its own (`c.held`), once GitHub shows the new head settled: the owner's
- * approval and arming must hold, else the run stops. A head this run did not make says nothing
- * about its update, so it ends the check.
+ * After an update of its own (`c.held`): whether the loop may go on. True when nothing is left to
+ * judge, or when the owner's approval and arming held at the new head; false while GitHub may
+ * still be moving the approval (`HOLD_SETTLE_MS`, unless `now`); throws a `RunStop` when either
+ * is gone. A head this run did not make says nothing about its update, so it ends the check.
  */
-function checkHold(r, c, view, pr = prOf(r, c, view)) {
-  if (!c.held) return;
-  c.held = false;
-  if (view.headRefOid !== c.head) return;
+function holdSettled(r, c, view, { pr = prOf(r, c, view), now = false } = {}) {
+  if (!c.held) return true;
+  if (view.headRefOid !== c.head) {
+    c.held = false;
+    return true;
+  }
+  if (!now && r.ops.now() - c.updatedAt < HOLD_SETTLE_MS) return false;
   const hold = ownerHold(pr, r.options);
   if (hold !== null) throw holdStop(r, c.n, hold);
+  c.held = false;
+  return true;
 }
 
 /**
- * What `view` means for a PR waiting on its checks or merge: an `outcome` (merged, closed), null
- * (behind, in conflict or a new head: back to `select`, `c.phase` set), or undefined (neither).
+ * Before a PR ends unmerged while its update is not judged yet (a time limit, a failed head
+ * wait): judges it now. A read that fails here stops the run, so no further PR is updated while
+ * this one is unchecked.
+ */
+function finalHold(r, c) {
+  if (!c.held) return;
+  try {
+    holdSettled(r, c, readView(r.repo, c.n), { now: true });
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const line = error.message.split("\n")[0];
+    throw new RunStop(
+      `could not read PR #${c.n} to confirm that GitHub kept @${r.codeOwner}'s approval and auto-merge after the update by ${r.who} (${line}); keep-current stops so no other PR is updated unchecked`,
+      `update not confirmed: check PR #${c.n}'s approval and auto-merge`,
+    );
+  }
+}
+
+/**
+ * What `view` says about a PR that waits on head `head`: `merged`, `closed`, `select` (behind, in
+ * conflict, or a new head) or null (still waiting). Pure.
+ */
+export function viewVerdict(view, head) {
+  if (view.state === "MERGED") return "merged";
+  if (view.state === "CLOSED") return "closed";
+  if (BACK.includes(view.mergeStateStatus) || view.headRefOid !== head) return "select";
+  return null;
+}
+
+/**
+ * The required checks `list` (`{ name, bucket }`) of a head waited on for `elapsedMs`:
+ * `{ action: "green" }`, `{ action: "red", name }` (the first failed one), `{ action: "wait" }`
+ * (pending, cancelled, or none reported yet, within `CHECKS_LIMIT_MS`) or `{ action: "timeout" }`.
+ * A cancelled run is no failure: an update supersedes the old head's runs. Pure.
+ */
+export function checksVerdict(list, elapsedMs) {
+  const state = checksState(list.map((check) => check.bucket));
+  if (state === "fail") {
+    return { action: "red", name: list.find((check) => !NOT_RED.includes(check.bucket)).name };
+  }
+  if (state === "pass") return { action: "green" };
+  return elapsedMs <= CHECKS_LIMIT_MS ? { action: "wait" } : { action: "timeout" };
+}
+
+/**
+ * `viewVerdict` as a step: an `outcome` (merged, closed), null (back to `select`, `c.phase` set),
+ * or undefined (still waiting).
  */
 function settled(c, view) {
-  if (view.state === "MERGED") return outcome(c.n, "merged");
-  if (view.state === "CLOSED") return outcome(c.n, "skipped", "closed without merging");
-  const back = ["BEHIND", "DIRTY"].includes(view.mergeStateStatus) || view.headRefOid !== c.head;
-  if (!back) return undefined;
+  const verdict = viewVerdict(view, c.head);
+  if (verdict === "merged") return outcome(c.n, "merged");
+  if (verdict === "closed") return outcome(c.n, "skipped", "closed without merging");
+  if (verdict === null) return undefined;
   c.phase = "select";
   return null;
 }
@@ -182,6 +240,7 @@ function update(r, c, head) {
   if (verdict.action === "skip") return outcome(c.n, "skipped", verdict.reason);
   c.updates += 1;
   c.held = true;
+  c.updatedAt = r.ops.now();
   c.oldHead = head;
   return enter(r, c, "head");
 }
@@ -207,7 +266,8 @@ function act(r, c, { view, verdict, first }) {
 /**
  * Step 1: read the selection again (`qualify`) and act on its verdict: skip, wait for checks and
  * merge, or update. Before every read a trusted `main-red` issue stops the run; while GitHub
- * computes the merge state (`UNKNOWN`, up to a minute after a merge) it waits.
+ * computes the merge state (`UNKNOWN`, up to a minute after a merge) it waits, and after an
+ * update of its own it judges the owner's approval and arming before anything else.
  */
 function select(r, c) {
   const red = mainRedIssue(r.repo);
@@ -217,7 +277,7 @@ function select(r, c) {
   const view = readView(r.repo, c.n);
   if (view.state === "OPEN" && view.mergeStateStatus === "UNKNOWN") return null;
   const pr = prOf(r, c, view);
-  checkHold(r, c, view, pr);
+  if (!holdSettled(r, c, view, { pr })) return null;
   const verdict = qualify(pr, r.options);
   const first = c.first;
   c.first = false;
@@ -238,29 +298,26 @@ function head(r, c) {
 }
 
 /**
- * Step 3: waits until the head's required checks are green; pending and cancelled ones (a run
- * superseded by an update) are waited for, a failed one skips the PR. Behind or in conflict
- * meanwhile, it goes back to `select`.
+ * Step 3: waits until the head's required checks are green (`checksVerdict`); a failed one skips
+ * the PR. Behind or in conflict meanwhile, it goes back to `select`. Green or red after an update
+ * of its own, it first judges the owner's approval and arming.
  */
 function checks(r, c) {
   const view = readView(r.repo, c.n);
   const end = settled(c, view);
   if (end !== undefined) return end;
-  const list = readRequiredChecks(r.repo, c.n);
-  const state = checksState(list.map((check) => check.bucket));
-  if (state === "fail") {
-    checkHold(r, c, view);
-    const failed = list.find((check) => !NOT_RED.includes(check.bucket));
-    return outcome(c.n, "skipped", `required check ${failed.name} failed: its agent re-ships`);
+  const verdict = checksVerdict(readRequiredChecks(r.repo, c.n), r.ops.now() - c.phaseSince);
+  if (verdict.action === "wait") return null;
+  if (verdict.action === "timeout") {
+    const reason = `required checks on ${short(c.head)} not green after ${minutes(CHECKS_LIMIT_MS)}`;
+    return outcome(c.n, "waiting", reason);
   }
-  if (state === "pass") {
-    checkHold(r, c, view);
-    r.say(`PR #${c.n}: required checks green on ${short(c.head)}; waiting for its merge`);
-    return enter(r, c, "merge");
+  if (!holdSettled(r, c, view)) return null;
+  if (verdict.action === "red") {
+    return outcome(c.n, "skipped", `required check ${verdict.name} failed: its agent re-ships`);
   }
-  if (r.ops.now() - c.phaseSince <= CHECKS_LIMIT_MS) return null;
-  const reason = `required checks on ${short(c.head)} not green after ${minutes(CHECKS_LIMIT_MS)}`;
-  return outcome(c.n, "waiting", reason);
+  r.say(`PR #${c.n}: required checks green on ${short(c.head)}; waiting for its merge`);
+  return enter(r, c, "merge");
 }
 
 /**
@@ -314,21 +371,33 @@ function step(r, c) {
   }
 }
 
-/** Works PR `n` until it merged or was given up; returns its `outcome`. */
+/** One step of PR `c`, or its end when it reached `PR_LIMIT_MS`. */
+function stepOrLimit(r, c) {
+  if (r.ops.now() - c.since < PR_LIMIT_MS) return step(r, c);
+  return { result: outcome(c.n, "waiting", `not merged within ${minutes(PR_LIMIT_MS)}`) };
+}
+
+/**
+ * Works PR `n` until it merged or was given up; returns its `outcome`. A PR that ends unmerged
+ * while its update is not judged yet is judged first (`finalHold`).
+ */
 async function keepOne(r, n) {
   const c = { n, updates: 0, since: r.ops.now(), first: true, held: false, phase: "select" };
   for (;;) {
     guardRun(r);
-    if (r.ops.now() - c.since >= PR_LIMIT_MS) {
-      return outcome(n, "waiting", `not merged within ${minutes(PR_LIMIT_MS)}`);
+    const { result, pause } = stepOrLimit(r, c);
+    if (result !== null) {
+      if (result.kind !== "merged") finalHold(r, c);
+      return result;
     }
-    const { result, pause } = step(r, c);
-    if (result !== null) return result;
     await r.ops.sleep(pause);
   }
 }
 
-/** Works the PRs of `list` one after another; a `RunStop` leaves the rest not reached. */
+/**
+ * Works the PRs of `list` one after another; a `RunStop` leaves the PR in work with its reason
+ * and every later one not reached.
+ */
 async function keepAll(r, list) {
   const results = [];
   for (const n of list) {
@@ -336,7 +405,10 @@ async function keepAll(r, list) {
       results.push(outcome(n, "waiting", "not reached"));
       continue;
     }
+    let started = false;
     try {
+      guardRun(r);
+      started = true;
       const result = await keepOne(r, n);
       r.say(`PR #${n}: ${outcomeText(result)}`);
       results.push(result);
@@ -344,7 +416,7 @@ async function keepAll(r, list) {
       if (!(error instanceof RunStop)) throw error;
       r.stopped = true;
       r.say(`stopped: ${error.message}`);
-      results.push(outcome(n, "waiting", error.left));
+      results.push(outcome(n, "waiting", started ? error.left : "not reached"));
     }
   }
   return results;
@@ -399,7 +471,9 @@ export async function keepCurrentRun(numbers, ctx, ops = liveRunOps()) {
       stopped: false,
       who: setup.facts.kind === "shared" ? "the shared login" : setup.facts.login,
       say: (line) => ops.say(`keep-current: ${line}`),
-      lazy: withFetch(ops, false),
+      // `select` never passes an `UNKNOWN` merge state on to `lazyPr`, so its `readMergeState`
+      // never pauses; its `sleep` stays synchronous like the dry run's.
+      lazy: withFetch({ ...ops, sleep: () => {} }, false),
     };
     const list = r.given ? numbers : openPrNumbers(r.repo);
     r.say(

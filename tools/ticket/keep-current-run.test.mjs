@@ -18,8 +18,10 @@ import {
   exitCode,
   keepCurrentRun,
   liveRunOps,
+  checksVerdict,
   summaryLines,
   updateVerdict,
+  viewVerdict,
 } from "./keep-current-run.mjs";
 
 const OWNER = "AlxBiermann";
@@ -41,8 +43,11 @@ const CANCELLED = [
   { name: "gate-exec", bucket: "cancel" },
   { name: "workflow-lint", bucket: "pending" },
 ];
-/** The checks of an updated head, one frame per poll: the old runs cancelled, then a CI round. */
-const CI_ROUND = [CANCELLED, CANCELLED, PENDING, PENDING, GREEN];
+/**
+ * The checks of an updated head, one frame per poll (10 s): the old runs cancelled, then a CI
+ * round that turns green 130 s after the update.
+ */
+const CI_ROUND = [CANCELLED, CANCELLED, ...Array(10).fill(PENDING), GREEN];
 const LINES = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const HEADER = "keep-current: acting as the shared login (a test)";
 /** Every `gh` call that writes, or names a write. */
@@ -122,6 +127,10 @@ if (args[0] === "pr" && args[1] === "checks" && args.includes("--required")) {
 }
 const reviews = /^repos\\/o\\/r\\/pulls\\/(\\d+)\\/reviews\\?per_page=100$/.exec(args[2] ?? "");
 if (args[0] === "api" && args[1] === "--paginate" && reviews) {
+  if (state.failReviews[reviews[1]] > 0) {
+    state.failReviews[reviews[1]] -= 1;
+    done(1, "", "error connecting to api.github.com");
+  }
   done(0, (state.reviews[reviews[1]] ?? []).map((r) => JSON.stringify(r)).join("\\n"));
 }
 if (args[0] === "api" && args[1] === "repos/o/r/rules/branches/main?per_page=100") {
@@ -144,7 +153,7 @@ if (args[0] === "api" && update && flag("-X") === "PUT") {
   const head = git("rev-parse", "HEAD");
   const sim = state.sim[n] ?? {};
   for (const review of state.reviews[n] ?? []) {
-    if (review.state === "APPROVED") review.commit_id = head;
+    if (review.state === "APPROVED" && !sim.lateMove) review.commit_id = head;
     if (sim.dismiss) review.state = "DISMISSED";
   }
   if (sim.dismiss) view.reviewDecision = "REVIEW_REQUIRED";
@@ -264,6 +273,7 @@ function github(w, prs, { move = true, ...state } = {}) {
     redIssues: [],
     unknownReads: {},
     failReads: {},
+    failReviews: {},
     refuse: {},
     frames: {},
     checkReads: [],
@@ -310,10 +320,11 @@ function tick(state) {
 /**
  * Runs the update loop over `numbers` in world `w` with GitHub `gh`; every `sleep` advances the
  * fake clock by its time times `warp`, lets GitHub `tick`, then calls `hook(state, ticks, clock)`
- * (it may change the state, move main, or return a number of ms to add to the clock).
- * `stopAt`: the tick from which a SIGTERM is requested.
+ * (it may change the state, move main, or return a number of ms to add to the clock). A SIGTERM
+ * is requested from tick `stopAt` on, or once `stop(said)` says so.
  */
-async function runLoop(w, gh, numbers, { hook = () => {}, warp = 1, stopAt = Infinity } = {}) {
+async function runLoop(w, gh, numbers, options = {}) {
+  const { hook = () => {}, warp = 1, stopAt = Infinity, stop = () => false } = options;
   const said = [];
   let clock = 0;
   let ticks = 0;
@@ -330,7 +341,7 @@ async function runLoop(w, gh, numbers, { hook = () => {}, warp = 1, stopAt = Inf
       clock += hook(state, ticks, clock) ?? 0;
       gh.write(state);
     },
-    stopRequested: () => (ticks >= stopAt ? "SIGTERM" : null),
+    stopRequested: () => (ticks >= stopAt || stop(said) ? "SIGTERM" : null),
   };
   const code = await keepCurrentRun(numbers, { policy: POLICY, identity: IDENTITY }, ops);
   return { said, code, ticks, clock, state: gh.read() };
@@ -380,15 +391,22 @@ describe("updates and merges", () => {
 });
 
 describe("falls behind again", () => {
-  it("main moves while the first update's checks run: a second update (2/3), then it merges", async () => {
+  it("main moves 20 s after the first update, before GitHub moved the approval: no stop, a second update (2/3) once 2 min passed, then it merges", async () => {
     const w = world();
-    const gh = github(w, { 5: { name: "agent/5-five", files: { "five.txt": "5\n" } } });
-    const hook = (state, ticks) => {
-      if (ticks !== 2) return;
-      w.moveMain("docs.txt", "docs changed again\n");
-      state.views[5].mergeStateStatus = "BEHIND";
+    const sim = { lateMove: true };
+    const gh = github(w, { 5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim } });
+    let secondAt;
+    const hook = (state, ticks, clock) => {
+      if (ticks === 2) {
+        w.moveMain("docs.txt", "docs changed again\n");
+        state.views[5].mergeStateStatus = "BEHIND";
+      }
+      // GitHub moves the owner's approval to the new head on its own time: here up to 50 s later.
+      if (ticks % 5 === 0) state.reviews[5][0].commit_id = state.views[5].headRefOid;
+      if (secondAt === undefined && updates(state).length === 2) secondAt = clock;
     };
     const { said, code, state } = await runLoop(w, gh, [5], { hook });
+    expect(secondAt).toBeGreaterThan(120_000);
     expect(updates(state)).toHaveLength(2);
     expect(said.filter((line) => line.includes("main moved"))).toEqual([
       expect.stringMatching(/^keep-current: PR #5: main moved; updated to [0-9a-f]{7} \(1\/3\)$/),
@@ -443,6 +461,45 @@ describe("re-ship", () => {
       "  PR #6: skipped: conflicts with main: its agent re-ships",
       "  PR #7: merged",
     ]);
+    expect(code).toBe(1);
+  });
+});
+
+describe("approval dismissed, never left unchecked", () => {
+  it("a failed reviews read at the check after the update is read again; the lost auto-merge still stops the run", async () => {
+    const w = world();
+    const gh = github(w, {
+      5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim: { disarm: true } },
+      6: { name: "agent/6-six", files: { "six.txt": "6\n" } },
+    });
+    const hook = (state, ticks) => {
+      if (ticks === 12) state.failReviews[5] = 1;
+    };
+    const { said, code, state } = await runLoop(w, gh, [5, 6], { hook });
+    expect(said).toContainEqual(
+      expect.stringMatching(/^keep-current: PR #5: gh api --paginate .* failed: error connecting/),
+    );
+    expect(said).toContainEqual(
+      expect.stringMatching(/^keep-current: stopped: GitHub cancelled the auto-merge/),
+    );
+    expect(updates(state)).toHaveLength(1);
+    expect(reads(state, 6)).toEqual([]);
+    expect(code).toBe(1);
+  });
+
+  it("checks that never turn green after the update: the PR ends still waiting, but the lost auto-merge stops the run first", async () => {
+    const w = world();
+    const sim = { disarm: true, round: [PENDING] };
+    const gh = github(w, {
+      5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim },
+      6: { name: "agent/6-six", files: { "six.txt": "6\n" } },
+    });
+    const { said, code, state } = await runLoop(w, gh, [5, 6], { warp: 30 });
+    expect(said).toContainEqual(
+      expect.stringMatching(/^keep-current: stopped: GitHub cancelled the auto-merge/),
+    );
+    expect(updates(state)).toHaveLength(1);
+    expect(reads(state, 6)).toEqual([]);
     expect(code).toBe(1);
   });
 });
@@ -652,7 +709,7 @@ describe("limits", () => {
 
   it("green but not merged: still waiting 15 min after its checks went green", async () => {
     const w = world();
-    const sim = { noMerge: true };
+    const sim = { noMerge: true, round: [PENDING, GREEN] };
     const gh = github(w, { 5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim } });
     const { said, code } = await runLoop(w, gh, [5], { warp: 30 });
     expect(said.at(-1)).toBe(
@@ -747,6 +804,24 @@ describe("signal", () => {
     ]);
     expect(code).toBe(1);
   });
+
+  it("a stop requested right after a PR merged: the next PR is not reached and never read", async () => {
+    const w = world();
+    const gh = github(w, {
+      5: { name: "agent/5-five", files: { "five.txt": "5\n" } },
+      6: { name: "agent/6-six", files: { "six.txt": "6\n" } },
+    });
+    const stop = (said) => said.includes("keep-current: PR #5: merged");
+    const { said, code, state } = await runLoop(w, gh, [5, 6], { stop });
+    expect(reads(state, 6)).toEqual([]);
+    expect(lastLines(said, 4)).toEqual([
+      "keep-current: stopped: SIGTERM",
+      "keep-current: 1 merged, 0 skipped, 1 still waiting, 0 left alone",
+      "  PR #5: merged",
+      "  PR #6: still waiting: not reached",
+    ]);
+    expect(code).toBe(1);
+  });
 });
 
 describe("read failures", () => {
@@ -770,6 +845,23 @@ describe("read failures", () => {
 });
 
 describe("summary and exit code", () => {
+  it("viewVerdict and checksVerdict: merged, closed, back to select; green, red, cancelled waits, timeout", () => {
+    const view = { state: "OPEN", mergeStateStatus: "BLOCKED", headRefOid: "h" };
+    expect(viewVerdict(view, "h")).toBe(null);
+    expect(viewVerdict({ ...view, mergeStateStatus: "UNKNOWN" }, "h")).toBe(null);
+    expect(viewVerdict({ ...view, state: "MERGED" }, "h")).toBe("merged");
+    expect(viewVerdict({ ...view, state: "CLOSED" }, "h")).toBe("closed");
+    expect(viewVerdict({ ...view, mergeStateStatus: "BEHIND" }, "h")).toBe("select");
+    expect(viewVerdict({ ...view, mergeStateStatus: "DIRTY" }, "h")).toBe("select");
+    expect(viewVerdict(view, "other")).toBe("select");
+    expect(checksVerdict(GREEN, 0)).toEqual({ action: "green" });
+    const red = [GREEN[0], { name: "gate-exec", bucket: "fail" }, CANCELLED[0]];
+    expect(checksVerdict(red, 0)).toEqual({ action: "red", name: "gate-exec" });
+    expect(checksVerdict(CANCELLED, CHECKS_LIMIT_MS)).toEqual({ action: "wait" });
+    expect(checksVerdict([], 0)).toEqual({ action: "wait" });
+    expect(checksVerdict(PENDING, CHECKS_LIMIT_MS + 1)).toEqual({ action: "timeout" });
+  });
+
   it("counts every kind; exit 0 only when every PR that counts merged", () => {
     const results = [
       { n: 3, kind: "left", reason: "draft" },
