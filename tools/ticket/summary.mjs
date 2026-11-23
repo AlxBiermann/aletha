@@ -53,12 +53,16 @@ const CLOSING = new RegExp(
 export const MERGE_TODOS = {
   auto: "Nothing: merges automatically when the checks are green.",
   approve:
-    'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Squash and merge".',
+    'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Enable auto-merge": GitHub squashes it once the branch is up to date and the checks are green (when it already is, the button reads "Squash and merge").',
   bypass:
     'Merge with "Merge without waiting for requirements to be met (bypass rules)": your own account opened this PR, so you cannot approve it. Check that gate, gate-exec and workflow-lint are green first; the bypass does not enforce them.',
 };
-export const UPDATE_BRANCH_TODO =
-  '"Update branch" is safe: the proofs and the review stay current unless main changed a file this PR changes; then the gate turns red and the agent ships again. It dismisses approvals, so click it before you approve.';
+/**
+ * GitHub keeps an approval across a merge of main that leaves the PR's diff unchanged, whether the
+ * owner clicks "Update branch" (#211) or the App updates a bot-approved PR (#271, #311); a push that
+ * changes the diff (an agent's commit, a conflict resolution) dismisses every approval (#225).
+ */
+export const UPDATE_BRANCH_TODO = `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it.`;
 
 /**
  * The fence open after `line`, given the one open before it (`fence`, null: none) and whether the
