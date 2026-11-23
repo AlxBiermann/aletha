@@ -49,16 +49,7 @@ export function correctCommand(): Command {
     .action((options: { file?: string }) => {
       process.exitCode = runCorrect("report", options);
     });
-  correct
-    .command("propose")
-    .description(
-      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history; never runs its check`,
-    )
-    .argument("<file>", "proposal file, relative to the working directory")
-    .option("--file <path>", FILE_HELP)
-    .action((file: string, options: ProposeOptions) => {
-      process.exitCode = runPropose(file, options);
-    });
+  correct.addCommand(proposeCommand());
   correct
     .command("fetch")
     .description(
@@ -79,4 +70,17 @@ export function correctCommand(): Command {
       process.exitCode = await runCorrectFetch(options);
     });
   return correct;
+}
+
+/** `trellis correct propose <file> [--file <queue>]`. */
+function proposeCommand(): Command {
+  return new Command("propose")
+    .description(
+      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history; never runs its check`,
+    )
+    .argument("<file>", "proposal file, relative to the working directory")
+    .option("--file <path>", FILE_HELP)
+    .action((file: string, options: ProposeOptions) => {
+      process.exitCode = runPropose(file, options);
+    });
 }

@@ -3,6 +3,7 @@ covers:
   - "packages/core/src/correction-proposal*"
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
+  - "packages/cli/src/correct/index.ts"
 last_verified: 2026-11-23
 status: verified
 ---
