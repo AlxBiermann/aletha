@@ -13,6 +13,7 @@ import {
 } from "./lib/evidence-bundle.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
+import { proofRefusal } from "./lib/proof-command.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
 
@@ -266,6 +267,8 @@ function parseRunArgs(argv) {
 
 function cmdRun(argv) {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
+  const refusal = proofRefusal(command, expectExit);
+  if (refusal !== null) throw new Failure(`refused, nothing captured: ${refusal}`);
   const { issue, prefix } = currentTicket();
   if (issue === null) throw noBranch(prefix);
   const { bundle, errors } = readBundle(ROOT, issue);
