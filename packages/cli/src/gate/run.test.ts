@@ -849,20 +849,35 @@ describe("budget", () => {
   });
 
   it("budget: a red check's output is complete when its shell exits, while a process that left its group holds the pipes", async () => {
-    // `seq` prints more than a pipe holds (64 KiB), so the last of it is still in the pipe when
-    // the shell exits; the result is taken at the exit, never at the pipes' close.
-    const file = config("budget-escape-output", [
-      { id: "holds", run: `node -e ${JSON.stringify(escapeTo("held.pid"))}; seq 1 20000; exit 3` },
-    ]);
+    // The test holds its own event loop, the gate's, until the check's shell has exited: the
+    // shell's whole output (under 16 KiB, which any pipe holds) is then still unread in the pipe
+    // when the gate sees the exit, and the escaped `sleep` keeps the pipes from closing, so the
+    // result is taken at the exit and must still hold every line.
+    const shellPid = join(dir, "holds.pid");
+    const go = join(dir, "holds.go");
+    const run = `node -e ${JSON.stringify(escapeTo("held.pid"))}; echo $$ > holds.pid; while [ ! -e holds.go ]; do sleep 0.01; done; seq 1 2000; exit 3`;
+    const file = config("budget-escape-output", [{ id: "holds", run }]);
     const started = performance.now();
     try {
-      const lines = (await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 })).report.split(
-        "\n",
-      );
+      const gate = runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 });
+      const shell = String(await pidFrom(shellPid));
+      writeFileSync(go, "");
+      const lock = new Int32Array(new SharedArrayBuffer(4));
+      const until = performance.now() + 30_000;
+      // A zombie: exited, not yet reaped by the gate's (held) loop.
+      const zombie = () =>
+        spawnSync("ps", ["-o", "stat=", "-p", shell], { encoding: "utf8" })
+          .stdout.trim()
+          .startsWith("Z");
+      while (!zombie()) {
+        if (performance.now() > until) throw new Error("the check's shell did not exit");
+        Atomics.wait(lock, 0, 0, 10);
+      }
+      const lines = (await gate).report.split("\n");
       expect(lines.slice(0, 4)).toEqual(["✖ holds", "", "✖ holds", "1"]);
       expect(lines.slice(-4)).toEqual([
         "40",
-        "… 19960 more lines (run the check alone to see all)",
+        "… 1960 more lines (run the check alone to see all)",
         "",
         "gate: RED (holds)",
       ]);

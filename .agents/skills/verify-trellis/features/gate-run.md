@@ -113,8 +113,10 @@ status: verified
   `AbortSignal.timeout` whose abort kills the group (`spawn`'s own `signal` option would kill only
   the shell). When a check's shell exits, whatever it left running in its process group is killed
   too, and the result is taken at once from the output read by then, with no grace period: libuv
-  reads what is in the pipes before it reports the exit, so nothing the shell printed is lost, and a
-  process that left the group and holds the output pipes does not keep the gate waiting (#282).
+  reads ready pipes before it reports an exit seen in the same poll, so nothing the shell printed
+  is lost while the shell is the gate's only child process (no caller runs another one beside it),
+  and a process that left the group and holds the output pipes does not keep the gate waiting
+  (#282).
   A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
   first, then ends the gate by the same signal. The handlers are in place before the check's shell
   is spawned, so a signal at the very start of a check kills it too (#215).

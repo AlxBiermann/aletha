@@ -165,8 +165,10 @@ function msUntil(deadline: number): number {
  * deadline is killed with its whole process group and red as timed out (`timedOut`). When its
  * shell exits, whatever it left running in the group is killed too and the result is the output
  * read by then: everything the shell and the commands it waited for printed is in the pipes before
- * the exit, and libuv reads it before it reports the exit. A process that left the group and still
- * holds the output pipes is not waited for.
+ * the exit, and libuv reads ready pipes before it reports an exit seen in the same poll. That holds
+ * while the shell is the gate's only child: on Linux, another child's exit makes libuv reap every
+ * exited child at once, possibly before the shell's last output is read. A process that left the
+ * group and still holds the output pipes is not waited for.
  */
 export function executeCheck(
   check: ExecCheck,
