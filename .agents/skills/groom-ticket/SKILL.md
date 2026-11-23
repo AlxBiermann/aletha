@@ -10,7 +10,12 @@ description: Slice a requirement ticket labeled needs-grooming into Ready ticket
    Product logic first, promotion into the gate (`tools/`, human-merged) as its own ticket.
 3. Write each ticket as a file following `.github/ISSUE_TEMPLATE/ticket.md`. Proof criteria are
    observable behaviors, each provable by one command, with at least one rejecting case per
-   validator or gate. Scope lists every path the PR will change, tests, fixtures and feature maps
+   validator or gate. No proof runs the gate's `test` check (the exec gate runs the suite once;
+   `evidence.mjs run` refuses it): prove specific tests by path
+   (`pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"`, output
+   `Tests +[1-9][0-9]* passed`), and make the last criterion `pnpm gate --phase static` exits 0
+   (or an `--only` list without `test`); rewrite a `pnpm gate` criterion that way when you tighten
+   an existing ticket. Scope lists every path the PR will change, tests, fixtures and feature maps
    included, one bullet per path: `` - `<glob>` `` with an optional note after it
    (``- `tools/x.mjs` new``). Start the note with `shared:` for an append-only seam that other
    tickets touch too (``- `packages/cli/src/program.ts` shared: one registration line``). Globs

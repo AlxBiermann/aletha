@@ -259,7 +259,7 @@ jobs:
             echo
             echo "## Proof criteria"
             echo
-            echo "- [ ] **P1** \`pnpm gate\` exits 0."
+            echo "- [ ] **P1** \`pnpm gate --phase static\` exits 0 (the tests run in \`gate-exec\`)."
             echo "- [ ] **P2** \`pnpm audit --audit-level high\` exits 0."
             echo
             echo "## Scope"
