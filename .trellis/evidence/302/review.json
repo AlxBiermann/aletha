@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 302,
   "reviewer": "omp task Ticket302.Review302",
-  "changedHash": "dd0efd2d3364093eaee0adb3729af640cdecbb53ea091c8bb3d7eb298ebebb99",
+  "changedHash": "46d38f58df859473e932b9517225eb2d6da3f84706eaa6cdbd1fbecfe0977f6d",
   "verdict": "approve",
   "findings": [
     {
@@ -116,6 +116,13 @@
       "line": 49,
       "summary": "`$collected` counts every HEAD line whose source is not on origin/main, so a classified line added by hand in the same branch raises \"before\" and can fail P1 when few lines wait; optionally count only lines that are `unclassified` or start with a signal prefix.",
       "resolution": "wontfix: a triage ticket adds lines only through collect, and a hand-added classified line moves the limit by at most one line"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 304,
+      "summary": "`docs/architecture.md` and `.agents/skills/verify-trellis/features/correct-propose.md:151` still give `pnpm install --frozen-lockfile --offline --ignore-scripts` as this repo's setup, which proposals.md now says fails on CI; add `--trust-lockfile` with its reason to both or file a follow-up.",
+      "resolution": "ticket:#349"
     }
   ]
 }
