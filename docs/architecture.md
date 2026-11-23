@@ -68,6 +68,8 @@ Code paths are relative to `packages/`.
   packages. Schemas and logic live here; IO lives in the calling package.
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
+- Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
+  command that talks to GitHub reaches through that module's entry.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,
@@ -1567,7 +1569,7 @@ decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:
 
 `trellis metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
 (core: `packages/core/src/github-snapshot.ts`, the schema, and `github-snapshot-api.ts`, the
-mapping of API responses, both pure; HTTP: `packages/cli/src/metrics/github-api.ts`, the only
+mapping of API responses, both pure; HTTP: the client in `packages/cli/src/github/`, the only
 product code that talks to the network). Flake rate, lead time and CI minutes need data git does
 not have: a squash merge leaves no branch commits on `main`, and CI runs exist only in the
 GitHub API. This command copies that data into one file; every computation reads the file, so

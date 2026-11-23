@@ -1,0 +1,119 @@
+import { GithubResponseError } from "@trellis/core";
+import { describe, expect, it } from "vitest";
+import { GithubApi, GithubFailure, RateLimited, githubToken } from "./index.ts";
+import type { FetchFn, GithubCaller } from "./index.ts";
+
+const CALLER: GithubCaller = {
+  command: "probe fetch",
+  userAgent: "trellis-probe",
+  access: "the token needs read access to Pull requests",
+};
+const BASE = "https://api.example.test";
+
+/** A stub `fetch` answering with `answer`, recording every request it gets. */
+function stub(answer: (url: URL) => Response) {
+  const seen: { url: URL; init: RequestInit }[] = [];
+  const fetch: FetchFn = (url, init) => {
+    seen.push({ url, init });
+    return Promise.resolve(answer(url));
+  };
+  return { seen, fetch };
+}
+
+function client(fetch: FetchFn): GithubApi {
+  return new GithubApi({ ...CALLER, base: BASE, token: "tok-1", fetch, now: () => 0 });
+}
+
+/** The lines of the `GithubFailure` `promise` rejects with. */
+async function failure(promise: Promise<unknown>): Promise<readonly string[]> {
+  const error: unknown = await promise.then(
+    () => null,
+    (reason: unknown) => reason,
+  );
+  if (!(error instanceof GithubFailure)) throw new Error(`no GithubFailure: ${String(error)}`);
+  return error.lines;
+}
+
+const parse = (json: unknown) => json;
+
+describe("githubToken", () => {
+  it("takes GITHUB_TOKEN, else GH_TOKEN; a blank variable counts as unset", () => {
+    expect(githubToken({ GITHUB_TOKEN: "a", GH_TOKEN: "b" }, CALLER)).toBe("a");
+    expect(githubToken({ GITHUB_TOKEN: " ", GH_TOKEN: "b" }, CALLER)).toBe("b");
+  });
+
+  it("refuses without a token, naming both variables and the caller's access", () => {
+    expect(() => githubToken({ GH_TOKEN: "" }, CALLER)).toThrow(
+      expect.objectContaining({
+        lines: [
+          "probe fetch: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up",
+          "probe fetch: the token needs read access to Pull requests",
+        ],
+      }),
+    );
+  });
+});
+
+describe("GithubApi", () => {
+  it("sends the caller's user agent and the token, with manual redirects", async () => {
+    const { seen, fetch } = stub(() => new Response("{}"));
+    const api = client(fetch);
+    await api.get(api.url("/x"), parse);
+    const [request] = seen;
+    expect(request?.init.redirect).toBe("manual");
+    expect(request?.init.headers).toMatchObject({
+      authorization: "Bearer tok-1",
+      "user-agent": "trellis-probe",
+    });
+  });
+
+  it("names the caller and its access on 401", async () => {
+    const { fetch } = stub(() => new Response('{"message":"Bad credentials"}', { status: 401 }));
+    const api = client(fetch);
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 401 Bad credentials",
+      "probe fetch: the token needs read access to Pull requests",
+    ]);
+  });
+
+  it("refuses a redirect to another origin before anything is sent there", async () => {
+    const elsewhere = { status: 302, headers: { location: "https://elsewhere.test/x" } };
+    const { seen, fetch } = stub(() => new Response(null, elsewhere));
+    const api = client(fetch);
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 302 redirect to another host (https://elsewhere.test) refused; the token is only sent to the --api-url host",
+    ]);
+    expect(seen.map(({ url }) => url.origin)).toEqual([BASE]);
+  });
+
+  it("refuses a next page on another origin", async () => {
+    const link = { link: '<https://elsewhere.test/x?page=2>; rel="next"' };
+    const { fetch } = stub(() => new Response("[]", { headers: link }));
+    const api = client(fetch);
+    expect(await failure(api.get(api.url("/x"), parse))).toEqual([
+      "probe fetch: GET /x: 200 next page on another host (https://elsewhere.test) refused; the token is only sent to the --api-url host",
+    ]);
+  });
+
+  it("stops at a rate limit after one call, without retrying", async () => {
+    const limited = { status: 429, headers: { "retry-after": "60" } };
+    const { seen, fetch } = stub(() => new Response("{}", limited));
+    const api = client(fetch);
+    const error: unknown = await api.get(api.url("/x"), parse).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect((error as RateLimited).resetAt).toBe("1970-01-01T00:01:00.000Z");
+    expect([seen.length, api.calls]).toEqual([1, 1]);
+  });
+
+  it("names the caller once, then each issue indented, when a response lacks fields", async () => {
+    const { fetch } = stub(() => new Response("{}"));
+    const api = client(fetch);
+    const missing = () => {
+      throw new GithubResponseError(["workflow_runs: required"]);
+    };
+    expect(await failure(api.get(api.url("/x"), missing))).toEqual([
+      "probe fetch: GET /x: the response lacks the expected fields:",
+      "  workflow_runs: required",
+    ]);
+  });
+});
