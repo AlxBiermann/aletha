@@ -34,7 +34,7 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [drive-web](./drive-web.md)                       | `trellis drive web open\|click\|type\|fill\|press\|snapshot\|screenshot\|console\|close`, `video start\|chapter\|stop`, `trace start\|stop` | verified |
 | [eslint-node-preset](./eslint-node-preset.md)     | `eslint --config fixtures/eslint-plugin/node-preset.config.mjs <file>` (`@trellis/eslint-plugin`, `configs.node`)                           | verified |
 | [eslint-plugin-bundle](./eslint-plugin-bundle.md) | `eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs <file>` (`tools/vendor/eslint-plugin.mjs` from `pnpm promote`)        | verified |
-| [evidence](./evidence.md)                         | `trellis evidence run\|rerun\|summary\|artifacts`                                                                                           | verified |
+| [evidence](./evidence.md)                         | `trellis evidence run\|rerun\|summary\|artifacts\|page`                                                                                     | verified |
 | [gate-codeowners](./gate-codeowners.md)           | `trellis gate codeowners [--check <file>]`                                                                                                  | verified |
 | [gate-protected-paths](./gate-protected-paths.md) | `trellis gate protected-paths --files-from <file>`                                                                                          | verified |
 | [gate-run](./gate-run.md)                         | `trellis gate run [--config <path>] [--only a,b]`                                                                                           | verified |

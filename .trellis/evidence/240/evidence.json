@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 240,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the evidence drive builds a self-contained, escaped, stable page from the fixture media, refuses a deleted PNG and prints page: none without artifacts",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "^page: none \\(no run registered artifacts\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/240/P1.txt",
+      "sourceHash": "5d4e483ceeaf7e350ac1afb6dd9abb4fcd7077deacde9a3bfa968866c7382a8e",
+      "changeHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732"
+    },
+    {
+      "id": "P2",
+      "claim": "core renders the page with hostile text only escaped, no non-data attribute, the CSP, chapter times, size refusals and stable bytes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence-page.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/240/P2.txt",
+      "sourceHash": "5d4e483ceeaf7e350ac1afb6dd9abb4fcd7077deacde9a3bfa968866c7382a8e",
+      "changeHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732"
+    },
+    {
+      "id": "P3",
+      "claim": "through the CLI the page is written, page: none removes an earlier page, and every build-time refusal exits 1 with one line and leaves no page",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/page.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/240/P3.txt",
+      "sourceHash": "5d4e483ceeaf7e350ac1afb6dd9abb4fcd7077deacde9a3bfa968866c7382a8e",
+      "changeHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732"
+    },
+    {
+      "id": "P4",
+      "claim": "the feature playbook names evidence artifacts and evidence page",
+      "command": "grep -n 'evidence artifacts' .agents/skills/work-ticket/references/feature.md && grep -n 'evidence page' .agents/skills/work-ticket/references/feature.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/240/P4.txt",
+      "sourceHash": "5d4e483ceeaf7e350ac1afb6dd9abb4fcd7077deacde9a3bfa968866c7382a8e",
+      "changeHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate phase is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/240/P5.txt",
+      "sourceHash": "5d4e483ceeaf7e350ac1afb6dd9abb4fcd7077deacde9a3bfa968866c7382a8e",
+      "changeHash": "a0cb8b85be8c0102a10d15d36e0a289ead1a352bfb7a3793c269ea96abeca732"
+    }
+  ]
+}
