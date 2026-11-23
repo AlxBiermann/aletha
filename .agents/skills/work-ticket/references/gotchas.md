@@ -39,10 +39,11 @@ whoever gave you the ticket.
 
 ## Proofs
 
-- A proof runs with colour off, `CI=1` and no GitHub token, and again in CI on plain Ubuntu without
-  network: no `gh`, no `rg` (use `grep`), no temp paths in its output. A proof that writes files or
-  needs its own git branch runs in a scratch copy:
-  `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`.
+- A proof runs with colour off, `CI=1` and no GitHub token, and again in CI without one, so it must
+  not need the network: no `gh`, no `rg` (use `grep`). A proof that writes files or needs its own
+  git branch runs in a scratch copy:
+  `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`, never in a
+  copy you build by hand (a `pnpm` command there rewrites this repo's install, #102).
 - Several words after `--` are quoted and joined; a single argument is run by bash as written. Pass
   a compound command (`&&`, `|`, `$`, quotes) as one argument; when it holds single quotes, through
   a quoted heredoc, so its quotes and `$` survive:
@@ -60,15 +61,14 @@ whoever gave you the ticket.
 - Tests: `pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"` with
   `--expect-output 'Tests +[1-9][0-9]* passed'`. A `-t` filter that matches nothing exits 0, so the
   pass count is the proof.
-- Capture `pnpm gate --phase static` last, after the review record: it includes `review`.
 
 ## Ship
 
 - `.trellis/evidence/<N>/` may be committed with your work or left to `ship`, which commits what is
   left as `chore(evidence): #<N>`. A proof that changes any other file makes `ship` refuse.
-- `ship` merges `origin/main` first and stops on a conflict; while it waits on an armed PR, it
-  stops the same way when `main` changed one of your files. Resolve the conflict by hand, keeping
-  both sides' content in shared files, commit the merge, do a re-review round (`review-pr` skill:
-  the merge's diff, and which hunks came from `main`), then `ship` again.
-- A `ship` that ended while the PR stayed armed: run it again; it picks up where GitHub is and
-  pushes nothing for an unchanged branch.
+- `ship` merges `origin/main` first and stops on a conflict: resolve it by hand, keeping both
+  sides' content in shared files, commit the merge, do a re-review round (`review-pr` skill: the
+  merge's diff, and which hunks came from `main`), then `ship` again.
+- While it waits on an armed PR, `ship` stops when `main` changed lines in or next to your hunks.
+  After a conflict it tells you to merge `origin/main` yourself: go on as above. After a clean
+  merge only the re-review round and another `ship` remain.
