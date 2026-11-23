@@ -59,8 +59,11 @@ status: verified
   over the same range adds nothing and a dismissed signal stays dismissed. It prints the
   `skipped …` lines, one `+ <class> <source>` line per added entry and the summary
   `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment, <f> review finding), <k> already queued; main since <date>`.
-- `correct report` prints `<class> <count>` for every class with at least two entries of which
-  none has a `rule`, most entries first, then by name; `unclassified` and `dismissed` are never
+- `correct report` prints `<class> <count>` for every class with at least two distinct
+  occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
+  occurrences, not entries: sources of one issue or pull request (any comment or review on it),
+  one review record's ticket, or one commit count once, with the function `correct propose`
+  counts with (`features/correct-propose.md`); `unclassified` and `dismissed` are never
   listed, however many entries they have. While `unclassified` entries wait it ends with
   `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
   (`1 entry is`). Nothing when there is neither. Exit 0.
