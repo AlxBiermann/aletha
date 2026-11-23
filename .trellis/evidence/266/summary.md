@@ -26,4 +26,4 @@ none
 
 ## Untested until merge
 
-- The new checks `audit (vite-react)` and `audit (electron)` run in this PR's own `fixtures` workflow; the weekly schedule and pushes to `main` run only after merge.
+- The weekly schedule and pushes to `main` run only after merge. This PR's own `fixtures` run (https://github.com/AlxBiermann/trellis/actions/runs/45231869796) already ran the new checks: `audit (vite-react)` and `audit (electron)` both green, each printing `No known vulnerabilities found` (about 15 s per job), next to green `fixtures (vite-react)` and `fixtures (electron)`.

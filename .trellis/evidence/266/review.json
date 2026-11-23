@@ -23,7 +23,8 @@
       "severity": "nit",
       "file": ".trellis/evidence/266/summary.md",
       "line": 28,
-      "summary": "The ticket asks that the result of this PR's own `audit (vite-react)` and `audit (electron)` runs be noted in summary.md. The summary only lists them as untested because no PR is open yet. Fix: once the PR's fixtures workflow has run, add its result."
+      "summary": "The ticket asks that the result of this PR's own `audit (vite-react)` and `audit (electron)` runs be noted in summary.md. The summary only lists them as untested because no PR is open yet. Fix: once the PR's fixtures workflow has run, add its result.",
+      "resolution": "fixed"
     },
     {
       "severity": "nit",
