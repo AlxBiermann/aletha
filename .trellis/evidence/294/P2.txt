@@ -1,0 +1,1 @@
+    grep -H '^status:' .agents/skills/verify-trellis/features/*.md

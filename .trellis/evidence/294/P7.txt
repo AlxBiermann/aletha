@@ -1,0 +1,8 @@
+.agents/skills/verify-trellis/drivers/zz-one.mjs
+.agents/skills/verify-trellis/features/zz-one.md
+.agents/skills/verify-trellis/drivers/zz-two.mjs
+.agents/skills/verify-trellis/features/zz-two.md
+trellis --version: 0.0.0
+doctor: ready
+.agents/skills/verify-trellis/features/zz-one.md:status: verified
+.agents/skills/verify-trellis/features/zz-two.md:status: verified
