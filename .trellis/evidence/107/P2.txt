@@ -1,0 +1,7 @@
+✖ agents-md
+
+✖ agents-md
+AGENTS.md:70: hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\" …"} with the arguments the script's usage names to a "hooks" event's "hooks" list, or drop the token
+fix: add the enforcer or delete the rule
+
+gate: RED (agents-md)
