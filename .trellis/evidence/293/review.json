@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 293,
+  "reviewer": "omp task Ticket293.Review293",
+  "changedHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 191,
+      "summary": "`collect` grows from about 64 to 72 counted lines, further past the 60-line limit, and the baseline count of 1 for this file hides it; move the history wiring and the `skipped`/`+` printing into a helper so the function shrinks instead of growing.",
+      "resolution": "ticket:#322"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/review.ts",
+      "line": 10,
+      "summary": "`RECORD_PATH` hard-codes `.trellis/evidence/`, and so does the pathspec `:(glob).trellis/evidence/*/review.json` in `packages/cli/src/correct/correct.ts:179`; derive both from `EVIDENCE_ROOT`, as `packages/core/src/metrics.ts:160` does (checklist item 13).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/293/criteria.json",
+      "line": null,
+      "summary": "P4 claims \"both majors of #173\", but its pattern matches only the summary line and `grep -F` exits 0 on a single match, so losing finding-1 or finding-2 would still pass; assert the count (for example `test \"$(grep -cF … ../queue.jsonl)\" -eq 2`) through `ship --criteria-changed` (P1 already pins both, so this matters little).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-collect.ts",
+      "line": 338,
+      "summary": "`collectCorrections` got a new signature in this change but still takes 5 parameters (allowed only by the baseline's `max-params`); put `github` and `skipPaths` into the `history` or an options object.",
+      "resolution": "ticket:#322"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/review.ts",
+      "line": 58,
+      "summary": "A finding or record that is not an object reports zod's default message (`Invalid input: expected object, received array`) rather than a custom one like every other key and Stage 0's `must be an object`; set `error` on `findingSchema` and on the record `strictObject`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 204,
+      "summary": "The types `ReviewFinding`, `ReviewRecord` and `CollectResult` (line 49) are exported from the core index but nothing outside core imports them; drop the exports until a reader needs them (checklist item 14).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.ts",
+      "line": 167,
+      "summary": "Whether `reviewsAddedOn`'s `git log --diff-filter=A` counts a record as added depends on the user's `diff.renames` and `log.showRoot`; pin them (`--no-renames` or `--find-renames`, `-c log.showRoot=true`) as `diffOf` pins its options.",
+      "resolution": "fixed"
+    }
+  ]
+}

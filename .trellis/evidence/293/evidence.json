@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "issue": 293,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver commits the #173 record, an unparsable record and a tagged transcript line; collect adds exactly the two majors of #173, skips the unparsable record naming it, collects nothing from the transcript, and a second run adds nothing",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "\\+ unclassified [0-9a-f]{40}:\\.trellis/evidence/173/review\\.json#finding-2",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/293/P1.txt",
+      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
+      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+    },
+    {
+      "id": "P2",
+      "claim": "The product schema and Stage 0's validateReview agree on every shared case, and both accept every review.json under this repo's .trellis/evidence/",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/review.test.ts packages/cli/src/correct/review-cases.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/293/P2.txt",
+      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
+      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+    },
+    {
+      "id": "P3",
+      "claim": "Severity filter, sources with and without a GitHub origin, the skip of an unparsable record, the evidence folder left out of the comment scan, and idempotence are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts -t 'review record'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/293/P3.txt",
+      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
+      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+    },
+    {
+      "id": "P4",
+      "claim": "This repo's history up to 9ed74c6, collected into a temp queue from a temp clone, gives exactly the 102 review-finding entries and no workaround-comment entry (today 4 from .trellis/evidence/10/review.json), and exactly the two majors of #173",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; git clone -q --no-checkout . \"$d/repo\"; git -C \"$d/repo\" update-ref refs/heads/main 9ed74c612f33136f4645efe2e6e4c85370596780; cli=\"$PWD/packages/cli/src/bin.ts\"; cd \"$d/repo\"; node \"$cli\" correct collect --since 2026-11-17 --file ../queue.jsonl > ../out.txt; grep -v '^+ ' ../out.txt; test \"$(grep -cF '.trellis/evidence/173/review.json#finding-' ../queue.jsonl)\" -eq 2; grep -F '.trellis/evidence/173/review.json#finding-' ../queue.jsonl",
+      "expectExit": 0,
+      "expectOutput": "^correct collect: 102 entries added to \\.\\./queue\\.jsonl \\(0 revert, 0 workaround comment, 102 review finding\\), 0 already queued; main since 2026-11-17$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/293/P4.txt",
+      "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
+      "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
+    }
+  ]
+}
