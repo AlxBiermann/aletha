@@ -302,6 +302,11 @@ const LEFT_ALONE = [
   ],
   ["no auto-merge", pr({ view: { autoMergeRequest: null } }), "auto-merge not enabled"],
   [
+    "auto-merge without enabledBy",
+    pr({ view: { autoMergeRequest: { enabledAt: "now", enabledBy: null } } }),
+    `auto-merge enabled by an unknown login, not @${OWNER}`,
+  ],
+  [
     "auto-merge enabled by app/trellis-ai-workflow-agent",
     pr({ view: { autoMergeRequest: armedBy("app/trellis-ai-workflow-agent") } }),
     `auto-merge enabled by @app/trellis-ai-workflow-agent, not @${OWNER}`,
@@ -495,27 +500,31 @@ const FORBIDDEN =
   /\bPUT\b|\bPOST\b|\bPATCH\b|\bDELETE\b|mutation|pr merge|pr review|pr edit|issue edit/;
 
 /**
- * World `w` with four PRs: #5 behind with only `docs.txt` changed on main (qualifies, would
- * update; its merge state reads UNKNOWN twice), #3 from a non-ticket branch, #9 a draft, #8 with an
- * unresolved thread.
+ * World `w` with five PRs; main changed `docs.txt` and line 10 of `a.txt`. #5 changes line 1 of
+ * `a.txt` (behind; the trial merge keeps its key: would update; its merge state reads UNKNOWN
+ * twice), #6 line 8 (behind; main changed a line next to it: its agent re-ships), #3 is from a
+ * non-ticket branch, #9 a draft, #8 has an unresolved thread.
  */
-function fourPrs(w) {
+function fivePrs(w) {
   const head5 = w.branch("agent/5-five", { "a.txt": lineOne("ONE") });
+  const head6 = w.branch("agent/6-six", { "a.txt": lineAt(7, "EIGHT") });
   const head8 = w.branch("agent/8-eight", { "eight.txt": "8\n" });
   const head9 = w.branch("agent/9-nine", { "nine.txt": "9\n" });
   const head3 = w.branch("docs/three", { "three.txt": "3\n" });
   w.moveMain("docs.txt", "docs changed on main\n");
+  w.moveMain("a.txt", lineAt(9, "TEN"));
   const approved = (head) => [review(OWNER, "APPROVED", head)];
   return stubGh(w, {
     views: {
       9: viewOf(9, "agent/9-nine", head9, { isDraft: true }),
       3: viewOf(3, "docs/three", head3),
       8: viewOf(8, "agent/8-eight", head8),
+      6: viewOf(6, "agent/6-six", head6, { mergeStateStatus: "BEHIND" }),
       5: viewOf(5, "agent/5-five", head5, { mergeStateStatus: "BEHIND" }),
     },
     unknownReads: { 5: 2 },
-    reviews: { 5: approved(head5), 8: approved(head8) },
-    checks: { 5: GREEN, 8: GREEN },
+    reviews: { 5: approved(head5), 6: approved(head6), 8: approved(head8) },
+    checks: { 5: GREEN, 6: GREEN, 8: GREEN },
     threads: { 8: ["true", "false"] },
   });
 }
@@ -523,7 +532,7 @@ function fourPrs(w) {
 describe("dry run: reads only, in a fixed order", () => {
   it("without numbers: oldest PR first, one line each, the count last; no write call, the checkout as before", () => {
     const w = world();
-    const read = fourPrs(w);
+    const read = fivePrs(w);
     const before = w.snapshot();
     const { said, error } = command(w, ["--dry-run"]);
     expect(error).toBeUndefined();
@@ -531,9 +540,10 @@ describe("dry run: reads only, in a fixed order", () => {
       "keep-current: acting as the shared login (a test)",
       "PR #3: not a ticket branch (docs/three)",
       "PR #5 (#5): behind main: would update",
+      "PR #6 (#6): behind main, and main changed a.txt next to its change: its agent re-ships",
       "PR #8 (#8): 1 unresolved review thread: its agent resolves them",
       "PR #9 (#9): draft",
-      "keep-current: 1 of 4 PRs qualify",
+      "keep-current: 2 of 5 PRs qualify",
     ]);
     const calls = read().calls;
     expect(calls.filter((call) => FORBIDDEN.test(call))).toEqual([]);
@@ -546,7 +556,7 @@ describe("dry run: reads only, in a fixed order", () => {
 
   it("a given list keeps its order, each PR once", () => {
     const w = world();
-    const read = fourPrs(w);
+    const read = fivePrs(w);
     const before = w.snapshot();
     const { said } = command(w, ["--dry-run", "9", "5", "3", "9"]);
     expect(said.slice(1)).toEqual([
@@ -563,7 +573,7 @@ describe("dry run: reads only, in a fixed order", () => {
 
   it("a read that fails stops the whole run and prints no PR line", () => {
     const w = world();
-    fourPrs(w);
+    fivePrs(w);
     const { said, error } = command(w, ["--dry-run", "3", "404"]);
     expect(error).toBeInstanceOf(Refusal);
     expect(error.message).toMatch(/^gh pr view 404 -R o\/r --json number,state/);

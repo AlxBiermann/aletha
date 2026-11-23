@@ -70,7 +70,7 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $en
  * case-insensitive); never a prefix or a part, so `<owner>-bot`, `<owner>[bot]` and `app/<owner>`
  * are other accounts. Pure.
  */
-export function isCodeOwner(login, codeOwner) {
+function isCodeOwner(login, codeOwner) {
   if (typeof login !== "string" || typeof codeOwner !== "string") return false;
   return login.toLowerCase() === codeOwner.toLowerCase();
 }
@@ -79,7 +79,7 @@ export function isCodeOwner(login, codeOwner) {
  * The code owner's latest review that decides (neither `COMMENTED` nor `PENDING`) in `reviews`
  * (GitHub's order, oldest first: `{ user: { login }, state, commit_id }`), or null. Pure.
  */
-export function ownerReview(reviews, codeOwner) {
+function ownerReview(reviews, codeOwner) {
   const decisive = reviews.filter(
     (review) =>
       isCodeOwner(review.user?.login, codeOwner) && !SILENT_REVIEW_STATES.has(review.state),
@@ -88,7 +88,7 @@ export function ownerReview(reviews, codeOwner) {
 }
 
 /** The issue of a PR's head (`view`) when it is a ticket branch of this repository, else null. */
-export function ticketIssue(view, prefix) {
+function ticketIssue(view, prefix) {
   if (view.isCrossRepository !== false) return null;
   return issueFromBranch(view.headRefName, prefix);
 }
@@ -124,7 +124,8 @@ function autoMergeRule({ view }, { codeOwner }) {
   if (request === null) return "auto-merge not enabled";
   const login = request.enabledBy?.login;
   if (isCodeOwner(login, codeOwner)) return null;
-  return `auto-merge enabled by @${login ?? "an unknown login"}, not @${codeOwner}`;
+  const by = typeof login === "string" ? `@${login}` : "an unknown login";
+  return `auto-merge enabled by ${by}, not @${codeOwner}`;
 }
 
 function threadRule(pr, options) {
@@ -148,7 +149,7 @@ function dirtyRule({ mergeState }) {
  * The rules in their documented order; the first that returns a reason leaves the PR alone. Each
  * reads only the fields it needs, so a lazy PR (`keepCurrent`) is read no further than that.
  */
-export const RULES = [
+const RULES = [
   openRule,
   baseRule,
   branchRule,
@@ -200,13 +201,13 @@ export function qualify(pr, options) {
 }
 
 /** The output line of one PR: `PR #<n> (#<issue>): <reason>`, the issue only for a ticket branch. */
-export function prLine(view, prefix, verdict) {
+function prLine(view, prefix, verdict) {
   const issue = ticketIssue(view, prefix);
   return `PR #${view.number}${issue === null ? "" : ` (#${issue})`}: ${verdict.reason}`;
 }
 
 /** Whether the live rules of `main` (`GET …/rules/branches/main`) require resolved threads. */
-export function threadResolutionRequired(rules) {
+function threadResolutionRequired(rules) {
   return rules.some(
     (rule) =>
       rule.type === "pull_request" && rule.parameters?.required_review_thread_resolution === true,
@@ -261,11 +262,11 @@ function blobJson(ops, head, path) {
 }
 
 /**
- * The keys the records of ticket `issue` hold at commit `head` (as `recordedKeys` of
- * `tools/review.mjs` reads them from a checkout): each proof run's `changeHash` and the review's
- * `changedHash`.
+ * The keys the records of ticket `issue` hold at commit `head`: each proof run's `changeHash` and
+ * the review's `changedHash`. A twin of `recordedKeys` of `tools/review.mjs`, which reads the same
+ * fields from a checkout: the two change together.
  */
-export function recordedKeysAt(ops, head, issue) {
+function recordedKeysAt(ops, head, issue) {
   const runs = blobJson(ops, head, bundlePath(issue))?.runs;
   const keys = Array.isArray(runs) ? runs.map((run) => run?.changeHash) : [];
   keys.push(blobJson(ops, head, reviewPath(issue))?.changedHash);

@@ -49,7 +49,7 @@ import {
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
 import { shipWait, syncBranch } from "./ticket/catch-up.mjs";
-import { keepCurrent } from "./ticket/keep-current.mjs";
+import { KEEP_CURRENT_USAGE, keepCurrent } from "./ticket/keep-current.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
@@ -197,7 +197,7 @@ const USAGE = `usage:
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
-  node tools/ticket.mjs keep-current --dry-run [<PR>…]
+  ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
