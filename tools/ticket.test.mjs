@@ -19,7 +19,6 @@ import {
   Refusal,
   blockTicket,
   checkStartDecision,
-  checksState,
   criteriaHash,
   criteriaRequired,
   criteriaSection,
@@ -51,7 +50,6 @@ import {
   slug,
   startStatusDecision,
   trustedMainRed,
-  watchVerdict,
 } from "./ticket.mjs";
 import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
 import { textHash } from "./lib/evidence-bundle.mjs";
@@ -59,6 +57,7 @@ import { loadPolicy } from "./lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { appActor } from "./ticket/actor.mjs";
 import { readLiveRuleset, useActor } from "./ticket/github.mjs";
+import { checksState, watchVerdict } from "./ticket/wait.mjs";
 
 const SECTIONS = {
   Goal: "Add a README that points to the PRD.",
