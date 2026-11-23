@@ -1,16 +1,21 @@
-import { PROPOSALS_DIR } from "@trellis/core";
+import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@trellis/core";
 import { Command } from "commander";
 import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
+import { runCorrectFetch } from "./fetch.ts";
+import type { CorrectFetchOptions } from "./fetch.ts";
 import { runPropose } from "./propose.ts";
 import type { ProposeOptions } from "./propose.ts";
 
 const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
 
-/** `trellis correct add|collect|report|propose [--file <path>]`. */
+/**
+ * `trellis correct add|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
+ * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
+ */
 export function correctCommand(): Command {
   const correct = new Command("correct").description(
-    "the correction queue .trellis/corrections.jsonl: record mistakes, collect them, find classes",
+    "the correction queue .trellis/corrections.jsonl: record mistakes, collect them, find classes; fetch GitHub review signals",
   );
   correct
     .command("add")
@@ -53,6 +58,25 @@ export function correctCommand(): Command {
     .option("--file <path>", FILE_HELP)
     .action((file: string, options: ProposeOptions) => {
       process.exitCode = runPropose(file, options);
+    });
+  correct
+    .command("fetch")
+    .description(
+      "write a snapshot of pull requests with their reviews and review threads (links and metadata, no text, no logins) from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only correct command that goes online",
+    )
+    .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
+    .requiredOption("--since <YYYY-MM-DD>", "first UTC day: pull requests updated from then on")
+    .option(
+      "--out <file>",
+      `snapshot file (default: ${CORRECTION_SNAPSHOT_PATH} at the repository root)`,
+    )
+    .option(
+      "--api-url <url>",
+      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
+      DEFAULT_API_URL,
+    )
+    .action(async (options: CorrectFetchOptions) => {
+      process.exitCode = await runCorrectFetch(options);
     });
   return correct;
 }

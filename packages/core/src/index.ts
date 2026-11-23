@@ -63,6 +63,25 @@ export {
   unquoteGitPath,
 } from "./correction-collect.ts";
 export {
+  CORRECTION_SNAPSHOT_PATH,
+  CorrectionSnapshotError,
+  buildCorrectionSnapshot,
+  parseCorrectionSnapshot,
+  serializeCorrectionSnapshot,
+} from "./correction-github.ts";
+export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
+export {
+  CORRECTION_PULLS_QUERY,
+  CORRECTION_REVIEWS_QUERY,
+  CORRECTION_THREADS_QUERY,
+  completeFrom,
+  pageEndsBefore,
+  parseCorrectionPullsPage,
+  parseReviewsPage,
+  parseThreadsPage,
+} from "./correction-github-api.ts";
+export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
+export {
   EVIDENCE_ROOT,
   EvidenceError,
   branchPattern,
