@@ -62,7 +62,7 @@ export const MERGE_TODOS = {
  * owner clicks "Update branch" (#211) or the App updates a bot-approved PR (#271, #311); a push that
  * changes the diff (an agent's commit, a conflict resolution) dismisses every approval (#225).
  */
-export const UPDATE_BRANCH_TODO = `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it.`;
+export const UPDATE_BRANCH_TODO = `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it. Once you have approved and enabled auto-merge, the orchestrator's \`node tools/ticket.mjs keep-current\` updates this PR for you when main moves.`;
 
 /**
  * The fence open after `line`, given the one open before it (`fence`, null: none) and whether the

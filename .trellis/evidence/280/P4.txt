@@ -1,0 +1,3 @@
+✖ P1 output does not match /^nope$/ → .trellis/evidence/999/P1.txt
+day,rate,runs
+2026-11-01,0.5,4
