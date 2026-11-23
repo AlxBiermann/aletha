@@ -1,0 +1,2 @@
+product: gate: RED (format) (exit 1)
+stage0: gate: RED (format) (exit 1)
