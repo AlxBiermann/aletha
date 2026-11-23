@@ -13,7 +13,7 @@ import {
 } from "./lib/evidence-bundle.mjs";
 import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
-import { proofRefusal } from "./lib/proof-command.mjs";
+import { proofRefusal, storedRunRefusals } from "./lib/proof-command.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
 import { sourceHash } from "./lib/source-hash.mjs";
 
@@ -305,7 +305,8 @@ function loadRuns(issue) {
 /**
  * `rerun`: re-executes every proof and rewrites only the runs `rewriteReason` names; the bundle
  * file is written only when one was rewritten. `--refresh` rewrites all. `--check` writes nothing
- * and fails when a run no longer matches its expected exit code or output.
+ * and fails when a run no longer matches its expected exit code or output. A bundle with a run that
+ * runs the test suite (`storedRunRefusals`, #229) is refused before any proof executes.
  */
 function cmdRerun(argv) {
   const extra = argv.filter((a) => a !== "--check" && a !== "--refresh");
@@ -323,9 +324,12 @@ function cmdRerun(argv) {
     }
     throw noBranch(prefix);
   }
+  const stored = loadRuns(issue);
+  const refused = storedRunRefusals(bundlePath(issue), stored);
+  if (refused.length) throw new Failure(`refused, nothing re-run:\n${refused.join("\n")}`);
   let failed = 0;
   let rewritten = 0;
-  const runs = loadRuns(issue).map((r) => {
+  const runs = stored.map((r) => {
     const { exitCode, output } = execute(r.command);
     if (check) {
       if (!report({ ...r, exitCode }, output)) failed++;
