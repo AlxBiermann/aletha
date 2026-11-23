@@ -36,7 +36,7 @@ import {
 } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
-import { ROOT, run } from "./lib/sh.mjs";
+import { ROOT, run, sleep } from "./lib/sh.mjs";
 import { branchKeys, mergeKeepsKey } from "./lib/change-key.mjs";
 import { branchFiles } from "./lib/source-hash.mjs";
 import {
@@ -282,10 +282,6 @@ class UsageError extends Error {}
 
 function say(text) {
   process.stdout.write(`${text}\n`);
-}
-
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /** The clock, sleep and output of `ship`'s wait loops (`tools/ticket/checks.mjs`). */
