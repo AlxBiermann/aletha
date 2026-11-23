@@ -19,6 +19,7 @@ export const fixtures = [
   "corrections/queue/.trellis/corrections.jsonl",
   "corrections/invalid/.trellis/corrections.jsonl",
   "corrections/repo/src/app.js",
+  "corrections/triage/corrections.jsonl",
 ];
 
 /** Lints a queue file with Stage 0's `lintCorrections`; prints the errors as JSON. */
@@ -45,10 +46,30 @@ function expectStage0AcceptsQueue(dir, file) {
   console.log(`tools/gate/checks/corrections.mjs: ${file} ok (${lines} lines)\nok\n`);
 }
 
+/** The line `report` ends with while `count` entries are unclassified. */
+const TRIAGE_LINE = (count) =>
+  `triage: ${count} ${count === 1 ? "entry is" : "entries are"} unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)\n`;
+
+/** Asserts the class and note of every entry in the queue `file` of `dir`, as `<class> <note>`. */
+function expectQueuedNotes(dir, file, expected) {
+  console.log(`## ${file}: every collected entry is unclassified, its note starts with its kind`);
+  const notes = readFileSync(join(dir, file), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+    .map((entry) => `${entry.class} ${entry.note}`);
+  if (JSON.stringify(notes) !== JSON.stringify(expected)) {
+    throw new DriveFailure(
+      `${file} holds ${JSON.stringify(notes)}, expected ${JSON.stringify(expected)}`,
+    );
+  }
+  console.log(`${notes.join("\n")}\nok\n`);
+}
+
 export default function drive() {
   withFixtures(
-    ["corrections/queue", "corrections/invalid", "corrections/repo"],
-    (queue, invalid, repo) => {
+    ["corrections/queue", "corrections/invalid", "corrections/repo", "corrections/triage"],
+    (queue, invalid, repo, triage) => {
       const tag = "HACK";
       const pad = (n) => String(n).padStart(2, "0");
       const localToday = (d = new Date()) =>
@@ -104,6 +125,14 @@ export default function drive() {
         exit: 0,
         out: "flaky-test 2\nmissing-evidence 2\n",
       });
+      expectExact({
+        label:
+          "report lists the real class, never unclassified or dismissed, and counts the triage",
+        args: ["correct", "report", "--file", "corrections.jsonl"],
+        cwd: triage,
+        exit: 0,
+        out: `missing-evidence 2\n${TRIAGE_LINE(3)}`,
+      });
 
       // Fixed identity and dates give the same SHAs on every drive.
       commitAt(repo, "base", "2020-01-01T10:00:00Z", {});
@@ -120,19 +149,30 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ workaround-comment ${hack}:src/app.js:2`,
-          `+ revert ${reverted}`,
-          `correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
+          `+ unclassified ${hack}:src/app.js:2`,
+          `+ unclassified ${reverted}`,
+          `correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround comment), 0 already queued; ${shownSince}`,
           "",
         ].join("\n"),
       });
       expectStage0AcceptsQueue(repo, ".trellis/corrections.jsonl");
+      expectQueuedNotes(repo, ".trellis/corrections.jsonl", [
+        `unclassified workaround comment: ${tag} comment added in src/app.js:2: the API drops the first call`,
+        `unclassified revert: Revert "feat: cache"`,
+      ]);
+      expectExact({
+        label: "report lists no class for collected signals, only the triage count",
+        args: ["correct", "report"],
+        cwd: repo,
+        exit: 0,
+        out: TRIAGE_LINE(2),
+      });
       expectExact({
         label: "a second collect adds nothing: the sources are already queued",
         args: ["correct", "collect", "--since", "2026-01-01"],
         cwd: repo,
         exit: 0,
-        out: `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround-comment), 2 already queued; ${shownSince}\n`,
+        out: `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment), 2 already queued; ${shownSince}\n`,
       });
       expectExact({
         label: "a later --since leaves out the older comment commit",
@@ -140,8 +180,8 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ revert ${reverted}`,
-          "correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround-comment), 0 already queued; main since 2026-11-02",
+          `+ unclassified ${reverted}`,
+          "correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment), 0 already queued; main since 2026-11-02",
           "",
         ].join("\n"),
       });
@@ -152,9 +192,9 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ workaround-comment https://github.com/acme/widgets/blob/${hack}/src/app.js#L2`,
-          `+ revert https://github.com/acme/widgets/commit/${reverted}`,
-          `correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
+          `+ unclassified https://github.com/acme/widgets/blob/${hack}/src/app.js#L2`,
+          `+ unclassified https://github.com/acme/widgets/commit/${reverted}`,
+          `correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment), 0 already queued; ${shownSince}`,
           "",
         ].join("\n"),
       });

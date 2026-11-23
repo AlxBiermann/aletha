@@ -1,0 +1,8 @@
+{"date":"2026-11-01","class":"missing-evidence","source":"https://github.com/acme/widgets/pull/3","note":"Shipped without a proof run.","rule":null}
+{"date":"2026-11-02","class":"unclassified","source":"https://github.com/acme/widgets/commit/1111111111111111111111111111111111111111","note":"revert: Revert \"feat: cache\"","rule":null}
+{"date":"2026-11-03","class":"dismissed","source":"https://github.com/acme/widgets/commit/2222222222222222222222222222222222222222","note":"revert: Revert \"docs: typo\"; a planned rollback, not a mistake.","rule":null}
+{"date":"2026-11-04","class":"missing-evidence","source":"https://github.com/acme/widgets/pull/6","note":"A criterion had no captured run.","rule":null}
+{"date":"2026-11-05","class":"unclassified","source":"https://github.com/acme/widgets/commit/3333333333333333333333333333333333333333","note":"revert: Revert \"feat: retry\"","rule":null}
+{"date":"2026-11-06","class":"dismissed","source":"https://github.com/acme/widgets/blob/4444444444444444444444444444444444444444/src/a.js#L9","note":"workaround comment: XXX comment added in src/a.js:9; a reminder, not a workaround.","rule":null}
+{"date":"2026-11-07","class":"unclassified","source":"https://github.com/acme/widgets/blob/5555555555555555555555555555555555555555/src/b.js#L2","note":"workaround comment: HACK comment added in src/b.js:2: the API drops the first call","rule":null}
+{"date":"2026-11-08","class":"flaky-test","source":"https://github.com/acme/widgets/pull/9","note":"A test depended on the wall clock.","rule":null}

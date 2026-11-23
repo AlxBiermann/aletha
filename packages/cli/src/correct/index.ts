@@ -12,7 +12,10 @@ export function correctCommand(): Command {
   correct
     .command("add")
     .description("append one entry with today's date and rule null")
-    .requiredOption("--class <class>", "kebab-case class of the mistake")
+    .requiredOption(
+      "--class <class>",
+      "kebab-case class of the mistake, unclassified, or dismissed",
+    )
     .requiredOption("--source <source>", "PR, issue, or commit URL")
     .requiredOption("--note <note>", "one sentence")
     .option("--file <path>", FILE_HELP)
@@ -22,7 +25,7 @@ export function correctCommand(): Command {
   correct
     .command("collect")
     .description(
-      "add revert commits and added workaround comments on main since a date; skips known sources",
+      "queue revert commits and added workaround comments on main since a date as unclassified; skips known sources",
     )
     .requiredOption("--since <date>", "YYYY-MM-DD; commits with this committer date or later")
     .option("--file <path>", FILE_HELP)
@@ -31,7 +34,9 @@ export function correctCommand(): Command {
     });
   correct
     .command("report")
-    .description("print `<class> <count>` for each class with 2+ entries and no rule")
+    .description(
+      "print `<class> <count>` for each class with 2+ entries and no rule, then the unclassified count",
+    )
     .option("--file <path>", FILE_HELP)
     .action((options: { file?: string }) => {
       process.exitCode = runCorrect("report", options);

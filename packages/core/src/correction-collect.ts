@@ -1,7 +1,17 @@
+import { UNCLASSIFIED } from "./correction.ts";
 import type { Correction } from "./correction.ts";
 
 /** Tags that mark a workaround when they directly follow a comment marker. */
 export const WORKAROUND_TAGS = ["HACK", "WORKAROUND", "XXX", "FIXME"] as const;
+
+/**
+ * The note prefix of each kind of signal `collect` queues: the class of a collected entry is
+ * `unclassified`, so the note's first words say where it came from. Later sources add theirs here.
+ */
+export const SIGNAL_PREFIXES = {
+  revert: "revert: ",
+  "workaround comment": "workaround comment: ",
+} as const;
 
 // A tag directly after a comment marker that starts the line or follows whitespace (`//`, `#`,
 // `/*`, `<!--`, `--`, `;`), so trailing comments count too, or after a `*` plus whitespace that
@@ -169,7 +179,10 @@ function safeNote(text: string, fallback: string): string {
   return note === "" ? fallback : note;
 }
 
-/** The queue entry for a revert commit; `source` is its GitHub URL, or its SHA without GitHub. */
+/**
+ * The `unclassified` queue entry for a revert commit; `source` is its GitHub URL, or its SHA
+ * without GitHub; the note is `revert: ` and the subject.
+ */
 function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): Correction {
   const source =
     github === null
@@ -177,16 +190,17 @@ function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): C
       : `https://github.com/${github.owner}/${github.repo}/commit/${commit.sha}`;
   return {
     date: commit.date,
-    class: "revert",
+    class: UNCLASSIFIED,
     source,
-    note: safeNote(commit.subject.trim(), `revert commit ${commit.sha}`),
+    note: SIGNAL_PREFIXES.revert + safeNote(commit.subject.trim(), `revert commit ${commit.sha}`),
     rule: null,
   };
 }
 
 /**
- * The queue entry for a workaround comment a commit added; `source` is the GitHub blob URL of the
- * line at that commit, or `<sha>:<path>:<line>` without GitHub.
+ * The `unclassified` queue entry for a workaround comment a commit added; `source` is the GitHub
+ * blob URL of the line at that commit, or `<sha>:<path>:<line>` without GitHub; the note is
+ * `workaround comment: ` and what the comment says.
  */
 function workaroundCorrection(
   commit: CollectedCommit,
@@ -201,21 +215,24 @@ function workaroundCorrection(
       : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${path}#L${line}`;
   return {
     date: commit.date,
-    class: "workaround-comment",
+    class: UNCLASSIFIED,
     source,
-    note: safeNote(
-      `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
-      `${comment.tag} comment added`,
-    ),
+    note:
+      SIGNAL_PREFIXES["workaround comment"] +
+      safeNote(
+        `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
+        `${comment.tag} comment added`,
+      ),
     rule: null,
   };
 }
 
 /**
- * Queue entries for `commits` (oldest first) whose committer date is `since` or later: per revert
- * commit one `revert` entry, then one `workaround-comment` entry per tagged comment line it added
- * outside `skipPaths` (the queue files, which quote collected comments). `diffOf(sha)` returns the
- * commit's `git diff-tree -p -U0` output; it is called only for commits in range.
+ * Queue entries for `commits` (oldest first) whose committer date is `since` or later, all of
+ * class `unclassified`: per revert commit one entry noted `revert: …`, then one entry noted
+ * `workaround comment: …` per tagged comment line it added outside `skipPaths` (the queue files,
+ * which quote collected comments). `diffOf(sha)` returns the commit's `git diff-tree -p -U0`
+ * output; it is called only for commits in range.
  */
 export function collectCorrections(
   commits: readonly CollectedCommit[],

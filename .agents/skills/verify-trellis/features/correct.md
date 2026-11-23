@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/correction*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-18
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -25,26 +25,33 @@ status: verified
 - `correct add --class <c> --source <s> --note <n>` appends one entry with today's local date and
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
-  `<key>: <message>` line per key. All three options are required.
+  `<key>: <message>` line per key. All three options are required. The reserved classes
+  `unclassified` and `dismissed` are accepted like any other.
 - `correct collect --since <YYYY-MM-DD>` reads the whole history of the local branch `main` (merge
   commits skipped, oldest first) and keeps the commits whose committer date, in the committer's
   own time zone (`%cs`), is on or after the date, whatever their order (clock skew) and however
   early the date. Per revert commit (subject starting `Revert "`, or a body line starting
-  `This reverts commit <sha>`) it adds a `revert` entry whose note is the subject (cut as the
-  gotcha on tag words says, or `revert commit <sha>` when nothing remains). Per added line
+  `This reverts commit <sha>`) it adds an entry whose note is `revert: ` and the subject (cut as
+  the gotcha on tag words says, or `revert commit <sha>` when nothing remains). Per added line
   whose tag `HACK`, `WORKAROUND`, `XXX` or `FIXME` directly follows a comment marker (`//`, `#`,
   `/*`, `<!--`, `--`, `;`) at the line start or after whitespace, or a `*` and a space that start
-  the line, it adds a `workaround-comment` entry; the line number is the one in that commit, and
-  the note names tag, path, line and the remark after the tag, never the marker. Renames are
-  detected, so moving a file adds nothing; lines in `.trellis/corrections.jsonl` and in the
-  `--file` queue are never scanned.
+  the line, it adds an entry whose note is `workaround comment: ` and then names tag, path, line
+  and the remark after the tag, never the marker; the line number is the one in that commit.
+  Every collected entry has the class `unclassified`: the note prefix, not the class, says the
+  kind of signal. Renames are detected, so moving a file adds nothing; lines in
+  `.trellis/corrections.jsonl` and in the `--file` queue are never scanned.
 - `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>`, when the
   `origin` remote is on github.com (https, ssh or scp form); otherwise the SHA, or
-  `<sha>:<path>:<line>`. A candidate whose `source` is already in the queue is skipped, so a
-  second run over the same range adds nothing. It prints one `+ <class> <source>` line per added
-  entry and a summary with the added, per-class and already-queued counts.
+  `<sha>:<path>:<line>`. A candidate whose `source` is already in the queue is skipped, whatever
+  that entry's class (also one collected before `unclassified`, with class `revert` or
+  `workaround-comment`), so a second run over the same range adds nothing and a dismissed signal
+  stays dismissed. It prints one `+ <class> <source>` line per added entry and the summary
+  `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment), <k> already queued; main since <date>`.
 - `correct report` prints `<class> <count>` for every class with at least two entries of which
-  none has a `rule`, most entries first, then by name; nothing when there is none. Exit 0.
+  none has a `rule`, most entries first, then by name; `unclassified` and `dismissed` are never
+  listed, however many entries they have. While `unclassified` entries wait it ends with
+  `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
+  (`1 entry is`). Nothing when there is neither. Exit 0.
 
 ## How to get to it (user POV)
 
@@ -53,26 +60,32 @@ From anywhere in the repo, after a human corrected an agent:
     trellis correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note "Shipped without a proof run."
 
 Once a week, to pull reverts and new workaround comments from `main`:
-`trellis correct collect --since 2026-11-01`. To see which classes the `correct` skill must turn
-into an enforcing ticket: `trellis correct report`. During development the command is
+`trellis correct collect --since 2026-11-01`; then give each new `unclassified` line a class or
+`dismissed` by editing the queue (`.agents/skills/correct/references/triage.md`). To see which
+classes the `correct` skill must turn into an enforcing ticket, and how many lines still wait for
+triage: `trellis correct report`. During development the command is
 `node packages/cli/src/bin.ts correct …`. A user sees one confirmation line per command, the
-added entries, or the class lines.
+added entries, or the class lines and the triage line.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs correct`. It copies
 `fixtures/corrections/queue/` (two unenforced `missing-evidence` entries, two enforced
 `guard-parses-shell-loosely` entries, one `flaky-test`), `fixtures/corrections/invalid/` (line 2
-has class `Missing Evidence`) and `fixtures/corrections/repo/` into `trellis-verify-*` temp
-directories, makes each a git repo, and asserts: `report` prints exactly `missing-evidence 2`;
-`add` appends a `flaky-test` line with today's date that Stage 0's `lintCorrections` accepts, after
-which `report` prints both classes. In the repo copy it commits, with fixed dates and identity (so
-fixed SHAs), a base, a commit adding a tagged trailing comment on line 2 of `src/app.js`, and a
-change plus its `git revert`; then `collect --since 2026-01-01` adds exactly those two entries
-(Stage 0 accepts them), a second run adds none, `--since 2026-11-02` leaves the comment commit
-out, a GitHub `origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the
-invalid copy `report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:` and the
-queue stays byte-identical. The shared validator cases live in `fixtures/corrections/cases.json`.
+has class `Missing Evidence`), `fixtures/corrections/repo/` and `fixtures/corrections/triage/`
+(two `missing-evidence`, three `unclassified`, two `dismissed` entries, one `flaky-test`) into
+`trellis-verify-*` temp directories, makes the first three git repos, and asserts: `report` prints
+exactly `missing-evidence 2`; `add` appends a `flaky-test` line with today's date that Stage 0's
+`lintCorrections` accepts, after which `report` prints both classes; on the triage queue `report`
+prints exactly `missing-evidence 2` and `triage: 3 entries are unclassified; …`. In the repo copy
+it commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
+trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
+`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (Stage 0 accepts
+them; their notes start `workaround comment: ` and `revert: `), `report` prints only the triage
+line for two, a second run adds none, `--since 2026-11-02` leaves the comment commit out, a GitHub
+`origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the invalid copy
+`report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:` and the queue stays
+byte-identical. The shared validator cases live in `fixtures/corrections/cases.json`.
 
 ## Gotchas
 
@@ -86,8 +99,9 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
 - A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
-  runtime for the same reason. A collected note (comment remark or revert subject) is clipped to
-  200 characters and then cut before its first tagged marker, so the note holds none; the
+  runtime for the same reason. The text of a collected note after its kind prefix (`revert: `,
+  `workaround comment: `), the comment remark or revert subject, is clipped to 200 characters and
+  then cut before its first tagged marker, so the note holds none; the
   `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds one
   (without a GitHub origin), in a committed queue other than the one being collected, is collected
   like any other file's line.
