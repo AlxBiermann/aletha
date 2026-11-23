@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 284,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule rejects every effect form and accepts the allowed ones, JS, JSX, TS and TSX",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-use-effect.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P1.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P2",
+      "claim": "The message contract covers every preset and names a preset rule the plugin lacks",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts -t \"message contract\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P2.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P3",
+      "claim": "The preset rejects the reference app's effect with the fix in its message",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/react-preset.config.mjs fixtures/reference/vite-react/src/App.jsx",
+      "expectExit": 1,
+      "expectOutput": "useEffect.*Fix: .*trellis/no-use-effect",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/284/P3.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P4",
+      "claim": "The preset passes the reference app's entry, and the file is really linted",
+      "command": "pnpm exec eslint --max-warnings 0 --config fixtures/eslint-plugin/react-preset.config.mjs fixtures/reference/vite-react/src/main.jsx",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P4.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P5",
+      "claim": "The driver asserts every fixture report, the layer exemption and both reference files",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs eslint-react-preset",
+      "expectExit": 0,
+      "expectOutput": "drive eslint-react-preset: ok",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P5.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P6",
+      "claim": "The node preset still drives as before",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs eslint-node-preset",
+      "expectExit": 0,
+      "expectOutput": "drive eslint-node-preset: ok",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P6.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/284/P7.txt",
+      "sourceHash": "5f12012e89d2f68fa558e09a5354f9c3178aefa5e2b192203626b68390d56b3a",
+      "changeHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13"
+    }
+  ]
+}
