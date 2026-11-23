@@ -25,7 +25,7 @@ export function correctCommand(): Command {
   correct
     .command("collect")
     .description(
-      "queue revert commits and added workaround comments on main since a date as unclassified; skips known sources",
+      "queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; skips known sources",
     )
     .requiredOption("--since <date>", "YYYY-MM-DD; commits with this committer date or later")
     .option("--file <path>", FILE_HELP)

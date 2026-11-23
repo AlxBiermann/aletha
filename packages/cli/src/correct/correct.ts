@@ -16,10 +16,11 @@ import {
   parseCommitLog,
   parseCorrection,
   parseCorrectionQueue,
+  parseReviewAdditions,
   queueAppendix,
   unenforcedClasses,
 } from "@trellis/core";
-import type { Correction } from "@trellis/core";
+import type { AddedReview, Correction } from "@trellis/core";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
@@ -159,6 +160,34 @@ export interface CollectOptions {
   readonly file?: string | undefined;
 }
 
+/**
+ * Reads the review records (`.trellis/evidence/<N>/review.json`) each commit of `ref` added, by
+ * SHA, in one `git log`; the record's text is read at that commit only when asked for.
+ */
+function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview[] {
+  const log = git(
+    [
+      "-c",
+      "log.showSignature=false",
+      "log",
+      ref,
+      "--no-merges",
+      "--diff-filter=A",
+      "--name-only",
+      "--format=%x00%H",
+      "--",
+      ":(glob).trellis/evidence/*/review.json",
+    ],
+    root,
+  );
+  const added = parseReviewAdditions(log ?? "");
+  return (sha) =>
+    (added.get(sha) ?? []).map((path) => ({
+      path,
+      text: git(["cat-file", "blob", `${sha}:${path}`], root) ?? "",
+    }));
+}
+
 function collect({ since, file }: CollectOptions): void {
   if (!isIsoDate(since)) {
     throw new CorrectFailure([
@@ -218,9 +247,17 @@ function collect({ since, file }: CollectOptions): void {
     repoRelative(root, queue.path) ?? CORRECTIONS_PATH,
   ]);
   const commits = parseCommitLog(log ?? "");
-  const candidates = collectCorrections(commits, since, diffOf, github, queuePaths);
+  const history = { diff: diffOf, addedReviews: reviewsAddedOn(ref, root) };
+  const { entries: candidates, skipped } = collectCorrections(
+    commits,
+    since,
+    history,
+    github,
+    queuePaths,
+  );
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
+  for (const line of skipped) console.log(`skipped ${line}`);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);
   console.log(
     `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${countsByKind(added)}), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
