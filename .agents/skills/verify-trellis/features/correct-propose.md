@@ -86,3 +86,8 @@ untracked files included), every ref, `HEAD` and the queue's bytes are as before
   depth as `not a commit of this repository`. CI's `gate-exec` checks out with `fetch-depth: 0`.
 - The proposal's `rule` may already sit on entries of the class: a proposal stays valid after its
   correction shipped and the entries got that rule.
+- `packages/cli/src/correct/index.ts` registers every `correct` subcommand: a change to another
+  one's options (as #298's `collect --github`) drifts this map; drive `correct-propose` again. The
+  entries `collect --github` queues link to a pull request (`…/pull/<n>`, `…#pullrequestreview-…`,
+  `…#discussion_r…`), so on github.com all GitHub signals of one pull request are one occurrence;
+  links of a GitHub Enterprise Server snapshot are each an occurrence of their own.

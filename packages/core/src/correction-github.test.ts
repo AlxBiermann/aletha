@@ -8,14 +8,16 @@ import {
   GithubResponseError,
   buildCorrectionSnapshot,
   completeFrom,
+  newCorrections,
   pageEndsBefore,
   parseCorrectionPullsPage,
   parseCorrectionSnapshot,
   parseReviewsPage,
   parseThreadsPage,
   serializeCorrectionSnapshot,
+  snapshotCorrections,
 } from "./index.ts";
-import type { CollectedPull } from "./index.ts";
+import type { CollectedPull, CorrectionSnapshot } from "./index.ts";
 
 const PULL = "https://github.com/acme/widgets/pull";
 const FETCHED_AT = "2026-11-23T12:00:00Z";
@@ -400,5 +402,176 @@ describe("buildCorrectionSnapshot", () => {
       pulls: [pull(3, "2026-11-04T00:00:00Z", { state: "merged" })],
     };
     expect(() => buildCorrectionSnapshot(data)).toThrow(CorrectionSnapshotError);
+  });
+});
+
+type Review = CollectedPull["reviews"][number];
+type Thread = CollectedPull["threads"][number];
+
+const review = (
+  n: number,
+  id: number,
+  at: string,
+  state: Review["state"],
+  author: Review["author"],
+) => ({
+  url: `${PULL}/${String(n)}#pullrequestreview-${String(id)}`,
+  state,
+  submittedAt: at,
+  author,
+});
+
+const thread = (
+  n: number,
+  id: number,
+  at: string,
+  line: number | null,
+  author: Thread["author"],
+) => ({
+  url: `${PULL}/${String(n)}#discussion_r${String(id)}`,
+  createdAt: at,
+  path: "src/app.ts",
+  line,
+  author,
+});
+
+const closed = (at: string) => ({ state: "closed" as const, closedAt: at });
+
+/** A checked snapshot since 2026-11-01 of `pulls`. */
+function snapshotOf(...pulls: CollectedPull[]): CorrectionSnapshot {
+  return buildCorrectionSnapshot({
+    repo: "acme/widgets",
+    since: "2026-11-01",
+    fetchedAt: FETCHED_AT,
+    pulls,
+  });
+}
+
+const LATE = "2026-11-22T00:00:00Z";
+
+/**
+ * One signal of each kind that counts on agent PRs #3 (closed) and #4 (open), and on #4, #6 (a
+ * `smoke/` probe, closed) and #7 (merged) each kind that does not.
+ */
+function mixedSnapshot(): CorrectionSnapshot {
+  const at = (hour: number) => `2026-11-19T${String(hour).padStart(2, "0")}:00:00Z`;
+  return snapshotOf(
+    pull(3, LATE, { ...closed("2026-11-20T23:30:00Z"), headRefName: "agent/3-retry" }),
+    pull(4, LATE, {
+      reviews: [
+        review(4, 11, at(1), "CHANGES_REQUESTED", "bot"),
+        review(4, 12, at(2), "CHANGES_REQUESTED", "pr-author"),
+        review(4, 13, at(3), "CHANGES_REQUESTED", "unknown"),
+        review(4, 14, at(4), "CHANGES_REQUESTED", "human"),
+        review(4, 15, at(5), "APPROVED", "human"),
+        review(4, 16, at(6), "COMMENTED", "human"),
+        review(4, 17, at(7), "DISMISSED", "human"),
+      ],
+      threads: [
+        thread(4, 21, at(1), 9, "bot"),
+        thread(4, 22, at(2), 9, "pr-author"),
+        thread(4, 23, at(3), 9, "unknown"),
+        thread(4, 24, at(4), 12, "human"),
+        thread(4, 25, at(5), null, "human"),
+      ],
+    }),
+    pull(6, LATE, {
+      ...closed(at(9)),
+      headRefName: "smoke/protected",
+      reviews: [review(6, 31, at(8), "CHANGES_REQUESTED", "human")],
+      threads: [thread(6, 32, at(8), 1, "human")],
+    }),
+    pull(7, LATE, {
+      state: "merged",
+      closedAt: at(10),
+      mergedAt: at(10),
+      reviews: [review(7, 41, at(9), "APPROVED", "human")],
+    }),
+  );
+}
+
+describe("snapshotCorrections (github signals)", () => {
+  it("queues the human change request, the human thread starts and the close of agent PRs, nothing else", () => {
+    expect(snapshotCorrections(mixedSnapshot(), "2026-11-01", "agent/")).toEqual([
+      {
+        date: "2026-11-20",
+        class: "unclassified",
+        source: `${PULL}/3`,
+        note: "closed agent PR: #3 (agent/3-retry) closed without merge",
+        rule: null,
+      },
+      {
+        date: "2026-11-19",
+        class: "unclassified",
+        source: `${PULL}/4#pullrequestreview-14`,
+        note: "changes requested: on agent PR #4",
+        rule: null,
+      },
+      {
+        date: "2026-11-19",
+        class: "unclassified",
+        source: `${PULL}/4#discussion_r24`,
+        note: "review comment: on agent PR #4 at src/app.ts:12",
+        rule: null,
+      },
+      {
+        date: "2026-11-19",
+        class: "unclassified",
+        source: `${PULL}/4#discussion_r25`,
+        note: "review comment: on agent PR #4 at src/app.ts",
+        rule: null,
+      },
+    ]);
+  });
+
+  it("dates each signal by the UTC date of its own instant and leaves out those before since", () => {
+    const snapshot = snapshotOf(
+      pull(3, LATE, closed("2026-11-09T23:59:59Z")),
+      pull(4, LATE, closed("2026-11-10T00:00:00Z")),
+      pull(5, LATE, {
+        reviews: [review(5, 11, "2026-11-09T23:00:00Z", "CHANGES_REQUESTED", "human")],
+        threads: [thread(5, 21, "2026-11-10T23:30:00Z", 1, "human")],
+      }),
+    );
+    const entries = snapshotCorrections(snapshot, "2026-11-10", "agent/");
+    expect(entries.map(({ date, source }) => `${date} ${source}`)).toEqual([
+      `2026-11-10 ${PULL}/4`,
+      `2026-11-10 ${PULL}/5#discussion_r21`,
+    ]);
+  });
+
+  it("takes the agent branch prefix it is given; other pulls give nothing", () => {
+    const snapshot = snapshotOf(
+      pull(3, LATE, { ...closed("2026-11-20T10:00:00Z"), headRefName: "bot/3-x" }),
+      pull(4, LATE, { ...closed("2026-11-20T10:00:00Z"), headRefName: "agent/4-x" }),
+    );
+    expect(snapshotCorrections(snapshot, "2026-11-01", "bot/").map((e) => e.source)).toEqual([
+      `${PULL}/3`,
+    ]);
+    expect(snapshotCorrections(snapshot, "2026-11-01", "agents/")).toEqual([]);
+  });
+
+  it("notes hold the kind, PR number, branch, path and line, never a login or text", () => {
+    const notes = snapshotCorrections(mixedSnapshot(), "2026-11-01", "agent/").map((e) => e.note);
+    for (const note of notes) {
+      expect(note).toMatch(
+        /^(?:changes requested: on agent PR #\d+|review comment: on agent PR #\d+ at src\/app\.ts(?::\d+)?|closed agent PR: #\d+ \(agent\/[\w-]+\) closed without merge)$/,
+      );
+    }
+  });
+
+  it("keeps every source on a later fetch of the same pull requests; only a new review is new", () => {
+    const first = snapshotCorrections(mixedSnapshot(), "2026-11-01", "agent/");
+    const later = structuredClone(mixedSnapshot());
+    const four = later.pulls.find((p) => p.number === 4);
+    four?.reviews.push(review(4, 18, "2026-11-21T09:00:00Z", "CHANGES_REQUESTED", "human"));
+    const refetched = snapshotCorrections(
+      parseCorrectionSnapshot({ ...later, fetchedAt: "2026-11-24T12:00:00Z" }),
+      "2026-11-01",
+      "agent/",
+    );
+    expect(newCorrections(first, refetched).map((e) => e.source)).toEqual([
+      `${PULL}/4#pullrequestreview-18`,
+    ]);
   });
 });

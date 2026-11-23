@@ -67,9 +67,11 @@ export type { AddedReview, CommitHistory } from "./correction-collect.ts";
 export {
   CORRECTION_SNAPSHOT_PATH,
   CorrectionSnapshotError,
+  GITHUB_SIGNAL_PREFIXES,
   buildCorrectionSnapshot,
   parseCorrectionSnapshot,
   serializeCorrectionSnapshot,
+  snapshotCorrections,
 } from "./correction-github.ts";
 export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
 export {
