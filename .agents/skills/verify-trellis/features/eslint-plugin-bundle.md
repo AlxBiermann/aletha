@@ -23,7 +23,8 @@ status: verified
   position, severity, rule id, message id and text, on every fixture of every preset
   (`fixtures/eslint-plugin/<preset>/`), each linted with that preset's config.
 - Every preset the sources export needs its fixture folder and both configs (sources and bundle);
-  within a preset's folder each of its rules reports at least once and one fixture lints clean.
+  within a preset's folder each of its rules reports at least once, and its `clean.*` fixture
+  (directly in the folder, where no config entry switches a rule off) lints clean.
 - The bundle lags the sources by design: a plugin change without a promote leaves the bundle as it
   was; `pnpm promote --check` names it (`tools/vendor/eslint-plugin.mjs differs …`). The gate
   config that loads the bundle (`eslint.config.ratchet.js`, #171) sees the promoted plugin, never
@@ -56,9 +57,9 @@ gate check `ratchet` loads the bundle through `TRELLIS_ESLINT_PLUGIN` (#171) and
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs eslint-plugin-bundle`. First it imports
 the bundle under `--no-experimental-strip-types` and the sources with type stripping and asserts
-equal exports (`meta`, rule names, and per entry of `configs` its name, rules, `files`, `ignores`
-and whether it registers its own plugin as `trellis`), and that every preset of the bundle
-registers itself. A control case imports the sources under `--no-experimental-strip-types` and
+equal exports (`meta`, rule names, and per entry of `configs` its sorted keys, name, rules,
+`files`, `ignores` and whether it registers its own plugin as `trellis`), and that every preset of
+the bundle registers itself. A control case imports the sources under `--no-experimental-strip-types` and
 requires it to fail (`ERR_UNKNOWN_FILE_EXTENSION`), so the flag is known to switch type stripping
 off. Then, for every preset the sources' `configs` name (not a list in the driver), it requires
 `fixtures/eslint-plugin/<preset>/`, `fixtures/eslint-plugin/<preset>-preset.config.mjs` and
@@ -68,8 +69,9 @@ the repo root on every JS and TS file of the folder, recursively and sorted, twi
 source config (type stripping) and with the bundle config under `node --no-experimental-strip-types`.
 It asserts the same exit code and the same messages (`line:column-endLine:endColumn`, severity,
 rule id, message id, text), no message without a rule id, that each rule of the preset reports on
-one of its fixtures, that one fixture lints clean, and that every rule of the plugin reports
-somewhere. All failures are listed together; the last line counts the fixtures.
+one of its fixtures, that the preset's `clean.*` fixture exists and lints clean (exit 0, no
+message), and that every rule of the plugin reports somewhere. All failures are listed together;
+the last line counts the fixtures.
 
 ## Gotchas
 
@@ -82,6 +84,7 @@ somewhere. All failures are listed together; the last line counts the fixtures.
   loads the bundle.
 - The bundle config still takes `typescript-eslint`'s parser from the consumer's `node_modules`:
   the bundle holds only the plugin, not ESLint or a parser.
-- A new preset fails the drive until it has a fixture folder and a bundle config here: the preset
-  list comes from the sources' `configs`, so it cannot be left out by omission. Doctor checks only
-  the three presets the driver's `fixtures` list names.
+- A new preset fails the drive until it has a fixture folder with a `clean.*` fixture and a bundle
+  config here: the preset list comes from the sources' `configs`, so it cannot be left out by
+  omission. Doctor checks only the presets in the driver's `PRESETS` list: extend it with the
+  preset.

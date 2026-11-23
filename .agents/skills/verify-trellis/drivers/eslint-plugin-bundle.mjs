@@ -11,7 +11,12 @@ const BUNDLE = "tools/vendor/eslint-plugin.mjs";
 const NO_STRIP = "--no-experimental-strip-types";
 const UNKNOWN_EXTENSION = "ERR_UNKNOWN_FILE_EXTENSION";
 const LINTABLE = /\.[cm]?[jt]sx?$/;
-/** The presets the plugin has today, for `doctor`; the drive itself takes them from `configs`. */
+/** A preset's clean fixture, directly in its folder: no config entry scopes it, so it must pass. */
+const CLEAN = /^clean\.[cm]?[jt]sx?$/;
+/**
+ * The presets the plugin has today, for `doctor` only: add a new preset here too, so `doctor`
+ * checks its fixture paths. The drive itself takes the presets from the sources' `configs`.
+ */
 const PRESETS = ["node", "react", "electron"];
 
 /** Per preset: its fixture folder, the source config and the bundle config, relative to `fixtures/`. */
@@ -25,13 +30,16 @@ function presetPaths(preset) {
 
 export const fixtures = PRESETS.flatMap((preset) => Object.values(presetPaths(preset)));
 
-/** What a plugin module exports, as JSON: meta, rule names, and every preset with its registration. */
+/**
+ * What a plugin module exports, as JSON: meta, rule names, and every preset with its keys, its
+ * registration and the values of the keys a preset has today.
+ */
 const DESCRIBE = (path) =>
   [
     `const { default: p } = await import(${JSON.stringify(`./${path}`)});`,
     "const configs = Object.fromEntries(Object.entries(p.configs).map(([key, c]) => [key,",
-    "  { name: c.name, rules: c.rules, registersItself: c.plugins?.trellis === p,",
-    "    files: c.files, ignores: c.ignores }]));",
+    "  { keys: Object.keys(c).sort(), name: c.name, rules: c.rules,",
+    "    registersItself: c.plugins?.trellis === p, files: c.files, ignores: c.ignores }]));",
     "console.log(JSON.stringify({ meta: p.meta, rules: Object.keys(p.rules).sort(), configs }));",
   ].join("\n");
 
@@ -140,22 +148,24 @@ function missingPaths(preset, paths) {
 
 /**
  * Drives one preset: every fixture of its folder, source against bundle. Its own rules must each
- * report on one of them and one fixture must lint clean. `{ failures, files, rules }`.
+ * report on one of them, and its `clean.*` fixture must lint clean. `{ failures, files, rules }`.
  */
 function drivePreset(preset, ruleIds) {
   const paths = presetPaths(preset);
   const missing = missingPaths(preset, paths);
   if (missing.length > 0) return { failures: missing, files: [], rules: [] };
   const files = lintableFiles(paths.dir);
-  const linted = files.map((file) => compareFixture(file, paths));
+  const linted = files.map((file) => ({ file, ...compareFixture(file, paths) }));
   const failures = linted.flatMap((result) => result.failures);
   const seen = new Set(linted.flatMap((result) => result.rules));
   const silent = ruleIds.filter((rule) => !seen.has(rule));
   if (silent.length > 0) {
     failures.push(`fixtures: no fixture of fixtures/${paths.dir}/ triggers ${silent.join(", ")}`);
   }
-  if (!linted.some((result) => result.clean)) {
-    failures.push(`fixtures: no fixture of fixtures/${paths.dir}/ lints clean`);
+  const prefix = `fixtures/${paths.dir}/`;
+  const clean = linted.filter((result) => CLEAN.test(result.file.slice(prefix.length)));
+  if (clean.length === 0 || !clean.every((result) => result.clean)) {
+    failures.push(`fixtures: ${prefix}clean.* is missing or does not lint clean`);
   }
   return { failures, files, rules: [...seen] };
 }
