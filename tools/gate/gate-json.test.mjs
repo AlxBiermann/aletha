@@ -8,6 +8,7 @@ import { CHECKS } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const CONFIG_FILE = ".trellis/gate.json";
+// Pinned here, not read from tools/hooks/stop.mjs, which #246 deletes: today's stop-hook values.
 /** Stage 0's stop-hook limit for the whole gate, in seconds (`GATE_TIMEOUT_MS`, tools/hooks/stop.mjs). */
 const BUDGET_SECONDS = 150;
 /** Stage 0's stop-hook next step (tools/hooks/stop.mjs), with the product's `{issue}` placeholder. */
@@ -198,6 +199,12 @@ describe("rejecting cases", () => {
     ]);
     const added = withRow("typecheck", (row) => ({ ...row, fix: "x" }));
     expect(gateJsonProblems(added, CHECKS)).toEqual(["row typecheck: fix x, Stage 0 has (none)"]);
+    const dropped = withRow("skills", (row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => key !== "fix")),
+    );
+    expect(gateJsonProblems(dropped, CHECKS)).toEqual([
+      "row skills: fix (none), Stage 0 has correct the SKILL.md frontmatter",
+    ]);
   });
 
   it("a row that narrows its check with files", () => {
@@ -211,6 +218,24 @@ describe("rejecting cases", () => {
       "unexpected key extra",
       "budgetSeconds 120, Stage 0's stop hook allows 150",
       `stop {"next":"stop"}, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
+    ]);
+  });
+
+  it("another schema version", () => {
+    const config = { ...mirror(CHECKS), schema: 2 };
+    expect(gateJsonProblems(config, CHECKS)).toEqual(["schema 2, expected 1"]);
+  });
+
+  it("no stop, or a stop with another key", () => {
+    const missing = Object.fromEntries(
+      Object.entries(mirror(CHECKS)).filter(([key]) => key !== "stop"),
+    );
+    expect(gateJsonProblems(missing, CHECKS)).toEqual([
+      `stop undefined, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
+    ]);
+    const extra = { ...mirror(CHECKS), stop: { next: STOP_NEXT, run: "x" } };
+    expect(gateJsonProblems(extra, CHECKS)).toEqual([
+      `stop {"next":${JSON.stringify(STOP_NEXT)},"run":"x"}, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
     ]);
   });
 });

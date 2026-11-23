@@ -333,11 +333,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
   off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
   `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
-  without its check, another order, phase, command or fix, another budget or next step is red, so
-  a gate run over the file cannot lose a check `pnpm gate` has or run it in the other phase; a new
-  Stage 0 check brings its row in the same PR. Nothing reads the file yet: the vendored bundle on
-  `main` was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source
-  CLI runs it, in #245's parity proofs. The order:
+  without its check, another order, phase, command or fix is red, and so is a budget or next step
+  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
+  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
+  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
+  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
+  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
+  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
+  it, in #245's parity proofs. The order:
   1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
      an advisory local layer that already runs from the working tree; what it loads of that tree
      (bundle, config, the Stage 0 scripts the rows name) is protected.
