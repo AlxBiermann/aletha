@@ -1,11 +1,19 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
-import { commandArgs, commandText, fetchVerdict } from "./metrics-fetch.mjs";
+import {
+  NEXT,
+  commandArgs,
+  commandText,
+  fetchVerdict,
+  limitNote,
+  listingOutcome,
+  outArg,
+} from "./metrics-fetch.mjs";
 
 const WRAPPER = join(ROOT, "tools", "ci", "metrics-fetch.mjs");
 const CLI = join(ROOT, "packages", "cli", "src", "bin.ts");
@@ -18,43 +26,43 @@ const FETCHED =
   "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snap.json";
 const JOBS_LIMIT = `rate limit reached: 1 runs without jobs; fetch again after ${RESET}`;
 const LIST_LIMIT = `metrics fetch: POST /graphql: 403 rate limit reached after 1 API calls; it resets at ${RESET}; not retried`;
+const NOTHING = `metrics fetch: nothing written: no part of the range was complete; snap.json stays as it was; run the same command again after ${RESET}`;
+const WROTE =
+  "metrics fetch: wrote snap.json for 2026-11-22 to 2026-11-23 only (0 merged PRs and 0 workflow runs (0 attempts, jobs of 0 runs)); run the same command again after 2026-11-23T13:00:00.000Z for the range from 2026-11-01";
 
 describe("fetchVerdict", () => {
-  it("passes a complete fetch without a note", () => {
+  it("passes a complete fetch", () => {
     const stdout = `${FETCHED}\nreused 0 runs\n6 API calls\n`;
     expect(fetchVerdict({ code: 0, stdout, stderr: "" })).toEqual({
       code: 0,
+      stop: null,
+      lines: [],
       annotation: null,
-      note: [],
     });
   });
 
-  it("passes a fetch the rate limit stopped in the jobs calls, with a warning and a note", () => {
+  it("passes a fetch the rate limit stopped in the jobs calls, with a warning", () => {
     const stdout = `${FETCHED}\nreused 0 runs\n6 API calls\n${JOBS_LIMIT}\n`;
-    const verdict = fetchVerdict({ code: 0, stdout, stderr: "" });
-    expect(verdict.code).toBe(0);
-    expect(verdict.annotation).toBe(
-      `::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}`,
-    );
-    expect(verdict.note).toContain(JOBS_LIMIT);
-    expect(verdict.note[0]).toBe("### Metrics fetch stopped at GitHub's rate limit");
+    expect(fetchVerdict({ code: 0, stdout, stderr: "" })).toEqual({
+      code: 0,
+      stop: "jobs",
+      lines: [JOBS_LIMIT],
+      annotation: `::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}`,
+    });
   });
 
-  it("passes a fetch the rate limit stopped in a listing, with what it wrote or that it wrote nothing", () => {
-    for (const second of [
-      "metrics fetch: wrote snap.json for 2026-11-22 to 2026-11-23 only (0 merged PRs and 0 workflow runs (0 attempts, jobs of 0 runs)); run the same command again after 2026-11-23T13:00:00.000Z for the range from 2026-11-01",
-      "metrics fetch: nothing written: no part of the range was complete; snap.json stays as it was; run the same command again after 2026-11-23T13:00:00.000Z",
-    ]) {
-      const verdict = fetchVerdict({ code: 1, stdout: "", stderr: `${LIST_LIMIT}\n${second}\n` });
-      expect(verdict.code).toBe(0);
-      expect(verdict.annotation).toBe(
-        `::warning::metrics fetch stopped at the rate limit: ${LIST_LIMIT} ${second}`,
-      );
-      expect(verdict.note).toEqual(expect.arrayContaining([LIST_LIMIT, second]));
+  it("passes a fetch the rate limit stopped in a listing, whether it wrote or not", () => {
+    for (const second of [WROTE, NOTHING]) {
+      expect(fetchVerdict({ code: 1, stdout: "", stderr: `${LIST_LIMIT}\n${second}\n` })).toEqual({
+        code: 0,
+        stop: "listing",
+        lines: [LIST_LIMIT, second],
+        annotation: `::warning::metrics fetch stopped at the rate limit: ${LIST_LIMIT} ${second}`,
+      });
     }
   });
 
-  it("fails every other outcome, with no note", () => {
+  it("fails every other outcome", () => {
     const cases = [
       [
         { code: 1, stdout: "", stderr: "metrics fetch: POST /graphql: 401 Bad credentials\n" },
@@ -69,8 +77,9 @@ describe("fetchVerdict", () => {
     for (const [result, why] of cases) {
       expect(fetchVerdict(result)).toEqual({
         code: 1,
+        stop: null,
+        lines: [],
         annotation: `::error::metrics fetch failed: ${why}`,
-        note: [],
       });
     }
   });
@@ -78,12 +87,61 @@ describe("fetchVerdict", () => {
   it("escapes what a workflow command would read as its end or an escape", () => {
     expect(commandText("50% done\r\nnext")).toBe("50%25 done%0D%0Anext");
   });
+});
 
-  it("takes the command after `--` only", () => {
+describe("listingOutcome", () => {
+  const snap = (since, fetchedAt = "2026-11-22T05:40:00Z") =>
+    JSON.stringify({ schema: 1, since, fetchedAt });
+
+  it("tells no snapshot from an unchanged one", () => {
+    expect(listingOutcome(null, null)).toEqual({ outcome: "none", restore: false });
+    expect(listingOutcome(snap("2026-09-24"), snap("2026-09-24"))).toEqual({
+      outcome: "unchanged",
+      restore: false,
+    });
+  });
+
+  it("puts the earlier snapshot back when the new one has fewer days, or none, or no since", () => {
+    for (const after of [snap("2026-11-22"), null, "not json"]) {
+      expect(listingOutcome(snap("2026-09-24"), after).restore).toBe(true);
+    }
+    expect(listingOutcome(snap("2026-09-24"), snap("2026-11-22")).outcome).toBe("kept-previous");
+  });
+
+  it("keeps the new snapshot when there was none before, or it reaches as far back", () => {
+    const after = snap("2026-11-22", "2026-11-23T05:40:00Z");
+    for (const before of [null, snap("2026-11-22"), snap("2026-11-23"), "not json"]) {
+      expect(listingOutcome(before, after)).toEqual({
+        outcome: "partial",
+        restore: false,
+      });
+    }
+  });
+
+  it("notes the command's lines and what the next run does", () => {
+    expect(limitNote([LIST_LIMIT, NOTHING], "none")).toEqual([
+      "### Metrics fetch stopped at GitHub's rate limit",
+      "",
+      "```text",
+      LIST_LIMIT,
+      NOTHING,
+      "```",
+      "",
+      `${NEXT.none} Columns of days the snapshot does not cover stay empty.`,
+      "",
+    ]);
+  });
+});
+
+describe("arguments", () => {
+  it("takes the command after `--` and its --out", () => {
     expect(commandArgs(["--", "node", "x"])).toEqual(["node", "x"]);
     expect(commandArgs(["node", "x"])).toBeNull();
     expect(commandArgs(["--"])).toBeNull();
     expect(commandArgs([])).toBeNull();
+    expect(outArg(["node", "x", "--out", "a.json", "--since", "2026-11-01"])).toBe("a.json");
+    expect(outArg(["node", "x", "--out"])).toBeNull();
+    expect(outArg(["node", "x"])).toBeNull();
   });
 });
 
@@ -171,19 +229,8 @@ function cleanEnv() {
   );
 }
 
-/**
- * Runs the wrapper around `metrics fetch --repo acme/widgets --since <since> --out snap.json`
- * in `dir` against the stub, with the dummy token and a job-summary file; resolves to its exit
- * code, its output (stdout, then stderr) and the job summary it wrote (null for none).
- */
-function wrapFetch(since, command = [CLI, "metrics", "fetch"]) {
-  const args = [WRAPPER, "--", process.execPath, ...command];
-  if (command[0] === CLI) {
-    args.push("--repo", "acme/widgets", "--since", since, "--out", "snap.json");
-    args.push("--api-url", stub.url);
-  }
-  const summary = join(dir, "step-summary.md");
-  const env = { ...cleanEnv(), GITHUB_TOKEN: TOKEN, GITHUB_STEP_SUMMARY: summary };
+/** Runs node with `args` in `dir`; resolves to its exit code, stdout and stderr. */
+function node(args, env) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd: dir, env });
     let stdout = "";
@@ -191,23 +238,37 @@ function wrapFetch(since, command = [CLI, "metrics", "fetch"]) {
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", reject);
-    child.on("close", (code) => {
-      const note = existsSync(summary) ? readFileSync(summary, "utf8") : null;
-      resolve({ code, out: stdout + stderr, note });
-    });
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
   });
+}
+
+/**
+ * Runs the wrapper in `dir` around `command` (default: `metrics fetch --repo acme/widgets --since
+ * <since> --out snap.json` against the stub), with the dummy token and a job-summary file;
+ * resolves to its exit code, its output (stdout, then stderr) and the job summary it wrote (null
+ * for none).
+ */
+async function wrapFetch(since, command) {
+  const fetch = [CLI, "metrics", "fetch", "--repo", "acme/widgets", "--since", since];
+  const args = command ?? [...fetch, "--out", "snap.json", "--api-url", stub.url];
+  const summary = join(dir, "step-summary.md");
+  const env = { ...cleanEnv(), GITHUB_TOKEN: TOKEN, GITHUB_STEP_SUMMARY: summary };
+  const { code, stdout, stderr } = await node([WRAPPER, "--", process.execPath, ...args], env);
+  const note = existsSync(summary) ? readFileSync(summary, "utf8") : null;
+  return { code, out: stdout + stderr, note };
 }
 
 /** The UTC day `days` before today. */
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+const snapFile = () => join(dir, "snap.json");
 
 describe("metrics-fetch.mjs around the CLI", () => {
   it("exits 0 on a complete fetch and writes no note", async () => {
     const { code, out, note } = await wrapFetch("2026-11-01");
-    expect(out).toBe(`${FETCHED}\nreused 0 runs\n6 API calls\n`);
+    expect(out).toBe(`${FETCHED}\nreused 0 runs\n6 API calls\nmetrics-fetch: complete\n`);
     expect(code).toBe(0);
     expect(note).toBeNull();
-    expect(existsSync(join(dir, "snap.json"))).toBe(true);
+    expect(existsSync(snapFile())).toBe(true);
     expect(stub.state.requests.every((r) => r.auth === `Bearer ${TOKEN}`)).toBe(true);
   });
 
@@ -216,38 +277,60 @@ describe("metrics-fetch.mjs around the CLI", () => {
       url === JOBS(500) ? LIMITED : fixtureAnswer(method, url, body);
     const { code, out, note } = await wrapFetch("2026-11-01");
     expect(out).toBe(
-      `${FETCHED.replace("jobs of 2 runs", "jobs of 1 runs")}\nreused 0 runs\n6 API calls\n${JOBS_LIMIT}\n::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}\n`,
+      `${FETCHED.replace("jobs of 2 runs", "jobs of 1 runs")}\nreused 0 runs\n6 API calls\n${JOBS_LIMIT}\n::warning::metrics fetch stopped at the rate limit: ${JOBS_LIMIT}\nmetrics-fetch: ${NEXT.jobs}\n`,
     );
     expect(code).toBe(0);
-    expect(note).toContain("### Metrics fetch stopped at GitHub's rate limit");
-    expect(note).toContain(`\n${JOBS_LIMIT}\n`);
-    expect(note).toContain("continues where this one stopped");
-    const snapshot = JSON.parse(readFileSync(join(dir, "snap.json"), "utf8"));
+    expect(note).toBe(`${limitNote([JOBS_LIMIT], "jobs").join("\n")}\n`);
+    const snapshot = JSON.parse(readFileSync(snapFile(), "utf8"));
     expect(snapshot.runs.map((run) => run.attempts[0].jobs === undefined)).toEqual([true, false]);
   });
 
-  it("exits 0 with a note when the rate limit stops the PR list and nothing is written", async () => {
+  it("exits 0 with a note when the rate limit stops the PR list: no snapshot yet", async () => {
     stub.state.answer = () => LIMITED;
     const { code, out, note } = await wrapFetch("2026-11-01");
-    const nothing = `metrics fetch: nothing written: no part of the range was complete; snap.json stays as it was; run the same command again after ${RESET}`;
     expect(out).toBe(
-      `::warning::metrics fetch stopped at the rate limit: ${LIST_LIMIT} ${nothing}\n${LIST_LIMIT}\n${nothing}\n`,
+      `::warning::metrics fetch stopped at the rate limit: ${LIST_LIMIT} ${NOTHING}\nmetrics-fetch: ${NEXT.none}\n${LIST_LIMIT}\n${NOTHING}\n`,
     );
     expect(code).toBe(0);
-    expect(note).toContain(`\n${LIST_LIMIT}\n${nothing}\n`);
-    expect(existsSync(join(dir, "snap.json"))).toBe(false);
+    expect(note).toBe(`${limitNote([LIST_LIMIT, NOTHING], "none").join("\n")}\n`);
+    expect(existsSync(snapFile())).toBe(false);
   });
 
-  it("exits 0 with a note when the rate limit stops a day's listing after complete days", async () => {
+  it("keeps the restored snapshot unchanged when the rate limit stops the PR list", async () => {
+    const restored = fixture("expected-snapshot.json");
+    writeFileSync(snapFile(), restored);
+    stub.state.answer = () => LIMITED;
+    const { code, out, note } = await wrapFetch("2026-11-01");
+    expect(code).toBe(0);
+    expect(out).toContain(`metrics-fetch: ${NEXT.unchanged}\n`);
+    expect(note).toContain(NEXT.unchanged);
+    expect(readFileSync(snapFile(), "utf8")).toBe(restored);
+  });
+
+  it("keeps the shorter snapshot a day's listing left when there was none before", async () => {
     const since = daysAgo(1);
     stub.state.answer = (method, url) => perDayLimitAnswer(since, method, url);
     const { code, out, note } = await wrapFetch(since);
     expect(out).toMatch(
       /^::warning::metrics fetch stopped at the rate limit: metrics fetch: GET \/repos\/acme\/widgets\/actions\/runs\?created=\S+: 403 rate limit reached after \d+ API calls; .+ metrics fetch: wrote snap\.json for \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d only /,
     );
+    expect(out).toContain(`metrics-fetch: ${NEXT.partial}\n`);
     expect(code).toBe(0);
     expect(note).toMatch(/\nmetrics fetch: wrote snap\.json for .+ only .+\n/);
-    expect(JSON.parse(readFileSync(join(dir, "snap.json"), "utf8")).since > since).toBe(true);
+    expect(note).toContain(NEXT.partial);
+    expect(JSON.parse(readFileSync(snapFile(), "utf8")).since > since).toBe(true);
+  });
+
+  it("puts the restored snapshot back when a day's listing left one of fewer days", async () => {
+    const restored = fixture("expected-snapshot.json");
+    writeFileSync(snapFile(), restored);
+    const since = daysAgo(1);
+    stub.state.answer = (method, url) => perDayLimitAnswer(since, method, url);
+    const { code, out, note } = await wrapFetch(since);
+    expect(code).toBe(0);
+    expect(out).toContain(`metrics-fetch: ${NEXT["kept-previous"]}\n`);
+    expect(note).toContain(NEXT["kept-previous"]);
+    expect(readFileSync(snapFile(), "utf8")).toBe(restored);
   });
 
   it("exits 1 with an error and no note on any other failure", async () => {
@@ -262,22 +345,18 @@ describe("metrics-fetch.mjs around the CLI", () => {
   });
 
   it("exits 1 when the command exits 0 without its `fetched` line", async () => {
-    const { code, out, note } = await wrapFetch("", ["-e", "console.log('done')"]);
+    const command = ["-e", "console.log('done')", "--", "--out", "snap.json"];
+    const { code, out, note } = await wrapFetch("", command);
     expect(out).toBe("done\n::error::metrics fetch failed: exit 0 without its `fetched` line\n");
     expect(code).toBe(1);
     expect(note).toBeNull();
   });
 
-  it("exits 1 with its usage without a command after `--`", async () => {
-    const child = await new Promise((resolve) => {
-      const proc = spawn(process.execPath, [WRAPPER], { cwd: dir, env: cleanEnv() });
-      let out = "";
-      proc.stderr.on("data", (chunk) => (out += chunk));
-      proc.on("close", (code) => resolve({ code, out }));
-    });
-    expect(child).toEqual({
-      code: 1,
-      out: "usage: node tools/ci/metrics-fetch.mjs -- <command> [args…]\n",
-    });
+  it("exits 1 with its usage without a command after `--` or without its --out", async () => {
+    const usage =
+      "usage: node tools/ci/metrics-fetch.mjs -- <command> [args…] (the command names its snapshot with --out <file>)\n";
+    for (const args of [[WRAPPER], [WRAPPER, "--", process.execPath, "-e", "0"]]) {
+      expect(await node(args, cleanEnv())).toEqual({ code: 1, stdout: "", stderr: usage });
+    }
   });
 });

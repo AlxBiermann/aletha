@@ -3,8 +3,10 @@
 // after merge, so this test is how a change to it is judged before. It reads lines, not YAML:
 // `gate:actions-pinned` keeps every workflow inside a line grammar without flow mappings or
 // multi-line plain scalars, which these helpers rely on.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { workflowProblems } from "../gate/checks/actions-pinned.mjs";
 import { ROOT } from "../lib/sh.mjs";
@@ -175,6 +177,8 @@ describe(PATH, () => {
     expect(runs).not.toMatch(/\b(npx|pnpm dlx|pnpm exec|curl|wget|gh) /);
     expect(runs.match(/^"\$\{metrics\[@\]\}" (summary|changes) --ref HEAD /gm)).toHaveLength(4);
     expect(runs).toMatch(/^metrics=\(node packages\/cli\/src\/bin\.ts metrics\)$/m);
+    // Values reach scripts through `env`, never as `${{ }}` inside a script.
+    expect(runs).not.toMatch(/\$\{\{/);
   });
 
   it("restores the latest snapshot of main and saves it right after the fetch", () => {
@@ -196,21 +200,39 @@ describe(PATH, () => {
     expect(field(stepNamed("Fetch the GitHub snapshot"), "id")).toBe("fetch");
   });
 
-  it("checks both CSV headers against the contracts of docs/architecture.md", () => {
+  it("checks both CSV headers and summary.json, and fails on each wrong one", () => {
     const docs = readFileSync(join(ROOT, "docs", "architecture.md"), "utf8");
     const contract = (first) => new RegExp(`^ {4}(${first},[a-z0-9_,]+)$`, "m").exec(docs)[1];
     const check = script(stepNamed("Check the CSV headers"));
     expect(check).toContain(`expected_summary='${contract("date")}'`);
     expect(check).toContain(`expected_changes='${contract("merged_at")}'`);
-    expect(check.join("\n")).toMatch(/head -n 1/);
-    expect(check.at(-1)).toBe('exit "$code"');
+    const rows = (n) => JSON.stringify({ schema: 1, rows: Array.from({ length: n }, () => ({})) });
+    const good = {
+      "summary.csv": `${contract("date")}\n2026-11-23,30\n`,
+      "changes.csv": `${contract("merged_at")}\n`,
+      "summary.json": rows(30),
+    };
+    expect(runCheck(check, good)).toEqual({ code: 0, out: "" });
+    const swapped = contract("date").replace("date,window_days", "window_days,date");
+    const bad = [
+      [{ ...good, "summary.csv": `${swapped}\n` }, "::error::summary.csv starts with 'window_days"],
+      [{ ...good, "changes.csv": "" }, "::error::changes.csv starts with '',"],
+      [{ ...good, "changes.csv": undefined }, "::error::changes.csv starts with '',"],
+      [{ ...good, "summary.json": rows(29) }, "::error::summary.json is not"],
+      [{ ...good, "summary.json": "" }, "::error::summary.json is not"],
+    ];
+    for (const [files, error] of bad) {
+      const result = runCheck(check, files);
+      expect(result.code).toBe(1);
+      expect(result.out).toContain(error);
+    }
   });
 
   it("uploads the two CSVs and the JSON summary for 90 days, never the snapshot", () => {
     const upload = stepNamed("Upload the CSVs");
     expect(field(upload, "uses")).toMatch(/^actions\/upload-artifact@/);
     const names = steps().map((s) => field(s, "name"));
-    expect(names.at(-1)).toBe("Upload the CSVs");
+    expect(names.slice(-2)).toEqual(["Upload the CSVs", "Job summary"]);
     expect(block(upload, "          path: |").map((l) => l.trim())).toEqual([
       "${{ runner.temp }}/metrics-out/summary.csv",
       "${{ runner.temp }}/metrics-out/changes.csv",
@@ -222,16 +244,49 @@ describe(PATH, () => {
       "retention-days": "90",
       "if-no-files-found": "error",
     });
-    expect(TEXT).not.toMatch(/metrics-out\/github|metrics-out\/\*|metrics-out\/?$/m);
   });
 
-  it("shows the latest summary row in the job summary", () => {
+  it("shows the latest complete day's row in the job summary; rows end yesterday, runs from 60 days back", () => {
     const summary = script(stepNamed("Job summary")).join("\n");
     expect(summary).toMatch(/cat "\$RUNNER_TEMP\/metrics-out\/latest\.txt"/);
     expect(summary).toMatch(/>> "\$GITHUB_STEP_SUMMARY"$/);
-    const compute = script(stepNamed("Compute the CSVs")).join("\n");
-    expect(compute).toContain(
-      '"${metrics[@]}" summary --ref HEAD --until "$TODAY" --window 30 "${github[@]}" > "$out/latest.txt"',
+    expect(script(stepNamed("Dates"))).toEqual([
+      'echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"',
+      'echo "until=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"',
+      'echo "since=$(date -u -d \'60 days ago\' +%F)" >> "$GITHUB_OUTPUT"',
+    ]);
+    const compute = stepNamed("Compute the CSVs");
+    expect(mapping(compute, "env")).toEqual({ UNTIL: "${{ steps.dates.outputs.until }}" });
+    const summaries = script(compute).filter((l) => l.includes(" summary "));
+    expect(summaries).toHaveLength(3);
+    for (const line of summaries) expect(line).toContain('--until "$UNTIL" --window 30 ');
+    expect(summaries.at(-1)).toBe(
+      '"${metrics[@]}" summary --ref HEAD --until "$UNTIL" --window 30 "${github[@]}" > "$out/latest.txt"',
     );
   });
 });
+
+/**
+ * Runs the `Check the CSV headers` script `lines` as Actions does (`bash -e`, pipefail) with
+ * `$RUNNER_TEMP/metrics-out` holding `files` (name → text; undefined: no such file).
+ */
+function runCheck(lines, files) {
+  const temp = mkdtempSync(join(tmpdir(), "trellis-metrics-check-"));
+  try {
+    mkdirSync(join(temp, "metrics-out"));
+    for (const [name, text] of Object.entries(files)) {
+      if (text !== undefined) writeFileSync(join(temp, "metrics-out", name), text);
+    }
+    const env = {
+      PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`,
+      RUNNER_TEMP: temp,
+    };
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", lines.join("\n")], {
+      env,
+      encoding: "utf8",
+    });
+    return { code: result.status, out: `${result.stdout}${result.stderr}` };
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}

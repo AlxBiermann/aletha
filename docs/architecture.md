@@ -1786,16 +1786,21 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   source CLI (`node packages/cli/src/bin.ts metrics …`). Actions pinned by commit SHA, no
   dependency cache, `timeout-minutes: 15`, concurrency group `metrics` without cancelling.
 - **Token**: permissions `contents: read`, `actions: read`, `pull-requests: read`, what
-  `metrics fetch` needs, nothing that writes. Only the fetch step gets the token (its `env`); the
-  CSVs are computed offline afterwards.
+  `metrics fetch` needs, nothing that writes. Of the commands, only the fetch step's get the token
+  (in its `env`); the CSVs are computed offline afterwards. The actions use it as their default
+  input (`actions/checkout` clones with it and does not keep it).
 - **Output**: `summary.csv` and `summary.json` (`metrics summary --window 30 --days 30`, the 30
-  days ending on the run's UTC day) and `changes.csv` (`metrics changes`), with `--github` when a
-  snapshot exists, uploaded as artifact `metrics-<YYYY-MM-DD>` with `retention-days: 90` (the
-  repository's artifact retention setting caps it). Actions keeps run records and logs only for a
-  limited time, so these artifacts are the history. A step compares the first line of each CSV
-  with its contract header above and fails the run on a difference. The owner sees the run under
-  Actions → metrics: the job summary shows the latest row (`metrics summary --window 30`, text)
-  and any rate-limit note; the CSVs are under the run's Artifacts.
+  days ending the day before the run, the last complete UTC day: the run's own day is not over,
+  and the run itself is a run of that day without job data, which leaves the CI minutes of every
+  window holding that day empty) and `changes.csv` (`metrics changes`, every change up to the
+  run), with `--github` when a snapshot exists, uploaded as artifact `metrics-<run day>` with
+  `retention-days: 90` (the repository's artifact retention setting caps it). Actions keeps run
+  records and logs only for a limited time, so these artifacts are the history. A step compares
+  the first line of each CSV with its contract header above, and checks that `summary.json` holds
+  30 rows, and fails the run on a difference. The owner sees the run under Actions → metrics: the
+  job summary shows any rate-limit note and, after the upload, the latest row (the 30 days ending
+  the last complete day, `metrics summary --window 30`, text); the CSVs are under the run's
+  Artifacts.
 - **State from day to day**: the snapshot (`$RUNNER_TEMP/metrics/github.json`) is restored with
   `actions/cache/restore` (key `metrics-snapshot-<run id>-<attempt>`, restore key
   `metrics-snapshot-`: the newest entry of `main`'s cache scope) and saved with
@@ -1810,8 +1815,12 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   passes the output through and judges it. A complete fetch, and one GitHub's rate limit stopped
   (jobs calls: exit 0 with `rate limit reached: …`; PR list or a runs listing: exit 1 whose first
   line says `rate limit reached after`), keep the step green; the latter print a `::warning::`
-  and add a note to the job summary, and the next run continues from the saved snapshot. Columns
-  the snapshot does not cover, or whose runs lack job data, stay empty meanwhile. Any other
+  and add a note to the job summary that says what the next run does: fetch the missing jobs,
+  fetch the rest of a shortened snapshot, fetch again, or start over when there is no snapshot. A
+  stop in a day's listing (more than 1000 runs since `--since`) writes a snapshot of only the
+  newest complete days; when the restored one starts earlier, the wrapper puts that one back, so
+  the cache does not trade it for fewer days and the next fetch still reuses its jobs. Columns the
+  snapshot does not cover, or whose runs lack job data, stay empty meanwhile. Any other
   failure, or exit 0 without the `fetched` line, fails the step. The Actions token gets 1000 REST
   requests an hour per repository: a fetch here since 2026-11-17 (about 500 runs) fits into one
   run; a cold start once 60 days hold about 4200 runs (70 a day) needs about 4300 calls, so about
@@ -1821,11 +1830,13 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   spends the whole hour, so `protected-paths` (REST with the workflow token) can fail on a pull
   request in that hour; re-run it after the reset. #288 adds a call budget to the fetch.
 - **Tests**: `tools/ci/metrics-fetch.test.mjs` runs the wrapper around the real CLI against a
-  local API stub (complete, rate limit in the jobs calls, in the PR list, in a day's listing,
-  401, exit 0 without output); `tools/ci/metrics-workflow.test.mjs` reads the workflow file and
+  local API stub (complete, rate limit in the jobs calls, in the PR list with and without a
+  snapshot, in a day's listing with and without a longer snapshot, 401, exit 0 without its
+  `fetched` line); `tools/ci/metrics-workflow.test.mjs` reads the workflow file and
   checks the triggers, both permission blocks, the pinned actions, that the token appears once
   and only in the fetch step's `env`, the checkout, concurrency, time limit, cache keys and the
-  artifact. The workflow runs only after merge, so these are how a change to it is judged.
+  artifact, and runs the check step's script on good and on wrong files. The workflow runs only
+  after merge, so these are how a change to it is judged.
 
 ## Maturity levels
 
