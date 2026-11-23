@@ -17,6 +17,7 @@ none
 
 ## Risks and deviations
 
+- With `--root`, the `--changed` refusals about the base (a ref that does not resolve, no merge base) end in `in --root <dir>`, so a judging job sees which checkout needs the fetch (not asked for in the ticket; the texts without `--root` are unchanged).
 - `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` are absolute but not resolved through symlinks; a check comparing them with `pwd -P` should resolve both sides.
 - An empty `--root ""` is refused with `gate: --root needs a directory` (not asked for in the ticket).
 - Stage 0 refuses a root that is not a directory with its absolute path added; the product quotes only the argument, as the ticket asks, so the two messages differ on purpose.

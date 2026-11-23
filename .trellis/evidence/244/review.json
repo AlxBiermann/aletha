@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 244,
+  "reviewer": "omp task Ticket244.Review244",
+  "changedHash": "fc39942b76f8cdc55490f83b9b49ef187be51041e5170eb80f9f8a80199bbe31",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 302,
+      "summary": "The paragraph does not say how to start the product runner in CI: Stage 0 is started from the workspace (`node \"$JUDGE/tools/gate/run.mjs\" --root pr`), but the product's judge is its working directory, so the same form (`node base/… gate run --root pr`) is refused for a missing `.trellis/gate.json`, and with `--config base/.trellis/gate.json` it sets TRELLIS_GATE_JUDGE to the workspace and breaks `$TRELLIS_GATE_JUDGE/tools/…` rows; fix: add the invocation for #247 (`working-directory: base`, `… gate run --phase static --root ../pr`) and say it differs from Stage 0's.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/gate-run.mjs",
+      "line": 363,
+      "summary": "`inheritedVariables` copies the spawn/print/compare logic of `expectExact`, and its transcript lacks the `(cwd: temp copy)` suffix the other cases print; fix: let `expectExact` (or `trellis()`) in scripts/drive.mjs take an optional `env` and use it here.",
+      "resolution": "wontfix: scripts/drive.mjs is a protected path (**/scripts/**) this agent-paths ticket must not touch; the transcript now carries the (cwd: temp copy) suffix"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/gate-run.md",
+      "line": 191,
+      "summary": "The driving text says that without `--root`, `judged-tree` and `variables` are red, but the driver also passes `--only judged-tree,variables`; fix: name the `--only` in the map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run-changed.ts",
+      "line": 55,
+      "summary": "With `--root`, the refusal 'base <ref> does not resolve to a commit; run git fetch' does not say which repository needs the fetch, though `where` is now passed in (in CI it is pr/, not the caller's base/); fix: add `in ${where}` the way the two work-tree refusals do.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/244/summary.md",
+      "line": null,
+      "summary": "The base and merge-base refusals with --root now end in 'in --root <dir>', which the ticket did not ask for (it named only the work-tree refusal), but 'Risks and deviations' lists only the empty-root extra; fix: add a bullet for this one too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 317,
+      "summary": "The sentence 'Started unlike Stage 0, whose judge is the script's checkout, so it runs from the workspace (…)' has no subject and reads as if the product runs from the workspace; fix: rephrase, e.g. 'Unlike Stage 0, whose judge is the script's own checkout and which therefore runs from the workspace (`node base/tools/gate/run.mjs --root pr`), the product's judge is its working directory: …'.",
+      "resolution": "fixed"
+    }
+  ]
+}

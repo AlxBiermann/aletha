@@ -1,0 +1,1 @@
+gate: no config at .trellis/gate.json; create it or pass --config
