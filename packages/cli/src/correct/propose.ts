@@ -1,5 +1,4 @@
-import { spawnSync } from "node:child_process";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
@@ -12,38 +11,12 @@ import {
   proposalQueueVerdict,
 } from "@trellis/core";
 import type { Correction, CorrectionProposal } from "@trellis/core";
+import { committableFiles } from "./propose-copy.ts";
+import { ProposeRefusal, errorText, git } from "./propose-git.ts";
+import { proveCheck } from "./propose-prove.ts";
 
 /** Where a refusal points for the proposal format and the checks. */
 const FORMAT_HINT = 'docs/architecture.md, "Correction loop"';
-
-/** A refusal: its lines go to stderr and the command exits 1. */
-class ProposeRefusal extends Error {
-  readonly lines: readonly string[];
-
-  constructor(lines: readonly string[]) {
-    super(lines.join("\n"));
-    this.lines = lines;
-  }
-}
-
-interface GitResult {
-  readonly status: number | null;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-/** Runs a read-only git command in `cwd`; the caller judges the exit code. */
-function git(args: readonly string[], cwd: string): GitResult {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  if (result.error) {
-    throw new ProposeRefusal([`correct propose: cannot run git: ${result.error.message}`]);
-  }
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Reads and validates the proposal file `file` (relative to the working directory). */
 function readProposal(file: string): CorrectionProposal {
@@ -174,8 +147,15 @@ function fileProblem(root: string, path: string): string | null {
   return null;
 }
 
-/** One problem per `check.files` entry that is not a distinct regular file of the working tree. */
-function checkFileProblems(root: string, files: readonly string[]): string[] {
+/**
+ * One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
+ * given the files git would commit (`committable`), one git ignores: the PR would not ship it.
+ */
+function checkFileProblems(
+  root: string,
+  files: readonly string[],
+  committable: ReadonlySet<string> | null,
+): string[] {
   const first = new Map<string, number>();
   return files.flatMap((path, index) => {
     const at = `check.files.${String(index)}: ${path}`;
@@ -186,24 +166,75 @@ function checkFileProblems(root: string, files: readonly string[]): string[] {
     if (earlier !== undefined) return [`${at} names the file of check.files.${String(earlier)}`];
     first.set(normal, index);
     const problem = fileProblem(root, normal);
-    return problem === null ? [] : [`${at} ${problem}`];
+    if (problem !== null) return [`${at} ${problem}`];
+    if (committable?.has(normal) === false) {
+      return [`${at} is ignored by git; the pull request would not ship it`];
+    }
+    return [];
   });
 }
 
 export interface ProposeOptions {
   readonly file?: string | undefined;
+  /** Seconds each command may run, as commander passes it (default `DEFAULT_TIMEOUT`). */
+  readonly timeout?: string | undefined;
+  readonly transcripts?: string | undefined;
+  /** `false` with `--no-run`: validate only. */
+  readonly run?: boolean | undefined;
+}
+
+/** Seconds `setup` and the check may each run by default. */
+export const DEFAULT_TIMEOUT = "600";
+/** The longest `--timeout`: a day. */
+const MAX_TIMEOUT = 86_400;
+
+/** `--timeout` as a number of seconds; refuses anything but a whole number from 1 to a day. */
+function parseTimeout(text: string | undefined): number {
+  const value = text ?? DEFAULT_TIMEOUT;
+  const seconds = /^[1-9][0-9]*$/.test(value) ? Number(value) : NaN;
+  if (seconds <= MAX_TIMEOUT) return seconds;
+  throw new ProposeRefusal([
+    `correct propose: --timeout ${value}: must be a whole number of seconds from 1 to ${String(MAX_TIMEOUT)}`,
+  ]);
+}
+
+/** The `--transcripts` directory, made if missing; null without the option. */
+function transcriptsDir(dir: string | undefined): string | null {
+  if (dir === undefined) return null;
+  const path = resolve(dir);
+  const refuse = (why: string) =>
+    new ProposeRefusal([`correct propose: --transcripts ${dir}: ${why}`]);
+  try {
+    if (statSync(path).isDirectory()) return path;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw refuse(errorText(error));
+    try {
+      mkdirSync(path, { recursive: true });
+      return path;
+    } catch (made) {
+      throw refuse(errorText(made));
+    }
+  }
+  throw refuse("not a directory");
 }
 
 /** Validates the proposal `file` against the queue, the history and the working tree; prints. */
-function propose(file: string, options: ProposeOptions): void {
+async function propose(file: string, options: ProposeOptions): Promise<void> {
+  const timeout = parseTimeout(options.timeout);
+  if (options.run === false && options.transcripts !== undefined) {
+    throw new ProposeRefusal([
+      "correct propose: --transcripts needs a run; drop --no-run or --transcripts",
+    ]);
+  }
   // The proposal first, so schema problems show outside a repository too.
   const proposal = readProposal(file);
   const root = repoRoot();
   const verdict = proposalQueueVerdict(proposal, readQueue(options.file, root));
+  const committable = options.run === false ? null : committableFiles(root);
   const problems = [
     ...verdict.problems,
     ...commitProblems(root, proposal.failsAt.commit),
-    ...checkFileProblems(root, proposal.check.files),
+    ...checkFileProblems(root, proposal.check.files, committable),
   ];
   if (problems.length > 0) {
     throw new ProposeRefusal([
@@ -212,18 +243,25 @@ function propose(file: string, options: ProposeOptions): void {
       `fix: correct the proposal or the queue; the rules are in ${FORMAT_HINT}`,
     ]);
   }
+  const transcripts = committable === null ? null : transcriptsDir(options.transcripts);
   console.log(
-    `correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; fails at ${proposal.failsAt.commit}, an ancestor of HEAD; check not run yet`,
+    `correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; cites ${proposal.failsAt.commit}, an ancestor of HEAD`,
   );
+  if (committable === null) {
+    console.log("check not run (--no-run)");
+    return;
+  }
+  await proveCheck({ root, file, proposal, committable, timeout, transcripts });
 }
 
 /**
- * `trellis correct propose <file> [--file <queue>]`: validates a class proposal without running
- * its check and without writing anything; prints a refusal to stderr and returns the exit code.
+ * `trellis correct propose <file> [--file <queue>] [--timeout <s>] [--transcripts <dir>]
+ * [--no-run]`: validates a class proposal, then runs its check in temporary copies of the cited
+ * commit and of the working tree; prints a refusal to stderr and returns the exit code.
  */
-export function runPropose(file: string, options: ProposeOptions): number {
+export async function runPropose(file: string, options: ProposeOptions): Promise<number> {
   try {
-    propose(file, options);
+    await propose(file, options);
     return 0;
   } catch (error) {
     if (!(error instanceof ProposeRefusal)) throw error;
