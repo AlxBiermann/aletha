@@ -874,6 +874,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   are never judged or re-run (when #229 started, 57 of the 101 records on `main` held a run the
   rule refuses, all from before #226).
 
+  Since #280 `run` also prints a `warning:` line, never a refusal, when a proof that expects exit 0
+  has an `--expect-output` pattern that matches on its own a part of the output the command prints
+  whatever it measured (a table header, i.e. a line of at least three `,` or tab separated fields
+  none of which starts with a digit, followed by a row of as many of which one does, or a `usage:`
+  line and the indented lines after it), naming the run, the pattern, the line and the fix (anchor
+  the pattern on the measured value), while the record, `rerun` and the gate stay as they were
+  (`tools/lib/expect-output.mjs`; on `main` it flags 3 of the 524 recorded runs with a pattern,
+  each a column name, and the reviewer-caught patterns of #255 and #257).
+
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
   `trellis-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),

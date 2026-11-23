@@ -1,0 +1,2 @@
+✔ P1 exit 0, output matches /rate/ → .trellis/evidence/999/P1.txt
+warning: P1: /rate/ also matches the table header at line 1 (day,rate,runs), which the command prints whatever it measured; anchor the pattern on the measured value, for example lead_time_hours=25\.3
