@@ -1325,10 +1325,10 @@ only adds a folder. The Vite/React fixture came first (#161).
   auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
   the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
   no cache, and they cannot change what is installed. No fixture holds another protected name
-  (`tsconfig*.json`, `eslint.config.*`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, a folder named
-  `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files (root ESLint
-  lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays git-ignored.
-  A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+  (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
+  a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
+  (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
+  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
@@ -1362,7 +1362,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   `pnpm --dir fixtures/reference/<name> install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true`
   (`trust-lockfile` skips the supply-chain re-verification, which needs registry metadata and
   fails offline with `ERR_PNPM_NO_OFFLINE_META`; the specifier check still runs), that the root
-  workspace does not contain it, that none of its files is protected, and that the smoke fails
+  workspace does not contain it, that of its files only the manifest, workspace file and lockfile
+  are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
