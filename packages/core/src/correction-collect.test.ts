@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
+  SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
   githubRepo,
   isRevertCommit,
   parseCommitLog,
+  parseReviewAdditions,
   serializeCorrection,
   unquoteGitPath,
 } from "./index.ts";
+import type { AddedReview, CommitHistory } from "./index.ts";
 
 const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
 const SHA = "0123456789abcdef0123456789abcdef01234567";
+
+/** A history whose commits have the diff `diff(sha)` and added the review records `reviews(sha)`. */
+function history(
+  diff: (sha: string) => string,
+  reviews: (sha: string) => AddedReview[] = () => [],
+): CommitHistory {
+  return { diff, addedReviews: reviews };
+}
 
 describe("parseCommitLog", () => {
   it("splits NUL-separated records into the four fields; the body keeps its newlines", () => {
@@ -181,7 +192,12 @@ describe("githubRepo", () => {
 });
 
 describe("collectCorrections", () => {
-  it("keeps commits on or after the date and asks for their diffs only", () => {
+  it("queues every signal as unclassified with its kind as note prefix, since the date only", () => {
+    expect(SIGNAL_PREFIXES).toEqual({
+      revert: "revert: ",
+      "workaround comment": "workaround comment: ",
+      "review finding": "review finding: ",
+    });
     const commits = [
       { sha: "a".repeat(40), date: "2025-12-31", subject: 'Revert "old"', body: "" },
       { sha: "b".repeat(40), date: "2026-01-01", subject: 'Revert "new"', body: "" },
@@ -192,26 +208,34 @@ describe("collectCorrections", () => {
       return ["+++ b/x/a b.js", "@@ -0,0 +1 @@", `+// ${HACK}: y`].join("\n");
     };
     const github = { owner: "o", repo: "r" };
-    expect(collectCorrections(commits, "2026-01-01", diffOf, github, new Set())).toEqual([
+    const { entries, skipped } = collectCorrections(
+      commits,
+      "2026-01-01",
+      history(diffOf),
+      github,
+      new Set(),
+    );
+    expect(skipped).toEqual([]);
+    expect(entries).toEqual([
       {
         date: "2026-01-01",
-        class: "revert",
+        class: "unclassified",
         source: `https://github.com/o/r/commit/${"b".repeat(40)}`,
-        note: 'Revert "new"',
+        note: 'revert: Revert "new"',
         rule: null,
       },
       {
         date: "2026-01-01",
-        class: "workaround-comment",
+        class: "unclassified",
         source: `https://github.com/o/r/blob/${"b".repeat(40)}/x/a%20b.js#L1`,
-        note: `${HACK} comment added in x/a b.js:1: y`,
+        note: `workaround comment: ${HACK} comment added in x/a b.js:1: y`,
         rule: null,
       },
     ]);
     expect(asked).toEqual(["b".repeat(40)]);
   });
 
-  it("uses the SHA without GitHub, clips long notes and skips the given paths", () => {
+  it("uses the SHA without GitHub, clips long notes after the prefix and skips the given paths", () => {
     const sha = "c".repeat(40);
     const long = `// ${FIXME} ${"x".repeat(300)}`;
     const diff = [
@@ -223,18 +247,24 @@ describe("collectCorrections", () => {
       `+{"note":"x(); // ${HACK}: y"}`,
     ].join("\n");
     const commit = { sha, date: "2026-01-02", subject: "feat", body: "" };
-    const entries = collectCorrections([commit], "2026-01-01", () => diff, null, new Set());
+    const { entries } = collectCorrections(
+      [commit],
+      "2026-01-01",
+      history(() => diff),
+      null,
+      new Set(),
+    );
     expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.trellis/q.jsonl:1`]);
-    expect(entries[0]?.note).toHaveLength(200);
-    expect(entries[0]?.note.endsWith("…")).toBe(true);
+    expect(entries[0]?.note).toHaveLength("workaround comment: ".length + 200);
+    expect(entries[0]?.note).toMatch(/^workaround comment: FIXME comment added in f:7: x+…$/);
     const skipping = collectCorrections(
       [commit],
       "2026-01-01",
-      () => diff,
+      history(() => diff),
       null,
       new Set([".trellis/q.jsonl"]),
     );
-    expect(skipping.map((e) => e.source)).toEqual([`${sha}:f:7`]);
+    expect(skipping.entries.map((e) => e.source)).toEqual([`${sha}:f:7`]);
   });
 
   it("writes notes that hold no tagged marker, so a committed queue line yields no entry", () => {
@@ -269,15 +299,15 @@ describe("collectCorrections", () => {
         ? ""
         : ["+++ b/f", "@@ -0,0 +1 @@", `+x(); // ${HACK}${remark}`].join("\n");
     };
-    const entries = collectCorrections(commits, "2026-01-01", diffOf, null, new Set());
+    const { entries } = collectCorrections(commits, "2026-01-01", history(diffOf), null, new Set());
     expect(entries.map((e) => e.note)).toEqual([
-      `${HACK} comment added in f:1`,
-      `${HACK} comment added in f:1`,
-      `${HACK} comment added in f:1: drop once`,
-      expect.stringMatching(/^HACK comment added in f:1: a+$/),
-      'Revert "docs: explain',
-      'Revert "x"',
-      `revert commit ${"t".repeat(40)}`,
+      `workaround comment: ${HACK} comment added in f:1`,
+      `workaround comment: ${HACK} comment added in f:1`,
+      `workaround comment: ${HACK} comment added in f:1: drop once`,
+      expect.stringMatching(/^workaround comment: HACK comment added in f:1: a+$/),
+      'revert: Revert "docs: explain',
+      'revert: Revert "x"',
+      `revert: revert commit ${"t".repeat(40)}`,
     ]);
     for (const entry of entries) {
       const queueLine = [
@@ -287,5 +317,153 @@ describe("collectCorrections", () => {
       ].join("\n");
       expect(addedWorkaroundComments(queueLine), entry.note).toEqual([]);
     }
+  });
+});
+
+describe("collectCorrections: review record", () => {
+  const PATH = ".trellis/evidence/7/review.json";
+  const commit = { sha: "d".repeat(40), date: "2026-11-22", subject: "feat: x (#9)", body: "" };
+  const finding = (severity: string, resolution: string | undefined, line: number | null = 3) => ({
+    severity,
+    file: "src/a.ts",
+    line,
+    summary: `${severity} summary`,
+    ...(resolution === undefined ? {} : { resolution }),
+  });
+  const record = (findings: unknown[], issue = 7) =>
+    JSON.stringify({
+      schema: 1,
+      issue,
+      reviewer: "omp task/reviewer",
+      changedHash: "a".repeat(64),
+      verdict: "approve",
+      findings,
+    });
+  const collect = (reviews: AddedReview[], github: { owner: string; repo: string } | null = null) =>
+    collectCorrections(
+      [commit],
+      "2026-01-01",
+      history(
+        () => "",
+        (sha) => (sha === commit.sha ? reviews : []),
+      ),
+      github,
+      new Set(),
+    );
+
+  it("review record: blocker and major findings become entries whatever their resolution; minor and nit do not", () => {
+    const text = record([
+      finding("minor", undefined),
+      finding("blocker", "fixed"),
+      finding("nit", "fixed"),
+      finding("major", "ticket:#12", null),
+      finding("major", "wontfix: covered by #9"),
+    ]);
+    const { entries, skipped } = collect([{ path: PATH, text }]);
+    expect(skipped).toEqual([]);
+    expect(entries).toEqual([
+      {
+        date: "2026-11-22",
+        class: "unclassified",
+        source: `${commit.sha}:${PATH}#finding-2`,
+        note: "review finding: blocker, fixed on #7 at src/a.ts:3: blocker summary",
+        rule: null,
+      },
+      {
+        date: "2026-11-22",
+        class: "unclassified",
+        source: `${commit.sha}:${PATH}#finding-4`,
+        note: "review finding: major, ticket on #7 at src/a.ts: major summary",
+        rule: null,
+      },
+      {
+        date: "2026-11-22",
+        class: "unclassified",
+        source: `${commit.sha}:${PATH}#finding-5`,
+        note: "review finding: major, wontfix on #7 at src/a.ts:3: major summary",
+        rule: null,
+      },
+    ]);
+    const github = collect([{ path: PATH, text }], { owner: "o", repo: "r" });
+    expect(github.entries.map((e) => e.source)).toEqual(
+      [2, 4, 5].map(
+        (i) => `https://github.com/o/r/blob/${commit.sha}/${PATH}#finding-${String(i)}`,
+      ),
+    );
+  });
+
+  it("review record: a record that does not parse is skipped with its first problem", () => {
+    const unresolved = record([finding("major", undefined)], 8);
+    const { entries, skipped } = collect([
+      { path: PATH, text: "{" },
+      { path: ".trellis/evidence/8/review.json", text: unresolved },
+      { path: ".trellis/evidence/9/review.json", text: record([], 7) },
+      { path: ".trellis/evidence/10/review.json", text: record([finding("major", "fixed")], 10) },
+    ]);
+    expect(skipped).toEqual([
+      expect.stringMatching(/^\.trellis\/evidence\/7\/review\.json at ddddddd: invalid JSON \(/),
+      '.trellis/evidence/8/review.json at ddddddd: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"',
+      ".trellis/evidence/9/review.json at ddddddd: issue: must be 9, the issue of its folder",
+    ]);
+    expect(entries.map((e) => e.source)).toEqual([
+      `${commit.sha}:.trellis/evidence/10/review.json#finding-1`,
+    ]);
+  });
+
+  it("review record: the note is one line, clipped to 200 characters, without a tagged marker", () => {
+    const summary = `First line.\n  Second\tline: x(); // ${FIXME} later ${"y".repeat(300)}`;
+    const long = `Long ${"z".repeat(300)}`;
+    const text = record([
+      { ...finding("major", "fixed"), summary },
+      { ...finding("blocker", "fixed"), summary: long },
+      { ...finding("major", "fixed"), summary: `// ${HACK}` },
+    ]);
+    const notes = collect([{ path: PATH, text }]).entries.map((e) => e.note);
+    expect(notes).toEqual([
+      "review finding: major, fixed on #7 at src/a.ts:3: First line. Second line: x();",
+      expect.stringMatching(/^review finding: blocker, fixed on #7 at src\/a\.ts:3: Long z+…$/),
+      "review finding: major, fixed on #7 at src/a.ts:3",
+    ]);
+    expect(notes[1]).toHaveLength("review finding: ".length + 200);
+    for (const note of notes) {
+      expect(addedWorkaroundComments(`+++ b/q\n@@ -0,0 +1 @@\n+${note}`)).toEqual([]);
+    }
+  });
+
+  it("review record: the comment scan leaves out every path under .trellis/evidence/", () => {
+    const tagged = `+  "summary": "x(); // ${HACK}: y",`;
+    const diff = [
+      "+++ b/.trellis/evidence/10/review.json",
+      "@@ -0,0 +1 @@",
+      tagged,
+      "+++ b/.trellis/evidence/10/P1.txt",
+      "@@ -0,0 +1 @@",
+      tagged,
+      "+++ b/docs/.trellis/evidence/a.txt",
+      "@@ -0,0 +1 @@",
+      tagged,
+    ].join("\n");
+    const { entries } = collectCorrections(
+      [commit],
+      "2026-01-01",
+      history(() => diff),
+      null,
+      new Set(),
+    );
+    expect(entries.map((e) => e.source)).toEqual([`${commit.sha}:docs/.trellis/evidence/a.txt:1`]);
+  });
+
+  it("review record: parseReviewAdditions keeps each commit's review record paths", () => {
+    const output = [
+      "",
+      `${"a".repeat(40)}\n\n.trellis/evidence/7/review.json\n.trellis/evidence/12/review.json\n`,
+      `${"b".repeat(40)}\n\n.trellis/evidence/0/review.json\n.trellis/evidence/x/review.json\n`,
+      `${"c".repeat(40)}\n\nfixtures/.trellis/evidence/7/review.json\n.trellis/evidence/7/P1.txt\n`,
+    ].join("\0");
+    expect(parseReviewAdditions(output)).toEqual(
+      new Map([
+        ["a".repeat(40), [".trellis/evidence/7/review.json", ".trellis/evidence/12/review.json"]],
+      ]),
+    );
   });
 });

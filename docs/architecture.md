@@ -68,6 +68,8 @@ Code paths are relative to `packages/`.
   packages. Schemas and logic live here; IO lives in the calling package.
 - Packages import each other only through their entry, `packages/<name>/src/index.ts`.
 - Inside `cli`, a module is reachable from other modules only through `src/<module>/index.ts`.
+- Network code lives only in `cli/src/github`: the GitHub client and its token lookup, which every
+  command that talks to GitHub reaches through that module's entry, passing in Node's `fetch`.
 - `eslint-plugin` runs inside ESLint, wherever ESLint runs, and reaches the gate only as a bundle
   of `pnpm promote` (#170): its source (tests excepted) imports only its own non-test `src` files,
   its `package.json`, `core` through its entry, and `eslint` with `import type`; no Node builtin,
@@ -97,22 +99,34 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                  | Schema                               | Stage 0 check                                 |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
-| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)     |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                          |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------ |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                 |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)                  |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                     |
+| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`) |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                        |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                     |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`          |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                       |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                               |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)              |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                 |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                      |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
+
+**Review records.** `core/src/review.ts` (`parseReviewRecord(input, issue)`, #293) holds the
+structure rules of Stage 0's `validateReview`: the same keys, verdicts, severities and resolution
+forms, a blocker or major finding needs a resolution, `changes-requested` needs findings, and an
+unknown key is an error in both. Whether `changedHash` matches the branch's change is IO and stays
+with Stage 0, which the gate check `review` and `ship` still run. `fixtures/review/cases.json`
+drives both validators in `cli/src/correct/review-cases.test.ts`, which asserts the same named
+keys on every case and that both accept every `review.json` in this repository; a change to
+either side (#186, #249) changes the cases with it. Today `trellis correct collect` is the only
+product reader.
 
 **Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
 `video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
@@ -172,6 +186,125 @@ through the union driver without a conflict. The gain is the manual resolution, 
 `ship` and CI run. If that PR stays mergeable on GitHub instead, GitHub honours the attribute:
 correct this paragraph.
 
+## Correction loop
+
+The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all on the one queue
+`.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
+
+1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
+   workaround comments (#10), and for the review records each commit added (#293): every
+   `blocker` or `major` finding of a `.trellis/evidence/<N>/review.json`, whatever its resolution,
+   is one entry dated with that commit's committer date, `source`
+   `<blob URL of the record at that commit>#finding-<i>` (`<sha>:<path>#finding-<i>` without a
+   GitHub `origin`), note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>[:<line>]: <summary>`
+   on one line, clipped and cut like a workaround remark. The record is read at the commit that
+   added it and never again, so a later edit of the record adds nothing; a record that does not
+   parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
+   `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
+   whose transcripts and review summaries quote code. GitHub signals exist only in the API:
+   `trellis correct fetch` copies them into a snapshot first (see "GitHub review signals" below),
+   and `collect --github` (#298) reads them from it. A human or agent records a correction
+   directly with `trellis correct add`.
+2. **`unclassified` entry.** Every collected signal enters the queue with the class
+   `unclassified` (#289). The class says nothing about where it came from: the note starts with
+   the kind (`revert: `, `workaround comment: `, `review finding: `; the prefixes are
+   `SIGNAL_PREFIXES` in `core/src/correction-collect.ts`). No key is added, so `gate:corrections`
+   and the product parser accept the lines unchanged.
+3. **Class.** The `correct` skill or a human triages each `unclassified` line
+   (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
+   mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
+   either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
+4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
+   two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
+   any wait. The `correct` skill forms the class, chooses the level and writes the check into a
+   proposal file; `trellis correct propose <file>` validates it (L-2, #299). A valid proposal
+   becomes a correction ticket whose check fails at the cited past mistake.
+
+Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
+`unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
+lists either, however many entries they have; `correct add` accepts both. Entries `collect` wrote
+before #289 carry the signal kind as their class (`revert`, `workaround-comment`) and a note
+without prefix; they stay as written, `collect` still skips their `source`, and triage treats them
+like `unclassified` lines.
+
+**Occurrences.** A class needs two occurrences, not two entries: two signals about one incident
+count once. `occurrenceOf(source)` (`core/src/correction.ts`) maps a source to the incident it
+names, from its text alone: a GitHub issue or pull request URL with any path or fragment after the
+number (a review comment `#discussion_r…`, a requested change `#pullrequestreview-…`) is
+`<owner>/<repo>#<n>`; a review record finding (`…/.trellis/evidence/<N>/review.json#finding-<i>`,
+blob URL or `<sha>:` form) is its ticket `<owner>/<repo>#<N>` (`#<N>` without GitHub); a commit or
+blob URL, a bare SHA or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>` (`@<sha>`); any
+other source is itself. A SHA has 40 or 64 hex digits; owner, repository and SHA compare
+case-insensitively. Dates, notes and classes play no part: #167 and #200 failed on the same day
+and are two occurrences, while a review comment and a requested change of one pull request are
+one. `distinctOccurrences` is the one count: `report` (`unenforcedClasses`) and `propose` both use
+it, so `report` never lists a class whose full source list `propose` would refuse as too few. The
+key cannot tell a pull request from the issue it fixes or from its merge commit: those stay two.
+
+**Proposal file.** `.trellis/proposals/<class>.json`, schema 1 (`parseCorrectionProposal` in
+`core/src/correction-proposal.ts`, strict at every level, errors name the key path): `class`
+(kebab-case, not a reserved class), `level` (`architecture`, `type`, `lint`, `ci`, `test`; no
+`doc`, since prose cannot fail at a commit and a class only prose can address stays in the
+queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, and `source`,
+the occurrence it belongs to), `check` (`command`, `files` the check needs on top of the old
+commit, `setup` or null) and `rule` (what the entries' `rule` becomes once the check ships).
+`trellis correct propose <file> [--file <queue>]` refuses, naming every problem: a source that is
+not the `source` of an entry of the class; an entry of the class with a `rule` other than null or
+the proposal's; fewer than two distinct occurrences among the sources; `failsAt.source` outside
+the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
+an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
+segment (any case), is reached through a symlink or in another case than on disk, repeats an
+earlier path, or is not a regular file in the working tree. It reads git only and writes nothing.
+`check.command` and `check.setup` are text here (one
+non-blank line, no NUL) and never run; the next slice (#301) runs them in temporary copies, failing
+at `failsAt.commit` with `check.files` overlaid and passing on the working tree. The folder is
+outside `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner:
+that merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in
+yet; `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167
+and #200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`) and its refusals.
+
+### GitHub review signals
+
+`trellis correct fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+(#295; core: `packages/core/src/correction-github.ts`, the schema, and `correction-github-api.ts`,
+the queries and the mapping of API responses, both pure; HTTP: the client in
+`packages/cli/src/github/`) copies pull requests with their reviews and review threads into its
+own snapshot, by default `.trellis/.cache/corrections/github.json` at the repository root, which
+git ignores. It is not part of the metrics snapshot: it holds pull requests in every state, is
+refreshed when the loop runs rather than daily, and its schema changes with L-1 and the model
+variant (#230) without touching K-2's contract. `collect --github` (#298) reads it offline.
+
+- **Boundary**: the one of `metrics fetch` ("GitHub snapshot" under Metrics): the token from
+  `GITHUB_TOKEN`, else `GH_TOKEN`, only to the origin of `--api-url`, same-origin redirects only,
+  never retried on a rate limit, printed as `***` when an error echoes it. Access: pull requests
+  and contents, read (`permissions: { contents: read, pull-requests: read }`).
+- **Calls**: GraphQL only. `pullRequests` in every state by update time, newest first, 50 a page
+  with each pull request's first 100 reviews and review threads (a thread by its first comment),
+  until a page's last pull request was updated before `--since`; a kept pull request with more
+  gets its further pages of 100 by its own cursor (`pullRequest(number:)`). This repository on
+  2026-11-23, since 2026-11-17: 2 calls. No body, title or other text is requested.
+- **Snapshot**, schema 1, validated on read by `parseCorrectionSnapshot` (strict, key paths):
+
+      { schema: 1, repo, since, fetchedAt,
+        pulls: [{ number, url, headRefName, state: "open"|"closed"|"merged", createdAt, closedAt, mergedAt,
+                  reviews: [{ url, state, submittedAt, author }],
+                  threads: [{ url, createdAt, path, line, author }] }] }
+
+  `pulls` holds every pull request updated from `since` 00:00Z to `fetchedAt`, sorted by number,
+  each with all its submitted reviews (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`;
+  a pending one is left out) and review threads (one started in a pending review is left out),
+  sorted by time, then URL. `author` is a kind,
+  never a login: `unknown` (a deleted account), `bot` (`__typename` `Bot`, or a login ending in
+  `[bot]`), `pr-author` (the pull request's author), else `human`. Logins are read only to decide
+  the kind. An agent pull request is one whose `headRefName` starts with the policy's
+  `branchPrefix`; the snapshot does not decide that.
+
+- **Rate limit**: the command stops at once and exits 1. After whole pages every pull request
+  updated after the day of the last one read is complete, so those days are written with that
+  later `since` (replacing an existing snapshot, as metrics fetch does) and the message names the
+  range still missing; otherwise nothing is written. Every write goes to a temp file first, then
+  is renamed, so a reader never sees a half-written file.
+
 ## Ticket tracker
 
 The ticket tools (`tools/ticket.mjs`: `new`, `next`, `start`, `ship`, `block`, `migrate-labels`)
@@ -205,13 +338,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   identity of the ticket tools (the App under `identity.agent: "app"`; Issues: Read and write).
   Status `status:backlog`, `status:ready`, `status:in-progress`, `status:in-review`; `Done` is a
   closed issue, whatever its labels; an open issue without a `status:` label is `Backlog`; writing
-  `Done` closes an open issue and removes its `status:` labels. Priority `priority:p0`…`p2` (rank
-  P0 < P1 < P2 < unset), Size `size:xs`…`size:xl`. Names compare case-insensitively, as GitHub's
-  do; none collides with the other labels (`needs-grooming`, `needs-human`, `tracker` for parent
-  tickets, `main-red`, `protected-paths`, `correction`, the module labels). An unknown name is
-  refused before any GitHub call. A label the repository lacks is created on its first write
-  (`gh label list` once per writing process, then `gh label create --force` with a fixed colour and
-  description).
+  `Done` closes an open issue and removes its `status:` labels; a close that fails is decided by
+  one more read of the issue (#268): closed (GitHub closed it for the merged PR meanwhile) counts
+  as done and `ship` prints one line saying so before `merged:`, still open refuses. Priority
+  `priority:p0`…`p2` (rank P0 < P1 < P2 < unset), Size `size:xs`…`size:xl`. Names compare
+  case-insensitively, as GitHub's do; none collides with the other labels (`needs-grooming`,
+  `needs-human`, `tracker` for parent tickets, `main-red`, `protected-paths`, `correction`, the
+  module labels). An unknown name is refused before any GitHub call. A label the repository lacks
+  is created on its first write (`gh label list` once per writing process, then
+  `gh label create --force` with a fixed colour and description).
 - **One label per dimension.** A write adds the new label
   (`POST /repos/{owner}/{repo}/issues/{n}/labels`), then removes each other label of the dimension
   (`DELETE …/labels/{name}`; GitHub's `Label does not exist` counts as removed). One
@@ -557,6 +692,38 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
   check refuse them too.
 
+  Since #303 vitest's workers, and every process a test starts with the test's environment, run
+  with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
+  `trellis-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),
+  outside the repository and outside git. Node stores V8's compiled code (for a `.ts` file also
+  its type-stripped source) per module, keyed by the module's absolute URL and checked against a
+  hash of its source and of the entry itself; it writes an entry to a temporary file and renames
+  it, in one folder per Node version, architecture, V8 cache tag and user id
+  ([Node 24: module compile cache](https://nodejs.org/docs/latest-v24.x/api/module.html#module-compile-cache),
+  `src/compile_cache.cc`). So worktrees that run tests at once share the directory without
+  touching each other's entries, a stale or damaged entry is compiled afresh, and no test result
+  depends on the cache (`tools/gate/checks/test-env.test.mjs`). The entries are code Node runs:
+  on a Linux machine shared with untrusted users, whose `/tmp` anyone can write, set `TMPDIR` to a
+  private directory; macOS's `$TMPDIR` is per user and the runner is thrown away after the job.
+  Almost every test helper builds its child's environment from `process.env` (the `ENV` objects
+  of the CLI tests drop only `GIT_*` and similar variables), so the variable reaches the children;
+  a few start Node from a scratch environment and so without it, for example the `review.mjs hash`
+  call in `tools/evidence.test.mjs` and some launcher and token tests under `tools/identity/` and
+  in `tools/ticket.test.mjs`. The gain is in starting the CLI from TypeScript sources: on the
+  10-core arm64 machine at load about 9, `node packages/cli/src/bin.ts policy check` took 209 ms
+  per start without the cache and 119 ms warm (ten starts each), a plain `.mjs` tool 64 ms either
+  way; the CLI tests of `map`, `ratchet`, `correct`, `evidence` and `hook` (249 tests, two
+  workers, load 3 to 12) took 32.0 and 32.6 s without it and 21.3 and 26.6 s with it, tools tests
+  with plain `.mjs` children no measurable change. On the runner every job starts with an empty
+  cache: the first start of each module pays the cold cost and writes the entry when it exits,
+  every later start in the same job reads it. Measured on the PR of #303 with one vitest worker,
+  as `gate-exec` runs on `main` before #281 gives it two: the `test` check (`✔ test (N s)`) took
+  156.2 and 205.1 s on its first two runs (45204068232, 45205338963), against 237.8 to 356.6 s,
+  median 318.8 s, on the ten pull-request runs before it with one worker (45195952047 to
+  45203149144, 2026-11-23, 14:36 to 15:15 UTC; #281's two-worker runs left out). The runner's
+  own spread is large (the ten runs vary by half), but both runs are below the fastest of the ten:
+  36 and 51 % less than the median.
+
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
@@ -706,12 +873,20 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     - **Withdrawal.** On a human verdict the job dismisses every `APPROVED` review by
       `github-actions[bot]` (never another reviewer's) before it labels the PR and fails; a failed
       list or dismissal is an `::error::`, the label is still set, the check is red either way. A
-      push or "Update branch" makes the ruleset dismiss every approval, the owner's included, as
-      does a changed merge base (retargeting); the new run judges the new head, and a push that
-      removes a protected change again gets a new bot approval and loses the label. `edited`
-      (title, body, base) judges the same head again: no second approval, or the withdrawal. An
-      error in the list or verdict step approves and withdraws nothing; the push that started the
-      run already dismissed approvals of older heads.
+      push or a retarget that changes the PR's diff (a new commit, a conflict resolved in a merge,
+      another base) makes the ruleset dismiss every approval, the owner's included; a merge of
+      `main` that leaves the diff unchanged ("Update branch", `ship`'s catch-up) keeps them: the
+      owner's approval on #211 and the bot's on #271 and #311 moved to the update's head, as
+      GitHub's
+      [changelog 2023-06-06](https://github.blog/changelog/2023-06-06-security-enhancements-to-required-approvals-on-pull-requests/)
+      says ("Facts"). The new run judges the new head, and a push that removes a protected change
+      again gets a new bot approval and loses the label. `edited` (title, body, base) judges the
+      same head again: no second approval, or the withdrawal. An error in the list or verdict step
+      approves and withdraws nothing: a push that changed the diff already dismissed approvals of
+      older heads, but a bot approval carried over by a merge of `main` stands; a file that the
+      merged `main` newly protects is owned in `main`'s CODEOWNERS too (`gate:codeowners`), so the
+      code-owner review still holds the PR (not the case variant above, which no CODEOWNERS line
+      owns).
     - **Who can forge it.** A PR that edits the workflow, `.trellis/policy.json`, `tools/` or any
       `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
       it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
@@ -739,19 +914,33 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     - **Facts.** Verified from GitHub's docs: code-owner review applies only to changed files with
       a code owner, and approvals must come from "reviewers with write permissions"
       ([available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets),
-      "Require a pull request before merging"); stale approvals are also dismissed when the merge
-      base changes (same page); the workflow token approves only with "Allow GitHub Actions to
-      create and approve pull requests"
+      "Require a pull request before merging"); an approval is dismissed as stale "If the diff
+      changes from this state (for example, because a contributor pushes new changes to the pull
+      request branch or clicks **Update branch** …)" (same page), `dismiss_stale_reviews_on_push`
+      reads "New, reviewable commits pushed will dismiss previous pull request review approvals"
+      ([REST: rules](https://docs.github.com/en/rest/repos/rules)), and "Merge bases changing under
+      a pull request will preserve approvals in most situations where no new changes are
+      introduced"
+      ([changelog 2023-06-06](https://github.blog/changelog/2023-06-06-security-enhancements-to-required-approvals-on-pull-requests/));
+      the workflow token approves only with "Allow GitHub Actions to create and approve pull
+      requests"
       ([Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository));
       dismissing a review "on a protected branch" needs an admin or the dismissal list
       ([REST: reviews](https://docs.github.com/en/rest/pulls/reviews#dismiss-a-review-for-a-pull-request)).
+      Measured on this repo (issue timelines and the reviews API, #317): the owner's approval on
+      #211 survived his "Update branch" and moved to the update's head; the one
+      `github-actions[bot]` approval on #271 and on #311 survived one and two update merges by the
+      App (`PUT …/update-branch`, #157); the owner's approval on #225 survived his update merge and
+      was dismissed by a later evidence commit of the agent, which changed the diff.
       Unverified: whether a `github-actions[bot]` approval counts toward the required count at all
       (the 2022 disclosures that made GitHub add the setting relied on it,
       [changelog](https://github.blog/changelog/2022-05-03-github-actions-prevent-github-actions-from-creating-and-approving-pull-requests/),
       [write-up](https://github.com/jeremylong/Bypassing-Required-Reviews); a December 2025 report
       says it did not count, [discussion 181487](https://github.com/orgs/community/discussions/181487));
       whether the workflow token may dismiss on `main`; the `actor_id` 5 of the admin role
-      ([rest-api-description#4406](https://github.com/github/rest-api-description/issues/4406)).
+      ([rest-api-description#4406](https://github.com/github/rest-api-description/issues/4406));
+      whether it matters who performs an update (the docs do not say; an update by the App of a PR
+      the code owner approved has not been observed yet).
     - **Transition.** (a) Merged, not applied: the live ruleset differs from the file, so `ship`
       takes the human path for every PR and the owner merges as before (zero approvals live); the
       job's approval fails with a warning while Actions may not approve; a scheduled
@@ -797,11 +986,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       `ship: main moved; updated PR #<n> to <sha7> (<k>/3)`. Auto-merge stays armed (GitHub
       disables it only when someone without write access pushes). The update is a push by the
       identity `ship` acts as (the App under `identity.agent: "app"`), so `gate`, `gate-exec`,
-      `workflow-lint` and `protected-paths` (`synchronize`) run again; the ruleset dismisses the
-      old approval and `protected-paths` approves the new head. A file in common whose merge does
-      not keep the key (a conflict, an edit inside or within 3 lines of a hunk, a content-key
-      record): `ship` cancels auto-merge, merges `origin/main` locally (a conflict is aborted and
-      named), re-runs and commits the proofs, runs the same two checks and stops without pushing,
+      `workflow-lint` and `protected-paths` (`synchronize`) run again; the merge leaves the PR's
+      diff unchanged, so the approval carries over to the new head (#271, #311), and the
+      `protected-paths` run judges the new head and adds no second approval. A file in common
+      whose merge does not keep the key (a conflict, an edit inside or within 3 lines of a hunk, a
+      content-key record): `ship` cancels auto-merge, merges `origin/main` locally (a conflict is
+      aborted and named), re-runs and commits the proofs, runs the same two checks and stops
+      without pushing,
       naming the files and, when `review` is red, the re-review round. After an update the local
       re-check alone decides: green keeps waiting; red (`main` moved again next to a hunk between
       the fetch and GitHub's merge, GitHub's merge tree differs from the trial merge's, or
@@ -1568,7 +1759,7 @@ decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:
 
 `trellis metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
 (core: `packages/core/src/github-snapshot.ts`, the schema, and `github-snapshot-api.ts`, the
-mapping of API responses, both pure; HTTP: `packages/cli/src/metrics/github-api.ts`, the only
+mapping of API responses, both pure; HTTP: the client in `packages/cli/src/github/`, the only
 product code that talks to the network). Flake rate, lead time and CI minutes need data git does
 not have: a squash merge leaves no branch commits on `main`, and CI runs exist only in the
 GitHub API. This command copies that data into one file; every computation reads the file, so

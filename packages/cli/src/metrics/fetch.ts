@@ -27,12 +27,20 @@ import type {
   SnapshotRun,
 } from "@trellis/core";
 import { MetricsFailure, originUrl, repoRoot } from "./git.ts";
-import { ACCESS, GithubApi, RateLimited } from "./github-api.ts";
-import type { FetchFn, Reply } from "./github-api.ts";
+import { GithubApi, GithubFailure, RateLimited, githubToken } from "../github/index.ts";
+import type { FetchFn, GithubCaller, Reply } from "../github/index.ts";
 import { fetchJobs, previousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
 const RESULT_CAP = 1000;
+
+/** The client's settings for this command: what its messages start with, the access it needs. */
+const CALLER: GithubCaller = {
+  command: "metrics fetch",
+  userAgent: "trellis-metrics-fetch",
+  access:
+    "the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)",
+};
 
 export interface FetchOptions {
   readonly repo?: string;
@@ -115,15 +123,7 @@ function planFetch(options: FetchOptions, context: FetchContext): Plan {
   const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
   const api = checkApiUrl(options.apiUrl);
   if ("problem" in api) refuse(api.problem);
-  // A blank variable counts as unset: it would be sent as `Bearer ` and blank every space when redacted.
-  const variables = [context.env.GITHUB_TOKEN, context.env.GH_TOKEN];
-  const token = variables.map((value) => value?.trim() ?? "").find((value) => value !== "") ?? "";
-  if (token === "") {
-    refuse(
-      "no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up",
-      ACCESS,
-    );
-  }
+  const token = githubToken(context.env, CALLER);
   const out = outOf(options.out, context.cwd);
   return { owner, name, since, fetchedAt, base: api.base, token, out };
 }
@@ -326,7 +326,7 @@ export async function runFetch(
     const plan = planFetch(options, context);
     token = plan.token;
     const now = () => context.now().getTime();
-    const api = new GithubApi({ base: plan.base, token, fetch: context.fetch, now });
+    const api = new GithubApi({ ...CALLER, base: plan.base, token, fetch: context.fetch, now });
     const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
     const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
     writeSnapshot(plan.out, snapshot);
@@ -344,7 +344,7 @@ export async function runFetch(
     }
     return 0;
   } catch (error) {
-    if (!(error instanceof MetricsFailure)) throw error;
+    if (!(error instanceof MetricsFailure) && !(error instanceof GithubFailure)) throw error;
     for (const line of error.lines)
       context.error(token === "" ? line : line.replaceAll(token, "***"));
     return 1;

@@ -1,0 +1,302 @@
+{
+  "comment": "Shared cases for the review-record validators: product (packages/core/src/review.ts) and Stage 0 (validateReview in tools/review.mjs). A case's record is `base` with the keys of `set` replaced or added and the keys of `unset` removed, or its own `record` (any JSON value); it is checked as the record of `issue`. `keys` lists the key paths both validators must name, sorted (`findings.0.file`; `(root)` for the record as a whole); empty means accepted. Stage 0 runs with keys under which the case's changedHash is current: whether it matches the branch is IO and stays with Stage 0. The cases follow the expectations of tools/review.test.mjs.",
+  "issue": 7,
+  "base": {
+    "schema": 1,
+    "issue": 7,
+    "reviewer": "omp task/reviewer",
+    "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verdict": "approve",
+    "findings": [
+      {
+        "severity": "major",
+        "file": "tools/x.mjs",
+        "line": 3,
+        "summary": "skip keys on a branch name",
+        "resolution": "fixed"
+      },
+      { "severity": "nit", "file": "docs/a.md", "line": null, "summary": "typo" }
+    ]
+  },
+  "cases": [
+    { "name": "base: a fixed major and an unresolved nit with line null", "keys": [] },
+    { "name": "no findings", "set": { "findings": [] }, "keys": [] },
+    {
+      "name": "changes-requested with findings",
+      "set": { "verdict": "changes-requested" },
+      "keys": []
+    },
+    {
+      "name": "resolution ticket:#12",
+      "set": {
+        "findings": [
+          {
+            "severity": "major",
+            "file": "x",
+            "line": 1,
+            "summary": "s",
+            "resolution": "ticket:#12"
+          }
+        ]
+      },
+      "keys": []
+    },
+    {
+      "name": "resolution wontfix with a reason",
+      "set": {
+        "findings": [
+          {
+            "severity": "blocker",
+            "file": "x",
+            "line": 1,
+            "summary": "s",
+            "resolution": "wontfix: covered by #9"
+          }
+        ]
+      },
+      "keys": []
+    },
+    {
+      "name": "unresolved minor and nit findings",
+      "set": {
+        "findings": [
+          { "severity": "minor", "file": "x", "line": 1, "summary": "s" },
+          { "severity": "nit", "file": "x", "line": null, "summary": "s" }
+        ]
+      },
+      "keys": []
+    },
+    {
+      "name": "keys in another order",
+      "record": {
+        "findings": [],
+        "verdict": "approve",
+        "changedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reviewer": "r",
+        "issue": 7,
+        "schema": 1
+      },
+      "keys": []
+    },
+    { "name": "schema 2", "set": { "schema": 2 }, "keys": ["schema"] },
+    { "name": "missing schema", "unset": ["schema"], "keys": ["schema"] },
+    { "name": "another issue", "set": { "issue": 8 }, "keys": ["issue"] },
+    { "name": "the issue as a string", "set": { "issue": "7" }, "keys": ["issue"] },
+    { "name": "a malformed changedHash", "set": { "changedHash": "abc" }, "keys": ["changedHash"] },
+    {
+      "name": "an uppercase changedHash",
+      "set": { "changedHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+      "keys": ["changedHash"]
+    },
+    { "name": "a missing verdict", "unset": ["verdict"], "keys": ["verdict"] },
+    { "name": "an unknown verdict", "set": { "verdict": "lgtm" }, "keys": ["verdict"] },
+    { "name": "a blank reviewer", "set": { "reviewer": " " }, "keys": ["reviewer"] },
+    { "name": "a reviewer that is no string", "set": { "reviewer": 7 }, "keys": ["reviewer"] },
+    { "name": "missing findings", "unset": ["findings"], "keys": ["findings"] },
+    { "name": "findings as an object", "set": { "findings": {} }, "keys": ["findings"] },
+    { "name": "an unknown key", "set": { "approved": true }, "keys": ["approved"] },
+    { "name": "an array instead of a record", "record": [], "keys": ["(root)"] },
+    { "name": "a string instead of a record", "record": "review", "keys": ["(root)"] },
+    { "name": "a finding that is no object", "set": { "findings": ["x"] }, "keys": ["findings.0"] },
+    {
+      "name": "an unknown finding key",
+      "set": {
+        "findings": [
+          {
+            "severity": "major",
+            "file": "x",
+            "line": 1,
+            "summary": "s",
+            "resolution": "fixed",
+            "fix": "x"
+          }
+        ]
+      },
+      "keys": ["findings.0.fix"]
+    },
+    {
+      "name": "an empty finding file",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "", "line": 1, "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.file"]
+    },
+    {
+      "name": "a finding file null",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": null, "line": 1, "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.file"]
+    },
+    {
+      "name": "a finding without file",
+      "set": {
+        "findings": [{ "severity": "major", "line": 1, "summary": "s", "resolution": "fixed" }]
+      },
+      "keys": ["findings.0.file"]
+    },
+    {
+      "name": "an invalid resolution on a nit",
+      "set": {
+        "findings": [
+          { "severity": "nit", "file": "x", "line": 1, "summary": "s", "resolution": "later" }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "resolution null on a nit",
+      "set": {
+        "findings": [
+          { "severity": "nit", "file": "x", "line": 1, "summary": "s", "resolution": null }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "changes-requested without findings",
+      "set": { "verdict": "changes-requested", "findings": [] },
+      "keys": ["findings"]
+    },
+    {
+      "name": "a major finding without a resolution",
+      "set": { "findings": [{ "severity": "major", "file": "x", "line": 1, "summary": "s" }] },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "a blocker finding without a resolution",
+      "set": { "findings": [{ "severity": "blocker", "file": "x", "line": 1, "summary": "s" }] },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "the resolution ticket:12 (no #)",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1, "summary": "s", "resolution": "ticket:12" }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "the resolution ticket:#0",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1, "summary": "s", "resolution": "ticket:#0" }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "a bare wontfix",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1, "summary": "s", "resolution": "wontfix" }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "a wontfix with a blank reason",
+      "set": {
+        "findings": [
+          {
+            "severity": "major",
+            "file": "x",
+            "line": 1,
+            "summary": "s",
+            "resolution": "wontfix:  "
+          }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "a wontfix reason over two lines",
+      "set": {
+        "findings": [
+          {
+            "severity": "major",
+            "file": "x",
+            "line": 1,
+            "summary": "s",
+            "resolution": "wontfix: a\nb"
+          }
+        ]
+      },
+      "keys": ["findings.0.resolution"]
+    },
+    {
+      "name": "an unknown severity",
+      "set": {
+        "findings": [
+          { "severity": "critical", "file": "x", "line": 1, "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.severity"]
+    },
+    {
+      "name": "an unknown severity without a resolution",
+      "set": { "findings": [{ "severity": "critical", "file": "x", "line": 1, "summary": "s" }] },
+      "keys": ["findings.0.severity"]
+    },
+    {
+      "name": "line 0",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 0, "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.line"]
+    },
+    {
+      "name": "a fractional line",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1.5, "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.line"]
+    },
+    {
+      "name": "a line as a string",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": "3", "summary": "s", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.line"]
+    },
+    {
+      "name": "a finding without line",
+      "set": {
+        "findings": [{ "severity": "major", "file": "x", "summary": "s", "resolution": "fixed" }]
+      },
+      "keys": ["findings.0.line"]
+    },
+    {
+      "name": "an empty summary",
+      "set": {
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1, "summary": "", "resolution": "fixed" }
+        ]
+      },
+      "keys": ["findings.0.summary"]
+    },
+    {
+      "name": "several problems at once",
+      "set": {
+        "schema": 2,
+        "reviewer": "",
+        "findings": [
+          { "severity": "major", "file": "x", "line": 1, "summary": "s", "resolution": "fixed" },
+          { "severity": "major", "file": "x", "line": 1, "summary": "s", "extra": 1 }
+        ]
+      },
+      "keys": ["findings.1.extra", "findings.1.resolution", "reviewer", "schema"]
+    }
+  ]
+}

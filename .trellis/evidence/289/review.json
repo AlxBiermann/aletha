@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 289,
+  "reviewer": "omp task Ticket289.Review289",
+  "changedHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 15,
+      "summary": "Triage now means editing queue lines in place, and the queue merges with `merge=union` (docs/architecture.md:136-150). A merge can therefore keep both the old `unclassified` line and its triaged version for the same `source`; `report` then still counts that old line, and a triager who follows this guide would classify the same signal twice and could inflate a class to 2. Fix: add a sentence saying that an `unclassified` line whose `source` already has a classified or dismissed line is a merge leftover, and should be deleted rather than triaged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/correct.md",
+      "line": 102,
+      "summary": "The gotcha still says a collected note \"is clipped to 200 characters\", but the 200 characters now apply to the text after the kind prefix, so a note can be up to prefix + 200 long. Fix: reword it to \"the text after the `revert: ` / `workaround comment: ` prefix is clipped to 200 characters\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/correct.test.ts",
+      "line": 264,
+      "summary": "Skipping a source already queued is tested only with a legacy `revert`-class line. The ticket's promise that \"a dismissed signal stays dismissed\" has no direct test. Fix: run the same skip test with a `dismissed` line whose note was rewritten.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 25,
+      "summary": "`DISMISSED` and `UNCLASSIFIED` are re-exported from the package index, but nothing outside `packages/core/src/correction*` imports them (the CLI writes the literals in its triage line and help text). The ticket asks for the export, so either use the constants in `correct.ts`/`index.ts` or accept that the export has no importer yet.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+correct fetch: no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up
+correct fetch: the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 282,
+  "hash": "f481d932de3c86ca31bd1f947294ba5ec510bd7ed5bb2210decedddf98f6cecf",
+  "criteria": "- [ ] **P1** The rule reports nothing on the runner: `pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs --rule 'trellis/no-comments: off' packages/cli/src/gate/run-exec.ts` exits 0.\n- [ ] **P2** The same command reports both timers on the version before the fix: `git show 74ae58fd9828c2b6a14946e4d2d650eee4d17928:packages/cli/src/gate/run-exec.ts | pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs --rule 'trellis/no-comments: off' --stdin --stdin-filename packages/cli/src/gate/run-exec.ts` exits 1 (`--expect-exit 1`) and its output matches `185:22 +error +.*trellis/no-imperative-timers[\\s\\S]*205:15 +error +.*trellis/no-imperative-timers[\\s\\S]*2 problems`.\n- [ ] **P3** The budget, detached-process and SIGTERM behaviour holds: `NO_COLOR=1 pnpm exec vitest run packages/cli/src/gate/run.test.ts -t \"budget\"` exits 0 and its output matches `Tests +(1[1-9]|[2-9][0-9]) passed` (11 such tests today, among them \"a check still running at the end is killed with its process group\", \"a process that leaves the check's group does not hold the gate\", \"a gate ended by SIGTERM kills the running check's group first\").\n- [ ] **P4** The feature still works end to end: `node .agents/skills/verify-trellis/scripts/drive.mjs gate-run` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

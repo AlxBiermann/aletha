@@ -14,13 +14,16 @@ declare global {
   }
 }
 
-/** A hand-built plugin whose `node` preset registers it as `trellis`. */
+/** A hand-built plugin whose `node` preset, and each of `more`, registers it as `trellis`. */
 function pluginWith(
   rules: ContractPlugin["rules"],
   presetRules: Record<string, unknown>,
+  more: Record<string, Record<string, unknown>> = {},
 ): ContractPlugin {
-  const built: ContractPlugin = { rules, configs: { node: { rules: presetRules } } };
-  built.configs.node.plugins = { trellis: built };
+  const built: ContractPlugin = { rules, configs: {} };
+  for (const [name, presetRulesOf] of Object.entries({ node: presetRules, ...more })) {
+    built.configs[name] = { plugins: { trellis: built }, rules: presetRulesOf };
+  }
   return built;
 }
 
@@ -52,6 +55,14 @@ describe("plugin", () => {
     expect(plugin.configs.node.ignores).toBeUndefined();
   });
 
+  it("the react preset registers the plugin as trellis and turns no-use-effect on", () => {
+    expect(plugin.configs.react.name).toBe("trellis/react");
+    expect(plugin.configs.react.plugins).toEqual({ trellis: plugin });
+    expect(plugin.configs.react.rules).toEqual({ "trellis/no-use-effect": "error" });
+    expect(plugin.configs.react.files).toBeUndefined();
+    expect(plugin.configs.react.ignores).toBeUndefined();
+  });
+
   it("imports eslint only with `import type`, so nothing loads it at run time", () => {
     const sources = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"], {
       query: "?raw",
@@ -62,7 +73,11 @@ describe("plugin", () => {
       eslintValueImports(source).map((statement) => `${file}: ${statement}`),
     );
     expect(Object.keys(sources)).toEqual(
-      expect.arrayContaining(["./rules/no-comments.ts", "./rules/no-imperative-timers.ts"]),
+      expect.arrayContaining([
+        "./rules/no-comments.ts",
+        "./rules/no-imperative-timers.ts",
+        "./rules/no-use-effect.ts",
+      ]),
     );
     expect(valueImports).toEqual([]);
   });
@@ -91,6 +106,11 @@ describe("message contract", () => {
   it("covers no-comments, which the node preset turns on as error", () => {
     expect(plugin.rules["no-comments"].meta?.messages).toHaveProperty("comment");
     expect(plugin.configs.node.rules?.["trellis/no-comments"]).toBe("error");
+  });
+
+  it("covers no-use-effect, which the react preset turns on as error", () => {
+    expect(plugin.rules["no-use-effect"].meta?.messages).toHaveProperty("effect");
+    expect(plugin.configs.react.rules?.["trellis/no-use-effect"]).toBe("error");
   });
 
   it("names a rule and message id whose message lacks a fix", () => {
@@ -130,6 +150,27 @@ describe("message contract", () => {
     expect(messageContract(bad)).toEqual([
       "configs.node: does not register the plugin",
       "configs.node: trellis/good is not a rule of the plugin",
+    ]);
+  });
+
+  it("checks every preset: names a second preset's rule the plugin lacks", () => {
+    const bad = pluginWith(
+      { good: { meta: { messages: { ok: "Bad. Fix: do the right thing." } } } },
+      { "trellis/good": "error" },
+      { react: { "trellis/good": "error", "trellis/missing": "error" } },
+    );
+    expect(messageContract(bad)).toEqual([
+      "configs.react: trellis/missing is not a rule of the plugin",
+    ]);
+  });
+
+  it("checks every preset: names a second preset that does not register the plugin", () => {
+    const good = { meta: { messages: { ok: "Bad. Fix: do the right thing." } } };
+    const bad = pluginWith({ good }, { "trellis/good": "error" });
+    bad.configs.react = { plugins: { trellis: {} }, rules: { "trellis/good": "error" } };
+    expect(messageContract(bad)).toEqual([
+      "configs.react: does not register the plugin",
+      "configs.react: trellis/good is not a rule of the plugin",
     ]);
   });
 });
