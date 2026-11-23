@@ -207,13 +207,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   identity of the ticket tools (the App under `identity.agent: "app"`; Issues: Read and write).
   Status `status:backlog`, `status:ready`, `status:in-progress`, `status:in-review`; `Done` is a
   closed issue, whatever its labels; an open issue without a `status:` label is `Backlog`; writing
-  `Done` closes an open issue and removes its `status:` labels. Priority `priority:p0`…`p2` (rank
-  P0 < P1 < P2 < unset), Size `size:xs`…`size:xl`. Names compare case-insensitively, as GitHub's
-  do; none collides with the other labels (`needs-grooming`, `needs-human`, `tracker` for parent
-  tickets, `main-red`, `protected-paths`, `correction`, the module labels). An unknown name is
-  refused before any GitHub call. A label the repository lacks is created on its first write
-  (`gh label list` once per writing process, then `gh label create --force` with a fixed colour and
-  description).
+  `Done` closes an open issue and removes its `status:` labels; a close that fails is decided by
+  one more read of the issue (#268): closed (GitHub closed it for the merged PR meanwhile) counts
+  as done and `ship` prints one line saying so before `merged:`, still open refuses. Priority
+  `priority:p0`…`p2` (rank P0 < P1 < P2 < unset), Size `size:xs`…`size:xl`. Names compare
+  case-insensitively, as GitHub's do; none collides with the other labels (`needs-grooming`,
+  `needs-human`, `tracker` for parent tickets, `main-red`, `protected-paths`, `correction`, the
+  module labels). An unknown name is refused before any GitHub call. A label the repository lacks
+  is created on its first write (`gh label list` once per writing process, then
+  `gh label create --force` with a fixed colour and description).
 - **One label per dimension.** A write adds the new label
   (`POST /repos/{owner}/{repo}/issues/{n}/labels`), then removes each other label of the dimension
   (`DELETE …/labels/{name}`; GitHub's `Label does not exist` counts as removed). One

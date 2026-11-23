@@ -92,17 +92,20 @@ function labelsApi(state, args) {
 }
 
 /**
- * `issue close`: closes the issue, or, with the world switch `closeFails: { closes, error }`, exits
- * 1 with `error`, closing the issue first when `closes` (GitHub closed it meanwhile, #268).
+ * `issue close`: closes the issue, or, with the world switch `closeFails: { closes, error,
+ * viewError }`, exits 1 with `error`, closing the issue first when `closes` (GitHub closed it
+ * meanwhile, #268); with `viewError`, every later `issue view` fails with it.
  */
 function closeIssue(state, issue) {
   const failure = state.closeFails;
   if (!failure || failure.closes) issue.state = "CLOSED";
+  if (failure?.viewError) state.viewFails = failure.viewError;
   return failure ? fail(failure.error) : 0;
 }
 
 function issueCall(state, verb, args) {
   const issue = state.issues[args[2]];
+  if (verb === "view" && state.viewFails) return fail(state.viewFails);
   if (verb === "view" && issue) return out(pick(issue, args));
   if (verb === "close" && issue) return closeIssue(state, issue);
   if (verb !== "list") return fail(`stub gh: unknown issue call ${args.join(" ")}`);

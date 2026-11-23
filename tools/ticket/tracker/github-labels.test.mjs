@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { finishMerged, othersInProgress, readyQueue } from "../../ticket.mjs";
 import { renderIdentitySection } from "../body.mjs";
-import { Refusal } from "../github.mjs";
+import { Refusal, useActor } from "../github.mjs";
 import { identityLines } from "../identity.mjs";
 import { afterFailedClose } from "./github-labels.mjs";
 import { trackerFor } from "./index.mjs";
@@ -160,11 +160,14 @@ describe("Done after GitHub closed the issue itself (#268)", () => {
   const CLOSE = "gh issue close 4 -R example/app --reason completed failed";
   const LINE = `#4 was closed by GitHub first (gh issue close: ${RACE}); it counts as Done, its status labels are removed`;
   let labels;
-  /** The world with #4 In review, and `issue close` failing with `error` (closing it if `closes`). */
-  function race(closes, error = RACE) {
+  /**
+   * The world with #4 In review, and `issue close` failing with `error` (closing it if `closes`;
+   * `viewError`: the issue cannot be read after the close).
+   */
+  function race(closes, error = RACE, viewError = undefined) {
     const world = trackerWorld();
     world.issues[4].labels = ["status:in-review", "priority:p0", "size:xs"];
-    world.closeFails = { closes, error };
+    world.closeFails = { closes, error, viewError };
     stub = installStubGh(world);
     labels = trackerFor(trackerPolicy("github-labels"));
   }
@@ -199,6 +202,31 @@ describe("Done after GitHub closed the issue itself (#268)", () => {
       labels: ["status:in-review", "priority:p0", "size:xs"],
     });
     expect(writes(stub.calls())).toEqual(["issue close"]);
+  });
+
+  it("a failed close on an issue that cannot be read again refuses, naming both failures", () => {
+    race(false, RACE, "HTTP 502: Bad Gateway");
+    const error = refusal(() => labels.ensureStatus(4, url(4), done()));
+    expect(error.message).toBe(
+      `${CLOSE} and #4 could not be read again (HTTP 502: Bad Gateway):\n${RACE}`,
+    );
+    expect(stub.calls()).toEqual(["issue view", "issue close", "issue view"]);
+    expect(stub.state().issues[4].labels).toContain("status:in-review");
+  });
+
+  it("a refusal of the gh wrapper on the close (the App lacks the permission) passes unchanged", () => {
+    race(false);
+    const denied = new Refusal("gh issue close: the App lacks Issues: write", "grant it");
+    useActor(() => ({
+      ghEnv: () => ({ PATH: process.env.PATH }),
+      ghDenied: (args) => (args[1] === "close" ? denied : null),
+    }));
+    try {
+      expect(refusal(() => labels.ensureStatus(4, url(4), done()))).toBe(denied);
+    } finally {
+      useActor(() => null);
+    }
+    expect(stub.calls()).toEqual(["issue view", "issue close"]);
   });
 
   it("a closed issue is not closed again: its status labels are removed, no line", () => {
