@@ -2,15 +2,15 @@
   "schema": 1,
   "issue": 303,
   "reviewer": "omp task Ticket303.Review303",
-  "changedHash": "84bddfaed70a254f0756856a01d72e4f643c15053b51cfe6d085c0e1f11628f5",
-  "verdict": "changes-requested",
+  "changedHash": "90c7916001647b881c9323f7727cd9371f1e8ec5cbabede52eaf2adb6a56376c",
+  "verdict": "approve",
   "findings": [
     {
       "severity": "major",
       "file": "docs/architecture.md",
       "line": 575,
       "summary": "Still open: the PR's own gate-exec `✔ test (N s)` numbers, compared with the earlier runs (median 149.5 s in the #204 table), are missing from the docs and summary.md (now named as pending in summary.md line 25); fix: add them after the PR's first runs and send it back for re-review, and approve follows if nothing else changes.",
-      "resolution": "wontfix: not yet possible: the PR's own gate-exec runs exist only after ship opens the PR; summary.md names the measurement as pending, and the numbers go into docs/architecture.md and summary.md after its first two runs, then back to review"
+      "resolution": "fixed"
     },
     {
       "severity": "minor",
@@ -73,6 +73,20 @@
       "file": "vitest.config.ts",
       "line": 13,
       "summary": "The config comment and summary.md say entries are keyed by the module's 'absolute path', while the docs now say 'absolute URL' (the URL for ES modules and TypeScript files, the path for CommonJS); fix: use the same wording in all three.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/303/summary.md",
+      "line": null,
+      "summary": "'the gain is well above the 5 % threshold' names a threshold that neither the ticket nor the docs define; fix: drop the clause or name where the 5 % comes from.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/303/summary.md",
+      "line": null,
+      "summary": "The summary says 'without #308's two workers' (the PR) while the docs say 'before #281 gives it two' (the ticket); fix: name the same reference in both, e.g. #281.",
       "resolution": "fixed"
     }
   ]
