@@ -1,0 +1,303 @@
+## claude: a red gate blocks
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## a fresh block counts 1, no hash
+$ cat .trellis/.cache/stop-state.json
+{"session":null,"hash":null,"blocks":1}
+ok
+
+## omp: the same verdict in the extension's format
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness omp --config red.json   (cwd: temp copy)
+{"block":true,"reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## stop_hook_active: first stop blocks
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## stop_hook_active: continuation blocks
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## stop_hook_active: no progress, released
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## stop_hook_active: the release clears the state
+$ cat .trellis/.cache/stop-state.json
+(no state file)
+ok
+
+## no stop_hook_active (a harness that does not send it): first stop blocks
+$ printf '{}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## no stop_hook_active (a harness that does not send it): continuation blocks
+$ printf '{}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## no stop_hook_active (a harness that does not send it): no progress, released
+$ printf '{}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## no stop_hook_active (a harness that does not send it): the release clears the state
+$ cat .trellis/.cache/stop-state.json
+(no state file)
+ok
+
+## changing report: block 1 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.14917883845964253\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 2 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.2952118040974342\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 3 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.5681221996116186\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 4 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.2243694748287015\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 5 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.42152809771227506\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 6 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.439517800168005\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 7 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.958284471146504\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## changing report: block 8 of 8
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.7257424446909485\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## after 8 blocks in a row the next continuation is released
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
+exit 0
+ok
+
+## a red block saves state
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## claude: a green gate allows
+$ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config green.json   (cwd: temp copy)
+exit 0
+ok
+
+## a green gate clears the state
+$ cat .trellis/.cache/stop-state.json
+(no state file)
+ok
+
+## omp: a green gate allows
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness omp --config green.json   (cwd: temp copy)
+{"block":false}
+exit 0
+ok
+
+## the blocked-7 marker lets ticket 7 stop on a red gate
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## branch scratch is no ticket branch under prefix bot/: allowed
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## branch agent/7-probe is no ticket branch under prefix bot/: allowed
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## a detached HEAD (at the ticket branch's commit) is no ticket branch: allowed
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+exit 0
+ok
+
+## a gate config that does not exist blocks with the refusal
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config nope.json   (cwd: temp copy)
+{"decision":"block","reason":"gate: no config at nope.json; create it or pass --config\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## a policy without branchPrefix blocks: no branch is known to be safe
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config green.json   (cwd: temp copy)
+{"decision":"block","reason":"hook stop: .trellis/policy.json cannot be used:\n  branchPrefix: Invalid input: expected string, received undefined\n\nA policy that cannot be read keeps the stop gate closed: without its branch prefix no branch is known to be safe. Fix it, then check it with `trellis policy check`."}
+exit 0
+ok
+
+## an unknown --harness is a usage error naming all four
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness nope   (cwd: temp copy)
+error: option '--harness <name>' argument 'nope' is invalid. Allowed choices are claude, omp, cursor, codex.
+exit 1
+ok
+
+## claude: the config's stop.next ends the reason, {issue} filled in with 7
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config next.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 \"<question>\"` (ticket 7)."}
+exit 0
+ok
+
+## omp: the config's stop.next ends the reason, {issue} filled in with 7
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness omp --config next.json   (cwd: temp copy)
+{"block":true,"reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 \"<question>\"` (ticket 7)."}
+exit 0
+ok
+
+## cursor: the config's stop.next ends the reason, {issue} filled in with 7
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":0}' | trellis hook stop --harness cursor --config next.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 \"<question>\"` (ticket 7)."}
+exit 0
+ok
+
+## codex: the config's stop.next ends the reason, {issue} filled in with 7
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"Stop","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","stop_hook_active":false,"last_assistant_message":"Done."}' | trellis hook stop --harness codex --config next.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 \"<question>\"` (ticket 7)."}
+exit 0
+ok
+
+## claude: a config without stop keeps today's next step
+$ printf '{"stop_hook_active":false}' | trellis hook stop --harness claude --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: a red gate gets a follow-up message (loop_count 0)
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":0}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: loop_count 1 is a continuation with progress: blocked
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":1}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: the user interrupted; the next turn's first stop is fresh again
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":0}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: loop_count 0 restarted the count (no hash)
+$ cat .trellis/.cache/stop-state.json
+{"session":"conv-123","hash":null,"blocks":1}
+ok
+
+## cursor: loop_count 1 blocks
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":1}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: loop_count 2, no progress: released
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":2}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## cursor: the release clears the state
+$ cat .trellis/.cache/stop-state.json
+(no state file)
+ok
+
+## cursor: a red gate blocks
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":0}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: the user aborted: allowed, the gate does not run
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"aborted","loop_count":1}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## cursor: an aborted stop ends the loop: state removed
+$ cat .trellis/.cache/stop-state.json
+(no state file)
+ok
+
+## cursor: status "error" is gated
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"error","loop_count":0}' | trellis hook stop --harness cursor --config red.json   (cwd: temp copy)
+{"followup_message":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## cursor: a green gate allows
+$ printf '{"conversation_id":"conv-123","generation_id":"gen-456","model":"default","hook_event_name":"stop","cursor_version":"3.31.15","workspace_roots":["/workspace"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":1}' | trellis hook stop --harness cursor --config green.json   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## codex: a red gate continues the turn
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"Stop","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","stop_hook_active":false,"last_assistant_message":"Done."}' | trellis hook stop --harness codex --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## codex: session_id is recorded
+$ cat .trellis/.cache/stop-state.json
+{"session":"thr_123","hash":null,"blocks":1}
+ok
+
+## codex: continuation with progress: blocked
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"Stop","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","stop_hook_active":true,"last_assistant_message":"Done."}' | trellis hook stop --harness codex --config red.json   (cwd: temp copy)
+{"decision":"block","reason":"✔ always-green\n✖ always-red\n\n✖ always-red\nred on purpose\nfix: make it green\n\ngate: RED (always-red)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+exit 0
+ok
+
+## codex: no progress: released with {}
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"Stop","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","stop_hook_active":true,"last_assistant_message":"Done."}' | trellis hook stop --harness codex --config red.json   (cwd: temp copy)
+{}
+exit 0
+ok
+
+## codex: a green gate allows with {}
+$ printf '{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"Stop","model":"gpt-5-codex","turn_id":"turn_1","permission_mode":"default","stop_hook_active":false,"last_assistant_message":"Done."}' | trellis hook stop --harness codex --config green.json   (cwd: temp copy)
+{}
+exit 0
+ok
+
+drive hook-stop: ok

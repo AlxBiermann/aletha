@@ -299,6 +299,28 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
   empty selection is refused, with or without `--only`); without it every check runs, as in the
   stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
+- **The product runner judging another tree.** `trellis gate run --root <dir>` splits judge and
+  judged tree as Stage 0's `--root` does, with one difference in what counts as judge: the gate
+  config. Stage 0's check list is code in its own checkout; the product's is `.trellis/gate.json`,
+  so `--config` resolves against the caller's working directory (the judge's checkout, `base/` in
+  CI) and is never read from `<dir>`: a PR that adds or weakens its own `.trellis/gate.json`
+  changes nothing about the checks that judge it. Everything judged comes from `<dir>`: each
+  check's working directory, the repository `--changed` lists and resolves `--base` in, and so the
+  maps and history the built-ins (`trellis/map-lint`, `trellis/map-drift`) read; the built-ins
+  still run with the CLI that runs the gate. `--only`, `--phase` and the budget select from the
+  caller's config. Every check gets `TRELLIS_GATE_ROOT` (the judged tree) and `TRELLIS_GATE_JUDGE`
+  (the caller's directory) as absolute paths, set over inherited values, so a check can run judge
+  code against the judged tree (`node "$TRELLIS_GATE_JUDGE/tools/…" --root "$TRELLIS_GATE_ROOT"`);
+  without `--root` both are the working directory. A `<dir>` that is not a directory is refused
+  before anything runs. `gate run` and `trellis hook stop` read the config through one function
+  (`readGateConfig`), so they cannot disagree about where it comes from; the hook passes no root.
+  Unlike Stage 0, whose judge is the script's own checkout and which therefore runs from the
+  workspace (`node base/tools/gate/run.mjs --root pr`), the product's judge is its working
+  directory: a judging job runs it from the judge's checkout (`working-directory: base`, then
+  `node tools/vendor/trellis.mjs gate run --phase static --root ../pr`). Run from the workspace,
+  it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
+  `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
+  it in #247.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -1444,7 +1466,8 @@ only adds a folder. The Vite/React fixture came first (#161).
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
 git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
-and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows; a later
+K-2 ticket adds a GitHub snapshot.
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1487,6 +1510,51 @@ start a program. Dates are UTC, independent of locale and time zone. A shallow c
 (its history is cut off, so every count would be wrong), and so is a partial clone (reading a
 bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
 repository.
+
+### Daily summary
+
+`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+(core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
+`packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
+call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
+min-sample 1, format text.
+
+- **Rows**: one per UTC day from `until − days + 1` to `until`, oldest first; every day has its
+  row, also one without merges. The row for day `D` covers the merged changes whose `merged_at`
+  lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included; a change merged after
+  `D` never counts for `D`.
+- **Counts**: `changes` (`kind` `change`) in the window; `reverted`, those of them that stand
+  reverted at the end of `D`: a revert of it merged on or before `D` that is not itself reverted
+  by then (so a revert after `D` does not count for `D`, and a re-land after `D` does not undo
+  it; `reverted_by` of the change table shows only the final state); `reverts_unresolved`,
+  unresolved reverts merged in the window; `evidence_changes` and `media_evidence_changes`,
+  changes with evidence `yes` and media evidence `yes`.
+- **Rates**: `revert_rate`, `evidence_share`, `media_evidence_share` are the count over
+  `changes`, rounded half up to four decimals from the exact fraction (computed in whole numbers).
+  A rate whose denominator is below `--min-sample` is empty, never `0`; with the default 1 that
+  is a window without changes. Later rates (`flake_rate`) apply the same minimum to their own
+  denominator.
+- **Options**: checked before git is read, each refusal naming the option: `--until` a real date
+  from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
+  number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
+  the refusals of `metrics changes`.
+- **Formats**, all rendered from the same computed rows: `csv` under the contract header below
+  (rules as above; rates with exactly four decimals); `json`
+  `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
+  each row keyed by the CSV columns in their order, numbers as numbers, `null` for an empty cell;
+  `text`, a block per day with each rate and its fraction, the reason of an empty rate, and one
+  `not measured:` line per empty group.
+
+CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
+
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+
+The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
+`ci_flaky_runs`, `flake_rate`), lead time (`lead_time_n`, `lead_time_p50_hours`,
+`lead_time_p90_hours`) and CI minutes (`ci_minutes`, `ci_minutes_per_change`);
+`tokens_per_change` has no data source yet. A ticket that fills a group sets its columns in
+`summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place of the
+`not measured:` line.
 
 ## Maturity levels
 

@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/gate/codeowners*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-21
+last_verified: 2026-11-23
 status: verified
 ---
 

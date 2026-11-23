@@ -1,0 +1,10 @@
+✖ judged-tree
+✖ variables
+
+✖ judged-tree
+(no output)
+
+✖ variables
+(no output)
+
+gate: RED (judged-tree, variables)

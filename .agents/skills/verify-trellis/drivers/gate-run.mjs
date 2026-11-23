@@ -1,8 +1,11 @@
 // Driver of features/gate-run.md: `trellis gate run`. Contract: ../SKILL.md.
+import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BIN,
   DriveFailure,
+  ENV,
   FIXTURES,
   commitChange,
   expectExact,
@@ -23,6 +26,8 @@ export const fixtures = [
   "gate/phases.json",
   "gate/phase-invalid.json",
   "gate/drift.json",
+  "gate/root-tree/judged-tree.txt",
+  "gate/root-tree/.trellis/gate.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
 ];
@@ -339,6 +344,147 @@ const EDGE_REPORT = [
   "",
 ].join("\n");
 
+/**
+ * The judge's config for the `--root` cases: `judged-tree` finds a file only `root-tree/` holds,
+ * `variables` that the check runs in `TRELLIS_GATE_ROOT`, which holds that file, while
+ * `TRELLIS_GATE_JUDGE` holds this config; `changed` prints the changed `.txt` files.
+ */
+const ROOT_CHECKS = [
+  { id: "judged-tree", run: "test -f judged-tree.txt" },
+  {
+    id: "variables",
+    run: 'test "$(pwd -P)" = "$(cd "$TRELLIS_GATE_ROOT" && pwd -P)" && test -f "$TRELLIS_GATE_ROOT/judged-tree.txt" && test -f "$TRELLIS_GATE_JUDGE/judge.json"',
+  },
+  { id: "changed", files: ["*.txt"], run: "exit 0", changed: "printf '%s\\n' {files}; exit 1" },
+];
+const ROOT_GREEN = "✔ judged-tree\n✔ variables\n✔ changed\n\ngate: GREEN\n";
+
+/** `trellis gate run` with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` already set by its caller. */
+function inheritedVariables(dir) {
+  const args = ["gate", "run", "--config", "judge.json", "--root", "root-tree"];
+  const result = spawnSync(process.execPath, [BIN, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...ENV, TRELLIS_GATE_ROOT: "/nowhere", TRELLIS_GATE_JUDGE: "/nowhere" },
+  });
+  const out = result.stdout + result.stderr;
+  console.log("## inherited TRELLIS_GATE_ROOT and TRELLIS_GATE_JUDGE are overridden");
+  const shown = `TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere trellis ${args.join(" ")}`;
+  console.log(`$ ${shown}   (cwd: temp copy)`);
+  console.log(`${out}exit ${String(result.status)}`);
+  if (result.status !== 0 || out !== ROOT_GREEN) {
+    throw new DriveFailure("inherited variables: expected the green report and exit 0");
+  }
+  console.log("ok\n");
+}
+
+/** `--changed --root`: git runs in the judged tree; the caller's directory is no git repo. */
+function driveRootChanged(dir) {
+  const args = ["gate", "run", "--config", "judge.json", "--root", "root-tree", "--changed"];
+  expectExact({
+    label: "--changed with a root that is no git work tree is refused, naming --root",
+    args,
+    cwd: dir,
+    exit: 1,
+    out: "gate: --changed needs a git work tree; --root root-tree is not in one\n",
+  });
+  const tree = join(dir, "root-tree");
+  initGitRepo(tree);
+  git(["update-ref", "refs/remotes/origin/main", "main"], tree);
+  appendFileSync(join(tree, "judged-tree.txt"), "changed\n");
+  expectExact({
+    label: "--changed lists the judged tree's changed files while the caller sits elsewhere",
+    args,
+    cwd: dir,
+    exit: 1,
+    out: "✔ judged-tree\n✔ variables\n✖ changed\n\n✖ changed\njudged-tree.txt\n\ngate: RED (changed)\n",
+  });
+}
+
+/** The built-ins read the judged tree: its maps (map lint) and its git history (map drift). */
+function driveRootBuiltins(dir) {
+  const tree = join(dir, "maps-tree");
+  cpSync(join(FIXTURES, "feature-map/repo"), tree, { recursive: true });
+  initGitRepo(tree);
+  git(["update-ref", "refs/remotes/origin/main", "main"], tree);
+  const lint = ["gate", "run", "--config", "builtins.json", "--root", "maps-tree"];
+  expectExact({
+    label: "trellis/map-lint lints the judged tree's maps",
+    args: lint,
+    cwd: dir,
+    exit: 0,
+    out: "✔ feature-map\n\ngate: GREEN\n",
+  });
+  commitChange(tree, ["src/greet/index.js"]);
+  expectRun({
+    label: "trellis/map-drift measures the judged tree's history: a covered file changed alone",
+    args: ["gate", "run", "--config", "drift.json", "--root", "maps-tree"],
+    cwd: dir,
+    exit: 1,
+    includes: ["✖ map-drift\n", MAP],
+  });
+  appendFileSync(join(tree, MAP), "\nTODO\n");
+  expectRun({
+    label: "trellis/map-lint is red on a placeholder in the judged tree's map",
+    args: lint,
+    cwd: dir,
+    exit: 1,
+    includes: ["✖ feature-map\n", MAP],
+  });
+}
+
+/**
+ * `--root <dir>`: the checks, `--changed` and the built-ins run in the judged tree, the config
+ * comes from the caller's directory only (never the tree's own `.trellis/gate.json`), the two
+ * variables name both, and a root that is not a directory is refused.
+ */
+function driveRoot() {
+  withFixtures(["gate"], (dir) => {
+    writeFileSync(join(dir, "judge.json"), JSON.stringify({ schema: 1, checks: ROOT_CHECKS }));
+    const args = ["gate", "run", "--config", "judge.json"];
+    expectExact({
+      label: "--root: checks run in the judged tree, with the caller's config and both variables",
+      args: [...args, "--root", "root-tree"],
+      cwd: dir,
+      exit: 0,
+      out: ROOT_GREEN,
+    });
+    expectExact({
+      label: "without --root the same checks run in the caller's directory",
+      args: [...args, "--only", "judged-tree,variables"],
+      cwd: dir,
+      exit: 1,
+      out: "✖ judged-tree\n✖ variables\n\n✖ judged-tree\n(no output)\n\n✖ variables\n(no output)\n\ngate: RED (judged-tree, variables)\n",
+    });
+    inheritedVariables(dir);
+    expectExact({
+      label: "--only and --phase select from the caller's config, as without --root",
+      args: [...args, "--root", "root-tree", "--phase", "exec", "--only", "judged-tree"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ judged-tree\n\ngate: GREEN\n",
+    });
+    expectExact({
+      label: "the judged tree's own .trellis/gate.json is never read",
+      args: ["gate", "run", "--root", "root-tree"],
+      cwd: dir,
+      exit: 1,
+      out: "gate: no config at .trellis/gate.json; create it or pass --config\n",
+    });
+    for (const root of ["no-such-tree", "judge.json"]) {
+      expectExact({
+        label: `--root ${root} is refused before any check runs`,
+        args: [...args, "--root", root],
+        cwd: dir,
+        exit: 1,
+        out: `gate: --root ${root} is not a directory\n`,
+      });
+    }
+    driveRootChanged(dir);
+    driveRootBuiltins(dir);
+  });
+}
+
 export default function drive() {
   withFixtures(["gate"], (dir) => {
     expectExact({
@@ -419,5 +565,6 @@ export default function drive() {
     drivePhases(dir);
   });
   driveChanged();
+  driveRoot();
   driveBuiltinParity();
 }
