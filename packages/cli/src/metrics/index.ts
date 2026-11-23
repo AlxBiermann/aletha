@@ -4,7 +4,6 @@ import type { ChangesOptions } from "./changes.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
-export { MetricsFailure } from "./git.ts";
 export { readSummary } from "./summary.ts";
 export type { Summary } from "./summary.ts";
 

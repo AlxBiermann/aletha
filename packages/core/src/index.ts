@@ -109,8 +109,6 @@ export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metric
 export {
   SUMMARY_COLUMNS,
   SUMMARY_DECIMALS,
-  SUMMARY_MAX_DAYS,
-  SUMMARY_UNMEASURED_GROUPS,
   summaryCsv,
   summaryJson,
   summaryRate,

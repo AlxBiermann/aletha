@@ -34,9 +34,9 @@ export const SUMMARY_COLUMNS = [
 export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
 
 /** One day of the summary: `date` (`YYYY-MM-DD`), every other column a number or null. */
-export type SummaryRow = { readonly date: string } & {
-  readonly [C in Exclude<SummaryColumn, "date">]: number | null;
-};
+export type SummaryRow = { readonly date: string } & Readonly<
+  Record<Exclude<SummaryColumn, "date">, number | null>
+>;
 
 /** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
 export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
@@ -47,7 +47,7 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
-export const SUMMARY_MAX_DAYS = 3660;
+const SUMMARY_MAX_DAYS = 3660;
 
 /** What the summary covers: validated by `summarySpec`. */
 export interface SummarySpec {
@@ -236,7 +236,7 @@ export function summaryJson(ref: string, spec: SummarySpec, rows: readonly Summa
 type GroupColumn = keyof typeof UNMEASURED;
 
 /** The groups of columns git cannot fill, with why; one `not measured:` line each while empty. */
-export const SUMMARY_UNMEASURED_GROUPS: readonly {
+const SUMMARY_UNMEASURED_GROUPS: readonly {
   readonly name: string;
   readonly columns: readonly GroupColumn[];
   readonly why: string;
