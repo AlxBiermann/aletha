@@ -115,8 +115,12 @@ function readQueue(file: string | undefined, root: string): Correction[] {
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */
 function commitProblems(root: string, sha: string): string[] {
   const at = "failsAt.commit";
-  if (git(["rev-parse", "--verify", "--quiet", `${sha}^{commit}`], root).status !== 0) {
-    return [`${at}: ${sha} is not a commit of this repository`];
+  const commit = git(["rev-parse", "--verify", "--quiet", `${sha}^{commit}`], root);
+  if (commit.status !== 0) return [`${at}: ${sha} is not a commit of this repository`];
+  const peeled = commit.stdout.trim();
+  if (peeled !== sha) {
+    // An annotated tag peels to its commit; the proposal must name the commit itself.
+    return [`${at}: ${sha} is not a commit but an object pointing to commit ${peeled}; cite that`];
   }
   const head = git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], root);
   if (head.status !== 0) return [`${at}: this repository has no HEAD commit`];
@@ -138,30 +142,51 @@ function pathShapeProblem(path: string): string | null {
   }
   const normal = posix.normalize(path);
   if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
-  if (normal === ".git" || normal.startsWith(".git/"))
-    return "is inside .git, not the working tree";
+  // Any `.git` segment, in any case (a case-insensitive file system finds `.GIT` too).
+  if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) {
+    return "is inside a .git directory, not the working tree";
+  }
   return null;
 }
 
-/** Why `path` (repo-relative, shape checked) is not a regular file inside the repository. */
+const NOT_A_FILE = "is not a regular file in the working tree";
+
+/**
+ * Why the normalized repo-relative `path` is not a regular file inside the repository, reached
+ * by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
+ * the case as on disk.
+ */
 function fileProblem(root: string, path: string): string | null {
   const full = join(root, path);
+  let real: string;
   try {
-    if (!lstatSync(full).isFile()) return "is not a regular file in the working tree";
+    if (!lstatSync(full).isFile()) return NOT_A_FILE;
+    real = realpathSync.native(full);
   } catch {
-    return "is not a regular file in the working tree";
+    return NOT_A_FILE;
   }
-  // A symlinked directory on the way can still lead out of the repository.
-  const rel = relative(realpathSync(root), realpathSync(full));
+  const realRoot = realpathSync.native(root);
+  const rel = relative(realRoot, real);
   if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
+  if (real !== join(realRoot, path)) {
+    return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
+  }
   return null;
 }
 
-/** One problem per `check.files` entry that is not a regular file inside the working tree. */
+/** One problem per `check.files` entry that is not a distinct regular file of the working tree. */
 function checkFileProblems(root: string, files: readonly string[]): string[] {
+  const first = new Map<string, number>();
   return files.flatMap((path, index) => {
-    const problem = pathShapeProblem(path) ?? fileProblem(root, path);
-    return problem === null ? [] : [`check.files.${String(index)}: ${path} ${problem}`];
+    const at = `check.files.${String(index)}: ${path}`;
+    const shape = pathShapeProblem(path);
+    if (shape !== null) return [`${at} ${shape}`];
+    const normal = posix.normalize(path);
+    const earlier = first.get(normal);
+    if (earlier !== undefined) return [`${at} names the file of check.files.${String(earlier)}`];
+    first.set(normal, index);
+    const problem = fileProblem(root, normal);
+    return problem === null ? [] : [`${at} ${problem}`];
   });
 }
 

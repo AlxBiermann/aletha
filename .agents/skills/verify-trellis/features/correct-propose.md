@@ -21,7 +21,9 @@ status: verified
   (`architecture`, `type`, `lint`, `ci`, `test`; no `doc`), `sources` (non-empty, no string twice),
   `failsAt` (`commit`: 40 or 64 lowercase hex digits; `source`), `check` (`command`; `files`, may
   be empty, no path twice; `setup` or null; both commands non-blank, one line, no NUL) and `rule`
-  (non-blank). A missing file, invalid JSON or a schema problem exits 1 before git is asked:
+  (non-blank). Problems with the file itself exit 1 before git is asked, each with its own message:
+  a missing file `correct propose: cannot read <file>: no such file`, invalid JSON
+  `correct propose: <file> is not valid JSON (…)`, a schema problem
   `correct propose: <file> is invalid; check not run`, one `<key path>: <message>` line per key
   and a `fix:` line. An invalid queue exits 1 the way the other `correct` commands name it.
 - Then every problem is named at once, after `correct propose: <file>: <class> refused; check not run`
@@ -29,10 +31,13 @@ status: verified
   `… is queued as <classes>, not <class>`; `class: <class> is enforced already: the entry from <s> has rule "<r>", not null or the proposal's "<rule>"`;
   `sources: <n> occurrence(s) (<keys>) of <class> in the queue; a proposal needs at least 2 distinct occurrences (…)`;
   `failsAt.source: <s> is not one of sources`; `failsAt.commit: <sha> is not a commit of this repository`,
+  `… is not a commit but an object pointing to commit <sha>; cite that` (an annotated tag),
   `… is HEAD itself, not a strict ancestor of HEAD` or `… is not a strict ancestor of HEAD`;
   `check.files.<i>: <path>` `is absolute; …`, `leaves the repository` (also through a symlinked
-  directory), `is inside .git, not the working tree` or `is not a regular file in the working tree`
-  (missing, a directory, a symlink).
+  directory), `is inside a .git directory, not the working tree` (a `.git` segment anywhere, in
+  any case), `is reached through a symlink or in another case than on disk (<path on disk>)`,
+  `is not a regular file in the working tree` (missing, a directory, a symlink) or
+  `names the file of check.files.<j>` (the same path after normalizing).
 - Occurrences: the cited sources queued with the class, counted by `distinctOccurrences`, the same
   function `report` counts with. An issue or pull request URL with any fragment or path after the
   number is `<owner>/<repo>#<n>`; a review record finding is its ticket; a commit or blob URL, a

@@ -1,3 +1,4 @@
+import { PROPOSALS_DIR } from "@trellis/core";
 import { Command } from "commander";
 import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
@@ -46,7 +47,7 @@ export function correctCommand(): Command {
   correct
     .command("propose")
     .description(
-      "validate a class proposal (.trellis/proposals/<class>.json) against the queue and history; never runs its check",
+      `validate a class proposal (${PROPOSALS_DIR}/<class>.json) against the queue and history; never runs its check`,
     )
     .argument("<file>", "proposal file, relative to the working directory")
     .option("--file <path>", FILE_HELP)

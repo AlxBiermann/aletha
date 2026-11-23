@@ -229,9 +229,11 @@ commit, `setup` or null) and `rule` (what the entries' `rule` becomes once the c
 `trellis correct propose <file> [--file <queue>]` refuses, naming every problem: a source that is
 not the `source` of an entry of the class; an entry of the class with a `rule` other than null or
 the proposal's; fewer than two distinct occurrences among the sources; `failsAt.source` outside
-the sources; `failsAt.commit` not a commit here or not a strict ancestor of `HEAD`; a
-`check.files` path that is absolute, leaves the repository or is not a regular file in the working
-tree. It reads git only and writes nothing. `check.command` and `check.setup` are text here (one
+the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
+an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
+segment (any case), is reached through a symlink or in another case than on disk, repeats an
+earlier path, or is not a regular file in the working tree. It reads git only and writes nothing.
+`check.command` and `check.setup` are text here (one
 non-blank line, no NUL) and never run; the next slice (#301) runs them in temporary copies, failing
 at `failsAt.commit` with `check.files` overlaid and passing on the working tree. The folder is
 outside `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner:

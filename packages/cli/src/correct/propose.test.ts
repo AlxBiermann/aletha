@@ -142,10 +142,13 @@ describe("trellis correct propose", () => {
     expect(git(dir, "rev-parse", "HEAD")).toBe(head);
   });
 
-  it("refuses a commit that is unknown, not an ancestor of HEAD, or HEAD itself", () => {
-    const { dir, side, head } = repo();
+  it("refuses a commit that is unknown, a tag, not an ancestor of HEAD, or HEAD itself", () => {
+    const { dir, base, side, head } = repo();
+    git(dir, "tag", "-a", "-m", "the failing commit", "failing", base);
+    const tag = git(dir, "rev-parse", "failing");
     const cases: [string, string][] = [
       ["f".repeat(40), `${"f".repeat(40)} is not a commit of this repository`],
+      [tag, `${tag} is not a commit but an object pointing to commit ${base}; cite that`],
       [side, `${side} is not a strict ancestor of HEAD`],
       [head, `${head} is HEAD itself, not a strict ancestor of HEAD`],
     ];
@@ -165,17 +168,26 @@ describe("trellis correct propose", () => {
     writeFileSync(join(outside, "x.mjs"), "\n");
     symlinkSync(outside, join(dir, "linked"));
     symlinkSync(join(dir, "checks/evidence.mjs"), join(dir, "alias.mjs"));
+    symlinkSync(".git", join(dir, "gl"));
+    symlinkSync("checks", join(dir, "inner"));
     const files = [
       join(dir, "checks/evidence.mjs"),
       "../x.mjs",
       "checks/../../x.mjs",
       "linked/x.mjs",
       ".git/config",
+      ".GIT/config",
+      "sub/.git/config",
+      "gl/config",
+      "inner/evidence.mjs",
       "checks",
       "alias.mjs",
       "missing.mjs",
+      "checks/evidence.mjs",
+      "./checks//evidence.mjs",
     ];
     const file = proposalFile(proposal(base, { check: { command: "true", files, setup: null } }));
+    const through = "is reached through a symlink or in another case than on disk";
     expect(trellis(dir, "propose", file)).toEqual({
       code: 1,
       stdout: "",
@@ -184,12 +196,31 @@ describe("trellis correct propose", () => {
         "check.files.1: ../x.mjs leaves the repository",
         "check.files.2: checks/../../x.mjs leaves the repository",
         "check.files.3: linked/x.mjs leaves the repository",
-        "check.files.4: .git/config is inside .git, not the working tree",
-        "check.files.5: checks is not a regular file in the working tree",
-        "check.files.6: alias.mjs is not a regular file in the working tree",
-        "check.files.7: missing.mjs is not a regular file in the working tree",
+        "check.files.4: .git/config is inside a .git directory, not the working tree",
+        "check.files.5: .GIT/config is inside a .git directory, not the working tree",
+        "check.files.6: sub/.git/config is inside a .git directory, not the working tree",
+        `check.files.7: gl/config ${through} (.git/config)`,
+        `check.files.8: inner/evidence.mjs ${through} (checks/evidence.mjs)`,
+        "check.files.9: checks is not a regular file in the working tree",
+        "check.files.10: alias.mjs is not a regular file in the working tree",
+        "check.files.11: missing.mjs is not a regular file in the working tree",
+        "check.files.13: ./checks//evidence.mjs names the file of check.files.12",
       ]),
     });
+  });
+
+  it("refuses a check file in another case than on disk, whatever the file system", () => {
+    const { dir, base } = repo();
+    const files = ["Checks/evidence.mjs"];
+    const file = proposalFile(proposal(base, { check: { command: "true", files, setup: null } }));
+    const { code, stderr } = trellis(dir, "propose", file);
+    // Case-sensitive (Linux): no such file; case-insensitive (macOS): found in another case.
+    expect([code, stderr.split("\n")[1]]).toEqual([
+      1,
+      expect.stringMatching(
+        /^ {2}check\.files\.0: Checks\/evidence\.mjs (is not a regular file in the working tree|is reached through a symlink or in another case than on disk \(checks\/evidence\.mjs\))$/,
+      ),
+    ]);
   });
 
   it("names every queue problem at once: unqueued source, foreign rule, one occurrence", () => {
