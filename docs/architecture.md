@@ -564,7 +564,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   last successful pull-request runs of PRs merged into `main` (2026-11-23, 10:51 to 13:57 UTC,
   runs 45159872718 to 45189049392, tickets #263, #244, #251 twice, #226 twice, #252, #253, #255,
   #257), in seconds: the `test` check 203.3 to 338.6 (median 286.0), the whole `gate-exec` job
-  298 to 457 (median 375; its evidence re-run step varies with each ticket's proofs).
+  298 to 457 (median 375; its evidence re-run step varies with each ticket's proofs). After, on
+  #281's own PR (run 45195628648, 2026-11-23 14:34 UTC): the runner reported 2 cores, `test` took
+  309.7 s with `--maxWorkers=2`, the job 553 s (of which 175 s for the browser install, usually
+  14 s). That is no measurable gain: the eight other `gate` runs of 14:21 to 14:36 UTC (pull
+  requests and `main`, one worker) took 225.8 to 356.5 s (median 302.6) for `test`, so the runner
+  varies by more than the second worker saves. Most likely the suite's time goes into the
+  processes its tests spawn, which already used the second core beside the one worker (not
+  measured per process); that cost is what #303 and per-file fixture reuse cut.
 
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
