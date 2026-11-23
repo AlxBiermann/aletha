@@ -285,6 +285,23 @@ describe("container", () => {
     expect(() => checkClone(join(ROOT, "tools"), ROOT, "o/r")).toThrow(/launcher's own checkout/);
   });
 
+  it("container: refuses the launcher's checkout in another letter case (case-insensitive disks)", () => {
+    // On a case-sensitive disk the upper-cased path does not exist and is refused as missing.
+    expect(() => checkClone(ROOT.toUpperCase(), ROOT, "o/r")).toThrow(
+      /launcher's own checkout|no such directory/,
+    );
+  });
+
+  it("container: refuses the primary checkout of a launcher in a linked worktree (its git dir)", () => {
+    const primary = clone("launcher-primary");
+    const launcher = join(scratch, "launcher-worktree");
+    git(["worktree", "add", "-q", "--detach", launcher], primary);
+    expect(() => checkClone(primary, launcher, "o/r")).toThrow(
+      `holds or lies in the launcher's own checkout or its git directory ${join(primary, ".git")}`,
+    );
+    expect(() => checkClone(join(primary, ".git"), launcher, "o/r")).toThrow(/its git directory/);
+  });
+
   it("container: refuses a missing clone, object alternates and a path docker --mount cannot take", () => {
     expect(() => checkClone(join(scratch, "absent"), ROOT, "o/r")).toThrow(/no such directory/);
     const dir = clone("alternates");

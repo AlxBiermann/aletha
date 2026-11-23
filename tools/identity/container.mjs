@@ -116,22 +116,43 @@ function within(a, b) {
   return a === b || a.startsWith(`${b}${sep}`);
 }
 
+/** `path` resolved through symlinks in the case the disk stores (`realpath(3)`), or null. */
+function canonical(path) {
+  try {
+    return realpathSync.native(resolve(path));
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The clone `dir` (resolved) after its checks: it neither holds nor lies in `launcherRoot`, the
- * checkout the launcher runs from (the container writes the clone, so the host must never run
- * code, read policy or call git there), and it is standalone (`checkStandalone`).
+ * What the clone must neither hold nor lie in: the launcher's checkout and its git common dir
+ * (for a launcher in a linked worktree, the primary checkout's `.git`, whose config and hooks the
+ * host runs). git runs in the launcher's checkout, which the container cannot write, without
+ * inherited `GIT_*` variables.
+ */
+function launcherPaths(launcherRoot) {
+  const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" };
+  const args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+  const common = run("git", args, { cwd: launcherRoot, env, replaceEnv: true });
+  const paths = [launcherRoot, ...(common.code === 0 ? [common.stdout.trim()] : [])];
+  return paths.map(canonical).filter((path) => path !== null);
+}
+
+/**
+ * The clone `dir` (resolved, in the disk's letter case) after its checks: it neither holds nor
+ * lies in the launcher's checkout or git common dir (the container writes the clone, so the host
+ * must never run code, read policy or call git there), and it is standalone (`checkStandalone`).
  */
 export function checkClone(dir, launcherRoot, repo) {
-  let clone;
-  try {
-    clone = realpathSync(resolve(dir));
-  } catch {
-    throw new Error(`--clone ${dir}: no such directory; ${cloneHint(repo)}`);
-  }
-  const own = realpathSync(launcherRoot);
-  if (within(clone, own) || within(own, clone)) {
+  const clone = canonical(dir);
+  if (clone === null) throw new Error(`--clone ${dir}: no such directory; ${cloneHint(repo)}`);
+  const own = launcherPaths(launcherRoot).find(
+    (path) => within(clone, path) || within(path, clone),
+  );
+  if (own !== undefined) {
     throw new Error(
-      `--clone ${clone} holds or lies in the launcher's own checkout ${own}: the container writes the clone, so the host must never run code from it; ${cloneHint(repo)}`,
+      `--clone ${clone} holds or lies in the launcher's own checkout or its git directory ${own}: the container writes the clone, so the host must never run code from it; ${cloneHint(repo)}`,
     );
   }
   checkStandalone(clone, repo);
