@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 314,
+  "reviewer": "omp task Ticket314.Review314",
+  "changedHash": "990b8938f6595ad5c31a692c605c5b657b84ee841af49cac1aaeab803607d5ef",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/ticket/tracker/github-labels.test.mjs",
+      "line": 128,
+      "summary": "No test covers the ticket's \"a name outside the model\" case in the form that matters, two labels of one dimension where one is unknown (e.g. `status:ready` + `status:sideways`), so the `found.every((name) => valueOf(dim, name) !== undefined)` guard in github-labels.mjs:86 is never tested: I changed it to `const pair = found.length === 2` in a with-copy run and all 29 tests still passed. Fix: add a case to the \"refuses without reading again\" test with such a pair, and assert one `issue list` call and no pause.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 226,
+      "summary": "No test covers a pair on the first read that becomes some other problem on a later read (e.g. three labels), which should refuse without `seen on`; dropping `inFlight(issues)` from the `seen` condition would pass every test. Fix: add one test that asserts this message and the number of reads.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/tracker/github-labels.mjs",
+      "line": 134,
+      "summary": "`readSettled` keeps reading while any pair is in flight, even if the pair on the last read is on a different issue from the first one, so `seen on 4 reads over 9 s` can describe a pair that was seen on fewer reads. Fix: state in the doc comment that the count is per read, not per issue, or reset the count when the set of issues with a pair changes.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -66,6 +66,8 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
+    // The product gate config (#245): the checks a stop hook runs.
+    ".trellis/gate.json",
     // Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm
     // lockfile (#55, at any depth since #216: reference fixtures bring their own).
     "**/AGENTS.md",

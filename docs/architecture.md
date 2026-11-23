@@ -123,22 +123,22 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                  | Schema                               | Stage 0 check                                          |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------ |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                 |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)                  |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                     |
-| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`) |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                        |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                     |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`          |
-| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                       |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                               |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)              |
-| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                 |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                      |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                                                   |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; read by no gate yet (#25) |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                                              |
+| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`)                          |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                                                |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)                                       |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -448,8 +448,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `status:` labels: `items()` and `item()` refuse while any open issue has two labels of a
   dimension or an unknown `status:`, `priority:` or `size:` label, naming the issue and the
   `gh issue edit … --remove-label` command, so `next`, `start` (and its WIP count) and `new` stop
-  instead of counting wrong. `ensureStatus` repairs the issue it writes without reading through
-  them, so `ship` and `block` finish their own ticket's interrupted change when run again; for an
+  instead of counting wrong. Between the calls of a healthy write the issue shows the same pair, so
+  when every problem a read finds is two names of the model in one dimension, `items()` (the whole
+  list) and `item()` read again up to 3 times, 3 s apart, and refuse only when a pair is still
+  there (`seen on 4 reads over 9 s`); any other problem refuses at the first read (#314).
+  `ensureStatus` repairs the issue it writes without reading through `items()` or `item()`, so
+  `ship` and `block` finish their own ticket's interrupted change when run again; for an
   interrupted `start` or `new`, the stale label is removed by hand, because the labels alone do
   not show which of the two was added last.
 - **Process state, not a security boundary.** Anyone with Issues write access, the App included,
@@ -550,6 +554,34 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
   `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
   it in #247.
+- **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
+  steps, and every step keeps the rule that the judging job never runs the judged tree's code.
+  `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  of `CHECKS`, same id, order and phase, whose command only names the check
+  (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gives the
+  whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
+  Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
+  hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
+  off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
+  `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
+  without its check, another order, phase, command or fix is red, and so is a budget or next step
+  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
+  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
+  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
+  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
+  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
+  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
+  it, in #245's parity proofs. The order:
+  1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
+     an advisory local layer that already runs from the working tree; what it loads of that tree
+     (bundle, config, the Stage 0 scripts the rows name) is protected.
+  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
+     and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
+     code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
+     a row that runs `tools/` from its working directory would run the PR's copy there.
+  3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -595,7 +627,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
     token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
-    line, so a local `pnpm audit --audit-level high` gives the same verdict.
+    line, so a local `pnpm audit --audit-level high` gives the same verdict. The root lockfile
+    only: each reference fixture's lockfile has its own advisory `audit (<name>)` job in
+    `fixtures.yml`, outside `main-red` (see "Reference fixtures").
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
   - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
     each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
@@ -808,9 +842,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a
   check under `tools/` sees it run on its own tree), and it includes `review`, so it passes only
   after the review. The test suite itself is proven by the
-  exec gate of `gate-exec` alone. `rerun` and `rerun --check` do not apply the rule, so runs
-  captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
-  check refuse them too.
+  exec gate of `gate-exec` alone. Since #229 the rule (the same function) also holds for the
+  stored record: the `evidence` check of `gate` reads each run's `command` and `expectExit` as
+  data and refuses a run the rule refuses, naming the run, its command and the re-capture, so a
+  run captured with older tools or edited by hand turns `gate` red; `rerun`, also `rerun --check`
+  in `gate-exec`, refuses such a record before it executes any proof, so `gate-exec` does not run
+  the suite a second time while `gate` is red. Only the record of the branch's own ticket is
+  judged, as for everything else the check reads: records of earlier tickets stay as they were and
+  are never judged or re-run (when #229 started, 57 of the 101 records on `main` held a run the
+  rule refuses, all from before #226).
 
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
@@ -867,7 +907,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     cannot give (#130). The same holds for a PR into another branch whose `gate.yml` was changed
     there; retargeting it to `main` re-runs `gate` (`edited`).
   - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
-    hash. The exit codes are re-verified in `gate-exec`.
+    hash, and the proof commands as data (#229: no run of the test suite). The exit codes are
+    re-verified in `gate-exec`.
   - The agent identity (#29), at tier convention: the owner's stored `gh` login, keychain, git
     helpers and SSH key stay reachable to a process in an agent session that bypasses the
     launcher on purpose, and to MCP servers or shell start-up files with credentials of their own
@@ -926,7 +967,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `features/` and `references/`, every case variant of an agent path, and, through the new
     protected patterns, `docs/prd.md`, any `CODEOWNERS` (also the renderer fixture
     `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
-    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file).
+    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file). `protectedPaths`
+    also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
+    anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too.
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
@@ -1733,7 +1776,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
   a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
   (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
-  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+  git-ignored. A fixture's lockfile is audited by the `audit` job of `fixtures.yml`, not by
+  `gate.yml`'s `audit` (see "CI job `audit`" below).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
@@ -1761,6 +1805,22 @@ only adds a folder. The Vite/React fixture came first (#161).
   step gets the token. It is advisory, not a required check: a path-filtered workflow never
   reports on a PR that does not touch it, and a required check that never reports blocks the
   merge.
+- **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
+  folder the `discover` job lists, so a new fixture is audited without an edit. It runs
+  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
+  lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
+  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
+  ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
+  closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
+  after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
+  advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
+  unreachable: pnpm tries three times, up to about 4 minutes when the endpoint hangs, then prints
+  `fetch failed`) is red and says there is no report, so no finding; exit 0 without a summary
+  line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
+  still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
+  but only the owner can change what a fixture installs, and a fixture is never shipped, so its
+  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:
   the lockfile against the manifest with
