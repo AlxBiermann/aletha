@@ -10,8 +10,8 @@
       "expectOutput": "fixtures/reference/vite-react/package\\.json ← fixtures/reference/\\*/package\\.json\\nfixtures/reference/vite-react/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml\\nfixtures/reference/x/pnpm-workspace\\.yaml ← \\*\\*/pnpm-workspace\\.yaml\\nfixtures/reference/x/\\.pnpmfile\\.cjs ← \\*\\*/\\.pnpmfile\\.\\*\\nfixtures/reference/x/\\.npmrc ← \\*\\*/\\.npmrc\\npackages/foo/pnpm-lock\\.yaml ← \\*\\*/pnpm-lock\\.yaml",
       "exitCode": 1,
       "transcript": ".trellis/evidence/216/P1.txt",
-      "sourceHash": "3c483270b504c64a65dc8b5b43c04ae7ef03b765bd4067999286006bfc3fd4e9",
-      "changeHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7"
+      "sourceHash": "7d707342e4b6d904562aaff24a7622a2b5d6eb8d4b4b2264b08ed4a7abd83578",
+      "changeHash": "8ca097eb314df7e27ef7c9453c8a2d017cb4387cd0986513d4bcb203c1d8784d"
     },
     {
       "id": "P2",
@@ -20,8 +20,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/216/P2.txt",
-      "sourceHash": "3c483270b504c64a65dc8b5b43c04ae7ef03b765bd4067999286006bfc3fd4e9",
-      "changeHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7"
+      "sourceHash": "7d707342e4b6d904562aaff24a7622a2b5d6eb8d4b4b2264b08ed4a7abd83578",
+      "changeHash": "8ca097eb314df7e27ef7c9453c8a2d017cb4387cd0986513d4bcb203c1d8784d"
     },
     {
       "id": "P3",
@@ -30,8 +30,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/216/P3.txt",
-      "sourceHash": "3c483270b504c64a65dc8b5b43c04ae7ef03b765bd4067999286006bfc3fd4e9",
-      "changeHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7"
+      "sourceHash": "7d707342e4b6d904562aaff24a7622a2b5d6eb8d4b4b2264b08ed4a7abd83578",
+      "changeHash": "8ca097eb314df7e27ef7c9453c8a2d017cb4387cd0986513d4bcb203c1d8784d"
     },
     {
       "id": "P4",
@@ -40,8 +40,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/216/P4.txt",
-      "sourceHash": "3c483270b504c64a65dc8b5b43c04ae7ef03b765bd4067999286006bfc3fd4e9",
-      "changeHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7"
+      "sourceHash": "7d707342e4b6d904562aaff24a7622a2b5d6eb8d4b4b2264b08ed4a7abd83578",
+      "changeHash": "8ca097eb314df7e27ef7c9453c8a2d017cb4387cd0986513d4bcb203c1d8784d"
     }
   ]
 }

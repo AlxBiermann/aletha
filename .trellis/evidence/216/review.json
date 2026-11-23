@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 216,
-  "reviewer": "omp task Ticket216.Review216",
-  "changedHash": "14e6e385b2b93bc6dc049a9a95d37dcec6bfed0c14756e8b0b5aa747e1e05be7",
+  "reviewer": "omp task Ticket216.Rereview216",
+  "changedHash": "8ca097eb314df7e27ef7c9453c8a2d017cb4387cd0986513d4bcb203c1d8784d",
   "verdict": "approve",
   "findings": [
     {
@@ -17,13 +17,27 @@
       "file": "docs/architecture.md",
       "line": 1299,
       "summary": "The new paragraph describes the `fixtures` job (#161) as if it already exists, and #222's \"Reference fixtures\" section would contradict it once merged; sequence the PRs and update #222's bullet in whichever PR lands second.",
-      "resolution": "wontfix: the contradicting text exists only on #222's branch, not on main; the summary names who rewrites it in whichever PR lands second"
+      "resolution": "fixed"
     },
     {
       "severity": "nit",
       "file": "tools/gate/checks/protected-paths.test.mjs",
       "line": 117,
       "summary": "The comment still says package manifests are not protected \"yet\", but reference fixture manifests now are; reword it to say workspace `packages/*/package.json` files stay unprotected.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 1365,
+      "summary": "The \"Proofs and the network\" bullet in \"Reference fixtures\" (from #222) still tells a fixture ticket to prove \"that none of its files is protected\", contradicting the new \"What needs the owner\" bullet and the policy; say the proof checks that only the manifest, workspace file and lockfile are protected, and optionally that a fixture ticket ends with `awaiting human merge`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1327,
+      "summary": "The \"No fixture holds another protected name\" list leaves out `.gitattributes`, which is protected at any depth by `**/.gitattributes`; add it to the list.",
       "resolution": "fixed"
     }
   ]
