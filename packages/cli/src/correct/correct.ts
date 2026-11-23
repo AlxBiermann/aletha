@@ -4,6 +4,10 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
+  SIGNAL_PREFIXES,
+  UNCLASSIFIED,
+  awaitingTriage,
   collectCorrections,
   formatCorrectionIssue,
   githubRepo,
@@ -218,15 +222,34 @@ function collect({ since, file }: CollectOptions): void {
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);
-  const reverts = added.filter((entry) => entry.class === "revert").length;
   console.log(
-    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${String(reverts)} revert, ${String(added.length - reverts)} workaround-comment), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
+    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${countsByKind(added)}), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
   );
 }
 
+/** `<n> <kind>` per signal kind, from the note prefix of each added entry: `1 revert, 0 …`. */
+function countsByKind(added: readonly Correction[]): string {
+  return Object.entries(SIGNAL_PREFIXES)
+    .map(([kind, prefix]) => {
+      const count = added.filter(({ note }) => note.startsWith(prefix)).length;
+      return `${String(count)} ${kind}`;
+    })
+    .join(", ");
+}
+
+/** Where an agent or human reads how to triage `unclassified` entries. */
+const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
+
 function report({ file }: { readonly file?: string | undefined }): void {
-  for (const { class: name, count } of unenforcedClasses(readQueue(queueAt(file)).entries)) {
+  const { entries } = readQueue(queueAt(file));
+  for (const { class: name, count } of unenforcedClasses(entries)) {
     console.log(`${name} ${String(count)}`);
+  }
+  const waiting = awaitingTriage(entries);
+  if (waiting > 0) {
+    console.log(
+      `triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} ${UNCLASSIFIED}; give each a class or ${DISMISSED} (${TRIAGE_GUIDE})`,
+    );
   }
 }
 

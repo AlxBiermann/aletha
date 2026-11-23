@@ -174,6 +174,34 @@ through the union driver without a conflict. The gain is the manual resolution, 
 `ship` and CI run. If that PR stays mergeable on GitHub instead, GitHub honours the attribute:
 correct this paragraph.
 
+## Correction loop
+
+The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all on the one queue
+`.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
+
+1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
+   workaround comments (#10); later slices of #18 add review findings and GitHub signals. A human
+   or agent records a correction directly with `trellis correct add`.
+2. **`unclassified` entry.** Every collected signal enters the queue with the class
+   `unclassified` (#289). The class says nothing about where it came from: the note starts with
+   the kind (`revert: `, `workaround comment: `; the prefixes are `SIGNAL_PREFIXES` in
+   `core/src/correction-collect.ts`). No key is added, so `gate:corrections` and the product parser
+   accept the lines unchanged.
+3. **Class.** The `correct` skill or a human triages each `unclassified` line
+   (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
+   mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
+   either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
+4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
+   two entries and no `rule`, then `triage: <n> entries are unclassified; …` while any wait. A
+   listed class becomes a correction ticket whose check fails at the cited past mistake.
+
+Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
+`unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
+lists either, however many entries they have; `correct add` accepts both. Entries `collect` wrote
+before #289 carry the signal kind as their class (`revert`, `workaround-comment`) and a note
+without prefix; they stay as written, `collect` still skips their `source`, and triage treats them
+like `unclassified` lines.
+
 ## Ticket tracker
 
 The ticket tools (`tools/ticket.mjs`: `new`, `next`, `start`, `ship`, `block`, `migrate-labels`)

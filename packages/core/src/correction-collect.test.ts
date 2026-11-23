@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
@@ -181,7 +182,11 @@ describe("githubRepo", () => {
 });
 
 describe("collectCorrections", () => {
-  it("keeps commits on or after the date and asks for their diffs only", () => {
+  it("queues every signal as unclassified with its kind as note prefix, since the date only", () => {
+    expect(SIGNAL_PREFIXES).toEqual({
+      revert: "revert: ",
+      "workaround comment": "workaround comment: ",
+    });
     const commits = [
       { sha: "a".repeat(40), date: "2025-12-31", subject: 'Revert "old"', body: "" },
       { sha: "b".repeat(40), date: "2026-01-01", subject: 'Revert "new"', body: "" },
@@ -195,23 +200,23 @@ describe("collectCorrections", () => {
     expect(collectCorrections(commits, "2026-01-01", diffOf, github, new Set())).toEqual([
       {
         date: "2026-01-01",
-        class: "revert",
+        class: "unclassified",
         source: `https://github.com/o/r/commit/${"b".repeat(40)}`,
-        note: 'Revert "new"',
+        note: 'revert: Revert "new"',
         rule: null,
       },
       {
         date: "2026-01-01",
-        class: "workaround-comment",
+        class: "unclassified",
         source: `https://github.com/o/r/blob/${"b".repeat(40)}/x/a%20b.js#L1`,
-        note: `${HACK} comment added in x/a b.js:1: y`,
+        note: `workaround comment: ${HACK} comment added in x/a b.js:1: y`,
         rule: null,
       },
     ]);
     expect(asked).toEqual(["b".repeat(40)]);
   });
 
-  it("uses the SHA without GitHub, clips long notes and skips the given paths", () => {
+  it("uses the SHA without GitHub, clips long notes after the prefix and skips the given paths", () => {
     const sha = "c".repeat(40);
     const long = `// ${FIXME} ${"x".repeat(300)}`;
     const diff = [
@@ -225,8 +230,8 @@ describe("collectCorrections", () => {
     const commit = { sha, date: "2026-01-02", subject: "feat", body: "" };
     const entries = collectCorrections([commit], "2026-01-01", () => diff, null, new Set());
     expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.trellis/q.jsonl:1`]);
-    expect(entries[0]?.note).toHaveLength(200);
-    expect(entries[0]?.note.endsWith("…")).toBe(true);
+    expect(entries[0]?.note).toHaveLength("workaround comment: ".length + 200);
+    expect(entries[0]?.note).toMatch(/^workaround comment: FIXME comment added in f:7: x+…$/);
     const skipping = collectCorrections(
       [commit],
       "2026-01-01",
@@ -271,13 +276,13 @@ describe("collectCorrections", () => {
     };
     const entries = collectCorrections(commits, "2026-01-01", diffOf, null, new Set());
     expect(entries.map((e) => e.note)).toEqual([
-      `${HACK} comment added in f:1`,
-      `${HACK} comment added in f:1`,
-      `${HACK} comment added in f:1: drop once`,
-      expect.stringMatching(/^HACK comment added in f:1: a+$/),
-      'Revert "docs: explain',
-      'Revert "x"',
-      `revert commit ${"t".repeat(40)}`,
+      `workaround comment: ${HACK} comment added in f:1`,
+      `workaround comment: ${HACK} comment added in f:1`,
+      `workaround comment: ${HACK} comment added in f:1: drop once`,
+      expect.stringMatching(/^workaround comment: HACK comment added in f:1: a+$/),
+      'revert: Revert "docs: explain',
+      'revert: Revert "x"',
+      `revert: revert commit ${"t".repeat(40)}`,
     ]);
     for (const entry of entries) {
       const queueLine = [

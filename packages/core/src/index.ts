@@ -22,6 +22,9 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
+  UNCLASSIFIED,
+  awaitingTriage,
   formatCorrectionIssue,
   isIsoDate,
   newCorrections,
@@ -33,6 +36,7 @@ export {
 } from "./correction.ts";
 export type { Correction } from "./correction.ts";
 export {
+  SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
