@@ -71,8 +71,10 @@ each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output do
 with the clock; `--format json` is for scripts. During development the command is
 `node packages/cli/src/bin.ts metrics summary …`. `trellis metrics --help` lists it with its
 siblings `changes` and `fetch` (the only one that goes online: `metrics-fetch.md`). After a
-`fetch`, `trellis metrics summary --github .trellis/.cache/metrics/github.json` adds the flake
-rate.
+`fetch --since <day>`, `trellis metrics summary --github .trellis/.cache/metrics/github.json`
+adds the flake rate for every window that starts on or after that day: with a recent `--since`,
+pass a shorter `--window` (for example `--window 7`), else the default 30-day window says
+`not measured: flake rate (the snapshot starts <day>)`.
 
 ## Driving it with the CLI harness
 

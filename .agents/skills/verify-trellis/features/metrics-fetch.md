@@ -59,8 +59,9 @@ With a token that can read the repository's pull requests, Actions and contents:
 `permissions: { contents: read, pull-requests: read, actions: read }` and pass
 `GITHUB_TOKEN: ${{ github.token }}` in its `env`. During development the command is
 `node packages/cli/src/bin.ts metrics fetch …`. The file is then read offline by
-`trellis metrics summary --github .trellis/.cache/metrics/github.json` and
-`trellis metrics changes --github …` (flake rate: `metrics-summary.md`, `metrics-changes.md`).
+`trellis metrics summary --github .trellis/.cache/metrics/github.json` (windows that start on or
+after `--since`; a shorter `--window` for a recent one) and `trellis metrics changes --github …`
+(flake rate: `metrics-summary.md`, `metrics-changes.md`).
 
 ## Driving it with the CLI harness
 

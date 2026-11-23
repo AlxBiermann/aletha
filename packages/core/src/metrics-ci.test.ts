@@ -128,6 +128,14 @@ describe("ciAttempts", () => {
       [1, 1, true],
       [2, 1, false],
     ]);
+    const sameTime = [
+      run(4, "2026-11-02T10:00:00Z", ["success"]),
+      run(3, "2026-11-02T10:00:00Z", ["failure"]),
+    ];
+    expect(judged(sameTime)).toEqual([
+      [3, 1, false],
+      [4, 1, true],
+    ]);
   });
 
   it("does not link runs of another workflow, event or commit", () => {
