@@ -26,6 +26,21 @@ export function ticketNext(issue: number): string {
   );
 }
 
+/**
+ * The hand-over step of round `round` on the ticket branch of issue `issue` (the last round's
+ * reason ends with it) when the gate config names none (`stop.handoff`), or cannot be read.
+ */
+export function ticketHandoff(issue: number, round: number): string {
+  return (
+    `Round ${String(round)} and the gate is still red: stop fixing. Hand over to a human: say what ` +
+    "each round tried and what is still red, as your workflow says " +
+    `(\`${blockedMarkerPath(issue)}\` lets the session stop).`
+  );
+}
+
+/** Appended to the next step of a failure without a ticket number in its last round. */
+export const LAST_ROUND = "Last round: the next stop is let through.";
+
 /** The next step when the hook could not judge the session (policy, git, an internal error). */
 export const ERROR_NEXT =
   "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";

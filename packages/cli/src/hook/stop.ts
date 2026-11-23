@@ -3,19 +3,29 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DEFAULT_STOP_ROUNDS,
   GATE_CONFIG_PATH,
   blockedMarkerPath,
   guardStop,
   issueFromBranch,
   normalizeReport,
+  stopHandoff,
   stopNext,
+  stopRounds,
 } from "@trellis/core";
-import type { StopInput } from "@trellis/core";
+import type { GateConfig, StopDecision, StopInput } from "@trellis/core";
 import { GateRefusal, readGateConfig, runGate } from "../gate/index.ts";
 import { DEFAULT_POLICY_PATH, readPolicyFile } from "../policy/index.ts";
 import { CODECS } from "./codecs.ts";
 import type { Harness, StopVerdict } from "./codecs.ts";
-import { ERROR_NEXT, POLICY_NEXT, capReport, ticketNext } from "./reason.ts";
+import {
+  ERROR_NEXT,
+  LAST_ROUND,
+  POLICY_NEXT,
+  capReport,
+  ticketHandoff,
+  ticketNext,
+} from "./reason.ts";
 import { readStopState, saveStopState } from "./state.ts";
 
 export interface StopHookOptions {
@@ -40,11 +50,29 @@ export interface StopHookOutput {
   readonly stderr: string;
 }
 
-/** The session before the loop guard: not gated, green, or red with a report and the next step. */
+/**
+ * What a block's reason ends with: `next` on every round but the hand-over round, which ends with
+ * `handoff(<its round>)`; `rounds` is the guard's.
+ */
+interface Steps {
+  readonly next: string;
+  readonly handoff: (round: number) => string;
+  readonly rounds: number;
+}
+
+/** The session before the loop guard: not gated, green, or red with a report and its steps. */
 type Outcome =
   | { readonly kind: "pass" }
   | { readonly kind: "green" }
-  | { readonly kind: "red"; readonly report: string; readonly next: string };
+  | { readonly kind: "red"; readonly report: string; readonly steps: Steps };
+
+/**
+ * The steps of a failure without a ticket number (policy, git, an internal error): `next` on every
+ * round, the last one saying that the next stop goes through; the default number of rounds.
+ */
+function failureSteps(next: string): Steps {
+  return { next, handoff: () => `${next} ${LAST_ROUND}`, rounds: DEFAULT_STOP_ROUNDS };
+}
 
 /** A failure the hook expects (git, policy); reported as a red outcome with its next step. */
 class HookFailure extends Error {
@@ -97,23 +125,29 @@ function branchPrefix(root: string): string {
 }
 
 /**
- * The next step after a red gate of issue `issue`: the gate config's `stop.next`, else
- * `ticketNext`. The config is read as `gate run` reads it (`readGateConfig`, from `root`, the
- * directory the gate runs from); one it refuses has none here, and `runGate` reports why.
+ * The steps after a red gate of issue `issue`: the gate config's `stop.next`, `stop.handoff` and
+ * `stop.rounds`, else `ticketNext`, `ticketHandoff` and the default rounds. The config is read as
+ * `gate run` reads it (`readGateConfig`, from `root`, the directory the gate runs from); one it
+ * refuses has none here, and `runGate` reports why.
  */
-function nextStep(root: string, configPath: string, issue: number): string {
+function ticketSteps(root: string, configPath: string, issue: number): Steps {
+  let stop: GateConfig["stop"];
   try {
-    return stopNext(readGateConfig(configPath, root), issue) ?? ticketNext(issue);
+    stop = readGateConfig(configPath, root).stop;
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
-    return ticketNext(issue);
   }
+  return {
+    next: stopNext({ stop }, issue) ?? ticketNext(issue),
+    handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round),
+    rounds: stopRounds({ stop }),
+  };
 }
 
 /**
  * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
- * `gate run --changed`; any other branch passes. A gate refusal is a red report. The next step
- * comes from the config as it was before the checks ran.
+ * `gate run --changed`; any other branch passes. A gate refusal is a red report. The steps come
+ * from the config as it was before the checks ran.
  */
 async function judge(root: string, options: StopHookOptions, runner: GateRunner) {
   const env = options.env ?? process.env;
@@ -123,23 +157,26 @@ async function judge(root: string, options: StopHookOptions, runner: GateRunner)
   if (issue === null) return { kind: "pass" } as const;
   if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" } as const;
   const config = options.config ?? GATE_CONFIG_PATH;
-  const next = nextStep(root, config, issue);
+  const steps = ticketSteps(root, config, issue);
   const base = options.base === undefined ? {} : { base: options.base };
   try {
     const gate = await runner(config, { cwd: root, env, changed: true, ...base });
     if (gate.green) return { kind: "green" } as const;
-    return { kind: "red", report: gate.report, next } as const;
+    return { kind: "red", report: gate.report, steps } as const;
   } catch (error) {
     if (!(error instanceof GateRefusal)) throw error;
-    return { kind: "red", report: error.message, next } as const;
+    return { kind: "red", report: error.message, steps } as const;
   }
 }
 
 /** Any failure as a red outcome: an expected one with its message, anything else as internal. */
 function failed(error: unknown): Outcome {
-  if (error instanceof HookFailure) return { kind: "red", report: error.message, next: error.next };
+  if (error instanceof HookFailure) {
+    return { kind: "red", report: error.message, steps: failureSteps(error.next) };
+  }
   const message = error instanceof Error ? error.message : String(error);
-  return { kind: "red", report: `hook stop: internal error: ${message}`, next: ERROR_NEXT };
+  const report = `hook stop: internal error: ${message}`;
+  return { kind: "red", report, steps: failureSteps(ERROR_NEXT) };
 }
 
 /** The work tree (the cwd when there is none, for the state file) and the session's outcome. */
@@ -153,21 +190,27 @@ async function locate(options: StopHookOptions, runner: GateRunner) {
   }
 }
 
+/** The reason of a block: the capped report, a blank line, then the round's step. */
+function reasonOf(report: string, steps: Steps, saved: StopDecision["next"]): string {
+  const step = saved?.handoff === true ? steps.handoff(saved.blocks) : steps.next;
+  return `${capReport(report)}\n\n${step}`;
+}
+
 /**
  * The verdict after the loop guard. When the state cannot be saved, nothing counts the blocks:
  * only a stop the harness marks fresh is held (with the write error), any other is allowed with
- * the error on stderr, so the session is never trapped.
+ * the error on stderr, so the session is never trapped: the one release without a hand-over round.
  */
 function verdictOf(
   outcome: Outcome,
-  block: boolean,
+  decision: StopDecision,
   unsaved: string | null,
   stop: StopInput,
 ): { verdict: StopVerdict; stderr: string } {
-  if (!block || outcome.kind !== "red") {
+  if (!decision.block || outcome.kind !== "red") {
     return { verdict: { block: false }, stderr: unsaved === null ? "" : `hook stop: ${unsaved}\n` };
   }
-  const reason = `${capReport(outcome.report)}\n\n${outcome.next}`;
+  const reason = reasonOf(outcome.report, outcome.steps, decision.next);
   if (unsaved === null) return { verdict: { block: true, reason }, stderr: "" };
   if (stop.active === false) {
     const note = `The stop hook holds only this fresh stop: ${unsaved}.`;
@@ -198,7 +241,7 @@ function endLoop(options: StopHookOptions): string {
  * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
  * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
  * anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
- * that the loop guard releases once it repeats without progress.
+ * that the loop guard releases after its hand-over round, like a red gate.
  */
 export async function stopHook(
   options: StopHookOptions,
@@ -211,12 +254,13 @@ export async function stopHook(
   }
   const { root, outcome } = await locate(options, runner);
   if (outcome.kind === "pass") return { stdout: codec.render({ block: false }), stderr: "" };
-  const hash =
-    outcome.kind === "green"
-      ? ""
-      : createHash("sha256").update(normalizeReport(outcome.report)).digest("hex");
-  const decision = guardStop(stop, { green: outcome.kind === "green", hash }, readStopState(root));
+  const red = outcome.kind === "red";
+  const hash = red
+    ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex")
+    : "";
+  const rounds = red ? outcome.steps.rounds : DEFAULT_STOP_ROUNDS;
+  const decision = guardStop(stop, { green: !red, hash }, readStopState(root), rounds);
   const unsaved = saveStopState(root, decision.next);
-  const { verdict, stderr } = verdictOf(outcome, decision.block, unsaved, stop);
+  const { verdict, stderr } = verdictOf(outcome, decision, unsaved, stop);
   return { stdout: codec.render(verdict), stderr };
 }
