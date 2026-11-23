@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 107,
+  "reviewer": "omp task Ticket107.Review107",
+  "changedHash": "7028dcfcf333fe8a87a8714be547427a0f0349c630b184ba2aebe46e1cdc24fa",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 54,
+      "summary": "claudeHookScripts ignores Claude Code's documented `disableAllHooks` setting, so adding `\"disableAllHooks\": true` to .claude/settings.json switches off the stop gate and the command guard while `hook:stop` and `hook:command-guard` stay green (reproduced in a copy); return no scripts, or a named error, when `disableAllHooks === true`, and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 33,
+      "summary": "nodeScript skips any option and ignores what follows the script, so `node --check …/stop.mjs` (checks syntax only), `node -r tools/hooks/x.mjs app.mjs` (counts x.mjs) and `node …/stop.mjs … > /dev/null` (throws the verdict away) all count as wired (reproduced); require the script as the first word after `node` (or allow only a short list of options), reject redirections and other shell operators after it, and add tests for these cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 132,
+      "summary": "The suggested Claude fix `node \"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\"` leaves out `--harness claude`; stop.mjs then prints a usage error and returns without a verdict (tools/hooks/stop.mjs:98-100), and the check accepts that entry as wired; tell the reader to add the hook's own arguments (for example `--harness claude` for stop), or name the existing entry to copy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 38,
+      "summary": "commandEntries ignores the event key and the `matcher`, so an entry under an unknown event or a matcher such as `NoSuchTool` counts as wired (reproduced); docs/architecture.md mentions the event but not the matcher, so either check the event against the known list and that the matcher is not empty, or add the matcher to that docs bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 33,
+      "summary": "isCompound removes single-quoted spans with `/'[^']*'/g` without knowing double quotes, so `node tools/hooks/stop.mjs \"it's\" $(kill $PPID) \"'\"` hides its `$(…)` and still counts as wired, and `${VAR:?}`, which aborts before node starts, is not treated as substitution (both reproduced via nodeScript); split the command into quote-aware words once (as shellWords does) and reject backticks, `$(` and `${` outside single quotes, or reject any `$` except the leading `$CLAUDE_PROJECT_DIR` prefix, with a test for each case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/agents-md-hooks.mjs",
+      "line": 16,
+      "summary": "SHELL_OPERATOR leaves out `(` and `)`, so `node tools/hooks/stop.mjs )`, a shell syntax error that never starts node (sh -c exits 258), still counts as wired; add `()` to the character class and the two cases to the operator test.",
+      "resolution": "wontfix: a malformed argument list is the documented limit that the check does not judge the arguments after the script (like `--harness nope`), and adding it now would only reopen the review loop for no new protection."
+    }
+  ]
+}

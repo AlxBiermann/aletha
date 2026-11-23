@@ -589,6 +589,25 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   switch a check off from an unprotected file. `gate:repo-files` rejects a `CLAUDE.md`, which
   Claude Code reads instead of `AGENTS.md`, paths that differ only by case, and tracked
   `node_modules` paths, from which Node would load packages into the gate's tools.
+- **Rule-table enforcers (`gate:agents-md`).** Each row of the rule table in `AGENTS.md` names at
+  least one enforcer token, and each must resolve: `gate:<id>` to a `CHECKS` id, `ci:<job>` to a
+  job of `.github/workflows/*.yml`, any other token to an existing repo path, and `hook:<name>` to a
+  hook that is really wired (#107): `tools/hooks/<name>.mjs` exists; `.claude/settings.json` parses,
+  does not set `"disableAllHooks": true`, and has an entry `hooks.<Event>[].hooks[]` with
+  `"type": "command"` that runs it (a simple command without redirection, pipe, list, substitution,
+  `${…}` expansion or unclosed quote; `node` as the program and the script as the very next word,
+  optionally after `$CLAUDE_PROJECT_DIR/`); and `.omp/hooks/pre/trellis.ts` names it in a string
+  literal outside comments (an import specifier or a spawned path ending in
+  `/tools/hooks/<name>.mjs`). A mention
+  in a comment, another JSON key or an argument of another hook's command does not count; each
+  unwired harness file is its own error line with the token, the file and the entry to add. The
+  omp file is TypeScript and `tools/` has no parser, so a small lexer
+  (`tools/gate/checks/agents-md-hooks.mjs`) strips comments and reads string literals. It cannot
+  see whether a `pi.on(…)` handler reaches the literal (a path kept only in an unused type or a log
+  message counts), and a quote or `//` inside a regular expression literal can mislead it. For
+  Claude Code it does not judge the event an entry sits under, its `matcher` (one that matches no
+  tool counts), or whether the arguments after the script are the ones the script needs. This repo
+  ships no Cursor or Codex hook file, so neither is checked.
 - **Security checks: gate check or CI job.** A check belongs in the gate when it can hold in every
   session: offline, deterministic, dependency-free, fast (the stop hook and pre-push run the whole
   gate locally, possibly offline, within the PRD's 2-minute budget). It then runs in the required
