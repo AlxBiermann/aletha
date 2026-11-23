@@ -1,11 +1,21 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { othersInProgress, readyQueue } from "../../ticket.mjs";
+import { finishMerged, othersInProgress, readyQueue } from "../../ticket.mjs";
 import { renderIdentitySection } from "../body.mjs";
-import { Refusal } from "../github.mjs";
+import { Refusal, useActor } from "../github.mjs";
 import { identityLines } from "../identity.mjs";
+import { afterFailedClose } from "./github-labels.mjs";
 import { trackerFor } from "./index.mjs";
 import { exportRows, migrateLabels, planMigration, renderPlan, summaryLine } from "./migrate.mjs";
 import { installStubGh, trackerPolicy, trackerWorld } from "./stub-gh.mjs";
@@ -142,6 +152,147 @@ describe("github-labels adapter", () => {
     expect(refusal(() => labels.removeLabel(99, "status:ready")).message).toContain(
       "gh api repos/example/app/issues/99/labels/status%3Aready --method DELETE failed",
     );
+  });
+});
+
+describe("Done after GitHub closed the issue itself (#268)", () => {
+  const RACE = "GraphQL: Could not close the issue (closeIssue)";
+  const CLOSE = "gh issue close 4 -R example/app --reason completed failed";
+  const LINE = `#4 was closed by GitHub first (gh issue close: ${RACE}); it counts as Done, its status labels are removed`;
+  let labels;
+  /**
+   * The world with #4 In review, and `issue close` failing with `error` (closing it if `closes`;
+   * `viewError`: the issue cannot be read after the close).
+   */
+  function race(closes, error = RACE, viewError = undefined) {
+    const world = trackerWorld();
+    world.issues[4].labels = ["status:in-review", "priority:p0", "size:xs"];
+    world.closeFails = { closes, error, viewError };
+    stub = installStubGh(world);
+    labels = trackerFor(trackerPolicy("github-labels"));
+  }
+  const done = () => labels.option("Status", "Done");
+
+  it("GitHub closed it meanwhile: the failed close counts, the status labels go, one line says so", () => {
+    race(true);
+    expect(labels.ensureStatus(4, url(4), done())).toBe(LINE);
+    expect(stub.state().issues[4]).toMatchObject({
+      state: "CLOSED",
+      labels: ["priority:p0", "size:xs"],
+    });
+    expect(stub.calls()).toEqual([
+      "issue view",
+      "issue close",
+      "issue view",
+      "api DELETE repos/example/app/issues/4/labels/status%3Ain-review",
+    ]);
+  });
+
+  it("a failed close on an open issue refuses, naming the issue and gh's error", () => {
+    race(false, "HTTP 403: Resource not accessible by integration");
+    const error = refusal(() => labels.ensureStatus(4, url(4), done()));
+    expect(error.message).toBe(
+      `${CLOSE} and #4 is still open:\nHTTP 403: Resource not accessible by integration`,
+    );
+    expect(error.next).toBe(
+      "check `gh auth status` and the message above, then run the command again (it completes the change)",
+    );
+    expect(stub.state().issues[4]).toMatchObject({
+      state: "OPEN",
+      labels: ["status:in-review", "priority:p0", "size:xs"],
+    });
+    expect(writes(stub.calls())).toEqual(["issue close"]);
+  });
+
+  it("a failed close on an issue that cannot be read again refuses, naming both failures", () => {
+    race(false, RACE, "HTTP 502: Bad Gateway");
+    const error = refusal(() => labels.ensureStatus(4, url(4), done()));
+    expect(error.message).toBe(
+      `${CLOSE} and #4 could not be read again (HTTP 502: Bad Gateway):\n${RACE}`,
+    );
+    expect(stub.calls()).toEqual(["issue view", "issue close", "issue view"]);
+    expect(stub.state().issues[4].labels).toContain("status:in-review");
+  });
+
+  it("a refusal of the gh wrapper on the close (the App lacks the permission) passes unchanged", () => {
+    race(false);
+    const denied = new Refusal("gh issue close: the App lacks Issues: write", "grant it");
+    useActor(() => ({
+      ghEnv: () => ({ PATH: process.env.PATH }),
+      ghDenied: (args) => (args[1] === "close" ? denied : null),
+    }));
+    try {
+      expect(refusal(() => labels.ensureStatus(4, url(4), done()))).toBe(denied);
+    } finally {
+      useActor(() => null);
+    }
+    expect(stub.calls()).toEqual(["issue view", "issue close"]);
+  });
+
+  it("a closed issue is not closed again: its status labels are removed, no line", () => {
+    race(true);
+    stub.edit((s) => (s.issues[4].state = "CLOSED"));
+    expect(labels.ensureStatus(4, url(4), done())).toBeNull();
+    expect(stub.state().issues[4].labels).toEqual(["priority:p0", "size:xs"]);
+    expect(stub.calls()).toEqual([
+      "issue view",
+      "api DELETE repos/example/app/issues/4/labels/status%3Ain-review",
+    ]);
+  });
+
+  it("decides a failed close by the second read: closed, still open, or unread", () => {
+    const failed = { command: "gh issue close 4", error: RACE, out: `${RACE}\n` };
+    expect(afterFailedClose(4, failed, { state: "CLOSED" })).toBe(
+      `#4 was closed by GitHub first (gh issue close: ${RACE}); it counts as Done, its status labels are removed`,
+    );
+    expect(refusal(() => afterFailedClose(4, failed, { state: "OPEN" })).message).toBe(
+      `gh issue close 4 failed and #4 is still open:\n${RACE}`,
+    );
+    const unread = { error: "HTTP 502: Bad Gateway" };
+    expect(refusal(() => afterFailedClose(4, failed, unread)).message).toBe(
+      `gh issue close 4 failed and #4 could not be read again (HTTP 502: Bad Gateway):\n${RACE}`,
+    );
+  });
+
+  it("the finish path after a lost close race prints the line and merged:, then removes the worktree", () => {
+    race(true);
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "trellis-finish-")));
+    const env = { PATH: process.env.PATH, HOME: base, GIT_CONFIG_GLOBAL: "/dev/null" };
+    Object.assign(env, { GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "p", GIT_COMMITTER_NAME: "p" });
+    Object.assign(env, { GIT_AUTHOR_EMAIL: "p@x.invalid", GIT_COMMITTER_EMAIL: "p@x.invalid" });
+    const gitIn = (args, cwd) => {
+      const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+      return { code: result.status, out: `${result.stdout}${result.stderr}` };
+    };
+    try {
+      const repo = join(base, "repo");
+      const dir = join(base, "repo-worktrees", "4");
+      const branch = "agent/4-four";
+      mkdirSync(repo);
+      gitIn(["init", "-q", "-b", "main"], repo);
+      gitIn(["commit", "-q", "--allow-empty", "-m", "main"], repo);
+      gitIn(["worktree", "add", "-q", "-b", branch, dir], repo);
+      const lines = [];
+      const unexpected = () => {
+        throw new Error("no git call in the checkout of a linked worktree");
+      };
+      const ops = { linked: () => true, gitOk: unexpected, git: unexpected, gitIn };
+      Object.assign(ops, { place: () => ({ main: repo, dir }), say: (l) => lines.push(l) });
+      const prUrl = "https://github.com/example/app/pull/40";
+      finishMerged({ board: labels, n: 4, issueUrl: url(4), branch, prUrl, done: done() }, ops);
+      expect(lines.slice(0, 3)).toEqual([
+        LINE,
+        `merged: ${prUrl}`,
+        `worktree removed: ${dir} (branch ${branch} deleted)`,
+      ]);
+      expect(existsSync(dir)).toBe(false);
+      expect(stub.state().issues[4]).toMatchObject({
+        state: "CLOSED",
+        labels: ["priority:p0", "size:xs"],
+      });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
 

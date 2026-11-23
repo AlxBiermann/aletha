@@ -12,11 +12,12 @@ status: verified
 
 ## Sub-features
 
-- `correct propose <file> [--file <queue>]` validates one class proposal, by convention
-  `.trellis/proposals/<class>.json`; `<file>` and `--file` are relative to the working directory,
-  the queue defaults to `.trellis/corrections.jsonl` at the git repository root (a missing queue
-  is empty). It reads git only (`rev-parse`, `merge-base --is-ancestor`), writes nothing and never
-  runs `check.command` or `check.setup`.
+- `correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>] [--no-run]`
+  checks one class proposal, by convention `.trellis/proposals/<class>.json`; `<file>`, `--file`
+  and `--transcripts` are relative to the working directory, the queue defaults to
+  `.trellis/corrections.jsonl` at the git repository root (a missing queue is empty). It reads
+  git only (`rev-parse`, `merge-base --is-ancestor`, `ls-files`, `archive`) and never writes the
+  repository or the queue.
 - The file is JSON, schema 1, strict at every level (an unknown key is named with its path,
   `(root)` for the top level): `class` (kebab-case, not `unclassified` or `dismissed`), `level`
   (`architecture`, `type`, `lint`, `ci`, `test`; no `doc`), `sources` (non-empty, no string twice),
@@ -26,7 +27,9 @@ status: verified
   a missing file `correct propose: cannot read <file>: no such file`, invalid JSON
   `correct propose: <file> is not valid JSON (…)`, a schema problem
   `correct propose: <file> is invalid; check not run`, one `<key path>: <message>` line per key
-  and a `fix:` line. An invalid queue exits 1 the way the other `correct` commands name it.
+  and a `fix:` line. An invalid queue exits 1 the way the other `correct` commands name it. So
+  does `--timeout` outside 1 to 86400 whole seconds
+  (`correct propose: --timeout <v>: must be a whole number of seconds from 1 to 86400`).
 - Then every problem is named at once, after `correct propose: <file>: <class> refused; check not run`
   and before a `fix:` line, exit 1: `sources.<i>: <s> is the source of no queue entry` or
   `… is queued as <classes>, not <class>`; `class: <class> is enforced already: the entry from <s> has rule "<r>", not null or the proposal's "<rule>"`;
@@ -37,27 +40,76 @@ status: verified
   `check.files.<i>: <path>` `is absolute; …`, `leaves the repository` (also through a symlinked
   directory), `is inside a .git directory, not the working tree` (a `.git` segment anywhere, in
   any case), `is reached through a symlink or in another case than on disk (<path on disk>)`,
-  `is not a regular file in the working tree` (missing, a directory, a symlink) or
-  `names the file of check.files.<j>` (the same path after normalizing).
+  `is not a regular file in the working tree` (missing, a directory, a symlink),
+  `names the file of check.files.<j>` (the same path after normalizing) or, unless `--no-run`,
+  `is ignored by git; the pull request would not ship it`.
 - Occurrences: the cited sources queued with the class, counted by `distinctOccurrences`, the same
   function `report` counts with. An issue or pull request URL with any fragment or path after the
   number is `<owner>/<repo>#<n>`; a review record finding is its ticket; a commit or blob URL, a
   bare SHA or `<sha>:<path>:<line>` is the commit; anything else is itself. Dates do not matter.
-- Otherwise it prints
-  `correct propose: <class>: <n> occurrences (<keys>); fails at <commit>, an ancestor of HEAD; check not run yet`
-  and exits 0.
+- A valid file prints `correct propose: <class>: <n> occurrences (<keys>); cites <commit>, an ancestor of HEAD`.
+  With `--no-run` the next line is `check not run (--no-run)`, exit 0, nothing copied or written;
+  `--no-run` with `--transcripts` refuses first
+  (`correct propose: --transcripts needs a run; drop --no-run or --transcripts`).
+- Otherwise one `trellis-propose-*` directory under the OS temp directory holds two copies, made
+  before anything runs: `fails-at/`, the files of `failsAt.commit` from `git archive` (a tar file
+  next to it, removed again) with only `check.files` copied over them from the working tree; and
+  `working-tree/`, the files `git ls-files --cached --others --exclude-standard` names (tracked and
+  untracked, not ignored; uncommitted changes included, deleted files left out), modes and symlinks
+  kept. Neither holds `.git` or `node_modules`. A check file whose place at the commit is a
+  directory, or lies under a symlink or a file there, refuses with `check not run`:
+  `check.files.<i>: <path> cannot be placed at the cited commit: <prefix> is a symlink there`
+  (`… is a file there`, `it is a directory there`).
+- In each copy, `check.setup` (when set) then `check.command` run with `/bin/sh -c`, stderr into
+  stdout, stdin `/dev/null`, in their own process group, with only `PATH`, `HOME`, `USER`,
+  `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`, `LC_*`,
+  `XDG_*_HOME` of the caller plus `NO_COLOR=1`, `FORCE_COLOR=0`; `PATH` loses its absolute entries
+  inside the repository, also through a symlink (under pnpm: the repository's
+  `node_modules/.bin`). Each gets `--timeout` seconds (default 600) on an `AbortSignal.timeout`;
+  at the budget, after the shell exits, and on more than 64 MiB of output the whole group is
+  killed (SIGKILL).
+- The cited commit first: the check must exit non-zero there (`fails at <commit>: exit <n>`),
+  then 0 on the working tree (`passes on the working tree: exit 0`), then
+  `correct propose: <class>: valid`, exit 0. Otherwise exit 1 after the lines so far with
+  `correct propose: <file>: <class> refused: <why>`, where `<why>` is
+  `the check exits 0 at <commit>; it must fail at the cited failure`,
+  `the check exits <n> on the working tree; it must pass there`,
+  `<the check|setup> cannot start <where>: exit 127 (command not found)` (`126 (not executable)`),
+  `setup exits <n> <where>`, `… timed out after <s> s <where>`, `… was killed by <signal> <where>`
+  (the shell killed) or `… was killed by <signal> (exit <128+n>) <where>` (a command it waited
+  for: an exit above 128 that names a signal is never a failure the check found),
+  `… printed more than 64 MiB <where> and was stopped` or `… cannot run <where>: <error>`
+  (`<where>` is `at <commit>` or `on the working tree`); then the last 40 lines of that run's
+  output under `output of <the check|setup> <where> (last 40 of <n> lines), the copy's path shown as <copy>:`
+  (no count when all fit; the directory of both copies shows as `<copy>/..`),
+  `<the check|setup> printed nothing <where>`, or after an overflow
+  `output of <the check|setup> <where> dropped: more than 64 MiB`; and a `fix:` line. No output
+  line holds a temp path or a duration.
+- `--transcripts <dir>` (made if missing; an existing non-directory refuses with
+  `correct propose: --transcripts <dir>: not a directory`) gets `fails-at.txt` and
+  `working-tree.txt`: per run `$ <command>`, its whole output with `<copy>`, and `exit <n>` (or
+  how it ended), also for a refused side; an earlier run's transcripts are removed first, so a
+  side never reached has no file.
+- The copies are removed on every way out. SIGINT, SIGTERM and SIGHUP handlers are installed
+  before the temp directory exists: they kill the running group, remove the copies and raise the
+  signal again, so `propose` ends by it.
 
 ## How to get to it (user POV)
 
 After the `correct` skill formed a class from at least two queue entries and wrote the check, it
 writes `.trellis/proposals/<class>.json` and runs
 `trellis correct propose .trellis/proposals/<class>.json` (during development
-`node packages/cli/src/bin.ts correct propose …`). The user sees one line: the occurrences counted
-and the failing commit accepted, or every problem with the key it belongs to. The worked example
-of this repo: `node packages/cli/src/bin.ts correct propose fixtures/corrections/proposals/test-timeout-under-load.json --file fixtures/corrections/proposals/corrections.jsonl`
-prints `2 occurrences (AlxBiermann/trellis#167, AlxBiermann/trellis#200)` and fails at
-`e9d98eb…` (PR #202, before the fix `e5c5d8c`); `one-occurrence.json` (the queue as it was, #167
-alone) is refused with `1 occurrence`, `doc-level.json` with `level`.
+`node packages/cli/src/bin.ts correct propose …`). The user sees the occurrences counted, the exit
+code of the check at the cited commit and on the working tree, and `valid`; or the reason it was
+refused with the tail of the run that decided it. The worked example of this repo:
+`node packages/cli/src/bin.ts correct propose fixtures/corrections/proposals/test-timeout-under-load.json --file fixtures/corrections/proposals/corrections.jsonl`
+prints `2 occurrences (AlxBiermann/trellis#167, AlxBiermann/trellis#200)`,
+`fails at e9d98eb…: exit 1` (PR #202, before the fix `e5c5d8c`),
+`passes on the working tree: exit 0` and `valid`. `misfiled-flake.json` cites #210 at
+`5cae8c7…`, where `vitest.config.ts` already had `testTimeout`: refused with
+`the check exits 0 at 5cae8c7…; it must fail at the cited failure` (#210 was a late signal
+handler, #215). `one-occurrence.json` (the queue as it was, #167 alone) is refused with
+`1 occurrence`, `doc-level.json` with `level`.
 
 ## Driving it with the CLI harness
 
@@ -65,15 +117,21 @@ Run `node .agents/skills/verify-trellis/scripts/drive.mjs correct-propose`. It c
 `fixtures/corrections/proposals/repo/` (a queue with two `missing-evidence` pull requests, a
 `wrong-layer` review comment and requested change of one pull request, a
 `guard-parses-shell-loosely` class with one entry enforced by `hook:command-guard`, two
-`unclassified` reverts, and `checks/evidence.mjs`) into a `trellis-verify-*` temp directory,
-commits it with fixed dates and identity as `base`, a commit `side` on another branch and `head`
-on `main`, writes ten proposals untracked under `.trellis/proposals/`, and asserts the exact
-output and exit code of each: the valid proposal (2 occurrences, exit 0), a source not queued, a
-foreign rule, the same class with the proposal's own rule (exit 0), two sources of one pull
-request (`1 occurrence`), `failsAt` unknown, on `side` (`not a strict ancestor of HEAD`) and
-`head` itself, a check file `../evidence.mjs`, and the reserved class `unclassified`. `report`
-then prints exactly `missing-evidence 2` and the triage line, and git status (ignored and
-untracked files included), every ref, `HEAD` and the queue's bytes are as before the runs.
+`unclassified` reverts, and `checks/evidence.mjs`, which exits 0 only where `.trellis/evidence`
+exists) into a `trellis-verify-*` temp directory and commits it with fixed dates and identity:
+`base` holds the queue only, a commit `side` on another branch, and `head` on `main` adds
+`.trellis/evidence/1/evidence.json`; `checks/evidence.mjs` stays untracked, so `base`'s copy gets
+it only as a check file. It writes fourteen proposals untracked under `.trellis/proposals/` and
+asserts the exact output and exit code of each, with the copies in a `TMPDIR` of its own: the
+valid proposal and the same class with the proposal's own rule (fail at `base`, pass now,
+`valid`), a source not queued, a foreign rule, two sources of one pull request (`1 occurrence`),
+`failsAt` unknown, on `side` and `head` itself, a check file `../evidence.mjs`, the reserved class
+`unclassified`, a check that fails on the working tree too, a failing setup, a command not found
+(exit 127) and a `sleep 30` under `--timeout 1`. After every run git status (ignored and untracked
+files included), every ref, `HEAD`, the worktree list (one entry) and the queue's bytes are as
+before and no copy is left. Then a run whose check sleeps gets SIGTERM: `propose` ends by it, the
+sleep is gone, the same holds. `report` then prints exactly `missing-evidence 2` and the triage
+line.
 
 ## Gotchas
 
@@ -86,3 +144,18 @@ untracked files included), every ref, `HEAD` and the queue's bytes are as before
   depth as `not a commit of this repository`. CI's `gate-exec` checks out with `fetch-depth: 0`.
 - The proposal's `rule` may already sit on entries of the class: a proposal stays valid after its
   correction shipped and the entries got that rule.
+- The copy of the cited commit is what `git archive` gives: `export-ignore` and `export-subst`
+  attributes of that commit apply, submodules are empty directories. A check needing a file the
+  commit lacks names it in `check.files`; nothing else of the working tree reaches that copy.
+- No dependencies are linked in (class `temp-copy-writes-real-install`): a check that needs them
+  installs them in `setup`, in this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`,
+  once per copy, so twice per run; it needs the packages in the local pnpm store already.
+- No network or file-system policy: the check is the proposer's code and runs with the user's
+  rights; only the environment is cut down. The owner's merge of the correction PR is the review.
+- A shell's own "not found" text differs (dash on Linux, bash on macOS); the driver's exit-127
+  case sends it to `/dev/null` to keep the output exact on both.
+- `packages/cli/src/correct/index.ts` registers every `correct` subcommand: a change to another
+  one's options (as #298's `collect --github`) drifts this map; drive `correct-propose` again. The
+  entries `collect --github` queues link to a pull request (`…/pull/<n>`, `…#pullrequestreview-…`,
+  `…#discussion_r…`), so on github.com all GitHub signals of one pull request are one occurrence;
+  links of a GitHub Enterprise Server snapshot are each an occurrence of their own.

@@ -1,0 +1,19 @@
+$ node tools/gate/run.mjs --phase static
+✔ format
+✔ lint
+✔ typecheck
+✔ boundaries
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+✔ ratchet
+– evidence (inside an evidence run)
+✔ review
+
+gate: GREEN

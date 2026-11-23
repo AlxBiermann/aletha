@@ -21,6 +21,8 @@ export const fixtures = [
   "corrections/repo/src/app.js",
   "corrections/triage/corrections.jsonl",
   "corrections/reviews/.trellis/evidence/173/review.json",
+  "corrections/github/snapshot.json",
+  "corrections/github/.trellis/policy.json",
 ];
 
 /** Lints a queue file with Stage 0's `lintCorrections`; prints the errors as JSON. */
@@ -130,6 +132,66 @@ function driveReviewRecords(reviews, tag) {
   });
 }
 
+/** The counts of the summary line with `--github`: the git kinds, then the GitHub kinds. */
+const GITHUB_COUNTS = (pr, requested, comment) =>
+  `0 revert, 0 workaround comment, 0 review finding, ${pr} closed agent PR, ${requested} changes requested, ${comment} review comment`;
+
+/**
+ * In the copy of `fixtures/corrections/github/` (a `correct fetch` snapshot of acme/widgets since
+ * 2026-11-01 and a policy with branchPrefix `agent/`) as a repo with an acme/widgets origin,
+ * collects since 2026-11-10: exactly the close of agent PR #7, the human change request on #8 and
+ * the human thread start on #8; nothing from #5 (closed before the date), the bot, PR-author and
+ * deleted-account signals, the comment, dismissed and approval reviews, the `smoke/` probe #9 or
+ * the merged #10; nothing on a second run; a `--since` before the snapshot is refused.
+ */
+function driveGithubSnapshot(github) {
+  initRepo(github, [OWNER_MARKER]);
+  commitAt(github, "base", "2026-11-01T10:00:00Z", {});
+  gitAt(["remote", "add", "origin", "git@github.com:acme/widgets.git"], github, "2026-11-01");
+  const line = "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z";
+  const pull = "https://github.com/acme/widgets/pull";
+  const { branchPrefix } = JSON.parse(readFileSync(join(github, ".trellis/policy.json"), "utf8"));
+  const args = ["correct", "collect", "--since", "2026-11-10", "--github", "snapshot.json"];
+  expectExact({
+    label: "collect --github adds the closed agent PR, the human change request and thread start",
+    args,
+    cwd: github,
+    exit: 0,
+    out: [
+      line,
+      `+ unclassified ${pull}/7`,
+      `+ unclassified ${pull}/8#pullrequestreview-3001`,
+      `+ unclassified ${pull}/8#discussion_r4001`,
+      `correct collect: 3 entries added to .trellis/corrections.jsonl (${GITHUB_COUNTS(1, 1, 1)}), 0 already queued; main since 2026-11-10`,
+      "",
+    ].join("\n"),
+  });
+  expectStage0AcceptsQueue(github, ".trellis/corrections.jsonl");
+  expectQueuedNotes(github, ".trellis/corrections.jsonl", [
+    `unclassified closed agent PR: #7 (${branchPrefix}7-retry-the-login) closed without merge`,
+    "unclassified changes requested: on agent PR #8",
+    "unclassified review comment: on agent PR #8 at src/app.ts:12",
+  ]);
+  expectExact({
+    label: "a second collect --github adds nothing: the links are already queued",
+    args,
+    cwd: github,
+    exit: 0,
+    out: `${line}\ncorrect collect: 0 entries added to .trellis/corrections.jsonl (${GITHUB_COUNTS(0, 0, 0)}), 3 already queued; main since 2026-11-10\n`,
+  });
+  expectExact({
+    label: "a --since before the snapshot's since is refused",
+    args: ["correct", "collect", "--since", "2026-10-31", "--github", "snapshot.json"],
+    cwd: github,
+    exit: 1,
+    out: [
+      "correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written",
+      "fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`",
+      "",
+    ].join("\n"),
+  });
+}
+
 export default function drive() {
   withFixtures(
     [
@@ -138,8 +200,9 @@ export default function drive() {
       "corrections/repo",
       "corrections/triage",
       "corrections/reviews",
+      "corrections/github",
     ],
-    (queue, invalid, repo, triage, reviews) => {
+    (queue, invalid, repo, triage, reviews, github) => {
       const tag = "HACK";
       const pad = (n) => String(n).padStart(2, "0");
       const localToday = (d = new Date()) =>
@@ -303,6 +366,7 @@ export default function drive() {
       console.log("## the invalid queue is unchanged\nok\n");
 
       driveReviewRecords(reviews, tag);
+      driveGithubSnapshot(github);
     },
   );
 }
