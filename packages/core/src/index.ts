@@ -252,7 +252,7 @@ export {
   stopNext,
   stopRounds,
 } from "./stop-guard.ts";
-export type { StopConfig, StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
+export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
 export {
   DRIVE_NAME,
   VIDEO_CHAPTERS_SUFFIX,

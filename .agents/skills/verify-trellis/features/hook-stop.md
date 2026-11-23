@@ -34,7 +34,7 @@ status: verified
 - Reason of a block: the gate report capped at 60 lines (the first 58, `… <n> more lines`, the last
   line), a blank line, then the next step, one line. On a ticket branch (a red gate, or a gate
   refusal) it is the config's `stop.next` when the config sets one, every `{issue}` replaced by the
-  ticket's number (`stopNext` of `packages/core/src/gate-config.ts`; schema in feature map
+  ticket's number (`stopNext` of `packages/core/src/stop-guard.ts`; schema in feature map
   `gate-run`), else:
   ``Fix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
   The hook reads the config for `stop.next` before the checks run, with the gate's own reader
@@ -221,8 +221,8 @@ next is the hand-over round, the one after it is released with `{}`, and a green
   Claude Code: with 8, the eighth block is the hand-over round, Claude Code honours it as its
   eighth continuation, and the ninth stop, whose block it would override, is the guard's release
   anyway. A harness that cuts first (a lower `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` or `loop_limit`)
-  ends the turn red without the hand-over text: the saved state keeps `"handoff": false`, and the
-  next fresh stop restarts the count.
+  ends the turn red without the hand-over text reaching the agent; the next fresh stop restarts the
+  count and clears `handoff`.
 - Cursor runs the Stop hooks of `.claude/settings.json` too, when "Include Third-Party Plugins,
   Skills, and Other Configs" is on (Cursor Settings → Agents → Third-Party Imports; on by default),
   takes their `{"decision":"block","reason":…}` as a follow-up and applies no loop limit to them

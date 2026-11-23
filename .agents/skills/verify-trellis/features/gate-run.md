@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/core/src/gate-config*"
+  - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
 last_verified: 2026-11-23
 status: verified
