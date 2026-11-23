@@ -27,8 +27,9 @@ describe("nodeScript", () => {
     expect(nodeScript("node ${CLAUDE_PROJECT_DIR}/tools/hooks/stop.mjs")).toBe(
       "tools/hooks/stop.mjs",
     );
-    expect(nodeScript("/usr/bin/node --no-warnings ./tools/hooks/a.mjs")).toBe("tools/hooks/a.mjs");
+    expect(nodeScript("/usr/bin/node ./tools/hooks/a.mjs --flag")).toBe("tools/hooks/a.mjs");
     expect(nodeScript("node 'tools/hooks/a b.mjs'")).toBe("tools/hooks/a b.mjs");
+    expect(nodeScript('node "tools/hooks/a.mjs" "x > y" \'$(z)\'')).toBe("tools/hooks/a.mjs");
   });
 
   it("returns null for another program, a script in a later command, or no script", () => {
@@ -37,6 +38,29 @@ describe("nodeScript", () => {
     expect(nodeScript("nodejs tools/hooks/stop.mjs")).toBeNull();
     expect(nodeScript("node --version")).toBeNull();
     expect(nodeScript("")).toBeNull();
+  });
+
+  it("returns null when an option precedes the script", () => {
+    expect(nodeScript("node --check tools/hooks/stop.mjs")).toBeNull();
+    expect(nodeScript("node -r tools/hooks/x.mjs app.mjs")).toBeNull();
+    expect(nodeScript("node --no-warnings tools/hooks/stop.mjs")).toBeNull();
+  });
+
+  it("returns null when the command redirects, pipes, chains or substitutes", () => {
+    for (const tail of [
+      "> /dev/null",
+      "2>&1",
+      "| cat",
+      "; true",
+      "&",
+      "\ntrue",
+      "$(true)",
+      "`x`",
+    ]) {
+      expect(nodeScript(`node tools/hooks/stop.mjs ${tail}`)).toBeNull();
+    }
+    expect(nodeScript('node tools/hooks/stop.mjs "$(true)"')).toBeNull();
+    expect(nodeScript("node tools/hooks/stop.mjs;")).toBeNull();
   });
 });
 
@@ -76,10 +100,20 @@ describe("claudeHookScripts", () => {
   it("reports text that is no JSON, and finds nothing without hooks", () => {
     expect(claudeHookScripts("{ nope")).toEqual({
       scripts: [],
-      error: expect.stringMatching(/^is not valid JSON \(.+\)$/),
+      error: expect.stringMatching(/^is not valid JSON \(.+\); fix: repair the file$/),
     });
     expect(claudeHookScripts("[]")).toEqual({ scripts: [], error: null });
     expect(claudeHookScripts('{"hooks": null}')).toEqual({ scripts: [], error: null });
+  });
+
+  it('reports settings that switch every hook off with "disableAllHooks"', () => {
+    const text = settings({ Stop: [{ hooks: [stopEntry] }] }, { disableAllHooks: true });
+    expect(claudeHookScripts(text)).toEqual({
+      scripts: [],
+      error: 'sets "disableAllHooks": true, so no hook runs; fix: remove the key',
+    });
+    const off = settings({ Stop: [{ hooks: [stopEntry] }] }, { disableAllHooks: false });
+    expect(claudeHookScripts(off).scripts).toEqual(["tools/hooks/stop.mjs"]);
   });
 });
 
@@ -143,7 +177,7 @@ describe("hookErrors", () => {
     };
     expect(hookErrors("stop", hooks)).toEqual([
       "hook:stop: tools/hooks/stop.mjs does not exist; fix: add the script or drop the token",
-      'hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\""} to a "hooks" event\'s "hooks" list, or drop the token',
+      'hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
       'hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     ]);
   });
@@ -158,5 +192,18 @@ describe("hookErrors", () => {
     expect(errors[1]).toBe(
       'hook:stop: .omp/hooks/pre/trellis.ts is missing; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     );
+  });
+
+  it('rejects a wired hook while "disableAllHooks" switches every hook off', () => {
+    const contents = {
+      ...wired.contents,
+      ".claude/settings.json": settings(
+        { Stop: [{ hooks: [stopEntry] }] },
+        { disableAllHooks: true },
+      ),
+    };
+    expect(hookErrors("stop", { ...wired, contents })).toEqual([
+      'hook:stop: .claude/settings.json sets "disableAllHooks": true, so no hook runs; fix: remove the key',
+    ]);
   });
 });

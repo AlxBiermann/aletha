@@ -108,8 +108,8 @@ describe("lintAgentsMd", () => {
     };
     const errors = lintAgentsMd({ content: agentsMd(validRows), ...context, hooks });
     expect(errors).toEqual([
-      'AGENTS.md:13: hook:command-guard: .claude/settings.json has no hook entry whose command runs tools/hooks/command-guard.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/command-guard.mjs\\""} to a "hooks" event\'s "hooks" list, or drop the token',
-      'AGENTS.md:13: hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\""} to a "hooks" event\'s "hooks" list, or drop the token',
+      'AGENTS.md:13: hook:command-guard: .claude/settings.json has no hook entry whose command runs tools/hooks/command-guard.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/command-guard.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
+      'AGENTS.md:13: hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
       'AGENTS.md:13: hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     ]);
   });

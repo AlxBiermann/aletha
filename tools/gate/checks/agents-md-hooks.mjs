@@ -7,6 +7,11 @@ const CLAUDE_SETTINGS = ".claude/settings.json";
 const OMP_HOOK = ".omp/hooks/pre/trellis.ts";
 /** A shell word: double-quoted (backslash escapes), single-quoted, or bare. */
 const SHELL_WORD = /"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+)/g;
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
+/** Outside quotes: a redirection, pipe, list or background operator, or a second line. */
+const SHELL_OPERATOR = /[<>|;&\n]/;
+/** Anywhere but single quotes: command substitution. */
+const SUBSTITUTION = /`|\$\(/;
 const PROJECT_DIR = /^(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})\//;
 const HOOK_SCRIPT = /(?:^|\/)(tools\/hooks\/[^/]+\.mjs)$/;
 const QUOTES = ["'", '"', "`"];
@@ -21,17 +26,26 @@ function shellWords(command) {
   );
 }
 
+/** Whether `command` is more than one simple command: an operator or a command substitution. */
+function isCompound(command) {
+  return (
+    SHELL_OPERATOR.test(command.replace(QUOTED, "")) ||
+    SUBSTITUTION.test(command.replace(/'[^']*'/g, ""))
+  );
+}
+
 /**
- * The repo-relative script a hook `command` runs with node: the first word is `node` (or a path
- * ending in `/node`), the script is the first word after it that is no option, with a leading
- * `$CLAUDE_PROJECT_DIR/` or `./` removed. Any other command: null. Only the command's first
- * program counts; `a && node x.mjs` runs no script here.
+ * The repo-relative script a hook `command` runs with node: a simple command (no redirection,
+ * pipe, list, background or substitution) whose first word is `node` (or a path ending in
+ * `/node`) and whose second word is the script, no option before it (`node --check x.mjs` only
+ * parses x.mjs), with a leading `$CLAUDE_PROJECT_DIR/` or `./` removed. Any other command: null.
  */
 export function nodeScript(command) {
-  const [program, ...args] = shellWords(command);
+  if (isCompound(command)) return null;
+  const [program, script] = shellWords(command);
   if (program === undefined || !/(?:^|\/)node$/.test(program)) return null;
-  const script = args.find((word) => !word.startsWith("-"));
-  return script === undefined ? null : script.replace(PROJECT_DIR, "").replace(/^\.\//, "");
+  if (script === undefined || script.startsWith("-")) return null;
+  return script.replace(PROJECT_DIR, "").replace(/^\.\//, "");
 }
 
 /** The `command` strings of the entries `hooks.<Event>[].hooks[]` with `"type": "command"`. */
@@ -49,14 +63,21 @@ function commandEntries(settings) {
 
 /**
  * The scripts that the hook entries of a Claude Code `.claude/settings.json` run with node:
- * `{ scripts, error }`, `error` set when the text is no JSON.
+ * `{ scripts, error }`. `error` (with its fix) is set when the text is no JSON or the settings
+ * switch every hook off (`"disableAllHooks": true`).
  */
 export function claudeHookScripts(text) {
   let settings;
   try {
     settings = JSON.parse(text);
   } catch (error) {
-    return { scripts: [], error: `is not valid JSON (${error.message})` };
+    return { scripts: [], error: `is not valid JSON (${error.message}); fix: repair the file` };
+  }
+  if (isObject(settings) && settings.disableAllHooks === true) {
+    return {
+      scripts: [],
+      error: 'sets "disableAllHooks": true, so no hook runs; fix: remove the key',
+    };
   }
   const scripts = commandEntries(settings).map(nodeScript);
   return { scripts: scripts.filter((script) => script !== null), error: null };
@@ -130,7 +151,7 @@ const HARNESSES = [
     read: claudeHookScripts,
     missing: (script) => `has no hook entry whose command runs ${script}`,
     fix: (script) =>
-      `add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/${script}\\""} to a "hooks" event's "hooks" list, or drop the token`,
+      `add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/${script}\\" …"} with the arguments the script's usage names to a "hooks" event's "hooks" list, or drop the token`,
   },
   {
     file: OMP_HOOK,
@@ -147,7 +168,7 @@ export const HARNESS_FILES = HARNESSES.map((harness) => harness.file);
 function harnessProblem(harness, content, script) {
   if (content === null) return `${harness.file} is missing; fix: ${harness.fix(script)}`;
   const { scripts, error } = harness.read(content);
-  if (error !== null) return `${harness.file} ${error}; fix: repair the file`;
+  if (error !== null) return `${harness.file} ${error}`;
   if (scripts.includes(script)) return null;
   return `${harness.file} ${harness.missing(script)}; fix: ${harness.fix(script)}`;
 }
