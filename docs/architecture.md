@@ -1376,7 +1376,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
 V-1 (the `verify-<app>` skill generator) and the web driver (`trellis drive web`) are accepted on
 three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its own folder
 `fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
-only adds a folder. The Vite/React fixture came first (#161).
+only adds a folder. The Vite/React fixture came first (#161), the Next.js fixture second (#166).
 
 - **One app, three stacks.** Every fixture is the same small app titled `Trellis reference app`,
   so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
@@ -1387,7 +1387,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   call); the Vite app has none.
 - **No Trellis hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
   find everything itself. What this repo uses to drive a fixture (a `verify-trellis` driver and
-  feature map, such as `reference-vite-react`) lives in the skill, outside the fixture.
+  feature map, such as `reference-vite-react` and `reference-next`) lives in the skill, outside
+  the fixture.
 - **Outside the root workspace.** A fixture has its own `package.json` (private, exact versions,
   the root's `packageManager`), its own `pnpm-workspace.yaml` and its own `pnpm-lock.yaml`. The
   workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
@@ -1399,28 +1400,46 @@ only adds a folder. The Vite/React fixture came first (#161).
   `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
   `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
   `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
-  auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
-  the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
-  no cache, and they cannot change what is installed. No fixture holds another protected name
-  (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
-  a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
-  (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
-  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+  auth from it). The app source, `index.html`, `vite.config.*`, `next.config.*` and `smoke.mjs`
+  stay agent paths: the `fixtures` job runs them as PR code with a read-only token that no step
+  gets, no secret and no cache, and they cannot change what is installed. No fixture holds another
+  protected name (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`,
+  `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in
+  `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build
+  output stays git-ignored, in a folder named `dist/`: the root `.gitignore`, `.prettierignore`
+  and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
+  build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
+  flat config no `.gitignore`). A fixture's lockfile stays outside `ci:audit` (root lockfile only).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
-  at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
-  `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
-  file, and `map-drift` sees it through its feature map.
+  at any depth), `lint` sees only the fixture's `.js` and `.mjs` files (`smoke.mjs`, the bundler
+  config, the Next.js route handler), `typecheck`, `test` and `boundaries` read only `packages/`
+  and `tools/`, `secrets` scans the fixture like any committed file, and `map-drift` sees it
+  through its feature map.
 - **Install scripts.** The Vite/React fixture installs 20 packages, none with a `preinstall`,
   `install` or `postinstall` script; its native parts (rolldown, lightningcss, fsevents on macOS)
   are optional platform packages. So `pnpm install --frozen-lockfile --ignore-scripts` leaves
-  nothing unbuilt. A new fixture checks the same before it is added.
+  nothing unbuilt. The Next.js fixture's lockfile holds 54 packages over all platforms (22 install
+  on macOS), none with such a script or a `binding.gyp` at its root; `@next/swc-<platform>`,
+  `@img/sharp-<platform>` and `@img/sharp-libvips-<platform>` are optional platform packages
+  (sharp serves `next/image`, unused). A new fixture checks the same before it is added.
+- **Next.js offline.** `next build` and `next start` must open no connection beyond the loopback
+  interface. Next.js 16.4 reaches out by default in three ways: telemetry to
+  `telemetry.nextjs.org` (off only with `NEXT_TELEMETRY_DISABLED=1`, no config key: `smoke.mjs`
+  sets it for every Next.js process and the `fixtures` job sets it too), npm's security advisories
+  on every `next build` (`experimental.agentUpgrade: false` in `next.config.mjs`), and an
+  `AGENTS.md` that `next dev` writes into the app for a detected coding agent (`agentRules: false`;
+  a protected name and a hint V-1 must not find). `distDir: "dist"` keeps the build output under
+  the ignored name above. The fixture has no TypeScript file, so `next build` writes no
+  `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the build and start part
+  after a local build: no recorded connection, nothing new for git.
 - **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the
   fixture root (Node builtins only): builds if the stack has a build, starts the app on
-  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`), checks that `/` serves HTML
-  containing `Trellis reference app`, stops every process it started (also on failure, with a
-  60 s overall timeout), and prints `smoke ok: <name>` as its last line. Without the fixture's
-  install it fails at once with `smoke failed: <name>: …` naming the install. It needs no
-  browser.
+  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`; Next.js:
+  `next start -H 127.0.0.1 -p <port>`), checks that `/` serves HTML containing
+  `Trellis reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
+  process it started (also on failure, with a 60 s overall timeout), and prints `smoke ok: <name>`
+  as its last line. Without the fixture's install it fails at once with `smoke failed: <name>: …`
+  naming the install. It needs no browser.
 - **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
   to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
   drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
@@ -1442,8 +1461,9 @@ only adds a folder. The Vite/React fixture came first (#161).
   workspace does not contain it, that of its files only the manifest, workspace file and lockfile
   are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
-  browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
-  locally after the fixture install and is recorded by its feature map's `last_verified`.
+  browser drives (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`,
+  `… reference-next`) run locally after the fixture install and are recorded by their feature
+  maps' `last_verified`.
 
 ## Metrics
 
