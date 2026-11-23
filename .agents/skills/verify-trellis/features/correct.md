@@ -64,6 +64,9 @@ status: verified
   listed, however many entries they have. While `unclassified` entries wait it ends with
   `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
   (`1 entry is`). Nothing when there is neither. Exit 0.
+- `correct fetch` is the one `correct` command that goes online: it writes a git-ignored snapshot
+  of pull requests with their reviews and review threads from the GitHub API and touches no
+  queue. Its own map: `correct-fetch.md`.
 
 ## How to get to it (user POV)
 
