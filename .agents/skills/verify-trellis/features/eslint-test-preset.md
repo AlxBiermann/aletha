@@ -43,8 +43,8 @@ status: verified
   `skipIf(true)`, `todoIf(true)` (Bun), `runIf(false)`, `if(false)` (Bun); an options object of a
   test call (second or third argument) with `skip` or `todo` set to `true` or a non-empty text
   (`node:test`'s reason: `{ skip: "flaky" }`; `node:test` reads `""` as no skip). On Playwright's
-  `test` itself, `skip(…)` and `fixme(…)` with a title, a test body as second argument, without
-  arguments or with `true` are reported; with any other first argument
+  `test` itself, `skip(…)` and `fixme(…)` with a title, a test body as second or third argument
+  (after the details), without arguments or with `true` are reported; with any other first argument
   (`test.skip(browserName === "webkit", "…")`, a callback) they are a condition and are not judged.
   `test.describe.skip` and `test.step.skip` have no conditional form: they are reported with any
   title. Not reported either: `skipIf(c)` / `runIf(c)` and `{ skip: c }` with a computed `c`
