@@ -4,9 +4,10 @@
 // `tools/evidence.mjs run` refuses such a command before it executes; `rerun` does not apply it.
 //
 // The command is split into simple commands at unquoted `;`, `&&`, `||`, `|`, `&`, newlines and
-// parentheses, with quotes and backslashes resolved; no further shell parsing. A command inside
-// `bash -c '…'`, `$(…)`, a script file or a `with-copy.mjs` argument is one word and not inspected:
-// `with-copy.mjs` runs it on another tree, often expecting red.
+// parentheses, with quotes and backslashes resolved and redirections (`2>&1`, `> out.txt`) dropped;
+// no further shell parsing. A command inside `bash -c '…'`, a double-quoted `"$(…)"`, backticks,
+// a script file or a `with-copy.mjs` argument is one word and not inspected (`with-copy.mjs` runs
+// it on another tree, often expecting red); the lines of a heredoc body are read as commands.
 
 /** The gate check that runs the test suite, and the only check of its phase. */
 export const TEST_CHECK = { id: "test", phase: "exec" };
@@ -22,9 +23,10 @@ const TOKEN = new RegExp(
     String.raw`(?<escaped>\\[^])`,
     String.raw`(?<single>'[^']*')`,
     String.raw`(?<double>"(?:\\[^]|[^"\\])*")`,
-    String.raw`(?<comment>(?<![^\s;|&()])#[^\n]*)`,
-    String.raw`(?<operator>(?<![<>])&(?!>)|[;|()\n])`,
-    String.raw`(?<plain>[^\s'"\\;|&()#]+|[^])`,
+    String.raw`(?<comment>(?<![^\s;|&()<>])#[^\n]*)`,
+    String.raw`(?<redirect>&>>?|[<>]+&?)`,
+    String.raw`(?<operator>[;&|()\n])`,
+    String.raw`(?<plain>[^\s'"\\;|&()#<>]+|[^])`,
   ].join("|"),
   "g",
 );
@@ -37,37 +39,43 @@ const PIECE = {
   plain: (text) => text,
 };
 
-/** The simple commands of `command`, each as its words with quotes resolved. Pure. */
-export function simpleCommands(command) {
-  const commands = [];
-  let words = [];
-  let word = null;
-  const endWord = () => {
-    if (word !== null) words.push(word);
-    word = null;
-  };
-  for (const match of command.matchAll(TOKEN)) {
-    const [kind, text] = Object.entries(match.groups).find(([, value]) => value !== undefined);
-    if (kind === "space" || kind === "operator") endWord();
-    if (kind === "operator" && words.length > 0) {
-      commands.push(words);
-      words = [];
-    }
-    if (Object.hasOwn(PIECE, kind)) word = (word ?? "") + PIECE[kind](text);
-  }
-  endWord();
-  if (words.length > 0) commands.push(words);
-  return commands;
+/** Ends the current word: kept, or dropped when it is a redirection's target. */
+function endWord(state) {
+  if (state.word === null) return;
+  if (state.target) state.target = false;
+  else state.words.push(state.word);
+  state.word = null;
 }
 
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const PREFIXES = new Set(["!", "{", "}", "time", "exec", "command", "env"]);
-const KEYWORDS = new Set(["if", "then", "elif", "else", "do", "while", "until"]);
+/** What the lexer does at a token that is not part of a word. */
+const BREAK = {
+  space: endWord,
+  operator: (state) => {
+    endWord(state);
+    if (state.words.length > 0) state.commands.push(state.words);
+    state.words = [];
+    state.target = false;
+  },
+  // A file descriptor right before the operator (`2>&1`) belongs to it; the next word is its target.
+  redirect: (state) => {
+    if (/^\d+$/.test(state.word ?? "")) state.word = null;
+    endWord(state);
+    state.target = true;
+  },
+  continuation: () => {},
+  comment: () => {},
+};
 
-/** The words from the command name on: leading assignments, `env`, `exec` and keywords dropped. */
-function commandWords(words) {
-  const start = words.findIndex((w) => !ASSIGNMENT.test(w) && !PREFIXES.has(w) && !KEYWORDS.has(w));
-  return start === -1 ? [] : words.slice(start);
+/** The simple commands of `command`, each as its words with quotes resolved. Pure. */
+export function simpleCommands(command) {
+  const state = { commands: [], words: [], word: null, target: false };
+  for (const match of command.matchAll(TOKEN)) {
+    const [kind, text] = Object.entries(match.groups).find(([, value]) => value !== undefined);
+    if (Object.hasOwn(PIECE, kind)) state.word = (state.word ?? "") + PIECE[kind](text);
+    else BREAK[kind](state);
+  }
+  BREAK.operator(state);
+  return state.commands;
 }
 
 /** `--name=value` as `["--name", "value"]`; any other word as `[word, undefined]`. */
@@ -76,13 +84,59 @@ function splitFlag(word) {
   return word.startsWith("-") && eq > 0 ? [word.slice(0, eq), word.slice(eq + 1)] : [word];
 }
 
+/** The index after the options of a command starting at `i`; `values` take the next word. */
+function skipOptions(words, i, values = []) {
+  let at = i;
+  while (at < words.length && words[at].startsWith("-")) {
+    if (words[at] === "--") return at + 1;
+    const [flag, inline] = splitFlag(words[at]);
+    at += values.includes(flag) && inline === undefined ? 2 : 1;
+  }
+  return at;
+}
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const KEYWORDS = new Set(["!", "{", "}", "if", "then", "elif", "else", "do", "while", "until"]);
+
+/** Commands that run the words after their options (and `operands` leading arguments). */
+const WRAPPERS = {
+  command: { values: [], operands: 0 },
+  env: { values: ["-u", "--unset", "-C", "--chdir", "-S", "--split-string"], operands: 0 },
+  exec: { values: ["-a"], operands: 0 },
+  nice: { values: ["-n", "--adjustment"], operands: 0 },
+  nohup: { values: [], operands: 0 },
+  time: { values: ["-f", "--format", "-o", "--output"], operands: 0 },
+  timeout: { values: ["-s", "--signal", "-k", "--kill-after"], operands: 1 },
+};
+
+/** The words from the command name on: assignments, keywords and wrappers with options dropped. */
+function commandWords(words) {
+  let i = 0;
+  while (i < words.length) {
+    if (ASSIGNMENT.test(words[i]) || KEYWORDS.has(words[i])) i++;
+    else if (Object.hasOwn(WRAPPERS, words[i])) {
+      const { values, operands } = WRAPPERS[words[i]];
+      i = skipOptions(words, i + 1, values) + operands;
+    } else break;
+  }
+  return words.slice(i);
+}
+
 const GATE_SCRIPT = /^(\.\/)?tools\/gate\/run\.mjs$/;
+const NODE_VALUES = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
+/** pnpm options that run the script in another directory or package: not this checkout's gate. */
+const PNPM_ELSEWHERE = ["-C", "--dir", "-F", "--filter", "-r", "--recursive"];
 
 /** The arguments of an invocation of this checkout's Stage 0 gate, or null for anything else. */
 function gateArgs([name, ...rest]) {
-  if (name === "node") return GATE_SCRIPT.test(rest[0] ?? "") ? rest.slice(1) : null;
+  if (name === "node") {
+    const script = skipOptions(rest, 0, NODE_VALUES);
+    return GATE_SCRIPT.test(rest[script] ?? "") ? rest.slice(script + 1) : null;
+  }
   if (name !== "pnpm") return null;
-  const args = rest[0] === "run" ? rest.slice(1) : rest;
+  const start = skipOptions(rest, 0);
+  if (rest.slice(0, start).some((w) => PNPM_ELSEWHERE.includes(splitFlag(w)[0]))) return null;
+  const args = rest[start] === "run" ? rest.slice(skipOptions(rest, start + 1)) : rest.slice(start);
   return args[0] === "gate" ? args.slice(1) : null;
 }
 
@@ -150,7 +204,7 @@ function vitestArgs(words) {
 }
 
 /** Whether vitest's `args` run every test file: a test-running command and no file filter. */
-export function vitestRunsSuite(args) {
+function vitestRunsSuite(args) {
   const [first, ...rest] = args;
   const subcommand = first !== undefined && !first.startsWith("-");
   if (subcommand && !VITEST_RUNS.has(first)) return false;
@@ -169,18 +223,26 @@ function vitestFinding(words) {
   return args !== null && vitestRunsSuite(args) ? [BY_PATH] : null;
 }
 
+/** `words` as one shell command again, each word quoted where it needs to be. */
+function shellText(words) {
+  return words
+    .map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+}
+
 /**
  * Why `command`, captured as a proof expecting exit `expectExit`, is refused, or null when it is
  * not: it runs this checkout's gate with the `test` check selected (no `--phase` and no `--only`,
- * `--phase exec`, or an `--only` list with `test`; `--root` is another tree), or vitest without a
- * file filter. A proof expecting a non-zero exit is a rejecting case and never refused. Pure.
+ * `--phase exec`, or an `--only` list with `test` and no `--phase static`; `--root` is another
+ * tree), or vitest without a file filter. A proof expecting a non-zero exit is a rejecting case
+ * and never refused. Pure.
  */
 export function proofRefusal(command, expectExit = 0) {
   if (expectExit !== 0) return null;
   for (const words of simpleCommands(command).map(commandWords)) {
     const replacement = gateFinding(words) ?? vitestFinding(words);
     if (replacement === null) continue;
-    const named = `\`${words.join(" ")}\``;
+    const named = `\`${shellText(words)}\``;
     return [
       `${named} runs the test suite on this checkout, and the exec gate already runs it once (\`gate-exec\` in CI, the pre-push hook in \`ship\`): no proof runs it again.`,
       `capture instead: ${replacement[0]}`,

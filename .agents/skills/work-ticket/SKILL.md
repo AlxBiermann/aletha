@@ -34,9 +34,10 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    output with `--expect-output '<regex>'` (multiline, ANSI stripped) instead of a hand-built
    `grep` wrapper. Prove that a check rejects bad input with `--expect-exit 1`. If a `verify-*`
    skill exists, drive the feature through it. No proof runs the test suite: the exec gate runs
-   it once (`gate-exec` in CI, the pre-push hook in `ship`), and `run` refuses `pnpm gate` without
-   `--phase static`, an `--only` list with `test`, and vitest without a file filter. Prove the
-   ticket's tests by path:
+   it once (`gate-exec` in CI, the pre-push hook in `ship`), and `run` refuses a `pnpm gate` that
+   selects the `test` check (neither `--phase` nor `--only`, `--phase exec`, or an `--only` list
+   with `test` and no `--phase static`) and vitest without a file filter. Prove the ticket's tests
+   by path:
    `pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"` with
    `--expect-output 'Tests +[1-9][0-9]* passed'`. A frozen criterion that names such a command is
    captured with the replacement the refusal names (`pnpm gate --phase static`, the `--only` list

@@ -42,6 +42,27 @@ const REFUSED = [
   ["pnpm vitest run", 0, BY_PATH],
   ["npx vitest", 0, BY_PATH],
   ["node_modules/.bin/vitest run", 0, BY_PATH],
+  // Redirections are no file filter and no gate argument.
+  ["pnpm exec vitest run --config vitest.config.ts 2>&1", 0, BY_PATH],
+  [
+    `out=$(NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts 2>&1); echo "$out"`,
+    0,
+    BY_PATH,
+  ],
+  ["pnpm exec vitest run --config vitest.config.ts > out.txt", 0, BY_PATH],
+  ["pnpm exec vitest run --config vitest.config.ts </dev/null", 0, BY_PATH],
+  ["pnpm gate --only lint,test>gate.log", 0, "pnpm gate --only lint"],
+  ["pnpm gate &>/dev/null", 0, STATIC_GATE],
+  // Launcher options and wrappers before the command name.
+  ["pnpm -s gate", 0, STATIC_GATE],
+  ["pnpm --silent run gate", 0, STATIC_GATE],
+  ["node --no-warnings tools/gate/run.mjs", 0, STATIC_GATE],
+  ["timeout 900 pnpm gate", 0, STATIC_GATE],
+  ["timeout -s KILL 900 pnpm gate", 0, STATIC_GATE],
+  ["nice -n 5 pnpm gate", 0, STATIC_GATE],
+  ["env -i PATH=/usr/bin pnpm gate", 0, STATIC_GATE],
+  ["time -p pnpm gate", 0, STATIC_GATE],
+  ["exec pnpm gate", 0, STATIC_GATE],
 ];
 
 // [command, expected exit]
@@ -72,6 +93,11 @@ const ACCEPTED = [
   ["pnpm exec vitest list", 0],
   ["pnpm exec vitest run --config vitest.config.ts", 1],
   ["node packages/cli/src/bin.ts gate protected-paths --files-from x", 0],
+  ["pnpm gate --phase static 2>&1 | tail -n 3", 0],
+  ["pnpm gate --phase static >gate.log", 0],
+  ["pnpm exec vitest run --config vitest.config.ts tools/lib/glob.test.mjs 2>&1", 0],
+  ["pnpm -C fixtures/reference/vite-react gate", 0],
+  ["pnpm --filter @trellis/cli gate", 0],
 ];
 
 describe("proofRefusal: the rule's cases", () => {
@@ -101,6 +127,11 @@ describe("proofRefusal: the rule's cases", () => {
       ].join("\n"),
     );
   });
+
+  it("quotes a word of the named command that needs it", () => {
+    const refusal = proofRefusal(`pnpm exec vitest run -t "suite once"`);
+    expect(refusal.split("\n")[0]).toMatch(/^`pnpm exec vitest run -t 'suite once'` runs/);
+  });
 });
 
 describe("simpleCommands", () => {
@@ -110,9 +141,12 @@ describe("simpleCommands", () => {
       ["h"],
       ["i"],
       ["j"],
-      ["2>&1", "&>x"],
       ["l"],
     ]);
+  });
+
+  it("drops redirections with their target, glued or not, and keeps the word before them", () => {
+    expect(simpleCommands(`a b>c 2> "d e" x <f >>g 3>&- h &>i`)).toEqual([["a", "b", "x", "h"]]);
   });
 
   it("keeps an empty quoted word and a double-quoted escape", () => {
