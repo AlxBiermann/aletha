@@ -71,4 +71,4 @@ whoever gave you the ticket.
   merge's diff, and which hunks came from `main`), then `ship` again.
 - While it waits on an armed PR, `ship` stops when `main` changed lines in or next to your hunks.
   After a conflict it tells you to merge `origin/main` yourself: go on as above. After a clean
-  merge only the re-review round and another `ship` remain.
+  merge, do what its message names (usually a re-review round), then `ship` again.
