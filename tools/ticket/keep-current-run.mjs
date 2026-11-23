@@ -8,8 +8,9 @@
 // that GitHub kept the owner's approval and arming (unmeasured for an update by the App) and stops
 // the whole run when either is gone. Clock, sleeps and signals come in through `ops`, so tests
 // drive it with a stub `gh`, real git in temp repos and a fake clock.
-import { Refusal, gh, parseGhJson } from "./github.mjs";
+import { Refusal, gh } from "./github.mjs";
 import {
+  NOT_RED,
   keepCurrent,
   keepCurrentArgs,
   keepCurrentSetup,
@@ -19,24 +20,23 @@ import {
   openPrNumbers,
   ownerHold,
   qualify,
+  readRequiredChecks,
   readView,
   withFetch,
 } from "./keep-current.mjs";
 import {
   CATCH_UP_LIMIT,
   CHECK_START_LIMIT_MS,
-  CHECKS_GREEN,
   MERGE_TIMEOUT_MS,
   RETRY_PAUSE_MS,
   UPDATE_HEAD_WAIT_MS,
   checksState,
-  errorLine,
   updateRefusal,
 } from "./wait.mjs";
 
 const MINUTE_MS = 60 * 1000;
 /** How often a PR is read while the loop waits on it. */
-export const POLL_MS = 10_000;
+const POLL_MS = 10_000;
 /** How long the required checks of one head may take to turn green: to start, then to finish. */
 export const CHECKS_LIMIT_MS = CHECK_START_LIMIT_MS + MERGE_TIMEOUT_MS;
 /** How long one PR may take, from its first read; then it is left still waiting. */
@@ -45,8 +45,6 @@ export const PR_LIMIT_MS = 60 * MINUTE_MS;
 export const RUN_LIMIT_MS = 180 * MINUTE_MS;
 /** The signals that stop a run cleanly. */
 const SIGNALS = ["SIGINT", "SIGTERM"];
-const NOT_RED = [...CHECKS_GREEN, "pending", "cancel"];
-const NO_CHECKS = /no (required )?checks reported/i;
 const NOT_FOUND = /Could not resolve to a PullRequest/;
 const PERMISSION =
   'the acting identity may not update branches: an App needs Pull requests and Contents: Read and write (the owner grants them, checklist on #29); until then the owner clicks "Update branch"';
@@ -239,17 +237,6 @@ function head(r, c) {
   return outcome(c.n, "waiting", reason);
 }
 
-/** The required checks of PR `n` (`{ name, bucket }`); none reported yet is an empty list. */
-function requiredChecks(repo, n) {
-  const args = ["pr", "checks", String(n), "-R", repo, "--required", "--json", "name,bucket"];
-  const result = gh(args);
-  if (result.code !== 0 && NO_CHECKS.test(result.out)) return [];
-  if (result.code !== 0) {
-    throw new Refusal(`gh ${args.join(" ")} failed: ${errorLine(result)}`, "");
-  }
-  return parseGhJson(args, result.stdout);
-}
-
 /**
  * Step 3: waits until the head's required checks are green; pending and cancelled ones (a run
  * superseded by an update) are waited for, a failed one skips the PR. Behind or in conflict
@@ -259,7 +246,7 @@ function checks(r, c) {
   const view = readView(r.repo, c.n);
   const end = settled(c, view);
   if (end !== undefined) return end;
-  const list = requiredChecks(r.repo, c.n);
+  const list = readRequiredChecks(r.repo, c.n);
   const state = checksState(list.map((check) => check.bucket));
   if (state === "fail") {
     checkHold(r, c, view);

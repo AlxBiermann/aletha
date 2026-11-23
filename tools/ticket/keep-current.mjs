@@ -35,9 +35,9 @@ export const KEEP_CURRENT_USAGE = "node tools/ticket.mjs keep-current [--dry-run
 /** Review states that say nothing about approval: comments, and a review not yet submitted. */
 const SILENT_REVIEW_STATES = new Set(["COMMENTED", "PENDING"]);
 /** Check buckets that are not red (`checksState` calls every other bucket a failure). */
-const NOT_RED = [...CHECKS_GREEN, "pending", "cancel"];
+export const NOT_RED = [...CHECKS_GREEN, "pending", "cancel"];
 const NO_CHECKS = /no (required )?checks reported/i;
-export const VIEW_FIELDS = [
+const VIEW_FIELDS = [
   "number",
   "state",
   "isDraft",
@@ -332,7 +332,8 @@ function readUnresolvedThreads(repo, n) {
   return out.split("\n").filter((line) => line.trim() === "false").length;
 }
 
-function readRequiredChecks(repo, n) {
+/** The required checks of PR `n` (`{ name, bucket }`); none reported yet is an empty list. */
+export function readRequiredChecks(repo, n) {
   const args = ["pr", "checks", String(n), "-R", repo, "--required", "--json", "name,bucket"];
   const result = gh(args);
   if (result.code !== 0 && NO_CHECKS.test(result.out)) return [];
