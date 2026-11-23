@@ -10,8 +10,8 @@
       "expectOutput": "\\+ unclassified [0-9a-f]{40}:\\.trellis/evidence/173/review\\.json#finding-2",
       "exitCode": 0,
       "transcript": ".trellis/evidence/293/P1.txt",
-      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
-      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+      "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
+      "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/293/P2.txt",
-      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
-      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+      "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
+      "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/293/P3.txt",
-      "sourceHash": "1fa3695a0d8f437c630d634277f93c217d9fe41085bf3f292f6c222720cbd92d",
-      "changeHash": "3f2e56de258d11302ffe7ebda13666e9e4752f6e6dd2f5d379ca4435914f62f3"
+      "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
+      "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
     },
     {
       "id": "P4",
@@ -43,6 +43,16 @@
       "expectOutput": "^correct collect: 102 entries added to \\.\\./queue\\.jsonl \\(0 revert, 0 workaround comment, 102 review finding\\), 0 already queued; main since 2026-11-17$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/293/P4.txt",
+      "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
+      "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/293/P5.txt",
       "sourceHash": "5ef093d931441e727f5f7ee7a19b7994c367e030be4ac9cc21bba7452df12e8f",
       "changeHash": "69dedea7575e5b477e545c534d4db01925d7e6611f3642d91432d03ed30a55de"
     }
