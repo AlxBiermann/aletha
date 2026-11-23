@@ -1,0 +1,7 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/282/packages/cli/src/gate/run-exec.ts
+  185:22  error  `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits  trellis/no-imperative-timers
+  205:15  error  `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits  trellis/no-imperative-timers
+
+✖ 2 problems (2 errors, 0 warnings)
+
