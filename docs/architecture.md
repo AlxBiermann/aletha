@@ -1444,6 +1444,23 @@ only adds a folder. The Vite/React fixture came first (#161).
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
+- **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
+  module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
+  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows and
+  navigation, and has a Content-Security-Policy; the page reaches the main process only through
+  `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`), its stack-only part.
+  Browser code sits in `renderer.js`, so `lint` sees it as Node code: it takes `document` and
+  `localStorage` from `globalThis`. Its 13 packages have no install script; Electron's binary is
+  no package: `smoke.mjs` runs Electron's own installer when it is missing (the zip of the locked
+  version from `github.com/electron/electron/releases`, checked against the `checksums.json` of
+  the locked package, unpacked into `node_modules/electron/dist/`), so the download happens in the
+  `fixtures` job's smoke step, and a failed download ends the smoke naming
+  `pnpm --dir fixtures/reference/electron exec install-electron`. Its smoke serves no HTTP: it
+  starts the app hidden (`--hidden`) with `--remote-debugging-port=0` and a temp profile, checks
+  the reference behaviour and the IPC answer over the Chrome DevTools Protocol, quits through
+  `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
+  job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
+  sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
 
 ## Metrics
 
