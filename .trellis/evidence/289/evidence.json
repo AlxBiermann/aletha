@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 289,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The driver collects reverts and workaround comments as unclassified and checks the kind prefix of each note",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "\\+ unclassified [0-9a-f]{40}:src/app\\.js:2",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/289/P1.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    },
+    {
+      "id": "P2",
+      "claim": "report lists a real class next to reserved ones",
+      "command": "node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl",
+      "expectExit": 0,
+      "expectOutput": "missing-evidence 2",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/289/P2.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    },
+    {
+      "id": "P3",
+      "claim": "report never lists a reserved class as a <class> <count> line",
+      "command": "node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl | grep -E \"^(unclassified|dismissed) \"",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/289/P3.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    },
+    {
+      "id": "P4",
+      "claim": "report says how many entries wait for triage",
+      "command": "node packages/cli/src/bin.ts correct report --file fixtures/corrections/triage/corrections.jsonl",
+      "expectExit": 0,
+      "expectOutput": "^triage: 3 entries are unclassified",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/289/P4.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    },
+    {
+      "id": "P5",
+      "claim": "Class, note prefixes, summary by kind, reserved classes, awaitingTriage, the triage line and add with a reserved class are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction.test.ts packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/289/P5.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    },
+    {
+      "id": "P6",
+      "claim": "pnpm gate --phase static exits 0",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/289/P6.txt",
+      "sourceHash": "dcd38898a14b0741c367808d12fa78e6b1b7c2ab5ef1624f5d803bc47925fe3a",
+      "changeHash": "f51f550fffda76877446dc8cc40e7d5441de68ffb0340c790af6b99370040fcc"
+    }
+  ]
+}

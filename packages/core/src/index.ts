@@ -22,25 +22,69 @@ export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeo
 export {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
+  MIN_OCCURRENCES,
+  UNCLASSIFIED,
+  awaitingTriage,
+  distinctOccurrences,
   formatCorrectionIssue,
   isIsoDate,
+  isReservedClass,
   newCorrections,
+  occurrenceOf,
   parseCorrection,
   parseCorrectionQueue,
   queueAppendix,
   serializeCorrection,
   unenforcedClasses,
 } from "./correction.ts";
-export type { Correction } from "./correction.ts";
+export type { Correction, Occurrence } from "./correction.ts";
 export {
+  CorrectionProposalError,
+  PROPOSALS_DIR,
+  PROPOSAL_LEVELS,
+  occurrencesText,
+  parseCorrectionProposal,
+  proposalQueueVerdict,
+} from "./correction-proposal.ts";
+export type {
+  CorrectionProposal,
+  ProposalIssue,
+  ProposalQueueVerdict,
+} from "./correction-proposal.ts";
+export {
+  SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
   collectCorrections,
   githubRepo,
   isRevertCommit,
   parseCommitLog,
+  parseReviewAdditions,
   unquoteGitPath,
 } from "./correction-collect.ts";
+export type { AddedReview, CommitHistory } from "./correction-collect.ts";
+export {
+  CORRECTION_SNAPSHOT_PATH,
+  CorrectionSnapshotError,
+  GITHUB_SIGNAL_PREFIXES,
+  buildCorrectionSnapshot,
+  parseCorrectionSnapshot,
+  serializeCorrectionSnapshot,
+  snapshotCorrections,
+} from "./correction-github.ts";
+export type { CollectedPull, CorrectionSnapshot } from "./correction-github.ts";
+export {
+  CORRECTION_PULLS_QUERY,
+  CORRECTION_REVIEWS_QUERY,
+  CORRECTION_THREADS_QUERY,
+  completeFrom,
+  pageEndsBefore,
+  parseCorrectionPullsPage,
+  parseReviewsPage,
+  parseThreadsPage,
+} from "./correction-github-api.ts";
+export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export {
   EVIDENCE_ROOT,
   EvidenceError,
@@ -194,6 +238,7 @@ export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
+export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
 export {
   STOP_BLOCK_CAP,
   STOP_STATE_PATH,

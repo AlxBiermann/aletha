@@ -1061,23 +1061,35 @@ function dirtyOutside(exceptDir) {
   return parsePorcelainZ(porcelain).filter((path) => !path.startsWith(exceptDir));
 }
 
+/** `finishMerged`'s git calls and output in the checkout these tools run in. */
+const FINISH_OPS = {
+  linked: () => inLinkedWorktree(),
+  gitOk,
+  git,
+  place: () => ({ main: worktrees()[0].path, dir: toplevel() }),
+  gitIn: (args, cwd) => run("git", args, { cwd }),
+  say,
+};
+
 /**
  * Step 10 of ship, ticket Done. In the main checkout: back on an up-to-date main, ticket branch
  * deleted. In a linked worktree (`finishPlan`): `main` stays where the main checkout has it, and the
  * worktree and its branch are removed through the main checkout as the very last step, since
- * every later git or gh call would run in the removed directory.
+ * every later git or gh call would run in the removed directory. A line the tracker returns for
+ * the Done write (GitHub closed the issue first, #268) is printed before `merged:`. `ops`:
+ * `FINISH_OPS`.
  */
-function finishMerged({ board, n, issueUrl, branch, prUrl, done }) {
-  const plan = finishPlan({ linked: inLinkedWorktree(), merged: true });
-  if (plan.checkoutMain) gitOk(["checkout", "main"]);
-  if (plan.pullMain) gitOk(["pull", "--ff-only", "origin", "main"]);
-  if (plan.deleteBranch) git(["branch", "-D", branch]);
-  const place = plan.removeWorktree ? { main: worktrees()[0].path, dir: toplevel(), branch } : null;
-  board.ensureStatus(n, issueUrl, done);
-  say(`merged: ${prUrl}`);
+export function finishMerged({ board, n, issueUrl, branch, prUrl, done }, ops = FINISH_OPS) {
+  const plan = finishPlan({ linked: ops.linked(), merged: true });
+  if (plan.checkoutMain) ops.gitOk(["checkout", "main"]);
+  if (plan.pullMain) ops.gitOk(["pull", "--ff-only", "origin", "main"]);
+  if (plan.deleteBranch) ops.git(["branch", "-D", branch]);
+  const place = plan.removeWorktree ? { ...ops.place(), branch } : null;
+  const note = board.ensureStatus(n, issueUrl, done);
+  if (note) ops.say(note);
+  ops.say(`merged: ${prUrl}`);
   if (place === null) return;
-  const gitIn = (args, cwd) => run("git", args, { cwd });
-  for (const line of removeTicketWorktree(place, gitIn)) say(line);
+  for (const line of removeTicketWorktree(place, ops.gitIn)) ops.say(line);
 }
 
 /** The policy on origin/main: its `protectedPaths` hold even when the PR edits the policy. */

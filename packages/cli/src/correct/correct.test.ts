@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -203,6 +208,44 @@ describe("trellis correct add", () => {
       { date, class: "x", source: "s", note: "n", rule: null },
     ]);
   });
+
+  it("P1: accepts the reserved classes unclassified and dismissed", () => {
+    const dir = tempDir();
+    for (const cls of ["unclassified", "dismissed"]) {
+      const args = ["--file", "q.jsonl", "--class", cls, "--source", `${SOURCE}#${cls}`];
+      const { result, date } = add(dir, ...args, "--note", "n");
+      expect(result.stdout).toBe(`correct add: appended ${cls} (${date}) to q.jsonl\n`);
+    }
+    const queue = read(join(dir, "q.jsonl"));
+    expect(entries(join(dir, "q.jsonl")).map((e) => e.class)).toEqual([
+      "unclassified",
+      "dismissed",
+    ]);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+  });
+
+  it("P1: writes through a symlinked queue to its target, keeping the target's mode, no temp file left", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "real.jsonl"), `${entry("flaky-test", SOURCE)}\n`);
+    chmodSync(join(dir, "real.jsonl"), 0o640);
+    symlinkSync("real.jsonl", join(dir, "q.jsonl"));
+    const { result } = add(
+      dir,
+      "--file",
+      "q.jsonl",
+      "--class",
+      "x",
+      "--source",
+      "s",
+      "--note",
+      "n",
+    );
+    expect(result.code).toBe(0);
+    expect(lstatSync(join(dir, "q.jsonl")).isSymbolicLink()).toBe(true);
+    expect(lines(read(join(dir, "real.jsonl")))).toHaveLength(2);
+    expect(statSync(join(dir, "real.jsonl")).mode & 0o777).toBe(0o640);
+    expect(readdirSync(dir).sort()).toEqual(["q.jsonl", "real.jsonl"]);
+  });
 });
 
 describe("trellis correct collect: reverts", () => {
@@ -223,8 +266,8 @@ describe("trellis correct collect: reverts", () => {
     expect(first).toEqual({
       code: 0,
       stdout: [
-        `+ revert ${newRevert}`,
-        `correct collect: 1 entry added to ${QUEUE} (1 revert, 0 workaround-comment), 0 already queued; main since 2026-01-01`,
+        `+ unclassified ${newRevert}`,
+        `correct collect: 1 entry added to ${QUEUE} (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01`,
         "",
       ].join("\n"),
       stderr: "",
@@ -233,9 +276,9 @@ describe("trellis correct collect: reverts", () => {
     expect(entries(join(repo, QUEUE))).toEqual([
       {
         date: "2026-11-02",
-        class: "revert",
+        class: "unclassified",
         source: newRevert,
-        note: 'Revert "feat: change"',
+        note: 'revert: Revert "feat: change"',
         rule: null,
       },
     ]);
@@ -245,9 +288,34 @@ describe("trellis correct collect: reverts", () => {
     const second = trellis(repo, "collect", "--since", "2026-01-01");
     expect(second.code).toBe(0);
     expect(second.stdout).toBe(
-      `correct collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround-comment), 1 already queued; main since 2026-01-01\n`,
+      `correct collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround comment, 0 review finding), 1 already queued; main since 2026-01-01\n`,
     );
     expect(read(join(repo, QUEUE))).toBe(queue);
+  });
+
+  it("P2: skips a source already queued under any class: one from before unclassified, a dismissed one", () => {
+    const { repo, newRevert } = revertRepo();
+    const legacy = JSON.stringify({
+      date: "2026-11-02",
+      class: "revert",
+      source: newRevert,
+      note: 'Revert "feat: change"',
+      rule: null,
+    });
+    const dismissed = JSON.stringify({
+      date: "2026-11-02",
+      class: "dismissed",
+      source: newRevert,
+      note: "A planned rollback of the change, not a mistake.",
+      rule: null,
+    });
+    for (const line of [legacy, dismissed]) {
+      writeFileSync(join(repo, "q.jsonl"), `${line}\n`);
+      expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "q.jsonl").stdout).toBe(
+        `correct collect: 0 entries added to q.jsonl (0 revert, 0 workaround comment, 0 review finding), 1 already queued; main since 2026-01-01\n`,
+      );
+      expect(read(join(repo, "q.jsonl"))).toBe(`${line}\n`);
+    }
   });
 
   it("P2: recognises a revert by its subject alone and by its body alone", () => {
@@ -263,8 +331,8 @@ describe("trellis correct collect: reverts", () => {
     commit(repo, 'docs: how to Revert "x"', "2026-11-04T10:00:00Z", {});
     expect(trellis(repo, "collect", "--since", "2026-11-01").code).toBe(0);
     expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.note])).toEqual([
-      [bySubject, 'Revert "feat: x (#12)" (#13)'],
-      [byBody, "undo the cache"],
+      [bySubject, 'revert: Revert "feat: x (#12)" (#13)'],
+      [byBody, "revert: undo the cache"],
     ]);
   });
 
@@ -341,6 +409,26 @@ describe("trellis correct report", () => {
       stderr: "",
     });
   });
+
+  it("P3: never lists unclassified or dismissed; counts the unclassified entries on a triage line", () => {
+    const dir = tempDir();
+    const reserved = ["unclassified", "unclassified", "unclassified", "dismissed", "dismissed"];
+    const queue = [...reserved, "a", "a"].map((cls, i) => entry(cls, `s${String(i)}`));
+    writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
+    const guide = ".agents/skills/correct/references/triage.md";
+    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+      code: 0,
+      stdout: `a 2\ntriage: 3 entries are unclassified; give each a class or dismissed (${guide})\n`,
+      stderr: "",
+    });
+    writeFileSync(join(dir, "one.jsonl"), `${entry("unclassified", "s")}\n`);
+    expect(trellis(dir, "report", "--file", "one.jsonl").stdout).toBe(
+      `triage: 1 entry is unclassified; give each a class or dismissed (${guide})\n`,
+    );
+    const dismissed = reserved.slice(3).map((cls, i) => entry(cls, `d${String(i)}`));
+    writeFileSync(join(dir, "dismissed.jsonl"), `${dismissed.join("\n")}\n`);
+    expect(trellis(dir, "report", "--file", "dismissed.jsonl").stdout).toBe("");
+  });
 });
 
 describe("trellis correct collect: workaround comments", () => {
@@ -375,31 +463,31 @@ describe("trellis correct collect: workaround comments", () => {
     const first = trellis(repo, "collect", "--since", "2026-01-01");
     expect(first.code).toBe(0);
     expect(first.stdout).toContain(
-      `5 entries added to ${QUEUE} (1 revert, 4 workaround-comment), 0 already queued`,
+      `5 entries added to ${QUEUE} (1 revert, 4 workaround comment, 0 review finding), 0 already queued`,
     );
     // diff-tree orders files by path, lines by number; the removed and the mentioning line are absent.
     expect(entries(join(repo, QUEUE)).map((e) => [e.class, e.source, e.note])).toEqual([
       [
-        "workaround-comment",
+        "unclassified",
         `${added}:docs/read me.md:2`,
-        `${XXX} comment added in docs/read me.md:2: rewrite`,
+        `workaround comment: ${XXX} comment added in docs/read me.md:2: rewrite`,
       ],
       [
-        "workaround-comment",
+        "unclassified",
         `${added}:run.sh:2`,
-        `${FIXME} comment added in run.sh:2: quote the path`,
+        `workaround comment: ${FIXME} comment added in run.sh:2: quote the path`,
       ],
       [
-        "workaround-comment",
+        "unclassified",
         `${added}:src/app.js:2`,
-        `${HACK} comment added in src/app.js:2: retry twice`,
+        `workaround comment: ${HACK} comment added in src/app.js:2: retry twice`,
       ],
       [
-        "workaround-comment",
+        "unclassified",
         `${added}:src/app.js:3`,
-        `${WORKAROUND} comment added in src/app.js:3: for the old parser`,
+        `workaround comment: ${WORKAROUND} comment added in src/app.js:3: for the old parser`,
       ],
-      ["revert", reverted, 'Revert "feat: other"'],
+      ["unclassified", reverted, 'revert: Revert "feat: other"'],
     ]);
     const queue = read(join(repo, QUEUE));
     const second = trellis(repo, "collect", "--since", "2026-01-01");
@@ -458,6 +546,136 @@ describe("trellis correct collect: workaround comments", () => {
     expect(entries(join(repo, QUEUE)).at(-1)?.source).toBe(`${queued}:notes/q.jsonl:1`);
     // --file from a subdirectory skips that queue's lines; the default queue's are always skipped.
     expect(collect(join(repo, "src"), "../notes/q.jsonl")).toContain("0 entries added");
+  });
+});
+
+describe("trellis correct collect: review record", () => {
+  const RECORD = ".trellis/evidence/7/review.json";
+  const review = (issue: number, findings: unknown[]) =>
+    `${JSON.stringify(
+      {
+        schema: 1,
+        issue,
+        reviewer: "r",
+        changedHash: "a".repeat(64),
+        verdict: "approve",
+        findings,
+      },
+      null,
+      2,
+    )}\n`;
+  const major = {
+    severity: "major",
+    file: "src/a.ts",
+    line: 4,
+    summary: "The retry loop never ends.",
+    resolution: "fixed",
+  };
+  const nit = { severity: "nit", file: "src/a.ts", line: null, summary: "typo" };
+  const blocker = {
+    severity: "blocker",
+    file: "src/b.ts",
+    line: null,
+    summary: "Deletes the queue.\nRepro: run it twice.",
+    resolution: "ticket:#9",
+  };
+  const unresolved = { severity: "major", file: "src/a.ts", line: 1, summary: "s" };
+  const UNRESOLVED_PROBLEM =
+    'findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"';
+
+  /** base (2020), then on 2026-11-22 a record with a major, a nit and a blocker, an unparsable one and a tagged transcript line. */
+  function reviewRepo() {
+    const repo = tempRepo();
+    commit(repo, "base", "2020-01-01T10:00:00Z", { "src/a.ts": "a\n" });
+    const added = commit(repo, "feat: a (#7)", "2026-11-22T10:00:00Z", {
+      [RECORD]: review(7, [major, nit, blocker]),
+      ".trellis/evidence/8/review.json": review(8, [unresolved]),
+      ".trellis/evidence/7/P1.txt": `x(); // ${HACK}: quoted in a transcript\n`,
+    });
+    return { repo, added };
+  }
+
+  it("P3 review record: adds the blocker and major findings, skips an unparsable record naming it, nothing from evidence transcripts, and none on a second run", () => {
+    const { repo, added } = reviewRepo();
+    const skipped = `skipped .trellis/evidence/8/review.json at ${added.slice(0, 7)}: ${UNRESOLVED_PROBLEM}`;
+    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(first).toEqual({
+      code: 0,
+      stdout: [
+        skipped,
+        `+ unclassified ${added}:${RECORD}#finding-1`,
+        `+ unclassified ${added}:${RECORD}#finding-3`,
+        `correct collect: 2 entries added to ${QUEUE} (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01`,
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+    const queue = read(join(repo, QUEUE));
+    expect(entries(join(repo, QUEUE))).toEqual([
+      {
+        date: "2026-11-22",
+        class: "unclassified",
+        source: `${added}:${RECORD}#finding-1`,
+        note: "review finding: major, fixed on #7 at src/a.ts:4: The retry loop never ends.",
+        rule: null,
+      },
+      {
+        date: "2026-11-22",
+        class: "unclassified",
+        source: `${added}:${RECORD}#finding-3`,
+        note: "review finding: blocker, ticket on #7 at src/b.ts: Deletes the queue. Repro: run it twice.",
+        rule: null,
+      },
+    ]);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    expect(second.stdout).toBe(
+      `${skipped}\ncorrect collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01\n`,
+    );
+    expect(read(join(repo, QUEUE))).toBe(queue);
+  });
+
+  it("P3 review record: a record edited later is not read again, one added later is; --since cuts on the adding commit", () => {
+    const { repo } = reviewRepo();
+    expect(trellis(repo, "collect", "--since", "2026-01-01").code).toBe(0);
+    commit(repo, "fix: review round 2", "2026-11-23T10:00:00Z", {
+      [RECORD]: review(7, [{ ...major, summary: "Reworded." }, nit, blocker, major]),
+      ".trellis/evidence/8/review.json": review(8, [{ ...unresolved, resolution: "fixed" }]),
+    });
+    const later = commit(repo, "feat: b (#9)", "2026-11-24T10:00:00Z", {
+      ".trellis/evidence/9/review.json": review(9, [
+        nit,
+        { ...major, resolution: "wontfix: by design" },
+      ]),
+    });
+    expect(trellis(repo, "collect", "--since", "2026-01-01").stdout).toContain(
+      `+ unclassified ${later}:.trellis/evidence/9/review.json#finding-2\ncorrect collect: 1 entry added to ${QUEUE} (0 revert, 0 workaround comment, 1 review finding), 2 already queued;`,
+    );
+    expect(entries(join(repo, QUEUE)).at(-1)?.note).toBe(
+      "review finding: major, wontfix on #9 at src/a.ts:4: The retry loop never ends.",
+    );
+    const since = trellis(repo, "collect", "--since", "2026-11-23", "--file", "later.jsonl");
+    expect(since.stdout).toBe(
+      [
+        `+ unclassified ${later}:.trellis/evidence/9/review.json#finding-2`,
+        `correct collect: 1 entry added to later.jsonl (0 revert, 0 workaround comment, 1 review finding), 0 already queued; main since 2026-11-23`,
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("P3 review record: with a GitHub origin the sources are blob URLs of the record at the adding commit", () => {
+    const { repo, added } = reviewRepo();
+    git(repo, ["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
+    expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
+    const blob = `https://github.com/acme/widgets/blob/${added}/${RECORD}`;
+    expect(entries(join(repo, "gh.jsonl")).map((e) => e.source)).toEqual([
+      `${blob}#finding-1`,
+      `${blob}#finding-3`,
+    ]);
+    expect(
+      trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
+    ).toContain("0 entries added");
   });
 });
 
@@ -563,5 +781,259 @@ describe("trellis correct: rejected input", () => {
       stderr: "correct collect: no branch main in this repository\n",
     });
     expect(existsSync(join(trunk, QUEUE))).toBe(false);
+  });
+});
+
+describe("trellis correct collect --github", () => {
+  const FIXTURE = join(REPO_ROOT, "fixtures/corrections/github");
+  const SNAPSHOT = "snapshot.json";
+  const POLICY = ".trellis/policy.json";
+  const WIDGETS = "https://github.com/acme/widgets/pull";
+  const SNAPSHOT_LINE =
+    "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z";
+
+  /** Copies the fixture's snapshot and policy into `dir`. */
+  function withFixture(dir: string): void {
+    for (const path of [SNAPSHOT, POLICY]) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), read(join(FIXTURE, path)));
+    }
+  }
+
+  /**
+   * A repo with the fixture, a change and its revert on 2026-11-11 and origin `origin`. Neither
+   * the snapshot nor the policy is committed: `collect` reads them from the working tree.
+   */
+  function fixtureRepo(origin = "git@github.com:acme/widgets.git") {
+    const repo = tempRepo();
+    commit(repo, "base", "2026-11-01T10:00:00Z", { "src/app.js": "a\n" });
+    const change = commit(repo, "feat: change", "2026-11-11T10:00:00Z", { "src/app.js": "b\n" });
+    const reverted = revert(repo, change, "2026-11-11T11:00:00Z");
+    git(repo, ["remote", "add", "origin", origin]);
+    withFixture(repo);
+    return { repo, reverted };
+  }
+
+  const summary = (counts: string, added: number, queued: number, since = "2026-11-10") =>
+    `correct collect: ${String(added)} entr${added === 1 ? "y" : "ies"} added to ${QUEUE} (${counts}), ${String(queued)} already queued; main since ${since}`;
+
+  it("github: adds the closed agent PR, the human change request and the human thread start after the git signals, in one write, and nothing on a second run", () => {
+    const { repo, reverted } = fixtureRepo();
+    const first = trellis(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    const url = `https://github.com/acme/widgets/commit/${reverted}`;
+    expect(first).toEqual({
+      code: 0,
+      stdout: [
+        SNAPSHOT_LINE,
+        `+ unclassified ${url}`,
+        `+ unclassified ${WIDGETS}/7`,
+        `+ unclassified ${WIDGETS}/8#pullrequestreview-3001`,
+        `+ unclassified ${WIDGETS}/8#discussion_r4001`,
+        summary(
+          "1 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment",
+          4,
+          0,
+        ),
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+    const queue = read(join(repo, QUEUE));
+    expect(entries(join(repo, QUEUE))).toEqual([
+      {
+        date: "2026-11-11",
+        class: "unclassified",
+        source: url,
+        note: 'revert: Revert "feat: change"',
+        rule: null,
+      },
+      {
+        date: "2026-11-12",
+        class: "unclassified",
+        source: `${WIDGETS}/7`,
+        note: "closed agent PR: #7 (agent/7-retry-the-login) closed without merge",
+        rule: null,
+      },
+      {
+        date: "2026-11-19",
+        class: "unclassified",
+        source: `${WIDGETS}/8#pullrequestreview-3001`,
+        note: "changes requested: on agent PR #8",
+        rule: null,
+      },
+      {
+        date: "2026-11-19",
+        class: "unclassified",
+        source: `${WIDGETS}/8#discussion_r4001`,
+        note: "review comment: on agent PR #8 at src/app.ts:12",
+        rule: null,
+      },
+    ]);
+    expect(stage0.lintCorrections(queue)).toEqual([]);
+    expect(readdirSync(join(repo, ".trellis")).sort()).toEqual([
+      "corrections.jsonl",
+      "policy.json",
+    ]);
+
+    const second = trellis(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    expect(second.code).toBe(0);
+    expect(second.stdout).toBe(
+      `${SNAPSHOT_LINE}\n${summary("0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment", 0, 4)}\n`,
+    );
+    expect(read(join(repo, QUEUE))).toBe(queue);
+  });
+
+  it("github: without --github the output is byte-identical to before, also with a snapshot and policy present", () => {
+    const { repo, reverted } = fixtureRepo();
+    const result = trellis(repo, "collect", "--since", "2026-11-10");
+    expect(result).toEqual({
+      code: 0,
+      stdout: [
+        `+ unclassified https://github.com/acme/widgets/commit/${reverted}`,
+        "correct collect: 1 entry added to .trellis/corrections.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-10",
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+  });
+
+  it("github: --since cuts each signal on its UTC date; a dismissed signal stays dismissed", () => {
+    const { repo } = fixtureRepo();
+    const dismissed = JSON.stringify({
+      date: "2026-11-19",
+      class: "dismissed",
+      source: `${WIDGETS}/8#discussion_r4001`,
+      note: "review comment: on agent PR #8 at src/app.ts:12",
+      rule: null,
+    });
+    writeFileSync(join(repo, QUEUE), `${dismissed}\n`);
+    const result = trellis(repo, "collect", "--since", "2026-11-13", "--github", SNAPSHOT);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        SNAPSHOT_LINE,
+        `+ unclassified ${WIDGETS}/8#pullrequestreview-3001`,
+        summary(
+          "0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 1 changes requested, 0 review comment",
+          1,
+          1,
+          "2026-11-13",
+        ),
+        "",
+      ].join("\n"),
+    );
+    expect(lines(read(join(repo, QUEUE)))[0]).toBe(dismissed);
+  });
+
+  it("github: compares the origin case-insensitively and takes a snapshot without a GitHub origin", () => {
+    const upper = fixtureRepo("https://github.com/ACME/Widgets.git").repo;
+    const shouting = trellis(upper, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    expect(shouting.code).toBe(0);
+    expect(lines(shouting.stdout)[0]).toBe(SNAPSHOT_LINE);
+    const local = fixtureRepo("/srv/git/widgets.git").repo;
+    const result = trellis(local, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    expect(result.code).toBe(0);
+    expect(lines(result.stdout)[0]).toBe(`${SNAPSHOT_LINE}; not compared: no GitHub origin remote`);
+    expect(entries(join(local, QUEUE)).map((e) => e.source)).toContain(`${WIDGETS}/7`);
+  });
+
+  /**
+   * A repo whose `main` has no commit yet (so any read of its history would refuse with `no branch
+   * main`) holding the fixture and a one-line queue; `change` edits it first.
+   */
+  function refusingRepo(change: (dir: string) => void, origin = "git@github.com:acme/widgets.git") {
+    const repo = tempRepo();
+    git(repo, ["remote", "add", "origin", origin]);
+    withFixture(repo);
+    writeFileSync(join(repo, QUEUE), `${entry("flaky-test", SOURCE)}\n`);
+    change(repo);
+    return repo;
+  }
+
+  /** Runs `collect --github` in `repo`: exit 1, nothing on stdout, the queue unchanged. */
+  function refused(repo: string, ...args: string[]): string {
+    const result = trellis(repo, "collect", "--since", "2026-11-10", "--github", ...args);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(read(join(repo, QUEUE))).toBe(`${entry("flaky-test", SOURCE)}\n`);
+    expect(result.stderr).not.toContain("no branch main");
+    return result.stderr;
+  }
+
+  it("github refuses a snapshot that breaks the schema, naming each key path, and one that is missing or not JSON", () => {
+    const repo = refusingRepo((dir) => {
+      const snapshot = JSON.parse(read(join(dir, SNAPSHOT))) as {
+        pulls: { reviews: Record<string, unknown>[]; threads: Record<string, unknown>[] }[];
+      };
+      const pull8 = snapshot.pulls[2];
+      if (pull8 === undefined) throw new Error("fixture changed: no third pull");
+      pull8.reviews[2] = { ...pull8.reviews[2], author: "monalisa" };
+      pull8.threads[1] = { ...pull8.threads[1], body: "please rename" };
+      writeFileSync(join(dir, "bad.json"), JSON.stringify(snapshot));
+      writeFileSync(join(dir, "text.json"), "not json");
+    });
+    const invalid = refused(repo, "bad.json").split("\n");
+    expect(invalid[0]).toBe(
+      "correct collect: --github bad.json is not a valid snapshot; nothing written:",
+    );
+    expect(invalid.some((line) => line.startsWith("  pulls.2.reviews.2.author: "))).toBe(true);
+    expect(invalid).toContain("  pulls.2.threads.1.body: unknown key");
+    expect(invalid).toContain(
+      "fix: write it again with `trellis correct fetch --since 2026-11-10 --out bad.json`",
+    );
+    expect(refused(repo, "missing.json")).toBe(
+      [
+        "correct collect: cannot read --github missing.json: no such file; nothing written",
+        "fix: write it with `trellis correct fetch --since 2026-11-10 --out missing.json`",
+        "",
+      ].join("\n"),
+    );
+    expect(refused(repo, "text.json")).toMatch(
+      /^correct collect: --github text\.json is not JSON: SyntaxError: .*; nothing written\nfix: write it again with `trellis correct fetch --since 2026-11-10 --out text\.json`\n$/,
+    );
+  });
+
+  it("github refuses a snapshot of another repository than origin, naming both", () => {
+    const repo = refusingRepo(() => undefined, "git@github.com:acme/gadgets.git");
+    expect(refused(repo, SNAPSHOT)).toBe(
+      [
+        "correct collect: the snapshot is of acme/widgets, but the origin remote is acme/gadgets; nothing written",
+        "fix: fetch one of this repository with `trellis correct fetch --since 2026-11-10`",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("github refuses a --since before the snapshot's since, naming both", () => {
+    const repo = refusingRepo(() => undefined);
+    const result = trellis(repo, "collect", "--since", "2026-10-31", "--github", SNAPSHOT);
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: [
+        "correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written",
+        "fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`",
+        "",
+      ].join("\n"),
+    });
+    expect(read(join(repo, QUEUE))).toBe(`${entry("flaky-test", SOURCE)}\n`);
+  });
+
+  it("github refuses a missing or invalid policy, naming the file and key", () => {
+    const head =
+      "correct collect: agent pull requests are those on branchPrefix of .trellis/policy.json, which cannot be used; nothing written:";
+    const fix = "fix: write a valid policy, then check it from the repo root: trellis policy check";
+    const missing = refusingRepo((dir) => {
+      rmSync(join(dir, POLICY));
+    });
+    expect(refused(missing, SNAPSHOT)).toBe(`${head}\n  no such file\n${fix}\n`);
+    const invalid = refusingRepo((dir) => {
+      const policy = JSON.parse(read(join(dir, POLICY))) as Record<string, unknown>;
+      writeFileSync(join(dir, POLICY), JSON.stringify({ ...policy, branchPrefix: "" }));
+    });
+    const problems = refused(invalid, SNAPSHOT).split("\n");
+    expect(problems[0]).toBe(head);
+    expect(problems.some((line) => line.startsWith("  branchPrefix: "))).toBe(true);
+    expect(problems.at(-2)).toBe(fix);
   });
 });

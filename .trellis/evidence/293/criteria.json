@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 293,
+  "hash": "a9aa0c6e4a36602ce6234b91b46b9cec3e154d2f078d03b7146fda665118fa9b",
+  "criteria": "- [ ] **P1** The driver commits the #173 record fixture, an unparsable record and a tagged comment inside an evidence transcript into a temp repo; `collect` adds exactly the two major findings of #173, skips the unparsable record naming it, collects nothing from the transcript, and a second run adds nothing: `node .agents/skills/verify-trellis/scripts/drive.mjs correct` exits 0 and its output matches `\\+ unclassified [0-9a-f]{40}:\\.trellis/evidence/173/review\\.json#finding-2`.\n- [ ] **P2** The product schema and Stage 0's `validateReview` agree on every shared case, and both accept every `review.json` under this repo's `.trellis/evidence/`: `pnpm exec vitest run --config vitest.config.ts packages/core/src/review.test.ts packages/cli/src/correct/review-cases.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Severity filter, sources with and without a GitHub `origin`, the skip of an unparsable record, the evidence folder left out of the comment scan, and idempotence are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-collect.test.ts packages/cli/src/correct/correct.test.ts -t \"review record\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** This repo's history up to `9ed74c6`, collected into a temp queue from a temp clone, gives exactly the 102 review-finding entries and no workaround-comment entry (today 4 from `.trellis/evidence/10/review.json`), and both majors of #173: `set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; git clone -q --no-checkout . \"$d/repo\"; git -C \"$d/repo\" update-ref refs/heads/main 9ed74c612f33136f4645efe2e6e4c85370596780; cli=\"$PWD/packages/cli/src/bin.ts\"; cd \"$d/repo\"; node \"$cli\" correct collect --since 2026-11-17 --file ../queue.jsonl > ../out.txt; grep -v '^+ ' ../out.txt; grep -F '.trellis/evidence/173/review.json#finding-' ../queue.jsonl` exits 0 and its output matches `^correct collect: 102 entries added to \\.\\./queue\\.jsonl \\(0 revert, 0 workaround comment, 102 review finding\\), 0 already queued; main since 2026-11-17$`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": [
+    {
+      "at": "2026-11-23",
+      "hash": "8cb2272c45fa551d6d445c63cd5fadc5e5f80f50e7fb6a101dd1e8815262a2f6",
+      "reason": "P4 (review finding 3): also asserts that exactly two entries come from #173's record, with test \"$(grep -cF … ../queue.jsonl)\" -eq 2, so the claim 'exactly the two majors of #173' is proven by P4 itself"
+    }
+  ]
+}

@@ -14,6 +14,8 @@
 // - `add(issue)`: holds the issue `{ number, url }`; returns its `ref`;
 // - `set(ref, option)`: writes one field;
 // - `ensureStatus(number, url, option)`: re-reads the status and writes it only when it differs;
+//   may return a line for the caller to print (`github-labels`: GitHub closed the issue first,
+//   #268), else null or nothing;
 // - `addCommand(issue)`: the command a human runs to put the issue on the tracker by hand.
 import { Refusal } from "../github.mjs";
 import { GithubLabels, NAME as LABELS } from "./github-labels.mjs";

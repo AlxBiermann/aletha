@@ -1,7 +1,21 @@
+import { UNCLASSIFIED } from "./correction.ts";
 import type { Correction } from "./correction.ts";
+import { EVIDENCE_ROOT } from "./evidence.ts";
+import { MUST_RESOLVE, ReviewError, parseReviewRecord, reviewRecordIssue } from "./review.ts";
+import type { ReviewFinding } from "./review.ts";
 
 /** Tags that mark a workaround when they directly follow a comment marker. */
 export const WORKAROUND_TAGS = ["HACK", "WORKAROUND", "XXX", "FIXME"] as const;
+
+/**
+ * The note prefix of each kind of signal `collect` queues: the class of a collected entry is
+ * `unclassified`, so the note's first words say where it came from. Later sources add theirs here.
+ */
+export const SIGNAL_PREFIXES = {
+  revert: "revert: ",
+  "workaround comment": "workaround comment: ",
+  "review finding": "review finding: ",
+} as const;
 
 // A tag directly after a comment marker that starts the line or follows whitespace (`//`, `#`,
 // `/*`, `<!--`, `--`, `;`), so trailing comments count too, or after a `*` plus whitespace that
@@ -40,6 +54,27 @@ export interface GithubRepo {
   readonly repo: string;
 }
 
+/** A review record a commit added: its repo path and its text at that commit. */
+export interface AddedReview {
+  readonly path: string;
+  readonly text: string;
+}
+
+/** What `collectCorrections` reads of each commit in range. */
+export interface CommitHistory {
+  /** The commit's `git diff-tree -p -U0 --src-prefix=a/ --dst-prefix=b/` output. */
+  diff(sha: string): string;
+  /** The review records (`.trellis/evidence/<N>/review.json`) the commit added. */
+  addedReviews(sha: string): readonly AddedReview[];
+}
+
+/** The entries `collect` would queue, and the review records it could not read. */
+export interface CollectResult {
+  readonly entries: Correction[];
+  /** One `<path> at <sha7>: <first problem>` per added review record that does not parse. */
+  readonly skipped: string[];
+}
+
 /**
  * Parses `git log -z --format=%H%x1f%cs%x1f%s%x1f%b` output: NUL between commits, unit separators
  * between the fields.
@@ -52,6 +87,20 @@ export function parseCommitLog(output: string): CollectedCommit[] {
       const [sha = "", date = "", subject = "", ...body] = record.replace(/^\n/, "").split("\x1f");
       return { sha, date, subject, body: body.join("\x1f") };
     });
+}
+
+/**
+ * Parses `git log --format=%x00%H --name-only` output: the review record paths
+ * (`.trellis/evidence/<N>/review.json`) each commit lists, by SHA; other paths are left out.
+ */
+export function parseReviewAdditions(output: string): Map<string, string[]> {
+  const added = new Map<string, string[]>();
+  for (const record of output.split("\0")) {
+    const [sha = "", ...paths] = record.split("\n");
+    const records = paths.filter((path) => reviewRecordIssue(path) !== null);
+    if (sha !== "" && records.length > 0) added.set(sha, records);
+  }
+  return added;
 }
 
 /** A revert: subject `Revert "…"` (git and GitHub) or body `This reverts commit <sha>`. */
@@ -169,7 +218,10 @@ function safeNote(text: string, fallback: string): string {
   return note === "" ? fallback : note;
 }
 
-/** The queue entry for a revert commit; `source` is its GitHub URL, or its SHA without GitHub. */
+/**
+ * The `unclassified` queue entry for a revert commit; `source` is its GitHub URL, or its SHA
+ * without GitHub; the note is `revert: ` and the subject.
+ */
 function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): Correction {
   const source =
     github === null
@@ -177,16 +229,17 @@ function revertCorrection(commit: CollectedCommit, github: GithubRepo | null): C
       : `https://github.com/${github.owner}/${github.repo}/commit/${commit.sha}`;
   return {
     date: commit.date,
-    class: "revert",
+    class: UNCLASSIFIED,
     source,
-    note: safeNote(commit.subject.trim(), `revert commit ${commit.sha}`),
+    note: SIGNAL_PREFIXES.revert + safeNote(commit.subject.trim(), `revert commit ${commit.sha}`),
     rule: null,
   };
 }
 
 /**
- * The queue entry for a workaround comment a commit added; `source` is the GitHub blob URL of the
- * line at that commit, or `<sha>:<path>:<line>` without GitHub.
+ * The `unclassified` queue entry for a workaround comment a commit added; `source` is the GitHub
+ * blob URL of the line at that commit, or `<sha>:<path>:<line>` without GitHub; the note is
+ * `workaround comment: ` and what the comment says.
  */
 function workaroundCorrection(
   commit: CollectedCommit,
@@ -201,35 +254,108 @@ function workaroundCorrection(
       : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${path}#L${line}`;
   return {
     date: commit.date,
-    class: "workaround-comment",
+    class: UNCLASSIFIED,
     source,
-    note: safeNote(
-      `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
-      `${comment.tag} comment added`,
-    ),
+    note:
+      SIGNAL_PREFIXES["workaround comment"] +
+      safeNote(
+        `${comment.tag} comment added in ${comment.path}:${line}${comment.remark === "" ? "" : `: ${comment.remark}`}`,
+        `${comment.tag} comment added`,
+      ),
     rule: null,
   };
 }
 
 /**
- * Queue entries for `commits` (oldest first) whose committer date is `since` or later: per revert
- * commit one `revert` entry, then one `workaround-comment` entry per tagged comment line it added
- * outside `skipPaths` (the queue files, which quote collected comments). `diffOf(sha)` returns the
- * commit's `git diff-tree -p -U0` output; it is called only for commits in range.
+ * The note of a review finding after its prefix, on one line: severity, the first word of the
+ * resolution (`fixed`, `ticket`, `wontfix`), issue, file and line, then the summary, clipped and
+ * cut like a workaround remark.
+ */
+function findingNote(issue: number, finding: ReviewFinding): string {
+  const { severity, resolution, file, line, summary } = finding;
+  const kind = /^[a-z]+/.exec(resolution ?? "")?.[0] ?? "unresolved";
+  const at = line === null ? file : `${file}:${String(line)}`;
+  const head = `${severity}, ${kind} on #${String(issue)} at ${at}`;
+  const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+  return safeNote(oneLine(`${head}: ${summary}`), oneLine(head));
+}
+
+/** The first problem of a record that does not parse; other errors are rethrown. */
+function firstProblem(error: unknown): string {
+  if (error instanceof ReviewError) return error.issues[0] ?? error.message;
+  if (error instanceof SyntaxError) return `invalid JSON (${error.message})`;
+  throw error;
+}
+
+/**
+ * The `unclassified` queue entries for the blocker and major findings of a review record the
+ * commit added, whatever their resolution; `source` is the record's GitHub blob URL at that
+ * commit, or `<sha>:<path>`, with `#finding-<i>` (1-based); the note is `review finding: ` and
+ * `findingNote`. A record that does not parse gives no entry and a `skipped` line.
+ */
+function reviewCorrections(
+  commit: CollectedCommit,
+  review: AddedReview,
+  github: GithubRepo | null,
+): { entries: Correction[]; skipped: string | null } {
+  const issue = reviewRecordIssue(review.path);
+  if (issue === null) return { entries: [], skipped: null };
+  let findings: ReviewFinding[];
+  try {
+    findings = parseReviewRecord(JSON.parse(review.text) as unknown, issue).findings;
+  } catch (error) {
+    const problem = firstProblem(error);
+    return { entries: [], skipped: `${review.path} at ${commit.sha.slice(0, 7)}: ${problem}` };
+  }
+  const record =
+    github === null
+      ? `${commit.sha}:${review.path}`
+      : `https://github.com/${github.owner}/${github.repo}/blob/${commit.sha}/${review.path}`;
+  const entries = findings.flatMap((finding, i) =>
+    MUST_RESOLVE.includes(finding.severity)
+      ? [
+          {
+            date: commit.date,
+            class: UNCLASSIFIED,
+            source: `${record}#finding-${String(i + 1)}`,
+            note: SIGNAL_PREFIXES["review finding"] + findingNote(issue, finding),
+            rule: null,
+          },
+        ]
+      : [],
+  );
+  return { entries, skipped: null };
+}
+
+/**
+ * Queue entries for `commits` (oldest first) whose committer date is `since` or later, all of
+ * class `unclassified`: per revert commit one entry noted `revert: …`, then one entry noted
+ * `workaround comment: …` per tagged comment line it added outside `skipPaths` (the queue files,
+ * which quote collected comments) and outside `.trellis/evidence/` (review summaries and proof
+ * transcripts quote code), then one entry noted `review finding: …` per blocker or major finding
+ * of each review record it added. `history` is asked only about commits in range.
  */
 export function collectCorrections(
   commits: readonly CollectedCommit[],
   since: string,
-  diffOf: (sha: string) => string,
+  history: CommitHistory,
   github: GithubRepo | null,
   skipPaths: ReadonlySet<string>,
-): Correction[] {
-  return commits
-    .filter(({ date }) => date >= since)
-    .flatMap((commit) => [
-      ...(isRevertCommit(commit) ? [revertCorrection(commit, github)] : []),
-      ...addedWorkaroundComments(diffOf(commit.sha))
-        .filter(({ path }) => !skipPaths.has(path))
-        .map((comment) => workaroundCorrection(commit, comment, github)),
-    ]);
+): CollectResult {
+  const entries: Correction[] = [];
+  const skipped: string[] = [];
+  for (const commit of commits) {
+    if (commit.date < since) continue;
+    if (isRevertCommit(commit)) entries.push(revertCorrection(commit, github));
+    for (const comment of addedWorkaroundComments(history.diff(commit.sha))) {
+      if (skipPaths.has(comment.path) || comment.path.startsWith(EVIDENCE_ROOT)) continue;
+      entries.push(workaroundCorrection(commit, comment, github));
+    }
+    for (const review of history.addedReviews(commit.sha)) {
+      const found = reviewCorrections(commit, review, github);
+      entries.push(...found.entries);
+      if (found.skipped !== null) skipped.push(found.skipped);
+    }
+  }
+  return { entries, skipped };
 }

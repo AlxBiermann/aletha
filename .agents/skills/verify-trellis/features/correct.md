@@ -1,8 +1,9 @@
 ---
 covers:
   - "packages/core/src/correction*"
+  - "packages/core/src/review*"
   - "packages/cli/src/correct/**"
-last_verified: 2026-11-18
+last_verified: 2026-11-23
 status: verified
 ---
 
@@ -25,26 +26,69 @@ status: verified
 - `correct add --class <c> --source <s> --note <n>` appends one entry with today's local date and
   `rule: null`, keys in the order the `correct` skill shows; a queue without a final newline gets
   one first. An invalid value exits 1 with `correct add: invalid entry; nothing written` and one
-  `<key>: <message>` line per key. All three options are required.
+  `<key>: <message>` line per key. All three options are required. The reserved classes
+  `unclassified` and `dismissed` are accepted like any other.
 - `correct collect --since <YYYY-MM-DD>` reads the whole history of the local branch `main` (merge
   commits skipped, oldest first) and keeps the commits whose committer date, in the committer's
   own time zone (`%cs`), is on or after the date, whatever their order (clock skew) and however
   early the date. Per revert commit (subject starting `Revert "`, or a body line starting
-  `This reverts commit <sha>`) it adds a `revert` entry whose note is the subject (cut as the
-  gotcha on tag words says, or `revert commit <sha>` when nothing remains). Per added line
+  `This reverts commit <sha>`) it adds an entry whose note is `revert: ` and the subject (cut as
+  the gotcha on tag words says, or `revert commit <sha>` when nothing remains). Per added line
   whose tag `HACK`, `WORKAROUND`, `XXX` or `FIXME` directly follows a comment marker (`//`, `#`,
   `/*`, `<!--`, `--`, `;`) at the line start or after whitespace, or a `*` and a space that start
-  the line, it adds a `workaround-comment` entry; the line number is the one in that commit, and
-  the note names tag, path, line and the remark after the tag, never the marker. Renames are
-  detected, so moving a file adds nothing; lines in `.trellis/corrections.jsonl` and in the
-  `--file` queue are never scanned.
-- `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>`, when the
-  `origin` remote is on github.com (https, ssh or scp form); otherwise the SHA, or
-  `<sha>:<path>:<line>`. A candidate whose `source` is already in the queue is skipped, so a
-  second run over the same range adds nothing. It prints one `+ <class> <source>` line per added
-  entry and a summary with the added, per-class and already-queued counts.
-- `correct report` prints `<class> <count>` for every class with at least two entries of which
-  none has a `rule`, most entries first, then by name; nothing when there is none. Exit 0.
+  the line, it adds an entry whose note is `workaround comment: ` and then names tag, path, line
+  and the remark after the tag, never the marker; the line number is the one in that commit.
+  Every collected entry has the class `unclassified`: the note prefix, not the class, says the
+  kind of signal. Renames are detected, so moving a file adds nothing; lines in
+  `.trellis/corrections.jsonl`, in the `--file` queue and under `.trellis/evidence/` (proof
+  transcripts and review summaries quote code) are never scanned for comments.
+- Per review record `.trellis/evidence/<N>/review.json` (`N` a positive whole number) a commit in
+  range added, it reads the record as it was at that commit with the product schema
+  (`core/src/review.ts`, the structure rules of Stage 0's `validateReview`) and adds one entry per
+  `blocker` or `major` finding, whatever its resolution: dated with the commit's committer date,
+  note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>:<line>: <summary>`
+  (`:<line>` left out when it is null), whitespace folded to one line, clipped and cut like a
+  comment remark. `minor` and `nit` findings add nothing. A record that does not parse adds
+  nothing and prints `skipped <path> at <sha7>: <first problem>` (`<key.path>: <message>`, or
+  `invalid JSON (…)`), on every run; `collect` still exits 0.
+- `source` is the GitHub commit URL, or the blob URL at that commit with `#L<line>` (a review
+  finding: `#finding-<i>`, 1-based), when the `origin` remote is on github.com (https, ssh or scp
+  form); otherwise the SHA, `<sha>:<path>:<line>` or `<sha>:<path>#finding-<i>`. A candidate
+  whose `source` is already in the queue is skipped, whatever that entry's class (also one
+  collected before `unclassified`, with class `revert` or `workaround-comment`), so a second run
+  over the same range adds nothing and a dismissed signal stays dismissed. The queue is written
+  once per run (`add` too), through a temp file renamed over it; a symlinked queue is written at
+  its target, which keeps its permission bits. It prints the `skipped …` lines, one
+  `+ <class> <source>` line per added entry and the summary
+  `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment, <f> review finding), <k> already queued; main since <date>`.
+- `correct collect --since <date> --github <snapshot>` also reads a snapshot of `correct fetch`
+  (path from the working directory), offline, before git history: a missing file, invalid JSON,
+  a schema violation (`  <key.path>: <message>` lines), a snapshot of another repository than the
+  `origin` remote (case-insensitive), a `--since` before the snapshot's `since` and a missing or
+  invalid `.trellis/policy.json` each exit 1 with `nothing written` and a `fix:` line. Without a
+  GitHub `origin` the snapshot is taken. Agent pull requests are those whose `headRefName` starts
+  with the policy's `branchPrefix`. Per agent pull request, in number order, after the git
+  entries: each human `CHANGES_REQUESTED` review (`source` the review URL, note
+  `changes requested: on agent PR #<n>`), each review thread a human started (`source` its first
+  comment's URL, note `review comment: on agent PR #<n> at <path>[:<line>]`), then a close
+  without merge (`source` the pull request URL, note
+  `closed agent PR: #<n> (<headRefName>) closed without merge`), each dated by the UTC date of
+  its instant and kept from `--since` on. Bots, the pull request's author, deleted accounts,
+  approvals, plain comments, dismissed reviews and other pull requests give nothing. Output
+  starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (`; not compared: no GitHub origin remote`
+  without one), and the summary adds `, <c> closed agent PR, <q> changes requested, <m> review comment`
+  inside the parentheses; without `--github` nothing in the output changes.
+- `correct report` prints `<class> <count>` for every class with at least two distinct
+  occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
+  occurrences, not entries: sources of one issue or pull request (any comment or review on it),
+  one review record's ticket, or one commit count once, with the function `correct propose`
+  counts with (`features/correct-propose.md`); `unclassified` and `dismissed` are never
+  listed, however many entries they have. While `unclassified` entries wait it ends with
+  `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
+  (`1 entry is`). Nothing when there is neither. Exit 0.
+- `correct fetch` is the one `correct` command that goes online: it writes a git-ignored snapshot
+  of pull requests with their reviews and review threads from the GitHub API and touches no
+  queue. Its own map: `correct-fetch.md`.
 
 ## How to get to it (user POV)
 
@@ -52,27 +96,53 @@ From anywhere in the repo, after a human corrected an agent:
 
     trellis correct add --class missing-evidence --source https://github.com/acme/widgets/pull/3 --note "Shipped without a proof run."
 
-Once a week, to pull reverts and new workaround comments from `main`:
-`trellis correct collect --since 2026-11-01`. To see which classes the `correct` skill must turn
-into an enforcing ticket: `trellis correct report`. During development the command is
+Once a week, to pull reverts, new workaround comments and the blocker and major findings of new
+review records from `main`:
+`trellis correct collect --since 2026-11-01`; then give each new `unclassified` line a class or
+`dismissed` by editing the queue (`.agents/skills/correct/references/triage.md`). To see which
+classes the `correct` skill must turn into an enforcing ticket, and how many lines still wait for
+triage: `trellis correct report`. During development the command is
 `node packages/cli/src/bin.ts correct …`. A user sees one confirmation line per command, the
-added entries, or the class lines.
+added entries, or the class lines and the triage line. To add the rejected agent pull requests,
+human change requests and human review comments of GitHub, fetch a snapshot first
+(`trellis correct fetch --since 2026-11-01`, needs a token) and pass it:
+`trellis correct collect --since 2026-11-01 --github .trellis/.cache/corrections/github.json`.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs correct`. It copies
 `fixtures/corrections/queue/` (two unenforced `missing-evidence` entries, two enforced
 `guard-parses-shell-loosely` entries, one `flaky-test`), `fixtures/corrections/invalid/` (line 2
-has class `Missing Evidence`) and `fixtures/corrections/repo/` into `trellis-verify-*` temp
-directories, makes each a git repo, and asserts: `report` prints exactly `missing-evidence 2`;
-`add` appends a `flaky-test` line with today's date that Stage 0's `lintCorrections` accepts, after
-which `report` prints both classes. In the repo copy it commits, with fixed dates and identity (so
-fixed SHAs), a base, a commit adding a tagged trailing comment on line 2 of `src/app.js`, and a
-change plus its `git revert`; then `collect --since 2026-01-01` adds exactly those two entries
-(Stage 0 accepts them), a second run adds none, `--since 2026-11-02` leaves the comment commit
-out, a GitHub `origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the
-invalid copy `report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:` and the
-queue stays byte-identical. The shared validator cases live in `fixtures/corrections/cases.json`.
+has class `Missing Evidence`), `fixtures/corrections/repo/`, `fixtures/corrections/triage/`
+(two `missing-evidence`, three `unclassified`, two `dismissed` entries, one `flaky-test`) and
+`fixtures/corrections/reviews/` (the review record of #173 byte for byte as on this repo's
+`main`: findings 1 and 2 `major`, then 3 `minor` and 7 `nit`) into `trellis-verify-*` temp
+directories, makes all but the triage copy git repos, and asserts: `report` prints
+exactly `missing-evidence 2`; `add` appends a `flaky-test` line with today's date that Stage 0's
+`lintCorrections` accepts, after which `report` prints both classes; on the triage queue `report`
+prints exactly `missing-evidence 2` and `triage: 3 entries are unclassified; …`. In the repo copy
+it commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
+trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
+`collect --since 2026-01-01` adds exactly those two entries as `unclassified` (Stage 0 accepts
+them; their notes start `workaround comment: ` and `revert: `), `report` prints only the triage
+line for two, a second run adds none, `--since 2026-11-02` leaves the comment commit out, a GitHub
+`origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the invalid copy
+`report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:` and the queue stays
+byte-identical. In the reviews copy it commits, in one commit, the #173 record, a record of #9
+whose `major` finding has no resolution and a proof transcript of #173 with a tagged comment;
+`collect` prints the skip line for #9 and adds exactly `<sha>:.trellis/evidence/173/review.json#finding-1`
+and `#finding-2` (Stage 0 accepts the queue; the notes are asserted), nothing from the
+transcript; a second run, and one after a later commit edits both records, add nothing and print
+the same skip line. In the copy of `fixtures/corrections/github/` (a snapshot of `acme/widgets`
+since 2026-11-01 and a policy with `branchPrefix` `agent/`), made a repo with an `acme/widgets`
+origin, `collect --since 2026-11-10 --github snapshot.json` adds exactly the close of agent PR
+#7, the human change request on #8 (`#pullrequestreview-3001`) and the human thread start on #8
+(`#discussion_r4001`) and asserts their notes; nothing from #5 (closed before the date), the
+bot, PR-author and deleted-account reviews and threads, the comment, dismissed and approval
+reviews of #8, the `smoke/` probe #9 or the merged #10. A second run adds nothing, and
+`--since 2026-10-31` is refused for starting before the snapshot. The shared validator cases
+live in `fixtures/corrections/cases.json` (queue) and `fixtures/review/cases.json` (review
+record).
 
 ## Gotchas
 
@@ -83,14 +153,24 @@ queue stays byte-identical. The shared validator cases live in `fixtures/correct
   newest reverts are missing. A repo without a `main` branch is refused.
 - `--since` is a calendar date compared with each commit's own committer date; git's own
   `--since` is not used: it stops at the first older commit and takes the current time of day.
+- With `--github`, `--since` cuts each GitHub signal on the UTC date of its own instant, while
+  git signals use the committer's local date (`%cs`); a signal near midnight can fall on a
+  different day than the clock of the person who made it. A refetched snapshot gives the same
+  links, so `collect` over it adds only new signals; a snapshot of another repository is refused
+  rather than mixed in.
 - A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at
-  runtime for the same reason. A collected note (comment remark or revert subject) is clipped to
-  200 characters and then cut before its first tagged marker, so the note holds none; the
-  `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds one
-  (without a GitHub origin), in a committed queue other than the one being collected, is collected
-  like any other file's line.
+  runtime for the same reason. The text of a collected note after its kind prefix (`revert: `,
+  `workaround comment: `, `review finding: `), the comment remark, revert subject or finding, is
+  clipped to 200 characters and then cut before its first tagged marker, so the note holds none;
+  the `source` keeps a file path as it is. A hand-written note that quotes one, a path that holds
+  one (without a GitHub origin), in a committed queue other than the one being collected, is
+  collected like any other file's line.
+- A review record is read only at the commit that added it. Where each ticket lands as one squash
+  commit (this repo), that is the final record; where branch commits reach `main` unsquashed, it is
+  the first version, and later review rounds add nothing. A record deleted and added again counts
+  as a new record under the new commit.
 - A revert commit also re-adds the lines it restores: a reverted removal of a tagged comment counts
   as that comment being added again, under the revert's SHA.
 - `add` validates the queue before it appends, not the result: the same class, source and note

@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "2026-11-23T12:00:00Z",
+  "pulls": [
+    {
+      "number": 5,
+      "url": "https://github.com/acme/widgets/pull/5",
+      "headRefName": "agent/5-trim-the-log",
+      "state": "closed",
+      "createdAt": "2026-11-02T09:00:00Z",
+      "closedAt": "2026-11-06T10:00:00Z",
+      "mergedAt": null,
+      "reviews": [],
+      "threads": []
+    },
+    {
+      "number": 7,
+      "url": "https://github.com/acme/widgets/pull/7",
+      "headRefName": "agent/7-retry-the-login",
+      "state": "closed",
+      "createdAt": "2026-11-11T09:00:00Z",
+      "closedAt": "2026-11-12T23:30:00Z",
+      "mergedAt": null,
+      "reviews": [],
+      "threads": []
+    },
+    {
+      "number": 8,
+      "url": "https://github.com/acme/widgets/pull/8",
+      "headRefName": "agent/8-cache-the-token",
+      "state": "open",
+      "createdAt": "2026-11-18T08:00:00Z",
+      "closedAt": null,
+      "mergedAt": null,
+      "reviews": [
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3005",
+          "state": "CHANGES_REQUESTED",
+          "submittedAt": "2026-11-19T08:00:00Z",
+          "author": "unknown"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3003",
+          "state": "CHANGES_REQUESTED",
+          "submittedAt": "2026-11-19T09:00:00Z",
+          "author": "bot"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3001",
+          "state": "CHANGES_REQUESTED",
+          "submittedAt": "2026-11-19T10:00:00Z",
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3006",
+          "state": "COMMENTED",
+          "submittedAt": "2026-11-19T10:30:00Z",
+          "author": "pr-author"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3004",
+          "state": "COMMENTED",
+          "submittedAt": "2026-11-19T11:00:00Z",
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3007",
+          "state": "DISMISSED",
+          "submittedAt": "2026-11-19T11:15:00Z",
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3002",
+          "state": "APPROVED",
+          "submittedAt": "2026-11-19T11:30:00Z",
+          "author": "human"
+        }
+      ],
+      "threads": [
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4002",
+          "createdAt": "2026-11-19T09:40:00Z",
+          "path": "src/app.ts",
+          "line": null,
+          "author": "bot"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4001",
+          "createdAt": "2026-11-19T09:58:00Z",
+          "path": "src/app.ts",
+          "line": 12,
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4003",
+          "createdAt": "2026-11-19T12:00:00Z",
+          "path": "README.md",
+          "line": 3,
+          "author": "pr-author"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4005",
+          "createdAt": "2026-11-19T12:30:00Z",
+          "path": "src/util.ts",
+          "line": 7,
+          "author": "unknown"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "url": "https://github.com/acme/widgets/pull/9",
+      "headRefName": "smoke/approval-probe",
+      "state": "closed",
+      "createdAt": "2026-11-12T15:00:00Z",
+      "closedAt": "2026-11-12T15:55:00Z",
+      "mergedAt": null,
+      "reviews": [
+        {
+          "url": "https://github.com/acme/widgets/pull/9#pullrequestreview-3101",
+          "state": "CHANGES_REQUESTED",
+          "submittedAt": "2026-11-12T15:20:00Z",
+          "author": "human"
+        }
+      ],
+      "threads": [
+        {
+          "url": "https://github.com/acme/widgets/pull/9#discussion_r4101",
+          "createdAt": "2026-11-12T15:10:00Z",
+          "path": "tools/probe.mjs",
+          "line": 1,
+          "author": "human"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "url": "https://github.com/acme/widgets/pull/10",
+      "headRefName": "agent/10-pin-the-node-version",
+      "state": "merged",
+      "createdAt": "2026-11-20T09:00:00Z",
+      "closedAt": "2026-11-21T10:00:00Z",
+      "mergedAt": "2026-11-21T10:00:00Z",
+      "reviews": [
+        {
+          "url": "https://github.com/acme/widgets/pull/10#pullrequestreview-3201",
+          "state": "APPROVED",
+          "submittedAt": "2026-11-21T09:50:00Z",
+          "author": "human"
+        }
+      ],
+      "threads": []
+    }
+  ]
+}

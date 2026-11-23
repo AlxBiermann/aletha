@@ -1,0 +1,87 @@
+## valid
+$ trellis correct propose .trellis/proposals/valid.json   (cwd: temp copy)
+correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); fails at cae5b0c5353dea78e5ec145bcb27af7942b33dc0, an ancestor of HEAD; check not run yet
+exit 0
+ok
+
+## source not queued
+$ trellis correct propose .trellis/proposals/source-not-queued.json   (cwd: temp copy)
+correct propose: .trellis/proposals/source-not-queued.json: missing-evidence refused; check not run
+  sources.2: https://github.com/acme/widgets/pull/12 is the source of no queue entry
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## foreign rule
+$ trellis correct propose .trellis/proposals/foreign-rule.json   (cwd: temp copy)
+correct propose: .trellis/proposals/foreign-rule.json: guard-parses-shell-loosely refused; check not run
+  class: guard-parses-shell-loosely is enforced already: the entry from https://github.com/acme/widgets/issues/4 has rule "hook:command-guard", not null or the proposal's "gate:lint"
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## same rule
+$ trellis correct propose .trellis/proposals/same-rule.json   (cwd: temp copy)
+correct propose: guard-parses-shell-loosely: 2 occurrences (acme/widgets#4, acme/widgets#7); fails at cae5b0c5353dea78e5ec145bcb27af7942b33dc0, an ancestor of HEAD; check not run yet
+exit 0
+ok
+
+## one pull request
+$ trellis correct propose .trellis/proposals/one-pull-request.json   (cwd: temp copy)
+correct propose: .trellis/proposals/one-pull-request.json: wrong-layer refused; check not run
+  sources: 1 occurrence (acme/widgets#9) of wrong-layer in the queue; a proposal needs at least 2 distinct occurrences (sources of one issue, pull request, review record or commit count once)
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## commit unknown
+$ trellis correct propose .trellis/proposals/commit-unknown.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-unknown.json: missing-evidence refused; check not run
+  failsAt.commit: ffffffffffffffffffffffffffffffffffffffff is not a commit of this repository
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## commit not an ancestor
+$ trellis correct propose .trellis/proposals/commit-not-an-ancestor.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-not-an-ancestor.json: missing-evidence refused; check not run
+  failsAt.commit: 66edb71d83b2fc6a5bf5a0a47b63a16ea31b13d7 is not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## commit is head
+$ trellis correct propose .trellis/proposals/commit-is-head.json   (cwd: temp copy)
+correct propose: .trellis/proposals/commit-is-head.json: missing-evidence refused; check not run
+  failsAt.commit: 1e05b86c8eab7a9ff63621b0ca91f5ac1caa68ae is HEAD itself, not a strict ancestor of HEAD
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## check file outside
+$ trellis correct propose .trellis/proposals/check-file-outside.json   (cwd: temp copy)
+correct propose: .trellis/proposals/check-file-outside.json: missing-evidence refused; check not run
+  check.files.0: ../evidence.mjs leaves the repository
+fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## reserved class
+$ trellis correct propose .trellis/proposals/reserved-class.json   (cwd: temp copy)
+correct propose: .trellis/proposals/reserved-class.json is invalid; check not run
+  class: is a queue state (unclassified, dismissed), not the class of a mistake
+fix: correct each named key; the format is in docs/architecture.md, "Correction loop"
+exit 1
+ok
+
+## report lists what propose accepts: missing-evidence, not the one-PR or enforced class
+$ trellis correct report   (cwd: temp copy)
+missing-evidence 2
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## the repository is unchanged: status, refs, HEAD and queue as before
+ok
+
+drive correct-propose: ok

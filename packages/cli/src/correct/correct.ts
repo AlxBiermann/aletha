@@ -1,9 +1,24 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
   CorrectionError,
+  DISMISSED,
+  GITHUB_SIGNAL_PREFIXES,
+  REVIEW_RECORD_GLOB,
+  SIGNAL_PREFIXES,
+  UNCLASSIFIED,
+  awaitingTriage,
   collectCorrections,
   formatCorrectionIssue,
   githubRepo,
@@ -12,10 +27,13 @@ import {
   parseCommitLog,
   parseCorrection,
   parseCorrectionQueue,
+  parseReviewAdditions,
   queueAppendix,
   unenforcedClasses,
 } from "@trellis/core";
-import type { Correction } from "@trellis/core";
+import type { AddedReview, Correction } from "@trellis/core";
+import { readGithubSignals } from "./github.ts";
+import type { GithubSignals, OriginRepo } from "./github.ts";
 
 /** The branch whose history `collect` reads. */
 const BRANCH = "main";
@@ -99,13 +117,35 @@ function readQueue(queue: Queue): { text: string; entries: Correction[] } {
   }
 }
 
-/** Appends `entries` to the queue, creating it and its directory when missing. */
+/**
+ * The file a write of `path` replaces: an existing queue's real path (through a symlink) with its
+ * permission bits, else `path` itself.
+ */
+function writeTarget(path: string): { path: string; mode: number | null } {
+  try {
+    const real = realpathSync(path);
+    return { path: real, mode: statSync(real).mode & 0o7777 };
+  } catch {
+    return { path, mode: null };
+  }
+}
+
+/**
+ * Writes the queue as `existing` plus `entries`, creating it and its directory when missing: once,
+ * through a temp file next to it renamed over it (a symlinked queue's target, keeping its mode),
+ * so a failed write leaves the queue as it was.
+ */
 function append(queue: Queue, existing: string, entries: readonly Correction[]): void {
   if (entries.length === 0) return;
+  const target = writeTarget(queue.path);
+  const temp = `${target.path}.${String(process.pid)}.tmp`;
   try {
-    mkdirSync(dirname(queue.path), { recursive: true });
-    appendFileSync(queue.path, queueAppendix(existing, entries));
+    mkdirSync(dirname(target.path), { recursive: true });
+    writeFileSync(temp, existing + queueAppendix(existing, entries));
+    if (target.mode !== null) chmodSync(temp, target.mode);
+    renameSync(temp, target.path);
   } catch (error) {
+    rmSync(temp, { force: true });
     throw new CorrectFailure([
       `correct: cannot write ${queue.shown}: ${error instanceof Error ? error.message : String(error)}`,
     ]);
@@ -153,9 +193,42 @@ function add(options: AddOptions): void {
 export interface CollectOptions {
   readonly since: string;
   readonly file?: string | undefined;
+  readonly github?: string | undefined;
 }
 
-function collect({ since, file }: CollectOptions): void {
+/**
+ * Reads the review records (`.trellis/evidence/<N>/review.json`) each commit of `ref` added, by
+ * SHA, in one `git log` with the root commit and rename detection as `diffOf` has them (a moved
+ * record is not new); the record's text is read at that commit only when asked for.
+ */
+function reviewsAddedOn(ref: string, root: string): (sha: string) => AddedReview[] {
+  const log = git(
+    [
+      "-c",
+      "log.showSignature=false",
+      "-c",
+      "log.showRoot=true",
+      "log",
+      ref,
+      "--no-merges",
+      "--find-renames",
+      "--diff-filter=A",
+      "--name-only",
+      "--format=%x00%H",
+      "--",
+      `:(glob)${REVIEW_RECORD_GLOB}`,
+    ],
+    root,
+  );
+  const added = parseReviewAdditions(log ?? "");
+  return (sha) =>
+    (added.get(sha) ?? []).map((path) => ({
+      path,
+      text: git(["cat-file", "blob", `${sha}:${path}`], root) ?? "",
+    }));
+}
+
+function collect({ since, file, github: snapshotFile }: CollectOptions): void {
   if (!isIsoDate(since)) {
     throw new CorrectFailure([
       `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}`,
@@ -164,6 +237,10 @@ function collect({ since, file }: CollectOptions): void {
   const root = repoRoot("collect reads the history of a repository's main branch");
   const queue = queueAt(file, root);
   const { text, entries } = readQueue(queue);
+  const remote = git(["remote", "get-url", "origin"], root, true);
+  const github = remote === null ? null : githubRepo(remote);
+  // The snapshot and the policy are checked before git history is read.
+  const signals = githubSignals(snapshotFile, since, root, github);
   const ref = `refs/heads/${BRANCH}`;
   if (git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], root, true) === null) {
     throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
@@ -206,27 +283,84 @@ function collect({ since, file }: CollectOptions): void {
       ],
       root,
     ) ?? "";
-  const remote = git(["remote", "get-url", "origin"], root, true);
-  const github = remote === null ? null : githubRepo(remote);
   // The queue itself holds the text of collected comments: scanning it would collect them again.
   const queuePaths = new Set([
     CORRECTIONS_PATH,
     repoRelative(root, queue.path) ?? CORRECTIONS_PATH,
   ]);
   const commits = parseCommitLog(log ?? "");
-  const candidates = collectCorrections(commits, since, diffOf, github, queuePaths);
+  const history = { diff: diffOf, addedReviews: reviewsAddedOn(ref, root) };
+  const fromGit = collectCorrections(commits, since, history, github, queuePaths);
+  const candidates = [...fromGit.entries, ...(signals?.entries ?? [])];
   const added = newCorrections(entries, candidates);
   append(queue, text, added);
+  const queued = candidates.length - added.length;
+  printCollected(queue, since, { signals, skipped: fromGit.skipped, added, queued });
+}
+
+/** The `--github` input: `null` without the option; a refusal is a `CorrectFailure`. */
+function githubSignals(
+  file: string | undefined,
+  since: string,
+  root: string,
+  origin: OriginRepo | null,
+): GithubSignals | null {
+  if (file === undefined) return null;
+  const signals = readGithubSignals(file, since, root, origin);
+  if ("refusal" in signals) throw new CorrectFailure(signals.refusal);
+  return signals;
+}
+
+/** What one `collect` found: the GitHub input, skipped records, added and known entries. */
+interface Collected {
+  readonly signals: GithubSignals | null;
+  readonly skipped: readonly string[];
+  readonly added: readonly Correction[];
+  readonly queued: number;
+}
+
+/**
+ * Prints the snapshot line (with `--github`), the `skipped …` lines, one `+ <class> <source>` line
+ * per added entry and the summary line, which counts the GitHub kinds only with `--github`.
+ */
+function printCollected(queue: Queue, since: string, collected: Collected): void {
+  const { signals, skipped, added, queued } = collected;
+  if (signals !== null) console.log(signals.line);
+  for (const line of skipped) console.log(`skipped ${line}`);
   for (const entry of added) console.log(`+ ${entry.class} ${entry.source}`);
-  const reverts = added.filter((entry) => entry.class === "revert").length;
+  const kinds =
+    signals === null ? SIGNAL_PREFIXES : { ...SIGNAL_PREFIXES, ...GITHUB_SIGNAL_PREFIXES };
   console.log(
-    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${String(reverts)} revert, ${String(added.length - reverts)} workaround-comment), ${String(candidates.length - added.length)} already queued; ${BRANCH} since ${since}`,
+    `correct collect: ${String(added.length)} entr${added.length === 1 ? "y" : "ies"} added to ${queue.shown} (${countsByKind(added, kinds)}), ${String(queued)} already queued; ${BRANCH} since ${since}`,
   );
 }
 
+/**
+ * `<n> <kind>` per signal kind of `kinds`, in its order, from the note prefix of each added entry:
+ * `1 revert, 0 …`.
+ */
+function countsByKind(added: readonly Correction[], kinds: Record<string, string>): string {
+  return Object.entries(kinds)
+    .map(([kind, prefix]) => {
+      const count = added.filter(({ note }) => note.startsWith(prefix)).length;
+      return `${String(count)} ${kind}`;
+    })
+    .join(", ");
+}
+
+/** Where an agent or human reads how to triage `unclassified` entries. */
+const TRIAGE_GUIDE = ".agents/skills/correct/references/triage.md";
+
 function report({ file }: { readonly file?: string | undefined }): void {
-  for (const { class: name, count } of unenforcedClasses(readQueue(queueAt(file)).entries)) {
+  const { entries } = readQueue(queueAt(file));
+  for (const { class: name, count } of unenforcedClasses(entries)) {
     console.log(`${name} ${String(count)}`);
+  }
+  const waiting = awaitingTriage(entries);
+  if (waiting > 0) {
+    console.log(
+      `triage: ${String(waiting)} ${waiting === 1 ? "entry is" : "entries are"} ${UNCLASSIFIED}; give each a class or ${DISMISSED} (${TRIAGE_GUIDE})`,
+    );
   }
 }
 
