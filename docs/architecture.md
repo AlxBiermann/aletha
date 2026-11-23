@@ -1768,17 +1768,18 @@ only adds a folder. The Vite/React fixture came first (#161).
   folder the `discover` job lists, so a new fixture is audited without an edit. It runs
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
   lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
-  `fixtures`, no dependency step and no cache; 5 minutes. An advisory that does not apply is
+  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
   ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
   closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
   after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
-  advisory and GHSA link; a non-zero exit without a summary line (registry or audit endpoint
-  unreachable: pnpm retries for about 70 s, then prints `fetch failed`) is red and says there is
-  no report, so no finding; exit 0 without a summary line is red. Advisory like `fixtures` and
-  outside `main-red`: an agent PR that touches a fixture still sees a red `audit (<name>)` and
-  `ship` stops on it (the merge path waits for every check), but only the owner can change what
-  a fixture installs, and a fixture is never shipped, so its advisory must not stop the board.
-  The weekly run shows advisories published while no fixture changes, in the Actions tab only.
+  advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
+  unreachable: pnpm tries three times, up to about 4 minutes when the endpoint hangs, then prints
+  `fetch failed`) is red and says there is no report, so no finding; exit 0 without a summary
+  line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
+  still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
+  but only the owner can change what a fixture installs, and a fixture is never shipped, so its
+  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:
   the lockfile against the manifest with

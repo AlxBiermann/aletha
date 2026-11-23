@@ -125,8 +125,9 @@ jobs:
     # An empty matrix is an error; no fixture means nothing to check.
     if: needs.discover.outputs.fixtures != '[]'
     runs-on: ubuntu-latest
-    # pnpm retries an unreachable audit endpoint twice (10 s, then 1 min) before it gives up.
-    timeout-minutes: 5
+    # pnpm tries the audit endpoint three times, 10 s and 1 min apart; a hanging endpoint costs up
+    # to its 60 s fetch timeout per try, about 4 minutes in all, before pnpm reports no result.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -141,9 +142,9 @@ jobs:
         with:
           node-version-file: .nvmrc
       # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
-      # exits non-zero after its summary line (its table above names package, advisory and GHSA
-      # link); red without a finding when it exits non-zero without one (registry or audit endpoint
-      # unreachable); red when it exits 0 without one.
+      # exits non-zero after its `Severity:` line (its table above names package, advisory and
+      # GHSA link); red without a finding when it exits non-zero without one (registry or audit
+      # endpoint unreachable); red when it exits 0 without a summary line.
       - name: pnpm audit
         shell: bash
         env:
@@ -154,7 +155,7 @@ jobs:
           status=0
           pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt" || status=$?
           summary=$(grep -E '^(No known vulnerabilities found|Severity: )' "$RUNNER_TEMP/audit.txt" | tail -n 1 || true)
-          if [ "$status" -ne 0 ] && [ -n "$summary" ]; then
+          if [ "$status" -ne 0 ] && [[ "$summary" == Severity:* ]]; then
             echo "::error::fixture $FIXTURE: pnpm audit reports advisories at high or above ($summary); the table above names each package and advisory"
             exit 1
           fi
