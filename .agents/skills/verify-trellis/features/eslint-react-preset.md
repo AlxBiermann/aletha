@@ -28,20 +28,26 @@ status: verified
   (`const run = useEffect`, `export { useEffect }`, `export default useEffect`), through a named
   import (also renamed, also `{ "useEffect" as x }`), or as a member of a default, namespace or
   `{ default as x }` import (`React.useEffect`, `React["useLayoutEffect"]`, a template-literal
-  key, `const { useEffect } = React`, also renamed). It reports a re-export
-  (`export { useEffect } from "react"`, also renamed) at the specifier, and `export * from "react"`,
-  `export * as React from "react"` and `export { default } from "react"` as `react`, since they
-  hand every hook on. An import is not reported by itself: an unused one runs no effect, and each
-  use is one report. Scope analysis decides what comes from `react`: a local function, a
-  parameter or an import from another module named `useEffect` is not reported. Not reported
-  either: type-only imports and re-exports (`import type`, `import { type EffectCallback }`,
+  key, `const { useEffect } = React`, also renamed), also through TypeScript's `as`, `!` and
+  `satisfies` around the module object (`(React as typeof React).useEffect`). It reports a
+  re-export (`export { useEffect } from "react"`, also renamed) at the specifier, and
+  `export * from "react"`, `export * as React from "react"`, `export { default } from "react"`
+  and a local export of the module object (`export default React`, `export { React }`) as
+  `react`, since they hand every hook on. An import is not reported by itself: an unused one runs
+  no effect, and each use is one report. Scope analysis decides what comes from `react`: a local
+  function, a parameter or an import from another module named `useEffect` is not reported. Not
+  reported either: type-only imports, exports and re-exports (`import type`,
+  `import { type EffectCallback }`, `export type { useEffect }`, `export { type useEffect }`,
   `export type * from "react"`), type positions (`React.EffectCallback`, `typeof React.useEffect`
   in a type), `typeof useEffect` as a run-time test, an assignment to `React.useEffect`,
   `useState`, `useSyncExternalStore`, `useEffectEvent`. It works with ESLint's default parser with
   `ecmaFeatures.jsx` and with `typescript-eslint`'s parser for `.ts` and `.tsx`.
 - Out of reach: `require("react")`, a dynamic `import("react")`, TypeScript's
-  `import React = require("react")`, a global `React` without an import, an alias of the module
-  object (`const R = React; R.useEffect`), and Preact (`preact/hooks`, `preact/compat`).
+  `import React = require("react")` and `import sync = React.useEffect`, a global `React` without
+  an import, an alias of the module object (`const R = React; R.useEffect`), `R.default.useEffect`
+  on a namespace import, a rest element (`const { ...rest } = React; rest.useEffect()`), nested or
+  `for…of` destructuring, a computed key that is not a literal (`React[name]`), and Preact
+  (`preact/hooks`, `preact/compat`).
 - Message, with the hook (`React.useEffect` for a member, `react` for a re-export of the whole
   module): "`useEffect` syncs a component with the outside world after render. Fix: compute the
   value during render, do the work in the event handler that causes it, or call a hook of the

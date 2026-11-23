@@ -22,6 +22,8 @@ const REACT = "react";
 // A parent that puts an identifier in a type, or `typeof`, `delete`: no effect runs.
 const TYPE_POSITIONS = new Set(["TSTypeQuery", "TSQualifiedName"]);
 const INERT_OPERATORS = new Set(["typeof", "delete"]);
+// TypeScript wrappers that leave the wrapped value as it is: `React as X`, `React!`, `satisfies`.
+const TS_WRAPPERS = new Set(["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]);
 
 const messages = {
   effect:
@@ -68,13 +70,24 @@ function isTypeOnly(node: object): boolean {
   );
 }
 
-/** A use that runs no effect: in a type, `typeof x`, `delete x.y`, or the target of an assignment. */
+/**
+ * A use that runs no effect: in a type, `typeof x`, `delete x.y`, the target of an assignment, or
+ * a type-only export (`export type { x }`, `export { type x }`).
+ */
 function isInert(node: Node): boolean {
   const parent = node.parent;
   if (parent === null) return false;
   if (TYPE_POSITIONS.has(parent.type)) return true;
   if (parent.type === "UnaryExpression") return INERT_OPERATORS.has(parent.operator);
+  if (parent.type === "ExportSpecifier") return isTypeOnly(parent) || isTypeOnly(parent.parent);
   return parent.type === "AssignmentExpression" && parent.left === node;
+}
+
+/** `node` with the TypeScript wrappers around it: `(React as typeof React)`, `React!`. */
+function unwrapped(node: Node): Node {
+  let outer = node;
+  while (TS_WRAPPERS.has(outer.parent.type)) outer = outer.parent;
+  return outer;
 }
 
 /** Every read of a hook imported by name: a call, an argument, an alias, a local export. */
@@ -105,13 +118,26 @@ function destructuredHooks(object: Node, objectName: string): Finding[] {
   });
 }
 
-/** `React.useEffect`, `React["useLayoutEffect"]`, or `const { useEffect } = React`. */
-function memberHooks(ref: Reference): Finding[] {
-  const object = asNode(ref.identifier);
-  if (!ref.isRead()) return [];
+/**
+ * A use of the module object other than a member: a local export of it (`export default React`,
+ * `export { React }`) hands every hook on and is reported as `react`; a destructuring yields the
+ * hooks it takes.
+ */
+function moduleUses(object: Node, objectName: string): Finding[] {
   const parent = object.parent;
-  if (parent?.type !== "MemberExpression" || parent.object !== object) {
-    return destructuredHooks(object, ref.identifier.name);
+  if (parent.type === "ExportDefaultDeclaration" || parent.type === "ExportSpecifier") {
+    return [{ node: object, name: REACT }];
+  }
+  return destructuredHooks(object, objectName);
+}
+
+/** `React.useEffect`, `React["useLayoutEffect"]`, `{ useEffect } = React`, `export { React }`. */
+function memberHooks(ref: Reference): Finding[] {
+  const object = unwrapped(asNode(ref.identifier));
+  if (!ref.isRead() || isInert(object)) return [];
+  const parent = object.parent;
+  if (parent.type !== "MemberExpression" || parent.object !== object) {
+    return moduleUses(object, ref.identifier.name);
   }
   const name = staticName(parent.property, parent.computed);
   if (name === undefined || !HOOKS.has(name) || isInert(parent)) return [];

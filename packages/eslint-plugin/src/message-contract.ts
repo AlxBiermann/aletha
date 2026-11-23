@@ -2,7 +2,7 @@
 // real plugin, so a rule without a `Fix:` part cannot ship.
 
 /** The parts of a preset the message contract reads. */
-export interface ContractPreset {
+interface ContractPreset {
   plugins?: Record<string, unknown> | undefined;
   rules?: Record<string, unknown> | undefined;
 }

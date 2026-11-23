@@ -148,6 +148,21 @@ ruleTester.run("no-use-effect", noUseEffect, {
       languageOptions: typescript,
     },
     {
+      name: "a type-only local export of a hook imported as a value",
+      code: 'import { useEffect } from "react"; export type { useEffect };',
+      languageOptions: typescript,
+    },
+    {
+      name: "a type-only specifier in a local export",
+      code: 'import { useLayoutEffect } from "react"; export { type useLayoutEffect };',
+      languageOptions: typescript,
+    },
+    {
+      name: "a type-only local export of the module object",
+      code: 'import React from "react"; export type { React };',
+      languageOptions: typescript,
+    },
+    {
       name: "typeof is a feature test, not an effect",
       code: 'import { useEffect } from "react"; if (typeof useEffect === "function") ready();',
     },
@@ -241,6 +256,41 @@ ruleTester.run("no-use-effect", noUseEffect, {
         "useEffect",
         "useEffect(run)",
       ),
+    },
+    {
+      name: "a member through `as`",
+      ...invalid(
+        'import React from "react"; (React as typeof React).useEffect(run);',
+        "React.useEffect",
+        "(React as",
+        { languageOptions: typescript },
+      ),
+    },
+    {
+      name: "a member through a non-null assertion",
+      ...invalid(
+        'import * as R from "react"; R!.useLayoutEffect(run);',
+        "R.useLayoutEffect",
+        "R!",
+        { languageOptions: typescript },
+      ),
+    },
+    {
+      name: "a destructuring through `satisfies`",
+      ...invalid(
+        'import React from "react"; const { useInsertionEffect } = React satisfies object;',
+        "React.useInsertionEffect",
+        "useInsertionEffect }",
+        { languageOptions: typescript },
+      ),
+    },
+    {
+      name: "a default export of the default import hands every hook on",
+      ...invalid('import React from "react"; export default React;', "react", "React;"),
+    },
+    {
+      name: "a local export of a namespace import hands every hook on",
+      ...invalid('import * as R from "react"; export { R as React };', "react", "R as React"),
     },
     {
       name: "every read is reported",
