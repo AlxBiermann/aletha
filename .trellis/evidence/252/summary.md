@@ -21,6 +21,8 @@ none
 - The redirect refusal ends with "the token is only sent to the --api-url host" instead of naming that host, so transcripts never contain the local stub's port.
 - The snapshot stores no logins at all (none are requested). It does hold branch names, commit SHAs and when commits and runs happened, which is why it stays in the git-ignored cache folder by default.
 - On a rate limit the command writes a snapshot only for whole days that were complete, and only in the per-day mode used above 1000 runs; below that it writes nothing and keeps any older snapshot. Its `since` then shows the later start.
+- The pure mapping of API responses sits in its own core file, `packages/core/src/github-snapshot-api.ts`, beside the schema file the ticket names, so neither file grows past the size limit.
+- GitHub lists PRs by update time only; a PR on a later page that is updated during the fetch jumps to the first page and is missed by that fetch (the next fetch has it). This repository fits in one page, where it cannot happen.
 
 ## Untested until merge
 

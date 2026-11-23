@@ -107,7 +107,9 @@ function planFetch(options: FetchOptions, context: FetchContext): Plan {
   const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
   const api = checkApiUrl(options.apiUrl);
   if ("problem" in api) refuse(api.problem);
-  const token = [context.env.GITHUB_TOKEN, context.env.GH_TOKEN].find(Boolean) ?? "";
+  // A blank variable counts as unset: it would be sent as `Bearer ` and blank every space when redacted.
+  const variables = [context.env.GITHUB_TOKEN, context.env.GH_TOKEN];
+  const token = variables.map((value) => value?.trim() ?? "").find((value) => value !== "") ?? "";
   if (token === "") {
     refuse(
       "no token: set GITHUB_TOKEN or GH_TOKEN in the environment; this command never creates or looks one up",
@@ -231,7 +233,7 @@ function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress
   if (progress.pulls === null || from === null) {
     refuse(
       first,
-      `nothing written: no whole day was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`,
+      `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`,
     );
   }
   const snapshot = snapshotOf(plan, from, progress.pulls, progress);

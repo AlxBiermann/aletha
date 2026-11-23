@@ -84,6 +84,13 @@ function mapped<T>(call: string, parse: () => T): T {
   }
 }
 
+/** `value` as a URL relative to `base`; refuses one that does not parse, naming `what`. */
+function urlIn(value: string, base: URL, what: string): URL {
+  const url = URL.parse(value, base);
+  if (url === null) throw new MetricsFailure([`metrics fetch: ${what} is not a URL`]);
+  return url;
+}
+
 /** The client's settings: the REST base URL, the token, the `fetch` to call and the clock. */
 export interface GithubApiOptions {
   readonly base: string;
@@ -119,7 +126,7 @@ export class GithubApi {
     const { response, call } = await this.#send("GET", url);
     const json = await this.#read(response, call);
     const link = nextLink(response.headers.get("link"));
-    const next = link === null ? null : new URL(link, url);
+    const next = link === null ? null : urlIn(link, url, `${call}: the Link header's next page`);
     if (next !== null && next.origin !== this.#origin) {
       throw new MetricsFailure([
         `metrics fetch: ${call}: ${String(response.status)} next page on another host (${next.origin}) refused; the token is only sent to the --api-url host`,
@@ -177,11 +184,14 @@ export class GithubApi {
   /** The target of the redirect `response` when `follow`; refuses another origin first. */
   #redirect(response: Response, url: URL, call: string, follow: boolean): URL {
     const location = response.headers.get("location");
-    const target = location === null ? null : new URL(location, url);
     const status = String(response.status);
-    if (target?.origin !== this.#origin) {
+    if (location === null) {
+      throw new MetricsFailure([`metrics fetch: ${call}: ${status} without a Location header`]);
+    }
+    const target = urlIn(location, url, `${call}: ${status} the Location header`);
+    if (target.origin !== this.#origin) {
       throw new MetricsFailure([
-        `metrics fetch: ${call}: ${status} redirect to another host (${target?.origin ?? "no location"}) refused; the token is only sent to the --api-url host`,
+        `metrics fetch: ${call}: ${status} redirect to another host (${target.origin}) refused; the token is only sent to the --api-url host`,
       ]);
     }
     if (!follow) {

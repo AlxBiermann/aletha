@@ -273,6 +273,24 @@ describe("metrics fetch: where the token may go", () => {
     ]);
   });
 
+  it("takes GH_TOKEN when GITHUB_TOKEN is blank", async () => {
+    const result = await fetchWith(fixtures, {}, { GITHUB_TOKEN: " ", GH_TOKEN: "gh-token" });
+    expect(result.code).toBe(0);
+    expect(result.seen[0]?.headers.get("authorization")).toBe("Bearer gh-token");
+  });
+
+  it.each([
+    [{}, "metrics fetch: POST /graphql: 302 without a Location header"],
+    [
+      { location: "http://[bad" },
+      "metrics fetch: POST /graphql: 302 the Location header is not a URL",
+    ],
+  ])("refuses a redirect it cannot follow: %o", async (headers, message) => {
+    const result = await fetchWith(() => new Response(null, { status: 302, headers }));
+    expect(result.err).toEqual([message]);
+    expect(result.calls).toEqual(["POST /graphql"]);
+  });
+
   it.each([
     ["no token", {}, { GITHUB_TOKEN: "" }, /GITHUB_TOKEN or GH_TOKEN/],
     [
@@ -294,6 +312,13 @@ describe("metrics fetch: where the token may go", () => {
       /--since 2026-11-06 is after today/,
     ],
     ["a --repo without owner", { repo: "widgets" }, { GITHUB_TOKEN: TOKEN }, /--repo "widgets"/],
+    ["a --repo named ..", { repo: "acme/.." }, { GITHUB_TOKEN: TOKEN }, /--repo "acme\/\.\."/],
+    [
+      "blank token variables",
+      {},
+      { GITHUB_TOKEN: " ", GH_TOKEN: "\t" },
+      /GITHUB_TOKEN or GH_TOKEN/,
+    ],
   ])("sends nothing with %s", async (_name, options, env, message) => {
     const result = await fetchWith(fixtures, options, env);
     expect(result.code).toBe(1);
@@ -331,7 +356,7 @@ describe("metrics fetch: rate limits", () => {
     expect(result.calls).toEqual(["POST /graphql"]);
     expect(result.err).toEqual([
       "metrics fetch: POST /graphql: 403 rate limit reached after 1 API calls; it resets at 2026-11-05T13:00:00.000Z; not retried",
-      `metrics fetch: nothing written: no whole day was complete; ${existing} stays as it was; run the same command again after 2026-11-05T13:00:00.000Z`,
+      `metrics fetch: nothing written: no part of the range was complete; ${existing} stays as it was; run the same command again after 2026-11-05T13:00:00.000Z`,
     ]);
     expect(readFileSync(existing, "utf8")).toBe("old\n");
   });

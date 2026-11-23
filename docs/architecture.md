@@ -1566,13 +1566,17 @@ the numbers stay reproducible offline and in proofs.
   the fetch's own day back to `--since` (a single day above 1000 is refused, naming it);
   `GET …/actions/runs/{id}/attempts/{k}` for every earlier attempt of a re-run. This repository
   on 2026-11-23, since 2026-11-17: 82 merged PRs and 398 runs, two re-run: 1 + 4 + 2 = 7 calls.
+  Known limit: a merged PR on a later page that is updated while the pages are read (a comment,
+  its branch deleted) moves to the first page and is missed by that fetch; the next fetch has it.
+  A single page (up to 100 PRs updated since `--since`) cannot miss one.
 - **Errors** exit 1 with `metrics fetch: <METHOD> <path>: <status> <message>` (on 401 and 403
   also the access needed), name the call and key path of a response without the expected fields,
   and leave an existing snapshot as it was. A **rate limit** (429; 403 with no requests left or a
   `retry-after`; GraphQL `RATE_LIMITED`) stops the command at once, without retry, naming the
   reset time. When the PR list and whole UTC days of runs were complete (per-day mode only), it
   writes them with `since` set to the oldest complete day and says to run again after the reset
-  for the full range; otherwise it writes nothing.
+  for the full range; otherwise it writes nothing. A single listing proves no day complete before
+  it ends: GitHub does not document the order of the run list.
 - **Snapshot**, schema 1, validated on read by `parseGithubSnapshot` (strict: an unknown key, a
   missing one and a wrong value are named by key path):
 

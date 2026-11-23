@@ -15,7 +15,8 @@ import {
   pullsEndBefore,
   serializeGithubSnapshot,
 } from "./index.ts";
-import type { CollectedData, GithubSnapshot } from "./index.ts";
+import type { CollectedData } from "./github-snapshot.ts";
+import type { GithubSnapshot } from "./index.ts";
 
 const sha = (digit: string) => digit.repeat(40);
 

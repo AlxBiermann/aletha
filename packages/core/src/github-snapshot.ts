@@ -7,8 +7,8 @@ export const GITHUB_SNAPSHOT_SCHEMA = 1;
 /** Where `metrics fetch` writes the snapshot by default, from the repository root; git-ignored. */
 export const GITHUB_SNAPSHOT_PATH = ".trellis/.cache/metrics/github.json";
 
-/** `<owner>/<name>` as GitHub allows them. */
-export const REPO_NAME = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+/** `<owner>/<name>` as GitHub allows them; a name of dots only (`.`, `..`) would change the path. */
+export const REPO_NAME = /^[A-Za-z0-9-]+\/(?!\.+$)[A-Za-z0-9._-]+$/;
 
 /** An ISO 8601 instant in UTC, as GitHub writes them (`2026-11-23T11:10:44Z`). */
 export const timestamp = z.iso.datetime();

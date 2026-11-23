@@ -86,3 +86,6 @@ and that this repository git-ignores the default path.
 - The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and
   when commits and runs happened, which is why it lives under the git-ignored `.trellis/.cache/`.
 - `--since` is a UTC day; the newest day of the per-day mode is the fetch's own UTC day.
+- PRs are paged by update time: one on a later page that is updated during the fetch jumps to
+  the first page and is missed by that fetch (the next one has it). Blank token variables count
+  as unset; `--repo` refuses a name of dots only (`acme/..` would change the API path).

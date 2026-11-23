@@ -101,21 +101,13 @@ export {
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export {
   GITHUB_SNAPSHOT_PATH,
-  GITHUB_SNAPSHOT_SCHEMA,
   GithubSnapshotError,
   REPO_NAME,
   buildGithubSnapshot,
   parseGithubSnapshot,
   serializeGithubSnapshot,
 } from "./github-snapshot.ts";
-export type {
-  CollectedData,
-  CollectedRun,
-  GithubSnapshot,
-  SnapshotAttempt,
-  SnapshotPull,
-  SnapshotRun,
-} from "./github-snapshot.ts";
+export type { CollectedRun, GithubSnapshot, SnapshotPull } from "./github-snapshot.ts";
 export {
   DEFAULT_API_URL,
   GithubResponseError,
