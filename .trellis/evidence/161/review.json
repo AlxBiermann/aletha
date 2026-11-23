@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 161,
-  "reviewer": "omp task Ticket161.Review161",
-  "changedHash": "0dcdb92dbb31ed8384b5f2d25796cb153a64ad6c57adc396e16281a3b977e62f",
+  "reviewer": "omp task Ticket161.Review161 (rounds 1-2), Ticket161.Rereview161 (round 3, after merging main 68a53a9)",
+  "changedHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9",
   "verdict": "approve",
   "findings": [
     {
