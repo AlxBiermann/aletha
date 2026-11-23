@@ -1,0 +1,223 @@
+## a well-layered app passes (fixtures/depcruise-electron/app.config.mjs): shared code and type-only imports are allowed
+$ depcruise --config fixtures/depcruise-electron/app.config.mjs --output-type err-long fixtures/depcruise-electron/good
+
+✔ no dependency violations found (8 modules, 7 dependencies cruised)
+exit 0
+
+## an app with one crossing per rule fails with all nine, each with its fix (fixtures/depcruise-electron/app.config.mjs)
+$ depcruise --config fixtures/depcruise-electron/app.config.mjs --output-type err-long fixtures/depcruise-electron/bad
+
+  error electron-shared-no-process-code: fixtures/depcruise-electron/bad/src/shared/channels.js → fixtures/depcruise-electron/bad/src/renderer/view.js
+    Shared code runs in every process, so it imports no process's code and no
+    Electron module (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: move the import into the process that needs it and keep shared code to
+    plain data and functions (channel names, types).
+
+  error electron-shared-no-node: fixtures/depcruise-electron/bad/src/shared/channels.js → os
+    Shared code runs in the renderer too, which has no Node.js (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-renderer-no-preload: fixtures/depcruise-electron/bad/src/renderer/index.js → fixtures/depcruise-electron/bad/src/preload/index.cjs
+    The preload script's API reaches the page through `contextBridge`, never by
+    import (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/context-isolation). Fix:
+    expose the function from the preload script with
+    `contextBridge.exposeInMainWorld` and call it on `window` in the renderer.
+
+  error electron-renderer-no-node: fixtures/depcruise-electron/bad/src/renderer/index.js → fs
+    The renderer is a sandboxed web page without Node.js (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#4-enable-process-sandboxing).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-renderer-no-main: fixtures/depcruise-electron/bad/src/renderer/index.js → fixtures/depcruise-electron/bad/src/main/window.js
+    Main-process code runs in another process, with Node.js and Electron's
+    main-process modules (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`; code both sides need belongs in shared
+    code without Node.js or Electron.
+
+  error electron-renderer-no-electron: fixtures/depcruise-electron/bad/src/renderer/index.js → electron
+    The renderer reaches Electron only through what the preload script exposes;
+    with context isolation it cannot load `electron` or `@electron/remote`
+    (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-preload-no-node: fixtures/depcruise-electron/bad/src/preload/index.cjs → path
+    A sandboxed preload script has no Node.js built-in modules; its `require`
+    loads only `electron` (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/sandbox#preload-scripts).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`; for data, use the web APIs (`URL`,
+    `TextEncoder`, `Uint8Array`).
+
+  error electron-preload-no-main: fixtures/depcruise-electron/bad/src/preload/index.cjs → fixtures/depcruise-electron/bad/src/main/window.js
+    The preload script runs in the renderer process, where main-process code
+    and `electron/main` do not load (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/sandbox#preload-scripts).
+    Fix: register the work in the main process with `ipcMain.handle` and call
+    it from the preload script with `ipcRenderer.invoke`.
+
+  error electron-main-no-renderer: fixtures/depcruise-electron/bad/src/main/window.js → fixtures/depcruise-electron/bad/src/renderer/view.js
+    The page runs in its own renderer process; the main process reaches it only
+    over IPC (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: send the data to the page with `webContents.send` or answer its
+    `ipcRenderer.invoke` in `ipcMain.handle`; code both sides need belongs in
+    shared code.
+
+
+x 9 dependency violations (9 errors, 0 warnings). 9 modules, 11 dependencies cruised.
+exit 9
+
+## a well-layered app passes (fixtures/depcruise-electron/electron-builtin.config.mjs): shared code and type-only imports are allowed
+$ depcruise --config fixtures/depcruise-electron/electron-builtin.config.mjs --output-type err-long fixtures/depcruise-electron/good
+
+✔ no dependency violations found (8 modules, 7 dependencies cruised)
+exit 0
+
+## an app with one crossing per rule fails with all nine, each with its fix (fixtures/depcruise-electron/electron-builtin.config.mjs)
+$ depcruise --config fixtures/depcruise-electron/electron-builtin.config.mjs --output-type err-long fixtures/depcruise-electron/bad
+
+  error electron-shared-no-process-code: fixtures/depcruise-electron/bad/src/shared/channels.js → fixtures/depcruise-electron/bad/src/renderer/view.js
+    Shared code runs in every process, so it imports no process's code and no
+    Electron module (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: move the import into the process that needs it and keep shared code to
+    plain data and functions (channel names, types).
+
+  error electron-shared-no-node: fixtures/depcruise-electron/bad/src/shared/channels.js → os
+    Shared code runs in the renderer too, which has no Node.js (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-renderer-no-preload: fixtures/depcruise-electron/bad/src/renderer/index.js → fixtures/depcruise-electron/bad/src/preload/index.cjs
+    The preload script's API reaches the page through `contextBridge`, never by
+    import (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/context-isolation). Fix:
+    expose the function from the preload script with
+    `contextBridge.exposeInMainWorld` and call it on `window` in the renderer.
+
+  error electron-renderer-no-node: fixtures/depcruise-electron/bad/src/renderer/index.js → fs
+    The renderer is a sandboxed web page without Node.js (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#4-enable-process-sandboxing).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-renderer-no-main: fixtures/depcruise-electron/bad/src/renderer/index.js → fixtures/depcruise-electron/bad/src/main/window.js
+    Main-process code runs in another process, with Node.js and Electron's
+    main-process modules (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`; code both sides need belongs in shared
+    code without Node.js or Electron.
+
+  error electron-renderer-no-electron: fixtures/depcruise-electron/bad/src/renderer/index.js → electron
+    The renderer reaches Electron only through what the preload script exposes;
+    with context isolation it cannot load `electron` or `@electron/remote`
+    (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+  error electron-preload-no-node: fixtures/depcruise-electron/bad/src/preload/index.cjs → path
+    A sandboxed preload script has no Node.js built-in modules; its `require`
+    loads only `electron` (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/sandbox#preload-scripts).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`; for data, use the web APIs (`URL`,
+    `TextEncoder`, `Uint8Array`).
+
+  error electron-preload-no-main: fixtures/depcruise-electron/bad/src/preload/index.cjs → fixtures/depcruise-electron/bad/src/main/window.js
+    The preload script runs in the renderer process, where main-process code
+    and `electron/main` do not load (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/sandbox#preload-scripts).
+    Fix: register the work in the main process with `ipcMain.handle` and call
+    it from the preload script with `ipcRenderer.invoke`.
+
+  error electron-main-no-renderer: fixtures/depcruise-electron/bad/src/main/window.js → fixtures/depcruise-electron/bad/src/renderer/view.js
+    The page runs in its own renderer process; the main process reaches it only
+    over IPC (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/process-model#the-renderer-process).
+    Fix: send the data to the page with `webContents.send` or answer its
+    `ipcRenderer.invoke` in `ipcMain.handle`; code both sides need belongs in
+    shared code.
+
+
+x 9 dependency violations (9 errors, 0 warnings). 9 modules, 11 dependencies cruised.
+exit 9
+
+## an `import type` of a built-in `electron` in the renderer passes
+$ depcruise --config fixtures/depcruise-electron/electron-builtin.config.mjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
+
+✔ no dependency violations found (9 modules, 8 dependencies cruised)
+exit 0
+
+## an `import type` of an unresolved `electron` (not installed) is reported
+$ depcruise --config fixtures/depcruise-electron/app.config.mjs --output-type err-long fixtures/depcruise-electron/good   (cwd: temp copy)
+
+  error electron-renderer-no-electron: fixtures/depcruise-electron/good/src/renderer/event.ts → electron
+    The renderer reaches Electron only through what the preload script exposes;
+    with context isolation it cannot load `electron` or `@electron/remote`
+    (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 9 modules, 8 dependencies cruised.
+exit 1
+
+## the reference app passes
+$ depcruise --config fixtures/depcruise-electron/reference.config.mjs --output-type err-long fixtures/reference/electron/main.js fixtures/reference/electron/preload.cjs fixtures/reference/electron/renderer.js
+
+✔ no dependency violations found (5 modules, 3 dependencies cruised)
+exit 0
+
+## the reference app's preload requiring main.js fails with electron-preload-no-main
+$ depcruise --config fixtures/depcruise-electron/reference.config.mjs --output-type err-long fixtures/reference/electron/main.js fixtures/reference/electron/preload.cjs fixtures/reference/electron/renderer.js   (cwd: temp copy)
+
+  error electron-preload-no-main: fixtures/reference/electron/preload.cjs → fixtures/reference/electron/main.js
+    The preload script runs in the renderer process, where main-process code
+    and `electron/main` do not load (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/sandbox#preload-scripts).
+    Fix: register the work in the main process with `ipcMain.handle` and call
+    it from the preload script with `ipcRenderer.invoke`.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 5 modules, 4 dependencies cruised.
+exit 1
+
+## the reference app's renderer importing node:fs fails with electron-renderer-no-node
+$ depcruise --config fixtures/depcruise-electron/reference.config.mjs --output-type err-long fixtures/reference/electron/main.js fixtures/reference/electron/preload.cjs fixtures/reference/electron/renderer.js   (cwd: temp copy)
+
+  error electron-renderer-no-node: fixtures/reference/electron/renderer.js → fs
+    The renderer is a sandboxed web page without Node.js (Electron:
+    https://www.electronjs.org/docs/latest/tutorial/security#4-enable-process-sandboxing).
+    Fix: do that work in the main process behind `ipcMain.handle` and call it
+    through the API the preload script exposes with
+    `contextBridge.exposeInMainWorld`.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 6 modules, 4 dependencies cruised.
+exit 1
+
+drive depcruise-electron-preset: ok
