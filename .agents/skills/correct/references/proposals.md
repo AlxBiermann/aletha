@@ -35,7 +35,10 @@ Write `.trellis/proposals/<class>.json` (format: `docs/architecture.md`, "Correc
   `node_modules`, with a cut-down environment (no tokens, no `GIT_*`). Files the check brings
   along (a new lint rule, a test, a script) go into `check.files`: they are copied over the cited
   commit, nothing else is. A check that needs dependencies installs them in `setup`; in this repo
-  `pnpm install --frozen-lockfile --offline --ignore-scripts`.
+  `pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile`. Offline, pnpm's
+  supply-chain check needs registry metadata that CI's `gate-exec` does not have, and the
+  lockfile of a commit on `main` is trusted; without `--trust-lockfile` the setup passes on your
+  machine and fails in CI. The packages of the cited commit's lockfile must be in the store.
 - **Rule**: what the entries' `rule` becomes once the check ships, for example `gate:lint` or the
   file that holds the check.
 
