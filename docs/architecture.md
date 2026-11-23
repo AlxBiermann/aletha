@@ -540,6 +540,23 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   read. Without `--durations` the report stays the one the product runner's parity test compares
   byte for byte.
 
+  Since #226 the suite runs once per `gate-exec` run (the exec gate) and once per `ship` (the
+  pre-push gate): `node tools/evidence.mjs run` refuses, before it executes anything, a proof that
+  runs the gate's `test` check on the checkout (`pnpm gate` or `node tools/gate/run.mjs` with
+  neither `--phase` nor `--only`, with `--phase exec`, or with an `--only` list that contains
+  `test` and no `--phase static`) or vitest without a file filter, and names the replacement
+  (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a gate with `--root`, a pnpm
+  call with `-C`, `--dir`, `--filter` or `-r` (another directory or package) and anything inside
+  a `with-copy.mjs` argument are not refused). A ticket's tests are proven by
+  path, and its last proof is `pnpm gate --phase static`. That proof is still worth its 12 to
+  31 s: the job `gate` runs the static checks with `main`'s `tools/`, so the proof's re-run in
+  `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a
+  check under `tools/` sees it run on its own tree), and it includes `review`, so it passes only
+  after the review. The test suite itself is proven by the
+  exec gate of `gate-exec` alone. `rerun` and `rerun --check` do not apply the rule, so runs
+  captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
+  check refuse them too.
+
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of

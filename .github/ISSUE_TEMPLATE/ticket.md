@@ -9,7 +9,7 @@ about: Agent-workable ticket
 
 ## Proof criteria
 
-<!-- Observable behaviors, each provable by one command's exit code; include one rejecting case per validator or gate. -->
+<!-- Observable behaviors, each provable by one command's exit code; include one rejecting case per validator or gate. No proof runs the test suite (the exec gate runs it once): prove specific tests by path (`pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"`), and make the last criterion `pnpm gate --phase static` exits 0 (or an `--only` list without `test`). -->
 
 - [ ] **P1** …
 

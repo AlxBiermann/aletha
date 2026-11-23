@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -225,6 +233,42 @@ describe("rerun keeps unchanged runs", () => {
       }
     } finally {
       scratch.cleanup();
+    }
+  });
+});
+
+describe("capture refuses a proof that runs the test suite", () => {
+  it("refuses `pnpm gate` before it runs and writes nothing; a static gate is captured; rerun --check still re-runs an earlier whole-gate run", () => {
+    const scratch = scratchBundle();
+    const bin = mkdtempSync(join(tmpdir(), "trellis-fake-pnpm-"));
+    try {
+      const ran = join(bin, "ran");
+      const fake = `#!/bin/sh\necho "pnpm $*" >> '${ran}'\necho ok\n`;
+      writeFileSync(join(bin, "pnpm"), fake, { mode: 0o755 });
+      const env = { PATH: `${bin}:${process.env.PATH}` };
+      const before = scratch.files();
+      const refused = scratch.evidence(["run", "P3", "whole gate", "--", "pnpm gate"], env);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain(
+        "evidence run: refused, nothing captured: `pnpm gate` runs the test suite on this checkout",
+      );
+      expect(refused.stderr).toContain("capture instead: `pnpm gate --phase static`");
+      expect(existsSync(ran)).toBe(false);
+      expect(scratch.files()).toEqual(before);
+      expect(scratch.git("status", "--porcelain")).toBe("");
+      const static_ = ["run", "P3", "static", "--", "pnpm gate --phase static"];
+      expect(scratch.evidence(static_, env).status).toBe(0);
+      expect(readFileSync(ran, "utf8")).toBe("pnpm gate --phase static\n");
+      const bundle = JSON.parse(scratch.files().bundle);
+      bundle.runs[2].command = "pnpm gate";
+      writeFileSync(join(scratch.repo, bundlePath(7)), `${JSON.stringify(bundle, null, 2)}\n`);
+      const check = scratch.evidence(["rerun", "--check"], env);
+      expect(check.status).toBe(0);
+      expect(check.stdout).toContain("✔ P3 exit 0");
+      expect(readFileSync(ran, "utf8")).toBe("pnpm gate --phase static\npnpm gate\n");
+    } finally {
+      scratch.cleanup();
+      rmSync(bin, { recursive: true, force: true });
     }
   });
 });
