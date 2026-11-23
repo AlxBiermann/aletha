@@ -219,8 +219,10 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
 4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
    two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
    any wait. The `correct` skill forms the class, chooses the level and writes the check into a
-   proposal file; `trellis correct propose <file>` validates it (L-2, #299). A valid proposal
-   becomes a correction ticket whose check fails at the cited past mistake.
+   proposal file (`.agents/skills/correct/references/proposals.md`);
+   `trellis correct propose <file>` validates it (L-2, #299) and proves the check: it fails at the
+   cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
+   ticket.
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
@@ -256,14 +258,45 @@ the proposal's; fewer than two distinct occurrences among the sources; `failsAt.
 the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
 an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
 segment (any case), is reached through a symlink or in another case than on disk, repeats an
-earlier path, or is not a regular file in the working tree. It reads git only and writes nothing.
-`check.command` and `check.setup` are text here (one
-non-blank line, no NUL) and never run; the next slice (#301) runs them in temporary copies, failing
-at `failsAt.commit` with `check.files` overlaid and passing on the working tree. The folder is
-outside `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner:
-that merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in
-yet; `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167
-and #200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`) and its refusals.
+earlier path, is not a regular file in the working tree, or is ignored by git (the PR would not
+ship it). `--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
+`agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner: that
+merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in yet;
+`fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167 and
+#200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`), the misfiled #210
+(`misfiled-flake.json`, refused at `5cae8c7`, where the mistake was a late signal handler, #215)
+and the static refusals.
+
+**Proving the check** (#301; `cli/src/correct/propose-*.ts`). A valid file's check runs twice, in
+copies under one `trellis-propose-*` temp directory, never in the repository: no worktree,
+checkout, stash or index change, so the working tree, the index and `.git` stay as they were.
+`fails-at/` holds the files of `failsAt.commit` from `git archive` (its `export-ignore` and
+`export-subst` attributes apply) with exactly the `check.files` copied over them from the working
+tree, since the check did not exist then; a check file whose place there is a directory or lies
+under a symlink or file refuses before anything runs. `working-tree/` holds what
+`git ls-files --cached --others --exclude-standard` names, so uncommitted and untracked work is
+proven before it is committed and ignored files stay out. Neither copy holds `.git` or
+`node_modules` (class `temp-copy-writes-real-install`): dependencies come from `check.setup`, in
+this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`, about a second per copy
+with a warm store; offline, it fails when the store lacks a package. In each copy `setup` (when set) and
+the check run with `/bin/sh -c` in their own process group, stdin `/dev/null`, each with
+`--timeout` seconds (default 600, at most a day) on the gate runner's mechanism: an
+`AbortSignal.timeout`, no timer of its own (#282), the group killed with SIGKILL at the budget,
+after the shell exits, and beyond 64 MiB of output. The environment passes only `PATH`, `HOME`,
+`USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`,
+`LC_*` and `XDG_*_HOME`, plus `NO_COLOR=1` and `FORCE_COLOR=0`: no `GITHUB_TOKEN`, `GH_TOKEN`,
+`TRELLIS_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
+`npm_config_*`. No network or file-system policy is promised: the check is the proposer's code
+and runs with the user's rights, and the owner's merge of the correction PR is its review (#19).
+The verdict: valid only when the check exits non-zero at the commit and 0 on the working tree.
+A check that passes at the commit, fails on the working tree, cannot start (exit 126 or 127,
+never a failure the check found), times out, is killed, or whose setup fails is refused, with
+the last 40 lines of that run's output (copy paths shown as `<copy>`) and a `fix:` line; no
+output line holds a temp path or a duration. `--transcripts <dir>` writes each side's full
+output to `fails-at.txt` and `working-tree.txt`; nothing else is written, the queue never. The
+SIGINT, SIGTERM and SIGHUP handlers are installed before the temp directory exists (class
+`signal-handler-installed-late`, #215): they kill the running group, remove the copies and
+raise the signal again; every other way out removes the copies too.
 
 ### GitHub review signals
 

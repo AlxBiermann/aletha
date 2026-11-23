@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "class": "test-timeout-under-load",
+  "level": "ci",
+  "sources": [
+    "https://github.com/AlxBiermann/trellis/issues/167",
+    "https://github.com/AlxBiermann/trellis/issues/210"
+  ],
+  "failsAt": {
+    "commit": "5cae8c798e245e5b15bfda79f5541c067c0ac7f2",
+    "source": "https://github.com/AlxBiermann/trellis/issues/210"
+  },
+  "check": {
+    "command": "grep -Eq 'testTimeout: *[A-Za-z0-9_]+' vitest.config.ts",
+    "files": [],
+    "setup": null
+  },
+  "rule": "vitest.config.ts"
+}
