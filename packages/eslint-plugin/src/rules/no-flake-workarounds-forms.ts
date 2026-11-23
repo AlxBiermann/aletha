@@ -88,10 +88,10 @@ function memberName(link: Node): string | undefined {
   return link.type === "MemberExpression" ? staticName(link.property, link.computed) : undefined;
 }
 
-/** The call whose callee is `link`, if the chain goes on with one. */
+/** The call whose callee is `link`, through TypeScript wrappers, if the chain goes on with one. */
 function callOf(link: Node): CallNode | undefined {
-  const parent = link.parent;
-  return parent?.type === "CallExpression" && parent.callee === link ? parent : undefined;
+  const next = nextLink(link);
+  return next?.type === "CallExpression" ? next : undefined;
 }
 
 /** A `skipped` report showing `node`'s source on one line (`describe\n  .skip` as `describe.skip`). */
@@ -105,14 +105,17 @@ function retried(node: Node, key: string): Finding {
 }
 
 /**
- * Playwright's `test.skip(…)` and `test.fixme(…)`: a title, a test body, no argument or `true`
- * switch the test off; `false` does not; any other first argument is a condition and is not
- * judged.
+ * Playwright's `test.skip(…)` and `test.fixme(…)`: a title, a test body (second or third
+ * argument, after the details), no argument or `true` switch the test off; `false` does not; any
+ * other first argument is a condition and is not judged.
  */
 function playwrightSwitchesOff(call: CallNode | undefined): boolean {
-  const [first, second] = call?.arguments ?? [];
+  const [first, ...rest] = call?.arguments ?? [];
   if (first === undefined) return true;
-  const body = second?.type === "FunctionExpression" || second?.type === "ArrowFunctionExpression";
+  const body = rest.some(
+    (argument) =>
+      argument.type === "FunctionExpression" || argument.type === "ArrowFunctionExpression",
+  );
   if (body || isText(first)) return true;
   return isLiteral(first, true);
 }

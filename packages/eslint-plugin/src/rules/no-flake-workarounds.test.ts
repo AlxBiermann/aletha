@@ -146,6 +146,11 @@ ruleTester.run("no-flake-workarounds", noFlakeWorkarounds, {
       code: 'it("a", function () { this.retries(0 as const); });',
       languageOptions: typescript,
     },
+    {
+      name: "Playwright's conditional skip through a cast",
+      code: 'import { test } from "@playwright/test"; test("a", async () => { (test.skip as Skip)(isMobile, "no touch"); });',
+      languageOptions: typescript,
+    },
   ],
   invalid: [
     invalid("it.skip as a global", 'it.skip("a", () => {});', "skipped", "it.skip"),
@@ -421,6 +426,19 @@ ruleTester.run("no-flake-workarounds", noFlakeWorkarounds, {
       'import { test } from "@playwright/test"; test.skip(c.name, async ({ page }) => {});',
       "skipped",
       "test.skip",
+    ),
+    invalid(
+      "Playwright's test.skip with a computed title, details and a test body",
+      'import { test } from "@playwright/test"; test.skip(c.name, { tag: "@slow" }, async () => {});',
+      "skipped",
+      "test.skip",
+    ),
+    invalid(
+      "skipIf(true) through a cast",
+      'import { it } from "vitest"; (it.skipIf as SkipIf)(true)("a", () => {});',
+      "skipped",
+      "(it.skipIf as SkipIf)(true)",
+      { languageOptions: typescript },
     ),
     {
       name: "a chain over two lines is shown on one",
