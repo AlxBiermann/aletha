@@ -1,0 +1,6 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/284/fixtures/reference/vite-react/src/App.jsx
+  51:3  error  `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects  trellis/no-use-effect
+
+✖ 1 problem (1 error, 0 warnings)
+
