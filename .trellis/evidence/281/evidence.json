@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 281,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Worker count per environment: CI every core (at least 2), outside CI half, override wins and is validated",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/test-workers.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/281/P1.txt",
+      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
+      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+    },
+    {
+      "id": "P2",
+      "claim": "On the runner's two cores the check asks vitest for two workers",
+      "command": "node --input-type=module -e 'const m = await import(\"./tools/gate/checks/test-workers.mjs\"); console.log(m.vitestArgs({ GITHUB_ACTIONS: \"true\" }, 2).args.join(\" \"))'",
+      "expectExit": 0,
+      "expectOutput": "^run --config vitest\\.config\\.ts --maxWorkers=2 --reporter=dot$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/281/P2.txt",
+      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
+      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+    },
+    {
+      "id": "P3",
+      "claim": "With --durations the test line names cores and workers; the report without it is unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/run.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/281/P3.txt",
+      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
+      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+    }
+  ]
+}

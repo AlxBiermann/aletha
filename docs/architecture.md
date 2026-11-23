@@ -562,7 +562,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   passes `--maxWorkers` with every core in CI (`os.availableParallelism()`, at least 2), and with
   `--durations` its line names both: `✔ test (N s; 2 cores, --maxWorkers=2)`. Before, the ten
   last successful pull-request runs of PRs merged into `main` (2026-11-23, 10:51 to 13:57 UTC,
-  runs 45159872718 to 45189049392: #263, #244, #251 twice, #226 twice, #252, #253, #255, #257),
+  runs 45159872718 to 45189049392, tickets #263, #244, #251 twice, #226 twice, #252, #253, #255,
+  #257),
   in seconds: the `test` check 203.3 to 338.6 (median 286.0), the whole `gate-exec` job 298 to
   457 (median 375; its evidence re-run step varies with each ticket's proofs).
 

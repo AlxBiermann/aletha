@@ -31,8 +31,9 @@ export const PHASES = ["static", "exec"];
 
 const USAGE =
   "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]";
-// `--durations` appends each check's seconds to its line; without it the report is the one the
-// product runner's parity test compares byte for byte (packages/cli/src/gate/run.test.ts).
+// `--durations` appends each check's seconds and its detail, if any, to its line; without it the
+// report is the one the product runner's parity test compares byte for byte
+// (packages/cli/src/gate/run.test.ts).
 const SWITCHES = ["--fix", "--durations"];
 const MAX_OUTPUT_LINES = 40;
 const TOOL_ENV = { NO_COLOR: "1", FORCE_COLOR: "0" };
@@ -321,7 +322,8 @@ function statusLine({ check, result, seconds }, durations) {
 
 /**
  * Runs `checks` against the tree at `root` and returns `{ report, green }`. `durations` appends
- * each check's seconds to its line; `clock` (milliseconds) is replaceable for tests.
+ * each check's seconds and its detail, if any, to its line; `clock` (milliseconds) is replaceable
+ * for tests.
  */
 export function runGate({
   checks = CHECKS,

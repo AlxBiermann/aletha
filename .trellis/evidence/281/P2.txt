@@ -1,0 +1,1 @@
+run --config vitest.config.ts --maxWorkers=2 --reporter=dot

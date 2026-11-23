@@ -16,7 +16,7 @@ none
 ## Risks and deviations
 
 - Before (the ten last successful pull-request runs of PRs merged into `main`, 2026-11-23): the `test` check took 203.3 to 338.6 s (median 286.0 s), the whole `gate-exec` job 298 to 457 s (median 375 s). This PR's own runs measure the after; their numbers follow once CI has run.
-- The ticket did not say where the core count should appear; I put it on the `--durations` line of the `test` check (a change to `tools/gate/run.mjs` and its test, added to the ticket's Scope and proof criteria before `start`) instead of a new workflow step.
+- Where the core count appears was settled before `start`: on the `--durations` line of the `test` check (a change to `tools/gate/run.mjs` and its test, added to the ticket's Scope and proof criteria), not in a new workflow step, so `.github/workflows/gate.yml` stays untouched.
 - With two workers on two cores, tests that spawn processes compete for the CPU. Every test has 60 s; if one turns flaky in CI, it is reported, not given a longer timeout here.
 
 ## Untested until merge
