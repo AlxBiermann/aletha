@@ -190,9 +190,9 @@ function hunksOf(root, before, after) {
   return hunkText(git(root, ["diff", ...DIFF_OPTIONS, before.oid, after.oid]), base);
 }
 
-/** The merge base of `HEAD` with `ref` in the checkout at `root`. */
-function mergeBase(root = ROOT, ref = BASE_REF) {
-  return git(root, ["merge-base", ref, "HEAD"]).trim();
+/** The merge base of `head` (default `HEAD`) with `ref` in the checkout at `root`. */
+function mergeBase(root = ROOT, ref = BASE_REF, head = "HEAD") {
+  return git(root, ["merge-base", ref, head]).trim();
 }
 
 /**
@@ -235,11 +235,12 @@ export function keyCurrent(recorded, keys) {
 }
 
 /**
- * The tree of a trial merge of `ref` into `HEAD` (`git merge-tree --write-tree`, git 2.38 or later:
- * writes objects only, never the working tree, the index or a ref), or null on a conflict.
+ * The tree of a trial merge of `ref` into `head` (default `HEAD`; any commit, so another branch's
+ * head needs no worktree) (`git merge-tree --write-tree`, git 2.38 or later: writes objects only,
+ * never the working tree, the index or a ref), or null on a conflict.
  */
-export function trialMerge(root = ROOT, ref = BASE_REF) {
-  const result = gitRun(root, ["merge-tree", "--write-tree", "--no-messages", "HEAD", ref]);
+export function trialMerge(root = ROOT, ref = BASE_REF, head = "HEAD") {
+  const result = gitRun(root, ["merge-tree", "--write-tree", "--no-messages", head, ref]);
   if (result.code === 1) return null;
   if (result.code !== 0) {
     throw new Error(`git merge-tree failed (exit ${result.code}): ${result.out.trim()}`);
@@ -254,14 +255,16 @@ function treeKey(root, base, tree) {
 }
 
 /**
- * Whether merging `ref` into `HEAD` keeps proofs and review current: the trial merge is clean, the
- * change key of its tree against `ref` equals that of `HEAD` against its merge base with `ref`, and
- * every key in `recorded` (the records' `changeHash`es and `changedHash`) is that change key.
+ * Whether merging `ref` into `head` (default `HEAD`, or any commit: `keep-current` judges other
+ * sessions' PR heads without a worktree) keeps proofs and review current: the trial merge is
+ * clean, the change key of its tree against `ref` equals that of `head` against its merge base
+ * with `ref`, and every key in `recorded` (the records' `changeHash`es and `changedHash`) is that
+ * change key.
  */
-export function mergeKeepsKey(root = ROOT, ref = BASE_REF, recorded = []) {
-  const tree = trialMerge(root, ref);
+export function mergeKeepsKey(root = ROOT, ref = BASE_REF, recorded = [], head = "HEAD") {
+  const tree = trialMerge(root, ref, head);
   if (tree === null) return false;
-  const before = treeKey(root, mergeBase(root, ref), "HEAD");
+  const before = treeKey(root, mergeBase(root, ref, head), head);
   const after = treeKey(root, git(root, ["rev-parse", ref]).trim(), tree);
   return before === after && recorded.every((key) => key === before);
 }
