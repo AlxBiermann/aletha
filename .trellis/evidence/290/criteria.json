@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 290,
+  "hash": "dcdb4c87b0ca1aaba10056c0c821a6474b610115573e648805a9af77dc37218e",
+  "criteria": "- [ ] **P1** The client has moved: `test ! -e packages/cli/src/metrics/github-api.ts && test -e packages/cli/src/github/index.ts` exits 0.\n- [ ] **P2** `metrics fetch` behaves as before against the recorded stub (same snapshot, reuse, rate-limit message): `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-fetch` exits 0 and its output matches `reused 2 runs\\n3 API calls`.\n- [ ] **P3** Plain http to another host is still refused before the token is read: `node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://example.invalid` exits 1 (`--expect-exit 1`) and its output matches `plain http`.\n- [ ] **P4** Without a token nothing is sent, with the same message as before: `node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://127.0.0.1:9` exits 1 (`--expect-exit 1`) and its output matches `GITHUB_TOKEN[\\s\\S]*GH_TOKEN`.\n- [ ] **P5** The fetch tests pass unchanged apart from their imports (redirects to another host, rate limits, paging): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/fetch.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

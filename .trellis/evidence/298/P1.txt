@@ -1,0 +1,166 @@
+## report lists the class with two unenforced entries, not the enforced or single one
+$ trellis correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ trellis correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-11-23) to .trellis/corrections.jsonl
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (6 lines)
+ok
+
+## report now lists both classes, by name at equal counts
+$ trellis correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ trellis correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified 1dbf823b41cb1b69018469f94ba337593d7743c7:src/app.js:2
++ unclassified df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (2 lines)
+ok
+
+## .trellis/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ trellis correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ trellis correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ trellis correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/1dbf823b41cb1b69018469f94ba337593d7743c7/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ trellis correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ trellis correct report   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ trellis correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+## collect adds the two major findings of #173 and skips the unparsable record of #9
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .trellis/evidence/9/review.json at 38c35c2: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
++ unclassified 38c35c2fdb5b1612b971f8b3ad5a266b7fba1a6b:.trellis/evidence/173/review.json#finding-1
++ unclassified 38c35c2fdb5b1612b971f8b3ad5a266b7fba1a6b:.trellis/evidence/173/review.json#finding-2
+correct collect: 2 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (2 lines)
+ok
+
+## .trellis/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…
+unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…
+ok
+
+## a second collect adds nothing and still names the unparsable record
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .trellis/evidence/9/review.json at 38c35c2: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## records edited by a later commit are read at the commit that added them only
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+skipped .trellis/evidence/9/review.json at 38c35c2: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## collect --github adds the closed agent PR, the human change request and thread start
+$ trellis correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 3 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 1 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-10
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (3 lines)
+ok
+
+## .trellis/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified closed agent PR: #7 (agent/7-retry-the-login) closed without merge
+unclassified changes requested: on agent PR #8
+unclassified review comment: on agent PR #8 at src/app.ts:12
+ok
+
+## a second collect --github adds nothing: the links are already queued
+$ trellis correct collect --since 2026-11-10 --github snapshot.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment), 3 already queued; main since 2026-11-10
+exit 0
+ok
+
+## a --since before the snapshot's since is refused
+$ trellis correct collect --since 2026-10-31 --github snapshot.json   (cwd: temp copy)
+correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written
+fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`
+exit 1
+ok
+
+drive correct: ok

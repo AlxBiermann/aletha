@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 284,
+  "reviewer": "omp task Ticket284.Review284",
+  "changedHash": "a02a187ab35e6c03039867c7207f84e83f7ef9454b3ed4c7ca6c92668589fd13",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 72,
+      "summary": "False positive: a type-only local export of a hook imported as a value (`import { useEffect } from \"react\"; export type { useEffect };` or `export { type useEffect };`) is reported even though the ticket says type-only forms are not reported; fix: in `isInert`, treat an `ExportSpecifier` parent as inert when the specifier or its `ExportNamedDeclaration` has `exportKind === \"type\"`, and add those two as valid TS cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 113,
+      "summary": "Miss in TS: a TypeScript wrapper around the module object hides the member and destructuring forms (`(React as typeof React).useEffect(run)`, `React!.useEffect(run)`, `const { useEffect } = React as typeof React` / `satisfies object` are not reported); fix: before checking for `MemberExpression` in `memberHooks` and `destructuringTarget`, climb through `TSAsExpression`, `TSNonNullExpression` and `TSSatisfiesExpression` parents, and add a rejecting TS case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 131,
+      "summary": "Inconsistent: `export { default as React } from \"react\"` and `export * as React from \"react\"` are reported as `react` because they hand every hook on, but the same hand-on through a local binding (`import React from \"react\"; export default React;` or `export { React };`) is not; fix: in `memberHooks`, report a reference to the module object whose parent is an `ExportSpecifier` or `ExportDefaultDeclaration` as `react`, with rejecting tests, or list these forms as out of reach in `features/eslint-react-preset.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 23,
+      "summary": "`TSQualifiedName` counts as a type position everywhere, so the TS value alias `import sync = React.useEffect; sync(run);` (and `export import …`) is not reported although it compiles to `var sync = React.useEffect`; fix: report a `TSQualifiedName` whose parent is `TSImportEqualsDeclaration` (as `no-imperative-timers` handles that declaration), or add this form to the out-of-reach list in the feature map.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/eslint-react-preset.md",
+      "line": null,
+      "summary": "The out-of-reach list omits misses I confirmed: `R.default.useEffect` on a namespace import, `const { ...rest } = React; rest.useEffect()`, nested or `for…of` destructuring, and a computed non-literal key `React[k]`; fix: add them to the out-of-reach bullet so the map states the rule's real reach.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/message-contract.ts",
+      "line": 5,
+      "summary": "The new export `ContractPreset` has no importer (it is used only inside `message-contract.ts`), against checklist item 14; fix: drop `export` or import it where `pluginWith` builds presets in `plugin.test.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 26,
+      "summary": "`TS_WRAPPERS` leaves out the angle-bracket assertion `TSTypeAssertion`, so `(<any>React).useEffect(run)` in a `.ts` file is not reported while `(React as any).useEffect(run)` is; fix: add `TSTypeAssertion` to `TS_WRAPPERS` with a rejecting `.ts` case, or name the form as out of reach in features/eslint-react-preset.md.",
+      "resolution": "wontfix: a legacy TypeScript form that is invalid in .tsx, where React code lives; the ticket's reach does not name it and another code round is not worth it"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-use-effect.ts",
+      "line": 126,
+      "summary": "`moduleUses` reports `export default React` and `export { React }` as `react` but not TypeScript's `export = React`, which hands on every hook the same way; fix: also treat a `TSExportAssignment` parent as a local export in `moduleUses`, with a rejecting case, or list `export = React` as out of reach in features/eslint-react-preset.md.",
+      "resolution": "wontfix: CommonJS-style `export =` of React is a rare TypeScript form outside the ticket's named reach; another code round is not worth it"
+    }
+  ]
+}

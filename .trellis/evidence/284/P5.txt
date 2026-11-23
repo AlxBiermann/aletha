@@ -1,0 +1,43 @@
+## the preset reports every effect form in effects.jsx, each with its fix
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.jsx
+3:10 trellis/no-use-effect useInsertionEffect
+7:3 trellis/no-use-effect useEffect
+14:3 trellis/no-use-effect useLayoutEffect
+21:3 trellis/no-use-effect React.useInsertionEffect
+27:9 trellis/no-use-effect React.useEffect
+exit 1
+
+## the preset reports every effect form in effects.tsx, each with its fix
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.tsx
+5:1 trellis/no-use-effect react
+9:14 trellis/no-use-effect useEffect
+12:3 trellis/no-use-effect R.useLayoutEffect
+25:3 trellis/no-use-effect R.useEffect
+exit 1
+
+## the preset passes clean.tsx (useSyncExternalStore, a local useEffect, a type import)
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/clean.tsx
+
+exit 0
+
+## the framework layer's config entry exempts its effect
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/framework/use-dark-mode.jsx
+
+exit 0
+
+## the same file is reported once the rule is on again: the exemption is the config entry
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json --rule '{"trellis/no-use-effect":"error"}' fixtures/eslint-plugin/react/framework/use-dark-mode.jsx
+5:3 trellis/no-use-effect useEffect
+exit 1
+
+## the reference app's dark-mode effect is reported
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/reference/vite-react/src/App.jsx
+51:3 trellis/no-use-effect useEffect
+exit 1
+
+## the reference app's entry passes
+$ eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/reference/vite-react/src/main.jsx
+
+exit 0
+
+drive eslint-react-preset: ok

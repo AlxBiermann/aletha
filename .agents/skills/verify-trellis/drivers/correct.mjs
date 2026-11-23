@@ -1,5 +1,5 @@
 // Driver of features/correct.md: `trellis correct add|collect|report`. Contract: ../SKILL.md.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -19,6 +19,10 @@ export const fixtures = [
   "corrections/queue/.trellis/corrections.jsonl",
   "corrections/invalid/.trellis/corrections.jsonl",
   "corrections/repo/src/app.js",
+  "corrections/triage/corrections.jsonl",
+  "corrections/reviews/.trellis/evidence/173/review.json",
+  "corrections/github/snapshot.json",
+  "corrections/github/.trellis/policy.json",
 ];
 
 /** Lints a queue file with Stage 0's `lintCorrections`; prints the errors as JSON. */
@@ -45,10 +49,160 @@ function expectStage0AcceptsQueue(dir, file) {
   console.log(`tools/gate/checks/corrections.mjs: ${file} ok (${lines} lines)\nok\n`);
 }
 
+/** The line `report` ends with while `count` entries are unclassified. */
+const TRIAGE_LINE = (count) =>
+  `triage: ${count} ${count === 1 ? "entry is" : "entries are"} unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)\n`;
+
+/** Asserts the class and note of every entry in the queue `file` of `dir`, as `<class> <note>`. */
+function expectQueuedNotes(dir, file, expected) {
+  console.log(`## ${file}: every collected entry is unclassified, its note starts with its kind`);
+  const notes = readFileSync(join(dir, file), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+    .map((entry) => `${entry.class} ${entry.note}`);
+  if (JSON.stringify(notes) !== JSON.stringify(expected)) {
+    throw new DriveFailure(
+      `${file} holds ${JSON.stringify(notes)}, expected ${JSON.stringify(expected)}`,
+    );
+  }
+  console.log(`${notes.join("\n")}\nok\n`);
+}
+
+/** The skip line `collect` prints for the unparsable record the review step commits. */
+const SKIPPED_NINE = (sha) =>
+  `skipped .trellis/evidence/9/review.json at ${sha.slice(0, 7)}: findings.0.resolution: major finding has no resolution; it needs "fixed", "ticket:#<n>", or "wontfix: <reason>"`;
+
+/**
+ * In the copy of `fixtures/corrections/reviews/` (the review record of #173 as it is on this
+ * repo's main: 2 major, 3 minor, 7 nit findings), commits that record together with an unparsable
+ * record of #9 and a proof transcript holding a tagged comment, as one ticket's merge does, then
+ * collects: exactly the two majors of #173, a skip line for #9, nothing from the transcript, and
+ * nothing new on a second run or after a later commit edits both records.
+ */
+function driveReviewRecords(reviews, tag) {
+  initRepo(reviews, [OWNER_MARKER]);
+  mkdirSync(join(reviews, ".trellis/evidence/9"), { recursive: true });
+  const unresolved = { severity: "major", file: "src/a.js", line: 1, summary: "Loops forever." };
+  const record9 = (findings) =>
+    `${JSON.stringify({ schema: 1, issue: 9, reviewer: "r", changedHash: "a".repeat(64), verdict: "changes-requested", findings }, null, 2)}\n`;
+  const merged = commitAt(reviews, "feat(gates): budget (#205)", "2026-11-22T10:00:00Z", {
+    ".trellis/evidence/9/review.json": record9([unresolved]),
+    ".trellis/evidence/173/P1.txt": `$ node run.js\n  retry(); // ${tag}: quoted by a proof\n`,
+  });
+  const record = ".trellis/evidence/173/review.json";
+  const since = "main since 2026-01-01";
+  expectExact({
+    label: "collect adds the two major findings of #173 and skips the unparsable record of #9",
+    args: ["correct", "collect", "--since", "2026-01-01"],
+    cwd: reviews,
+    exit: 0,
+    out: [
+      SKIPPED_NINE(merged),
+      `+ unclassified ${merged}:${record}#finding-1`,
+      `+ unclassified ${merged}:${record}#finding-2`,
+      `correct collect: 2 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 2 review finding), 0 already queued; ${since}`,
+      "",
+    ].join("\n"),
+  });
+  expectStage0AcceptsQueue(reviews, ".trellis/corrections.jsonl");
+  expectQueuedNotes(reviews, ".trellis/corrections.jsonl", [
+    "unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:121: The budget can be overrun. `executeCheck` resolves only on `close`, so a process that leaves the check's group (setsid, or `spawn(..., {…",
+    "unclassified review finding: major, fixed on #173 at packages/cli/src/gate/run-exec.ts:81: Killing the gate leaves the running check behind. Each check runs in its own process group (`detached: true`), so Ctrl-C, or a hook runne…",
+  ]);
+  const again = `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; ${since}\n`;
+  expectExact({
+    label: "a second collect adds nothing and still names the unparsable record",
+    args: ["correct", "collect", "--since", "2026-01-01"],
+    cwd: reviews,
+    exit: 0,
+    out: `${SKIPPED_NINE(merged)}\n${again}`,
+  });
+  const edited = readFileSync(join(reviews, record), "utf8").replace('"major"', '"blocker"');
+  commitAt(reviews, "fix: review round 2", "2026-11-23T10:00:00Z", {
+    [record]: edited,
+    ".trellis/evidence/9/review.json": record9([{ ...unresolved, resolution: "fixed" }]),
+  });
+  expectExact({
+    label: "records edited by a later commit are read at the commit that added them only",
+    args: ["correct", "collect", "--since", "2026-01-01"],
+    cwd: reviews,
+    exit: 0,
+    out: `${SKIPPED_NINE(merged)}\n${again}`,
+  });
+}
+
+/** The counts of the summary line with `--github`: the git kinds, then the GitHub kinds. */
+const GITHUB_COUNTS = (pr, requested, comment) =>
+  `0 revert, 0 workaround comment, 0 review finding, ${pr} closed agent PR, ${requested} changes requested, ${comment} review comment`;
+
+/**
+ * In the copy of `fixtures/corrections/github/` (a `correct fetch` snapshot of acme/widgets since
+ * 2026-11-01 and a policy with branchPrefix `agent/`) as a repo with an acme/widgets origin,
+ * collects since 2026-11-10: exactly the close of agent PR #7, the human change request on #8 and
+ * the human thread start on #8; nothing from #5 (closed before the date), the bot, PR-author and
+ * deleted-account signals, the comment, dismissed and approval reviews, the `smoke/` probe #9 or
+ * the merged #10; nothing on a second run; a `--since` before the snapshot is refused.
+ */
+function driveGithubSnapshot(github) {
+  initRepo(github, [OWNER_MARKER]);
+  commitAt(github, "base", "2026-11-01T10:00:00Z", {});
+  gitAt(["remote", "add", "origin", "git@github.com:acme/widgets.git"], github, "2026-11-01");
+  const line = "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z";
+  const pull = "https://github.com/acme/widgets/pull";
+  const { branchPrefix } = JSON.parse(readFileSync(join(github, ".trellis/policy.json"), "utf8"));
+  const args = ["correct", "collect", "--since", "2026-11-10", "--github", "snapshot.json"];
+  expectExact({
+    label: "collect --github adds the closed agent PR, the human change request and thread start",
+    args,
+    cwd: github,
+    exit: 0,
+    out: [
+      line,
+      `+ unclassified ${pull}/7`,
+      `+ unclassified ${pull}/8#pullrequestreview-3001`,
+      `+ unclassified ${pull}/8#discussion_r4001`,
+      `correct collect: 3 entries added to .trellis/corrections.jsonl (${GITHUB_COUNTS(1, 1, 1)}), 0 already queued; main since 2026-11-10`,
+      "",
+    ].join("\n"),
+  });
+  expectStage0AcceptsQueue(github, ".trellis/corrections.jsonl");
+  expectQueuedNotes(github, ".trellis/corrections.jsonl", [
+    `unclassified closed agent PR: #7 (${branchPrefix}7-retry-the-login) closed without merge`,
+    "unclassified changes requested: on agent PR #8",
+    "unclassified review comment: on agent PR #8 at src/app.ts:12",
+  ]);
+  expectExact({
+    label: "a second collect --github adds nothing: the links are already queued",
+    args,
+    cwd: github,
+    exit: 0,
+    out: `${line}\ncorrect collect: 0 entries added to .trellis/corrections.jsonl (${GITHUB_COUNTS(0, 0, 0)}), 3 already queued; main since 2026-11-10\n`,
+  });
+  expectExact({
+    label: "a --since before the snapshot's since is refused",
+    args: ["correct", "collect", "--since", "2026-10-31", "--github", "snapshot.json"],
+    cwd: github,
+    exit: 1,
+    out: [
+      "correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written",
+      "fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`",
+      "",
+    ].join("\n"),
+  });
+}
+
 export default function drive() {
   withFixtures(
-    ["corrections/queue", "corrections/invalid", "corrections/repo"],
-    (queue, invalid, repo) => {
+    [
+      "corrections/queue",
+      "corrections/invalid",
+      "corrections/repo",
+      "corrections/triage",
+      "corrections/reviews",
+      "corrections/github",
+    ],
+    (queue, invalid, repo, triage, reviews, github) => {
       const tag = "HACK";
       const pad = (n) => String(n).padStart(2, "0");
       const localToday = (d = new Date()) =>
@@ -104,6 +258,14 @@ export default function drive() {
         exit: 0,
         out: "flaky-test 2\nmissing-evidence 2\n",
       });
+      expectExact({
+        label:
+          "report lists the real class, never unclassified or dismissed, and counts the triage",
+        args: ["correct", "report", "--file", "corrections.jsonl"],
+        cwd: triage,
+        exit: 0,
+        out: `missing-evidence 2\n${TRIAGE_LINE(3)}`,
+      });
 
       // Fixed identity and dates give the same SHAs on every drive.
       commitAt(repo, "base", "2020-01-01T10:00:00Z", {});
@@ -120,19 +282,30 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ workaround-comment ${hack}:src/app.js:2`,
-          `+ revert ${reverted}`,
-          `correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
+          `+ unclassified ${hack}:src/app.js:2`,
+          `+ unclassified ${reverted}`,
+          `correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; ${shownSince}`,
           "",
         ].join("\n"),
       });
       expectStage0AcceptsQueue(repo, ".trellis/corrections.jsonl");
+      expectQueuedNotes(repo, ".trellis/corrections.jsonl", [
+        `unclassified workaround comment: ${tag} comment added in src/app.js:2: the API drops the first call`,
+        `unclassified revert: Revert "feat: cache"`,
+      ]);
+      expectExact({
+        label: "report lists no class for collected signals, only the triage count",
+        args: ["correct", "report"],
+        cwd: repo,
+        exit: 0,
+        out: TRIAGE_LINE(2),
+      });
       expectExact({
         label: "a second collect adds nothing: the sources are already queued",
         args: ["correct", "collect", "--since", "2026-01-01"],
         cwd: repo,
         exit: 0,
-        out: `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround-comment), 2 already queued; ${shownSince}\n`,
+        out: `correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 2 already queued; ${shownSince}\n`,
       });
       expectExact({
         label: "a later --since leaves out the older comment commit",
@@ -140,8 +313,8 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ revert ${reverted}`,
-          "correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround-comment), 0 already queued; main since 2026-11-02",
+          `+ unclassified ${reverted}`,
+          "correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-02",
           "",
         ].join("\n"),
       });
@@ -152,9 +325,9 @@ export default function drive() {
         cwd: repo,
         exit: 0,
         out: [
-          `+ workaround-comment https://github.com/acme/widgets/blob/${hack}/src/app.js#L2`,
-          `+ revert https://github.com/acme/widgets/commit/${reverted}`,
-          `correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround-comment), 0 already queued; ${shownSince}`,
+          `+ unclassified https://github.com/acme/widgets/blob/${hack}/src/app.js#L2`,
+          `+ unclassified https://github.com/acme/widgets/commit/${reverted}`,
+          `correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment, 0 review finding), 0 already queued; ${shownSince}`,
           "",
         ].join("\n"),
       });
@@ -191,6 +364,9 @@ export default function drive() {
         throw new DriveFailure("add changed the invalid queue");
       }
       console.log("## the invalid queue is unchanged\nok\n");
+
+      driveReviewRecords(reviews, tag);
+      driveGithubSnapshot(github);
     },
   );
 }

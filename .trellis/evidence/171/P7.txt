@@ -1,0 +1,15 @@
+{"trellis/no-comments":"error","trellis/no-imperative-timers":"error"}
+Usage: trellis ratchet check [options]
+
+fail when a rule/file count exceeds the baseline or ESLint could not parse
+
+Options:
+  --base <ref>          also fail when the baseline holds a count above the same
+                        file at <ref> (spell a branch as a full ref, e.g.
+                        refs/remotes/origin/main, so no tag shadows it)
+  --admit-new-rules     with --base: accept counts above <ref>'s baseline for
+                        rules it does not know at all, naming each
+  --eslint-json <file>  output of `eslint -f json`, run from the working
+                        directory (the repo root)
+  --baseline <file>     baseline file (default: ".trellis/baseline.json")
+  -h, --help            display help for command

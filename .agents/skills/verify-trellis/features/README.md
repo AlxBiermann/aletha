@@ -31,9 +31,12 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | Feature                                           | Command                                                                                                                                     | Status   |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | [correct](./correct.md)                           | `trellis correct add\|collect\|report`                                                                                                      | verified |
+| [correct-fetch](./correct-fetch.md)               | `trellis correct fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`                                               | verified |
+| [correct-propose](./correct-propose.md)           | `trellis correct propose <file> [--file <queue>]`                                                                                           | verified |
 | [drive-web](./drive-web.md)                       | `trellis drive web open\|click\|type\|fill\|press\|snapshot\|screenshot\|console\|close`, `video start\|chapter\|stop`, `trace start\|stop` | verified |
 | [eslint-node-preset](./eslint-node-preset.md)     | `eslint --config fixtures/eslint-plugin/node-preset.config.mjs <file>` (`@trellis/eslint-plugin`, `configs.node`)                           | verified |
 | [eslint-plugin-bundle](./eslint-plugin-bundle.md) | `eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs <file>` (`tools/vendor/eslint-plugin.mjs` from `pnpm promote`)        | verified |
+| [eslint-react-preset](./eslint-react-preset.md)   | `eslint --config fixtures/eslint-plugin/react-preset.config.mjs <file>` (`@trellis/eslint-plugin`, `configs.react`)                         | verified |
 | [evidence](./evidence.md)                         | `trellis evidence run\|rerun\|summary\|artifacts\|page`                                                                                     | verified |
 | [gate-codeowners](./gate-codeowners.md)           | `trellis gate codeowners [--check <file>]`                                                                                                  | verified |
 | [gate-protected-paths](./gate-protected-paths.md) | `trellis gate protected-paths --files-from <file>`                                                                                          | verified |
@@ -46,5 +49,6 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [metrics-summary](./metrics-summary.md)           | `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text\|csv\|json]`       | verified |
 | [policy-check](./policy-check.md)                 | `trellis policy check`                                                                                                                      | verified |
 | [ratchet](./ratchet.md)                           | `trellis ratchet check\|update --eslint-json <file>`                                                                                        | verified |
+| [reference-electron](./reference-electron.md)     | `pnpm --dir fixtures/reference/electron run smoke`: the Electron app checked over CDP                                                       | verified |
 | [reference-next](./reference-next.md)             | `trellis drive web` against `next start` of a production build of `fixtures/reference/next`, plus its route handler                         | verified |
 | [reference-vite-react](./reference-vite-react.md) | `trellis drive web` against a production build of `fixtures/reference/vite-react`                                                           | verified |

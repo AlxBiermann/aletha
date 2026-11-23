@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 298,
+  "hash": "0edaed8915ba1da7ce92cd5b7179482867dcaac9d2ae0aebce7a148d442a06bb",
+  "criteria": "- [ ] **P1** The driver collects from `fixtures/corrections/github/snapshot.json` in a temp repo with an `acme/widgets` origin and an `agent/` policy: exactly the closed agent PR, the human `CHANGES_REQUESTED` review and the human thread start, none of the bot, author, `smoke/` or approval signals, and nothing on a second run: `node .agents/skills/verify-trellis/scripts/drive.mjs correct` exits 0 and its output matches `\\+ unclassified https://github\\.com/acme/widgets/pull/8#discussion_r[0-9]+`.\n- [ ] **P2** Signal selection, dates against `--since`, notes without text or logins, idempotence, and the unchanged output without `--github` are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/core/src/correction-github.test.ts packages/cli/src/correct/correct.test.ts -t \"github\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** Refusals before git history is read, each writing nothing (a schema violation named by key path, another repository, `--since` before the snapshot, a missing policy) are unit-tested: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/correct.test.ts -t \"github refuses\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

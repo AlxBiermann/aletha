@@ -111,12 +111,14 @@ shadow the short name), so the branch cannot also raise its own baseline; the ex
 whether the baseline is within the base's.
 
 In this repo the gate check `ratchet` (`tools/gate/checks/ratchet.mjs`) does all of this through
-the promoted bundle: ESLint with `eslint.config.ratchet.js` (size and complexity thresholds) over
+the promoted bundle: ESLint with `eslint.config.ratchet.js` (size and complexity thresholds and
+the plugin's `node` preset, `trellis/no-comments` off; the plugin from `TRELLIS_ESLINT_PLUGIN`,
+which the check sets to the judging checkout's `tools/vendor/eslint-plugin.mjs`) over
 `packages tools`, then `check --base refs/remotes/origin/main`. After fixing violations,
 `node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`. The bundle prints the
-ESLint messages under each offender, knows `cleared` and accepts `--admit-new-rules` only once a
-promote PR has bundled them (#167 and #169 changed the source only); the gate passes the flag once
-#171 wires it to changes of the protected ratchet config.
+ESLint messages under each offender, knows `cleared` and accepts `--admit-new-rules`; the gate
+check and `ratchet.mjs update` pass the flag only when `eslint.config.ratchet.js` differs from its
+merge base with `refs/remotes/origin/main` (#171).
 
 ## Driving it with the CLI harness
 

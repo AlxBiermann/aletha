@@ -1,0 +1,3 @@
+correct propose: fixtures/corrections/proposals/doc-level.json is invalid; check not run
+  level: must be one of architecture, type, lint, ci, test (no doc: prose cannot fail at a commit)
+fix: correct each named key; the format is in docs/architecture.md, "Correction loop"

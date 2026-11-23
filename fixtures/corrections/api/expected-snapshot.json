@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "(any)",
+  "pulls": [
+    {
+      "number": 7,
+      "url": "https://github.com/acme/widgets/pull/7",
+      "headRefName": "agent/7-retry-the-login",
+      "state": "closed",
+      "createdAt": "2026-11-04T09:00:00Z",
+      "closedAt": "2026-11-05T10:00:00Z",
+      "mergedAt": null,
+      "reviews": [],
+      "threads": []
+    },
+    {
+      "number": 8,
+      "url": "https://github.com/acme/widgets/pull/8",
+      "headRefName": "agent/8-cache-the-token",
+      "state": "open",
+      "createdAt": "2026-11-18T08:00:00Z",
+      "closedAt": null,
+      "mergedAt": null,
+      "reviews": [
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3001",
+          "state": "CHANGES_REQUESTED",
+          "submittedAt": "2026-11-19T10:00:00Z",
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#pullrequestreview-3002",
+          "state": "APPROVED",
+          "submittedAt": "2026-11-19T11:30:00Z",
+          "author": "bot"
+        }
+      ],
+      "threads": [
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4002",
+          "createdAt": "2026-11-19T09:40:00Z",
+          "path": "src/app.ts",
+          "line": null,
+          "author": "bot"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4001",
+          "createdAt": "2026-11-19T09:58:00Z",
+          "path": "src/app.ts",
+          "line": 12,
+          "author": "human"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4003",
+          "createdAt": "2026-11-19T12:00:00Z",
+          "path": "README.md",
+          "line": 3,
+          "author": "pr-author"
+        },
+        {
+          "url": "https://github.com/acme/widgets/pull/8#discussion_r4004",
+          "createdAt": "2026-11-20T08:45:00Z",
+          "path": "src/util.ts",
+          "line": 40,
+          "author": "human"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "url": "https://github.com/acme/widgets/pull/9",
+      "headRefName": "smoke/approval-probe",
+      "state": "merged",
+      "createdAt": "2026-11-12T15:00:00Z",
+      "closedAt": "2026-11-12T15:55:00Z",
+      "mergedAt": "2026-11-12T15:55:00Z",
+      "reviews": [],
+      "threads": []
+    }
+  ]
+}

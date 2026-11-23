@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  appendFileSync,
   copyFileSync,
   mkdirSync,
   mkdtempSync,
@@ -14,8 +15,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHECKS } from "../run.mjs";
 import { BASE_REF } from "../../lib/bundle.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { BUNDLE } from "../../promote.mjs";
-import { BASELINE, RATCHET_CONFIG, check, main } from "./ratchet.mjs";
+import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
+import { BASELINE, RATCHET_CONFIG, check, configChanged, main } from "./ratchet.mjs";
 
 const EMPTY = '{ "schema": 1, "counts": {} }\n';
 const SIMPLE = "export function f(a) {\n  return a;\n}\n";
@@ -225,6 +226,7 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
   it("is red when the judging bundle exits 0 without its result lines", () => {
     const tools = tempDir();
     write(tools, BUNDLE, "process.exit(0);\n");
+    write(tools, PLUGIN_BUNDLE, readFileSync(join(ROOT, PLUGIN_BUNDLE), "utf8"));
     const result = check(judged(), tools);
     expect(result.status).toBe("fail");
     expect(result.output).toMatch(/exited 0 without its result line/);
@@ -265,5 +267,123 @@ describe("ratchet.mjs update", () => {
       "usage: node tools/gate/checks/ratchet.mjs update [--init]",
       "usage: node tools/gate/checks/ratchet.mjs update [--init]",
     ]);
+  });
+});
+
+describe("ratchet: the node preset from the judge's plugin bundle", () => {
+  const TIMER = "export const later = () => setTimeout(() => undefined, 10);\n";
+  const THROWS = 'throw new Error("judged plugin executed");\n';
+  const timerBaseline = baselineWith({ "tools/a.mjs": { "trellis/no-imperative-timers": 1 } });
+  const changeConfig = (root) => appendFileSync(join(root, RATCHET_CONFIG), "// changed\n");
+
+  it("plugin bundle: a new timer is red with the rule's message and fix", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", TIMER);
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toMatch(
+      /^tools\/a\.mjs: trellis\/no-imperative-timers 1 > 0 allowed\n {2}tools\/a\.mjs:1:\d+ .*`setTimeout`.*Fix: /m,
+    );
+  });
+
+  it("plugin bundle: trellis/no-comments stays off", () => {
+    const files = { "tools/a.mjs": `// a comment\n/** a doc comment */\n${SIMPLE}` };
+    expect(check(judged({ files }))).toEqual({ status: "pass" });
+  });
+
+  it("plugin bundle: the judged tree's own bundle and plugin sources never run under another toolsRoot", () => {
+    const files = {
+      "tools/a.mjs": SIMPLE,
+      [PLUGIN_BUNDLE]: THROWS,
+      "packages/eslint-plugin/src/index.ts": THROWS,
+    };
+    const root = judged({ files });
+    expect(check(root, ROOT)).toEqual({ status: "pass" });
+    // The same tree as its own judge loads its throwing bundle: the variable is what decides.
+    const own = check(root, root);
+    expect(own.status).toBe("fail");
+    expect(own.output).toContain("judged plugin executed");
+  });
+
+  it("plugin bundle: a missing judge bundle is red naming pnpm promote", () => {
+    const tools = tempDir();
+    write(tools, BUNDLE, readFileSync(join(ROOT, BUNDLE), "utf8"));
+    expect(check(judged(), tools)).toEqual({
+      status: "fail",
+      output: `${join(tools, PLUGIN_BUNDLE)} not found; run \`pnpm promote\` in ${tools}`,
+    });
+  });
+
+  it("admit: without a config change a baseline raised for a new rule is red", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", TIMER);
+    write(root, BASELINE, timerBaseline);
+    const result = check(root);
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain(
+      `tools/a.mjs: trellis/no-imperative-timers 1 > 0 allowed on ${BASE_REF}\n`,
+    );
+    expect(result.output).toContain("is admitted only with `--admit-new-rules`");
+  });
+
+  it("admit: a config change in the working tree admits a new rule's counts once, then the check is green", () => {
+    const root = judged();
+    write(root, "tools/a.mjs", TIMER);
+    changeConfig(root);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    expect(main(["update"], root)).toBe(0);
+    expect(log.mock.calls.join("\n")).toContain(
+      "admitted: trellis/no-imperative-timers 1 count(s) in 1 file(s)",
+    );
+    expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8"))).toEqual(
+      JSON.parse(timerBaseline),
+    );
+    expect(check(root)).toEqual({ status: "pass" });
+    log.mockClear();
+    expect(main(["update"], root)).toBe(1);
+    expect(log.mock.calls.join("\n")).toContain(
+      "no new rule: every rule in <eslint json> is known to .trellis/baseline.json",
+    );
+  });
+
+  it("admit: decided by the config at the merge base with origin/main, committed changes included", () => {
+    const root = judged();
+    expect(configChanged(root)).toBe(false);
+    changeConfig(root);
+    git(root, "commit", "-q", "-am", "change the config");
+    expect(configChanged(root)).toBe(true);
+    git(root, "update-ref", BASE_REF, "HEAD");
+    expect(configChanged(root)).toBe(false);
+    git(root, "update-ref", "-d", BASE_REF);
+    expect(configChanged(root)).toBe(false);
+  });
+
+  it("admit: a config absent at the merge base and added on the branch counts as changed", () => {
+    const root = judged();
+    git(root, "rm", "-q", RATCHET_CONFIG);
+    git(root, "commit", "-q", "-m", "drop the config");
+    git(root, "update-ref", BASE_REF, "HEAD");
+    copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
+    expect(configChanged(root)).toBe(false);
+    git(root, "add", RATCHET_CONFIG);
+    expect(configChanged(root)).toBe(true);
+  });
+
+  it("admit: lines of admitted rules pass only when the base line follows them", () => {
+    const ok = "ratchet ok: 1 file(s) linted, 1 violation(s) within the baseline b";
+    const admitted =
+      "ratchet base: new rule r admitted: 1 count(s) in 1 file(s), not in m's baseline";
+    const judgedBy = (lines) => {
+      const tools = tempDir();
+      write(tools, BUNDLE, `console.log(${JSON.stringify(lines.join("\n"))});\n`);
+      write(tools, PLUGIN_BUNDLE, readFileSync(join(ROOT, PLUGIN_BUNDLE), "utf8"));
+      return check(judged(), tools);
+    };
+    const red = judgedBy([ok, admitted]);
+    expect(red.status).toBe("fail");
+    expect(red.output).toContain("exited 0 without its result lines");
+    expect(judgedBy([ok, admitted, admitted, "ratchet base ok: b is within m"])).toEqual({
+      status: "pass",
+    });
   });
 });

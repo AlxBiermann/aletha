@@ -1,0 +1,100 @@
+## report lists the class with two unenforced entries, not the enforced or single one
+$ trellis correct report   (cwd: temp copy)
+missing-evidence 2
+exit 0
+ok
+
+## add appends a second flaky-test entry with today's date
+$ trellis correct add --class flaky-test --source https://github.com/acme/widgets/pull/8 --note A test raced its own temp directory.   (cwd: temp copy)
+correct add: appended flaky-test (2026-11-23) to .trellis/corrections.jsonl
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (6 lines)
+ok
+
+## report now lists both classes, by name at equal counts
+$ trellis correct report   (cwd: temp copy)
+flaky-test 2
+missing-evidence 2
+exit 0
+ok
+
+## report lists the real class, never unclassified or dismissed, and counts the triage
+$ trellis correct report --file corrections.jsonl   (cwd: temp copy)
+missing-evidence 2
+triage: 3 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## collect adds the workaround comment and the revert since the date
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
++ unclassified 1dbf823b41cb1b69018469f94ba337593d7743c7:src/app.js:2
++ unclassified df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to .trellis/corrections.jsonl (1 revert, 1 workaround comment), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## Stage 0 accepts the queue the CLI wrote
+tools/gate/checks/corrections.mjs: .trellis/corrections.jsonl ok (2 lines)
+ok
+
+## .trellis/corrections.jsonl: every collected entry is unclassified, its note starts with its kind
+unclassified workaround comment: HACK comment added in src/app.js:2: the API drops the first call
+unclassified revert: Revert "feat: cache"
+ok
+
+## report lists no class for collected signals, only the triage count
+$ trellis correct report   (cwd: temp copy)
+triage: 2 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)
+exit 0
+ok
+
+## a second collect adds nothing: the sources are already queued
+$ trellis correct collect --since 2026-01-01   (cwd: temp copy)
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment), 2 already queued; main since 2026-01-01
+exit 0
+ok
+
+## a later --since leaves out the older comment commit
+$ trellis correct collect --since 2026-11-02 --file later.jsonl   (cwd: temp copy)
++ unclassified df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 1 entry added to later.jsonl (1 revert, 0 workaround comment), 0 already queued; main since 2026-11-02
+exit 0
+ok
+
+## with a GitHub origin the sources are blob and commit URLs
+$ trellis correct collect --since 2026-01-01 --file github.jsonl   (cwd: temp copy)
++ unclassified https://github.com/acme/widgets/blob/1dbf823b41cb1b69018469f94ba337593d7743c7/src/app.js#L2
++ unclassified https://github.com/acme/widgets/commit/df0dc4477c879f37d7c4ce49f119c8531ef3f2dc
+correct collect: 2 entries added to github.jsonl (1 revert, 1 workaround comment), 0 already queued; main since 2026-01-01
+exit 0
+ok
+
+## an impossible --since date is rejected
+$ trellis correct collect --since 2026-02-30   (cwd: temp copy)
+correct collect: --since must be a YYYY-MM-DD date, got "2026-02-30"
+exit 1
+ok
+
+## report refuses an invalid queue, naming line and key
+$ trellis correct report   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## add refuses to append to an invalid queue
+$ trellis correct add --class flaky-test --source s --note n   (cwd: temp copy)
+correct: .trellis/corrections.jsonl is invalid; nothing written
+  .trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill
+exit 1
+ok
+
+## the invalid queue is unchanged
+ok
+
+drive correct: ok
