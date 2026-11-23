@@ -9,6 +9,7 @@
 // honest exceptions. Both are off for a proof that expects a non-zero exit, whose exit code already
 // tells a rejection from a pass. `rerun` and the gate do not apply them. Pure.
 import { stripVTControlCharacters } from "node:util";
+import { outputMatches } from "./evidence-bundle.mjs";
 
 const SEPARATORS = [",", "\t"];
 const MIN_FIELDS = 3;
@@ -41,19 +42,18 @@ function usageBlock(lines, i) {
 }
 
 /**
- * The parts of `output` (ANSI stripped) that carry no result and that `pattern` (flag `m`, as
- * `outputMatches`) matches on their own: `[{ kind: "header", line, text } | { kind: "usage",
- * line }]`, `line` 1-based. Empty when `expectExit` is not 0.
+ * The parts of `output` (ANSI stripped) that carry no result and that `pattern` matches on their
+ * own (`outputMatches`, as the verdict does): `[{ kind: "header", line, text } | { kind: "usage",
+ * line }]`, `line` 1-based. Empty when `expectExit` is not 0 or `pattern` does not match `output`.
  */
 export function vacuousMatches(pattern, output, expectExit) {
-  if (expectExit !== 0) return [];
-  const regex = new RegExp(pattern, "m");
+  if (expectExit !== 0 || !outputMatches(pattern, output)) return [];
   const lines = stripVTControlCharacters(output).split(/\r?\n/);
   const findings = [];
   for (const [i, line] of lines.entries()) {
-    if (isHeader(line, lines[i + 1]) && regex.test(line)) {
+    if (isHeader(line, lines[i + 1]) && outputMatches(pattern, line)) {
       findings.push({ kind: "header", line: i + 1, text: line });
-    } else if (USAGE_START.test(line) && regex.test(usageBlock(lines, i))) {
+    } else if (USAGE_START.test(line) && outputMatches(pattern, usageBlock(lines, i))) {
       findings.push({ kind: "usage", line: i + 1 });
     }
   }

@@ -77,6 +77,12 @@ describe("vacuousMatches", () => {
   it("does not flag a line of commas followed by a row with another field count", () => {
     expect(vacuousMatches("day", "day,rate,runs\n2026-11-01,0.5\n", 0)).toEqual([]);
   });
+
+  it("does not flag a pattern that fails on the whole output, though it matches the header alone", () => {
+    expect(
+      vacuousMatches("^day,rate,runs$(?!\\n2026)", "day,rate,runs\n2026-11-01,0.5,4\n", 0),
+    ).toEqual([]);
+  });
 });
 
 describe("vacuousWarnings", () => {
