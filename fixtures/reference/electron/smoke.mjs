@@ -25,9 +25,9 @@ const OUTPUT_LINES = 40;
 
 /**
  * The running app `{ child, exited, output, quitting }`, its temp profile, the app timer and the
- * PIDs of the app's processes; app, profile and timer go on every way out.
+ * app's processes (PID → command line); app, profile and timer go on every way out.
  */
-const run = { app: null, profile: null, timer: null, tracked: new Set() };
+const run = { app: null, profile: null, timer: null, tracked: new Map() };
 
 function cleanup() {
   clearTimeout(run.timer);
@@ -281,7 +281,10 @@ function processTable() {
     });
 }
 
-/** PIDs of this run's app: its main process, all its descendants, and all with its profile. */
+/**
+ * This run's app as PID → command line: its main process, all its descendants, and all with its
+ * profile. The command line keeps a PID the system reuses later from counting as the app's.
+ */
 function appProcesses(root) {
   const table = processTable();
   const mark = basename(run.profile);
@@ -291,7 +294,7 @@ function appProcesses(root) {
     size = pids.size;
     for (const p of table) if (pids.has(p.ppid)) pids.add(p.pid);
   } while (pids.size !== size);
-  return pids;
+  return new Map(table.filter((p) => pids.has(p.pid)).map((p) => [p.pid, p.command]));
 }
 
 /** Closes the window from the page; the app must quit by itself with exit 0. */
@@ -311,7 +314,7 @@ async function quit(cdp) {
 function survivors() {
   const mark = basename(run.profile);
   return processTable()
-    .filter((p) => run.tracked.has(p.pid) || p.command.includes(mark))
+    .filter((p) => run.tracked.get(p.pid) === p.command || p.command.includes(mark))
     .map((p) => p.pid);
 }
 

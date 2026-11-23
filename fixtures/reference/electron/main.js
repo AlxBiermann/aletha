@@ -2,11 +2,13 @@
 // its own context, the renderer sandboxed. The page reaches the main process only through the
 // one call the preload exposes (`window.app.version()`, answered here over IPC).
 import { BrowserWindow, app, ipcMain, session } from "electron";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const PRELOAD = fileURLToPath(new URL("preload.cjs", import.meta.url));
 const PAGE = fileURLToPath(new URL("index.html", import.meta.url));
-const PAGE_URL = pathToFileURL(PAGE).href;
+
+/** The app's one window, once it exists. */
+let mainWindow = null;
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -23,12 +25,15 @@ function createWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
+  mainWindow = window;
   return window.loadFile(PAGE);
 }
 
-// Answers only the app's own page.
+// Answers only the app's own page: the top frame of its one window.
 ipcMain.handle("app:version", (event) => {
-  if (event.senderFrame?.url !== PAGE_URL) throw new Error("app:version: unknown sender");
+  if (event.senderFrame === null || event.senderFrame !== mainWindow?.webContents.mainFrame) {
+    throw new Error("app:version: unknown sender");
+  }
   return `Electron ${process.versions.electron}`;
 });
 
