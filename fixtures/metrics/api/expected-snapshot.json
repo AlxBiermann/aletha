@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "repo": "acme/widgets",
+  "since": "2026-11-01",
+  "fetchedAt": "(any)",
+  "pulls": [
+    {
+      "number": 10,
+      "headRefName": "agent/10-readme",
+      "headSha": "1010101010101010101010101010101010101010",
+      "createdAt": "2026-11-01T08:00:00Z",
+      "mergedAt": "2026-11-02T08:00:00Z",
+      "mergeCommit": "c10c10c10c10c10c10c10c10c10c10c10c10c10c",
+      "firstCommitAt": null
+    },
+    {
+      "number": 11,
+      "headRefName": "agent/11-widgets-cli",
+      "headSha": "1111111111111111111111111111111111111111",
+      "createdAt": "2026-11-02T12:00:00Z",
+      "mergedAt": "2026-11-03T09:00:00Z",
+      "mergeCommit": "c11c11c11c11c11c11c11c11c11c11c11c11c11c",
+      "firstCommitAt": "2026-11-01T22:15:00Z"
+    },
+    {
+      "number": 12,
+      "headRefName": "agent/12-widgets-api",
+      "headSha": "1212121212121212121212121212121212121212",
+      "createdAt": "2026-11-04T16:00:00Z",
+      "mergedAt": "2026-11-05T09:00:00Z",
+      "mergeCommit": "c12c12c12c12c12c12c12c12c12c12c12c12c12c",
+      "firstCommitAt": "2026-11-04T15:30:00Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": 500,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "push",
+      "headSha": "c11c11c11c11c11c11c11c11c11c11c11c11c11c",
+      "headBranch": "main",
+      "createdAt": "2026-11-03T09:00:05Z",
+      "attempts": [{ "attempt": 1, "conclusion": "success", "startedAt": "2026-11-03T09:00:05Z" }]
+    },
+    {
+      "id": 501,
+      "workflow": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "headSha": "1212121212121212121212121212121212121212",
+      "headBranch": "agent/12-widgets-api",
+      "createdAt": "2026-11-05T08:00:00Z",
+      "attempts": [
+        { "attempt": 1, "conclusion": "failure", "startedAt": "2026-11-05T08:00:05Z" },
+        { "attempt": 2, "conclusion": "success", "startedAt": "2026-11-05T08:30:00Z" }
+      ]
+    }
+  ]
+}

@@ -97,19 +97,20 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                        | Owning module                  | Schema                               | Stage 0 check                                 |
-| ------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
-| `.trellis/policy.json`                      | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
-| `.trellis/gate.json`                        | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
-| `.trellis/corrections.jsonl`                | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
-| `.trellis/evidence/<issue>/evidence.json`   | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
-| `.trellis/evidence/<issue>/review.json`     | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
-| `.trellis/baseline.json`                    | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
-| `.agents/skills/verify-<app>/features/*.md` | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
-| Rule table in `AGENTS.md`                   | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
-| `.github/ruleset-main.json`                 | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
-| `.github/repo-settings.json`                | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
-| `.github/CODEOWNERS`                        | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                 |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review`                                 |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)     |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -1449,8 +1450,8 @@ only adds a folder. The Vite/React fixture came first (#161).
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
 git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
-and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows; a later
-K-2 ticket adds a GitHub snapshot.
+and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
+`trellis metrics fetch` (below) writes the GitHub snapshot that later K-2 numbers read.
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1538,6 +1539,67 @@ The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake
 `tokens_per_change` has no data source yet. A ticket that fills a group sets its columns in
 `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place of the
 `not measured:` line.
+
+### GitHub snapshot
+
+`trellis metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+(core: `packages/core/src/github-snapshot.ts`, the schema, and `github-snapshot-api.ts`, the
+mapping of API responses, both pure; HTTP: `packages/cli/src/metrics/github-api.ts`, the only
+product code that talks to the network). Flake rate, lead time and CI minutes need data git does
+not have: a squash merge leaves no branch commits on `main`, and CI runs exist only in the
+GitHub API. This command copies that data into one file; every computation reads the file, so
+the numbers stay reproducible offline and in proofs.
+
+- **Token**: `GITHUB_TOKEN`, else `GH_TOKEN`, from the environment, with read access to pull
+  requests, Actions and contents (in a workflow:
+  `permissions: { contents: read, pull-requests: read, actions: read }`). The CLI never creates
+  or looks one up, never runs `gh`, never prints or writes it, and sends it only in the
+  `Authorization` header to the origin of `--api-url` (default `https://api.github.com`): fetch
+  follows no redirect itself; the command follows one on the same origin (at most 3 in a row) and
+  refuses one, or a `Link` next page, on another origin. `--api-url` must be https, or plain http
+  on `127.0.0.1`, `localhost` or `[::1]` (a local stub); anything else is refused before the
+  token is read.
+- **Calls**, one at a time: GraphQL `pullRequests(states: MERGED)` by update time, newest first,
+  100 per page, until a page's last PR was updated before `--since` (a merge updates a PR);
+  `GET /repos/{o}/{r}/actions/runs?created=>=<since>T00:00:00Z&per_page=100` paged by the `Link`
+  header, and when GitHub counts more than 1000 (its cap per query) one listing per UTC day from
+  the fetch's own day back to `--since` (a single day above 1000 is refused, naming it);
+  `GET …/actions/runs/{id}/attempts/{k}` for every earlier attempt of a re-run. This repository
+  on 2026-11-23, since 2026-11-17: 82 merged PRs and 398 runs, two re-run: 1 + 4 + 2 = 7 calls.
+  Known limit: a merged PR on a later page that is updated while the pages are read (a comment,
+  its branch deleted) moves to the first page and is missed by that fetch; the next fetch has it.
+  A single page (up to 100 PRs updated since `--since`) cannot miss one.
+- **Errors** exit 1 with `metrics fetch: <METHOD> <path>: <status> <message>` (on 401 and 403
+  also the access needed), name the call and key path of a response without the expected fields,
+  and leave an existing snapshot as it was. A **rate limit** (429; 403 with no requests left or a
+  `retry-after`; GraphQL `RATE_LIMITED`) stops the command at once, without retry, naming the
+  reset time. When the PR list and whole UTC days of runs were complete (per-day mode only), it
+  writes them with `since` set to the oldest complete day and says to run again after the reset
+  for the full range; otherwise it writes nothing. A single listing proves no day complete before
+  it ends: GitHub does not document the order of the run list.
+- **Snapshot**, schema 1, validated on read by `parseGithubSnapshot` (strict: an unknown key, a
+  missing one and a wrong value are named by key path):
+
+      { schema: 1, repo: "<owner>/<name>", since: "YYYY-MM-DD", fetchedAt: "<UTC instant>",
+        pulls: [{ number, headRefName, headSha, createdAt, mergedAt, mergeCommit, firstCommitAt }],
+        runs: [{ id, workflow, event, headSha, headBranch, createdAt,
+                 attempts: [{ attempt, conclusion, startedAt }] }] }
+
+  `pulls` holds every PR merged from `since` 00:00Z to `fetchedAt`, sorted by `number`;
+  `headSha` is the PR's head commit at merge, `mergeCommit` the commit on the base branch (null
+  if GitHub has none), `firstCommitAt` the author date of the PR's first commit (null without
+  one). `runs` holds every workflow run created in that range, sorted by `id`; `workflow` is the
+  workflow file's path, `headBranch` null for a run without a branch; `attempts` are 1 to n in
+  order, `conclusion` null while one runs. Keys are written in this order with two-space indent,
+  so two fetches of the same data differ only in `fetchedAt`; the file is written to a temp file
+  and renamed. GitHub clears a run's `pull_requests` once the branch is deleted, so readers match
+  runs to PRs by `headBranch`/`headSha` and the PR's `headRefName`/`headSha` and time range,
+  never by that field.
+
+- **Personal data**: no logins, names or e-mail addresses are requested or stored. The file does
+  hold branch names, commit SHAs and when commits and runs happened, so by default it is written
+  to `.trellis/.cache/metrics/github.json` at the repository root, which git ignores; share or
+  commit it only on purpose.
 
 ## Maturity levels
 

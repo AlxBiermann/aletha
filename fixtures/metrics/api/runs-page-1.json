@@ -1,0 +1,39 @@
+{
+  "total_count": 2,
+  "workflow_runs": [
+    {
+      "id": 501,
+      "name": "gate",
+      "display_title": "feat: widgets API",
+      "path": ".github/workflows/gate.yml",
+      "event": "pull_request",
+      "status": "completed",
+      "head_branch": "agent/12-widgets-api",
+      "head_sha": "1212121212121212121212121212121212121212",
+      "created_at": "2026-11-05T08:00:00Z",
+      "run_attempt": 2,
+      "conclusion": "success",
+      "run_started_at": "2026-11-05T08:30:00Z",
+      "pull_requests": [],
+      "actor": { "login": "octocat" },
+      "triggering_actor": { "login": "octocat" }
+    },
+    {
+      "id": 500,
+      "name": "gate",
+      "display_title": "feat: widgets CLI (#11)",
+      "path": ".github/workflows/gate.yml",
+      "event": "push",
+      "status": "completed",
+      "head_branch": "main",
+      "head_sha": "c11c11c11c11c11c11c11c11c11c11c11c11c11c",
+      "created_at": "2026-11-03T09:00:05Z",
+      "run_attempt": 1,
+      "conclusion": "success",
+      "run_started_at": "2026-11-03T09:00:05Z",
+      "pull_requests": [],
+      "actor": { "login": "octocat" },
+      "triggering_actor": { "login": "octocat" }
+    }
+  ]
+}

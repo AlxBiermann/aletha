@@ -1,0 +1,52 @@
+## fetch: two GraphQL pages (the second ends before --since), one runs page, one earlier attempt
+$ GITHUB_TOKEN=<dummy> trellis metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts) of acme/widgets since 2026-11-01: snapshot.json
+4 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+## 401: the error and the access it needs; the snapshot stays as it was
+$ GITHUB_TOKEN=<dummy> trellis metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: POST /graphql: 401 Bad credentials
+metrics fetch: the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)
+exit 1
+stub saw: POST /graphql
+ok
+
+401: snapshot.json is byte-identical
+
+## a runs response without workflow_runs names the call and the field
+$ GITHUB_TOKEN=<dummy> trellis metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100: the response lacks the expected fields:
+  workflow_runs: required
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+no workflow_runs: snapshot.json is byte-identical
+
+## a redirect to another host is refused; nothing is sent there
+$ GITHUB_TOKEN=<dummy> trellis metrics fetch --repo acme/widgets --since 2026-11-01 --out snapshot.json --api-url <stub>   (cwd: temp dir)
+metrics fetch: GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100: 302 redirect to another host (http://elsewhere.invalid) refused; the token is only sent to the --api-url host
+exit 1
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100
+ok
+
+redirect: snapshot.json is byte-identical
+
+## defaults: the repository of the origin remote, the snapshot under .trellis/.cache/
+$ GITHUB_TOKEN=<dummy> trellis metrics fetch --since 2026-11-01 --api-url <stub>   (cwd: temp dir)
+fetched 3 merged PRs and 2 workflow runs (3 attempts) of acme/widgets since 2026-11-01: .trellis/.cache/metrics/github.json
+4 API calls
+exit 0
+stub saw: POST /graphql, POST /graphql, GET /repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100, GET /repos/acme/widgets/actions/runs/501/attempts/1
+ok
+
+the snapshot equals fixtures/metrics/api/expected-snapshot.json but for fetchedAt; no token, no login
+
+.trellis/.cache/metrics/github.json is git-ignored in this repository
+
+drive metrics-fetch: ok

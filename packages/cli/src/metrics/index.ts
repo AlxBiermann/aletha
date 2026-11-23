@@ -1,18 +1,22 @@
+import { DEFAULT_API_URL, GITHUB_SNAPSHOT_PATH } from "@trellis/core";
 import { Command, Option } from "commander";
 import { CHANGES_FORMATS, runChanges } from "./changes.ts";
 import type { ChangesOptions } from "./changes.ts";
+import { runFetch } from "./fetch.ts";
+import type { FetchOptions } from "./fetch.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
 export { readSummary } from "./summary.ts";
 
 /**
- * `trellis metrics changes [--ref <ref>] [--format text|csv]` and `trellis metrics summary [--ref
- * <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format …]`.
+ * `trellis metrics changes [--ref <ref>] [--format text|csv]`, `trellis metrics summary [--ref
+ * <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format …]` and
+ * `trellis metrics fetch [--repo <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function metricsCommand(): Command {
   const metrics = new Command("metrics").description(
-    "K-2 metrics from git: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)",
+    "K-2 metrics from git and a GitHub snapshot: merged changes, reverts, evidence (definitions: docs/architecture.md, Metrics)",
   );
   metrics
     .command("changes")
@@ -41,6 +45,28 @@ export function metricsCommand(): Command {
     )
     .action((options: SummaryOptions) => {
       process.exitCode = runSummary(options);
+    });
+  metrics
+    .command("fetch")
+    .description(
+      "write a snapshot of merged PRs and Actions runs from the GitHub API (token: GITHUB_TOKEN or GH_TOKEN); the only metrics command that goes online",
+    )
+    .option("--repo <owner/name>", "GitHub repository (default: the origin remote's)")
+    .requiredOption(
+      "--since <YYYY-MM-DD>",
+      "first UTC day: PRs merged and runs created from then on",
+    )
+    .option(
+      "--out <file>",
+      `snapshot file (default: ${GITHUB_SNAPSHOT_PATH} at the repository root)`,
+    )
+    .option(
+      "--api-url <url>",
+      "REST API base URL (GitHub Enterprise Server: https://<host>/api/v3)",
+      DEFAULT_API_URL,
+    )
+    .action(async (options: FetchOptions) => {
+      process.exitCode = await runFetch(options);
     });
   return metrics;
 }
