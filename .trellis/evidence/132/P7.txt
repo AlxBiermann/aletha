@@ -1,0 +1,17 @@
+doctor: claimed tier: isolated (TRELLIS_AGENT_SESSION="isolated")
+doctor: container: no
+doctor: gh on PATH is the session's wrapper: no
+doctor: App token source: none (no readable App config)
+doctor: git common dir inside the checkout: no
+owner credential: token variables other than an installation token: no
+owner credential: stored gh login in the default config dir: yes (AlxBiermann, keyring; the real gh reaches it)
+owner credential: readable gh hosts.yml: yes (/Users/alexanderbiermann/.config/gh/hosts.yml)
+owner credential: macOS keychain item gh:github.com: yes (the item exists; its secret is not read)
+owner credential: git credential helper for https://github.com/ in git's config files: yes (global config; reset inside)
+owner credential: git extra headers for github.com URLs in git's config files: no
+owner credential: netrc entry for github.com: no
+owner credential: ssh agent socket: yes (/var/run/com.apple.launchd.QTybCSwDcj/Listeners)
+owner credential: readable files in ~/.ssh that can be private keys: yes (id_ed25519, kiwari_prod)
+owner credential: Docker daemon socket (it can mount the host's files): no
+doctor: claimed tier isolated does not hold: gh on PATH is not the session's wrapper (tools/identity/bin/gh); this is not a container; the App token source is not the launcher's token file; the git common dir lies outside the checkout; reachable: stored gh login in the default config dir; reachable: readable gh hosts.yml; reachable: macOS keychain item gh:github.com; reachable: git credential helper for https://github.com/ in git's config files; reachable: ssh agent socket; reachable: readable files in ~/.ssh that can be private keys
+doctor: tier none; owner-capable credential reachable: yes
