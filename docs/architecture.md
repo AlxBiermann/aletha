@@ -559,6 +559,28 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
   check refuse them too.
 
+  Since #303 every test and every process it starts with the test's environment runs with Node's
+  compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
+  `trellis-node-compile-cache` under the OS temp dir (`/tmp` on the runner, `$TMPDIR` on macOS),
+  outside the repository and outside git. Node stores V8's compiled code per module, keyed by the
+  module's absolute path and checked against a hash of its source and of the entry itself; it
+  writes an entry to a temporary file and renames it, and keeps one folder per Node version
+  ([Node 24: module compile cache](https://nodejs.org/docs/latest-v24.x/api/module.html#module-compile-cache),
+  `src/compile_cache.cc`). So worktrees that run tests at once share the directory without
+  touching each other's entries, a stale or damaged entry is compiled afresh, and no test result
+  depends on the cache (`tools/gate/checks/test-env.test.mjs`). Almost every test helper builds
+  its child's environment from `process.env` (the `ENV` objects of the CLI tests drop only `GIT_*`
+  and similar variables), so the variable reaches the children; a helper that starts Node from a
+  scratch environment (the `review.mjs hash` call in `tools/evidence.test.mjs`) starts without it.
+  The gain is in starting the CLI from TypeScript sources: on the 10-core arm64 machine at load
+  about 9, `node packages/cli/src/bin.ts policy check` took 209 ms per start without the cache and
+  119 ms warm (ten starts each), a plain `.mjs` tool 64 ms either way; the CLI tests of `map`,
+  `ratchet`, `correct`, `evidence` and `hook` (249 tests, two workers, load 3 to 12) took 32.0 and
+  32.6 s without it and 21.3 and 26.6 s with it, tools tests with plain `.mjs` children no
+  measurable change. On the runner every job starts with an empty cache: the first start of each
+  module pays the cold cost and writes the entry when it exits, every later start in the same job
+  reads it.
+
 - **Base judges PR.** In `gate`, a PR that changes a static check is judged by the default
   branch's version of that check: land a check change before content that relies on it. One
   exception: `agents-md` also accepts `gate:<id>` tokens for ids declared in the `CHECKS` block of
