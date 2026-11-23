@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 324,
+  "reviewer": "omp task Ticket324.Review324",
+  "changedHash": "b65d6b7351fdbd1540bed8c57f37b926888548dc96223733d33d358178de0b66",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/324/evidence.json",
+      "line": null,
+      "summary": "Criterion P5 (`pnpm gate --phase static`) has no recorded run (only P1–P4 and their transcripts exist), so the evidence check will be red at ship; record it with `node tools/evidence.mjs run P5 \"<claim>\" -- pnpm gate --phase static` before shipping.",
+      "resolution": "wontfix: the review-pr skill requires capturing `pnpm gate --phase static` last, after the review is green; it is captured before ship."
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 792,
+      "summary": "The kept reassurance 'a push that changed the diff already dismissed approvals of older heads' no longer covers the newly documented case: after a diff-preserving update the bot's approval carries over to the new head, so an error in the list or verdict step of that run (e.g. after main changed the policy) leaves it standing; say that, and that CODEOWNERS (and ship's red-check disarm) is what holds then.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 784,
+      "summary": "'a retarget to another base' is listed as an example of 'a push that changes the PR's diff', but a retarget is not a push; reword to 'a push or a retarget that changes the PR's diff'.",
+      "resolution": "fixed"
+    }
+  ]
+}
