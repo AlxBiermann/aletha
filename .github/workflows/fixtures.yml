@@ -1,7 +1,8 @@
 name: fixtures
 
 # Reference fixtures (docs/architecture.md, "Reference fixtures"): every folder
-# fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner.
+# fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner
+# (job `fixtures`), and that lockfile is checked against the npm advisory database (job `audit`).
 # Advisory, not a required check: the path filter means it never reports on a PR that does not
 # touch a fixture or this file, and a required check that never reports blocks the merge.
 on:
@@ -15,7 +16,7 @@ on:
       - "fixtures/reference/**"
       - ".github/workflows/fixtures.yml"
   # Weekly and by hand, to catch drift of the runner image (ubuntu-latest moves to new Ubuntu
-  # releases) while no fixture changes.
+  # releases) and advisories published while no fixture changes.
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -111,5 +112,57 @@ jobs:
           last=$(tail -n 1 "$RUNNER_TEMP/smoke.txt")
           if [ "$last" != "smoke ok: $FIXTURE" ]; then
             echo "::error::the smoke of $FIXTURE did not end with 'smoke ok: $FIXTURE' (got: '$last')"
+            exit 1
+          fi
+
+  # Dependency audit of each fixture's own lockfile, as `audit` in gate.yml does for the root
+  # lockfile: nothing is fetched into node_modules and no step gets the token. Each fixture is its
+  # own workspace root, so an advisory that does not apply is ignored in that fixture's protected
+  # pnpm-workspace.yaml (`auditConfig.ignoreGhsas`), never on the command line. Not part of
+  # main-red: a fixture is never shipped, and its advisory should not stop the board.
+  audit:
+    needs: discover
+    # An empty matrix is an error; no fixture means nothing to check.
+    if: needs.discover.outputs.fixtures != '[]'
+    runs-on: ubuntu-latest
+    # pnpm retries an unreachable audit endpoint twice (10 s, then 1 min) before it gives up.
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: ${{ fromJSON(needs.discover.outputs.fixtures) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
+      # exits non-zero after its summary line (its table above names package, advisory and GHSA
+      # link); red without a finding when it exits non-zero without one (registry or audit endpoint
+      # unreachable); red when it exits 0 without one.
+      - name: pnpm audit
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          status=0
+          pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt" || status=$?
+          summary=$(grep -E '^(No known vulnerabilities found|Severity: )' "$RUNNER_TEMP/audit.txt" | tail -n 1 || true)
+          if [ "$status" -ne 0 ] && [ -n "$summary" ]; then
+            echo "::error::fixture $FIXTURE: pnpm audit reports advisories at high or above ($summary); the table above names each package and advisory"
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::fixture $FIXTURE: pnpm audit exited $status without a report, so no finding: the registry or its audit endpoint did not answer, or pnpm failed (its message is above)"
+            exit 1
+          fi
+          if [ -z "$summary" ]; then
+            echo "::error::fixture $FIXTURE: pnpm audit exited 0 without its summary line"
             exit 1
           fi
