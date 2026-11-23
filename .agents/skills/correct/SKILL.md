@@ -1,6 +1,6 @@
 ---
 name: correct
-description: Turn repeated mistakes into enforced structure. Use when a human corrects agent work, a PR is reverted or rejected, main goes red, the same failure happens twice, or when asked to run the correction loop.
+description: Turn repeated mistakes into enforced structure. Use when a human corrects agent work, a PR is reverted or rejected, main goes red, the same failure happens twice, a ticket asks to triage the correction queue, or when asked to run the correction loop.
 ---
 
 # Correct
@@ -13,17 +13,38 @@ Append one line to `.trellis/corrections.jsonl`:
 
 Reuse an existing `class` for the same kind of mistake. The line may ride along in your current PR.
 
-## Enforce, when a class has two entries and no rule
+## Collect and triage, weekly
 
-    jq -s 'group_by(.class)[] | select(length >= 2 and all(.rule == null)) | {class: .[0].class, n: length}' .trellis/corrections.jsonl
+Once a week the owner files a chore ticket for this; nothing runs it on a schedule. Its PR changes
+only `.trellis/corrections.jsonl` and merges without the owner. Details for each step:
+`references/triage.md`.
 
-For each class, create one Ready ticket (label `correction`) that removes it at the highest level
-that works: architecture (one owner, one way, the wrong import fails), then types, then a lint or
-CI check whose message names the fix, then a test, then skill text. `AGENTS.md` prose is for
-judgment calls only.
+1. Queue the new signals:
 
-Its proof criteria must show the new check failing on the cited past mistake
-(`--expect-exit 1` against the reconstructed state) and passing on main.
+       node packages/cli/src/bin.ts correct collect --since "$(jq -r .date .trellis/corrections.jsonl | sort | head -n 1)"
+
+   When the ticket names a GitHub snapshot, collect it too ("Weekly run" in the reference).
+
+2. Take the `unclassified` lines from the top of the queue. For each, open its source and decide:
+   the same mistake as an existing class, a new class named after the mistake, or `dismissed`
+   when it was no mistake. Which lines are the same mistake, and the class name, are your
+   judgment; nothing checks them.
+3. Stop after 25 lines or when none is left. If more wait, file the next triage ticket with
+   `node tools/ticket.mjs new <file>`.
+4. Commit the queue, then continue with the next section.
+
+## Enforce, when a class has two occurrences and no rule
+
+    node packages/cli/src/bin.ts correct report
+
+For each class it prints, choose the highest level that can hold the rule: architecture (one
+owner, one way, the wrong import fails), then types, then a lint or CI check whose message names
+the fix, then a test. Skill text comes last and is no proposal: such a class stays in the queue.
+Write the proposal, prove it with
+`node packages/cli/src/bin.ts correct propose .trellis/proposals/<class>.json`, and file one Ready
+ticket (label `correction`) whose first proof criterion is that command: `references/proposals.md`.
+The correction ticket commits the proposal and its check; the owner merges it, which accepts the
+proposal. `AGENTS.md` prose is for judgment calls only.
 
 When it ships: set `rule` on those entries to the enforcer (for example `gate:lint`) and update the
 rule table in `AGENTS.md`. Delete a row once the mistake cannot happen structurally.

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "class": "detector-misses-equivalent-form",
+  "level": "test",
+  "sources": [
+    "https://github.com/AlxBiermann/trellis/blob/9dce4abeaa95115baada98fae6482b080f720772/.trellis/evidence/49/review.json#finding-1",
+    "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1"
+  ],
+  "failsAt": {
+    "commit": "de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc",
+    "source": "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1"
+  },
+  "check": {
+    "command": "node --input-type=module -e 'import { workflowProblems } from \"./tools/gate/checks/actions-pinned.mjs\"; const p = workflowProblems(\".github/workflows/x.yml\", \"jobs:\\n  a:\\n    runs-on: x\\n    steps:\\n      - { uses: actions/checkout@v7 }\\n\"); process.exit(p.length > 0 ? 0 : 1);'",
+    "files": [],
+    "setup": null
+  },
+  "rule": "tools/gate/checks/actions-pinned.test.mjs"
+}
