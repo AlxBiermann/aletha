@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 343,
+  "hash": "f56f3d5d17f52ddc9bbc079c9388b50977176542707c1df501f98bc0ca4f4e1a",
+  "criteria": "- [ ] **P1** The guard's sequences: three differing reports end in a hand-over block and a release at the fourth stop; identical reports get the hand-over block before the release; `rounds: 1` and `rounds: 5`; a saved state without `handoff`; no red continuation is released from a state with `handoff: false`: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/core/src/stop-guard.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The config refuses `stop.rounds` of `0`, `9`, `1.5` and `\"3\"`, and a `stop.handoff` that is blank, has two lines or holds `{branch}`, each naming the key path: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The hook's case table, with the hand-over step as the last line of the last round's reason and the default next step on the rounds before it: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/cli/src/hook/hook.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The driver drives the sequences against the fixture repo for the four harnesses: `node .agents/skills/verify-trellis/scripts/drive.mjs hook-stop` exits 0 and its output matches `drive hook-stop: ok`.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}
