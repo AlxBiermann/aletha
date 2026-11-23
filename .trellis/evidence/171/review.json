@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 171,
+  "reviewer": "omp task Ticket171.Review171",
+  "changedHash": "e2c67514bfbfe58398e5f2d11bdc7f5945cc451692da048ccb42747530d949c2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 113,
+      "summary": "This feature map is out of date after the merge: it still lists only size and complexity thresholds and says the gate will pass `--admit-new-rules` 'once #171 wires it'. Its `covers` misses `tools/gate/checks/ratchet.mjs`, so map-drift cannot catch this. Describe the `node` preset, the plugin coming from `TRELLIS_ESLINT_PLUGIN`, and admission only when the config changed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/eslint-node-preset.md",
+      "line": 78,
+      "summary": "These lines say 'This repo's own lint does not load the plugin yet: #171 turns the preset on', and lines 61-63 and 103-104 say a gate config 'will load' the bundle; all of this is false once this PR lands. Change them to say that `eslint.config.ratchet.js` loads the promoted bundle now.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/eslint-plugin-bundle.md",
+      "line": 43,
+      "summary": "'This repo's own lint does not load the bundle yet; #171 does' is out of date; say that the `ratchet` check loads it through `TRELLIS_ESLINT_PLUGIN`, as docs/architecture.md now does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 49,
+      "summary": "`configChanged` returns true whenever `git show <mergebase>:eslint.config.ratchet.js` fails for any reason (a missing object, a broken repo), not only when the file is absent there, so the admission flag fails open. Check absence explicitly (`git cat-file -e`), or use `git diff --quiet <mergebase> -- eslint.config.ratchet.js`, which has the same meaning as `changedFiles` in tools/lib/git.mjs, and pass the flag only on its exit code 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/run.mjs",
+      "line": 189,
+      "summary": "For a new `node` preset violation, the `ratchet` check's generic `fix:` line still says to 'split the function or file'. It is protected and outside the ticket's Scope, and the summary names the gap; still, a follow-up should make it point at the rule's own `Fix:` line and at admission through a change to the config.",
+      "resolution": "ticket:#310"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.test.mjs",
+      "line": 349,
+      "summary": "No test covers a config that is absent at the merge base (counts as changed), and no test checks that the extended result-line regex rejects bundle output with `ratchet base: new rule … admitted` lines but no `ratchet base ok:` line. Add both rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 32,
+      "summary": "Nothing imports `PLUGIN_ENV`, so it is a new export without an importer. Drop the `export`, or use it in ratchet.test.mjs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.mjs",
+      "line": 137,
+      "summary": "`main(['update'])` calls `configChanged` before ESLint runs. If the working tree has no `eslint.config.ratchet.js` but the merge base has one, the unguarded `readFileSync` throws ENOENT instead of giving a clear error; let ESLint fail first or guard the read.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/baseline.json",
+      "line": null,
+      "summary": "The documented limit that `trellis/no-imperative-timers` stays 'new' could be closed now: record it in the baseline's `cleared` list, so a later trivial change to the config cannot quietly admit timers added in the same PR.",
+      "resolution": "wontfix: the baseline is outside this ticket's intent (it changes only for existing violations, none here) and `ratchet update` never writes `cleared` for a rule without counts; the limit is documented and #283 tracks admission"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 119,
+      "summary": "This says 'the gate passes the flag (to `check` and `update`)', but the gate only runs `check`. `update` gets the flag from `node tools/gate/checks/ratchet.mjs update`, so say 'the gate check and `ratchet.mjs update` pass the flag'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/171/summary.md",
+      "line": null,
+      "summary": "The Risks bullet about the generic `fix:` line could name its follow-up ticket #310, so the owner can see the deferral is tracked.",
+      "resolution": "fixed"
+    }
+  ]
+}
