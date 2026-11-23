@@ -1,0 +1,7 @@
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (462886 bytes, sha256 07512960bd29e64ea662ede611e1c536e7ab3ec8fe9c29fcc7525ea3a73851a5; rolldown 1.2.19)
+promote: tools/vendor/eslint-plugin.mjs differs from a fresh build of packages/eslint-plugin/src/index.ts (rolldown 1.2.19)
+  committed: 10230 bytes, sha256 972c57a2413c96428bcd80b046dc825c36cae0bb5158ef85348f206d027dd794
+  fresh:     10254 bytes, sha256 c88f5bb439e418a303f2a0ccbbf6139ef2cdca545aa664a1178474cfeb6eccb6
+  fix: run `pnpm promote` and commit the bundle in a promote PR
+[ELIFECYCLE] Command failed with exit code 1.

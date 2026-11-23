@@ -1,0 +1,115 @@
+name: fixtures
+
+# Reference fixtures (docs/architecture.md, "Reference fixtures"): every folder
+# fixtures/reference/<name>/ installs from its own lockfile, builds and starts on a clean runner.
+# Advisory, not a required check: the path filter means it never reports on a PR that does not
+# touch a fixture or this file, and a required check that never reports blocks the merge.
+on:
+  pull_request:
+    paths:
+      - "fixtures/reference/**"
+      - ".github/workflows/fixtures.yml"
+  push:
+    branches: [main]
+    paths:
+      - "fixtures/reference/**"
+      - ".github/workflows/fixtures.yml"
+  # Weekly and by hand, to catch drift of the runner image (ubuntu-latest moves to new Ubuntu
+  # releases) while no fixture changes.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+# Runs PR code (each fixture's packages and smoke.mjs): nothing here is worth stealing. No secret,
+# no cache, a read-only token that no step gets and checkout does not persist.
+permissions:
+  contents: read
+
+# Only pull-request runs cancel each other: a push to main and the weekly run share the ref and
+# must both keep their verdict.
+concurrency:
+  group: fixtures-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      fixtures: ${{ steps.list.outputs.fixtures }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /fixtures/reference/*/package.json
+      # A JSON array of folder names; fails closed on a name that is not lower-case kebab-case, so
+      # nothing odd reaches the matrix.
+      - name: List the fixtures
+        id: list
+        shell: bash
+        run: |
+          set -euo pipefail
+          names=()
+          for manifest in fixtures/reference/*/package.json; do
+            [ -e "$manifest" ] || continue
+            name=$(basename "$(dirname "$manifest")")
+            if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+              echo "::error::fixture folder '$name' is not lower-case kebab-case"
+              exit 1
+            fi
+            names+=("\"$name\"")
+          done
+          list="[$(IFS=,; echo "${names[*]-}")]"
+          echo "fixtures: $list"
+          echo "fixtures=$list" >> "$GITHUB_OUTPUT"
+
+  fixtures:
+    needs: discover
+    # An empty matrix is an error; no fixture means nothing to check.
+    if: needs.discover.outputs.fixtures != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: ${{ fromJSON(needs.discover.outputs.fixtures) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # pnpm's version from the root package.json; every fixture names the same `packageManager`.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache: an entry a PR run saved could plant code in a later run's store.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Each fixture is its own pnpm workspace root (its own pnpm-workspace.yaml), so this installs
+      # the fixture and nothing of the root workspace. No lifecycle scripts: none of the pinned
+      # packages needs one, native parts come as optional platform packages.
+      - name: Install
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: pnpm --dir "fixtures/reference/$FIXTURE" install --frozen-lockfile --ignore-scripts
+      # For the Electron fixture to come: Ubuntu 24.04 and later restrict unprivileged user
+      # namespaces, which Electron's sandbox needs. Idempotent.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Fail closed: green only when the smoke's last line is `smoke ok: <fixture>`.
+      - name: Smoke
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+          CI: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -o pipefail
+          xvfb-run -a pnpm --dir "fixtures/reference/$FIXTURE" run smoke 2>&1 | tee "$RUNNER_TEMP/smoke.txt"
+          last=$(tail -n 1 "$RUNNER_TEMP/smoke.txt")
+          if [ "$last" != "smoke ok: $FIXTURE" ]; then
+            echo "::error::the smoke of $FIXTURE did not end with 'smoke ok: $FIXTURE' (got: '$last')"
+            exit 1
+          fi

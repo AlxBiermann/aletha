@@ -12,13 +12,22 @@ status: verified
 
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }] }`;
-  each check has `run` or `use` (below); `budgetSeconds`, `fix`, `files`, `changed`, `dir` and
-  `base` optional. At least one check, unique ids, no
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>" } }`;
+  each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `files`, `changed`,
+  `dir`, `base` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix` and `changed` not blank and without a NUL byte; `files` at least one
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
   the pure planning (`planCheck`) are in `packages/core/src/gate-config.ts`.
+- `stop` is for `trellis hook stop` (feature map `hook-stop`), which ends the reason of a blocked
+  stop with `stop.next`; `gate run` validates it and otherwise ignores it. `stop` is an object with
+  the one key `next`: not blank, no NUL byte, one line (a `\n` or `\r` is refused with
+  `stop.next: must be one line`), and no `{name}` (word characters, `.`, `-` between braces) but
+  `{issue}` (`stop.next: unknown placeholder {pr}; only {issue} is replaced`); braces around other
+  text, and `<question>`, stay text. An unknown key under `stop` is refused at `stop`, a `stop`
+  that is not an object at `stop`. `stopNext(config, issue)` (core) returns the text with every
+  `{issue}` replaced by the number, literally (`$&` stays `$&`). A refused `stop` refuses the
+  whole run before any check, like every other config problem.
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
   `use` is `trellis/map-lint` or `trellis/map-drift`; any other value is refused at
@@ -46,6 +55,25 @@ status: verified
   runs, also after a red one.
 - `--only a,b` runs only the named checks, still in file order; ids are trimmed and empty entries
   dropped.
+- Phases, Stage 0's split (`tools/gate/run.mjs`, `docs/architecture.md` "Phases"): a `run` check
+  may say `"phase": "static"` (it reads the tree as data and runs none of its code) or `"exec"`
+  (it runs the tree's code, like tests). Any other value is refused at `checks.<i>.phase`
+  (`must be one of static, exec`). A check without `phase` counts as `exec`: fail safe, because
+  the judging CI job runs only `--phase static` on a PR's tree, so a check nobody classified must
+  be treated as running PR code and never runs there; a forgotten key can drop a check from that
+  job, never make it execute what it judges. Built-ins (`use`) are always `static` (they run only
+  the CLI that runs the gate, and git) and refuse a `phase` key, also `"static"`
+  (`not allowed with use; a built-in is static`). `checkPhase(check)` (core) returns the phase.
+- `--phase static|exec` runs only the checks of that phase, in file order; without it every check
+  of both phases runs (the stop hook passes none). With `--only` the two intersect; a selection
+  with no check is refused before anything runs: with `--only` in Stage 0's words, each `--only`
+  id as given (in that order, a repeated id as often as given) with its phase
+  (`--phase static with --only selects no check (executes is exec, undeclared is exec)`), without
+  it each check of the file (`--phase exec selects no check (feature-map is static)`), so a judging
+  job that ran nothing cannot pass. An unknown value (also an empty one) is refused before the
+  config is read: `unknown phase "later"; valid: static, exec`. `--changed` then decides per
+  selected check; the budget starts with the first selected check and covers only the selection;
+  a built-in needs the CLI entry script only when the selection holds one.
 - `--changed [--base <ref>]` (base default `refs/remotes/origin/main`): the changed files are
   those `git diff --name-only -z --no-renames --diff-filter=d <merge base of base and HEAD>`
   lists (committed and uncommitted, deletions left out, a rename under its new name) plus untracked
@@ -82,13 +110,14 @@ status: verified
   (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or invalid
   file (`gate config invalid: <path>`, then one indented line per problem, `<key.path>: <message>`
   for schema issues, a duplicate id naming both indexes); an `--only` list with an unknown id or
-  no id (`unknown check id(s): <ids or (none given)>; valid: <ids>`); a bad `--budget`
+  no id (`unknown check id(s): <ids or (none given)>; valid: <ids>`); an unknown `--phase` or one
+  that selects no check (above); a bad `--budget`
   (`gate: --budget must be a whole number of seconds, at least 1, not <value>`); `--base` without
   `--changed`; and for `--changed`: no git work tree, a working directory below its top level, a
   base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner for the `hook` module:
-  `runGate(configPath, { cwd, only, env, changed, base, budgetSeconds, cliEntry })` returns a
+  `runGate(configPath, { cwd, only, phase, env, changed, base, budgetSeconds, cliEntry })` returns a
   promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal text, also
   when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]` names the CLI.
 
@@ -107,7 +136,9 @@ Run `node .agents/skills/verify-trellis/scripts/drive.mjs gate-run`. It copies `
 exits 1 and has `fix: make it green`; `invalid.json`, whose second check has no `run`;
 `changed.json` with `docs` on `**/*.md`, whose `changed` prints its arguments one per line and
 exits 1, and `code` on `**/*.ts`; `slow.json` with `budgetSeconds: 1`, `slow` waiting 30 s and
-`after`) into a `trellis-verify-*` temp directory and asserts the whole output and exit code of:
+`after`; `phases.json` with `reads` (`phase: "static"`), `executes` (`phase: "exec"`) and
+`undeclared` (no phase); `phase-invalid.json` with a `phase` on a built-in and `phase: "later"`)
+into a `trellis-verify-*` temp directory and asserts the whole output and exit code of:
 the green report; the red report; the refusal of `invalid.json` naming `checks.1.run`; the refusal
 without a config; with `red.json` copied to `.trellis/gate.json`, `--only always-green` green and
 `--only always-red,always-green` in file order; `--only nope` and `--only ,` refused. Then it
@@ -126,7 +157,12 @@ with `builtins.json` and `drift.json` copied in: `map lint` and `trellis/map-lin
 fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drift` and
 `trellis/map-drift` green, also with `--changed` (run, not skipped); after a committed change to
 `src/greet/index.js` both red, the same way. In the first copy it also asserts the refusals of
-`run` with `use`, an unknown `use`, `dir` on `trellis/map-drift` and `files` with `use`.
+`run` with `use`, an unknown `use`, `dir` on `trellis/map-drift` and `files` with `use`, and the
+phases: `--phase static` runs `reads`, `--phase exec` runs `executes` and `undeclared`, no
+`--phase` runs all three, `--phase exec --only reads,undeclared` runs `undeclared`,
+`--phase static --only executes,undeclared` and `--phase later` are refused, `phase-invalid.json`
+is refused at `checks.0.phase` and `checks.1.phase`, and `--phase exec` on `builtins.json` is
+refused because its built-in is static.
 
 ## Gotchas
 
@@ -148,7 +184,13 @@ fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drif
   counted. Checks run one after another, never in parallel.
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
   skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
-  `fail` results whose output is the reason line.
+  `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`
+  (ids and phases) into a config and compares, for both phases with and without `--only`, the
+  product's report with Stage 0's for the checks Stage 0's `selectChecks` picks, and both
+  runners' refusals of an empty selection and of an unknown phase.
+- Without `--only`, a phase that selects nothing is refused in the product's own words
+  (`--phase exec selects no check (…)`); Stage 0 refuses that case too, with its `--only` text and
+  an empty list, which its fixed registry never reaches.
 - Commands are shell text: a `node -e` script in a fixture is wrapped in double quotes, so it must
   not contain `$`, `"` or a backtick. Fixture commands use `node -e` so they behave the same on
   macOS and Linux.

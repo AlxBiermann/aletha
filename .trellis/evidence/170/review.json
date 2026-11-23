@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 170,
+  "reviewer": "omp task Ticket170.Review170 (round 1, d7334f7), Ticket170.ReReview170 (round 2, 2b11008)",
+  "changedHash": "a019298cfcb67eb5cbd37efe966fe003bf0749f09fabe93603e1900404e5c773",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 116,
+      "summary": "The control case only checks that importing the sources under `--no-experimental-strip-types` exits non-zero, but the feature map (eslint-plugin-bundle.md:58) says it requires `ERR_UNKNOWN_FILE_EXTENSION`, so any unrelated failure would also pass the control; fail unless the extracted `code` is `ERR_UNKNOWN_FILE_EXTENSION`, or change the map to say only 'fails'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 44,
+      "summary": "`describePlugin` calls `JSON.parse(run.stdout)` without a guard (checklist 10), so stray stdout throws a bare SyntaxError instead of a labelled failure; wrap it the way `parseMessages` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 10,
+      "summary": "The driver hard-codes `\"tools/vendor/eslint-plugin.mjs\"` again even though `tools/promote.mjs` now exports `PLUGIN_BUNDLE` for exactly this (checklist 13); import it, or note why a driver must not import from `tools/`.",
+      "resolution": "wontfix: the driver contract has drivers import their helpers only from ../scripts/drive.mjs, and the fixture config must name the bundle path literally anyway."
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/eslint-node-preset.md",
+      "line": 62,
+      "summary": "'a gate config loads the promoted bundle … instead' is written in the present tense, but no gate config loads it until #171 (the same file says so at line 78); write 'will load (#171)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/170/summary.md",
+      "line": 25,
+      "summary": "The fix this risk gives is wrong. After a merge of `main`, a branch whose old-bundle `ratchet update` dropped a fixed rule keeps the drop: git's three-way merge keeps the branch's deletion. The new `ratchet update` then puts in `cleared` only rules that the working baseline still knows (`clearedRules(before, …)` in packages/core/src/baseline.ts), so `node tools/gate/checks/ratchet.mjs update` writes nothing and `check --base` stays red. I reproduced this in a temp repo with the vendored bundle: `update` printed 'unchanged' and the check still exited 1. Fix: tell affected branches to run `git checkout origin/main -- .trellis/baseline.json` and then `node tools/gate/checks/ratchet.mjs update`, which writes `\"cleared\"` and turns the check green. I checked that sequence too: exit 0. The other choice is to add the rule to `\"cleared\"` by hand.",
+      "resolution": "fixed"
+    }
+  ]
+}

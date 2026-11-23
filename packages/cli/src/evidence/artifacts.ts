@@ -1,0 +1,91 @@
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import {
+  chapterFileRefusal,
+  evidenceBundlePath,
+  fileRefusal,
+  noRunRefusal,
+  plannedArtifacts,
+  printedArtifacts,
+  upsertRun,
+  videoChapters,
+  videoChaptersPath,
+} from "@trellis/core";
+import type { ArtifactFileState, EvidenceArtifact, EvidenceRun } from "@trellis/core";
+import { readTranscript, writeBundle } from "./bundle.ts";
+import { EvidenceFailure } from "./repo.ts";
+
+// `trellis evidence artifacts <P-id>`: the file system half. The rules and refusal texts are
+// `core/src/evidence-artifacts.ts`; this reads the transcript, the files and the chapter files,
+// and writes the bundle only once every artifact passed.
+
+/** What the file system says about `path` in the repo at `root`, whose real path is `realRoot`. */
+function fileState(root: string, realRoot: string, path: string): ArtifactFileState {
+  const file = join(root, path);
+  let stat;
+  try {
+    stat = lstatSync(file);
+  } catch {
+    return { kind: "missing" };
+  }
+  if (stat.isSymbolicLink()) return { kind: "symlink" };
+  if (!stat.isFile()) return { kind: "other" };
+  const inside = relative(realRoot, realpathSync(file));
+  if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    return { kind: "outside" };
+  }
+  return { kind: "file", bytes: stat.size };
+}
+
+/** The text of `file`, or null when it cannot be read as a file. */
+function readText(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The report line of `artifact` of run `id`, or an `EvidenceFailure` with its refusal. */
+function checkedLine(
+  root: string,
+  realRoot: string,
+  id: string,
+  artifact: EvidenceArtifact,
+): string {
+  const refusal = fileRefusal(id, artifact, fileState(root, realRoot, artifact.path));
+  if (refusal !== null) throw new EvidenceFailure(refusal);
+  const line = `artifact: ${id} ${artifact.kind} ${artifact.path}`;
+  if (artifact.kind !== "video") return line;
+  const file = videoChaptersPath(artifact.path);
+  const fileProblem = chapterFileRefusal(id, artifact.path, fileState(root, realRoot, file));
+  if (fileProblem !== null) throw new EvidenceFailure(fileProblem);
+  const chapters = videoChapters(id, artifact.path, readText(join(root, file)));
+  if ("refusal" in chapters) throw new EvidenceFailure(chapters.refusal);
+  return `${line} (${String(chapters.chapters)} chapter${chapters.chapters === 1 ? "" : "s"})`;
+}
+
+/**
+ * Records the files that the transcript of run `id` names in `artifact:` lines as its
+ * `artifacts[]`, replacing an earlier list, and returns one report line per entry. `runs` is the
+ * validated bundle of `issue` in the repo at `root`. Any refusal throws an `EvidenceFailure`
+ * before anything is written.
+ */
+export function registerArtifacts(
+  root: string,
+  issue: number,
+  id: string,
+  runs: readonly EvidenceRun[],
+): string[] {
+  const run = runs.find((r) => r.id === id);
+  if (run === undefined) throw new EvidenceFailure(noRunRefusal(id, evidenceBundlePath(issue)));
+  const transcript = readTranscript(root, run.transcript) ?? "";
+  const printed = printedArtifacts(transcript, stripVTControlCharacters);
+  const planned = plannedArtifacts(id, run.transcript, printed, runs);
+  if ("refusal" in planned) throw new EvidenceFailure(planned.refusal);
+  const realRoot = realpathSync(root);
+  const lines = planned.artifacts.map((a) => checkedLine(root, realRoot, id, a));
+  writeBundle(root, issue, upsertRun(runs, { ...run, artifacts: planned.artifacts }));
+  return lines;
+}

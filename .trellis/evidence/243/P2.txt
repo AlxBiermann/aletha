@@ -1,0 +1,4 @@
+✔ executes
+✔ undeclared
+
+gate: GREEN

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 250,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "This repo's history up to 788349d gives the measured totals",
+      "command": "node packages/cli/src/bin.ts metrics changes --ref 788349d11eca09d1d7abe1c15c1f450fde1a847f",
+      "expectExit": 0,
+      "expectOutput": "^71 changes, 70 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P1.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P2",
+      "claim": "The CSV has the contract header and marks #28 as a change without evidence",
+      "command": "node packages/cli/src/bin.ts metrics changes --ref 788349d11eca09d1d7abe1c15c1f450fde1a847f --format csv",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens\\n[\\s\\S]*^2026-11-17T21:19:14Z,[0-9a-f]{40},28,change,no,,no,,,,,,,,$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P2.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P3",
+      "claim": "The driver's history gives every expected row and the totals",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "^4 changes, 2 with evidence, 1 with media evidence, 1 reverted, 1 unresolved reverts$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P3.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P4",
+      "claim": "An unknown ref is refused",
+      "command": "node packages/cli/src/bin.ts metrics changes --ref no-such-ref",
+      "expectExit": 1,
+      "expectOutput": "no-such-ref",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/250/P4.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P5",
+      "claim": "An unknown format is refused",
+      "command": "node packages/cli/src/bin.ts metrics changes --format xml",
+      "expectExit": 1,
+      "expectOutput": "--format[\\s\\S]*xml",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/250/P5.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P6",
+      "claim": "The rules are unit-tested",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics.test.ts packages/cli/src/metrics",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P6.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P7",
+      "claim": "A shallow clone is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "^metrics changes: this repository is a shallow clone",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P7.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/250/P8.txt",
+      "sourceHash": "6d9d9112aa39d79c4e2541feca95f6ad4032c00f4b8dd0ec9b4447f90b36034d",
+      "changeHash": "844a4690e908dfb81fa04a826135759669a850a299f736aa5c6dad11151c9e7c"
+    }
+  ]
+}

@@ -3,9 +3,13 @@ import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
+  stopNext,
 } from "./index.ts";
 
 const lint = { id: "lint", run: "pnpm lint", fix: "pnpm lint --fix" };
@@ -118,6 +122,88 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
     expect(issuesOf({ schema: 1, budgetSeconds: "120", checks: [lint] })[0]).toMatch(
       /^budgetSeconds: /,
     );
+  });
+});
+
+describe("parseGateConfig and stopNext: stop", () => {
+  const withStop = (stop: unknown) => ({ schema: 1, checks: [lint], stop });
+  const next = 'Ship it. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
+
+  it("accepts stop with a next holding {issue} and <question>, and a config without stop", () => {
+    expect(parseGateConfig(withStop({ next }))).toEqual(withStop({ next }));
+    expect(parseGateConfig({ schema: 1, checks: [lint] }).stop).toBeUndefined();
+  });
+
+  it("refuses a blank, non-string or multi-line next at stop.next", () => {
+    expect(issuesOf(withStop({ next: "  " }))).toEqual(["stop.next: must not be blank"]);
+    expect(issuesOf(withStop({ next: 7 }))[0]).toMatch(/^stop\.next: .*string/);
+    expect(issuesOf(withStop({ next: "fix it\nthen ship" }))).toEqual([
+      "stop.next: must be one line",
+    ]);
+    expect(issuesOf(withStop({ next: "fix it\r" }))).toEqual(["stop.next: must be one line"]);
+    expect(issuesOf(withStop({ next: "a\0b" }))).toEqual([
+      "stop.next: must not contain a NUL byte",
+    ]);
+  });
+
+  it("refuses a placeholder other than {issue} in stop.next, naming each once", () => {
+    expect(issuesOf(withStop({ next: "see PR {pr}" }))).toEqual([
+      "stop.next: unknown placeholder {pr}; only {issue} is replaced",
+    ]);
+    expect(issuesOf(withStop({ next: "{Issue} {pr} {issue} {pr} {}" }))).toEqual([
+      "stop.next: unknown placeholders {Issue}, {pr}, {}; only {issue} is replaced",
+    ]);
+    // Braces around anything but a name are text: a JSON example stays allowed.
+    expect(parseGateConfig(withStop({ next: 'write { "a": 1 } to it' })).stop?.next).toBe(
+      'write { "a": 1 } to it',
+    );
+  });
+
+  it("refuses an unknown key under stop and a stop that is not an object", () => {
+    expect(issuesOf(withStop({ next, then: "x" }))[0]).toMatch(/^stop: .*"then"/);
+    expect(issuesOf(withStop({}))[0]).toMatch(/^stop\.next: /);
+    expect(issuesOf(withStop("ship"))[0]).toMatch(/^stop: .*object/);
+  });
+
+  it("stopNext replaces every {issue} literally and is undefined without stop", () => {
+    const config = parseGateConfig(withStop({ next: "$& $' `x` $(y) {issue}/{issue}" }));
+    expect(stopNext(config, 42)).toBe("$& $' `x` $(y) 42/42");
+    expect(stopNext(parseGateConfig({ schema: 1, checks: [lint] }), 42)).toBeUndefined();
+  });
+});
+
+describe("parseGateConfig and checkPhase: phase", () => {
+  const config = (...checks: object[]) => ({ schema: 1, checks });
+
+  it("accepts static and exec on run checks; an undeclared check is exec, a built-in static", () => {
+    const input = config(
+      { ...lint, phase: "static" },
+      { ...test, phase: "exec" },
+      { id: "undeclared", run: "true" },
+      { id: "feature-map", use: "trellis/map-lint" },
+    );
+    const parsed = parseGateConfig(input);
+    expect(parsed).toEqual(input);
+    expect(parsed.checks.map(checkPhase)).toEqual(["static", "exec", "exec", "static"]);
+    expect(GATE_PHASES).toEqual(["static", "exec"]);
+  });
+
+  it("refuses any other phase value at its key path, listing the valid ones", () => {
+    for (const phase of ["later", "Static", "", null, 1]) {
+      expect(issuesOf(config({ ...lint, phase }))).toEqual([
+        "checks.0.phase: must be one of static, exec",
+      ]);
+    }
+    expect(isGatePhase("static")).toBe(true);
+    expect(isGatePhase("toString")).toBe(false);
+  });
+
+  it("refuses a phase on a built-in, also the phase it has anyway", () => {
+    for (const phase of ["static", "exec"]) {
+      expect(issuesOf(config({ id: "feature-map", use: "trellis/map-lint", phase }))).toEqual([
+        "checks.0.phase: not allowed with use; a built-in is static",
+      ]);
+    }
   });
 });
 

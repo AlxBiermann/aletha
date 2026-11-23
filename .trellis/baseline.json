@@ -75,9 +75,7 @@
       "complexity": 2
     },
     "tools/ticket.mjs": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1
+      "max-lines": 1
     },
     "tools/ticket/body.mjs": {
       "complexity": 2

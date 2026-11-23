@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 243,
+  "reviewer": "omp task Ticket243.Review243",
+  "changedHash": "4f354c150d39f0e05bb3c6a9abeb6e7e34f4488b1e8ff181bdb51a963d1a56fa",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 117,
+      "summary": "When --phase selects nothing, the refusal builds its list from the deduplicated `named` checks, so `--only reads,reads` prints `(reads is static)` where Stage 0 prints each given id, `(reads is static, reads is static)`; build the list from `only` itself, or have the feature map (line 70) say that repeated ids are listed once.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": null,
+      "summary": "The ticket says a built-in needs the CLI entry only when the selection holds one, but no test covers that: add a runGate case with a built-in plus an exec run check, `phase: \"exec\"` and no cliEntry, and expect it to run instead of refusing.",
+      "resolution": "fixed"
+    }
+  ]
+}

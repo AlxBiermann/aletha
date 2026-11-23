@@ -2,6 +2,7 @@ import { stripVTControlCharacters } from "node:util";
 import {
   evidenceBundlePath,
   evidenceTranscriptPath,
+  isProofId,
   renderEvidenceSummary,
   runFailure,
   upsertRun,
@@ -9,6 +10,7 @@ import {
 import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
 import { Command } from "commander";
 import { UsageError, parseRunArgs } from "./args.ts";
+import { registerArtifacts } from "./artifacts.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
 import { EvidenceFailure, sourceHash, ticketBranch } from "./repo.ts";
@@ -16,7 +18,8 @@ import { EvidenceFailure, sourceHash, ticketBranch } from "./repo.ts";
 const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   trellis evidence rerun [--check]
-  trellis evidence summary`;
+  trellis evidence summary
+  trellis evidence artifacts <P-id>`;
 
 /** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
 function noBranch(pattern: string): string {
@@ -129,6 +132,18 @@ function rerunEvidence(check: boolean): number {
   return 0;
 }
 
+/** Registers the media run `id` printed as its `artifacts[]`; one line per entry. */
+function registerEvidenceArtifacts(id: string | undefined): number {
+  if (id === undefined || !isProofId(id)) {
+    throw new UsageError(
+      `proof id must look like P1, got ${id === undefined ? "none" : `"${id}"`}`,
+    );
+  }
+  const { issue, root } = ticketRepo();
+  for (const line of registerArtifacts(root, issue, id, loadRuns(root, issue))) console.log(line);
+  return 0;
+}
+
 function summarizeEvidence(): number {
   const { issue, root } = ticketRepo();
   const runs = loadRuns(root, issue);
@@ -160,7 +175,7 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `trellis evidence run|rerun|summary`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `trellis evidence run|rerun|summary|artifacts`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
  * ancestor command.
  */
@@ -192,6 +207,15 @@ export function evidenceCommand(): Command {
     .description("print the bundle as Markdown for a PR body")
     .action(() => {
       process.exitCode = exitCodeOf("summary", summarizeEvidence);
+    });
+  evidence
+    .command("artifacts")
+    .description(
+      "record the screenshots, videos and traces a run's transcript names in `artifact:` lines as its artifacts",
+    )
+    .argument("[P-id]", "the proof id whose transcript names the files")
+    .action((id: string | undefined) => {
+      process.exitCode = exitCodeOf("artifacts", () => registerEvidenceArtifacts(id));
     });
   return evidence;
 }

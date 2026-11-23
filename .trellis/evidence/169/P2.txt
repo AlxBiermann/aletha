@@ -1,0 +1,4 @@
+ratchet update --init: wrote .trellis/baseline.json, 2 violation(s) in 2 file(s)
+admitted: prefer-const 1 count(s) in 1 file(s)
+ratchet update: wrote .trellis/baseline.json, 0 count(s) lowered, 1 new rule(s) admitted, 3 violation(s) remain
+ratchet update --admit-new-rules: no new rule: every rule in three-violations.json is known to .trellis/baseline.json; nothing written (`trellis ratchet update` lowers counts)

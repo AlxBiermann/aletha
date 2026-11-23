@@ -15,7 +15,10 @@ export function capReport(report: string): string {
   return [...head, `… ${String(omitted)} more lines`, lines.at(-1)].join("\n");
 }
 
-/** The next step after a red gate on the ticket branch of issue `issue`. */
+/**
+ * The next step after a red gate on the ticket branch of issue `issue` when the gate config names
+ * none (`stop.next`), or cannot be read.
+ */
 export function ticketNext(issue: number): string {
   return (
     "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
