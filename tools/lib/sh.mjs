@@ -41,3 +41,8 @@ export function run(cmd, args = [], opts = {}) {
   if (result.status === null) return done(1, `${sep}${cmd}: killed by ${result.signal}`);
   return done(result.status);
 }
+
+/** Blocks this process for `ms` milliseconds (the ticket tools' polls and re-reads). */
+export function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}

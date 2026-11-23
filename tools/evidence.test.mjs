@@ -237,8 +237,8 @@ describe("rerun keeps unchanged runs", () => {
   });
 });
 
-describe("capture refuses a proof that runs the test suite", () => {
-  it("refuses `pnpm gate` before it runs and writes nothing; a static gate is captured; rerun --check still re-runs an earlier whole-gate run", () => {
+describe("capture and rerun refuse a suite-running proof", () => {
+  it("refuses `pnpm gate` before it runs and writes nothing; a static gate is captured; rerun --check and rerun refuse a bundle edited to a whole-gate run before any proof runs", () => {
     const scratch = scratchBundle();
     const bin = mkdtempSync(join(tmpdir(), "trellis-fake-pnpm-"));
     try {
@@ -262,10 +262,23 @@ describe("capture refuses a proof that runs the test suite", () => {
       const bundle = JSON.parse(scratch.files().bundle);
       bundle.runs[2].command = "pnpm gate";
       writeFileSync(join(scratch.repo, bundlePath(7)), `${JSON.stringify(bundle, null, 2)}\n`);
-      const check = scratch.evidence(["rerun", "--check"], env);
-      expect(check.status).toBe(0);
-      expect(check.stdout).toContain("✔ P3 exit 0");
-      expect(readFileSync(ran, "utf8")).toBe("pnpm gate --phase static\npnpm gate\n");
+      const edited = scratch.files();
+      const counted = scratch.counter();
+      for (const args of [["rerun", "--check"], ["rerun"]]) {
+        const rerun = scratch.evidence(args, env);
+        expect(rerun.status).toBe(1);
+        expect(rerun.stdout).toBe("");
+        expect(rerun.stderr).toContain(
+          "evidence rerun: refused, nothing re-run:\n.trellis/evidence/7/evidence.json: P3: runs the test suite on this tree (`pnpm gate`)",
+        );
+        expect(rerun.stderr).toContain(
+          're-capture it with node tools/evidence.mjs run P3 "<claim>" -- <command>, the command: `pnpm gate --phase static` (every static check) or specific tests by path',
+        );
+        // No proof ran: neither the fake pnpm nor P1 and P2, which count their runs.
+        expect(readFileSync(ran, "utf8")).toBe("pnpm gate --phase static\n");
+        expect(scratch.counter()).toBe(counted);
+        expect(scratch.files()).toEqual(edited);
+      }
     } finally {
       scratch.cleanup();
       rmSync(bin, { recursive: true, force: true });
