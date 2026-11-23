@@ -38,7 +38,7 @@ export default [
     rules: {
       ...THRESHOLDS,
       ...trellis.configs.node.rules,
-      // Off by owner decision (#16): on, every new file would have to stay comment-free.
+      // Off until the owner decides (#16): on, every new file would have to stay comment-free.
       "trellis/no-comments": "off",
     },
   },
