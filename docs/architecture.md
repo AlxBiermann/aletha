@@ -781,7 +781,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     - **Withdrawal.** On a human verdict the job dismisses every `APPROVED` review by
       `github-actions[bot]` (never another reviewer's) before it labels the PR and fails; a failed
       list or dismissal is an `::error::`, the label is still set, the check is red either way. A
-      push that changes the PR's diff (a new commit, a conflict resolved in a merge, a retarget to
+      push or a retarget that changes the PR's diff (a new commit, a conflict resolved in a merge,
       another base) makes the ruleset dismiss every approval, the owner's included; a merge of
       `main` that leaves the diff unchanged ("Update branch", `ship`'s catch-up) keeps them: the
       owner's approval on #211 and the bot's on #271 and #311 moved to the update's head, as
@@ -790,8 +790,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       says ("Facts"). The new run judges the new head, and a push that removes a protected change
       again gets a new bot approval and loses the label. `edited` (title, body, base) judges the
       same head again: no second approval, or the withdrawal. An error in the list or verdict step
-      approves and withdraws nothing; a push that changed the diff already dismissed approvals of
-      older heads.
+      approves and withdraws nothing: a push that changed the diff already dismissed approvals of
+      older heads, but a bot approval carried over by a merge of `main` stands; a file that the
+      merged `main` newly protects is owned in `main`'s CODEOWNERS too (`gate:codeowners`), so the
+      code-owner review still holds the PR (not the case variant above, which no CODEOWNERS line
+      owns).
     - **Who can forge it.** A PR that edits the workflow, `.trellis/policy.json`, `tools/` or any
       `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
       it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
