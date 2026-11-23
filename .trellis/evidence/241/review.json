@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 241,
+  "reviewer": "omp task Ticket241.Review241 (round 1, 7d5c520; round 2, c081c3b)",
+  "changedHash": "f58a910b12b0ba668decde40a19352d3ad3a2e39519795fb817068f1d0631b07",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 736,
+      "summary": "The doc calls `evidence-link` the only job of gate.yml with a write permission, but `main-red` (gate.yml:344) has `issues: write`, which can also comment on PRs; summary.md repeats this as 'the only job in gate.yml that may write a PR comment'. Fix: limit the claim to pull_request runs (main-red runs only on push), or name main-red as the exception, in both files.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/241/evidence.json",
+      "line": null,
+      "summary": "The bundle has runs for P1–P5 only, so P6 (`pnpm gate --phase static`) has no evidence and `ticket.mjs coverage` (requireCoverage) will refuse ship. Fix: capture P6 with `node tools/evidence.mjs run P6 …` before shipping.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/gate.yml",
+      "line": 118,
+      "summary": "The gate-exec header comment still says 'No step gets a token', but the new upload action now gets the runtime token. Fix: change it to 'No `run:` step gets a token', as docs/architecture.md now says.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/evidence-comment.mjs",
+      "line": 18,
+      "summary": "RETENTION_DAYS is exported but nothing imports it, and no test ties it to the upload step's `retention-days: 30`, so the comment's 'kept 30 days' can drift silently. Fix: in evidence-workflow.test.mjs, assert that the upload's `retention-days` equals String(RETENTION_DAYS).",
+      "resolution": "fixed"
+    }
+  ]
+}
