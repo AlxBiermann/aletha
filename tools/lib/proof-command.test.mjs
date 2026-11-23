@@ -6,6 +6,7 @@ import {
   gateSelection,
   proofRefusal,
   simpleCommands,
+  storedRunRefusals,
 } from "./proof-command.mjs";
 
 const WITH_COPY = "node .agents/skills/verify-trellis/scripts/with-copy.mjs";
@@ -136,6 +137,38 @@ describe("proofRefusal: the rule's cases", () => {
   it("quotes a word of the named command that needs it", () => {
     const refusal = proofRefusal(`pnpm exec vitest run -t "suite once"`);
     expect(refusal.split("\n")[0]).toMatch(/^`pnpm exec vitest run -t 'suite once'` runs/);
+  });
+});
+
+describe("storedRunRefusals: the rule on a stored bundle", () => {
+  const FILE = ".trellis/evidence/7/evidence.json";
+  const runs = (cases) =>
+    cases.map(([command, expectExit], i) => ({ id: `P${i + 1}`, command, expectExit }));
+
+  it("refuses exactly the runs proofRefusal refuses, one line per run naming it", () => {
+    const cases = [...REFUSED.map(([command, exit]) => [command, exit]), ...ACCEPTED];
+    const lines = storedRunRefusals(FILE, runs(cases));
+    const refusedIds = runs(cases)
+      .filter((r) => proofRefusal(r.command, r.expectExit) !== null)
+      .map((r) => r.id);
+    expect(refusedIds).toHaveLength(REFUSED.length);
+    expect(lines.map((line) => line.split(": ")[1])).toEqual(refusedIds);
+    for (const line of lines) {
+      expect(line).toMatch(
+        /^\.trellis\/evidence\/7\/evidence\.json: P\d+: runs the test suite on this tree \(`/,
+      );
+      expect(line).not.toContain("\n");
+    }
+  });
+
+  it("names the same replacement as the capture refusal", () => {
+    const [line] = storedRunRefusals(FILE, runs([["pnpm gate --only lint,test", 0]]));
+    expect(proofRefusal("pnpm gate --only lint,test")).toContain(
+      "capture instead: `pnpm gate --only lint` (the same list without test)",
+    );
+    expect(line).toContain(
+      're-capture it with node tools/evidence.mjs run P1 "<claim>" -- <command>, the command: `pnpm gate --only lint` (the same list without test) or specific tests by path',
+    );
   });
 });
 

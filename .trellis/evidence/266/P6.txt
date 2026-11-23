@@ -1,0 +1,2 @@
+[ERROR] fetch failed
+::error::fixture probe: pnpm audit exited 1 without a report, so no finding: the registry or its audit endpoint did not answer, or pnpm failed (its message is above)

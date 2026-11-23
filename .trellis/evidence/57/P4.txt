@@ -1,0 +1,15 @@
+$ node tools/gate/run.mjs --phase static --only evidence,review
+✖ evidence
+✖ review
+
+✖ evidence
+.trellis/evidence/999/evidence.json is missing; capture each proof criterion with node tools/evidence.mjs run <P-id> "<claim>" -- <command>
+.trellis/evidence/999/summary.md is missing; the diff changes more than Markdown, so write it as the work-ticket skill says (.agents/skills/work-ticket/SKILL.md, step "Summary for the owner")
+fix: node tools/evidence.mjs run <P-id> "<claim>" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says ("Summary for the owner")
+
+✖ review
+.trellis/evidence/999/review.json is missing; have a second agent review the diff and record it: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)
+fix: have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)
+
+gate: RED (evidence, review)
+[ELIFECYCLE] Command failed with exit code 1.
