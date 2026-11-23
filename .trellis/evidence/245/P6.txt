@@ -1,9 +1,9 @@
 
- RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-Dzs6pv
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-VxCQnq
 
- ❯ tools/gate/gate-json.test.mjs (16 tests | 1 failed) 7ms
+ ❯ tools/gate/gate-json.test.mjs (16 tests | 1 failed) 11ms
    ❯ .trellis/gate.json mirrors Stage 0's CHECKS (2)
-     × this repo's .trellis/gate.json has one row per check, in order, with its phase and fix 4ms
+     × this repo's .trellis/gate.json has one row per check, in order, with its phase and fix 7ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 
@@ -31,6 +31,6 @@ AssertionError: expected [ Array(1) ] to deeply equal []
 
  Test Files  1 failed (1)
       Tests  1 failed | 15 passed (16)
-   Start at  15:07:28
-   Duration  150ms (transform 69%, import 21%, tests 7%, worker 2%)
+   Start at  17:28:38
+   Duration  296ms (transform 70%, import 21%, tests 6%, worker 2%)
 

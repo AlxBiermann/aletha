@@ -1,7 +1,7 @@
 
- RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-J3tFoV
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-ugXKBd
 
- ❯ tools/gate/gate-json.test.mjs (16 tests | 1 failed) 10ms
+ ❯ tools/gate/gate-json.test.mjs (16 tests | 1 failed) 11ms
    ❯ .trellis/gate.json mirrors Stage 0's CHECKS (2)
      × this repo's .trellis/gate.json has one row per check, in order, with its phase and fix 7ms
 
@@ -31,6 +31,6 @@ AssertionError: expected [ 'no row for Stage 0 check lint' ] to deeply equal []
 
  Test Files  1 failed (1)
       Tests  1 failed | 15 passed (16)
-   Start at  15:07:25
-   Duration  262ms (transform 70%, import 22%, tests 7%, worker 2%)
+   Start at  17:28:34
+   Duration  301ms (transform 72%, import 21%, tests 6%, worker 2%)
 
