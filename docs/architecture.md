@@ -562,10 +562,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   job of `.github/workflows/*.yml`, any other token to an existing repo path, and `hook:<name>` to a
   hook that is really wired (#107): `tools/hooks/<name>.mjs` exists; `.claude/settings.json` parses,
   does not set `"disableAllHooks": true`, and has an entry `hooks.<Event>[].hooks[]` with
-  `"type": "command"` that runs it (a simple command without redirection, pipe, list or
-  substitution; `node` as the program and the script as the very next word, optionally after
-  `$CLAUDE_PROJECT_DIR/`); and `.omp/hooks/pre/trellis.ts` names it in a string literal outside
-  comments (an import specifier or a spawned path ending in `/tools/hooks/<name>.mjs`). A mention
+  `"type": "command"` that runs it (a simple command without redirection, pipe, list, substitution,
+  `${…}` expansion or unclosed quote; `node` as the program and the script as the very next word,
+  optionally after `$CLAUDE_PROJECT_DIR/`); and `.omp/hooks/pre/trellis.ts` names it in a string
+  literal outside comments (an import specifier or a spawned path ending in
+  `/tools/hooks/<name>.mjs`). A mention
   in a comment, another JSON key or an argument of another hook's command does not count; each
   unwired harness file is its own error line with the token, the file and the entry to add. The
   omp file is TypeScript and `tools/` has no parser, so a small lexer

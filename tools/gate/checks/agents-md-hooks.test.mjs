@@ -56,6 +56,11 @@ describe("nodeScript", () => {
       "\ntrue",
       "$(true)",
       "`x`",
+      "${UNSET_VAR:?}",
+      '"it\'s" $(kill $PPID) "\'"',
+      "\\' $(true) \\'",
+      '"unclosed',
+      "'unclosed",
     ]) {
       expect(nodeScript(`node tools/hooks/stop.mjs ${tail}`)).toBeNull();
     }

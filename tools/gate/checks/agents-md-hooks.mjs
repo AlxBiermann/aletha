@@ -7,11 +7,15 @@ const CLAUDE_SETTINGS = ".claude/settings.json";
 const OMP_HOOK = ".omp/hooks/pre/trellis.ts";
 /** A shell word: double-quoted (backslash escapes), single-quoted, or bare. */
 const SHELL_WORD = /"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+)/g;
-const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
+/**
+ * A span of a command: double-quoted, single-quoted, bare (a backslash escapes the next
+ * character), or a quote or backslash that opens nothing complete.
+ */
+const SPAN = /"((?:[^"\\]|\\[\s\S])*)"|'[^']*'|((?:[^"'\\]|\\[\s\S])+)|(["'\\])/g;
 /** Outside quotes: a redirection, pipe, list or background operator, or a second line. */
 const SHELL_OPERATOR = /[<>|;&\n]/;
-/** Anywhere but single quotes: command substitution. */
-const SUBSTITUTION = /`|\$\(/;
+/** Outside single quotes: command substitution or a parameter expansion that may abort. */
+const SUBSTITUTION = /`|\$\(|\$\{/;
 const PROJECT_DIR = /^(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})\//;
 const HOOK_SCRIPT = /(?:^|\/)(tools\/hooks\/[^/]+\.mjs)$/;
 const QUOTES = ["'", '"', "`"];
@@ -26,12 +30,19 @@ function shellWords(command) {
   );
 }
 
-/** Whether `command` is more than one simple command: an operator or a command substitution. */
+/**
+ * Whether `command` is more than one simple command: an operator outside quotes, a command
+ * substitution or `${…}` expansion outside single quotes (`${CLAUDE_PROJECT_DIR}` aside), or an
+ * unclosed quote.
+ */
 function isCompound(command) {
-  return (
-    SHELL_OPERATOR.test(command.replace(QUOTED, "")) ||
-    SUBSTITUTION.test(command.replace(/'[^']*'/g, ""))
-  );
+  for (const [, double, bare, unclosed] of command.matchAll(SPAN)) {
+    if (unclosed !== undefined) return true;
+    const text = (double ?? bare ?? "").replaceAll("${CLAUDE_PROJECT_DIR}", "");
+    if (SUBSTITUTION.test(text)) return true;
+    if (bare !== undefined && SHELL_OPERATOR.test(bare)) return true;
+  }
+  return false;
 }
 
 /**
