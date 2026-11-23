@@ -3,6 +3,17 @@ import { z } from "zod";
 /** Repo-relative path of the correction queue. */
 export const CORRECTIONS_PATH = ".trellis/corrections.jsonl";
 
+/**
+ * Reserved class of a collected signal nobody has classified yet; the `correct` skill or a human
+ * gives it a real class or `DISMISSED`.
+ */
+export const UNCLASSIFIED = "unclassified";
+
+/** Reserved class of a signal judged not to be a correction; it stays queued so `collect` skips it. */
+export const DISMISSED = "dismissed";
+
+const RESERVED_CLASSES: ReadonlySet<string> = new Set([UNCLASSIFIED, DISMISSED]);
+
 const CLASS_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_MESSAGE = "must be a YYYY-MM-DD date";
 const CLASS_MESSAGE = "must be kebab-case (a-z, 0-9, -)";
@@ -166,11 +177,13 @@ export interface ClassCount {
 
 /**
  * Classes with at least two entries, none of them enforced (`rule: null`): the ones the `correct`
- * skill turns into a ticket. Most entries first, then by class name.
+ * skill turns into a ticket. Most entries first, then by class name. The reserved classes
+ * `UNCLASSIFIED` and `DISMISSED` are never listed, however many entries they have.
  */
 export function unenforcedClasses(entries: readonly Correction[]): ClassCount[] {
   const byClass = new Map<string, { count: number; enforced: boolean }>();
   for (const entry of entries) {
+    if (RESERVED_CLASSES.has(entry.class)) continue;
     const current = byClass.get(entry.class) ?? { count: 0, enforced: false };
     current.count += 1;
     current.enforced ||= entry.rule !== null;
@@ -180,4 +193,9 @@ export function unenforcedClasses(entries: readonly Correction[]): ClassCount[] 
     .filter(([, { count, enforced }]) => count >= 2 && !enforced)
     .map(([name, { count }]) => ({ class: name, count }))
     .sort((a, b) => b.count - a.count || (a.class < b.class ? -1 : a.class > b.class ? 1 : 0));
+}
+
+/** How many entries still wait for triage: those with the class `UNCLASSIFIED`. */
+export function awaitingTriage(entries: readonly Correction[]): number {
+  return entries.filter((entry) => entry.class === UNCLASSIFIED).length;
 }

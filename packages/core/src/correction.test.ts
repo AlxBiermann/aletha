@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CorrectionError,
+  DISMISSED,
+  UNCLASSIFIED,
+  awaitingTriage,
   formatCorrectionIssue,
   newCorrections,
   parseCorrection,
@@ -117,5 +120,26 @@ describe("unenforcedClasses", () => {
       { class: "a", count: 2 },
       { class: "b", count: 2 },
     ]);
+  });
+
+  it("never lists the reserved classes, however many entries they have", () => {
+    expect([UNCLASSIFIED, DISMISSED]).toEqual(["unclassified", "dismissed"]);
+    const of = (cls: string) => ({ ...valid, class: cls });
+    const entries = [UNCLASSIFIED, UNCLASSIFIED, UNCLASSIFIED, DISMISSED, DISMISSED, "a", "a"];
+    expect(unenforcedClasses(entries.map(of))).toEqual([{ class: "a", count: 2 }]);
+  });
+});
+
+describe("awaitingTriage", () => {
+  it("counts the unclassified entries only", () => {
+    const of = (cls: string) => ({ ...valid, class: cls });
+    expect(awaitingTriage([])).toBe(0);
+    expect(awaitingTriage([UNCLASSIFIED, DISMISSED, "a", UNCLASSIFIED].map(of))).toBe(2);
+  });
+
+  it("accepts both reserved classes in a queue line, as Stage 0 does", () => {
+    for (const cls of [UNCLASSIFIED, DISMISSED]) {
+      expect(parseCorrection({ ...valid, class: cls }).class).toBe(cls);
+    }
   });
 });
