@@ -1,0 +1,7 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/vite-react/package.json ← fixtures/reference/*/package.json
+fixtures/reference/vite-react/pnpm-lock.yaml ← **/pnpm-lock.yaml
+fixtures/reference/x/pnpm-workspace.yaml ← **/pnpm-workspace.yaml
+fixtures/reference/x/.pnpmfile.cjs ← **/.pnpmfile.*
+fixtures/reference/x/.npmrc ← **/.npmrc
+packages/foo/pnpm-lock.yaml ← **/pnpm-lock.yaml

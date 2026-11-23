@@ -9,8 +9,8 @@ import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../lib/sh.mjs";
 import { branchFiles } from "../lib/source-hash.mjs";
-import { ArmedRefusal, shipWait, syncBranch } from "./catch-up.mjs";
-import { Refusal, disarmAutoMerge, gh } from "./github.mjs";
+import { shipWait, syncBranch } from "./catch-up.mjs";
+import { ArmedRefusal, Refusal, disarmAutoMerge, gh } from "./github.mjs";
 import { ghPermission } from "./identity.mjs";
 
 const REPO = "o/r";
@@ -38,6 +38,11 @@ const done = (code, out, err) => {
   process.exit(code);
 };
 const ref = "refs/heads/" + state.branch;
+// A failed read (#190): the next \`viewErrors\` views fail; an update arms \`viewErrorsAfterUpdate\`.
+if (args[0] === "pr" && args[1] === "view" && state.viewErrors > 0) {
+  state.viewErrors -= 1;
+  done(1, "", state.viewError);
+}
 if (args[0] === "pr" && args[1] === "view") {
   const head = git(state.origin, "rev-parse", ref);
   const contained = spawnSync("git", ["merge-base", "--is-ancestor", "refs/heads/main", head], { cwd: state.origin }).status === 0;
@@ -64,6 +69,7 @@ if (args[0] === "api" && args[1].endsWith("/pulls/" + state.pr + "/update-branch
   git(state.server, "checkout", "-q", "-B", state.branch, "origin/" + state.branch);
   git(state.server, "merge", "-q", "--no-edit", "origin/main");
   git(state.server, "push", "-q", "origin", state.branch);
+  state.viewErrors = state.viewErrorsAfterUpdate ?? 0;
   done(0, JSON.stringify({ message: "Updating pull request branch.", url: "https://example.invalid" }));
 }
 if (args[0] === "pr" && args[1] === "merge" && args.includes("--disable-auto")) {
@@ -132,12 +138,15 @@ function world() {
   };
 }
 
-/** The ops of `shipWait` on world `w`, with a fake clock and a record of what ran. */
-function opsFor(w, { onChecks = () => {}, checks = { green: true, failed: [] } } = {}) {
+/**
+ * The ops of `shipWait` on world `w`, with a fake clock and a record of what ran. `tick`: how far
+ * a sleep moves the clock (default: the pause asked for).
+ */
+function opsFor(w, { onChecks = () => {}, checks = { green: true, failed: [] }, tick } = {}) {
   const record = { checks: [], rerun: 0, disarm: 0, said: [], clock: 0 };
   const ops = {
     git: (args) => run("git", args, { cwd: w.local }),
-    sleep: (ms) => (record.clock += ms),
+    sleep: (ms) => (record.clock += tick ?? ms),
     now: () => record.clock,
     say: (line) => record.said.push(line),
     branchFiles: () => branchFiles(w.local),
@@ -344,6 +353,53 @@ describe("shipWait: catch-up on the auto-merge path", () => {
     expect(record.said).toEqual([
       `ship: waiting for checks on https://example.invalid/pull/${PR} (required checks only)`,
     ]);
+  });
+});
+
+describe("shipWait: read failure in the merge wait (#190)", () => {
+  const BAD_GATEWAY = "gh: Bad Gateway (HTTP 502)";
+  const retryLine = `ship: gh pr view failed (${BAD_GATEWAY}); reading PR #${PR} again`;
+
+  it("one failed gh pr view in the merge wait is read again: merged, never disarmed", () => {
+    w.state((state) => Object.assign(state, { viewErrors: 1, viewError: BAD_GATEWAY }));
+    const { ops, record } = opsFor(w);
+    expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: w.head });
+    expect(record.said).toContain(retryLine);
+    expect(record).toMatchObject({ disarm: 0, clock: 15_000 });
+    expect(w.read().armed).toBe(true);
+  });
+
+  it("one failed gh pr view in the new-head wait after an update is read again: merged", () => {
+    w.moveMain();
+    w.state((state) => Object.assign(state, { viewErrorsAfterUpdate: 1, viewError: BAD_GATEWAY }));
+    const { ops, record } = opsFor(w);
+    const head = () => w.remoteHead();
+    expect(shipWait(waitOf(w), ops)).toEqual({ path: "merged", head: head() });
+    const updated = record.said.indexOf(
+      `ship: main moved; updated PR #${PR} to ${head().slice(0, 7)} (1/3)`,
+    );
+    expect(record.said.indexOf(retryLine)).toBeGreaterThan(-1);
+    expect(record.said.indexOf(retryLine)).toBeLessThan(updated);
+    expect(record.disarm).toBe(0);
+    expect(w.read().armed).toBe(true);
+  });
+
+  it("a gh pr view that keeps failing ends at the merge deadline; auto-merge stays armed", () => {
+    w.state((state) => Object.assign(state, { viewErrors: 1000, viewError: BAD_GATEWAY }));
+    // every pause takes 5 min on the fake clock
+    const { ops, record } = opsFor(w, { tick: 5 * 60_000 });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error).toBeInstanceOf(ArmedRefusal);
+    expect(error.message).toBe(
+      `could not read PR #${PR} within 15 min: gh pr view failed (${BAD_GATEWAY})`,
+    );
+    expect(error.next).toBe(
+      `auto-merge on PR #${PR} stays armed and the ticket In review; once GitHub answers again: node tools/ticket.mjs ship`,
+    );
+    expect(record.said.filter((line) => line === retryLine)).toHaveLength(3);
+    expect(record.disarm).toBe(0);
+    expect(w.read().armed).toBe(true);
+    expect(w.read().calls.some((call) => call.includes("--disable-auto"))).toBe(false);
   });
 });
 

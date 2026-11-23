@@ -250,6 +250,56 @@
       "file": "docs/agents.md",
       "needs": "**/AGENTS.md",
       "why": "a case variant of nested agent instructions"
+    },
+    {
+      "file": "fixtures/reference/vite-react/package.json",
+      "needs": "fixtures/reference/*/package.json",
+      "why": "a reference fixture's manifest: the fixtures job discovers it and runs its scripts (#216)"
+    },
+    {
+      "file": "fixtures/reference/vite-react/pnpm-lock.yaml",
+      "needs": "**/pnpm-lock.yaml",
+      "why": "a fixture's lockfile: what the fixtures job installs (#216)"
+    },
+    {
+      "file": "fixtures/reference/x/pnpm-workspace.yaml",
+      "needs": "**/pnpm-workspace.yaml",
+      "why": "a fixture's workspace file: it can name a pnpmfile and a registry (#216)"
+    },
+    {
+      "file": "fixtures/reference/x/.pnpmfile.cjs",
+      "needs": "**/.pnpmfile.*",
+      "why": "a fixture's pnpmfile runs during pnpm install, even with --ignore-scripts (#216)"
+    },
+    {
+      "file": "fixtures/reference/x/.npmrc",
+      "needs": "**/.npmrc",
+      "why": "a fixture's .npmrc: pnpm still reads the registry and auth from it (#216)"
+    },
+    {
+      "file": "packages/foo/pnpm-lock.yaml",
+      "needs": "**/pnpm-lock.yaml",
+      "why": "a nested lockfile inside an agent path (#216)"
+    },
+    {
+      "file": "fixtures/reference/vite-react/src/App.jsx",
+      "needs": null,
+      "why": "fixture source"
+    },
+    {
+      "file": "fixtures/reference/vite-react/src/App.tsx",
+      "needs": null,
+      "why": "fixture source"
+    },
+    {
+      "file": "fixtures/reference/vite-react/smoke.mjs",
+      "needs": null,
+      "why": "a fixture's smoke: PR code the fixtures job runs with a read-only token and no secret"
+    },
+    {
+      "file": "fixtures/policy/valid.json",
+      "needs": null,
+      "why": "test data"
     }
   ]
 }

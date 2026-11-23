@@ -1,0 +1,10 @@
+$ node tools/gate/run.mjs --only format,lint,repo-files,secrets,agents-md,actions-pinned,feature-map
+✔ format
+✔ lint
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ agents-md
+✔ feature-map
+
+gate: GREEN

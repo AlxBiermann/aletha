@@ -66,9 +66,10 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    // Agent instructions (at any depth, #128), skill entry files and scripts, and the lockfile (#55).
+    // Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm
+    // lockfile (#55, at any depth since #216: reference fixtures bring their own).
     "**/AGENTS.md",
-    "pnpm-lock.yaml",
+    "**/pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
     "**/scripts/**",
   ];
@@ -86,6 +87,10 @@ describe("policy floor", () => {
       ".npmrc",
       "packages/cli/.npmrc",
       ".pnpmfile.cjs",
+      "fixtures/reference/x/.pnpmfile.cjs",
+      "fixtures/reference/x/.npmrc",
+      "fixtures/reference/x/pnpm-workspace.yaml",
+      "fixtures/reference/vite-react/package.json",
       "packages/cli/eslint.config.js",
       "eslint.config.mjs",
       ".prettierrc",
@@ -108,13 +113,15 @@ describe("policy floor", () => {
 });
 
 describe("instruction surface", () => {
-  // Reads the real policy: agent instructions, skill entry files and scripts, and the lockfile need
-  // a human merge; the rest of the skill tree and package manifests do not yet (#55, #29).
+  // Reads the real policy: agent instructions, skill entry files and scripts, and every lockfile
+  // need a human merge; the rest of the skill tree, fixture source and the workspace
+  // `packages/*/package.json` files do not yet (#55, #29, #216).
   it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
     const mustHit = [
       "AGENTS.md",
       "packages/cli/AGENTS.md",
       "pnpm-lock.yaml",
+      "fixtures/reference/vite-react/pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
       ".agents/skills/verify-trellis/scripts/drive.mjs",
       "packages/cli/scripts/build.mjs",
@@ -131,6 +138,7 @@ describe("instruction surface", () => {
       ".agents/skills/verify-trellis/features/x.md",
       ".agents/skills/work-ticket/references/feature.md",
       "packages/cli/package.json",
+      "fixtures/reference/vite-react/src/App.jsx",
       "docs/architecture.md",
     ];
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);

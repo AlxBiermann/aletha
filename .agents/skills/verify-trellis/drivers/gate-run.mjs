@@ -20,6 +20,8 @@ export const fixtures = [
   "gate/changed.json",
   "gate/slow.json",
   "gate/builtins.json",
+  "gate/phases.json",
+  "gate/phase-invalid.json",
   "gate/drift.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
@@ -146,6 +148,63 @@ function driveBuiltinSchema(dir) {
       out: `gate config invalid: use.json\n  ${line}\n`,
     });
   }
+}
+
+/** `[label, args, exit, out]`: `--phase` on `phases.json` (`reads` static, `executes` exec, `undeclared` none). */
+const PHASE_CASES = [
+  ["--phase static runs only the static check", ["--phase", "static"], 0, "✔ reads\n"],
+  [
+    "--phase exec runs the exec check and the one without a phase",
+    ["--phase", "exec"],
+    0,
+    "✔ executes\n✔ undeclared\n",
+  ],
+  ["without --phase every check runs", [], 0, "✔ reads\n✔ executes\n✔ undeclared\n"],
+  [
+    "--phase with --only intersects, in file order",
+    ["--phase", "exec", "--only", "reads,undeclared"],
+    0,
+    "✔ undeclared\n",
+  ],
+  [
+    "--phase with --only selecting nothing is refused",
+    ["--phase", "static", "--only", "executes,undeclared"],
+    1,
+    "--phase static with --only selects no check (executes is exec, undeclared is exec)\n",
+  ],
+  [
+    "an unknown phase is refused",
+    ["--phase", "later"],
+    1,
+    'unknown phase "later"; valid: static, exec\n',
+  ],
+];
+
+/** `--phase` selections and refusals, the schema of `phase`, and a built-in counting as static. */
+function drivePhases(dir) {
+  for (const [label, flags, exit, out] of PHASE_CASES) {
+    expectExact({
+      label,
+      args: ["gate", "run", "--config", "phases.json", ...flags],
+      cwd: dir,
+      exit,
+      out: exit === 0 ? `${out}\ngate: GREEN\n` : out,
+    });
+  }
+  expectExact({
+    label: "a phase on a built-in and an unknown phase value are refused at their key paths",
+    args: ["gate", "run", "--config", "phase-invalid.json"],
+    cwd: dir,
+    exit: 1,
+    out: "gate config invalid: phase-invalid.json\n  checks.0.phase: not allowed with use; a built-in is static\n  checks.1.phase: must be one of static, exec\n",
+  });
+  expectExact({
+    label: "a built-in is static: --phase exec on builtins.json selects nothing and is refused",
+    args: ["gate", "run", "--config", "builtins.json", "--phase", "exec"],
+    cwd: dir,
+    exit: 1,
+    out: "--phase exec selects no check (feature-map is static)\n",
+  });
 }
 
 const RED_REPORT = [
@@ -357,6 +416,7 @@ export default function drive() {
       out: SLOW_REPORT,
     });
     driveBuiltinSchema(dir);
+    drivePhases(dir);
   });
   driveChanged();
   driveBuiltinParity();

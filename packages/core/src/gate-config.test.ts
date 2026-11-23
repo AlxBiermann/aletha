@@ -3,7 +3,10 @@ import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
   stopNext,
@@ -166,6 +169,41 @@ describe("parseGateConfig and stopNext: stop", () => {
     const config = parseGateConfig(withStop({ next: "$& $' `x` $(y) {issue}/{issue}" }));
     expect(stopNext(config, 42)).toBe("$& $' `x` $(y) 42/42");
     expect(stopNext(parseGateConfig({ schema: 1, checks: [lint] }), 42)).toBeUndefined();
+  });
+});
+
+describe("parseGateConfig and checkPhase: phase", () => {
+  const config = (...checks: object[]) => ({ schema: 1, checks });
+
+  it("accepts static and exec on run checks; an undeclared check is exec, a built-in static", () => {
+    const input = config(
+      { ...lint, phase: "static" },
+      { ...test, phase: "exec" },
+      { id: "undeclared", run: "true" },
+      { id: "feature-map", use: "trellis/map-lint" },
+    );
+    const parsed = parseGateConfig(input);
+    expect(parsed).toEqual(input);
+    expect(parsed.checks.map(checkPhase)).toEqual(["static", "exec", "exec", "static"]);
+    expect(GATE_PHASES).toEqual(["static", "exec"]);
+  });
+
+  it("refuses any other phase value at its key path, listing the valid ones", () => {
+    for (const phase of ["later", "Static", "", null, 1]) {
+      expect(issuesOf(config({ ...lint, phase }))).toEqual([
+        "checks.0.phase: must be one of static, exec",
+      ]);
+    }
+    expect(isGatePhase("static")).toBe(true);
+    expect(isGatePhase("toString")).toBe(false);
+  });
+
+  it("refuses a phase on a built-in, also the phase it has anyway", () => {
+    for (const phase of ["static", "exec"]) {
+      expect(issuesOf(config({ id: "feature-map", use: "trellis/map-lint", phase }))).toEqual([
+        "checks.0.phase: not allowed with use; a built-in is static",
+      ]);
+    }
   });
 });
 

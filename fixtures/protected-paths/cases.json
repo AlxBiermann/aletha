@@ -77,6 +77,42 @@
       ]
     },
     {
+      "name": "pnpm files at any depth and fixture manifests (#216)",
+      "patterns": [
+        "package.json",
+        "fixtures/reference/*/package.json",
+        "**/pnpm-workspace.yaml",
+        "**/.npmrc",
+        "**/.pnpmfile.*",
+        "**/pnpm-lock.yaml"
+      ],
+      "cases": [
+        {
+          "file": "fixtures/reference/vite-react/package.json",
+          "match": "fixtures/reference/*/package.json"
+        },
+        { "file": "fixtures/reference/vite-react/pnpm-lock.yaml", "match": "**/pnpm-lock.yaml" },
+        { "file": "fixtures/reference/x/pnpm-workspace.yaml", "match": "**/pnpm-workspace.yaml" },
+        { "file": "fixtures/reference/x/.pnpmfile.cjs", "match": "**/.pnpmfile.*" },
+        { "file": "fixtures/reference/x/.pnpmfile.mjs", "match": "**/.pnpmfile.*" },
+        { "file": "fixtures/reference/x/.npmrc", "match": "**/.npmrc" },
+        { "file": "packages/foo/pnpm-lock.yaml", "match": "**/pnpm-lock.yaml" },
+        { "file": "Fixtures/Reference/X/PNPM-LOCK.yaml", "match": "**/pnpm-lock.yaml" },
+        { "file": "pnpm-lock.yaml", "match": "**/pnpm-lock.yaml" },
+        { "file": "pnpm-workspace.yaml", "match": "**/pnpm-workspace.yaml" },
+        { "file": ".pnpmfile.cjs", "match": "**/.pnpmfile.*" },
+        { "file": "package.json", "match": "package.json" },
+        { "file": "packages/cli/package.json", "match": null },
+        { "file": "fixtures/reference/package.json", "match": null },
+        { "file": "fixtures/reference/x/packages/y/package.json", "match": null },
+        { "file": "fixtures/reference/vite-react/src/App.jsx", "match": null },
+        { "file": "fixtures/reference/vite-react/src/App.tsx", "match": null },
+        { "file": "fixtures/reference/vite-react/vite.config.js", "match": null },
+        { "file": "fixtures/policy/valid.json", "match": null },
+        { "file": "fixtures/reference/x/pnpm-lock.yaml.orig", "match": null }
+      ]
+    },
+    {
       "name": "regex characters are literal",
       "patterns": ["a+b(c)$.md", "x|y.md", "^z.md"],
       "cases": [

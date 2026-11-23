@@ -90,12 +90,32 @@ export {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_PHASES,
   GateConfigError,
+  checkPhase,
+  isGatePhase,
   parseGateConfig,
   planCheck,
   stopNext,
 } from "./gate-config.ts";
-export type { GateCheck, GateConfig, PlanContext, ResultLine } from "./gate-config.ts";
+export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
+export {
+  CHANGES_COLUMNS,
+  CHANGES_NOT_MEASURED,
+  CHANGE_LOG_FORMAT,
+  MetricsError,
+  changeRows,
+  changedBundleIssues,
+  changesCsv,
+  changesText,
+  changesTotals,
+  checkBundle,
+  formatCsv,
+  parseChangeLog,
+  prNumber,
+  revertTarget,
+} from "./metrics.ts";
+export type { BundleEntry, BundleFiles, ChangeRow, LoggedCommit } from "./metrics.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";

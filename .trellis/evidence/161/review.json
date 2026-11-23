@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 161,
+  "reviewer": "omp task Ticket161.Review161 (rounds 1-2), Ticket161.Rereview161 (round 3, after merging main 68a53a9)",
+  "changedHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/161/summary.md",
+      "line": null,
+      "summary": "The ticket says the `fixtures` job's run on this PR must be green and its run URL and duration must go into summary.md, but summary.md has neither (no PR or run exists yet). This run is also the only check of the unverified `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` step on ubuntu-latest (Ubuntu 26.04). Add the URL and duration once that run is green, before handing the PR to the owner.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/reference-vite-react.md",
+      "line": 31,
+      "summary": "The user-POV steps serve the app with `pnpm … run preview` and then open `http://127.0.0.1:4173/`, but `vite preview` binds `localhost`, which is ::1 on macOS: 127.0.0.1:4173 refused the connection (curl got no response) while localhost:4173 returned 200. Open `http://localhost:4173/` instead, or start preview with `-- --host 127.0.0.1`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/fixtures.yml",
+      "line": 29,
+      "summary": "`concurrency: fixtures-${{ github.ref }}` with `cancel-in-progress: true` puts the weekly `schedule` run and a `push` to main in the same group (`refs/heads/main`), so one can cancel the other and a push to main that changes a fixture can lose its verdict. Cancel only PR runs (`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`) or add `github.event_name` to the group.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-vite-react.mjs",
+      "line": 58,
+      "summary": "The static server checks only `existsSync(file)`, so a request for a directory such as `/assets` reaches `readFileSync`, which throws EISDIR inside the request handler and crashes the driver. Answer 404 unless `statSync(file).isFile()`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-vite-react.mjs",
+      "line": 142,
+      "summary": "The feature map says an empty Add shows the alert `Enter a todo first`, but the driver asserts only the text, so it would also pass if the message lost `role=\"alert\"`. Also assert the `alert` role in the snapshot line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-vite-react.mjs",
+      "line": 196,
+      "summary": "Unlike the sibling `drive-web.mjs`, the driver does not check that the Playwright session is gone after `close` (it only matches the `closed:` line), though the ticket says nothing keeps running. Add the same `playwright cli list` check the sibling uses.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1279,
+      "summary": "A fixture-level `.pnpmfile.*` is an agent path (the policy protects `.pnpmfile.*` only at the root, and #216 does not add it), so it would run code during `pnpm install` even with `--ignore-scripts`. Harmless in the `fixtures` job, which runs PR code anyway, but the follow-up should also protect `**/.pnpmfile.*`; note this here or in #216.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/161/summary.md",
+      "line": null,
+      "summary": "Still open (deferred as agreed in round 1): summary.md has no run URL or duration for the PR's fixtures run, which the ticket requires before merge; add them once that run is green, since it is also the only check of the sysctl step on ubuntu-latest.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/reference-vite-react.md",
+      "line": 56,
+      "summary": "The paragraph breaks after 'session's output directory; the', leaving a short line; re-flow it to the 100-column width the rest of the file uses (Prettier keeps prose wrapping as written, so the format check does not catch it).",
+      "resolution": "wontfix: a cosmetic line break in prose with no change in meaning; fixing it would make the review and the map's drive stale for no behaviour change"
+    }
+  ]
+}

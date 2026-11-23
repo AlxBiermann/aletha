@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "issue": 161,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the fixture's lockfile matches its manifest, checked offline without the fixture's packages",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'pnpm --dir fixtures/reference/vite-react install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/161/P1.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P2",
+      "claim": "the lockfile check rejects a manifest that drifted from its lockfile",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/19\\.3\\.1/19.3.0/g\" fixtures/reference/vite-react/package.json && pnpm --dir fixtures/reference/vite-react install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true'",
+      "expectExit": 1,
+      "expectOutput": "specifiers in the lockfile don't match",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/161/P2.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P3",
+      "claim": "the root workspace does not contain the fixture",
+      "command": "pnpm ls -r --depth -1 --json | node -e 'const p = JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\")); const f = p.filter((x) => x.path.includes(\"/fixtures/\")).length; console.log(\"projects: \" + p.length + \", under fixtures/: \" + f); process.exit(f === 0 && p.length > 1 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "under fixtures/: 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/161/P3.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P4",
+      "claim": "no fixture file is a protected path",
+      "command": "node tools/gate/checks/protected-paths.mjs --files-from <(git ls-files -co --exclude-standard fixtures/reference)",
+      "expectExit": 0,
+      "expectOutput": "no protected paths touched \\([1-9][0-9]* files checked\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/161/P4.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P5",
+      "claim": "format, lint, repo-files, secrets, agents-md, actions-pinned and feature-map are green",
+      "command": "pnpm gate --only format,lint,repo-files,secrets,agents-md,actions-pinned,feature-map",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/161/P5.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P6",
+      "claim": "the new driver keeps the driver contract, has its feature map, and its fixture exists",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/161/P6.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    },
+    {
+      "id": "P7",
+      "claim": "without the fixture's install the smoke fails closed and names the install",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node fixtures/reference/vite-react/smoke.mjs'",
+      "expectExit": 1,
+      "expectOutput": "^smoke failed: vite-react: .*pnpm --dir fixtures/reference/vite-react install",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/161/P7.txt",
+      "sourceHash": "8f18693c09e1dabc063d13042eb3ce28c4ed7d1bc600cf3f28ec86347149af38",
+      "changeHash": "ee4d85fadc4edf86524db41f3c90dd722efd568d126f4e05df1d3611ab1bd2b9"
+    }
+  ]
+}

@@ -293,7 +293,12 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
   script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
-  scripts and its Stage 1 bundle.
+  scripts and its Stage 1 bundle. The product config (`.trellis/gate.json`, `trellis gate run`)
+  carries the same split: a `run` check may set `"phase": "static"` or `"exec"`, and one without
+  `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
+  built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
+  empty selection is refused, with or without `--only`); without it every check runs, as in the
+  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -759,13 +764,22 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       usual deadlines (10 min for checks to start, 15 to finish, 15 from green to merge). At the
       limit `ship` exits 1 and leaves auto-merge armed and the ticket In review: the PR can merge
       only after a later push makes it up to date, which re-runs every required check, `evidence`
-      and `review` included. Every other refusal disarms as before. `DIRTY`, `poll` mode and the
+      and `review` included. Every other refusal disarms as before, except a read that failed
+      until its deadline (below). `DIRTY`, `poll` mode and the
       human path are unchanged; the human path returns after the checks, so the owner clicks
       "Update branch" on his PRs. A later `ship` first fast-forwards to (or merges)
       `origin/<branch>` when GitHub changed it (`syncBranch`), so it never pushes the old head or
-      merges `main` twice. A failed `gh pr view` while waiting refuses as before, and a failed
-      `gh pr checks` on the new head counts as a failed check (#190). The loop is `shipWait` in
-      `tools/ticket/catch-up.mjs`, its decisions are in `tools/ticket/wait.mjs`. The call needs
+      merges `main` twice. A failed read is no failed check (#190): after every
+      `gh pr checks --watch` call `ship` reads the check list (`--required` on the human path), and
+      only a failed check there refuses and disarms. A watch or list call that failed without one,
+      and a failed `gh pr view` (head wait, new-head wait, merge wait) or `gh api …/check-runs`
+      (`protected-paths` wait), is repeated after 15 s within that wait's deadline, printing
+      `ship: gh pr checks failed without a failed check (<error>); watching again` or
+      `ship: gh pr view failed (<error>); reading PR #<n> again`; at the deadline `ship` exits 1
+      with `could not read … within <limit>: …` and leaves the PR as it is (auto-merge armed when
+      it armed it, ticket In review). The check waits are in `tools/ticket/checks.mjs`, the merge
+      loop is `shipWait` in `tools/ticket/catch-up.mjs`, their decisions are in
+      `tools/ticket/wait.mjs`. The call needs
       `Pull requests: Read and write`
       ([App permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps))
       and write access to the head repository's contents
@@ -1284,6 +1298,129 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   Project, so the board's Status of open items is as old as the cutover: set it on the board
   before the next `next`.
 
+## Reference fixtures
+
+V-1 (the `verify-<app>` skill generator) and the web driver (`trellis drive web`) are accepted on
+three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its own folder
+`fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
+only adds a folder. The Vite/React fixture came first (#161).
+
+- **One app, three stacks.** Every fixture is the same small app titled `Trellis reference app`,
+  so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
+  input `New todo`; Enter or `Add` appends; an empty input shows `Enter a todo first` and adds
+  nothing); a `Dark mode` checkbox stored in `localStorage` that survives a reload (the PRD's own
+  example, J2 step 1); `console.info("reference app ready")` on start. No network, clock or
+  randomness. Each stack adds one thing only it has (Next.js a route handler, Electron an IPC
+  call); the Vite app has none.
+- **No Trellis hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
+  find everything itself. What this repo uses to drive a fixture (a `verify-trellis` driver and
+  feature map, such as `reference-vite-react`) lives in the skill, outside the fixture.
+- **Outside the root workspace.** A fixture has its own `package.json` (private, exact versions,
+  the root's `packageManager`), its own `pnpm-workspace.yaml` and its own `pnpm-lock.yaml`. The
+  workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
+  the folder installs the root workspace instead. The root workspace (`packages/*`) and lockfile
+  stay untouched, so fixtures add nothing to the root install, `gate` or `gate-exec`.
+- **What needs the owner.** Fixture folders sit inside the agent path `fixtures/**`, but the files
+  that decide what a fixture installs need the owner (#216): its manifest
+  `fixtures/reference/*/package.json` (the file the `discover` job finds, with the `smoke` script,
+  `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
+  `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
+  auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
+  the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
+  no cache, and they cannot change what is installed. No fixture holds another protected name
+  (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
+  a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
+  (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
+  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
+- **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
+  at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
+  `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
+  file, and `map-drift` sees it through its feature map.
+- **Install scripts.** The Vite/React fixture installs 20 packages, none with a `preinstall`,
+  `install` or `postinstall` script; its native parts (rolldown, lightningcss, fsevents on macOS)
+  are optional platform packages. So `pnpm install --frozen-lockfile --ignore-scripts` leaves
+  nothing unbuilt. A new fixture checks the same before it is added.
+- **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the
+  fixture root (Node builtins only): builds if the stack has a build, starts the app on
+  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`), checks that `/` serves HTML
+  containing `Trellis reference app`, stops every process it started (also on failure, with a
+  60 s overall timeout), and prints `smoke ok: <name>` as its last line. Without the fixture's
+  install it fails at once with `smoke failed: <name>: …` naming the install. It needs no
+  browser.
+- **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
+  to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
+  drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
+  kebab-case); `fixtures` runs one matrix job per folder with `fail-fast: false`: checkout without
+  persisted credentials, pnpm and Node pinned by the same SHAs as `gate.yml`, no dependency cache,
+  `install --frozen-lockfile --ignore-scripts` with the network (pnpm's lockfile verification
+  against its supply-chain policies runs there), then the smoke under `xvfb-run`; green only when
+  the last line is `smoke ok: <name>`; 10 minutes. It runs PR code (the fixture's packages and
+  `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
+  step gets the token. It is advisory, not a required check: a path-filtered workflow never
+  reports on a PR that does not touch it, and a required check that never reports blocks the
+  merge.
+- **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
+  without a fixture install. So a fixture ticket's proofs check what needs only the root install:
+  the lockfile against the manifest with
+  `pnpm --dir fixtures/reference/<name> install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true`
+  (`trust-lockfile` skips the supply-chain re-verification, which needs registry metadata and
+  fails offline with `ERR_PNPM_NO_OFFLINE_META`; the specifier check still runs), that the root
+  workspace does not contain it, that of its files only the manifest, workspace file and lockfile
+  are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
+  closed without an install. Install, build and smoke are proven by the `fixtures` job; the
+  browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
+  locally after the fixture install and is recorded by its feature map's `last_verified`.
+
+## Metrics
+
+K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
+git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
+`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+
+- **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
+  merge order. A squash merge and a merge commit are both one first-parent commit whose diff
+  against its first parent is the whole PR; a rebase merge counts each rebased commit. `pr`: the
+  number of a subject ending in `(#<n>)` or starting with `Merge pull request #<n> from`, else
+  empty. `kind`: `revert` when `isRevertCommit` holds (subject `Revert "…"` or a body line
+  `This reverts commit <sha>`), else `change`. `merged_at`: the committer date in UTC
+  (`YYYY-MM-DDTHH:MM:SSZ`); GitHub sets it to the merge time.
+- **Revert target**, first rule that resolves: a body line `This reverts commit <sha>` naming an
+  earlier first-parent commit (full SHA or unique prefix); a body line `Reverts <owner>/<repo>#<n>`
+  (GitHub's Revert button), the latest earlier change with `pr` `<n>`; a subject `Revert "<s>"`
+  (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
+  none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
+  targets the commit and is not itself reverted, so a revert of the revert re-lands it.
+- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+  against its first parent. `yes` when at least one, read at that commit, passes
+  `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
+  `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
+  `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
+  passing bundle has a run artifact of kind `screenshot` or `video`.
+- **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
+  `change` only; unresolved reverts count reverts.
+
+CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
+quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
+or removed, only appended; an empty cell means "not measured", never zero:
+
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+
+Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
+`ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
+exist only there); `tokens` has no data source yet. They stay empty, and the text output ends with
+a `not measured:` line saying so.
+
+Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
+`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+objects, signature display, external diff, textconv, fsmonitor and lazy fetch
+(`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
+start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
+(its history is cut off, so every count would be wrong), and so is a partial clone (reading a
+bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
+repository.
+
 ## Maturity levels
 
 Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is not in this repo.
@@ -1328,7 +1465,12 @@ This repo runs Trellis on itself, with five deliberate differences.
   helpers, package scripts), and `pnpm-lock.yaml`, so every dependency change. Skill references and
   feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
   the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
-  changes the protected lockfile, and CI no longer runs their scripts (#45).
+  changes the protected lockfile, and CI no longer runs their scripts (#45). Since #216 every
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `.pnpmfile.*` at any depth is protected, and so is
+  each reference fixture's `fixtures/reference/*/package.json`: a fixture is its own pnpm
+  workspace, and the `fixtures` job (#161) installs it and runs its `smoke` script. The fixture's
+  source, `vite.config.*` and `smoke.mjs` stay agent paths: that job runs them as PR code with a
+  read-only token and no secret.
 - **Required checks bound to GitHub Actions.** The `main` ruleset binds the required check `gate`
   to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
   of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with
