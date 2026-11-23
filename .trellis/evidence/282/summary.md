@@ -6,7 +6,7 @@ The ticket asked to remove the two `setTimeout` calls that the new lint rule `tr
 
 - The budget deadline is now an `AbortSignal.timeout` instead of a `setTimeout`; when it fires, the check's whole process group is killed as before and the check is red with the same "timed out" line and the output it printed so far.
 - The half-second wait after a check's shell exits is gone: the result is taken the moment the shell exits, from everything read by then. Node's event loop reads what is already in the output pipes before it reports the exit, so nothing the check printed is lost.
-- A new test holds the gate's event loop until a red check's shell has exited, so its 2,000 lines of output are still unread in the pipe at the exit, while a detached process keeps the pipes open: the report counts every line and comes well before the detached process ends.
+- A new test holds the gate's event loop until a red check's shell has exited, so its 900 lines of output are still unread in the pipe at the exit, while a detached process keeps the pipes open: the report counts every line and comes well before the detached process ends.
 - The `gate-run` feature map describes the deadline and the end of a check in these terms.
 
 ## After merge

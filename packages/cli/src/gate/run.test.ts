@@ -850,12 +850,12 @@ describe("budget", () => {
 
   it("budget: a red check's output is complete when its shell exits, while a process that left its group holds the pipes", async () => {
     // The test holds its own event loop, the gate's, until the check's shell has exited: the
-    // shell's whole output (under 16 KiB, which any pipe holds) is then still unread in the pipe
-    // when the gate sees the exit, and the escaped `sleep` keeps the pipes from closing, so the
-    // result is taken at the exit and must still hold every line.
+    // shell's whole output (3,393 bytes, under the 4 KiB of the smallest pipe Linux hands out) is
+    // then still unread in the pipe when the gate sees the exit, and the escaped `sleep` keeps the
+    // pipes from closing, so the result is taken at the exit and must still hold every line.
     const shellPid = join(dir, "holds.pid");
     const go = join(dir, "holds.go");
-    const run = `node -e ${JSON.stringify(escapeTo("held.pid"))}; echo $$ > holds.pid; while [ ! -e holds.go ]; do sleep 0.01; done; seq 1 2000; exit 3`;
+    const run = `node -e ${JSON.stringify(escapeTo("held.pid"))}; echo $$ > holds.pid; while [ ! -e holds.go ]; do sleep 0.01; done; seq 1 900; exit 3`;
     const file = config("budget-escape-output", [{ id: "holds", run }]);
     const started = performance.now();
     try {
@@ -877,7 +877,7 @@ describe("budget", () => {
       expect(lines.slice(0, 4)).toEqual(["✖ holds", "", "✖ holds", "1"]);
       expect(lines.slice(-4)).toEqual([
         "40",
-        "… 1960 more lines (run the check alone to see all)",
+        "… 860 more lines (run the check alone to see all)",
         "",
         "gate: RED (holds)",
       ]);
