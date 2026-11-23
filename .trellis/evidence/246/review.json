@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 246,
+  "reviewer": "omp task Ticket246.Review246",
+  "changedHash": "bf0fbd44034825fdfe65670e5524599c730d57f573d36f22cc01c90bcd075fff",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/hooks/stop.mjs",
+      "line": 77,
+      "summary": "For --harness claude, empty stdout with exit 0 counts as the product's 'allow', so an empty or truncated bundle, or one that exits 0 without judging, lets a stop on a red ticket branch pass silently (reproduced with `: > tools/vendor/trellis.mjs` and with `process.exit(0)`); fix: always run the bundle with `--harness omp` (codecs.ts reads the same stdin fields for claude and omp, and omp always prints `{\"block\":…}`), check that verdict, render the Claude format with the existing `render()`, and add a rejecting test with a silent exit-0 stand-in bundle.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/246/summary.md",
+      "line": 8,
+      "summary": "'A missing or broken bundle no longer lets a session end silently' claims more than the code does, because a silent exit-0 bundle still lets a Claude Code stop pass; fix the launcher (finding above) or narrow the sentence to the cases that are actually covered.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/stop.mjs",
+      "line": 110,
+      "summary": "An unknown or missing --harness, or any extra option that makes parseArgs throw, prints only to stderr and exits 0 with empty stdout, which Claude Code reads as 'allow'; fix: when the input is not recognised, print a Claude-shaped block verdict for a fresh stop (both shapes are known here), or at least cover this case with a test and document it as a known fail-open.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/omp-extension.test.mjs",
+      "line": 135,
+      "summary": "The extension's own fallback (lines 51-58 of .omp/hooks/pre/trellis.ts: the launcher cannot be spawned or prints no verdict, a fresh stop is held and a continuation is let go) is never run, because the missing-bundle case is answered by the launcher; add a case with a copy whose tools/hooks/stop.mjs is missing or prints garbage, checking a fresh stop and a stop_hook_active stop.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/hooks/stop.mjs",
+      "line": 12,
+      "summary": "BUNDLE and the missing-bundle-then-run logic repeat what already exists (`BUNDLE` in tools/promote.mjs, `runBundle` in tools/lib/bundle.mjs, checklist 13), and tools/hooks/omp-extension.test.mjs:23 defines BUNDLE a third time; import the constant (and extend runBundle with input and timeout) instead of redefining it, and copy the extra module in the temp-checkout tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".omp/hooks/pre/trellis.ts",
+      "line": 54,
+      "summary": "When the launcher exits 0 with non-verdict stdout and empty stderr, the cause shown to the agent is only 'exit 0' and the stdout is dropped; add the tail of stdout to the cause.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/stop.mjs",
+      "line": 74,
+      "summary": "The 170 s timeout message drops the bundle's partial output (the tail of `out`), which would show the check it hung on; add tail(out) to the timeout message as the non-zero-exit branch does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/hooks/stop.mjs",
+      "line": 10,
+      "summary": "The launcher now also loads tools/lib/bundle.mjs and tools/promote.mjs at import time. If either is missing or broken, node exits 1 before main's try/catch, and Claude Code lets that stop go silently, so more files can now open the gate than with sh.mjs alone (all are under the protected tools/**). Either accept this and name these files next to 'launcher, bundle, config' in the trust sentence of docs/architecture.md, or load them with a dynamic import inside main and exit 2 at a fresh stop when the import fails.",
+      "resolution": "wontfix: both modules are protected Stage 0 files of the same kind as the launcher, which cannot guard against its own missing code either (Stage 0's stop.mjs imported three lib modules the same way); the docs' 'launcher' covers what it loads"
+    }
+  ]
+}
