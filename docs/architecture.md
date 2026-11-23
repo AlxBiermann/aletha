@@ -112,6 +112,7 @@ promoted, a Stage 0 script under `tools/` validates the file.
 | `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
 | `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
 | `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)     |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)        |
 | `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
@@ -180,8 +181,10 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
 `.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
 
 1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
-   workaround comments (#10); later slices of #18 add review findings and GitHub signals. A human
-   or agent records a correction directly with `trellis correct add`.
+   workaround comments (#10); later slices of #18 add review findings and GitHub signals. GitHub
+   signals exist only in the API: `trellis correct fetch` copies them into a snapshot first (see
+   "GitHub review signals" below). A human or agent records a correction directly with
+   `trellis correct add`.
 2. **`unclassified` entry.** Every collected signal enters the queue with the class
    `unclassified` (#289). The class says nothing about where it came from: the note starts with
    the kind (`revert: `, `workaround comment: `; the prefixes are `SIGNAL_PREFIXES` in
@@ -201,6 +204,47 @@ lists either, however many entries they have; `correct add` accepts both. Entrie
 before #289 carry the signal kind as their class (`revert`, `workaround-comment`) and a note
 without prefix; they stay as written, `collect` still skips their `source`, and triage treats them
 like `unclassified` lines.
+
+### GitHub review signals
+
+`trellis correct fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+(#295; core: `packages/core/src/correction-github.ts`, the schema, and `correction-github-api.ts`,
+the queries and the mapping of API responses, both pure; HTTP: the client in
+`packages/cli/src/github/`) copies pull requests with their reviews and review threads into its
+own snapshot, by default `.trellis/.cache/corrections/github.json` at the repository root, which
+git ignores. It is not part of the metrics snapshot: it holds pull requests in every state, is
+refreshed when the loop runs rather than daily, and its schema changes with L-1 and the model
+variant (#230) without touching K-2's contract. `collect --github` (#298) reads it offline.
+
+- **Boundary**: the one of `metrics fetch` ("GitHub snapshot" under Metrics): the token from
+  `GITHUB_TOKEN`, else `GH_TOKEN`, only to the origin of `--api-url`, same-origin redirects only,
+  never retried on a rate limit, printed as `***` when an error echoes it. Access: pull requests
+  and contents, read (`permissions: { contents: read, pull-requests: read }`).
+- **Calls**: GraphQL only. `pullRequests` in every state by update time, newest first, 50 a page
+  with each pull request's first 100 reviews and review threads (a thread by its first comment),
+  until a page's last pull request was updated before `--since`; a kept pull request with more
+  gets its further pages of 100 by its own cursor (`pullRequest(number:)`). This repository on
+  2026-11-23, since 2026-11-17: 2 calls. No body, title or other text is requested.
+- **Snapshot**, schema 1, validated on read by `parseCorrectionSnapshot` (strict, key paths):
+
+      { schema: 1, repo, since, fetchedAt,
+        pulls: [{ number, url, headRefName, state: "open"|"closed"|"merged", createdAt, closedAt, mergedAt,
+                  reviews: [{ url, state, submittedAt, author }],
+                  threads: [{ url, createdAt, path, line, author }] }] }
+
+  `pulls` holds every pull request updated from `since` 00:00Z to `fetchedAt`, sorted by number,
+  each with all its submitted reviews (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED`;
+  a pending one is left out) and review threads, sorted by time, then URL. `author` is a kind,
+  never a login: `unknown` (a deleted account), `bot` (`__typename` `Bot`, or a login ending in
+  `[bot]`), `pr-author` (the pull request's author), else `human`. Logins are read only to decide
+  the kind. An agent pull request is one whose `headRefName` starts with the policy's
+  `branchPrefix`; the snapshot does not decide that.
+
+- **Rate limit**: the command stops at once and exits 1. After whole pages every pull request
+  updated after the day of the last one read is complete, so those days are written with that
+  later `since` (replacing an existing snapshot, as metrics fetch does) and the message names the
+  range still missing; otherwise nothing is written. Every write goes to a temp file first, then
+  is renamed, so a reader never sees a half-written file.
 
 ## Ticket tracker
 
