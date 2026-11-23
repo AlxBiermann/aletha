@@ -109,10 +109,13 @@ status: verified
   `timed out after the gate's budget of <n> s` and
   `fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)`
   instead of its own fix; every later check is red with
-  `not run: the gate's budget of <n> s was spent` and no fix line. When a check's shell exits,
-  whatever it left running in its process group is killed too, and the result is taken at most
-  500 ms later, so a process that left the group and holds the output pipes does not keep the gate
-  waiting. A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
+  `not run: the gate's budget of <n> s was spent` and no fix line. The deadline is an
+  `AbortSignal.timeout` whose abort kills the group (`spawn`'s own `signal` option would kill only
+  the shell). When a check's shell exits, whatever it left running in its process group is killed
+  too, and the result is taken at once from the output read by then, with no grace period: libuv
+  reads what is in the pipes before it reports the exit, so nothing the shell printed is lost, and a
+  process that left the group and holds the output pipes does not keep the gate waiting (#282).
+  A SIGINT, SIGTERM or SIGHUP to the gate while a check runs kills the check's group
   first, then ends the gate by the same signal. The handlers are in place before the check's shell
   is spawned, so a signal at the very start of a check kills it too (#215).
 - Report on stdout, Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔ id`, `✖ id`,

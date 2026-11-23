@@ -724,6 +724,13 @@ describe("budget", () => {
   const dir = join(SCRATCH, "budget");
   mkdirSync(dir);
 
+  /**
+   * A `node -e` check script that starts `sleep 30` outside the check's process group, holding
+   * the output pipes open, and writes its PID to `pidFile`.
+   */
+  const escapeTo = (pidFile: string) =>
+    `const c = require('node:child_process').spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }); require('node:fs').writeFileSync('${pidFile}', String(c.pid) + '\\n'); c.unref()`;
+
   it("budget: a check still running at the end is killed with its process group; the rest is not run", async () => {
     const file = config("budget-slow", [
       { id: "slow", run: "echo started; sleep 300 & echo $! > child.pid; wait" },
@@ -825,10 +832,8 @@ describe("budget", () => {
   });
 
   it("budget: a process that leaves the check's group does not hold the gate", async () => {
-    const escape =
-      "const c = require('node:child_process').spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }); require('node:fs').writeFileSync('escaped.pid', String(c.pid) + '\\n'); c.unref()";
     const file = config("budget-escape", [
-      nodeCheck("escapes", escape),
+      nodeCheck("escapes", escapeTo("escaped.pid")),
       { id: "next", run: "exit 0" },
     ]);
     const started = performance.now();
@@ -840,6 +845,30 @@ describe("budget", () => {
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
       process.kill(await pidFrom(join(dir, "escaped.pid")), "SIGKILL");
+    }
+  });
+
+  it("budget: a red check's output is complete when its shell exits, while a process that left its group holds the pipes", async () => {
+    // `seq` prints more than a pipe holds (64 KiB), so the last of it is still in the pipe when
+    // the shell exits; the result is taken at the exit, never at the pipes' close.
+    const file = config("budget-escape-output", [
+      { id: "holds", run: `node -e ${JSON.stringify(escapeTo("held.pid"))}; seq 1 20000; exit 3` },
+    ]);
+    const started = performance.now();
+    try {
+      const lines = (await runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 })).report.split(
+        "\n",
+      );
+      expect(lines.slice(0, 4)).toEqual(["✖ holds", "", "✖ holds", "1"]);
+      expect(lines.slice(-4)).toEqual([
+        "40",
+        "… 19960 more lines (run the check alone to see all)",
+        "",
+        "gate: RED (holds)",
+      ]);
+      expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
+    } finally {
+      process.kill(await pidFrom(join(dir, "held.pid")), "SIGKILL");
     }
   });
 

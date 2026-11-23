@@ -110,9 +110,6 @@ function start(command: string, context: ExecContext): ChildProcess {
 /** Signals that end the gate; the running check, in its own process group, gets killed first. */
 const FORWARDED: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
-/** After a check's shell exits: how long output still in its pipes may take to arrive. */
-const DRAIN_MS = 500;
-
 /**
  * While a check runs, a SIGINT, SIGTERM or SIGHUP to the gate (Ctrl-C, a hook runner's timeout)
  * no longer reaches the check, whose process group is its own: the handler kills that group, then
@@ -155,10 +152,21 @@ function startForwarded(
 }
 
 /**
- * Runs `command` for `check` until it ends or the budget does. A check still running at the
+ * The milliseconds from now to `deadline` as `AbortSignal.timeout` takes them: a whole number, at
+ * least 0, and at most 2^31 - 1 (about 24.8 days), beyond which its timer fires at once; longer
+ * budgets are cut to it.
+ */
+function msUntil(deadline: number): number {
+  return Math.max(0, Math.min(Math.ceil(deadline - performance.now()), 2 ** 31 - 1));
+}
+
+/**
+ * Runs `command` for `check` until its shell exits or the budget ends. A check still running at the
  * deadline is killed with its whole process group and red as timed out (`timedOut`). When its
- * shell exits, whatever it left running in the group is killed too, and the result comes at most
- * 500 ms later: a process that left the group and still holds the output pipes is not waited for.
+ * shell exits, whatever it left running in the group is killed too and the result is the output
+ * read by then: everything the shell and the commands it waited for printed is in the pipes before
+ * the exit, and libuv reads it before it reports the exit. A process that left the group and still
+ * holds the output pipes is not waited for.
  */
 export function executeCheck(
   check: ExecCheck,
@@ -168,7 +176,6 @@ export function executeCheck(
   return new Promise((resolve) => {
     const ending: Ending = { timedOut: false, overflow: false, spawnError: undefined };
     let output = "";
-    let drain: NodeJS.Timeout | undefined;
     const { child, stopForwarding } = startForwarded(command, context);
     const collect = (chunk: string): void => {
       if (ending.overflow) return;
@@ -180,18 +187,19 @@ export function executeCheck(
     };
     child.stdout?.setEncoding("utf8").on("data", collect);
     child.stderr?.setEncoding("utf8").on("data", collect);
-    // setTimeout fires at once beyond 2^31 - 1 ms (about 24.8 days); longer budgets are cut to it.
-    const delay = Math.min(context.deadline - performance.now(), 2 ** 31 - 1);
-    const deadline = setTimeout(() => {
+    // Not `spawn`'s `signal` option: that kills only the shell, not its group, and reports an
+    // `AbortError` as the check's `error`.
+    const budget = AbortSignal.timeout(msUntil(context.deadline));
+    const timeOut = (): void => {
       ending.timedOut = true;
       killGroup(child.pid);
-    }, delay);
+    };
+    budget.addEventListener("abort", timeOut, { once: true });
     let settled = false;
     const finish = (code: number | null, signal: NodeJS.Signals | null): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
-      clearTimeout(drain);
+      budget.removeEventListener("abort", timeOut);
       stopForwarding();
       child.stdout?.destroy();
       child.stderr?.destroy();
@@ -200,12 +208,10 @@ export function executeCheck(
     };
     child.on("error", (error) => (ending.spawnError = error));
     child.on("exit", (code, signal) => {
-      clearTimeout(deadline);
       killGroup(child.pid);
-      drain = setTimeout(() => {
-        finish(code, signal);
-      }, DRAIN_MS);
+      finish(code, signal);
     });
+    // A shell that cannot be spawned emits `error` and `close`, never `exit`.
     child.on("close", finish);
   });
 }
