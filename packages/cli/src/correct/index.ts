@@ -1,10 +1,12 @@
 import { Command } from "commander";
 import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
+import { runPropose } from "./propose.ts";
+import type { ProposeOptions } from "./propose.ts";
 
 const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
 
-/** `trellis correct add|collect|report [--file <path>]`. */
+/** `trellis correct add|collect|report|propose [--file <path>]`. */
 export function correctCommand(): Command {
   const correct = new Command("correct").description(
     "the correction queue .trellis/corrections.jsonl: record mistakes, collect them, find classes",
@@ -35,11 +37,21 @@ export function correctCommand(): Command {
   correct
     .command("report")
     .description(
-      "print `<class> <count>` for each class with 2+ entries and no rule, then the unclassified count",
+      "print `<class> <count>` for each class with 2+ distinct occurrences and no rule, then the unclassified count",
     )
     .option("--file <path>", FILE_HELP)
     .action((options: { file?: string }) => {
       process.exitCode = runCorrect("report", options);
+    });
+  correct
+    .command("propose")
+    .description(
+      "validate a class proposal (.trellis/proposals/<class>.json) against the queue and history; never runs its check",
+    )
+    .argument("<file>", "proposal file, relative to the working directory")
+    .option("--file <path>", FILE_HELP)
+    .action((file: string, options: ProposeOptions) => {
+      process.exitCode = runPropose(file, options);
     });
   return correct;
 }
