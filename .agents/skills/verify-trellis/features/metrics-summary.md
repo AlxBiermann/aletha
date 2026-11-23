@@ -1,0 +1,85 @@
+---
+covers:
+  - "packages/core/src/metrics-summary*"
+  - "packages/core/src/metrics.ts"
+  - "packages/cli/src/metrics/summary*"
+  - "packages/cli/src/metrics/index.ts"
+  - "packages/cli/src/metrics/git.ts"
+  - "fixtures/metrics/history/**"
+last_verified: 2026-11-23
+status: verified
+---
+
+# metrics summary
+
+## Sub-features
+
+- `trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+  aggregates the per-change rows of `trellis metrics changes` (same `--ref`, default `main`) into
+  one row per UTC day, oldest first, ending with `--until` (default today in UTC). Defaults:
+  window 30, days 1, min-sample 1, format text. Offline, git only.
+- Every day of the range has its row, also a day without merges. The row for day `D` covers the
+  changes whose `merged_at` lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included;
+  a change merged after `D` never counts for `D`.
+- `changes` counts `kind` `change` in the window. `reverted`: those of them that stand reverted
+  at the end of `D` (a revert merged on or before `D` that is not itself reverted by then), so a
+  revert merged after `D` does not count for `D` and a re-land after `D` does not undo it.
+  `reverts_unresolved`: unresolved reverts merged in the window. `evidence_changes` and
+  `media_evidence_changes` count evidence `yes` and media evidence `yes`.
+- Rates (`revert_rate`, `evidence_share`, `media_evidence_share`) are the count over `changes`,
+  rounded half up to four decimals from the exact fraction; empty when `changes` is below
+  `--min-sample` (always for no changes), never `0`.
+- `csv` prints the contract header
+  `date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change`
+  and one RFC 4180 row per day (LF line ends); the columns from `ci_runs` on stay empty: not
+  measured.
+- `json` prints `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space
+  indent; each row has the CSV columns as keys in CSV order, numbers as numbers, `null` for an
+  empty cell.
+- `text` prints a block per day: `<date>: <w> days, <first> to <date>`, the changes, each rate
+  with its fraction (`revert rate 0.0000 (0 of 71)`; an empty rate as `-` with the reason: no
+  changes in the window, or below the minimum sample), the unresolved reverts, and one
+  `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
+  snapshot; tokens per change: no data source).
+- Text, CSV and JSON render the same computed rows. `readSummary` from
+  `packages/cli/src/metrics/index.ts` returns those rows to other modules (`trellis level`).
+- Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
+  real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
+  `--min-sample` not a whole number of at least 1 (each message names the option and the value),
+  an unknown `--format`; then the refusals of `metrics changes` with the prefix
+  `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
+
+## How to get to it (user POV)
+
+In any full clone, `trellis metrics summary` prints today's 30-day numbers of `main`;
+`trellis metrics summary --days 30 --format csv > summary.csv` gives the last 30 days, one row
+each, for a spreadsheet; `--until 2026-11-22` pins the last day so the output does not change
+with the clock; `--format json` is for scripts. During development the command is
+`node packages/cli/src/bin.ts metrics summary …`.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary`. It makes an empty temp
+repo and commits, with fixed dates and identity, a root; `feat: a (#1)` on 11-02 with the passing
+bundle `fixtures/metrics/history/1/`; `feat: b (#4)` on 11-03 with
+`fixtures/metrics/history/4/` (a `screenshot` artifact); `feat: c (#3)` at 11-03 23:59:59Z
+without a bundle; a `git revert` of it at 11-05 00:00:00Z; an unresolved `Revert "feat: z"` on
+11-06; and the revert of the revert (re-land of c) on 11-07. It asserts the whole CSV of
+`--until 2026-11-08 --window 5 --days 5` (c reverted on 11-05 and 11-06 only; the unresolved
+revert from 11-06; empty rates on 11-08), the text of two days with `--min-sample 3` met, the
+text of a one-day window below `--min-sample 3`, the whole JSON of 11-03, and the refusals of
+`--days 0` and `--until 2026-02-30`.
+
+## Gotchas
+
+- `--until` defaults to today in UTC, so the output changes with the clock: proofs and CI pin
+  `--until` and `--ref` to a commit.
+- The window is in UTC days, not hours: a change at 23:59:59Z belongs to its day, and one at
+  00:00:00Z of `D + 1` to the next.
+- A revert counts from the day it merged, judged with the history up to that day: a revert of a
+  revert re-lands the change only from the re-land's day on, unlike `metrics changes`, which
+  shows the final state of the whole history.
+- An empty rate means "not enough data" (no changes or fewer than `--min-sample`), never zero; a
+  CSV reader must not treat an empty cell as 0.
+- Every `--days` row recomputes its window from the whole history; `--window 3660 --days 3660`
+  on this repo takes about 1.5 s, most of it reading git.

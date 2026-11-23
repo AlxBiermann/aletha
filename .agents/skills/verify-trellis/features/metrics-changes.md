@@ -1,9 +1,12 @@
 ---
 covers:
-  - "packages/core/src/metrics*"
-  - "packages/cli/src/metrics/**"
+  - "packages/core/src/metrics.ts"
+  - "packages/core/src/metrics.test.ts"
+  - "packages/cli/src/metrics/changes*"
+  - "packages/cli/src/metrics/git.ts"
+  - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-23
 status: verified
 ---
 

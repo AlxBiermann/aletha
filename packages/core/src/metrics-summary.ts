@@ -1,0 +1,296 @@
+import { MetricsError, formatCsv } from "./metrics.ts";
+import type { ChangeRow } from "./metrics.ts";
+
+// K-2 metrics, the daily summary: one row per UTC day over a rolling window of the per-change
+// rows of `metrics.ts`. Pure; the definitions are in `docs/architecture.md`, "Metrics". Text, CSV
+// and JSON are all rendered from the rows `summaryRows` returns, so they cannot disagree.
+
+/**
+ * The CSV header of `trellis metrics summary`, a contract: columns are never renamed, reordered
+ * or removed, only appended. An empty cell (JSON `null`) means "not measured", never zero.
+ */
+export const SUMMARY_COLUMNS = [
+  "date",
+  "window_days",
+  "changes",
+  "reverted",
+  "reverts_unresolved",
+  "revert_rate",
+  "evidence_changes",
+  "evidence_share",
+  "media_evidence_changes",
+  "media_evidence_share",
+  "ci_runs",
+  "ci_flaky_runs",
+  "flake_rate",
+  "lead_time_n",
+  "lead_time_p50_hours",
+  "lead_time_p90_hours",
+  "ci_minutes",
+  "ci_minutes_per_change",
+  "tokens_per_change",
+] as const;
+
+export type SummaryColumn = (typeof SUMMARY_COLUMNS)[number];
+
+/** One day of the summary: `date` (`YYYY-MM-DD`), every other column a number or null. */
+export type SummaryRow = { readonly date: string } & {
+  readonly [C in Exclude<SummaryColumn, "date">]: number | null;
+};
+
+/** Decimals of the columns printed with a fixed number of them; the others are whole numbers. */
+export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
+  revert_rate: 4,
+  evidence_share: 4,
+  media_evidence_share: 4,
+  flake_rate: 4,
+};
+
+/** The largest `--window` and `--days`: ten years of days. */
+export const SUMMARY_MAX_DAYS = 3660;
+
+/** What the summary covers: validated by `summarySpec`. */
+export interface SummarySpec {
+  /** The last day, `YYYY-MM-DD` (UTC), from 1970-01-01 on. */
+  readonly until: string;
+  /** Days per window, 1 to `SUMMARY_MAX_DAYS`. */
+  readonly window: number;
+  /** Rows, one per day ending with `until`, 1 to `SUMMARY_MAX_DAYS`. */
+  readonly days: number;
+  /** The smallest denominator a rate is computed from; below it the rate is empty. At least 1. */
+  readonly minSample: number;
+}
+
+/** `summarySpec`'s input: numbers, or the option text as typed. */
+export interface SummaryInput {
+  readonly until: string;
+  readonly window: number | string;
+  readonly days: number | string;
+  readonly minSample: number | string;
+}
+
+const DAY_MS = 86_400_000;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `date` (`YYYY-MM-DD`) moved by `days` whole days. */
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Whether `text` is a real calendar date `YYYY-MM-DD` from 1970-01-01 on. */
+function isSummaryDate(text: string): boolean {
+  const match = DATE.exec(text);
+  if (match === null) return false;
+  const [, year, month, day] = match.map(Number);
+  const time = Date.UTC(year ?? 0, (month ?? 0) - 1, day ?? 0);
+  return year !== undefined && year >= 1970 && new Date(time).toISOString().startsWith(text);
+}
+
+/** A whole number from 1 to `max` from `value`, else a `MetricsError` naming `option`. */
+function wholeNumber(option: string, value: number | string, max: number): number {
+  const number = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : NaN;
+  if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
+  const range = max === Number.MAX_SAFE_INTEGER ? "≥ 1" : `from 1 to ${String(max)}`;
+  throw new MetricsError(`${option} must be a whole number ${range}, got ${JSON.stringify(value)}`);
+}
+
+/** The checked spec of `input`; a `MetricsError` naming the option of the first invalid value. */
+export function summarySpec(input: SummaryInput): SummarySpec {
+  if (!isSummaryDate(input.until)) {
+    throw new MetricsError(
+      `--until must be a real date YYYY-MM-DD from 1970-01-01 on, got ${JSON.stringify(input.until)}`,
+    );
+  }
+  return {
+    until: input.until,
+    window: wholeNumber("--window", input.window, SUMMARY_MAX_DAYS),
+    days: wholeNumber("--days", input.days, SUMMARY_MAX_DAYS),
+    minSample: wholeNumber("--min-sample", input.minSample, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+/**
+ * `numerator / denominator` rounded half up to four decimals, computed in whole numbers so no
+ * binary fraction can tip it; null when `denominator` is below `minSample` (always for 0).
+ */
+export function summaryRate(numerator: number, denominator: number, minSample: number) {
+  if (denominator < Math.max(1, minSample)) return null;
+  return Math.floor((numerator * 20_000 + denominator) / (2 * denominator)) / 10_000;
+}
+
+/** The UTC day of a change row. */
+const dayOf = (row: ChangeRow) => row.mergedAt.slice(0, 10);
+
+/** Per commit SHA, the reverts that target it. */
+function revertsByTarget(rows: readonly ChangeRow[]): Map<string, ChangeRow[]> {
+  const byTarget = new Map<string, ChangeRow[]>();
+  for (const row of rows) {
+    if (row.kind === "revert" && row.reverts !== null) {
+      byTarget.set(row.reverts, [...(byTarget.get(row.reverts) ?? []), row]);
+    }
+  }
+  return byTarget;
+}
+
+/**
+ * Whether `sha` stands reverted at the end of `day`: a revert of it merged on or before `day` that
+ * is not itself reverted by then. A revert or re-land after `day` changes nothing for `day`.
+ */
+function revertedAsOf(sha: string, day: string, byTarget: Map<string, ChangeRow[]>): boolean {
+  return (byTarget.get(sha) ?? []).some(
+    (revert) => dayOf(revert) <= day && !revertedAsOf(revert.commit, day, byTarget),
+  );
+}
+
+/** The per-change rows and, per SHA, the reverts that target it. */
+interface History {
+  readonly rows: readonly ChangeRow[];
+  readonly byTarget: Map<string, ChangeRow[]>;
+}
+
+/** The git-measured columns of the window `[first, day]`. */
+function measuredRow(history: History, first: string, day: string, minSample: number) {
+  const inWindow = history.rows.filter((row) => first <= dayOf(row) && dayOf(row) <= day);
+  const changes = inWindow.filter(({ kind }) => kind === "change");
+  const count = (keep: (row: ChangeRow) => boolean) => changes.filter(keep).length;
+  const reverted = count(({ commit }) => revertedAsOf(commit, day, history.byTarget));
+  const evidence = count(({ evidence: state }) => state === "yes");
+  const media = count(({ mediaEvidence }) => mediaEvidence);
+  const rate = (n: number) => summaryRate(n, changes.length, minSample);
+  return {
+    changes: changes.length,
+    reverted,
+    reverts_unresolved: inWindow.filter(
+      ({ kind, reverts }) => kind === "revert" && reverts === null,
+    ).length,
+    revert_rate: rate(reverted),
+    evidence_changes: evidence,
+    evidence_share: rate(evidence),
+    media_evidence_changes: media,
+    media_evidence_share: rate(media),
+  };
+}
+
+/** The columns git cannot fill: null until a GitHub snapshot (or a token source) fills them. */
+const UNMEASURED = {
+  ci_runs: null,
+  ci_flaky_runs: null,
+  flake_rate: null,
+  lead_time_n: null,
+  lead_time_p50_hours: null,
+  lead_time_p90_hours: null,
+  ci_minutes: null,
+  ci_minutes_per_change: null,
+  tokens_per_change: null,
+} as const;
+
+/**
+ * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
+ * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
+ * with it. Changes merged after a day never count for it.
+ */
+export function summaryRows(rows: readonly ChangeRow[], spec: SummarySpec): SummaryRow[] {
+  const history = { rows, byTarget: revertsByTarget(rows) };
+  return Array.from({ length: spec.days }, (_, i) => {
+    const date = addDays(spec.until, i - spec.days + 1);
+    const first = addDays(date, 1 - spec.window);
+    return {
+      date,
+      window_days: spec.window,
+      ...measuredRow(history, first, date, spec.minSample),
+      ...UNMEASURED,
+    };
+  });
+}
+
+/** The CSV cell of `column` in `row`: empty for null, fixed decimals for rates. */
+function cell(row: SummaryRow, column: SummaryColumn): string {
+  const value = row[column];
+  if (value === null) return "";
+  if (typeof value === "string") return value;
+  const decimals = SUMMARY_DECIMALS[column];
+  return decimals === undefined ? String(value) : value.toFixed(decimals);
+}
+
+/** `trellis metrics summary --format csv`: the header, then one line per row. */
+export function summaryCsv(rows: readonly SummaryRow[]): string {
+  return formatCsv([
+    SUMMARY_COLUMNS,
+    ...rows.map((row) => SUMMARY_COLUMNS.map((column) => cell(row, column))),
+  ]);
+}
+
+/**
+ * `trellis metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
+ * each row's keys in CSV column order.
+ */
+export function summaryJson(ref: string, spec: SummarySpec, rows: readonly SummaryRow[]): string {
+  const ordered = rows.map((row) =>
+    Object.fromEntries(SUMMARY_COLUMNS.map((column) => [column, row[column]])),
+  );
+  const document = { schema: 1, ref, min_sample: spec.minSample, rows: ordered };
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+/** The columns git cannot fill. */
+type GroupColumn = keyof typeof UNMEASURED;
+
+/** The groups of columns git cannot fill, with why; one `not measured:` line each while empty. */
+export const SUMMARY_UNMEASURED_GROUPS: readonly {
+  readonly name: string;
+  readonly columns: readonly GroupColumn[];
+  readonly why: string;
+}[] = [
+  {
+    name: "flake rate",
+    columns: ["ci_runs", "ci_flaky_runs", "flake_rate"],
+    why: "needs a GitHub snapshot",
+  },
+  {
+    name: "lead time",
+    columns: ["lead_time_n", "lead_time_p50_hours", "lead_time_p90_hours"],
+    why: "needs a GitHub snapshot",
+  },
+  {
+    name: "CI minutes",
+    columns: ["ci_minutes", "ci_minutes_per_change"],
+    why: "needs a GitHub snapshot",
+  },
+  { name: "tokens per change", columns: ["tokens_per_change"], why: "no data source" },
+];
+
+/** The lines of one row; a rate reads `<label> 0.9859 (70 of 71)`, an empty one `-` and why. */
+function rowLines(row: SummaryRow, spec: SummarySpec): string[] {
+  const days = row.window_days ?? spec.window;
+  const why =
+    row.changes === 0
+      ? "no changes in the window"
+      : `below the minimum sample of ${String(spec.minSample)} changes`;
+  const rateLine = (label: string, rate: number | null, numerator: number | null) => {
+    const fraction = `${String(numerator)} of ${String(row.changes)}`;
+    return rate === null
+      ? `  ${label} - (${fraction}: ${why})`
+      : `  ${label} ${rate.toFixed(4)} (${fraction})`;
+  };
+  const lines = [
+    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${addDays(row.date, 1 - days)} to ${row.date}`,
+    `  changes ${String(row.changes)}`,
+    rateLine("revert rate", row.revert_rate, row.reverted),
+    `  unresolved reverts ${String(row.reverts_unresolved)}`,
+    rateLine("evidence share", row.evidence_share, row.evidence_changes),
+    rateLine("media evidence share", row.media_evidence_share, row.media_evidence_changes),
+  ];
+  for (const group of SUMMARY_UNMEASURED_GROUPS) {
+    if (group.columns.every((column) => row[column] === null)) {
+      lines.push(`  not measured: ${group.name} (${group.why})`);
+    } else {
+      lines.push(...group.columns.map((column) => `  ${column} ${cell(row, column) || "-"}`));
+    }
+  }
+  return lines;
+}
+
+/** `trellis metrics summary --format text`: a block per row, oldest first, blank-line separated. */
+export function summaryText(rows: readonly SummaryRow[], spec: SummarySpec): string {
+  return `${rows.map((row) => rowLines(row, spec).join("\n")).join("\n\n")}\n`;
+}

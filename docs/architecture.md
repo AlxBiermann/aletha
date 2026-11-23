@@ -1373,7 +1373,8 @@ only adds a folder. The Vite/React fixture came first (#161).
 K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
 git alone by `trellis metrics changes [--ref <ref>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
-and in any full clone; later K-2 tickets add the daily summary and a GitHub snapshot.
+and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows; a later
+K-2 ticket adds a GitHub snapshot.
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff
@@ -1416,6 +1417,50 @@ start a program. Dates are UTC, independent of locale and time zone. A shallow c
 (its history is cut off, so every count would be wrong), and so is a partial clone (reading a
 bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
 repository.
+
+### Daily summary
+
+`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text|csv|json]`
+(core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
+`packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
+call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
+min-sample 1, format text.
+
+- **Rows**: one per UTC day from `until − days + 1` to `until`, oldest first; every day has its
+  row, also one without merges. The row for day `D` covers the merged changes whose `merged_at`
+  lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included; a change merged after
+  `D` never counts for `D`.
+- **Counts**: `changes` (`kind` `change`) in the window; `reverted`, those of them that stand
+  reverted at the end of `D`: a revert of it merged on or before `D` that is not itself reverted
+  by then (so a revert after `D` does not count for `D`, and a re-land after `D` does not undo
+  it; `reverted_by` of the change table shows only the final state); `reverts_unresolved`,
+  unresolved reverts merged in the window; `evidence_changes` and `media_evidence_changes`,
+  changes with evidence `yes` and media evidence `yes`.
+- **Rates**: `revert_rate`, `evidence_share`, `media_evidence_share` are the count over
+  `changes`, rounded half up to four decimals from the exact fraction (computed in whole numbers).
+  A rate whose denominator is below `--min-sample` is empty, never `0`; with the default 1 that
+  is a window without changes. Later rates (`flake_rate`) apply the same minimum to their own
+  denominator.
+- **Options**: checked before git is read, each refusal naming the option: `--until` a real date
+  from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
+  number of at least 1; `--format` one of the three. Then the refusals of `metrics changes`.
+- **Formats**, all rendered from the same computed rows: `csv` under the contract header below
+  (rules as above; rates with exactly four decimals); `json`
+  `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
+  each row keyed by the CSV columns in their order, numbers as numbers, `null` for an empty cell;
+  `text`, a block per day with each rate and its fraction, the reason of an empty rate, and one
+  `not measured:` line per empty group.
+
+CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
+
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+
+The groups from `ci_runs` on are
+empty until a GitHub snapshot fills them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`),
+lead time (`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`) and CI minutes
+(`ci_minutes`, `ci_minutes_per_change`); `tokens_per_change` has no data source yet. A ticket that
+fills a group sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text
+line in place of the `not measured:` line.
 
 ## Maturity levels
 
