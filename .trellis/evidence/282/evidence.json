@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 282,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the rule reports nothing on the runner",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs --rule 'trellis/no-comments: off' packages/cli/src/gate/run-exec.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/282/P1.txt",
+      "sourceHash": "816041e1dca91818045f5923f27b9d8f32daa7f851803104be80b563db7b5327",
+      "changeHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b"
+    },
+    {
+      "id": "P2",
+      "claim": "the same command reports both timers on the version before the fix",
+      "command": "git show 74ae58fd9828c2b6a14946e4d2d650eee4d17928:packages/cli/src/gate/run-exec.ts | pnpm exec eslint --config fixtures/eslint-plugin/node-preset.config.mjs --rule 'trellis/no-comments: off' --stdin --stdin-filename packages/cli/src/gate/run-exec.ts",
+      "expectExit": 1,
+      "expectOutput": "185:22 +error +.*trellis/no-imperative-timers[\\s\\S]*205:15 +error +.*trellis/no-imperative-timers[\\s\\S]*2 problems",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/282/P2.txt",
+      "sourceHash": "816041e1dca91818045f5923f27b9d8f32daa7f851803104be80b563db7b5327",
+      "changeHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b"
+    },
+    {
+      "id": "P3",
+      "claim": "the budget, detached-process and SIGTERM behaviour holds",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/gate/run.test.ts -t \"budget\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +(1[1-9]|[2-9][0-9]) passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/282/P3.txt",
+      "sourceHash": "816041e1dca91818045f5923f27b9d8f32daa7f851803104be80b563db7b5327",
+      "changeHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b"
+    },
+    {
+      "id": "P4",
+      "claim": "the feature still works end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/282/P4.txt",
+      "sourceHash": "816041e1dca91818045f5923f27b9d8f32daa7f851803104be80b563db7b5327",
+      "changeHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/282/P5.txt",
+      "sourceHash": "816041e1dca91818045f5923f27b9d8f32daa7f851803104be80b563db7b5327",
+      "changeHash": "b8669c0b7bf89c685b710ac301245cc44ce669a88890a514a493c4464e43173b"
+    }
+  ]
+}
