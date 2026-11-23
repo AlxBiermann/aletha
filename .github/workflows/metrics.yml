@@ -1,0 +1,145 @@
+# Daily K-2 metrics (docs/architecture.md, "Daily metrics run"): the CSVs of `trellis metrics` for
+# main, kept as this run's artifact; nothing is committed. Scheduled workflows run only from the
+# default branch, and the job runs only on main, so only merged code runs here: the checkout names
+# main too, and every command runs from that checkout's source CLI.
+name: metrics
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, none cancelled: two runs never write the snapshot cache at once.
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+jobs:
+  metrics:
+    # A run dispatched on another branch is skipped: it would save its cache entry in that
+    # branch's scope, and only main's entries are restored here.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # What `metrics fetch` reads; nothing writes. The cache and the artifact need no permission.
+    permissions:
+      contents: read # check out main with its whole history
+      actions: read # workflow runs, their attempts and jobs
+      pull-requests: read # merged pull requests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The metrics read the whole first-parent history; a shallow clone is refused.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache: the install is small next to the fetch, and no cache entry can reach
+      # the store.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # 60 days of runs, so each of the 30 daily rows has its whole 30-day window.
+      - name: Dates
+        id: dates
+        shell: bash
+        run: |
+          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "since=$(date -u -d '60 days ago' +%F)" >> "$GITHUB_OUTPUT"
+      # The snapshot of the latest run on main: its finished runs are reused, their jobs not
+      # fetched again. None on a cold start or after the cache evicted it: the fetch starts over
+      # from --since.
+      - name: Restore the previous snapshot
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/metrics/github.json
+          key: metrics-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: metrics-snapshot-
+      # The only step with the token. The wrapper fails the step on a real error and keeps it
+      # green, with a warning and a note in the job summary, when GitHub's rate limit stopped the
+      # fetch: the next run continues from the snapshot.
+      - name: Fetch the GitHub snapshot
+        id: fetch
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.dates.outputs.since }}
+        run: |
+          snapshot="$RUNNER_TEMP/metrics/github.json"
+          node tools/ci/metrics-fetch.mjs -- node packages/cli/src/bin.ts metrics fetch --since "$SINCE" --out "$snapshot"
+          if [ -f "$snapshot" ]; then echo "snapshot=present" >> "$GITHUB_OUTPUT"; fi
+      # Right after the fetch, so what it got is kept even when a later step fails.
+      - name: Save the snapshot for the next run
+        if: steps.fetch.outputs.snapshot == 'present'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/metrics/github.json
+          key: metrics-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Compute the CSVs
+        shell: bash
+        env:
+          TODAY: ${{ steps.dates.outputs.today }}
+        run: |
+          snapshot="$RUNNER_TEMP/metrics/github.json"
+          out="$RUNNER_TEMP/metrics-out"
+          mkdir -p "$out"
+          github=()
+          if [ -f "$snapshot" ]; then
+            github=(--github "$snapshot")
+          else
+            echo "::warning::no GitHub snapshot: the flake-rate, lead-time and CI-minutes columns stay empty"
+          fi
+          metrics=(node packages/cli/src/bin.ts metrics)
+          "${metrics[@]}" summary --ref HEAD --until "$TODAY" --window 30 --days 30 "${github[@]}" --format csv > "$out/summary.csv"
+          "${metrics[@]}" summary --ref HEAD --until "$TODAY" --window 30 --days 30 "${github[@]}" --format json > "$out/summary.json"
+          "${metrics[@]}" changes --ref HEAD "${github[@]}" --format csv > "$out/changes.csv"
+          "${metrics[@]}" summary --ref HEAD --until "$TODAY" --window 30 "${github[@]}" > "$out/latest.txt"
+      # Fail closed: a CLI that printed nothing or another table turns the run red. The headers are
+      # the CSV contracts of docs/architecture.md, "Metrics".
+      - name: Check the CSV headers
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/metrics-out"
+          expected_summary='date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change'
+          expected_changes='merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens'
+          code=0
+          for pair in "summary.csv:$expected_summary" "changes.csv:$expected_changes"; do
+            file="${pair%%:*}"
+            expected="${pair#*:}"
+            got=$(head -n 1 "$out/$file")
+            if [ "$got" != "$expected" ]; then
+              echo "::error::$file starts with '$got', not the contract header '$expected'"
+              code=1
+            fi
+          done
+          exit "$code"
+      - name: Job summary
+        shell: bash
+        env:
+          TODAY: ${{ steps.dates.outputs.today }}
+        run: |
+          {
+            echo "## K-2 metrics of main at $(git rev-parse --short HEAD), $TODAY"
+            echo
+            echo "The latest row, a 30-day window ending $TODAY. Thirty daily rows (summary.csv, summary.json) and one row per merged change (changes.csv): artifact metrics-$TODAY of this run, kept 90 days."
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/metrics-out/latest.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The snapshot stays in the cache only: no logins, but branch names, SHAs and timestamps.
+      - name: Upload the CSVs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metrics-${{ steps.dates.outputs.today }}
+          path: |
+            ${{ runner.temp }}/metrics-out/summary.csv
+            ${{ runner.temp }}/metrics-out/changes.csv
+            ${{ runner.temp }}/metrics-out/summary.json
+          retention-days: 90
+          if-no-files-found: error
