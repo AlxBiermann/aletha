@@ -1,0 +1,2 @@
+date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+2026-11-17,1,7,0,0,0.0000,6,0.8571,0,0.0000,,,,,,,,,

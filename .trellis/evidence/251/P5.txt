@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "ref": "788349d11eca09d1d7abe1c15c1f450fde1a847f",
+  "min_sample": 1,
+  "rows": [
+    {
+      "date": "2026-11-17",
+      "window_days": 1,
+      "changes": 7,
+      "reverted": 0,
+      "reverts_unresolved": 0,
+      "revert_rate": 0,
+      "evidence_changes": 6,
+      "evidence_share": 0.8571,
+      "media_evidence_changes": 0,
+      "media_evidence_share": 0,
+      "ci_runs": null,
+      "ci_flaky_runs": null,
+      "flake_rate": null,
+      "lead_time_n": null,
+      "lead_time_p50_hours": null,
+      "lead_time_p90_hours": null,
+      "ci_minutes": null,
+      "ci_minutes_per_change": null,
+      "tokens_per_change": null
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 251,
+  "reviewer": "omp task Ticket251.Review251",
+  "changedHash": "3d9c96deb5dcbdd46f587efb5813bee49c33aea510bcba3cb3f5c42d945866a0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/metrics/index.ts",
+      "line": 8,
+      "summary": "`export type { Summary }` has no importer (checklist item 14; the ticket asks for one exported function); remove it until `trellis level` (#23) needs it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/metrics-summary.ts",
+      "line": 93,
+      "summary": "`--min-sample 99999999999999999999` is refused with \"must be a whole number ≥ 1\", a condition the value meets; state the real upper limit (MAX_SAFE_INTEGER) in that message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1458,
+      "summary": "The paragraph \"The groups from `ci_runs` on are\" breaks its line after a few words; rewrap it to the section's line width.",
+      "resolution": "fixed"
+    }
+  ]
+}
