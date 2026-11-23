@@ -1,0 +1,4 @@
+sources: 86c7f9a461e87811c05e6fd9187908b5cbb2f60e
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (670842 bytes, sha256 844bad0ea7862ab1d889ce68bcd1b7a35bfc186498ec4cdc465f694e8aaf5bb4; rolldown 1.2.19)
+promote: tools/vendor/eslint-plugin.mjs is up to date (28242 bytes, sha256 8ea8bc3c5cec4b290167c14c6449046e70c544131452efadf7cd87ba58fceb33; rolldown 1.2.19)

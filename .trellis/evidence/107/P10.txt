@@ -1,0 +1,266 @@
+## protected files are listed with their first matching pattern, ignoring case
+$ trellis gate protected-paths --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## no protected file: the checked files are counted, blank lines skipped
+$ trellis gate protected-paths --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## policy without protectedPaths is rejected with its key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/no-protected-paths.json   (cwd: temp copy)
+policy invalid: policies/no-protected-paths.json
+  protectedPaths: Invalid input: expected array, received undefined
+exit 1
+ok
+
+## policy with unsupported glob syntax is rejected with the item's key path
+$ trellis gate protected-paths --files-from lists/clean.txt --policy policies/unsupported-glob.json   (cwd: temp copy)
+policy invalid: policies/unsupported-glob.json
+  protectedPaths.1: unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported
+exit 1
+ok
+
+## missing --files-from is rejected
+$ trellis gate protected-paths   (cwd: temp copy)
+error: required option '--files-from <file>' not specified
+exit 1
+ok
+
+## -z: names are verbatim; one with a control character is printed JSON-quoted
+$ trellis gate protected-paths --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+exit 1
+ok
+
+## -z: no protected file, records are counted, not lines
+$ trellis gate protected-paths --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## a NUL-separated list without -z is rejected, not read as one name
+$ trellis gate protected-paths --files-from lists/hits.nul   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.txt   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+.github/workflows/gate.yml ← .github/**
+Tools/hooks/stop.mjs ← tools/**
+a/.hidden/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.txt   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/hits.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/hits.nul -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/hits.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+".github/a\nb.yml" ← .github/**
+" README.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/clean.nul -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/clean.nul -z   (cwd: temp copy)
+no protected paths touched (3 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/clean.nul -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (3 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/missing.txt -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/missing.txt -z   (cwd: temp copy)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+$ trellis gate protected-paths --files-from lists/missing.txt -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: ENOENT: no such file or directory, open 'lists/missing.txt'
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-1 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-1 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-1 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+".agents/skills/a\nb/SKILL.md" ← .agents/skills/*/SKILL.md
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-2 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-2 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-2 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+" docs/x.md " ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-3 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-3 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-3 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\r" ← tools/**
+"\rsecret" ← (outside agentPaths)
+"a\r\n" ← (outside agentPaths)
+"\u2028tools/y\u2029" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-4 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-4 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-4 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"\"tools/q\"" ← (outside agentPaths)
+"tools/a ← b" ← tools/**
+"tools/\tc" ← tools/**
+tools/ä.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-5 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-5 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-5 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+tools/x.mjs ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-6 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-6 -z   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-6 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"" ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-7 -z with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-7 -z   (cwd: temp copy)
+no protected paths touched (0 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-7 -z --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (0 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-8 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-8   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-8 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+.agents/skills/a ← (outside agentPaths)
+b/SKILL.md ← (outside agentPaths)
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-9 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-9   (cwd: temp copy)
+no protected paths touched (2 files checked)
+exit 0
+$ trellis gate protected-paths --files-from lists/shared-9 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+no protected paths touched (2 files checked)
+exit 0
+ok
+
+## Stage 0 and trellis agree on lists/shared-10 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-10   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-10 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected paths touched; this change needs a human merge:
+"tools/x\ry.mjs" ← tools/**
+exit 1
+ok
+
+## Stage 0 and trellis agree on lists/shared-11 with this repo's policy
+$ node tools/gate/checks/protected-paths.mjs --files-from lists/shared-11   (cwd: temp copy)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+$ trellis gate protected-paths --files-from lists/shared-11 --policy repo-policy.json   (cwd: temp copy, repo-policy.json = this repo's .trellis/policy.json)
+protected-paths: the list holds a NUL byte; pass -z to read it NUL-separated
+exit 1
+ok
+
+## agentPaths: a case variant and an unlisted root file are outside; protected wins
+$ trellis gate protected-paths --files-from lists/agent-paths.txt --policy policies/agent-paths.json   (cwd: temp copy)
+protected paths touched; this change needs a human merge:
+Packages/a.ts ← (outside agentPaths)
+.gitignore ← (outside agentPaths)
+packages/cli/tsconfig.json ← **/tsconfig*.json
+exit 1
+ok
+
+## agentPaths: a file inside the allowlist passes
+$ trellis gate protected-paths --files-from lists/agent-paths-clean.txt --policy policies/agent-paths.json   (cwd: temp copy)
+no protected paths touched (1 files checked)
+exit 0
+ok
+
+drive gate-protected-paths: ok

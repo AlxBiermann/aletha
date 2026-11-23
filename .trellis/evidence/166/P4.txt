@@ -1,0 +1,4 @@
+protected paths touched; this change needs a human merge:
+fixtures/reference/next/package.json ← fixtures/reference/*/package.json
+fixtures/reference/next/pnpm-lock.yaml ← **/pnpm-lock.yaml
+fixtures/reference/next/pnpm-workspace.yaml ← **/pnpm-workspace.yaml

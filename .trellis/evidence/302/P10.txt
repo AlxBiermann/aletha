@@ -1,0 +1,4 @@
+correct propose: decision-from-pr-side-input: 2 occurrences (AlxBiermann/trellis#42, AlxBiermann/trellis#64); cites 3d18d5a5ec957f2451dafc8dc1a6732f0a48a67e, an ancestor of HEAD
+fails at 3d18d5a5ec957f2451dafc8dc1a6732f0a48a67e: exit 1
+passes on the working tree: exit 0
+correct propose: decision-from-pr-side-input: valid

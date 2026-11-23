@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../../lib/sh.mjs";
 
-export const CORRECTIONS_FILE = ".trellis/corrections.jsonl";
+const CORRECTIONS_FILE = ".trellis/corrections.jsonl";
 const CLASS_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function isIsoDate(value) {

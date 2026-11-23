@@ -261,10 +261,11 @@ describe("owner todos", () => {
       armed: false,
     });
     // GitHub keeps an approval across a merge of main that leaves the PR's diff unchanged (#211,
-    // #271, #311); only a push that changes the diff dismisses it (#225). So: approve, arm, update.
+    // #271, #311); only a push that changes the diff dismisses it (#225). So: approve, arm, update;
+    // once armed, keep-current (#326) updates it for him.
     const expected = [
       'Approve as code owner ("Review changes" → "Approve" → "Submit review"), then click "Enable auto-merge": GitHub squashes it once the branch is up to date and the checks are green (when it already is, the button reads "Squash and merge").',
-      `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it.`,
+      `Click "Update branch" whenever GitHub shows this branch behind main: it keeps approvals and an enabled auto-merge, because GitHub dismisses an approval only when the PR's own diff changes, and merging main leaves it unchanged. Ask the agent to ship again instead when GitHub shows a conflict, or when the gate turns red after an update (main changed lines within 3 lines of this PR's changes): the re-ship dismisses every approval and cancels auto-merge, so do the first step again after it. Once you have approved and enabled auto-merge, the orchestrator's \`node tools/ticket.mjs keep-current\` updates this PR for you when main moves.`,
       "1 file needs a human: `tools/a.mjs` ← `tools/**`.",
     ];
     // A new PR the bot opens, and an open one whose author `gh pr list` reports as `app/<slug>`.

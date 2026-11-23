@@ -487,12 +487,14 @@ describe("refuses before it reads a PR", () => {
     expect(read().calls).toEqual([]);
   });
 
-  it("refuses without --dry-run, and an argument that is no PR number", () => {
-    expect(() => keepCurrentArgs([])).toThrow(
-      "keep-current updates PRs with #326; run it with --dry-run",
-    );
+  it("refuses an argument that is no PR number; --dry-run only selects the mode", () => {
+    expect(keepCurrentArgs([])).toEqual({ numbers: [], dryRun: false });
     expect(() => keepCurrentArgs(["--dry-run", "#5"])).toThrow('unknown argument "#5"');
-    expect(keepCurrentArgs(["5", "--dry-run", "3", "5"])).toEqual({ numbers: [5, 3] });
+    expect(() => keepCurrentArgs(["--apply"])).toThrow('unknown argument "--apply"');
+    expect(keepCurrentArgs(["5", "--dry-run", "3", "5"])).toEqual({
+      numbers: [5, 3],
+      dryRun: true,
+    });
   });
 });
 

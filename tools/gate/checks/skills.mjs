@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../../lib/sh.mjs";
 
-export const SKILLS_DIR = ".agents/skills";
+const SKILLS_DIR = ".agents/skills";
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_BODY_LINES = 500;
 

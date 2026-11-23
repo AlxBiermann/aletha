@@ -1,6 +1,7 @@
 // `node tools/ticket.mjs keep-current --dry-run [<PR>…]` (#325): which open PRs the code owner
-// approved and armed himself, and why every other one is left alone. #326 adds the one write,
-// `update-branch`, on the PRs this selection lets through; this module makes no write call on
+// approved and armed himself, and why every other one is left alone. Without `--dry-run`
+// (`tools/ticket/keep-current-run.mjs`, #326) the same selection, read again before every update,
+// lets through the PRs that get the one write, `update-branch`; this module makes no write call on
 // GitHub and changes no working tree, index or local branch (`git fetch origin` moves
 // remote-tracking refs only; the #263 trial merge writes objects only).
 //
@@ -29,12 +30,12 @@ import {
 } from "./github.mjs";
 import { CHECKS_GREEN, catchUpDecision, checksState, fileList, overlapOf } from "./wait.mjs";
 
-export const KEEP_CURRENT_USAGE = "node tools/ticket.mjs keep-current --dry-run [<PR>…]";
+export const KEEP_CURRENT_USAGE = "node tools/ticket.mjs keep-current [--dry-run] [<PR>…]";
 
 /** Review states that say nothing about approval: comments, and a review not yet submitted. */
 const SILENT_REVIEW_STATES = new Set(["COMMENTED", "PENDING"]);
 /** Check buckets that are not red (`checksState` calls every other bucket a failure). */
-const NOT_RED = [...CHECKS_GREEN, "pending", "cancel"];
+export const NOT_RED = [...CHECKS_GREEN, "pending", "cancel"];
 const NO_CHECKS = /no (required )?checks reported/i;
 const VIEW_FIELDS = [
   "number",
@@ -128,6 +129,18 @@ function autoMergeRule({ view }, { codeOwner }) {
   return `auto-merge enabled by ${by}, not @${codeOwner}`;
 }
 
+/**
+ * What the code owner gave a PR that an update must keep (#326): his approval at its head and his
+ * armed auto-merge. Returns null while both hold, else `{ what: "approval" | "auto-merge", reason }`
+ * (`reason`: the rule's). `pr` as `qualify` takes it; reads `view` and `reviews` only. Pure.
+ */
+export function ownerHold(pr, options) {
+  const approval = approvalRule(pr, options);
+  if (approval !== null) return { what: "approval", reason: approval };
+  const armed = autoMergeRule(pr, options);
+  return armed === null ? null : { what: "auto-merge", reason: armed };
+}
+
 function threadRule(pr, options) {
   if (!options.resolveThreads) return null;
   const open = pr.unresolvedThreads;
@@ -215,8 +228,8 @@ function threadResolutionRequired(rules) {
 }
 
 /**
- * The PR numbers to judge (`numbers`: in the given order, each once; empty: all open ones) from
- * `args`. Without `--dry-run` it refuses: the update itself comes with #326.
+ * The PR numbers to work on (`numbers`: in the given order, each once; empty: all open ones) and
+ * whether only to judge them (`dryRun`), from `args`.
  */
 export function keepCurrentArgs(args) {
   const numbers = [];
@@ -227,13 +240,7 @@ export function keepCurrentArgs(args) {
       if (!numbers.includes(Number(arg))) numbers.push(Number(arg));
     } else throw new Refusal(`unknown argument ${JSON.stringify(arg)}`, KEEP_CURRENT_USAGE);
   }
-  if (!dryRun) {
-    throw new Refusal(
-      "keep-current updates PRs with #326; run it with --dry-run",
-      KEEP_CURRENT_USAGE,
-    );
-  }
-  return { numbers };
+  return { numbers, dryRun };
 }
 
 function gitOut(ops, args) {
@@ -325,7 +332,8 @@ function readUnresolvedThreads(repo, n) {
   return out.split("\n").filter((line) => line.trim() === "false").length;
 }
 
-function readRequiredChecks(repo, n) {
+/** The required checks of PR `n` (`{ name, bucket }`); none reported yet is an empty list. */
+export function readRequiredChecks(repo, n) {
   const args = ["pr", "checks", String(n), "-R", repo, "--required", "--json", "name,bucket"];
   const result = gh(args);
   if (result.code !== 0 && NO_CHECKS.test(result.out)) return [];
@@ -350,9 +358,16 @@ function readMergeState(repo, view, ops) {
   );
 }
 
-/** PR `n` of `repo` as `qualify` reads it: the view now, every other field on first use. */
-function lazyPr(repo, n, { ops, prefix }) {
-  const view = ghJson(["pr", "view", String(n), "-R", repo, "--json", VIEW_FIELDS]);
+/** The view of PR `n` of `repo`: `gh pr view --json` of `VIEW_FIELDS`. */
+export function readView(repo, n) {
+  return ghJson(["pr", "view", String(n), "-R", repo, "--json", VIEW_FIELDS]);
+}
+
+/**
+ * PR `n` of `repo` as `qualify` reads it: the view now (or `view`, read just before), every other
+ * field on first use.
+ */
+export function lazyPr(repo, n, { ops, prefix, view = readView(repo, n) }) {
   const memo = new Map();
   const once = (key, read) => {
     if (!memo.has(key)) memo.set(key, read());
@@ -379,21 +394,26 @@ function lazyPr(repo, n, { ops, prefix }) {
 }
 
 /** Every open PR with base `main`, oldest first. */
-function openPrNumbers(repo) {
+export function openPrNumbers(repo) {
   const args = ["pr", "list", "-R", repo, "--state", "open", "--base", RULESET_BRANCH];
   const list = ghJson([...args, "--json", "number", "--limit", String(PR_LIMIT)]);
   if (list.length >= PR_LIMIT) {
     throw new Refusal(
       `${repo} has ${PR_LIMIT} or more open PRs; keep-current reads at most ${PR_LIMIT - 1}`,
-      "name the PRs: node tools/ticket.mjs keep-current --dry-run <PR>…",
+      "name the PRs: node tools/ticket.mjs keep-current [--dry-run] <PR>…",
     );
   }
   return list.map((pr) => pr.number).sort((a, b) => a - b);
 }
 
-/** Refuses while a `main-red` issue CI filed (`trustedMainRed`) is open, as `start` and `next` do. */
+/** The open `main-red` issue CI filed (`trustedMainRed`), or undefined. */
+export function mainRedIssue(repo) {
+  return openIssues(repo, "main-red", "number,title,labels,author").find(trustedMainRed);
+}
+
+/** Refuses while a `main-red` issue CI filed is open, as `start` and `next` do. */
 function refuseMainRed(repo) {
-  const red = openIssues(repo, "main-red", "number,title,labels,author").find(trustedMainRed);
+  const red = mainRedIssue(repo);
   if (red === undefined) return;
   throw new Refusal(
     `main is red (#${red.number}): fix main first`,
@@ -406,15 +426,18 @@ function sleep(ms) {
 }
 
 /** The IO of a real run: git in this checkout (fetch as the acting identity), stdout. */
-function liveOps() {
+export function liveOps() {
   return { root: ROOT, git, sleep, say: (line) => process.stdout.write(`${line}\n`) };
 }
 
-/** `ops.fetch()`: one `git fetch origin` per run, on first use. */
-function withFetch(ops) {
+/**
+ * `ops` with `ops.fetch()`: `git fetch origin`, refusing on failure; with `once`, one per run on
+ * first use (the dry run), else on every call (the update loop, while main moves).
+ */
+export function withFetch(ops, once = true) {
   let fetched = false;
   const fetch = () => {
-    if (fetched) return;
+    if (once && fetched) return;
     gitOut(ops, ["fetch", "origin"]);
     fetched = true;
   };
@@ -422,12 +445,12 @@ function withFetch(ops) {
 }
 
 /**
- * The command. `ctx`: `{ policy, identity }` as `tools/ticket.mjs` passes them; `ops`: `{ root,
- * git(args) → { code, stdout, out }, sleep(ms), say(line) }`. Refuses before reading any PR
- * without a code owner or while main is red; prints one line per PR and the count.
+ * What both modes do first. `ctx`: `{ policy, identity }` as `tools/ticket.mjs` passes them.
+ * Refuses before reading any PR without a code owner or while main is red; prints the identity.
+ * Returns `{ repo, prefix, codeOwner, options, facts }` (`options` for `qualify`; `facts` from
+ * `announceIdentity`).
  */
-export function keepCurrent(args, ctx, ops = liveOps()) {
-  const { numbers } = keepCurrentArgs(args);
+export function keepCurrentSetup(ctx, ops) {
   const { policy } = ctx;
   const codeOwner = policy.codeOwner;
   if (typeof codeOwner !== "string" || codeOwner === "") {
@@ -436,7 +459,7 @@ export function keepCurrent(args, ctx, ops = liveOps()) {
       "set codeOwner in .trellis/policy.json",
     );
   }
-  announceIdentity("keep-current", ctx.identity, ops.say);
+  const facts = announceIdentity("keep-current", ctx.identity, ops.say);
   const repo = policy.board.repo;
   refuseMainRed(repo);
   const prefix = policy.branchPrefix;
@@ -451,6 +474,17 @@ export function keepCurrent(args, ctx, ops = liveOps()) {
       return resolve;
     },
   };
+  return { repo, prefix, codeOwner, options, facts };
+}
+
+/**
+ * The dry run (`--dry-run`; `keepCurrentCommand` of `tools/ticket/keep-current-run.mjs` decides).
+ * `ops`: `{ root, git(args) → { code, stdout, out }, sleep(ms), say(line) }`. After
+ * `keepCurrentSetup`, prints one line per PR and the count.
+ */
+export function keepCurrent(args, ctx, ops = liveOps()) {
+  const { numbers } = keepCurrentArgs(args);
+  const { repo, prefix, options } = keepCurrentSetup(ctx, ops);
   const live = withFetch(ops);
   const list = numbers.length > 0 ? numbers : openPrNumbers(repo);
   const verdicts = list.map((n) => {

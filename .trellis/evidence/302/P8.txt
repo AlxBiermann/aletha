@@ -1,0 +1,7 @@
+correct collect: 107 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 107 review finding), 0 already queued; main since 2026-11-17
+triaged.jsonl holds the sources of the first 25 unclassified lines, in queue order
+lines: 128, unclassified: 82
+decision-from-pr-side-input 2
+detector-misses-equivalent-form 2
+test-inherits-ambient-env 2
+triage: 82 entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)

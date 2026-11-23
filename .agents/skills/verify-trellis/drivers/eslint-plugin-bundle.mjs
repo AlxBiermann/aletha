@@ -1,33 +1,46 @@
 // Driver of features/eslint-plugin-bundle.md: the promoted plugin `tools/vendor/eslint-plugin.mjs`
-// loaded by ESLint 10 from plain `.mjs` without type stripping, compared with the plugin's sources.
-// Contract: ../SKILL.md.
-import { readdirSync } from "node:fs";
+// loaded by ESLint 10 from plain `.mjs` without type stripping, compared with the plugin's sources
+// on every preset the sources export. Contract: ../SKILL.md.
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DriveFailure, FIXTURES, ROOT, node } from "../scripts/drive.mjs";
 
 const ESLINT = join(ROOT, "node_modules/eslint/bin/eslint.js");
 const SOURCE = "packages/eslint-plugin/src/index.ts";
 const BUNDLE = "tools/vendor/eslint-plugin.mjs";
-const SOURCE_CONFIG = "fixtures/eslint-plugin/node-preset.config.mjs";
-const BUNDLE_CONFIG = "fixtures/eslint-plugin-bundle/node-preset.config.mjs";
 const NO_STRIP = "--no-experimental-strip-types";
 const UNKNOWN_EXTENSION = "ERR_UNKNOWN_FILE_EXTENSION";
-const LINTED = "eslint-plugin/node";
+const LINTABLE = /\.[cm]?[jt]sx?$/;
+/** A preset's clean fixture, directly in its folder: no config entry scopes it, so it must pass. */
+const CLEAN = /^clean\.[cm]?[jt]sx?$/;
+/**
+ * The presets the plugin has today, for `doctor` only: add a new preset here too, so `doctor`
+ * checks its fixture paths. The drive itself takes the presets from the sources' `configs`.
+ */
+const PRESETS = ["node", "react", "electron"];
 
-export const fixtures = [
-  "eslint-plugin-bundle/node-preset.config.mjs",
-  "eslint-plugin/node-preset.config.mjs",
-  LINTED,
-];
+/** Per preset: its fixture folder, the source config and the bundle config, relative to `fixtures/`. */
+function presetPaths(preset) {
+  return {
+    dir: `eslint-plugin/${preset}`,
+    source: `eslint-plugin/${preset}-preset.config.mjs`,
+    bundle: `eslint-plugin-bundle/${preset}-preset.config.mjs`,
+  };
+}
 
-/** What a plugin module exports, as JSON: meta, rule names, the `node` preset and its registration. */
+export const fixtures = PRESETS.flatMap((preset) => Object.values(presetPaths(preset)));
+
+/**
+ * What a plugin module exports, as JSON: meta, rule names, and every preset with its keys, its
+ * registration and the values of the keys a preset has today.
+ */
 const DESCRIBE = (path) =>
   [
     `const { default: p } = await import(${JSON.stringify(`./${path}`)});`,
-    "const node = p.configs.node;",
-    "console.log(JSON.stringify({ meta: p.meta, rules: Object.keys(p.rules).sort(),",
-    "  configs: Object.keys(p.configs).sort(), node: { name: node.name, rules: node.rules,",
-    "  registersItself: node.plugins?.trellis === p, files: node.files, ignores: node.ignores } }));",
+    "const configs = Object.fromEntries(Object.entries(p.configs).map(([key, c]) => [key,",
+    "  { keys: Object.keys(c).sort(), name: c.name, rules: c.rules,",
+    "    registersItself: c.plugins?.trellis === p, files: c.files, ignores: c.ignores }]));",
+    "console.log(JSON.stringify({ meta: p.meta, rules: Object.keys(p.rules).sort(), configs }));",
   ].join("\n");
 
 function show(label, shown, { code, stdout, stderr }) {
@@ -91,23 +104,70 @@ function lint(label, file, config, flags) {
   return { code: run.code, lines, rules };
 }
 
-/** Lints one fixture with the source plugin and with the bundle; failures, and the rules seen. */
-function compareFixture(file) {
-  const source = lint(`${file} with the source plugin`, file, SOURCE_CONFIG, []);
-  const bundle = lint(`${file} with the bundle, no type stripping`, file, BUNDLE_CONFIG, [
-    NO_STRIP,
-  ]);
+/**
+ * Lints one fixture with the preset's source config and with its bundle config: failures, the
+ * rules the bundle reported, and whether it linted clean (exit 0, no message).
+ */
+function compareFixture(file, paths) {
+  const source = lint(`${file} with the source plugin`, file, `fixtures/${paths.source}`, []);
+  const bundle = lint(
+    `${file} with the bundle, no type stripping`,
+    file,
+    `fixtures/${paths.bundle}`,
+    [NO_STRIP],
+  );
   const failures = [source.failure, bundle.failure].filter(Boolean);
-  if (failures.length > 0) return { failures, rules: [] };
+  if (failures.length > 0) return { failures, rules: [], clean: false };
+  const clean = bundle.code === 0 && bundle.lines.length === 0;
   const same = source.code === bundle.code && source.lines.join("\n") === bundle.lines.join("\n");
-  if (same) return { failures: [], rules: bundle.rules };
+  if (same) return { failures: [], rules: bundle.rules, clean };
   const detail = (run) => [`exit ${run.code}`, ...run.lines].join("\n    ");
   return {
     failures: [
       `${file}: the bundle's messages differ from the source's\n  source:\n    ${detail(source)}\n  bundle:\n    ${detail(bundle)}`,
     ],
     rules: bundle.rules,
+    clean,
   };
+}
+
+/** Every lintable file under `fixtures/<dir>/`, recursively, sorted, relative to the repo root. */
+function lintableFiles(dir) {
+  return readdirSync(join(FIXTURES, dir), { recursive: true })
+    .filter((name) => LINTABLE.test(name))
+    .sort()
+    .map((name) => `fixtures/${dir}/${name}`);
+}
+
+/** The paths of `preset` that are missing, as failures naming the preset. */
+function missingPaths(preset, paths) {
+  return Object.values(paths)
+    .filter((path) => !existsSync(join(FIXTURES, path)))
+    .map((path) => `configs.${preset}: no fixtures/${path}${path === paths.dir ? "/" : ""}`);
+}
+
+/**
+ * Drives one preset: every fixture of its folder, source against bundle. Its own rules must each
+ * report on one of them, and its `clean.*` fixture must lint clean. `{ failures, files, rules }`.
+ */
+function drivePreset(preset, ruleIds) {
+  const paths = presetPaths(preset);
+  const missing = missingPaths(preset, paths);
+  if (missing.length > 0) return { failures: missing, files: [], rules: [] };
+  const files = lintableFiles(paths.dir);
+  const linted = files.map((file) => ({ file, ...compareFixture(file, paths) }));
+  const failures = linted.flatMap((result) => result.failures);
+  const seen = new Set(linted.flatMap((result) => result.rules));
+  const silent = ruleIds.filter((rule) => !seen.has(rule));
+  if (silent.length > 0) {
+    failures.push(`fixtures: no fixture of fixtures/${paths.dir}/ triggers ${silent.join(", ")}`);
+  }
+  const prefix = `fixtures/${paths.dir}/`;
+  const clean = linted.filter((result) => CLEAN.test(result.file.slice(prefix.length)));
+  if (clean.length === 0 || !clean.every((result) => result.clean)) {
+    failures.push(`fixtures: ${prefix}clean.* is missing or does not lint clean`);
+  }
+  return { failures, files, rules: [...seen] };
 }
 
 /** The bundle exports what the sources export; the sources do not load without type stripping. */
@@ -125,29 +185,31 @@ function compareExports() {
   const source = describePlugin("the source plugin's exports", SOURCE, []);
   const bundle = describePlugin("the bundle's exports, no type stripping", BUNDLE, [NO_STRIP]);
   failures.push(...[source.failure, bundle.failure].filter(Boolean));
-  if (failures.length > 0) return { failures };
+  if (source.failure || bundle.failure) return { failures, source: source.exports };
   if (JSON.stringify(source.exports) !== JSON.stringify(bundle.exports)) {
     failures.push(`exports: the bundle's differ from the source's`);
   }
-  if (!bundle.exports.node.registersItself) {
-    failures.push("exports: the bundle's configs.node does not register the plugin as trellis");
+  for (const [preset, config] of Object.entries(bundle.exports.configs)) {
+    if (config.registersItself) continue;
+    failures.push(
+      `exports: the bundle's configs.${preset} does not register the plugin as trellis`,
+    );
   }
-  return { failures, rules: bundle.exports.rules };
+  return { failures, source: source.exports };
 }
 
 export default function drive() {
-  const files = readdirSync(join(FIXTURES, LINTED))
-    .filter((name) => name.endsWith(".ts"))
-    .sort()
-    .map((name) => `fixtures/${LINTED}/${name}`);
-  const linted = files.map(compareFixture);
   const exported = compareExports();
-  const failures = [...linted.flatMap((result) => result.failures), ...exported.failures];
-  const seen = new Set(linted.flatMap((result) => result.rules));
-  const silent = (exported.rules ?? []).filter((rule) => !seen.has(`trellis/${rule}`));
-  if (silent.length > 0) {
-    failures.push(`fixtures: no fixture of fixtures/${LINTED} triggers ${silent.join(", ")}`);
-  }
+  const configs = exported.source?.configs ?? {};
+  const presets = Object.entries(configs).map(([preset, config]) =>
+    drivePreset(preset, Object.keys(config.rules ?? {})),
+  );
+  const failures = [...exported.failures, ...presets.flatMap((result) => result.failures)];
+  const seen = new Set(presets.flatMap((result) => result.rules));
+  const silent = (exported.source?.rules ?? []).filter((rule) => !seen.has(`trellis/${rule}`));
+  if (silent.length > 0) failures.push(`fixtures: no fixture triggers ${silent.join(", ")}`);
   if (failures.length > 0) throw new DriveFailure(failures.join("\n"));
-  console.log(`${files.length} fixture(s), messages identical; every rule reports at least once`);
+  const files = presets.reduce((sum, result) => sum + result.files.length, 0);
+  console.log(`presets: ${Object.keys(configs).join(", ")}`);
+  console.log(`${files} fixture(s), messages identical; every rule reports at least once`);
 }

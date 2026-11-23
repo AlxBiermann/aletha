@@ -7,7 +7,7 @@ const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
 const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-const messages$1 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
+const messages$3 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
 /** A comment TypeScript reads as `@ts-expect-error`, with or without a description. */
 function isExpectError(comment) {
 	if (comment.type === "Line") return EXPECT_ERROR_LINE.test(comment.value);
@@ -27,7 +27,7 @@ const noComments = {
 		type: "suggestion",
 		docs: { description: "Disallow comments, except the `@ts-expect-error` and triple-slash reference directives TypeScript reads" },
 		schema: [],
-		messages: messages$1
+		messages: messages$3
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -62,11 +62,11 @@ const TIMER_MODULES = /* @__PURE__ */ new Set([
 	"timers/promises",
 	"node:timers/promises"
 ]);
-const TYPE_POSITIONS = /* @__PURE__ */ new Set(["TSTypeQuery", "TSQualifiedName"]);
-const INERT_OPERATORS = /* @__PURE__ */ new Set(["typeof", "delete"]);
-const messages = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
+const TYPE_POSITIONS$1 = /* @__PURE__ */ new Set(["TSTypeQuery", "TSQualifiedName"]);
+const INERT_OPERATORS$1 = /* @__PURE__ */ new Set(["typeof", "delete"]);
+const messages$2 = { imperativeTimer: "`{{name}}` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits." };
 /** ESLint sets `parent` on every node before rules run; scope references carry plain nodes. */
-function asNode(node) {
+function asNode$2(node) {
 	return node;
 }
 /** Every read of `name` that resolves to the global: unresolved, or a configured global. */
@@ -77,59 +77,59 @@ function globalReferences(globalScope, name) {
 	return [.../* @__PURE__ */ new Set([...unresolved, ...configured])];
 }
 /** The value of a string literal or of a template literal without `${}`. */
-function stringValue(node) {
+function stringValue$2(node) {
 	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
 	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
 	return node.quasis?.[0]?.value.cooked ?? void 0;
 }
 /** The name in `object.name`, `object["name"]`, `{ name }`, `{ "name": x }`, `import { name }`. */
-function staticName(key, computed = false) {
-	if (computed || key.type !== "Identifier") return stringValue(key);
+function staticName$2(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$2(key);
 	return typeof key.name === "string" ? key.name : void 0;
 }
 /** A use that cannot wait: in a type, `typeof x`, `delete x.y`, or the target of an assignment. */
-function isInert(node) {
+function isInert$1(node) {
 	const parent = node.parent;
 	if (parent === null) return false;
-	if (TYPE_POSITIONS.has(parent.type)) return true;
-	if (parent.type === "UnaryExpression") return INERT_OPERATORS.has(parent.operator);
+	if (TYPE_POSITIONS$1.has(parent.type)) return true;
+	if (parent.type === "UnaryExpression") return INERT_OPERATORS$1.has(parent.operator);
 	return parent.type === "AssignmentExpression" && parent.left === node;
 }
 /** A bare `setTimeout` read: a call, an argument, an alias. */
 function bareTimer(ref) {
-	const node = asNode(ref.identifier);
-	if (!ref.isRead() || isInert(node)) return void 0;
+	const node = asNode$2(ref.identifier);
+	if (!ref.isRead() || isInert$1(node)) return void 0;
 	return {
 		node,
 		name: ref.identifier.name
 	};
 }
 /** The pattern `object` is destructured into: `const {…} = o`, `({…} = o)`, `({…} = o) => …`. */
-function destructuringTarget(object) {
+function destructuringTarget$1(object) {
 	const parent = object.parent;
 	if (parent?.type === "VariableDeclarator" && parent.init === object) return parent.id;
 	return (parent?.type === "AssignmentExpression" || parent?.type === "AssignmentPattern") && parent.right === object ? parent.left : void 0;
 }
 /** `{ setTimeout }` and `{ "setInterval": wait }` in the pattern a global object is taken into. */
 function destructuredTimers(object, objectName) {
-	const target = destructuringTarget(object);
+	const target = destructuringTarget$1(object);
 	if (target?.type !== "ObjectPattern") return [];
 	return target.properties.flatMap((property) => {
-		const name = property.type === "Property" ? staticName(property.key, property.computed) : void 0;
+		const name = property.type === "Property" ? staticName$2(property.key, property.computed) : void 0;
 		if (name === void 0 || !TIMERS.has(name)) return [];
 		return [{
-			node: asNode(property),
+			node: asNode$2(property),
 			name: `${objectName}.${name}`
 		}];
 	});
 }
 /** `globalThis.setTimeout`, `window["setInterval"]`, or `const { setTimeout } = global`. */
 function memberTimers(ref) {
-	const object = asNode(ref.identifier);
+	const object = asNode$2(ref.identifier);
 	const parent = object.parent;
 	if (parent?.type !== "MemberExpression" || parent.object !== object) return destructuredTimers(object, ref.identifier.name);
-	const name = staticName(parent.property, parent.computed);
-	if (name === void 0 || !TIMERS.has(name) || isInert(parent)) return [];
+	const name = staticName$2(parent.property, parent.computed);
+	if (name === void 0 || !TIMERS.has(name) || isInert$1(parent)) return [];
 	return [{
 		node: parent,
 		name: `${ref.identifier.name}.${name}`
@@ -137,12 +137,12 @@ function memberTimers(ref) {
 }
 /** The timer module a source literal names, if any. */
 function timerModule(source) {
-	const module = source ? stringValue(source) : void 0;
+	const module = source ? stringValue$2(source) : void 0;
 	return module !== void 0 && TIMER_MODULES.has(module) ? module : void 0;
 }
 /** `require("node:timers")` through the global `require`. */
 function requiredTimers(ref) {
-	const callee = asNode(ref.identifier);
+	const callee = asNode$2(ref.identifier);
 	const call = callee.parent;
 	if (call?.type !== "CallExpression" || call.callee !== callee) return void 0;
 	const module = timerModule(call.arguments[0]);
@@ -163,7 +163,7 @@ function globalFindings(globalScope) {
 	].filter((finding) => finding !== void 0);
 }
 /** `import type …`, `export type …` and `import { type x }` have no run-time effect. */
-function isTypeOnly(node) {
+function isTypeOnly$2(node) {
 	return "importKind" in node && node.importKind === "type" || "exportKind" in node && node.exportKind === "type";
 }
 /**
@@ -171,7 +171,7 @@ function isTypeOnly(node) {
 * the module, `promises` of `timers` as `timers/promises`; nothing else.
 */
 function takenName(module, key) {
-	const name = staticName(key);
+	const name = staticName$2(key);
 	if (name === "default") return module;
 	if (name === "promises" && !module.endsWith("/promises")) return `${module}/promises`;
 	return name !== void 0 && TIMERS.has(name) ? name : void 0;
@@ -181,7 +181,7 @@ const noImperativeTimers = {
 		type: "problem",
 		docs: { description: "Disallow timers (`setTimeout`, `setInterval`, `setImmediate`) that wait for a guessed duration" },
 		schema: [],
-		messages
+		messages: messages$2
 	},
 	create(context) {
 		const report = ({ node, name }) => {
@@ -194,29 +194,29 @@ const noImperativeTimers = {
 		return {
 			ImportDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module === void 0 || isTypeOnly(node)) return;
+				if (module === void 0 || isTypeOnly$2(node)) return;
 				for (const specifier of node.specifiers) {
 					const name = specifier.type === "ImportSpecifier" ? takenName(module, specifier.imported) : module;
-					if (name !== void 0 && !isTypeOnly(specifier)) report({
-						node: asNode(specifier),
+					if (name !== void 0 && !isTypeOnly$2(specifier)) report({
+						node: asNode$2(specifier),
 						name
 					});
 				}
 			},
 			ExportNamedDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module === void 0 || isTypeOnly(node)) return;
+				if (module === void 0 || isTypeOnly$2(node)) return;
 				for (const specifier of node.specifiers) {
 					const name = takenName(module, specifier.local);
-					if (name !== void 0 && !isTypeOnly(specifier)) report({
-						node: asNode(specifier),
+					if (name !== void 0 && !isTypeOnly$2(specifier)) report({
+						node: asNode$2(specifier),
 						name
 					});
 				}
 			},
 			ExportAllDeclaration(node) {
 				const module = timerModule(node.source);
-				if (module !== void 0 && !isTypeOnly(node)) report({
+				if (module !== void 0 && !isTypeOnly$2(node)) report({
 					node,
 					name: module
 				});
@@ -230,16 +230,411 @@ const noImperativeTimers = {
 			},
 			TSImportEqualsDeclaration(node) {
 				const { moduleReference } = node;
-				if (moduleReference.type !== "TSExternalModuleReference" || isTypeOnly(node)) return;
+				if (moduleReference.type !== "TSExternalModuleReference" || isTypeOnly$2(node)) return;
 				const module = timerModule(moduleReference.expression);
 				if (module !== void 0) report({
-					node: asNode(node),
+					node: asNode$2(node),
 					name: module
 				});
 			},
 			"Program:exit"() {
 				const globalScope = context.sourceCode.scopeManager.globalScope;
 				if (globalScope !== null) globalFindings(globalScope).forEach(report);
+			}
+		};
+	}
+};
+// packages/eslint-plugin/src/rules/no-unsafe-web-preferences.ts
+/** The `webPreferences` keys the rule checks, with their secure values and risks. */
+const UNSAFE_OPTIONS = {
+	nodeIntegration: {
+		secure: false,
+		risk: "the page can call Node, so any script it runs can read files and start programs, and the sandbox goes off with it"
+	},
+	nodeIntegrationInWorker: {
+		secure: false,
+		risk: "the page's web workers can call Node, and the sandbox goes off with it"
+	},
+	nodeIntegrationInSubFrames: {
+		secure: false,
+		risk: "iframes and child windows get Node and run the preload script"
+	},
+	contextIsolation: {
+		secure: true,
+		risk: "the page shares the preload script's context and reaches the Electron APIs it holds"
+	},
+	sandbox: {
+		secure: true,
+		risk: "the renderer runs outside the operating system's sandbox and its preload script gets Node"
+	},
+	webSecurity: {
+		secure: true,
+		risk: "the same-origin policy is off and an https page may run code loaded over http"
+	},
+	allowRunningInsecureContent: {
+		secure: false,
+		risk: "an https page runs scripts and styles loaded over http"
+	},
+	experimentalFeatures: {
+		secure: false,
+		risk: "the page gets Chromium features that Chromium has not enabled and Electron has not tested"
+	}
+};
+const ELECTRON = /* @__PURE__ */ new Set(["electron", "electron/main"]);
+const WINDOW_CLASSES = /* @__PURE__ */ new Set([
+	"BrowserWindow",
+	"BrowserView",
+	"WebContentsView"
+]);
+const TS_WRAPPERS$1 = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression",
+	"TSTypeAssertion"
+]);
+const DEPTH = 5;
+const MODULE = "*";
+const messages$1 = { unsafe: "`webPreferences.{{key}}` is not `{{secure}}`: {{risk}}. Fix: remove the option or set it to `{{secure}}` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process." };
+/** ESLint sets `parent` on every node before rules run; scope definitions carry plain nodes. */
+function asNode$1(node) {
+	return node;
+}
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue$1(node) {
+	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
+	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
+	return node.quasis?.[0]?.value.cooked ?? void 0;
+}
+/** The name in `object.name`, `object["name"]`, `{ name: x }`, `{ "name": x }`, `import { name }`. */
+function staticName$1(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue$1(key);
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** Whether a source literal names `electron` or `electron/main`. */
+function isElectronSource(source) {
+	const name = source ? stringValue$1(source) : void 0;
+	return name !== void 0 && ELECTRON.has(name);
+}
+/** `import type …` and `import { type x }` bind no value. */
+function isTypeOnly$1(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+/** `node` without the TypeScript wrappers around it. */
+function unwrapped$1(node) {
+	let inner = node;
+	while (TS_WRAPPERS$1.has(inner.type) && inner.expression !== void 0) inner = inner.expression;
+	return asNode$1(inner);
+}
+/** The variable `node` names where it stands; undefined for a non-identifier or an undeclared global. */
+function variableOf(sourceCode, node) {
+	if (node.type !== "Identifier") return void 0;
+	for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+		const variable = scope.set.get(node.name);
+		if (variable !== void 0) return variable;
+	}
+}
+/** The one definition of a variable written nowhere but there; undefined otherwise. */
+function soleDefinition(variable) {
+	if (variable?.defs.length !== 1) return void 0;
+	const [definition] = variable.defs;
+	if (definition === void 0) return void 0;
+	return variable.references.filter((ref) => ref.isWrite()).every((ref) => ref.identifier === definition.name) ? definition : void 0;
+}
+/** The initializer of `x` in `const x = …` (also `let`, `var`) when `x` is never reassigned. */
+function initialValue(sourceCode, node) {
+	const definition = soleDefinition(variableOf(sourceCode, node));
+	if (definition?.type !== "Variable" || definition.node.id.type !== "Identifier") return void 0;
+	return definition.node.init ? asNode$1(definition.node.init) : void 0;
+}
+/** The object literal `node` is, or names through never-reassigned variables. */
+function objectLiteral(sourceCode, node, depth = DEPTH) {
+	const inner = unwrapped$1(node);
+	if (inner.type === "ObjectExpression") return inner;
+	const next = depth > 0 ? initialValue(sourceCode, inner) : void 0;
+	return next && objectLiteral(sourceCode, next, depth - 1);
+}
+/** `require("electron")` through the global `require`, not a local function of that name. */
+function isRequireOfElectron(sourceCode, node) {
+	if (node.type !== "CallExpression" || node.arguments.length !== 1) return false;
+	const [source] = node.arguments;
+	const callee = asNode$1(node.callee);
+	if (callee.type !== "Identifier" || callee.name !== "require") return false;
+	return isElectronSource(source) && !variableOf(sourceCode, callee)?.defs.length;
+}
+/** What TypeScript's `import x = require("electron")` holds: the module object, unless type-only. */
+function requiredWithImport(binding) {
+	return isElectronSource(binding.moduleReference?.expression) && !isTypeOnly$1(binding) ? MODULE : void 0;
+}
+/** What an import binding from `electron` holds: an export's name, `*` for the module object. */
+function importedFromElectron(definition) {
+	if (definition.type !== "ImportBinding") return void 0;
+	const binding = definition.node;
+	if (binding.type === "TSImportEqualsDeclaration") return requiredWithImport(binding);
+	const declaration = definition.parent;
+	if (!isElectronSource(declaration.source) || isTypeOnly$1(declaration) || isTypeOnly$1(binding)) return;
+	const name = binding.imported ? staticName$1(binding.imported) : MODULE;
+	return name === "default" ? MODULE : name;
+}
+/** Whether `node` is the module object of `electron`: an import, `require` or a variable holding it. */
+function isElectronModule(sourceCode, node, depth = DEPTH) {
+	const inner = unwrapped$1(node);
+	if (isRequireOfElectron(sourceCode, inner)) return true;
+	if (inner.type !== "Identifier" || depth === 0) return false;
+	const definition = soleDefinition(variableOf(sourceCode, inner));
+	if (definition?.type === "ImportBinding") return importedFromElectron(definition) === MODULE;
+	const init = initialValue(sourceCode, inner);
+	return init !== void 0 && isElectronModule(sourceCode, init, depth - 1);
+}
+/** The export a binding destructured from `electron` takes: `{ BrowserWindow: W } = require(…)`. */
+function destructuredExport(sourceCode, definition, depth) {
+	if (definition.type !== "Variable") return void 0;
+	const { id, init } = definition.node;
+	if (id.type !== "ObjectPattern" || !init) return void 0;
+	if (!isElectronModule(sourceCode, asNode$1(init), depth - 1)) return void 0;
+	const property = id.properties.find((candidate) => {
+		if (candidate.type !== "Property") return false;
+		return (candidate.value.type === "AssignmentPattern" ? candidate.value.left : candidate.value) === definition.name;
+	});
+	return property?.type === "Property" ? staticName$1(property.key, property.computed) : void 0;
+}
+/** The name of the `electron` export `node` is, through imports, `require` and variables. */
+function electronExport(sourceCode, node, depth = DEPTH) {
+	const inner = unwrapped$1(node);
+	if (inner.type === "MemberExpression") return isElectronModule(sourceCode, asNode$1(inner.object), depth) ? staticName$1(inner.property, inner.computed) : void 0;
+	if (inner.type !== "Identifier" || depth === 0) return void 0;
+	const definition = soleDefinition(variableOf(sourceCode, inner));
+	if (definition === void 0) return void 0;
+	if (definition.type === "ImportBinding") return importedFromElectron(definition);
+	const init = initialValue(sourceCode, inner);
+	return init ? electronExport(sourceCode, init, depth - 1) : destructuredExport(sourceCode, definition, depth);
+}
+/**
+* The properties of an object literal whose values stand, by key in source order: the last one per
+* key, and none before a spread or a computed key that is not a literal, which may override them.
+*/
+function standingProperties(object) {
+	const standing = /* @__PURE__ */ new Map();
+	for (const property of [...object.properties].reverse()) {
+		if (property.type !== "Property") break;
+		const key = staticName$1(property.key, property.computed);
+		if (key === void 0) break;
+		if (!standing.has(key)) standing.set(key, property);
+	}
+	return [...standing].reverse();
+}
+/** Each checked key of a `webPreferences` literal whose value is not the secure boolean literal. */
+function unsafeOptions(preferences) {
+	return standingProperties(preferences).flatMap(([key, property]) => {
+		const option = Object.hasOwn(UNSAFE_OPTIONS, key) ? UNSAFE_OPTIONS[key] : void 0;
+		if (option === void 0) return [];
+		const value = unwrapped$1(property.value);
+		return value.type === "Literal" && value.value === option.secure ? [] : [{
+			property,
+			key,
+			...option
+		}];
+	});
+}
+/** The `webPreferences` object literal of a constructor's options, when the rule can see it. */
+function preferencesOf(sourceCode, options) {
+	const object = objectLiteral(sourceCode, options);
+	const preferences = object && new Map(standingProperties(object)).get("webPreferences");
+	return preferences && objectLiteral(sourceCode, asNode$1(preferences.value));
+}
+const noUnsafeWebPreferences = {
+	meta: {
+		type: "problem",
+		docs: {
+			description: "Disallow `webPreferences` of an Electron window or view that turn off a protection Electron's security checklist keeps on by default",
+			url: "https://www.electronjs.org/docs/latest/tutorial/security"
+		},
+		schema: [],
+		messages: messages$1
+	},
+	create(context) {
+		const { sourceCode } = context;
+		return { NewExpression(node) {
+			const [options] = node.arguments;
+			if (options === void 0) return;
+			const name = electronExport(sourceCode, asNode$1(node.callee));
+			if (name === void 0 || !WINDOW_CLASSES.has(name)) return;
+			const preferences = preferencesOf(sourceCode, asNode$1(options));
+			for (const { property, key, secure, risk } of preferences ? unsafeOptions(preferences) : []) context.report({
+				node: asNode$1(property),
+				messageId: "unsafe",
+				data: {
+					key,
+					secure: String(secure),
+					risk
+				}
+			});
+		} };
+	}
+};
+// packages/eslint-plugin/src/rules/no-use-effect.ts
+const HOOKS = /* @__PURE__ */ new Set([
+	"useEffect",
+	"useLayoutEffect",
+	"useInsertionEffect"
+]);
+const REACT = "react";
+const TYPE_POSITIONS = /* @__PURE__ */ new Set(["TSTypeQuery", "TSQualifiedName"]);
+const INERT_OPERATORS = /* @__PURE__ */ new Set(["typeof", "delete"]);
+const TS_WRAPPERS = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression"
+]);
+const messages = { effect: "`{{name}}` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects." };
+/** ESLint sets `parent` on every node before rules run; scope references carry plain nodes. */
+function asNode(node) {
+	return node;
+}
+/** The value of a string literal or of a template literal without `${}`. */
+function stringValue(node) {
+	if (node.type === "Literal") return typeof node.value === "string" ? node.value : void 0;
+	if (node.type !== "TemplateLiteral" || node.expressions?.length !== 0) return void 0;
+	return node.quasis?.[0]?.value.cooked ?? void 0;
+}
+/** The name in `object.name`, `object["name"]`, `{ name }`, `{ "name": x }`, `import { name }`. */
+function staticName(key, computed = false) {
+	if (computed || key.type !== "Identifier") return stringValue(key);
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** Whether a source literal names the module `react`. */
+function isReact(source) {
+	return source ? stringValue(source) === REACT : false;
+}
+/** `import type …`, `export type …` and `import { type x }` have no run-time effect. */
+function isTypeOnly(node) {
+	return "importKind" in node && node.importKind === "type" || "exportKind" in node && node.exportKind === "type";
+}
+/**
+* A use that runs no effect: in a type, `typeof x`, `delete x.y`, the target of an assignment, or
+* a type-only export (`export type { x }`, `export { type x }`).
+*/
+function isInert(node) {
+	const parent = node.parent;
+	if (parent === null) return false;
+	if (TYPE_POSITIONS.has(parent.type)) return true;
+	if (parent.type === "UnaryExpression") return INERT_OPERATORS.has(parent.operator);
+	if (parent.type === "ExportSpecifier") return isTypeOnly(parent) || isTypeOnly(parent.parent);
+	return parent.type === "AssignmentExpression" && parent.left === node;
+}
+/** `node` with the TypeScript wrappers around it: `(React as typeof React)`, `React!`. */
+function unwrapped(node) {
+	let outer = node;
+	while (outer.parent !== null && TS_WRAPPERS.has(outer.parent.type)) outer = outer.parent;
+	return outer;
+}
+/** Every read of a hook imported by name: a call, an argument, an alias, a local export. */
+function hookReads(references, hook) {
+	return references.flatMap((ref) => {
+		const node = asNode(ref.identifier);
+		return ref.isRead() && !isInert(node) ? [{
+			node,
+			name: hook
+		}] : [];
+	});
+}
+/** The pattern `object` is destructured into: `const {…} = o`, `({…} = o)`, `({…} = o) => …`. */
+function destructuringTarget(object) {
+	const parent = object.parent;
+	if (parent?.type === "VariableDeclarator" && parent.init === object) return parent.id;
+	return (parent?.type === "AssignmentExpression" || parent?.type === "AssignmentPattern") && parent.right === object ? parent.left : void 0;
+}
+/** `{ useEffect }` and `{ "useLayoutEffect": run }` in the pattern the module object is taken into. */
+function destructuredHooks(object, objectName) {
+	const target = destructuringTarget(object);
+	if (target?.type !== "ObjectPattern") return [];
+	return target.properties.flatMap((property) => {
+		const name = property.type === "Property" ? staticName(property.key, property.computed) : void 0;
+		if (name === void 0 || !HOOKS.has(name)) return [];
+		return [{
+			node: asNode(property),
+			name: `${objectName}.${name}`
+		}];
+	});
+}
+/**
+* A use of the module object other than a member: a local export of it (`export default React`,
+* `export { React }`) hands every hook on and is reported as `react`; a destructuring yields the
+* hooks it takes.
+*/
+function moduleUses(object, objectName) {
+	const parent = object.parent;
+	if (parent?.type === "ExportDefaultDeclaration" || parent?.type === "ExportSpecifier") return [{
+		node: object,
+		name: REACT
+	}];
+	return destructuredHooks(object, objectName);
+}
+/** `React.useEffect`, `React["useLayoutEffect"]`, `{ useEffect } = React`, `export { React }`. */
+function memberHooks(ref) {
+	const object = unwrapped(asNode(ref.identifier));
+	if (!ref.isRead() || isInert(object)) return [];
+	const parent = object.parent;
+	if (parent?.type !== "MemberExpression" || parent.object !== object) return moduleUses(object, ref.identifier.name);
+	const name = staticName(parent.property, parent.computed);
+	if (name === void 0 || !HOOKS.has(name) || isInert(parent)) return [];
+	return [{
+		node: parent,
+		name: `${ref.identifier.name}.${name}`
+	}];
+}
+/**
+* The findings of one specifier of an import from `react`: the reads of a hook imported by name,
+* and the hooks taken from the module object (default, namespace or `{ default as x }`).
+*/
+function specifierFindings(specifier, variable) {
+	const imported = specifier.imported ? staticName(specifier.imported) : "default";
+	if (specifier.type === "ImportNamespaceSpecifier" || imported === "default") return variable.references.flatMap(memberHooks);
+	return imported !== void 0 && HOOKS.has(imported) ? hookReads(variable.references, imported) : [];
+}
+/** What a re-export from `react` hands on: a hook by its name, or the whole module as `react`. */
+function reExported(local) {
+	const name = staticName(local);
+	if (name === "default") return REACT;
+	return name !== void 0 && HOOKS.has(name) ? name : void 0;
+}
+const noUseEffect = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow `useEffect`, `useLayoutEffect` and `useInsertionEffect` from `react` outside the files a config exempts" },
+		schema: [],
+		messages
+	},
+	create(context) {
+		const report = ({ node, name }) => {
+			context.report({
+				node,
+				messageId: "effect",
+				data: { name }
+			});
+		};
+		return {
+			ImportDeclaration(node) {
+				if (!isReact(node.source) || isTypeOnly(node)) return;
+				for (const specifier of node.specifiers) {
+					if (isTypeOnly(specifier)) continue;
+					for (const variable of context.sourceCode.getDeclaredVariables(specifier)) specifierFindings(specifier, variable).forEach(report);
+				}
+			},
+			ExportNamedDeclaration(node) {
+				if (!isReact(node.source) || isTypeOnly(node)) return;
+				for (const specifier of node.specifiers) {
+					const name = reExported(specifier.local);
+					if (name !== void 0 && !isTypeOnly(specifier)) report({
+						node: asNode(specifier),
+						name
+					});
+				}
+			},
+			ExportAllDeclaration(node) {
+				if (isReact(node.source) && !isTypeOnly(node)) report({
+					node,
+					name: REACT
+				});
 			}
 		};
 	}
@@ -252,6 +647,14 @@ const node = {
 		"trellis/no-imperative-timers": "error"
 	}
 };
+const react = {
+	name: "trellis/react",
+	rules: { "trellis/no-use-effect": "error" }
+};
+const electron = {
+	name: "trellis/electron",
+	rules: { "trellis/no-unsafe-web-preferences": "error" }
+};
 const plugin = {
 	meta: {
 		name,
@@ -259,9 +662,19 @@ const plugin = {
 	},
 	rules: {
 		"no-comments": noComments,
-		"no-imperative-timers": noImperativeTimers
+		"no-imperative-timers": noImperativeTimers,
+		"no-unsafe-web-preferences": noUnsafeWebPreferences,
+		"no-use-effect": noUseEffect
 	},
-	configs: { node }
+	configs: {
+		node,
+		react,
+		electron
+	}
 };
-node.plugins = { trellis: plugin };
+for (const preset of [
+	node,
+	react,
+	electron
+]) preset.plugins = { trellis: plugin };
 export { plugin as default };

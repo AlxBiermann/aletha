@@ -59,7 +59,3 @@ export function firstMatch(file, patterns, { caseSensitive = false } = {}) {
   const flags = caseSensitive ? "" : "i";
   return patterns.find((pattern) => matches(file, pattern, flags)) ?? null;
 }
-
-export function matchesAny(file, patterns, options) {
-  return firstMatch(file, patterns, options) !== null;
-}
