@@ -1316,14 +1316,19 @@ only adds a folder. The Vite/React fixture came first (#161).
   workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
   the folder installs the root workspace instead. The root workspace (`packages/*`) and lockfile
   stay untouched, so fixtures add nothing to the root install, `gate` or `gate-exec`.
-- **Agent paths, for now.** Fixture folders are agent paths (`fixtures/**`). No fixture holds a
-  protected name (`tsconfig*.json`, `.npmrc`, `eslint.config.*`, `AGENTS.md`, `CLAUDE.md`,
-  `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX
-  in `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`).
-  Build output stays git-ignored. A fixture's manifest, workspace file and lockfile are agent
-  paths too, outside `ci:audit` (root lockfile only), until #216 makes them owner paths; so is a
-  fixture-level `.pnpmfile.*` (the policy protects it only at the root), which runs during
-  `pnpm install` even with `--ignore-scripts`, and #216 covers it too.
+- **What needs the owner.** Fixture folders sit inside the agent path `fixtures/**`, but the files
+  that decide what a fixture installs need the owner (#216): its manifest
+  `fixtures/reference/*/package.json` (the file the `discover` job finds, with the `smoke` script,
+  `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
+  `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
+  auth from it). The app source, `index.html`, `vite.config.*` and `smoke.mjs` stay agent paths:
+  the `fixtures` job runs them as PR code with a read-only token that no step gets, no secret and
+  no cache, and they cannot change what is installed. No fixture holds another protected name
+  (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`,
+  a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in `.jsx` files
+  (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build output stays
+  git-ignored. A fixture's lockfile stays outside `ci:audit` (root lockfile only).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only `smoke.mjs` and the Vite config, `typecheck`, `test` and
   `boundaries` read only `packages/` and `tools/`, `secrets` scans the fixture like any committed
@@ -1357,7 +1362,8 @@ only adds a folder. The Vite/React fixture came first (#161).
   `pnpm --dir fixtures/reference/<name> install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true`
   (`trust-lockfile` skips the supply-chain re-verification, which needs registry metadata and
   fails offline with `ERR_PNPM_NO_OFFLINE_META`; the specifier check still runs), that the root
-  workspace does not contain it, that none of its files is protected, and that the smoke fails
+  workspace does not contain it, that of its files only the manifest, workspace file and lockfile
+  are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
@@ -1455,7 +1461,12 @@ This repo runs Trellis on itself, with five deliberate differences.
   helpers, package scripts), and `pnpm-lock.yaml`, so every dependency change. Skill references and
   feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
   the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
-  changes the protected lockfile, and CI no longer runs their scripts (#45).
+  changes the protected lockfile, and CI no longer runs their scripts (#45). Since #216 every
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `.pnpmfile.*` at any depth is protected, and so is
+  each reference fixture's `fixtures/reference/*/package.json`: a fixture is its own pnpm
+  workspace, and the `fixtures` job (#161) installs it and runs its `smoke` script. The fixture's
+  source, `vite.config.*` and `smoke.mjs` stay agent paths: that job runs them as PR code with a
+  read-only token and no secret.
 - **Required checks bound to GitHub Actions.** The `main` ruleset binds the required check `gate`
   to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
   of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with
