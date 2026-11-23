@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "issue": 302,
+  "reviewer": "omp task Ticket302.Review302",
+  "changedHash": "dd0efd2d3364093eaee0adb3729af640cdecbb53ea091c8bb3d7eb298ebebb99",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/corrections/walkthrough/decision-from-pr-side-input.json",
+      "line": 15,
+      "summary": "The check greps for `shipProtectedHits(… basePolicy()`, but the fix itself (#43, `422fa42`) added both names, so it fails at any commit before the fix whatever the code did, cannot see #64's occurrences, its `rule` is not where the check lives, and `proposals.md` points to this folder as worked examples right after warning that such failures prove nothing; replace it with a behaviour check, or keep it but label it in `proposals.md` and the summary as an example that `propose` accepts yet proves nothing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/302/summary.md",
+      "line": 14,
+      "summary": "\"After merge: none\" is wrong: the owner must file a triage chore ticket every week, starting with 107 findings waiting, and fetch a GitHub snapshot when wanted, yet neither the summary nor the skill gives the ticket's body or the `node tools/ticket.mjs new <file> --status Ready` command; list the first weekly ticket with its filing command and body.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/302/summary.md",
+      "line": 19,
+      "summary": "It says the first 25 lines became \"14 classes (10 new, 4 into existing ones)\" while `triaged.jsonl` has 19 classes, 11 new and 8 existing; correct the numbers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/302/summary.md",
+      "line": 22,
+      "summary": "This repeats the risk on line 17 with a vaguer \"Follow-up tickets are listed in the PR\"; delete line 22.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/proposals.md",
+      "line": 76,
+      "summary": "\"Remove the file from your triage worktree before `ship`\" covers only the proposal, while `check.files` written for `propose` are also left untracked and the correction ticket's Goal carries only the proposal's content; say to remove the proposal and its check files and put both into the correction ticket's Goal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 31,
+      "summary": "The next triage ticket is given a Scope and a playbook but no proof criteria, which the ticket body lint requires; name a standard criterion such as the `correct report` output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/corrections/walkthrough/triaged.jsonl",
+      "line": 16,
+      "summary": "#49 finding-2 (tests pinned the live repository's branch prefix) is filed under `test-inherits-ambient-env` (#147, inherited `GIT_*` variables), a different mistake that alone gives the class its second occurrence while its check finds only #147's form; give the line its own class or broaden the class and its check to cover both.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/correct/references/proposals.md",
+      "line": 55,
+      "summary": "`--transcripts <dir>` should name a directory outside the worktree such as `\"$(mktemp -d)\"`, since transcripts left in the tree make `ship` refuse; say so.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/correct/SKILL.md",
+      "line": 42,
+      "summary": "A class that only skill text can address \"stays in the queue\", so `report` lists it every week with no way out; say how such a class leaves `report`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/corrections/walkthrough/detector-misses-equivalent-form.json",
+      "line": 5,
+      "summary": "`sources` lists 2 of the 4 queue entries of the class while `proposals.md` line 22 says to list the class's entries; list all four, or say a subset is allowed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 37,
+      "summary": "Every triage ticket gets the same title, and `newTicket` treats an open issue with an identical title as the same ticket, so filing the next triage ticket from inside the current one is refused and a weekly ticket filed while an earlier one is open silently reuses it; give each ticket its own dated title and say so in the text and in the summary's After merge step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 47,
+      "summary": "The template's P1 (`correct report` exits 0) already passes on an untriaged queue, so it shows no triage and has no rejecting case; make P1 assert the result.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/corrections/walkthrough/test-inherits-ambient-env.json",
+      "line": 14,
+      "summary": "#49's finding also names `tools/ticket.test.mjs`, which the `branchPrefix bot/` half of the check leaves out, and at `d6a3de1` the chain stops at the identity test so the failing commit proves only #147's form; add the file and soften the summary's \"covers both occurrences\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 49,
+      "summary": "P1 counts only lines in `git diff origin/main...HEAD`, so a follow-up triage ticket that leaves the lines already waiting on `origin/main` untouched passes after triaging one line; count over the whole queue (before = unclassified on origin/main plus newly collected lines, after = unclassified on HEAD, require after <= max(0, before - 25)).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/302/evidence.json",
+      "line": null,
+      "summary": "No proof was re-run after round 3, so P11's transcript belongs to the earlier check without `tools/ticket.test.mjs`; re-run P11, P13 and P14 before `ship`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/correct/references/triage.md",
+      "line": 49,
+      "summary": "`$collected` counts every HEAD line whose source is not on origin/main, so a classified line added by hand in the same branch raises \"before\" and can fail P1 when few lines wait; optionally count only lines that are `unclassified` or start with a signal prefix.",
+      "resolution": "wontfix: a triage ticket adds lines only through collect, and a hand-added classified line moves the limit by at most one line"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+correct: fixtures/corrections/invalid/.trellis/corrections.jsonl is invalid; nothing written
+  fixtures/corrections/invalid/.trellis/corrections.jsonl:2: class: must be kebab-case (a-z, 0-9, -)
+fix: correct each named line; the line format is in the `correct` skill

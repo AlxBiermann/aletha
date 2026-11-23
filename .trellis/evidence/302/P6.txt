@@ -1,0 +1,6 @@
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z
++ unclassified https://github.com/acme/widgets/pull/5
++ unclassified https://github.com/acme/widgets/pull/7
++ unclassified https://github.com/acme/widgets/pull/8#pullrequestreview-3001
++ unclassified https://github.com/acme/widgets/pull/8#discussion_r4001
+correct collect: 4 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding, 2 closed agent PR, 1 changes requested, 1 review comment), 0 already queued; main since 2026-11-01

@@ -1,0 +1,4 @@
+correct propose: test-inherits-ambient-env: 2 occurrences (AlxBiermann/trellis#147, AlxBiermann/trellis#49); cites d6a3de13872a71f31c4967973cdb400bd486a065, an ancestor of HEAD
+fails at d6a3de13872a71f31c4967973cdb400bd486a065: exit 1
+passes on the working tree: exit 0
+correct propose: test-inherits-ambient-env: valid
