@@ -49,4 +49,5 @@ No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty section
 | [metrics-summary](./metrics-summary.md)           | `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>] [--min-sample <n>] [--format text\|csv\|json]`       | verified |
 | [policy-check](./policy-check.md)                 | `trellis policy check`                                                                                                                      | verified |
 | [ratchet](./ratchet.md)                           | `trellis ratchet check\|update --eslint-json <file>`                                                                                        | verified |
+| [reference-electron](./reference-electron.md)     | `pnpm --dir fixtures/reference/electron run smoke`: the Electron app checked over CDP                                                       | verified |
 | [reference-vite-react](./reference-vite-react.md) | `trellis drive web` against a production build of `fixtures/reference/vite-react`                                                           | verified |
