@@ -10,8 +10,8 @@ const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** Paths per `git hash-object` call, well below any argument-length limit. */
 const HASH_BATCH = 200;
 
-function git(args, root, input) {
-  const result = run("git", args, { cwd: root, input });
+function git(args, root, input, env) {
+  const result = run("git", args, { cwd: root, input, env });
   if (result.code !== 0) {
     throw new Error(`git ${args.join(" ")} failed (exit ${result.code}): ${result.out.trim()}`);
   }
@@ -75,12 +75,16 @@ export function hashEntries(entries) {
   return hash.digest("hex");
 }
 
-/** Blob ids of regular files, passed as arguments (never `--stdin-paths`, which unquotes `"…"`). */
-function hashFiles(root, paths) {
+/**
+ * Blob ids of regular files, passed as arguments (never `--stdin-paths`, which unquotes `"…"`).
+ * `how`: `{ options, write, env }` of `worktreeObjects`.
+ */
+function hashFiles(root, paths, how) {
   const oids = [];
   for (let i = 0; i < paths.length; i += HASH_BATCH) {
     const batch = paths.slice(i, i + HASH_BATCH);
-    const out = git(["hash-object", "--", ...batch], root).split("\n");
+    const args = [...how.options, "hash-object", ...(how.write ? ["-w"] : []), "--", ...batch];
+    const out = git(args, root, undefined, how.env).split("\n");
     if (out.at(-1) === "") out.pop();
     if (out.length !== batch.length || !out.every((oid) => OID.test(oid))) {
       throw new Error(`git hash-object returned ${out.length} ids for ${batch.length} files`);
@@ -95,27 +99,35 @@ function fileMode(stat) {
   return (stat.mode & 0o100) === 0 ? "100644" : "100755";
 }
 
+/** `lstat` of `file`, or null when nothing is there (missing, or a path under a file). */
+function lstatOrNull(file) {
+  try {
+    return lstatSync(file);
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+    return null;
+  }
+}
+
 /**
  * What the working tree at `root` holds at each of `paths` (repo-relative), in input order:
  * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`) and blob id (a regular
  * file's `git hash-object` of its content, a symlink's of its target), or mode and oid `null` when
- * the path no longer holds a file or symlink (missing, under a file, now a directory).
+ * the path no longer holds a file or symlink (missing, under a file, now a directory). `how`:
+ * `options`, global git options of the `hash-object` calls; `write`, store the regular files'
+ * blobs in the object database (`-w`), so a later `git diff` can read them; `env` for git.
  */
-export function worktreeObjects(paths, root = ROOT) {
+export function worktreeObjects(paths, root = ROOT, how = { options: [], write: false }) {
   const objects = [];
   const regular = [];
   for (const path of paths) {
-    let stat = null;
-    try {
-      stat = lstatSync(join(root, path));
-    } catch (error) {
-      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
-    }
+    const stat = lstatOrNull(join(root, path));
     const object = { path, mode: null, oid: null };
     objects.push(object);
     if (stat?.isSymbolicLink()) {
+      const args = [...how.options, "hash-object", "--stdin"];
       object.mode = "120000";
-      object.oid = git(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim();
+      object.oid = git(args, root, readlinkSync(join(root, path)), how.env).trim();
     } else if (stat?.isFile()) {
       object.mode = fileMode(stat);
       regular.push(object);
@@ -124,6 +136,7 @@ export function worktreeObjects(paths, root = ROOT) {
   const oids = hashFiles(
     root,
     regular.map((object) => object.path),
+    how,
   );
   regular.forEach((object, i) => (object.oid = oids[i]));
   return objects;

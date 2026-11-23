@@ -14,7 +14,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { changeKey, fileEntry, hunkText, mergeKeepsKey, trialMerge } from "./change-key.mjs";
+import {
+  changeKey,
+  fileEntry,
+  hunkText,
+  isBinary,
+  mergeKeepsKey,
+  trialMerge,
+} from "./change-key.mjs";
 import { branchHash } from "./source-hash.mjs";
 
 const ORIGIN_MAIN = "refs/remotes/origin/main";
@@ -154,6 +161,36 @@ describe("branch change key", () => {
     expect(key()).not.toBe(second);
   });
 
+  // The review's blocker: a reviewed edit moved to another place with the same lines around it.
+  it("changes when the branch moves its edit to another place with the same lines around it", () => {
+    const body = ["  const doc = load(id);", "  audit(doc);", "  log(id);"];
+    const fn = (name) => [`function ${name}(id) {`, ...body, "  // checks", ...body, "}", ""];
+    repo({ "a.mjs": text([...fn("deleteRepo"), ...fn("readDoc")]) });
+    commit("branch: admin check in deleteRepo", () =>
+      insert("a.mjs", 4, ["  if (!user.admin) return deny();"]),
+    );
+    const reviewed = key();
+    commit("branch: move it to readDoc", () => {
+      const all = read("a.mjs").split("\n");
+      all.splice(4, 1);
+      all.splice(14, 0, "  if (!user.admin) return deny();");
+      write("a.mjs", all.join("\n"));
+    });
+    expect(read("a.mjs")).toContain(
+      "function readDoc(id) {\n  const doc = load(id);\n  audit(doc);\n  log(id);\n  if (!user.admin)",
+    );
+    expect(key()).not.toBe(reviewed);
+  });
+
+  it("reads what is on disk, not what the index says", () => {
+    repo({ [DOC]: text(lines(10)) });
+    commit("branch", () => replace(DOC, 5, "branch's line 5"));
+    const committed = key();
+    git("update-index", "--assume-unchanged", DOC);
+    replace(DOC, 6, "edited on disk only");
+    expect(key()).not.toBe(committed);
+  });
+
   it("changes after merging a main that deleted the file, kept by hand", () => {
     repo({ [DOC]: text(lines(10)), "b.txt": "b\n" });
     commit("branch", () => replace(DOC, 5, "branch's line 5"));
@@ -185,9 +222,15 @@ describe("branch change key", () => {
     write("image.bin", "\0\u0001branch, again\n");
     const binaryAgain = key();
     expect(binaryAgain).not.toBe(binary);
+    write("added.bin", "\0added\n");
+    const added = key();
+    expect(added).not.toBe(binaryAgain);
+    write("added.bin", "\0added, again\n");
+    const addedAgain = key();
+    expect(addedAgain).not.toBe(added);
     symlinkSync("docs", join(root, "link"));
     const link = key();
-    expect(link).not.toBe(binaryAgain);
+    expect(link).not.toBe(addedAgain);
     rmSync(join(root, "link"));
     symlinkSync("run.sh", join(root, "link"));
     const relinked = key();
@@ -219,13 +262,17 @@ describe("branch change key", () => {
     expect(key()).toBe(before);
   });
 
-  it("does not change with the repo's diff config or GIT_DIFF_OPTS", () => {
+  it("does not change with the repo's diff config, attributes outside the tree or GIT_DIFF_OPTS", () => {
     repo({ [DOC]: text([...lines(10), "", ...lines(10, "more")]) });
     commit("branch", () => {
       replace(DOC, 5, "branch's line 5");
       replace(DOC, 15, "branch's more 4");
     });
     const before = key();
+    const userAttributes = join(root, "..", `${root.split("/").at(-1)}.attributes`);
+    dirs.push(userAttributes);
+    writeFileSync(userAttributes, "* binary\n");
+    writeFileSync(join(root, ".git", "info", "attributes"), "* -diff diff=probe\n");
     for (const [name, value] of [
       ["diff.algorithm", "histogram"],
       ["diff.context", "10"],
@@ -233,7 +280,10 @@ describe("branch change key", () => {
       ["diff.noprefix", "true"],
       ["diff.suppressBlankEmpty", "true"],
       ["diff.indentHeuristic", "false"],
+      ["diff.probe.binary", "true"],
+      ["diff.probe.algorithm", "patience"],
       ["core.autocrlf", "true"],
+      ["core.attributesFile", userAttributes],
     ]) {
       git("config", name, value);
     }
@@ -241,32 +291,43 @@ describe("branch change key", () => {
     expect(key()).toBe(before);
   });
 
-  it("hunkText drops line numbers and function names, keeps whitespace; binary is null", () => {
+  it("hunkText drops line numbers and function names, keeps whitespace, and numbers the place", () => {
+    const base = text(["a", "b", "c", "x", "a", "b", "c", "d"]);
     const diff = [
       "diff --git a/x b/x",
       "index 1111111..2222222 100644",
       "--- a/x",
       "+++ b/x",
-      "@@ -1,3 +1,3 @@ function f() {",
+      "@@ -5,3 +5,3 @@ function f() {",
       " a",
       "-b",
       "+b ",
       " c",
-      "@@ -9 +9 @@",
+      "@@ -8 +8 @@",
       "-d",
       "\\ No newline at end of file",
       "+e",
       "",
     ].join("\n");
-    expect(hunkText(diff)).toBe(
-      ["@@", " a", "-b", "+b ", " c", "@@", "-d", "\\ No newline at end of file", "+e", ""].join(
-        "\n",
-      ),
+    // The first hunk's old side (a, b, c) occurs twice; the hunk is at the second place.
+    expect(hunkText(diff, base)).toBe(
+      [
+        "@@ 1",
+        " a",
+        "-b",
+        "+b ",
+        " c",
+        "@@ 0",
+        "-d",
+        "\\ No newline at end of file",
+        "+e",
+        "",
+      ].join("\n"),
     );
-    expect(hunkText("diff --git a/x b/x\nold mode 100644\nnew mode 100755\n")).toBe("");
-    expect(
-      hunkText("diff --git a/x b/x\nindex 1..2 100644\nBinary files a/x and b/x differ\n"),
-    ).toBeNull();
+    expect(hunkText(diff.replace("@@ -5,3 +5,3", "@@ -1,3 +1,3"), base)).toMatch(/^@@ 0\n/);
+    expect(hunkText("diff --git a/x b/x\nold mode 100644\nnew mode 100755\n", base)).toBe("");
+    expect(isBinary("a\0b")).toBe(true);
+    expect(isBinary("a\nb\n")).toBe(false);
     const side = (mode, oid) => ({ mode, oid });
     expect(fileEntry(null, side("100644", "1"), null)).toBe("add 100644 1");
     expect(fileEntry(side("100644", "1"), null, null)).toBe("delete 100644 1");

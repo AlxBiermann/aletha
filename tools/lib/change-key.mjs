@@ -1,8 +1,9 @@
 // The change key (#263): what a ticket branch changes, file by file, as its own hunks with
-// `CONTEXT_LINES` lines of context against its merge base with origin/main. A proof run's
-// `changeHash` and the review record's `changedHash` hold it. A merge of `main` that changes another
-// part of a file the branch changes leaves it unchanged; an edit inside or within `CONTEXT_LINES`
-// lines of the branch's hunks, a hand-resolved conflict, or the branch's own next edit changes it.
+// `CONTEXT_LINES` lines of context against its merge base with origin/main, each hunk with the
+// place it sits at. A proof run's `changeHash` and the review record's `changedHash` hold it. A
+// merge of `main` that changes another part of a file the branch changes leaves it unchanged; an
+// edit inside or within `CONTEXT_LINES` lines of the branch's hunks, a hand-resolved conflict, or
+// the branch's own next edit (moving a hunk included) changes it.
 //
 // Transition: records written before #263 hold the content key of #155 (`branchHash` in
 // `./source-hash.mjs`). `branchKeys` judges a record current when it holds either key, and writes
@@ -22,9 +23,12 @@ import {
 export const CONTEXT_LINES = 3;
 
 /** This module's path: origin/main having it means the judge in CI knows the change key. */
-export const CHANGE_KEY_MODULE = "tools/lib/change-key.mjs";
+const CHANGE_KEY_MODULE = "tools/lib/change-key.mjs";
 
-/** Global git options of every call here: no lock, literal paths, no line-ending conversion. */
+/**
+ * Global git options of every call here: no lock, literal paths, no line-ending conversion, no
+ * user attributes file (the repo's own `.gitattributes` still applies to `hash-object`).
+ */
 const GIT_OPTIONS = [
   "--no-optional-locks",
   "--literal-pathspecs",
@@ -33,28 +37,32 @@ const GIT_OPTIONS = [
   "-c",
   "core.safecrlf=false",
   "-c",
+  "core.attributesFile=/dev/null",
+  "-c",
   "diff.suppressBlankEmpty=false",
 ];
 
-/** Every diff option that config or attributes could change, pinned. */
-export const DIFF_OPTIONS = [
+/**
+ * Every diff option that config could change, pinned. The diff is blob to blob, so no path
+ * attribute applies; `--text` because this module decides what is binary (`isBinary`).
+ */
+const DIFF_OPTIONS = [
   "--no-ext-diff",
   "--no-textconv",
   "--no-color",
-  "--no-renames",
-  "--no-relative",
+  "--text",
   `-U${CONTEXT_LINES}`,
   "--inter-hunk-context=0",
   "--diff-algorithm=myers",
   "--indent-heuristic",
-  "--full-index",
 ];
 
-/** Removed from git's environment: both would change the diff output. */
-const ENV = { GIT_DIFF_OPTS: undefined, GIT_EXTERNAL_DIFF: undefined };
+/** git's environment: no system attributes file; no variable that changes the diff output. */
+const ENV = { GIT_ATTR_NOSYSTEM: "1", GIT_DIFF_OPTS: undefined, GIT_EXTERNAL_DIFF: undefined };
 const REGULAR = new Set(["100644", "100755"]);
 /** Paths per `git ls-tree` call, well below any argument-length limit. */
 const BATCH = 200;
+const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+/;
 
 function gitRun(root, args) {
   return run("git", [...GIT_OPTIONS, ...args], { cwd: root, env: ENV });
@@ -76,22 +84,54 @@ function splitZ(out) {
   return out.split("\0").filter((entry) => entry !== "");
 }
 
+/** Whether a blob's text counts as binary: it holds a NUL byte. Pure. */
+export function isBinary(text) {
+  return text.includes("\0");
+}
+
 /**
- * The hunks of a one-file `git diff` output: from the first `@@` line on, each hunk header reduced
- * to `@@` (no line numbers, no function name), every other line verbatim. `""` without hunks (a
- * mode change only); null when git calls the file binary. Pure.
+ * Which match of `window` (lines) in `lines` starts at line `start` (1-based), counting from 0;
+ * 0 for an empty window, -1 when none starts there. Pure.
  */
-export function hunkText(diff) {
+function occurrence(lines, window, start) {
+  if (window.length === 0) return 0;
+  let seen = 0;
+  for (let at = 0; at + window.length <= lines.length; at++) {
+    if (!window.every((line, i) => lines[at + i] === line)) continue;
+    if (at === start - 1) return seen;
+    seen++;
+  }
+  return -1;
+}
+
+/** The hunks of a diff's lines from the first `@@` on: `[{ start, body }]`. Pure. */
+function splitHunks(lines) {
+  const hunks = [];
+  for (const line of lines) {
+    const header = HUNK_HEADER.exec(line);
+    if (header) hunks.push({ start: Number(header[1]), body: [] });
+    else hunks.at(-1)?.body.push(line);
+  }
+  return hunks;
+}
+
+/**
+ * The hunks of a one-file `git diff` output against `base`, the old side's text: each hunk header
+ * becomes `@@ <k>`, `k` counting which place in `base` that holds the hunk's old side (context and
+ * removed lines) the hunk sits at, so neither line numbers nor the function name count, yet moving
+ * a hunk to another place with the same lines around it does; every other line verbatim. `""`
+ * without hunks. Pure.
+ */
+export function hunkText(diff, base) {
   const lines = diff.split("\n");
   const first = lines.findIndex((line) => line.startsWith("@@"));
-  const header = first === -1 ? lines : lines.slice(0, first);
-  if (header.some((line) => line.startsWith("Binary files ") || line === "GIT binary patch")) {
-    return null;
-  }
   if (first === -1) return "";
-  return lines
-    .slice(first)
-    .map((line) => (line.startsWith("@@") ? "@@" : line))
+  const baseLines = base.split("\n");
+  return splitHunks(lines.slice(first))
+    .map(({ start, body }) => {
+      const old = body.filter((l) => l.startsWith(" ") || l.startsWith("-")).map((l) => l.slice(1));
+      return [`@@ ${occurrence(baseLines, old, start)}`, ...body].join("\n");
+    })
     .join("\n");
 }
 
@@ -123,27 +163,31 @@ function treeObjects(root, treeish, paths) {
   return objects;
 }
 
-/** The after side of `paths`: the tree `tree`, or the working tree when it is null. */
+/**
+ * The after side of `paths`: the tree `tree`, or the working tree when it is null (its regular
+ * files' blobs written to the object database, so the diff reads exactly what is on disk).
+ */
 function afterObjects(root, tree, paths) {
   if (tree !== null) return treeObjects(root, tree, paths);
   const objects = new Map();
-  for (const { path, mode, oid } of worktreeObjects(paths, root)) {
+  const how = { options: GIT_OPTIONS, write: true, env: ENV };
+  for (const { path, mode, oid } of worktreeObjects(paths, root, how)) {
     if (mode !== null) objects.set(path, { mode, oid });
   }
   return objects;
 }
 
-/** `hunkText` of `path` between `base` and `tree` (null: the working tree), when both are text. */
-function hunksOf(root, { base, tree }, path, sides) {
-  const [before, after] = sides;
+/** `hunkText` of a file whose sides are both regular files, blob to blob; null when binary. */
+function hunksOf(root, before, after) {
   if (!REGULAR.has(before?.mode) || !REGULAR.has(after?.mode)) return null;
   if (before.oid === after.oid) return "";
-  const range = tree === null ? [base] : [base, tree];
-  return hunkText(git(root, ["diff", ...DIFF_OPTIONS, ...range, "--", path]));
+  const base = git(root, ["cat-file", "blob", before.oid]);
+  if (isBinary(base) || isBinary(git(root, ["cat-file", "blob", after.oid]))) return null;
+  return hunkText(git(root, ["diff", ...DIFF_OPTIONS, before.oid, after.oid]), base);
 }
 
 /** The merge base of `HEAD` with `ref` in the checkout at `root`. */
-export function mergeBase(root = ROOT, ref = BASE_REF) {
+function mergeBase(root = ROOT, ref = BASE_REF) {
   return git(root, ["merge-base", ref, "HEAD"]).trim();
 }
 
@@ -160,14 +204,13 @@ export function changeKey(
   const after = afterObjects(root, tree, files);
   const entries = files.map((path) => {
     const sides = [before.get(path) ?? null, after.get(path) ?? null];
-    const hunks = hunksOf(root, { base, tree }, path, sides);
-    return { path, oid: fileEntry(sides[0], sides[1], hunks) };
+    return { path, oid: fileEntry(...sides, hunksOf(root, ...sides)) };
   });
   return hashEntries(entries);
 }
 
 /** Whether the judge on origin/main (CI's `gate`) knows the change key: it has this module. */
-export function judgeKnowsChangeKey(root = ROOT) {
+function judgeKnowsChangeKey(root = ROOT) {
   return gitRun(root, ["cat-file", "-e", `${BASE_REF}:${CHANGE_KEY_MODULE}`]).code === 0;
 }
 

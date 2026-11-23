@@ -238,8 +238,10 @@ describe("shipWait: catch-up on the auto-merge path", () => {
   });
 
   it("clean merge in a shared file: main edits a.txt away from the branch's hunk; updated on GitHub with the trial merge's tree, still armed", () => {
+    // Review and proofs recorded with the change key of the branch as it waits.
+    const reviewed = branchKeys(w.local).change;
     w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
-    const { ops, record } = opsFor(w);
+    const { ops, record } = opsFor(w, { recorded: [reviewed, reviewed] });
     const result = shipWait(waitOf(w), ops);
     const head = w.remoteHead();
     expect(result).toEqual({ path: "merged", head });
@@ -282,14 +284,29 @@ describe("shipWait: catch-up on the auto-merge path", () => {
   });
 
   it("clean merge in a shared file with a record holding the content key: disarmed, merged here", () => {
+    const recorded = [branchKeys(w.local).change, branchKeys(w.local).content];
     w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
-    const recorded = [branchKeys(w.local).content];
     const { ops, record } = opsFor(w, { recorded });
     const error = thrown(() => shipWait(waitOf(w), ops));
     expect(error.message).toMatch(/^main changed files this branch changes while PR #12 waited/);
     expect(w.updateCalls()).toEqual([]);
     expect(record).toMatchObject({ disarm: 1, rerun: 1 });
     expect(w.remoteHead()).toBe(w.head);
+  });
+
+  it("clean merge in a shared file, but the trial merge fails: said, disarmed, merged here", () => {
+    w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w);
+    ops.mergeKeepsKey = () => {
+      throw new Error("git merge-tree failed (exit 129): usage: git merge-tree");
+    };
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toMatch(/^main changed files this branch changes while PR #12 waited/);
+    expect(record.said).toContain(
+      "ship: the trial merge of origin/main failed (git merge-tree failed (exit 129): usage: git merge-tree); treating the merge as one that changes this branch's hunks",
+    );
+    expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 1, rerun: 1 });
   });
 
   it("not a clean merge in a shared file (a conflict): the local merge is aborted and named", () => {

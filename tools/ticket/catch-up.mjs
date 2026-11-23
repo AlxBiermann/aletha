@@ -109,7 +109,8 @@ function waitForNewHead(c, ops) {
 }
 
 /**
- * Updates the PR on GitHub's side (it merges main into the head `c.head`), fast-forwards the local
+ * Updates the PR on GitHub's side (it merges main into the head `c.head`), fetches (the new head
+ * and the main it merged, so the re-check's merge base is that main), fast-forwards the local
  * branch to the new head, re-checks evidence and review there and waits for its checks. `files`:
  * the branch's files before the update. Returns the new head.
  */
@@ -118,7 +119,7 @@ function updateOnGitHub(c, ops, files) {
   const call = gh(["api", path, "-X", "PUT", "-f", `expected_head_sha=${c.head}`]);
   if (call.code !== 0) throw refusal(updateRefusal({ out: call.out, pr: c.pr, head: c.head }));
   const head = waitForNewHead(c, ops);
-  gitOk(ops, ["fetch", "origin", c.branch]);
+  gitOk(ops, ["fetch", "origin"]);
   gitOk(ops, ["merge", "--ff-only", head]);
   ops.say(
     `ship: main moved; updated PR #${c.pr} to ${head.slice(0, 7)} (${c.k}/${CATCH_UP_LIMIT})`,
@@ -128,6 +129,23 @@ function updateOnGitHub(c, ops, files) {
   if (recheck.action === "refuse") throw refusal(recheck);
   ops.waitForChecks(head);
   return head;
+}
+
+/**
+ * Whether a merge of origin/main keeps the change key of every record (`ops.mergeKeepsKey`); a
+ * trial merge that fails (git older than 2.38, a git error) counts as not keeping it, so `ship`
+ * merges here as before, and says why.
+ */
+function keyKeptByMerge(ops) {
+  try {
+    return ops.mergeKeepsKey();
+  } catch (error) {
+    const line = String(error.message).split("\n")[0];
+    ops.say(
+      `ship: the trial merge of origin/main failed (${line}); treating the merge as one that changes this branch's hunks`,
+    );
+    return false;
+  }
 }
 
 /**
@@ -150,7 +168,7 @@ function catchUpOnce(c, ops) {
   const files = ops.branchFiles();
   const upToDate = base === main;
   const mainFiles = upToDate ? [] : diffFiles(ops, base, main);
-  const keyKept = overlapOf(files, mainFiles).length > 0 && ops.mergeKeepsKey();
+  const keyKept = overlapOf(files, mainFiles).length > 0 && keyKeptByMerge(ops);
   const decision = catchUpDecision({ upToDate, branchFiles: files, mainFiles, keyKept });
   if (decision.action === "wait") return c.head;
   if (decision.action === "merge-here") return mergeHere(c, ops, decision.overlap);

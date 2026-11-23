@@ -925,19 +925,28 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   own change (`branchKeys` in `tools/lib/change-key.mjs`, #263), and the `evidence` and `review`
   checks compare only that. The **change key** covers every file the branch changes against its
   merge base with origin/main (committed or not, untracked included, evidence folder excluded):
-  a text file by the hunks of `git diff <merge base> -- <file>` with 3 lines of context
-  (`CONTEXT_LINES`), each hunk header reduced to `@@`, every other line verbatim (whitespace
-  included), plus its mode on both sides; an added file by its whole content, a deleted one by
-  the merge base's version, a binary file, a symlink or a type change by both sides whole. Every
-  diff option that config, attributes or the environment could change is pinned (`DIFF_OPTIONS`,
-  `GIT_DIFF_OPTS` and `GIT_EXTERNAL_DIFF` removed). Locally, before a merge of `main`, the base is
-  the old fork point; in CI, after it, the merged `main` commit: both diffs show the branch's
-  hunks, and their context lines are equal exactly when `main` changed nothing within 3 lines of
-  them. So a run or a review goes stale on an edit on the branch, a change in the set of its
-  files, a merge of `main` that changes a line inside or within 3 lines of a hunk, a conflict
-  resolved by hand, or a `main` change to a file the branch deletes, a binary file or a symlink. It
-  stays current when `main` moves anywhere else, in other files or in other parts of the same
-  file, merged cleanly or not merged yet, so "Update branch" keeps the gate green. Three lines are
+  a text file by the hunks of a blob-to-blob `git diff` of the merge base's version against the
+  current one (the working-tree side written to the object database first, so it is what is on
+  disk, whatever the index says) with 3 lines of context (`CONTEXT_LINES`), each hunk header
+  reduced to `@@` and the number of the place in the merge base's version that holds the hunk's
+  old lines (so moving an edit to another place with the same lines around it changes the key),
+  every other line verbatim (whitespace included), plus its mode on both sides; an added file by
+  its whole content, a deleted one by the merge base's version, a binary file (a NUL byte on either
+  side), a symlink or a type change by both sides whole. A blob-to-blob diff has no path, so no
+  attribute shapes it; every diff option config could change is pinned (`DIFF_OPTIONS`), the
+  user's and the system's attributes files are off, and `GIT_DIFF_OPTS` and `GIT_EXTERNAL_DIFF`
+  are removed. Only the repo's own `.gitattributes` and a clone's `.git/info/attributes` still
+  shape the blobs (line endings, filters), as they do for every commit; a difference there between
+  a laptop and CI can only make a record stale, never current. Locally, before a merge of `main`,
+  the base is the old fork point; in CI, after it, the merged `main` commit. Both diffs show the
+  branch's hunks; they differ when `main` changed a line inside or within 3 lines of one, and
+  rarely also further away (a deletion between two hunks that joins them, a new copy of a hunk's
+  old lines above it), and are equal otherwise. So a run or a review goes stale on an edit on the
+  branch, a change in the set of its files, a merge of `main` that changes a line inside or within
+  3 lines of a hunk, a conflict resolved by hand, or a `main` change to a file the branch deletes,
+  a binary file or a symlink. It stays current when `main` moves anywhere else, in other files or
+  in other parts of the same file, merged cleanly or not merged yet, so "Update branch" keeps the
+  gate green. Three lines are
   what a reviewer is handed (`git diff origin/main...HEAD`, GitHub's PR view): a `main` edit inside
   what the reviewer read asks for a new round, one outside it does not. On 2026-11-22 and 23,
   merges of `main` into ticket branches touched a file the branch also changed 28 times, and each
