@@ -746,9 +746,15 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a
   check under `tools/` sees it run on its own tree), and it includes `review`, so it passes only
   after the review. The test suite itself is proven by the
-  exec gate of `gate-exec` alone. `rerun` and `rerun --check` do not apply the rule, so runs
-  captured before #226 still pass in `ship`, `gate` and `gate-exec`; #229 makes the `evidence`
-  check refuse them too.
+  exec gate of `gate-exec` alone. Since #229 the rule (the same function) also holds for the
+  stored record: the `evidence` check of `gate` reads each run's `command` and `expectExit` as
+  data and refuses a run the rule refuses, naming the run, its command and the re-capture, so a
+  run captured with older tools or edited by hand turns `gate` red; `rerun`, also `rerun --check`
+  in `gate-exec`, refuses such a record before it executes any proof, so `gate-exec` does not run
+  the suite a second time while `gate` is red. Only the record of the branch's own ticket is
+  judged, as for everything else the check reads: records of earlier tickets stay as they were and
+  are never judged or re-run (57 of the 99 records on `main` when #229 was captured hold a
+  whole-gate run from before #226).
 
   Since #303 vitest's workers, and every process a test starts with the test's environment, run
   with Node's compile cache: `vitest.config.ts` sets `test.env.NODE_COMPILE_CACHE` to
@@ -805,7 +811,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     cannot give (#130). The same holds for a PR into another branch whose `gate.yml` was changed
     there; retargeting it to `main` re-runs `gate` (`edited`).
   - The `evidence` check in `gate` validates files, not outcomes: bundle, transcripts and source
-    hash. The exit codes are re-verified in `gate-exec`.
+    hash, and the proof commands as data (#229: no run of the test suite). The exit codes are
+    re-verified in `gate-exec`.
   - The agent identity (#29), at tier convention: the owner's stored `gh` login, keychain, git
     helpers and SSH key stay reachable to a process in an agent session that bypasses the
     launcher on purpose, and to MCP servers or shell start-up files with credentials of their own
