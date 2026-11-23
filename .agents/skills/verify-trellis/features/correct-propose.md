@@ -89,4 +89,5 @@ untracked files included), every ref, `HEAD` and the queue's bytes are as before
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: a change to another
   one's options (as #298's `collect --github`) drifts this map; drive `correct-propose` again. The
   entries `collect --github` queues link to a pull request (`…/pull/<n>`, `…#pullrequestreview-…`,
-  `…#discussion_r…`), so all GitHub signals of one pull request are one occurrence.
+  `…#discussion_r…`), so on github.com all GitHub signals of one pull request are one occurrence;
+  links of a GitHub Enterprise Server snapshot are each an occurrence of their own.
