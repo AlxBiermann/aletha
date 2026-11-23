@@ -202,13 +202,15 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
    whose transcripts and review summaries quote code. GitHub signals exist only in the API:
    `trellis correct fetch` copies them into a snapshot first (see "GitHub review signals" below),
-   and `collect --github` (#298) reads them from it. A human or agent records a correction
-   directly with `trellis correct add`.
+   and `collect --github <snapshot>` (#298) reads them from it offline (see "Collecting the
+   snapshot" below). A human or agent records a correction directly with `trellis correct add`.
 2. **`unclassified` entry.** Every collected signal enters the queue with the class
    `unclassified` (#289). The class says nothing about where it came from: the note starts with
-   the kind (`revert: `, `workaround comment: `, `review finding: `; the prefixes are
-   `SIGNAL_PREFIXES` in `core/src/correction-collect.ts`). No key is added, so `gate:corrections`
-   and the product parser accept the lines unchanged.
+   the kind (`revert: `, `workaround comment: `, `review finding: `, and from a snapshot
+   `closed agent PR: `, `changes requested: `, `review comment: `; the prefixes are
+   `SIGNAL_PREFIXES` in `core/src/correction-collect.ts` and `GITHUB_SIGNAL_PREFIXES` in
+   `core/src/correction-github.ts`). No key is added, so `gate:corrections` and the product
+   parser accept the lines unchanged.
 3. **Class.** The `correct` skill or a human triages each `unclassified` line
    (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
@@ -265,6 +267,35 @@ variant (#230) without touching K-2's contract. `collect --github` (#298) reads 
   later `since` (replacing an existing snapshot, as metrics fetch does) and the message names the
   range still missing; otherwise nothing is written. Every write goes to a temp file first, then
   is renamed, so a reader never sees a half-written file.
+
+### Collecting the snapshot
+
+`trellis correct collect --since <date> --github <snapshot>` (#298; core:
+`snapshotCorrections` in `packages/core/src/correction-github.ts`; CLI:
+`packages/cli/src/correct/github.ts`) reads the snapshot and the policy before git history:
+a missing, non-JSON or invalid snapshot (each key path named), one of another repository than
+the `origin` remote (case-insensitive; without a GitHub `origin` it is taken and its line says
+`not compared`), a `--since` before the snapshot's `since` (it holds nothing older) and a
+missing or invalid `.trellis/policy.json` each exit 1 and write nothing. Agent pull requests are
+those whose `headRefName` starts with `branchPrefix`; others (a human's own work, `smoke/` probes)
+give nothing. Per agent pull request, in number order, each signal dated on or after `--since`
+by the UTC date of its own instant becomes one `unclassified` entry:
+
+| Signal                                                | `source`                                             | note                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| review with state `CHANGES_REQUESTED`, author `human` | the review URL (`…/pull/<n>#pullrequestreview-<id>`) | `changes requested: on agent PR #<n>`                        |
+| review thread whose first comment's author is `human` | that comment's URL (`…/pull/<n>#discussion_r<id>`)   | `review comment: on agent PR #<n> at <path>[:<line>]`        |
+| pull request with state `closed` (without a merge)    | the pull request URL                                 | `closed agent PR: #<n> (<headRefName>) closed without merge` |
+
+Authors `bot`, `pr-author` and `unknown`, other review states (approvals, plain comments,
+dismissed requests), conversation comments, replies and merged or open pull requests themselves
+give nothing; whether a thread is resolved or outdated is not in the snapshot, so every human
+thread start counts. The links do not change when a thread gains replies or the snapshot is
+fetched again, so idempotence stays the exact `source`. The GitHub entries follow the git ones
+and the queue is written once, through a temp file renamed over it. Output starts with
+`github snapshot: <repo> from <since>, fetched <fetchedAt>`, and the summary line adds
+`<c> closed agent PR, <q> changes requested, <m> review comment`; without `--github` the output
+is as before.
 
 ## Ticket tracker
 

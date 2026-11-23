@@ -6,6 +6,7 @@ import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchOptions } from "./fetch.ts";
 
 const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git repository root)";
+const GITHUB_HELP = `snapshot of \`trellis correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 
 /**
  * `trellis correct add|collect|report [--file <path>]` and `trellis correct fetch [--repo
@@ -31,9 +32,10 @@ export function correctCommand(): Command {
   correct
     .command("collect")
     .description(
-      "queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; skips known sources",
+      "queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; with --github also closed agent PRs, human change requests and human review-thread starts of a correct fetch snapshot; skips known sources",
     )
     .requiredOption("--since <date>", "YYYY-MM-DD; commits with this committer date or later")
+    .option("--github <file>", GITHUB_HELP)
     .option("--file <path>", FILE_HELP)
     .action((options: CollectOptions) => {
       process.exitCode = runCorrect("collect", options);

@@ -56,9 +56,27 @@ status: verified
   form); otherwise the SHA, `<sha>:<path>:<line>` or `<sha>:<path>#finding-<i>`. A candidate
   whose `source` is already in the queue is skipped, whatever that entry's class (also one
   collected before `unclassified`, with class `revert` or `workaround-comment`), so a second run
-  over the same range adds nothing and a dismissed signal stays dismissed. It prints the
-  `skipped …` lines, one `+ <class> <source>` line per added entry and the summary
+  over the same range adds nothing and a dismissed signal stays dismissed. The queue is written
+  once per run, through a temp file renamed over it. It prints the `skipped …` lines, one
+  `+ <class> <source>` line per added entry and the summary
   `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment, <f> review finding), <k> already queued; main since <date>`.
+- `correct collect --since <date> --github <snapshot>` also reads a snapshot of `correct fetch`
+  (path from the working directory), offline, before git history: a missing file, invalid JSON,
+  a schema violation (`  <key.path>: <message>` lines), a snapshot of another repository than the
+  `origin` remote (case-insensitive), a `--since` before the snapshot's `since` and a missing or
+  invalid `.trellis/policy.json` each exit 1 with `nothing written` and a `fix:` line. Without a
+  GitHub `origin` the snapshot is taken. Agent pull requests are those whose `headRefName` starts
+  with the policy's `branchPrefix`. Per agent pull request, in number order, after the git
+  entries: each human `CHANGES_REQUESTED` review (`source` the review URL, note
+  `changes requested: on agent PR #<n>`), each review thread a human started (`source` its first
+  comment's URL, note `review comment: on agent PR #<n> at <path>[:<line>]`), then a close
+  without merge (`source` the pull request URL, note
+  `closed agent PR: #<n> (<headRefName>) closed without merge`), each dated by the UTC date of
+  its instant and kept from `--since` on. Bots, the pull request's author, deleted accounts,
+  approvals, plain comments, dismissed reviews and other pull requests give nothing. Output
+  starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (`; not compared: no GitHub origin remote`
+  without one), and the summary adds `, <c> closed agent PR, <q> changes requested, <m> review comment`
+  inside the parentheses; without `--github` nothing in the output changes.
 - `correct report` prints `<class> <count>` for every class with at least two entries of which
   none has a `rule`, most entries first, then by name; `unclassified` and `dismissed` are never
   listed, however many entries they have. While `unclassified` entries wait it ends with
@@ -81,7 +99,10 @@ review records from `main`:
 classes the `correct` skill must turn into an enforcing ticket, and how many lines still wait for
 triage: `trellis correct report`. During development the command is
 `node packages/cli/src/bin.ts correct …`. A user sees one confirmation line per command, the
-added entries, or the class lines and the triage line.
+added entries, or the class lines and the triage line. To add the rejected agent pull requests,
+human change requests and human review comments of GitHub, fetch a snapshot first
+(`trellis correct fetch --since 2026-11-01`, needs a token) and pass it:
+`trellis correct collect --since 2026-11-01 --github .trellis/.cache/corrections/github.json`.
 
 ## Driving it with the CLI harness
 
@@ -108,8 +129,16 @@ whose `major` finding has no resolution and a proof transcript of #173 with a ta
 `collect` prints the skip line for #9 and adds exactly `<sha>:.trellis/evidence/173/review.json#finding-1`
 and `#finding-2` (Stage 0 accepts the queue; the notes are asserted), nothing from the
 transcript; a second run, and one after a later commit edits both records, add nothing and print
-the same skip line. The shared validator cases live in `fixtures/corrections/cases.json` (queue)
-and `fixtures/review/cases.json` (review record).
+the same skip line. In the copy of `fixtures/corrections/github/` (a snapshot of `acme/widgets`
+since 2026-11-01 and a policy with `branchPrefix` `agent/`), made a repo with an `acme/widgets`
+origin, `collect --since 2026-11-10 --github snapshot.json` adds exactly the close of agent PR
+#7, the human change request on #8 (`#pullrequestreview-3001`) and the human thread start on #8
+(`#discussion_r4001`) and asserts their notes; nothing from #5 (closed before the date), the
+bot, PR-author and deleted-account reviews and threads, the comment, dismissed and approval
+reviews of #8, the `smoke/` probe #9 or the merged #10. A second run adds nothing, and
+`--since 2026-10-31` is refused for starting before the snapshot. The shared validator cases
+live in `fixtures/corrections/cases.json` (queue) and `fixtures/review/cases.json` (review
+record).
 
 ## Gotchas
 
@@ -120,6 +149,11 @@ and `fixtures/review/cases.json` (review record).
   newest reverts are missing. A repo without a `main` branch is refused.
 - `--since` is a calendar date compared with each commit's own committer date; git's own
   `--since` is not used: it stops at the first older commit and takes the current time of day.
+- With `--github`, `--since` cuts each GitHub signal on the UTC date of its own instant, while
+  git signals use the committer's local date (`%cs`); a signal near midnight can fall on a
+  different day than the clock of the person who made it. A refetched snapshot gives the same
+  links, so `collect` over it adds only new signals; a snapshot of another repository is refused
+  rather than mixed in.
 - A tag word that does not directly follow a comment marker (prose, Markdown emphasis such as
   bold tags, products, strings, regexes) is not collected, so this file and the sources that
   implement the feature do not report themselves. The tests and the driver build tagged lines at

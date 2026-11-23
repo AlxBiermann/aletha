@@ -108,3 +108,7 @@ and leaves the snapshot byte-identical; finally the defaults in a temp repo with
   another one's options or help text (as #293's `collect` description) drifts this map too: drive
   `correct-fetch` again and note it here; the snapshot never holds review records, which
   `collect` reads from `.trellis/evidence/<N>/review.json` in git history.
+- `packages/core/src/correction-github.ts` also holds what `collect --github` (#298) makes of a
+  snapshot (`snapshotCorrections`, `GITHUB_SIGNAL_PREFIXES`; map `correct.md`): a change there
+  drifts this map without changing the snapshot; drive `correct-fetch` again. #298 added both and
+  the `--github` option of `collect`; `fetch` and its schema stayed as they were.

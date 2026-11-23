@@ -1,8 +1,9 @@
 // The snapshot `trellis correct fetch` writes: pull requests of every state with their reviews and
 // the starts of their review threads, as links and metadata only (no text, no login). Pure; the
-// CLI fetches and writes it; `collect --github` (#298) is to read it.
+// CLI fetches and writes it, and `collect --github` turns its signals into queue entries.
 import { z } from "zod";
-import { isIsoDate } from "./correction.ts";
+import { UNCLASSIFIED, isIsoDate } from "./correction.ts";
+import type { Correction } from "./correction.ts";
 import { REPO_NAME, issueLines, timestamp } from "./github-snapshot.ts";
 
 /** The `schema` version of the snapshot `trellis correct fetch` writes. */
@@ -200,4 +201,73 @@ export function buildCorrectionSnapshot(data: CollectedSignals): CorrectionSnaps
   );
   const text = serializeCorrectionSnapshot({ ...data, pulls: [...pulls.values()] });
   return parseCorrectionSnapshot(JSON.parse(text));
+}
+
+/**
+ * The note prefix of each kind of signal `collect --github` queues, in the order the summary line
+ * counts them; like `SIGNAL_PREFIXES`, the note's first words say where an `unclassified` entry
+ * came from.
+ */
+export const GITHUB_SIGNAL_PREFIXES = {
+  "closed agent PR": "closed agent PR: ",
+  "changes requested": "changes requested: ",
+  "review comment": "review comment: ",
+} as const;
+
+/** The `unclassified` entry for a signal at the UTC instant `at`, linked by `source`. */
+function signal(at: string, source: string, note: string): Correction {
+  return { date: at.slice(0, 10), class: UNCLASSIFIED, source, note, rule: null };
+}
+
+/**
+ * The signals of one agent pull request: its reviews requesting changes by a human, its review
+ * threads a human started (with file and line), then its close without a merge.
+ */
+function pullSignals(pull: CorrectionPull): Correction[] {
+  const on = `on agent PR #${String(pull.number)}`;
+  const requested = pull.reviews
+    .filter((review) => review.state === "CHANGES_REQUESTED" && review.author === "human")
+    .map((review) =>
+      signal(review.submittedAt, review.url, GITHUB_SIGNAL_PREFIXES["changes requested"] + on),
+    );
+  const comments = pull.threads
+    .filter((thread) => thread.author === "human")
+    .map((thread) => {
+      const where = thread.line === null ? thread.path : `${thread.path}:${String(thread.line)}`;
+      const note = `${GITHUB_SIGNAL_PREFIXES["review comment"]}${on} at ${where}`;
+      return signal(thread.createdAt, thread.url, note);
+    });
+  const closed =
+    pull.state === "closed" && pull.closedAt !== null
+      ? [
+          signal(
+            pull.closedAt,
+            pull.url,
+            `${GITHUB_SIGNAL_PREFIXES["closed agent PR"]}#${String(pull.number)} (${pull.headRefName}) closed without merge`,
+          ),
+        ]
+      : [];
+  return [...requested, ...comments, ...closed];
+}
+
+/**
+ * The `unclassified` queue entries for the signals of `snapshot` dated `since` or later (each by
+ * the UTC date of its own instant). Only agent pull requests count: those whose head branch starts
+ * with `branchPrefix` (the snapshot holds no author for a pull request). Per such pull request, in
+ * number order: each `CHANGES_REQUESTED` review by a human (`source` its review URL, note
+ * `changes requested: on agent PR #<n>`), each review thread a human started (`source` the URL of
+ * its first comment, note `review comment: on agent PR #<n> at <path>[:<line>]`), then its close
+ * without a merge (`source` its URL, note `closed agent PR: #<n> (<branch>) closed without merge`).
+ * Bots, the pull request's author, deleted accounts, other review states and other pull requests
+ * give nothing. Notes hold no comment text and no login; the snapshot has neither.
+ */
+export function snapshotCorrections(
+  snapshot: CorrectionSnapshot,
+  since: string,
+  branchPrefix: string,
+): Correction[] {
+  return snapshot.pulls
+    .filter((pull) => pull.headRefName.startsWith(branchPrefix))
+    .flatMap(pullSignals)
+    .filter((entry) => entry.date >= since);
 }
