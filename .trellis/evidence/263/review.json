@@ -2,9 +2,23 @@
   "schema": 1,
   "issue": 263,
   "reviewer": "omp task Ticket263.Review263",
-  "changedHash": "182095759da54b2e297e8479fd7fe09a27936aa2bb793c627651fc5a04fef01b",
-  "verdict": "changes-requested",
+  "changedHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1",
+  "verdict": "approve",
   "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/lib/change-key.mjs",
+      "line": 88,
+      "summary": "Blob text and the diff are read through `run`'s UTF-8 decoding, so any invalid byte becomes U+FFFD and changing one invalid byte to another keeps the change key (reproduced: a committed edit of a Latin-1 file from `caf\\xe9 x` to `caf\\xe8 x` kept `changeKey`); fix: count a blob that is not valid UTF-8 as binary (whole-file entry), for example `isBinary` returning true for a NUL byte or U+FFFD, or read the bytes as a Buffer, and add a test that swaps one invalid byte for another.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/263/summary.md",
+      "line": 7,
+      "summary": "'Your git settings and diff options cannot change the key' says more than the docs: a clone's `.git/info/attributes` (line endings, filters) still shapes the working-tree blobs; say 'your global git settings' or add 'only the repo's own attributes shape it'.",
+      "resolution": "fixed"
+    },
     {
       "severity": "blocker",
       "file": "tools/lib/change-key.mjs",
