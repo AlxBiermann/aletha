@@ -21,8 +21,10 @@ Done means `ship` printed `merged` or `awaiting human merge`. Never report done 
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
 Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"` in
 `.trellis/policy.json`): sessions start through the launcher,
-`node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see
-`docs/architecture.md`, "Agent sessions"; rollback there under "Rollback".
+`node tools/identity/agent-session.mjs -- omp` (or `-- claude`; tier convention), or in a
+standalone clone with `--container` (tier isolated); `node tools/identity/agent-session.mjs doctor`
+says which tier a session really has. See `docs/architecture.md`, "Agent sessions"; rollback there
+under "Rollback".
 
 ## Ask only for the irreversible
 
