@@ -1,21 +1,30 @@
 // Stop gate for agent sessions: the hook entry of Claude Code (`.claude/settings.json`) and omp
 // (`.omp/hooks/pre/trellis.ts`). It runs the vendored `trellis hook stop` of this checkout, which
-// gates a ticket branch over `.trellis/gate.json`, and passes the harness's stdin in and the
-// verdict out unchanged. It judges nothing itself; it only fails closed when the bundle gives no
-// verdict.
-// Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit always 0)
+// gates a ticket branch over `.trellis/gate.json`, with the harness's stdin unchanged, and prints
+// the verdict in the harness's format. It judges nothing itself; it only fails closed when the
+// bundle gives no verdict.
+// Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
+// usage error at a fresh stop)
 import fs from "node:fs";
-import path from "node:path";
 import { parseArgs } from "node:util";
-import { ROOT, run } from "../lib/sh.mjs";
+import { runBundle } from "../lib/bundle.mjs";
+import { ROOT } from "../lib/sh.mjs";
+import { BUNDLE } from "../promote.mjs";
 
-export const BUNDLE = "tools/vendor/trellis.mjs";
 /**
  * Above the gate's budget (`budgetSeconds` 150 in `.trellis/gate.json`), below the harnesses'
  * 180 s: a hook that runs over is ended here, so it can still say why.
  */
 export const BUNDLE_TIMEOUT_MS = 170_000;
 const HARNESSES = ["claude", "omp"];
+const USAGE = "usage: node tools/hooks/stop.mjs --harness claude|omp";
+/**
+ * The bundle is always asked in omp's format, which prints a verdict for allow too
+ * (`{"block":false}`); Claude Code's prints nothing then, which a bundle that exits 0 without
+ * judging would print as well. Both codecs read the same stdin fields.
+ */
+const BUNDLE_ARGS = ["hook", "stop", "--harness", "omp"];
+const COMMAND = `\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\``;
 /** Lines of the bundle's output a failure shows: the last ones, where an error ends. */
 const MAX_CAUSE_LINES = 20;
 const RESTORE =
@@ -44,16 +53,10 @@ export function stopHookActive(stdin) {
   return parseJson(stdin)?.stop_hook_active === true;
 }
 
-/** `verdict` (`{ block, reason? }`) in the format of `harness`, as the bundle prints it. */
+/** `verdict` (`{ block, reason? }`) in the format of `harness`, as the product's codecs print it. */
 export function render(harness, verdict) {
   if (harness === "omp") return `${JSON.stringify(verdict)}\n`;
   return verdict.block ? `${JSON.stringify({ decision: "block", reason: verdict.reason })}\n` : "";
-}
-
-function isVerdict(harness, value) {
-  if (harness === "claude") return value?.decision === "block" && typeof value.reason === "string";
-  if (value?.block === false) return true;
-  return value?.block === true && typeof value.reason === "string";
 }
 
 function tail(text) {
@@ -62,21 +65,28 @@ function tail(text) {
   return trimmed.split("\n").slice(-MAX_CAUSE_LINES).join("\n");
 }
 
+function asVerdict(value) {
+  if (value?.block === false) return { block: false };
+  if (value?.block === true && typeof value.reason === "string") {
+    return { block: true, reason: value.reason };
+  }
+  return null;
+}
+
 /**
- * Why the bundle's run `{ code, stdout, out }` (`run` of `tools/lib/sh.mjs`) gave no verdict for
- * `harness`, with the fix, or null when its stdout is one. Pure.
+ * The verdict of the bundle's run `{ code, stdout, out }` (`run` of `tools/lib/sh.mjs`) as
+ * `{ verdict }`, or `{ problem }`: why it gave none, with the fix. Pure.
  */
-export function bundleProblem(harness, { code, stdout, out }) {
-  const command = `\`node ${BUNDLE} hook stop --harness ${harness}\``;
+export function readVerdict({ code, stdout, out }) {
   if (code === 124) {
     const seconds = BUNDLE_TIMEOUT_MS / 1000;
-    const fix = `find the check that hangs with \`node ${BUNDLE} gate run --changed\``;
-    return `${command} did not finish within ${seconds} s; ${fix}`;
+    const hint = `find the check that hangs with \`node ${BUNDLE} gate run --changed\``;
+    return { problem: `${COMMAND} did not finish within ${seconds} s:\n${tail(out)}\n${hint}` };
   }
-  if (code !== 0) return `${command} failed (exit ${code}):\n${tail(out)}\n${RESTORE}`;
-  if (harness === "claude" && stdout === "") return null;
-  if (isVerdict(harness, parseJson(stdout))) return null;
-  return `${command} printed no ${harness} verdict:\n${tail(stdout)}\n${RESTORE}`;
+  if (code !== 0) return { problem: `${COMMAND} failed (exit ${code}):\n${tail(out)}\n${RESTORE}` };
+  const verdict = asVerdict(parseJson(stdout));
+  if (verdict !== null) return { verdict };
+  return { problem: `${COMMAND} printed no verdict:\n${tail(stdout)}\n${RESTORE}` };
 }
 
 /**
@@ -96,23 +106,37 @@ export function failClosed(harness, problem, active) {
 
 /** Runs the bundle of the checkout at `root` in its top level: the hook's `{ stdout, stderr }`. */
 export function launch(harness, stdin, root = ROOT) {
-  if (!fs.existsSync(path.join(root, BUNDLE))) {
+  const options = { input: stdin, timeout: BUNDLE_TIMEOUT_MS };
+  const result = runBundle(BUNDLE_ARGS, root, root, options);
+  if (result.missing) {
     return failClosed(harness, `${BUNDLE} is missing; ${RESTORE}`, stopHookActive(stdin));
   }
-  const args = [BUNDLE, "hook", "stop", "--harness", harness];
-  const result = run("node", args, { cwd: root, input: stdin, timeout: BUNDLE_TIMEOUT_MS });
-  const problem = bundleProblem(harness, result);
-  if (problem !== null) return failClosed(harness, problem, stopHookActive(stdin));
-  return { stdout: result.stdout, stderr: result.stderr };
+  const { verdict, problem } = readVerdict(result);
+  if (problem !== undefined) return failClosed(harness, problem, stopHookActive(stdin));
+  return { stdout: render(harness, verdict), stderr: result.stderr };
+}
+
+/** `--harness`, or null after a usage error. */
+function harnessArg() {
+  try {
+    const { values } = parseArgs({ options: { harness: { type: "string" } } });
+    return HARNESSES.includes(values.harness) ? values.harness : null;
+  } catch {
+    return null;
+  }
 }
 
 function main() {
-  const { values } = parseArgs({ options: { harness: { type: "string" } } });
-  if (!HARNESSES.includes(values.harness)) {
-    process.stderr.write("stop: usage: node tools/hooks/stop.mjs --harness claude|omp\n");
+  const stdin = readStdin();
+  const harness = harnessArg();
+  if (harness === null) {
+    // No format to answer in. Exit 2 holds a fresh stop in Claude Code (stderr as the reason) and
+    // in the omp extension (no verdict); a continuation goes, so an install error never traps.
+    process.stderr.write(`stop: ${USAGE}\n`);
+    if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
   }
-  const { stdout, stderr } = launch(values.harness, readStdin());
+  const { stdout, stderr } = launch(harness, stdin);
   process.stdout.write(stdout);
   process.stderr.write(stderr);
 }
@@ -123,5 +147,4 @@ if (import.meta.main) {
   } catch (error) {
     process.stderr.write(`stop: ${error instanceof Error ? error.message : String(error)}\n`);
   }
-  process.exitCode = 0;
 }

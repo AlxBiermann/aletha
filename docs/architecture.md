@@ -575,11 +575,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   refused file is a red gate. The vendored bundle reads it since #287. The order:
   1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
      entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
-     it runs `node tools/vendor/trellis.mjs hook stop --harness claude|omp` with its own checkout's
-     top level as working directory, passes the harness's stdin in and the verdict out unchanged,
-     and fails closed when the bundle gives none (missing, a non-zero exit, more than 170 s,
-     output of another shape): it holds a fresh stop with the cause and the fix and lets a
-     continuation go, so a broken bundle never traps a session. The omp extension sends
+     it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
+     level as working directory and the harness's stdin unchanged, and prints the verdict in the
+     calling harness's format. It always asks in omp's format, which prints a verdict for allow
+     too (`{"block":false}`), so a bundle that exits 0 without judging is not read as Claude Code's
+     silent allow. When the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no
+     verdict on stdout) it holds a fresh stop with the cause and the fix and lets a continuation
+     go, so a broken bundle never traps a session; a usage error exits 2 at a fresh stop, which
+     both harnesses hold. The omp extension sends
      `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
      omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
      end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an

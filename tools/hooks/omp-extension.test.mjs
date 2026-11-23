@@ -11,16 +11,19 @@ import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { POLICY_FILE, loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
+import { BUNDLE } from "../promote.mjs";
 
+const LAUNCHER = "tools/hooks/stop.mjs";
 const COPIED = [
   ".omp/hooks/pre/trellis.ts",
-  "tools/hooks/stop.mjs",
+  LAUNCHER,
   "tools/hooks/command-guard.mjs",
+  "tools/lib/bundle.mjs",
   "tools/lib/sh.mjs",
-  "tools/vendor/trellis.mjs",
+  "tools/promote.mjs",
+  BUNDLE,
   POLICY_FILE,
 ];
-const BUNDLE = "tools/vendor/trellis.mjs";
 const STATE = ".trellis/.cache/stop-state.json";
 const SESSION = "omp-session-1";
 const NEXT = "Fix it, then ship #{issue}.";
@@ -76,9 +79,9 @@ function gateConfig(command) {
  * A repo with the copied files and a gate whose check runs `command`, committed on `main` (also
  * its `origin/main`), checked out on `branch`; the handlers of its copied extension.
  */
-async function repo({ command = "false", branch = TICKET_BRANCH, bundle = true } = {}) {
+async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {}) {
   root = mkdtempSync(join(tmpdir(), "trellis-omp-"));
-  for (const file of COPIED.filter((path) => bundle || path !== BUNDLE)) {
+  for (const file of COPIED.filter((path) => !omit.includes(path))) {
     mkdirSync(join(root, dirname(file)), { recursive: true });
     copyFileSync(join(ROOT, file), join(root, file));
   }
@@ -133,11 +136,21 @@ describe("session_stop", () => {
   });
 
   it("holds a fresh stop when the checkout has no bundle, and lets the continuation go", async () => {
-    const handlers = await repo({ bundle: false });
+    const handlers = await repo({ omit: [BUNDLE] });
     const result = stop(handlers, false);
     expect(result?.continue).toBe(true);
     expect(result?.additionalContext).toContain(
       "tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs`",
+    );
+    expect(stop(handlers, true)).toBeUndefined();
+  });
+
+  it("holds a fresh stop itself when the launcher gives no verdict, and lets the continuation go", async () => {
+    const handlers = await repo({ omit: [LAUNCHER] });
+    const result = stop(handlers, false);
+    expect(result?.continue).toBe(true);
+    expect(result?.additionalContext).toMatch(
+      /^The Trellis stop gate \(tools\/hooks\/stop\.mjs\) gave no verdict: exit 1\n[\s\S]*Cannot find module/,
     );
     expect(stop(handlers, true)).toBeUndefined();
   });

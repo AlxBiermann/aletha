@@ -50,8 +50,9 @@ export default function trellis(pi: ExtensionAPI): void {
     if (verdict !== null) return { continue: true, additionalContext: verdict.reason };
     // No verdict: hold a fresh stop with the cause, as the launcher does when the bundle gives none.
     if (event.stop_hook_active === true) return undefined;
-    const stderr = (result.stderr ?? "").trim();
-    const cause = result.error?.message ?? (stderr || `exit ${String(result.status)}`);
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+    const cause =
+      result.error?.message ?? `exit ${String(result.status)}\n${output || "(no output)"}`;
     return {
       continue: true,
       additionalContext: `The Trellis stop gate (tools/hooks/stop.mjs) gave no verdict: ${cause}`,

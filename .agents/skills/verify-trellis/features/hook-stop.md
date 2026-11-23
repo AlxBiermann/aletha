@@ -126,12 +126,15 @@ status: verified
 ## How to get to it (user POV)
 
 This repo's Claude Code and omp hooks call it through the launcher
-`tools/hooks/stop.mjs --harness claude|omp` (#246): it runs `node tools/vendor/trellis.mjs hook stop` with its own
-checkout's top level as working directory (a worktree session judges the worktree), passes the
-harness's stdin in and the verdict out unchanged, and fails closed when the bundle gives no
-verdict (missing, a non-zero exit, more than 170 s, output of another shape): a fresh stop is held
-with the cause and `git checkout origin/main -- tools/vendor/trellis.mjs`, a continuation goes with
-the cause on stderr, as the hook does when its state cannot be saved. Elsewhere, Claude Code, in
+`tools/hooks/stop.mjs --harness claude|omp` (#246): it runs
+`node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top level as
+working directory (a worktree session judges the worktree) and the harness's stdin unchanged, and
+prints the verdict in the calling harness's format: omp's codec prints a verdict for allow too, so
+a bundle that exits 0 without judging is not read as Claude Code's silent allow. It fails closed
+when the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no verdict on
+stdout): a fresh stop is held with the cause and `git checkout origin/main -- tools/vendor/trellis.mjs`,
+a continuation goes with the cause on stderr, as the hook does when its state cannot be saved.
+Elsewhere, Claude Code, in
 `.claude/settings.json`:
 `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"trellis hook stop --harness claude","timeout":180}]}]}}`.
 omp: an extension whose `session_stop` handler runs `trellis hook stop --harness omp`

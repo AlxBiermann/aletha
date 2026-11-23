@@ -12,33 +12,29 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
-import {
-  BUNDLE,
-  BUNDLE_TIMEOUT_MS,
-  bundleProblem,
-  failClosed,
-  render,
-  stopHookActive,
-} from "./stop.mjs";
+import { BUNDLE } from "../promote.mjs";
+import { BUNDLE_TIMEOUT_MS, failClosed, readVerdict, render, stopHookActive } from "./stop.mjs";
 
 const BLOCK = { block: true, reason: "red\n\nnext" };
+const COMMAND = "`node tools/vendor/trellis.mjs hook stop --harness omp`";
+const RESTORE =
+  "restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` " +
+  "(`pnpm promote --check` says whether it is the build of this checkout's source)";
 
 describe("BUNDLE_TIMEOUT_MS", () => {
   it("lies above the gate's budget and below both harnesses' hook timeouts", () => {
     const read = (file) => readFileSync(join(ROOT, file), "utf8");
     const budget = JSON.parse(read(".trellis/gate.json")).budgetSeconds * 1000;
     const claude = JSON.parse(read(".claude/settings.json")).hooks.Stop[0].hooks[0].timeout * 1000;
-    const omp = Number(
-      /timeout: ([\d_]+)/.exec(read(".omp/hooks/pre/trellis.ts"))[1].replaceAll("_", ""),
-    );
+    const omp = /timeout: ([\d_]+)/.exec(read(".omp/hooks/pre/trellis.ts"))[1];
     expect(budget).toBeLessThan(BUNDLE_TIMEOUT_MS);
     expect(BUNDLE_TIMEOUT_MS).toBeLessThan(claude);
-    expect(BUNDLE_TIMEOUT_MS).toBeLessThan(omp);
+    expect(BUNDLE_TIMEOUT_MS).toBeLessThan(Number(omp.replaceAll("_", "")));
   });
 });
 
 describe("render", () => {
-  it("prints a verdict as the bundle does for each harness", () => {
+  it("prints a verdict as the product's codec of each harness does", () => {
     expect(render("claude", BLOCK)).toBe('{"decision":"block","reason":"red\\n\\nnext"}\n');
     expect(render("claude", { block: false })).toBe("");
     expect(render("omp", BLOCK)).toBe('{"block":true,"reason":"red\\n\\nnext"}\n');
@@ -55,43 +51,34 @@ describe("stopHookActive", () => {
   });
 });
 
-describe("bundleProblem", () => {
+describe("readVerdict", () => {
   const ok = (stdout) => ({ code: 0, stdout, out: stdout });
 
-  it("accepts the verdicts of the harness", () => {
-    expect(bundleProblem("claude", ok(""))).toBeNull();
-    expect(bundleProblem("claude", ok(render("claude", BLOCK)))).toBeNull();
-    expect(bundleProblem("omp", ok('{"block":false}\n'))).toBeNull();
-    expect(bundleProblem("omp", ok(render("omp", BLOCK)))).toBeNull();
+  it("reads the omp-format verdicts of the bundle", () => {
+    expect(readVerdict(ok('{"block":false}\n'))).toEqual({ verdict: { block: false } });
+    expect(readVerdict(ok(render("omp", BLOCK)))).toEqual({ verdict: BLOCK });
   });
 
-  it("names output that is no verdict of the harness, with the fix", () => {
-    expect(bundleProblem("omp", ok(""))).toBe(
-      "`node tools/vendor/trellis.mjs hook stop --harness omp` printed no omp verdict:\n(no output)\n" +
-        "restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` " +
-        "(`pnpm promote --check` says whether it is the build of this checkout's source)",
-    );
-    expect(bundleProblem("claude", ok(render("omp", BLOCK)))).toMatch(
-      /^`node tools\/vendor\/trellis\.mjs hook stop --harness claude` printed no claude verdict:\n\{"block":true/,
-    );
-    expect(bundleProblem("omp", ok('{"block":true}'))).toMatch(/printed no omp verdict/);
+  it("names output that is no verdict, an empty one included, with the fix", () => {
+    expect(readVerdict(ok(""))).toEqual({
+      problem: `${COMMAND} printed no verdict:\n(no output)\n${RESTORE}`,
+    });
+    for (const stdout of [render("claude", BLOCK), '{"block":true}', "[]", "ok"]) {
+      expect(readVerdict(ok(stdout)).problem).toMatch(/^`node .+` printed no verdict:\n/);
+    }
   });
 
   it("names a failed run with the end of its output, and a run that timed out", () => {
     const lines = Array.from({ length: 30 }, (_, i) => `line ${String(i + 1)}`).join("\n");
-    const failed = bundleProblem("claude", { code: 1, stdout: "", out: lines });
-    expect(failed).toMatch(
-      /^`node tools\/vendor\/trellis\.mjs hook stop --harness claude` failed \(exit 1\):\nline 11\n/,
-    );
-    expect(failed).toMatch(
-      /\nline 30\nrestore it with `git checkout origin\/main -- tools\/vendor\/trellis\.mjs`/,
-    );
+    const failed = readVerdict({ code: 1, stdout: "", out: lines }).problem;
+    expect(failed).toMatch(new RegExp(`^${COMMAND} failed \\(exit 1\\):\\nline 11\\n`));
+    expect(failed).toMatch(/\nline 30\nrestore it with `git checkout origin\/main -- /);
     expect(failed).not.toContain("line 10\n");
-    expect(bundleProblem("claude", { code: 3, stdout: "", out: "" })).toMatch(
-      /failed \(exit 3\):\n\(no output\)\nrestore it with/,
+    expect(readVerdict({ code: 3, stdout: "", out: "" }).problem).toBe(
+      `${COMMAND} failed (exit 3):\n(no output)\n${RESTORE}`,
     );
-    expect(bundleProblem("omp", { code: 124, stdout: "", out: "" })).toBe(
-      "`node tools/vendor/trellis.mjs hook stop --harness omp` did not finish within 170 s; " +
+    expect(readVerdict({ code: 124, stdout: "", out: "✔ format\n✖ test" }).problem).toBe(
+      `${COMMAND} did not finish within 170 s:\n✔ format\n✖ test\n` +
         "find the check that hangs with `node tools/vendor/trellis.mjs gate run --changed`",
     );
   });
@@ -132,8 +119,10 @@ describe("the launcher in a checkout", () => {
 
   /** A checkout with the launcher and, unless `bundle` is null, that source as its bundle. */
   function checkout(bundle) {
+    if (root) rmSync(root, { recursive: true, force: true });
     root = mkdtempSync(join(tmpdir(), "trellis-stop-"));
-    for (const file of ["tools/hooks/stop.mjs", "tools/lib/sh.mjs"]) {
+    const files = ["tools/hooks/stop.mjs", "tools/lib/bundle.mjs", "tools/lib/sh.mjs"];
+    for (const file of [...files, "tools/promote.mjs"]) {
       mkdirSync(join(root, dirname(file)), { recursive: true });
       copyFileSync(join(ROOT, file), join(root, file));
     }
@@ -141,13 +130,11 @@ describe("the launcher in a checkout", () => {
       mkdirSync(join(root, dirname(BUNDLE)), { recursive: true });
       writeFileSync(join(root, BUNDLE), bundle);
     }
-    return root;
   }
 
-  /** Runs the launcher as a harness does (from another directory); its stdout, stderr and status. */
-  function launch(harness, stdin) {
-    const script = join(root, "tools/hooks/stop.mjs");
-    const result = spawnSync("node", [script, "--harness", harness], {
+  /** Runs the launcher as a harness does, from another directory: stdout, stderr and status. */
+  function launch(args, stdin) {
+    const result = spawnSync("node", [join(root, "tools/hooks/stop.mjs"), ...args], {
       cwd: tmpdir(),
       input: stdin,
       encoding: "utf8",
@@ -156,42 +143,64 @@ describe("the launcher in a checkout", () => {
   }
 
   function hook(harness, stdin) {
-    const result = launch(harness, stdin);
+    const result = launch(["--harness", harness], stdin);
     expect(result.status).toBe(0);
     return result.stdout;
   }
 
-  it("runs the bundle in its own checkout with the harness's stdin and prints its verdict", () => {
+  it("runs the bundle in its own checkout with the harness's stdin and renders its verdict", () => {
     checkout(
       [
         'import fs from "node:fs";',
         "const input = fs.readFileSync(0, 'utf8');",
         "const reason = [process.argv.slice(2).join(' '), process.cwd(), input].join('|');",
-        "process.stdout.write(JSON.stringify({ decision: 'block', reason }) + '\\n');",
+        "process.stdout.write(JSON.stringify({ block: true, reason }) + '\\n');",
       ].join("\n"),
     );
     const stdin = '{"stop_hook_active":false,"session_id":"s1"}';
     const reason = JSON.parse(hook("claude", stdin)).reason.split("|");
-    expect(reason[0]).toBe("hook stop --harness claude");
+    expect(reason[0]).toBe("hook stop --harness omp");
     expect(realpathSync(reason[1])).toBe(realpathSync(root));
     expect(reason[2]).toBe(stdin);
+    expect(JSON.parse(hook("omp", stdin))).toEqual({ block: true, reason: reason.join("|") });
   });
 
-  it("holds a fresh stop when the bundle is missing or crashes", () => {
+  it("allows in each harness's format when the bundle allows", () => {
+    checkout("process.stdout.write('{\"block\":false}\\n');");
+    expect(hook("claude", "{}")).toBe("");
+    expect(hook("omp", "{}")).toBe('{"block":false}\n');
+  });
+
+  it("holds a fresh stop when the bundle is missing, crashes or exits 0 without a verdict", () => {
     checkout(null);
     expect(JSON.parse(hook("omp", '{"stop_hook_active":false}')).reason).toContain(
-      "tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs`",
+      `tools/vendor/trellis.mjs is missing; ${RESTORE}`,
     );
-    rmSync(root, { recursive: true, force: true });
     checkout("throw new Error('bundle broke');");
     const reason = JSON.parse(hook("claude", "{}")).reason;
-    expect(reason).toContain("failed (exit 1):");
+    expect(reason).toContain(`${COMMAND} failed (exit 1):`);
     expect(reason).toContain("Error: bundle broke");
-    const continuation = launch("claude", '{"stop_hook_active":true}');
-    expect(continuation.stdout).toBe("");
-    expect(continuation.status).toBe(0);
-    expect(continuation.stderr).toMatch(
-      /^stop: `node tools\/vendor\/trellis\.mjs hook stop --harness claude` failed \(exit 1\):\n/,
-    );
+    const continuation = launch(["--harness", "claude"], '{"stop_hook_active":true}');
+    expect(continuation).toEqual({ stdout: "", stderr: expect.any(String), status: 0 });
+    expect(continuation.stderr).toMatch(new RegExp(`^stop: ${COMMAND} failed \\(exit 1\\):\\n`));
+    for (const silent of ["", "process.exit(0);"]) {
+      checkout(silent);
+      expect(JSON.parse(hook("claude", "{}")).reason).toContain(
+        `${COMMAND} printed no verdict:\n(no output)\n`,
+      );
+    }
+  });
+
+  it("exits 2 on a usage error at a fresh stop and 0 at a continuation", () => {
+    checkout("process.stdout.write('{\"block\":false}\\n');");
+    const usage = "stop: usage: node tools/hooks/stop.mjs --harness claude|omp\n";
+    for (const args of [[], ["--harness", "cursor"], ["--harness", "claude", "--nope"]]) {
+      expect(launch(args, "{}")).toEqual({ stdout: "", stderr: usage, status: 2 });
+      expect(launch(args, '{"stop_hook_active":true}')).toEqual({
+        stdout: "",
+        stderr: usage,
+        status: 0,
+      });
+    }
   });
 });
