@@ -15,6 +15,7 @@
     ".claude/**",
     ".omp/**",
     ".trellis/policy.json",
+    ".trellis/gate.json",
     "tools/**",
     "**/eslint.config.*",
     ".prettierrc*",
