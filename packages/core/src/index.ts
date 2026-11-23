@@ -23,18 +23,35 @@ export {
   CORRECTIONS_PATH,
   CorrectionError,
   DISMISSED,
+  MIN_OCCURRENCES,
   UNCLASSIFIED,
   awaitingTriage,
+  distinctOccurrences,
   formatCorrectionIssue,
   isIsoDate,
+  isReservedClass,
   newCorrections,
+  occurrenceOf,
   parseCorrection,
   parseCorrectionQueue,
   queueAppendix,
   serializeCorrection,
   unenforcedClasses,
 } from "./correction.ts";
-export type { Correction } from "./correction.ts";
+export type { Correction, Occurrence } from "./correction.ts";
+export {
+  CorrectionProposalError,
+  PROPOSALS_DIR,
+  PROPOSAL_LEVELS,
+  occurrencesText,
+  parseCorrectionProposal,
+  proposalQueueVerdict,
+} from "./correction-proposal.ts";
+export type {
+  CorrectionProposal,
+  ProposalIssue,
+  ProposalQueueVerdict,
+} from "./correction-proposal.ts";
 export {
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,

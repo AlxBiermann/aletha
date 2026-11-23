@@ -78,8 +78,11 @@ status: verified
   starts with `github snapshot: <repo> from <since>, fetched <fetchedAt>` (`; not compared: no GitHub origin remote`
   without one), and the summary adds `, <c> closed agent PR, <q> changes requested, <m> review comment`
   inside the parentheses; without `--github` nothing in the output changes.
-- `correct report` prints `<class> <count>` for every class with at least two entries of which
-  none has a `rule`, most entries first, then by name; `unclassified` and `dismissed` are never
+- `correct report` prints `<class> <count>` for every class with at least two distinct
+  occurrences and no entry with a `rule`, most occurrences first, then by name. The count is of
+  occurrences, not entries: sources of one issue or pull request (any comment or review on it),
+  one review record's ticket, or one commit count once, with the function `correct propose`
+  counts with (`features/correct-propose.md`); `unclassified` and `dismissed` are never
   listed, however many entries they have. While `unclassified` entries wait it ends with
   `triage: <n> entries are unclassified; give each a class or dismissed (.agents/skills/correct/references/triage.md)`
   (`1 entry is`). Nothing when there is neither. Exit 0.

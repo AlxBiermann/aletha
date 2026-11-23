@@ -99,21 +99,22 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                  | Schema                               | Stage 0 check                                 |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ | --------------------------------------------- |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                        |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)         |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                            |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                               |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)            |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                       |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift` |
-| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                              |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                       |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                      |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)     |
-| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)        |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                             |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                          |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------ |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                 |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)                  |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                     |
+| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`) |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                        |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                     |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`          |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                       |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                               |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)              |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                 |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                      |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -216,8 +217,10 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
    either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
 4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
-   two entries and no `rule`, then `triage: <n> entries are unclassified; …` while any wait. A
-   listed class becomes a correction ticket whose check fails at the cited past mistake.
+   two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
+   any wait. The `correct` skill forms the class, chooses the level and writes the check into a
+   proposal file; `trellis correct propose <file>` validates it (L-2, #299). A valid proposal
+   becomes a correction ticket whose check fails at the cited past mistake.
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
@@ -225,6 +228,42 @@ lists either, however many entries they have; `correct add` accepts both. Entrie
 before #289 carry the signal kind as their class (`revert`, `workaround-comment`) and a note
 without prefix; they stay as written, `collect` still skips their `source`, and triage treats them
 like `unclassified` lines.
+
+**Occurrences.** A class needs two occurrences, not two entries: two signals about one incident
+count once. `occurrenceOf(source)` (`core/src/correction.ts`) maps a source to the incident it
+names, from its text alone: a GitHub issue or pull request URL with any path or fragment after the
+number (a review comment `#discussion_r…`, a requested change `#pullrequestreview-…`) is
+`<owner>/<repo>#<n>`; a review record finding (`…/.trellis/evidence/<N>/review.json#finding-<i>`,
+blob URL or `<sha>:` form) is its ticket `<owner>/<repo>#<N>` (`#<N>` without GitHub); a commit or
+blob URL, a bare SHA or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>` (`@<sha>`); any
+other source is itself. A SHA has 40 or 64 hex digits; owner, repository and SHA compare
+case-insensitively. Dates, notes and classes play no part: #167 and #200 failed on the same day
+and are two occurrences, while a review comment and a requested change of one pull request are
+one. `distinctOccurrences` is the one count: `report` (`unenforcedClasses`) and `propose` both use
+it, so `report` never lists a class whose full source list `propose` would refuse as too few. The
+key cannot tell a pull request from the issue it fixes or from its merge commit: those stay two.
+
+**Proposal file.** `.trellis/proposals/<class>.json`, schema 1 (`parseCorrectionProposal` in
+`core/src/correction-proposal.ts`, strict at every level, errors name the key path): `class`
+(kebab-case, not a reserved class), `level` (`architecture`, `type`, `lint`, `ci`, `test`; no
+`doc`, since prose cannot fail at a commit and a class only prose can address stays in the
+queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, and `source`,
+the occurrence it belongs to), `check` (`command`, `files` the check needs on top of the old
+commit, `setup` or null) and `rule` (what the entries' `rule` becomes once the check ships).
+`trellis correct propose <file> [--file <queue>]` refuses, naming every problem: a source that is
+not the `source` of an entry of the class; an entry of the class with a `rule` other than null or
+the proposal's; fewer than two distinct occurrences among the sources; `failsAt.source` outside
+the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
+an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
+segment (any case), is reached through a symlink or in another case than on disk, repeats an
+earlier path, or is not a regular file in the working tree. It reads git only and writes nothing.
+`check.command` and `check.setup` are text here (one
+non-blank line, no NUL) and never run; the next slice (#301) runs them in temporary copies, failing
+at `failsAt.commit` with `check.files` overlaid and passing on the working tree. The folder is
+outside `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner:
+that merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in
+yet; `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167
+and #200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`) and its refusals.
 
 ### GitHub review signals
 
