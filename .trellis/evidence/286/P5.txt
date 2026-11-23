@@ -1,0 +1,6 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/286/fixtures/reference/electron/main.js
+  23:7  error  `webPreferences.sandbox` is not `true`: the renderer runs outside the operating system's sandbox and its preload script gets Node. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process  trellis/no-unsafe-web-preferences
+
+✖ 1 problem (1 error, 0 warnings)
+
