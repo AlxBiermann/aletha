@@ -107,7 +107,13 @@ export {
   parseGithubSnapshot,
   serializeGithubSnapshot,
 } from "./github-snapshot.ts";
-export type { CollectedRun, GithubSnapshot, SnapshotPull, SnapshotRun } from "./github-snapshot.ts";
+export type {
+  CollectedRun,
+  GithubSnapshot,
+  SnapshotJob,
+  SnapshotPull,
+  SnapshotRun,
+} from "./github-snapshot.ts";
 export {
   DEFAULT_API_URL,
   GithubResponseError,
@@ -118,17 +124,21 @@ export {
   graphqlUrl,
   nextLink,
   parseAttempt,
+  parseJobsPage,
   parsePullsPage,
   parseRunsPage,
   pullsEndBefore,
+  reusableRun,
+  withJobs,
 } from "./github-snapshot-api.ts";
-export type { ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
   CHANGES_NOT_MEASURED_WITH_GITHUB,
   CHANGE_LOG_FORMAT,
   MetricsError,
+  NO_JOB_DATA,
   changeRows,
   changedBundleIssues,
   changesCsv,
@@ -154,9 +164,13 @@ export {
   ciCounts,
   ciData,
   ciGap,
+  ciMinutes,
+  ciMinutesGap,
   pullCovered,
   pullOfChange,
   pullRuns,
+  runSeconds,
+  windowSeconds,
 } from "./metrics-ci.ts";
 export type { CiData } from "./metrics-ci.ts";
 export {

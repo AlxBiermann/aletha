@@ -1,4 +1,4 @@
-import { ciCounts, ciGap } from "./metrics-ci.ts";
+import { ciCounts, ciGap, ciMinutes, ciMinutesGap, windowSeconds } from "./metrics-ci.ts";
 import type { CiData } from "./metrics-ci.ts";
 import { changesLeadTime, nearestRank } from "./metrics-lead-time.ts";
 import { MetricsError, formatCsv } from "./metrics.ts";
@@ -49,6 +49,8 @@ export const SUMMARY_DECIMALS: Partial<Record<SummaryColumn, number>> = {
   flake_rate: 4,
   lead_time_p50_hours: 1,
   lead_time_p90_hours: 1,
+  ci_minutes: 1,
+  ci_minutes_per_change: 1,
 };
 
 /** The largest `--window` and `--days`: ten years of days. */
@@ -225,10 +227,30 @@ function leadTimeColumns(
 }
 
 /**
+ * The CI-minutes columns of the window `[first, day]` from `ci`: the runner minutes of every job
+ * that started in it, and those over its `changes`; none (they stay null) when `ciMinutesGap`
+ * names a reason. `ci_minutes_per_change` is empty below `--min-sample` changes (always for 0).
+ */
+function minutesColumns(
+  ci: CiData | null,
+  window: { readonly first: string; readonly day: string },
+  changes: number,
+  minSample: number,
+) {
+  if (ci === null || ciMinutesGap(ci, window.first, window.day) !== null) return {};
+  const seconds = windowSeconds(ci.runs, window.first, window.day);
+  const enough = changes >= Math.max(1, minSample);
+  return {
+    ci_minutes: ciMinutes(seconds),
+    ci_minutes_per_change: enough ? ciMinutes(seconds, changes) : null,
+  };
+}
+
+/**
  * The summary of `rows` (the per-change rows of a first-parent history, any order): one row per
  * day from `until − days + 1` to `until`, oldest first, each over the `window` UTC days ending
  * with it. Changes merged after a day never count for it. `ci` (from a GitHub snapshot) fills the
- * flake-rate and lead-time columns.
+ * flake-rate, lead-time and CI-minutes columns.
  */
 export function summaryRows(
   rows: readonly ChangeRow[],
@@ -243,13 +265,15 @@ export function summaryRows(
   return Array.from({ length: spec.days }, (_, i) => {
     const date = addDays(spec.until, i - spec.days + 1);
     const first = addDays(date, 1 - spec.window);
+    const measured = measuredRow(history, first, date, spec.minSample);
     return {
       date,
       window_days: spec.window,
-      ...measuredRow(history, first, date, spec.minSample),
+      ...measured,
       ...UNMEASURED,
       ...flakeColumns(ci, first, date, spec.minSample),
       ...leadTimeColumns(history, ci, { first, day: date }, spec.minSample),
+      ...minutesColumns(ci, { first, day: date }, measured.changes, spec.minSample),
     };
   });
 }
@@ -307,11 +331,11 @@ const SUMMARY_UNMEASURED_GROUPS: readonly {
     columns: ["ci_minutes", "ci_minutes_per_change"],
     why: "needs a GitHub snapshot",
   },
-  { name: "tokens per change", columns: ["tokens_per_change"], why: "no data source" },
+  { name: "tokens", columns: ["tokens_per_change"], why: "no data source; see #256" },
 ];
 
-/** What a snapshot covers: its first and last UTC day. */
-type Coverage = Pick<CiData, "since" | "until">;
+/** What a snapshot covers (its first and last UTC day) and its runs. */
+type Coverage = Pick<CiData, "since" | "until" | "runs" | "jobData">;
 
 /** The first day of `row`'s window. */
 const windowFirst = (row: SummaryRow, spec: SummarySpec) =>
@@ -359,10 +383,31 @@ function leadTimeLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string 
   return `  lead time - (${fraction}: ${why})`;
 }
 
+/**
+ * The CI-minutes line of `row` computed with a snapshot covering `ci`: the window's runner minutes
+ * and those per change with the change count, `-` and why, or why they are not measured.
+ */
+function minutesLine(row: SummaryRow, spec: SummarySpec, ci: Coverage): string {
+  if (row.ci_minutes === null) {
+    const why = ciMinutesGap(ci, windowFirst(row, spec), row.date) ?? "needs a GitHub snapshot";
+    return `  not measured: CI minutes (${why})`;
+  }
+  const total = `  CI minutes ${cell(row, "ci_minutes")}`;
+  const changes = `${String(row.changes)} changes`;
+  if (row.ci_minutes_per_change !== null) {
+    return `${total}, per change ${cell(row, "ci_minutes_per_change")} (${changes})`;
+  }
+  const why =
+    row.changes === 0
+      ? "no changes in the window"
+      : `below the minimum sample of ${String(spec.minSample)} changes`;
+  return `${total}, per change - (${changes}: ${why})`;
+}
+
 /** The text line of each group a GitHub snapshot fills, by group name. */
 const SNAPSHOT_LINES: Readonly<
   Record<string, (row: SummaryRow, spec: SummarySpec, ci: Coverage) => string>
-> = { "flake rate": flakeLine, "lead time": leadTimeLine };
+> = { "flake rate": flakeLine, "lead time": leadTimeLine, "CI minutes": minutesLine };
 
 /** The lines of the column groups git cannot fill: `not measured:` and why, or their values. */
 function groupLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): string[] {

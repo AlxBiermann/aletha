@@ -1,9 +1,11 @@
-import type { GithubSnapshot, SnapshotPull, SnapshotRun } from "./github-snapshot.ts";
+import type { GithubSnapshot, SnapshotJob, SnapshotPull, SnapshotRun } from "./github-snapshot.ts";
+import { NO_JOB_DATA } from "./metrics.ts";
 import type { ChangeCi, ChangeRow, ChangesCi } from "./metrics.ts";
 
 // K-2 metrics from a GitHub snapshot (`trellis metrics fetch`): the CI attempts, which of them are
-// flaky, and which runs belong to a merged change. Pure; the definitions are in
-// `docs/architecture.md`, "Metrics". The snapshot is read only through `parseGithubSnapshot`.
+// flaky, which runs belong to a merged change, and the runner minutes of their jobs. Pure; the
+// definitions are in `docs/architecture.md`, "Metrics". The snapshot is read only through
+// `parseGithubSnapshot`.
 
 /**
  * The events whose runs count. `pull_request_target` is left out: it runs the base branch's
@@ -37,6 +39,8 @@ export interface CiData {
   readonly runs: readonly SnapshotRun[];
   /** Every counted attempt, by run id, then attempt number. */
   readonly attempts: readonly CiAttempt[];
+  /** Some run has jobs, or there is no run: false for a snapshot written before jobs were fetched. */
+  readonly jobData: boolean;
 }
 
 const isCounted = (conclusion: string | null): conclusion is "success" | "failure" =>
@@ -96,6 +100,9 @@ export function ciData(snapshot: GithubSnapshot): CiData {
     pulls: snapshot.pulls,
     runs: snapshot.runs,
     attempts: ciAttempts(snapshot.runs),
+    jobData:
+      snapshot.runs.length === 0 ||
+      snapshot.runs.some(({ attempts }) => attempts[0]?.jobs !== undefined),
   };
 }
 
@@ -110,9 +117,74 @@ export function ciGap(ci: Pick<CiData, "since" | "until">, first: string, last: 
 }
 
 /** The counted and flaky attempts of `attempts` whose day lies from `first` to `last`. */
-export function ciCounts(attempts: readonly CiAttempt[], first: string, last: string): ChangeCi {
+export function ciCounts(attempts: readonly CiAttempt[], first: string, last: string) {
   const inWindow = attempts.filter(({ day }) => first <= day && day <= last);
   return { runs: inWindow.length, flaky: inWindow.filter(({ flaky }) => flaky).length };
+}
+
+/** Whole seconds since the epoch of an ISO 8601 instant; a fraction of a second is dropped. */
+const epochSeconds = (instant: string) => Math.floor(Date.parse(instant) / 1000);
+
+/** The runner seconds of `jobs`: each `completedAt − startedAt` in whole seconds, at least 0, summed. */
+function jobSeconds(jobs: readonly SnapshotJob[]): number {
+  return jobs.reduce(
+    (sum, job) => sum + Math.max(0, epochSeconds(job.completedAt) - epochSeconds(job.startedAt)),
+    0,
+  );
+}
+
+/**
+ * The runner seconds of `run`: the jobs of every attempt (`jobSeconds`); null when it lacks job
+ * data.
+ */
+export function runSeconds(run: SnapshotRun): number | null {
+  if (run.attempts.some(({ jobs }) => jobs === undefined)) return null;
+  return jobSeconds(run.attempts.flatMap(({ jobs }) => jobs ?? []));
+}
+
+/**
+ * `seconds` divided by `per` (1 or more) in minutes, rounded half up to one decimal, computed in
+ * whole numbers so no binary fraction can tip it: ⌊(2·seconds + 6·per) / (12·per)⌋ / 10.
+ */
+export function ciMinutes(seconds: number, per = 1): number {
+  return Math.floor((2 * seconds + 6 * per) / (12 * per)) / 10;
+}
+
+/** Whether `day` (`YYYY-MM-DD`) lies from `first` to `last`. */
+const within = (day: string, first: string, last: string) => first <= day && day <= last;
+
+/**
+ * Why the CI minutes of the UTC days `first` to `last` cannot be measured from `ci`: the snapshot
+ * does not cover them (`ciGap`), holds no job data at all, or has a run without job data
+ * (unfinished, or not fetched before a rate limit) with an attempt on one of the days (the day of
+ * its `startedAt`, the run's `createdAt` when null). Null when they can.
+ */
+export function ciMinutesGap(
+  ci: Pick<CiData, "since" | "until" | "runs" | "jobData">,
+  first: string,
+  last: string,
+): string | null {
+  const gap = ciGap(ci, first, last);
+  if (gap !== null) return gap;
+  if (!ci.jobData) return NO_JOB_DATA;
+  const missing = ci.runs.filter(
+    (run) =>
+      runSeconds(run) === null &&
+      run.attempts.some(({ startedAt }) =>
+        within((startedAt ?? run.createdAt).slice(0, 10), first, last),
+      ),
+  ).length;
+  if (missing === 0) return null;
+  return `${String(missing)} ${missing === 1 ? "run" : "runs"} in the window without job data`;
+}
+
+/**
+ * The runner seconds of the jobs of `runs` that started on the UTC days `first` to `last`,
+ * whatever their run's branch, event or workflow.
+ */
+export function windowSeconds(runs: readonly SnapshotRun[], first: string, last: string): number {
+  const jobs = runs.flatMap(({ attempts }) => attempts.flatMap(({ jobs: own }) => own ?? []));
+  return jobSeconds(jobs.filter(({ startedAt }) => within(startedAt.slice(0, 10), first, last)));
 }
 
 /**
@@ -149,17 +221,34 @@ export function pullCovered(since: string, pull: SnapshotPull): boolean {
 }
 
 /**
- * The CI counts of each change of `rows` that has a snapshot PR created on or after the snapshot's
- * `since`, by commit; a change without one is not in the map (not measured).
+ * The runner minutes of `runs`, the runs of one PR: their seconds summed (`runSeconds`), in
+ * minutes; null when the snapshot holds no job data or one of them lacks it, never a part.
+ */
+function pullMinutes(ci: CiData, runs: readonly SnapshotRun[]): number | null {
+  const seconds = runs.map(runSeconds);
+  if (!ci.jobData || seconds.includes(null)) return null;
+  return ciMinutes(seconds.reduce<number>((sum, s) => sum + (s ?? 0), 0));
+}
+
+/**
+ * The CI of each change of `rows` that has a snapshot PR created on or after the snapshot's
+ * `since`, by commit: the counted and flaky attempts of its runs (`pullRuns`), and the runner
+ * minutes of all their jobs, every event and workflow included; a change without such a PR is not
+ * in the map (not measured).
  */
 export function changesCi(ci: CiData, rows: readonly ChangeRow[]): ChangesCi {
   const counts = new Map<string, ChangeCi>();
   for (const row of rows) {
     const pull = pullOfChange(ci.pulls, row);
     if (pull === null || !pullCovered(ci.since, pull)) continue;
-    const ids = new Set(pullRuns(ci.runs, pull).map(({ id }) => id));
+    const runs = pullRuns(ci.runs, pull);
+    const ids = new Set(runs.map(({ id }) => id));
     const mine = ci.attempts.filter(({ runId }) => ids.has(runId));
-    counts.set(row.commit, { runs: mine.length, flaky: mine.filter(({ flaky }) => flaky).length });
+    counts.set(row.commit, {
+      runs: mine.length,
+      flaky: mine.filter(({ flaky }) => flaky).length,
+      minutes: pullMinutes(ci, runs),
+    });
   }
   return counts;
 }

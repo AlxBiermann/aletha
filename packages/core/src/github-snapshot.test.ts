@@ -9,14 +9,17 @@ import {
   graphqlUrl,
   nextLink,
   parseAttempt,
+  parseJobsPage,
   parseGithubSnapshot,
   parsePullsPage,
   parseRunsPage,
   pullsEndBefore,
+  reusableRun,
   serializeGithubSnapshot,
+  withJobs,
 } from "./index.ts";
 import type { CollectedData } from "./github-snapshot.ts";
-import type { GithubSnapshot } from "./index.ts";
+import type { GithubSnapshot, SnapshotJob } from "./index.ts";
 
 const sha = (digit: string) => digit.repeat(40);
 
@@ -336,5 +339,137 @@ describe("URLs", () => {
       "2026-10-30",
     ]);
     expect(daysBack("2026-11-03", "2026-11-02")).toEqual([]);
+  });
+});
+
+/** A job of the snapshot. */
+const job = (name: string, startedAt: string, completedAt: string): SnapshotJob => ({
+  name,
+  startedAt,
+  completedAt,
+});
+
+/** A job of the jobs listing of run 501. */
+const apiJob = (
+  attempt: number,
+  name: string,
+  started: string | null,
+  completed: string | null,
+) => ({
+  id: 1,
+  run_id: 501,
+  run_attempt: attempt,
+  name,
+  status: completed === null ? "in_progress" : "completed",
+  started_at: started,
+  completed_at: completed,
+  steps: [],
+});
+
+describe("jobs", () => {
+  const base = snapshot();
+  /** `base` with `jobs[i]` on attempt i + 1 of run 501. */
+  const withAttemptJobs = (jobs: (SnapshotJob[] | undefined)[]) => ({
+    ...base,
+    runs: base.runs.map((r) =>
+      r.id === 501 ? { ...r, attempts: r.attempts.map((a, i) => ({ ...a, jobs: jobs[i] })) } : r,
+    ),
+  });
+
+  it("parses a snapshot written before jobs were fetched, and one with jobs on every attempt", () => {
+    expect(base.runs[1]?.attempts[0]?.jobs).toBeUndefined();
+    const later = withAttemptJobs([
+      [job("gate", "2026-11-05T08:00:10Z", "2026-11-05T08:04:10Z")],
+      [],
+    ]);
+    expect(parseGithubSnapshot(later).runs[1]?.attempts[1]?.jobs).toEqual([]);
+  });
+
+  it("refuses jobs on some attempts only, jobs on an unfinished attempt, a job time that is no timestamp and an unknown job key, by key path", () => {
+    expect(() => parseGithubSnapshot(withAttemptJobs([[], undefined]))).toThrow(
+      new GithubSnapshotError(["runs.1.attempts: must have jobs on every attempt or on none"]),
+    );
+    const running = { attempt: 1, conclusion: null, startedAt: null, jobs: [] };
+    const unfinished = {
+      ...base,
+      runs: [{ ...run(600, "2026-11-04T08:00:00Z"), attempts: [running] }],
+    };
+    expect(() => parseGithubSnapshot(unfinished)).toThrow(
+      "runs.0.attempts: must not have jobs while an attempt is unfinished (conclusion null)",
+    );
+    const late = withAttemptJobs([[job("gate", "2026-11-05T08:00:10Z", "soon")], []]);
+    expect(() => parseGithubSnapshot(late)).toThrow(
+      new GithubSnapshotError(["runs.1.attempts.0.jobs.0.completedAt: Invalid ISO datetime"]),
+    );
+    const runner = { ...job("gate", "2026-11-05T08:00:10Z", "2026-11-05T08:01:10Z"), runner: "x" };
+    expect(() => parseGithubSnapshot(withAttemptJobs([[runner], []]))).toThrow(
+      "runs.1.attempts.0.jobs.0.runner: unknown key",
+    );
+  });
+
+  it("writes jobs by start, then completion, then name, and an attempt without jobs as before", () => {
+    const data = withAttemptJobs([
+      [
+        job("lint", "2026-11-05T08:00:10Z", "2026-11-05T08:04:10Z"),
+        job("gate", "2026-11-05T08:00:10Z", "2026-11-05T08:04:10Z"),
+        job("build", "2026-11-05T08:00:10Z", "2026-11-05T08:01:10Z"),
+        job("late", "2026-11-05T08:00:20Z", "2026-11-05T08:00:30Z"),
+      ],
+      [],
+    ]);
+    const written = parseGithubSnapshot(JSON.parse(serializeGithubSnapshot(data)));
+    const names = written.runs[1]?.attempts[0]?.jobs?.map(({ name }) => name);
+    expect(names).toEqual(["build", "gate", "lint", "late"]);
+    expect(serializeGithubSnapshot(base)).not.toContain('"jobs"');
+  });
+
+  it("maps a jobs page; steps and the rest are dropped", () => {
+    const jobs = [apiJob(2, "gate", "2026-11-05T08:30:05Z", null), apiJob(1, "gate", null, null)];
+    expect(parseJobsPage({ total_count: 2, jobs })).toEqual([
+      { attempt: 2, name: "gate", startedAt: "2026-11-05T08:30:05Z", completedAt: null },
+      { attempt: 1, name: "gate", startedAt: null, completedAt: null },
+    ]);
+    expect(() => parseJobsPage({ total_count: 1, jobs: [{ name: "gate" }] })).toThrow(
+      new GithubResponseError([
+        "jobs.0.run_attempt: required",
+        "jobs.0.started_at: required",
+        "jobs.0.completed_at: required",
+      ]),
+    );
+  });
+
+  it("puts the jobs of a final listing on their attempts, [] on one without; a listing that is not final adds none at all", () => {
+    const r = run(501, "2026-11-05T08:00:00Z", "failure", "success");
+    const listed = (jobs: unknown[]) =>
+      withJobs(r, parseJobsPage({ total_count: jobs.length, jobs }));
+    expect(
+      listed([apiJob(2, "gate", "2026-11-05T08:30:05Z", "2026-11-05T08:36:05Z")]).attempts.map(
+        (a) => a.jobs,
+      ),
+    ).toEqual([[], [job("gate", "2026-11-05T08:30:05Z", "2026-11-05T08:36:05Z")]]);
+    expect(listed([apiJob(2, "gate", "2026-11-05T08:30:05Z", null)])).toBe(r);
+    expect(listed([apiJob(3, "gate", "2026-11-05T09:00:05Z", "2026-11-05T09:01:05Z")])).toBe(r);
+    const running = { ...r, attempts: [{ attempt: 1, conclusion: null, startedAt: null }] };
+    expect(withJobs(running, [])).toBe(running);
+  });
+
+  it("reuses a run only when it finished with jobs at the attempt the listing names", () => {
+    const r = run(501, "2026-11-05T08:00:00Z");
+    const listed = (attempt: number, conclusion: string | null) => ({
+      id: r.id,
+      workflow: r.workflow,
+      event: r.event,
+      headSha: r.headSha,
+      headBranch: r.headBranch,
+      createdAt: r.createdAt,
+      latest: { attempt, conclusion, startedAt: "2026-11-05T08:30:00Z" },
+    });
+    const gate = job("gate", "2026-11-05T08:30:05Z", "2026-11-05T08:36:05Z");
+    const previous = parseGithubSnapshot(withAttemptJobs([[], [gate]])).runs[1];
+    expect(reusableRun(previous, listed(2, "success"))?.attempts).toEqual(previous?.attempts);
+    expect(reusableRun(previous, listed(3, null))).toBeNull();
+    expect(reusableRun(previous, listed(3, "success"))).toBeNull();
+    expect(reusableRun(base.runs[1], listed(2, "success"))).toBeNull();
+    expect(reusableRun(undefined, listed(1, "success"))).toBeNull();
   });
 });

@@ -2,7 +2,13 @@
 // and the mapping of each response to the snapshot's shapes. The HTTP calls live in the CLI.
 import { z } from "zod";
 import { commitSha, issueLines, timestamp } from "./github-snapshot.ts";
-import type { SnapshotAttempt, SnapshotPull, SnapshotRun } from "./github-snapshot.ts";
+import type {
+  CollectedRun,
+  SnapshotAttempt,
+  SnapshotJob,
+  SnapshotPull,
+  SnapshotRun,
+} from "./github-snapshot.ts";
 
 /** The API `metrics fetch` reads unless `--api-url` names another (GitHub Enterprise Server). */
 export const DEFAULT_API_URL = "https://api.github.com";
@@ -205,6 +211,81 @@ export function parseRunsPage(json: unknown): { totalCount: number; runs: Listed
 /** Maps `GET /repos/{o}/{r}/actions/runs/{id}/attempts/{k}`; throws a `GithubResponseError`. */
 export function parseAttempt(json: unknown): SnapshotAttempt {
   return attemptOf(parseResponse(apiRunSchema, json));
+}
+
+const apiJobSchema = z.object({
+  run_attempt: z.number().int().positive(),
+  name: z.string().min(1),
+  started_at: timestamp.nullable(),
+  completed_at: timestamp.nullable(),
+});
+
+const jobsPageSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  jobs: z.array(apiJobSchema),
+});
+
+/** A job as listed: its attempt, name and times (null while it waits or runs). */
+export interface ListedJob {
+  readonly attempt: number;
+  readonly name: string;
+  readonly startedAt: string | null;
+  readonly completedAt: string | null;
+}
+
+/**
+ * Maps a page of `GET /repos/{o}/{r}/actions/runs/{id}/jobs?filter=all`, the jobs of every
+ * attempt; throws a `GithubResponseError` naming a missing field.
+ */
+export function parseJobsPage(json: unknown): ListedJob[] {
+  return parseResponse(jobsPageSchema, json).jobs.map((job) => ({
+    attempt: job.run_attempt,
+    name: job.name,
+    startedAt: job.started_at,
+    completedAt: job.completed_at,
+  }));
+}
+
+/**
+ * `run` with the jobs of each attempt from `jobs` (every page of its jobs listing); an attempt
+ * without jobs gets `[]`. `run` unchanged (without `jobs`) when the listing is not final: an
+ * attempt of `run` is unfinished, a job lacks its start or completion, or a job belongs to an
+ * attempt `run` does not have (a re-run started after the runs were listed). Never a part.
+ */
+export function withJobs(run: CollectedRun, jobs: readonly ListedJob[]): CollectedRun {
+  const byAttempt = new Map<number, SnapshotJob[]>(
+    run.attempts.map(({ attempt }) => [attempt, []]),
+  );
+  if (run.attempts.some(({ conclusion }) => conclusion === null)) return run;
+  for (const { attempt, name, startedAt, completedAt } of jobs) {
+    const list = byAttempt.get(attempt);
+    if (list === undefined || startedAt === null || completedAt === null) return run;
+    list.push({ name, startedAt, completedAt });
+  }
+  const attempts = run.attempts.map((attempt) => ({
+    ...attempt,
+    jobs: byAttempt.get(attempt.attempt) ?? [],
+  }));
+  return { ...run, attempts };
+}
+
+/**
+ * The run `listed` as `previous` (the same id in the snapshot read before this fetch) holds it,
+ * with its attempts and jobs, when nothing of it can have changed since: finished there and in the
+ * listing, at the same latest attempt, with jobs. Null for a run that is new, was unfinished
+ * there, was re-run since or lacks jobs there: its attempts and jobs are fetched.
+ */
+export function reusableRun(
+  previous: SnapshotRun | undefined,
+  listed: ListedRun,
+): CollectedRun | null {
+  const last = previous?.attempts.at(-1);
+  if (previous === undefined || last === undefined || listed.latest.conclusion === null)
+    return null;
+  if (last.attempt !== listed.latest.attempt || last.conclusion === null) return null;
+  if (last.jobs === undefined) return null;
+  const { id, workflow, event, headSha, headBranch, createdAt } = listed;
+  return { id, workflow, event, headSha, headBranch, createdAt, attempts: previous.attempts };
 }
 
 /** The UTC days from `today` back to `since`, newest first; none when `since` is after `today`. */

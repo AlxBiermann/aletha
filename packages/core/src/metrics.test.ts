@@ -306,7 +306,7 @@ describe("CSV", () => {
       ].join("\n"),
     );
     expect(CHANGES_NOT_MEASURED).toBe(
-      "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)",
+      "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)",
     );
     expect(changesTotals(rows)).toEqual({
       changes: 1,

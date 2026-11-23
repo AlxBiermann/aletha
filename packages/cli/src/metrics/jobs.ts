@@ -1,0 +1,95 @@
+// The jobs side of `trellis metrics fetch`: the earlier snapshot whose finished runs are reused, and
+// one jobs listing per run, which stops at a rate limit and keeps what it has.
+import { readFileSync } from "node:fs";
+import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@trellis/core";
+import type { CollectedRun, ListedJob, SnapshotRun } from "@trellis/core";
+import { RateLimited } from "./github-api.ts";
+import type { GithubApi, Reply } from "./github-api.ts";
+
+/** The runs of the snapshot `--out` held before this fetch, and why none when it held some file. */
+export interface PreviousRuns {
+  readonly runs: ReadonlyMap<number, SnapshotRun>;
+  /** Why the file at `--out` gives nothing to reuse; null when it does or there is none. */
+  readonly note: string | null;
+}
+
+/** The parsed JSON of `path`, or null when there is no such file. */
+function readJson(path: string): unknown {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+  return JSON.parse(text);
+}
+
+/**
+ * The runs of the snapshot in `path` by id when it is a valid snapshot of `repo` (names compared
+ * case-insensitively, as GitHub does). Anything else gives none: no file; a file that cannot be
+ * read, is not JSON or breaks the schema, or one of another repository (each with a note; the
+ * fetch replaces it as before).
+ */
+export function previousRuns(path: string, repo: string): PreviousRuns {
+  const none = (note: string | null): PreviousRuns => ({ runs: new Map(), note });
+  let input: unknown;
+  try {
+    input = readJson(path);
+  } catch {
+    return none(`is not a readable JSON file`);
+  }
+  if (input === null) return none(null);
+  try {
+    const snapshot = parseGithubSnapshot(input);
+    if (snapshot.repo.toLowerCase() !== repo.toLowerCase()) return none(`is of ${snapshot.repo}`);
+    return { runs: new Map(snapshot.runs.map((run) => [run.id, run])), note: null };
+  } catch (error) {
+    if (!(error instanceof GithubSnapshotError)) throw error;
+    return none("is not a valid snapshot");
+  }
+}
+
+/** Every job of run `id`: `GET <runs>/<id>/jobs?filter=all&per_page=100`, all pages. */
+async function listJobs(api: GithubApi, runs: string, id: number): Promise<ListedJob[]> {
+  const jobs: ListedJob[] = [];
+  const first = api.url(`${runs}/${String(id)}/jobs`, { filter: "all", per_page: "100" });
+  for (let next: URL | null = first; next !== null;) {
+    const page: Reply<ListedJob[]> = await api.get(next, parseJobsPage);
+    jobs.push(...page.value);
+    next = page.next;
+  }
+  return jobs;
+}
+
+/** What the jobs calls leave: every run, with jobs where they were fetched, and the limit hit. */
+export interface JobsResult {
+  readonly runs: CollectedRun[];
+  readonly limit: RateLimited | null;
+}
+
+/**
+ * The jobs of each run of `runs` that has finished (every attempt has a conclusion) and has none
+ * yet (not reused), newest run first, one listing per run under the runs path `runs` (`withJobs`
+ * decides whether it is final). A rate limit stops the calls: the runs not reached keep no jobs
+ * and the limit is returned; any other error is thrown.
+ */
+export async function fetchJobs(
+  api: GithubApi,
+  runs: string,
+  collected: readonly CollectedRun[],
+): Promise<JobsResult> {
+  const byId = new Map(collected.map((run) => [run.id, run]));
+  const todo = collected
+    .filter(({ attempts }) => attempts.every((a) => a.jobs === undefined && a.conclusion !== null))
+    .sort((a, b) => b.id - a.id);
+  for (const run of todo) {
+    try {
+      byId.set(run.id, withJobs(run, await listJobs(api, runs, run.id)));
+    } catch (error) {
+      if (!(error instanceof RateLimited)) throw error;
+      return { runs: [...byId.values()], limit: error };
+    }
+  }
+  return { runs: [...byId.values()], limit: null };
+}

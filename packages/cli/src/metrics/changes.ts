@@ -36,6 +36,7 @@ function render(options: ChangesOptions, cwd: string): string {
       : {
           ci: changesCi(snapshot.ci, rows),
           leadTimes: changesLeadTime(snapshot.ci.pulls, rows),
+          jobData: snapshot.ci.jobData,
         };
   if (options.format === "csv") return changesCsv(rows, github);
   const text = changesText(rows, github);
