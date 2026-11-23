@@ -1,0 +1,3 @@
+same: unknown check id(s): nope; valid: format, lint, typecheck, test, boundaries, repo-files, secrets, actions-pinned, codeowners, skills, agents-md, corrections, feature-map, map-drift, ratchet, evidence, review
+same: --phase exec with --only selects no check (format is static, lint is static, typecheck is static, boundaries is static, repo-files is static, secrets is static, actions-pinned is static, codeowners is static, skills is static, agents-md is static, corrections is static, feature-map is static, map-drift is static, ratchet is static, evidence is static, review is static)
+same: --phase static with --only selects no check (test is exec)
