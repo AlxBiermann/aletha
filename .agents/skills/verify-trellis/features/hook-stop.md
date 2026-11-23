@@ -65,8 +65,8 @@ status: verified
   (`"handoff": true`) when it reaches `rounds`, or when the report hash equals the saved one (no
   progress). Its reason ends with the hand-over step instead of the next step: the config's
   `stop.handoff`, every `{issue}` the ticket's number and every `{rounds}` the round's number (the
-  blocks in a row, this one included; `stopHandoff`), else
-  ``Round <n> and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
+  blocks in a row, this one included; `stopHandoff`), else (`ticketHandoff`, the same numbers)
+  ``Round {rounds} and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
   Like `stop.next` it is data: printed, never run, the numbers inserted literally. For a policy
   problem or any other failure without a ticket number the next step stays and
   `Last round: the next stop is let through.` is appended to it. With the default, three differing
