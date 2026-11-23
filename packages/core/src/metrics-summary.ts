@@ -90,8 +90,9 @@ function isSummaryDate(text: string): boolean {
 function wholeNumber(option: string, value: number | string, max: number): number {
   const number = typeof value === "number" ? value : /^\d+$/.test(value) ? Number(value) : NaN;
   if (Number.isSafeInteger(number) && number >= 1 && number <= max) return number;
-  const range = max === Number.MAX_SAFE_INTEGER ? "≥ 1" : `from 1 to ${String(max)}`;
-  throw new MetricsError(`${option} must be a whole number ${range}, got ${JSON.stringify(value)}`);
+  throw new MetricsError(
+    `${option} must be a whole number from 1 to ${String(max)}, got ${JSON.stringify(value)}`,
+  );
 }
 
 /** The checked spec of `input`; a `MetricsError` naming the option of the first invalid value. */

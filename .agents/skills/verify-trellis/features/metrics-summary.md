@@ -45,7 +45,7 @@ status: verified
   `packages/cli/src/metrics/index.ts` returns those rows to other modules (`trellis level`).
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
-  `--min-sample` not a whole number of at least 1 (each message names the option and the value),
+  `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
   an unknown `--format`; then the refusals of `metrics changes` with the prefix
   `metrics summary:` (outside a git repository, shallow or partial clone, unknown ref).
 

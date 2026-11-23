@@ -224,7 +224,7 @@ describe("trellis metrics summary", () => {
     [["--window", "0"], "--window must be a whole number from 1 to 3660"],
     [["--days", "0"], "--days must be a whole number from 1 to 3660"],
     [["--days", "-1"], "--days must be a whole number from 1 to 3660"],
-    [["--min-sample", "0"], "--min-sample must be a whole number ≥ 1"],
+    [["--min-sample", "0"], "--min-sample must be a whole number from 1 to 9007199254740991"],
   ])("refuses %j before reading git, naming the option", (args, message) => {
     const { code, stdout, stderr } = summary(tempDir(), args);
     expect([code, stdout]).toEqual([1, ""]);

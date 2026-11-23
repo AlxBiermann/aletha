@@ -1443,7 +1443,8 @@ min-sample 1, format text.
   denominator.
 - **Options**: checked before git is read, each refusal naming the option: `--until` a real date
   from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
-  number of at least 1; `--format` one of the three. Then the refusals of `metrics changes`.
+  number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
+  the refusals of `metrics changes`.
 - **Formats**, all rendered from the same computed rows: `csv` under the contract header below
   (rules as above; rates with exactly four decimals); `json`
   `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
@@ -1455,12 +1456,12 @@ CSV contract of the summary; columns are never renamed, reordered or removed, on
 
     date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
 
-The groups from `ci_runs` on are
-empty until a GitHub snapshot fills them: flake rate (`ci_runs`, `ci_flaky_runs`, `flake_rate`),
-lead time (`lead_time_n`, `lead_time_p50_hours`, `lead_time_p90_hours`) and CI minutes
-(`ci_minutes`, `ci_minutes_per_change`); `tokens_per_change` has no data source yet. A ticket that
-fills a group sets its columns in `summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text
-line in place of the `not measured:` line.
+The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
+`ci_flaky_runs`, `flake_rate`), lead time (`lead_time_n`, `lead_time_p50_hours`,
+`lead_time_p90_hours`) and CI minutes (`ci_minutes`, `ci_minutes_per_change`);
+`tokens_per_change` has no data source yet. A ticket that fills a group sets its columns in
+`summaryRows`, its decimals in `SUMMARY_DECIMALS`, and its text line in place of the
+`not measured:` line.
 
 ## Maturity levels
 
