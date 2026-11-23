@@ -10,8 +10,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P1.txt",
-      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
-      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
+      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^run --config vitest\\.config\\.ts --maxWorkers=2 --reporter=dot$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P2.txt",
-      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
-      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
+      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
     },
     {
       "id": "P3",
@@ -32,8 +32,18 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/281/P3.txt",
-      "sourceHash": "ccd00edd326b99be633576b0658fc6401ab99a27b2244562c9c5e391b606f292",
-      "changeHash": "a29e43efcdfa139c36496adce8e1d19bf75d0ba4eb5b9c0bfd3a5f2d277c9387"
+      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
+      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/281/P4.txt",
+      "sourceHash": "36394f798e7a0a1e25f456ac006dcdfcd362cab0aefd70f5547ab09f9656a04b",
+      "changeHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd"
     }
   ]
 }

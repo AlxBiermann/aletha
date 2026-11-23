@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 281,
+  "reviewer": "omp task Ticket281.Review281",
+  "changedHash": "c06b89271e66f50bcd7ec3d2d0e7c6d62940b42b50d6c59cfceea30f67acffbd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/281/summary.md",
+      "line": 19,
+      "summary": "Under \"Risks and deviations\", this bullet says \"The ticket did not say where the core count should appear\". The frozen ticket and P3 now say exactly where it goes (the `--durations` line of the `test` check), so this is not a deviation. Fix: delete the bullet, or shorten it to say the location was set before `start`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.mjs",
+      "line": 34,
+      "summary": "The header comment (\"`--durations` appends each check's seconds to its line\") and the `runGate` doc comment (around line 323) don't mention the check's `detail`, which `statusLine` now prints too. Fix: add \"and the check's detail, if any\", as the `statusLine` doc already says.",
+      "resolution": "fixed"
+    }
+  ]
+}
