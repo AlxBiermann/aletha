@@ -51,7 +51,9 @@ full output; `--no-run` validates the file without running anything.
 
 ## File the correction ticket
 
-One Ready ticket per class, label `correction`, written with `node tools/ticket.mjs new <file>`:
+One Ready ticket per class, labelled `correction`:
+`node tools/ticket.mjs new <file> --status Ready --label correction` (without `--status` it lands
+in Backlog). Its body:
 
 - **Goal**: the class, its occurrences (the keys `propose` printed), the level, the commit cited
   and what the check enforces from then on.

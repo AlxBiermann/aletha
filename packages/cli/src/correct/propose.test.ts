@@ -145,8 +145,7 @@ describe("trellis correct propose", () => {
     const file = proposalFile(proposal(base, { check: { ...proposal(base).check, command } }));
     const copies = tempDir();
     const transcripts = join(outside, "transcripts");
-    const args = ["propose", file, "--no-run", "--transcripts", transcripts];
-    expect(trellisWith({ TMPDIR: copies }, dir, ...args)).toEqual({
+    expect(trellisWith({ TMPDIR: copies }, dir, "propose", file, "--no-run")).toEqual({
       code: 0,
       stdout: [
         `correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites ${base}, an ancestor of HEAD`,
@@ -154,6 +153,12 @@ describe("trellis correct propose", () => {
         "",
       ].join("\n"),
       stderr: "",
+    });
+    const args = ["propose", file, "--no-run", "--transcripts", transcripts];
+    expect(trellisWith({ TMPDIR: copies }, dir, ...args)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "correct propose: --transcripts needs a run; drop --no-run or --transcripts\n",
     });
     expect([existsSync(marker), existsSync(transcripts), readdirSync(copies)]).toEqual([
       false,
@@ -522,6 +527,12 @@ describe("trellis correct propose runs the check", () => {
         [`fails at ${base}: exit 1`],
       ],
       [{ command: "kill -9 $$" }, `the check was killed by SIGKILL at ${base}`, []],
+      [
+        // `; exit $?`: a last command alone would be exec'd, and the shell itself killed.
+        { command: "sh -c 'kill -9 $$'; exit $?" },
+        `the check was killed by SIGKILL (exit 137) at ${base}`,
+        [],
+      ],
     ];
     for (const [check, message, lines] of cases) {
       const { code, stdout, stderr, file, left } = prove(dir, base, check);
@@ -536,16 +547,18 @@ describe("trellis correct propose runs the check", () => {
 
   it("shows the last 40 lines of a refused run with the copy's path as <copy>, and no temp path", () => {
     const { dir, base } = runRepo();
-    const command = 'i=1; while [ "$i" -le 45 ]; do echo "line $i"; i=$((i + 1)); done; pwd';
+    const command =
+      'i=1; while [ "$i" -le 45 ]; do echo "line $i"; i=$((i + 1)); done; pwd; cd ..; pwd';
     const { code, stderr, stdout, file, copies } = prove(dir, base, { command });
-    const shown = Array.from({ length: 39 }, (_, i) => `  line ${String(i + 7)}`);
+    const shown = Array.from({ length: 38 }, (_, i) => `  line ${String(i + 8)}`);
     expect([code, stderr]).toEqual([
       1,
       [
         `correct propose: ${file}: missing-evidence refused: the check exits 0 at ${base}; it must fail at the cited failure`,
-        `output of the check at ${base} (last 40 of 46 lines), the copy's path shown as <copy>:`,
+        `output of the check at ${base} (last 40 of 47 lines), the copy's path shown as <copy>:`,
         ...shown,
         "  <copy>",
+        "  <copy>/..",
         "fix: the check must find the mistake at the commit it cites: correct the check, name the files it needs in check.files, or cite a commit with the mistake; an occurrence the check cannot find may belong to another class",
         "",
       ].join("\n"),
@@ -583,6 +596,22 @@ describe("trellis correct propose runs the check", () => {
     );
   });
 
+  it("drops PATH entries inside the repository, also through a symlink, and keeps the others", () => {
+    const { dir, base } = runRepo();
+    mkdirSync(join(dir, "node_modules/.bin"), { recursive: true });
+    const link = join(tempDir(), "repo-bin");
+    symlinkSync(join(dir, "node_modules/.bin"), link);
+    const inRepo = join(dir, "node_modules/.bin");
+    const PATH = [inRepo, link, process.env.PATH ?? ""].join(":");
+    const command = `case ":$PATH:" in *":${inRepo}:"*|*":${link}:"*) exit 7;; esac; ${FIXED}`;
+    const copies = tempDir();
+    const file = proposalFile(proposal(base, { check: { command, files: [], setup: null } }));
+    expect(trellisWith({ PATH, TMPDIR: copies }, dir, "propose", file)).toMatchObject({
+      code: 0,
+      stderr: "",
+    });
+  });
+
   it("kills a check and its children at --timeout, and refuses it as timed out", async () => {
     const { dir, base } = runRepo();
     const pidFile = join(tempDir(), "sleep.pid");
@@ -617,6 +646,17 @@ describe("trellis correct propose runs the check", () => {
       `correct propose: --transcripts ${notDir}: not a directory\n`,
       false,
     ]);
+  });
+
+  it("--transcripts removes an earlier run's transcript of a side this run does not reach", () => {
+    const { dir, base } = runRepo();
+    const transcripts = tempDir();
+    writeFileSync(join(transcripts, "working-tree.txt"), "an earlier run\n");
+    const { code } = prove(dir, base, { command: "echo here; true" }, "--transcripts", transcripts);
+    expect([code, readdirSync(transcripts)]).toEqual([1, ["fails-at.txt"]]);
+    expect(readFileSync(join(transcripts, "fails-at.txt"), "utf8")).toBe(
+      "$ echo here; true\nhere\nexit 0\n",
+    );
   });
 
   it("refuses check files git ignores or that cannot be placed at the cited commit", () => {
@@ -727,7 +767,7 @@ describe("trellis correct propose runs the check", () => {
       1,
       [
         `correct propose: ${file}: missing-evidence refused: the check printed more than 64 MiB at ${base} and was stopped`,
-        `the check printed nothing at ${base}`,
+        `output of the check at ${base} dropped: more than 64 MiB`,
       ],
       [],
     ]);

@@ -1,3 +1,4 @@
+import { constants } from "node:os";
 import { MAX_OUTPUT_MIB } from "./propose-run.ts";
 import type { RunResult } from "./propose-run.ts";
 
@@ -10,8 +11,11 @@ export interface Side {
   readonly where: string;
   /** The check must exit non-zero here (the cited commit) or 0 (the working tree). */
   readonly mustFail: boolean;
-  /** The copy's path, the real one first; each is shown as `<copy>`. */
-  readonly paths: readonly string[];
+  /**
+   * Temp paths and what output shows instead, longest first: the copy's real and given path as
+   * `<copy>`, then the directory of both copies as `<copy>/..`.
+   */
+  readonly masks: readonly (readonly [path: string, shown: string])[];
 }
 
 /** One command run in a side's copy. */
@@ -36,6 +40,20 @@ const FAIL_FIX =
   "fix: the check must find the mistake at the commit it cites: correct the check, name the files it needs in check.files, or cite a commit with the mistake; an occurrence the check cannot find may belong to another class";
 const PASS_FIX =
   "fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree";
+const KILLED_FIX =
+  "fix: a process killed by a signal found no mistake (a crash, or a kill from outside); make the command exit with its own code, or run propose again";
+
+/**
+ * The signal that ended a run, or null: the shell's own (`code` null), or one that killed the
+ * command the shell waited for, which the shell reports as exit 128 + its number. An exit above
+ * 128 that names no signal is the command's own code.
+ */
+function killedBy(result: RunResult): string | null {
+  if (result.code === null) return String(result.signal);
+  const number = result.code - 128;
+  const name = Object.entries(constants.signals).find(([, value]) => value === number)?.[0];
+  return name === undefined ? null : `${name} (exit ${String(result.code)})`;
+}
 
 /** How a run ended, as its transcript's last line says it. */
 export function endingText(result: RunResult, timeoutSeconds: number): string {
@@ -62,9 +80,10 @@ function endingProblem(run: Run, side: Side, timeoutSeconds: number): Problem | 
     const message = `${name} printed more than ${String(MAX_OUTPUT_MIB)} MiB ${at} and was stopped`;
     return { message, fix: `fix: make ${name} print less` };
   }
-  if (result.code === null) {
-    const message = `${name} was killed by ${String(result.signal)} ${at}`;
-    return { message, fix: "fix: something outside propose killed it; run propose again" };
+  const killed = killedBy(result);
+  if (killed !== null) {
+    const message = `${name} was killed by ${killed} ${at}`;
+    return { message, fix: KILLED_FIX };
   }
   if (result.code === 126 || result.code === 127) {
     const why = result.code === 127 ? "command not found" : "not executable";
@@ -98,9 +117,9 @@ export function checkProblem(run: Run, side: Side, timeoutSeconds: number): Prob
   return null;
 }
 
-/** `output` with each of `side.paths` shown as `<copy>`. */
+/** `output` with each temp path of `side.masks` shown as its stand-in. */
 export function masked(output: string, side: Side): string {
-  return side.paths.reduce((text, path) => text.replaceAll(path, "<copy>"), output);
+  return side.masks.reduce((text, [path, shown]) => text.replaceAll(path, shown), output);
 }
 
 /** The lines of `output` without the newline that ends the last one. */
@@ -110,6 +129,9 @@ function linesOf(output: string): string[] {
 
 /** The heading and the last `TAIL_LINES` lines of `run`'s output, indented, paths masked. */
 export function tail(run: Run, side: Side): string[] {
+  if (run.result.overflow) {
+    return [`output of ${run.name} ${side.where} dropped: more than ${String(MAX_OUTPUT_MIB)} MiB`];
+  }
   const lines = linesOf(masked(run.result.output, side));
   if (lines.length === 0) return [`${run.name} printed nothing ${side.where}`];
   const shown = lines.slice(-TAIL_LINES);

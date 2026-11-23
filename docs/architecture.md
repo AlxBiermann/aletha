@@ -286,14 +286,19 @@ after the shell exits, and beyond 64 MiB of output. The environment passes only 
 `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`,
 `LC_*` and `XDG_*_HOME`, plus `NO_COLOR=1` and `FORCE_COLOR=0`: no `GITHUB_TOKEN`, `GH_TOKEN`,
 `TRELLIS_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
-`npm_config_*`. No network or file-system policy is promised: the check is the proposer's code
-and runs with the user's rights, and the owner's merge of the correction PR is its review (#19).
-The verdict: valid only when the check exits non-zero at the commit and 0 on the working tree.
-A check that passes at the commit, fails on the working tree, cannot start (exit 126 or 127,
-never a failure the check found), times out, is killed, or whose setup fails is refused, with
-the last 40 lines of that run's output (copy paths shown as `<copy>`) and a `fix:` line; no
-output line holds a temp path or a duration. `--transcripts <dir>` writes each side's full
-output to `fails-at.txt` and `working-tree.txt`; nothing else is written, the queue never. The
+`npm_config_*`; `PATH` loses its absolute entries inside the repository (under pnpm the
+repository's `node_modules/.bin` comes first). No network or file-system policy is promised: the
+check is the proposer's code and runs with the user's rights, and the owner's merge of the
+correction PR is its review (#19). The verdict: valid only when the check exits non-zero at the
+commit and 0 on the working tree. A check that passes at the commit, fails on the working tree,
+cannot start (exit 126 or 127), is killed by a signal (also a command the shell waited for: exit
+128 + a signal's number), times out, or whose setup fails is refused, since none of these is a
+failure the check found; the refusal shows the last 40 lines of that run's output (the copy's
+path as `<copy>`, the temp directory as `<copy>/..`) and a `fix:` line; no output line holds a
+temp path or a duration. The runner mirrors `gate/run-exec.ts` instead of sharing it (#301 could
+not change the gate module); #332 moves both onto one. `--transcripts <dir>`
+writes each side's full output to `fails-at.txt` and `working-tree.txt` (an earlier run's are
+removed first); nothing else is written, the queue never. The
 SIGINT, SIGTERM and SIGHUP handlers are installed before the temp directory exists (class
 `signal-handler-installed-late`, #215): they kill the running group, remove the copies and
 raise the signal again; every other way out removes the copies too.

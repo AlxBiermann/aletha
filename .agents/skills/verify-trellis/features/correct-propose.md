@@ -48,7 +48,9 @@ status: verified
   number is `<owner>/<repo>#<n>`; a review record finding is its ticket; a commit or blob URL, a
   bare SHA or `<sha>:<path>:<line>` is the commit; anything else is itself. Dates do not matter.
 - A valid file prints `correct propose: <class>: <n> occurrences (<keys>); cites <commit>, an ancestor of HEAD`.
-  With `--no-run` the next line is `check not run (--no-run)`, exit 0, nothing copied or written.
+  With `--no-run` the next line is `check not run (--no-run)`, exit 0, nothing copied or written;
+  `--no-run` with `--transcripts` refuses first
+  (`correct propose: --transcripts needs a run; drop --no-run or --transcripts`).
 - Otherwise one `trellis-propose-*` directory under the OS temp directory holds two copies, made
   before anything runs: `fails-at/`, the files of `failsAt.commit` from `git archive` (a tar file
   next to it, removed again) with only `check.files` copied over them from the working tree; and
@@ -61,9 +63,11 @@ status: verified
 - In each copy, `check.setup` (when set) then `check.command` run with `/bin/sh -c`, stderr into
   stdout, stdin `/dev/null`, in their own process group, with only `PATH`, `HOME`, `USER`,
   `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`, `LC_*`,
-  `XDG_*_HOME` of the caller plus `NO_COLOR=1`, `FORCE_COLOR=0`. Each gets `--timeout` seconds
-  (default 600) on an `AbortSignal.timeout`; at the budget, after the shell exits, and on more
-  than 64 MiB of output the whole group is killed (SIGKILL).
+  `XDG_*_HOME` of the caller plus `NO_COLOR=1`, `FORCE_COLOR=0`; `PATH` loses its absolute entries
+  inside the repository, also through a symlink (under pnpm: the repository's
+  `node_modules/.bin`). Each gets `--timeout` seconds (default 600) on an `AbortSignal.timeout`;
+  at the budget, after the shell exits, and on more than 64 MiB of output the whole group is
+  killed (SIGKILL).
 - The cited commit first: the check must exit non-zero there (`fails at <commit>: exit <n>`),
   then 0 on the working tree (`passes on the working tree: exit 0`), then
   `correct propose: <class>: valid`, exit 0. Otherwise exit 1 after the lines so far with
@@ -71,16 +75,21 @@ status: verified
   `the check exits 0 at <commit>; it must fail at the cited failure`,
   `the check exits <n> on the working tree; it must pass there`,
   `<the check|setup> cannot start <where>: exit 127 (command not found)` (`126 (not executable)`),
-  `setup exits <n> <where>`, `… timed out after <s> s <where>`, `… was killed by <signal> <where>`,
+  `setup exits <n> <where>`, `… timed out after <s> s <where>`, `… was killed by <signal> <where>`
+  (the shell killed) or `… was killed by <signal> (exit <128+n>) <where>` (a command it waited
+  for: an exit above 128 that names a signal is never a failure the check found),
   `… printed more than 64 MiB <where> and was stopped` or `… cannot run <where>: <error>`
   (`<where>` is `at <commit>` or `on the working tree`); then the last 40 lines of that run's
   output under `output of <the check|setup> <where> (last 40 of <n> lines), the copy's path shown as <copy>:`
-  (no count when all fit), or `<the check|setup> printed nothing <where>`, and a `fix:` line. No
-  output line holds a temp path or a duration.
+  (no count when all fit; the directory of both copies shows as `<copy>/..`),
+  `<the check|setup> printed nothing <where>`, or after an overflow
+  `output of <the check|setup> <where> dropped: more than 64 MiB`; and a `fix:` line. No output
+  line holds a temp path or a duration.
 - `--transcripts <dir>` (made if missing; an existing non-directory refuses with
   `correct propose: --transcripts <dir>: not a directory`) gets `fails-at.txt` and
   `working-tree.txt`: per run `$ <command>`, its whole output with `<copy>`, and `exit <n>` (or
-  how it ended), also for a refused side; a side never reached gets no file.
+  how it ended), also for a refused side; an earlier run's transcripts are removed first, so a
+  side never reached has no file.
 - The copies are removed on every way out. SIGINT, SIGTERM and SIGHUP handlers are installed
   before the temp directory exists: they kill the running group, remove the copies and raise the
   signal again, so `propose` ends by it.

@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CorrectionProposal } from "@trellis/core";
 import {
@@ -9,10 +9,13 @@ import {
   placementProblems,
 } from "./propose-copy.ts";
 import { ProposeRefusal } from "./propose-git.ts";
-import { guardSignals, removeDirs, runInCopy } from "./propose-run.ts";
-import type { Guard } from "./propose-run.ts";
+import { checkEnvironment, guardSignals, removeDirs, runInCopy } from "./propose-run.ts";
+import type { Guard, RunLimits } from "./propose-run.ts";
 import { checkProblem, setupProblem, tail, transcript } from "./propose-verdict.ts";
 import type { Problem, Run, Side } from "./propose-verdict.ts";
+
+/** The transcript of each side under `--transcripts`: its copy's directory name plus `.txt`. */
+const TRANSCRIPT_NAMES = ["fails-at.txt", "working-tree.txt"];
 
 /** What the proof of a validated proposal needs. */
 export interface Proof {
@@ -33,6 +36,12 @@ interface SideCopy extends Side {
   readonly transcriptName: string;
 }
 
+/** How the runs of one proof happen: the signal guard to report to, the budget, the environment. */
+interface Runner {
+  readonly guard: Guard;
+  readonly limits: RunLimits;
+}
+
 /** The two copies, filled: the cited commit with the check files overlaid, the working tree. */
 function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
   const { root, file, proposal } = proof;
@@ -44,7 +53,12 @@ function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
     where,
     mustFail,
     dir: join(copyRoot, name),
-    paths: [join(copyRoot, name), join(given, name)],
+    masks: [
+      [join(copyRoot, name), "<copy>"],
+      [join(given, name), "<copy>"],
+      [copyRoot, "<copy>/.."],
+      [given, "<copy>/.."],
+    ],
     transcriptName: `${name}.txt`,
   });
   const failsAt = side("fails-at", `at ${commit}`, true);
@@ -67,7 +81,7 @@ function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
 async function runSide(
   proof: Proof,
   side: SideCopy,
-  guard: Guard,
+  { guard, limits }: Runner,
 ): Promise<{ runs: Run[]; problem: Problem | null }> {
   const { check } = proof.proposal;
   const runs: Run[] = [];
@@ -75,7 +89,7 @@ async function runSide(
     const setup: Run = {
       name: "setup",
       command: check.setup,
-      result: await runInCopy(check.setup, side.dir, proof.timeout, guard),
+      result: await runInCopy(check.setup, side.dir, limits, guard),
     };
     runs.push(setup);
     const problem = setupProblem(setup, side, proof.timeout);
@@ -84,15 +98,15 @@ async function runSide(
   const run: Run = {
     name: "the check",
     command: check.command,
-    result: await runInCopy(check.command, side.dir, proof.timeout, guard),
+    result: await runInCopy(check.command, side.dir, limits, guard),
   };
   runs.push(run);
   return { runs, problem: checkProblem(run, side, proof.timeout) };
 }
 
 /** Proves `side`: prints its line, or refuses with the last run's tail. Writes its transcript. */
-async function proveSide(proof: Proof, side: SideCopy, guard: Guard): Promise<void> {
-  const { runs, problem } = await runSide(proof, side, guard);
+async function proveSide(proof: Proof, side: SideCopy, runner: Runner): Promise<void> {
+  const { runs, problem } = await runSide(proof, side, runner);
   if (proof.transcripts !== null) {
     writeFileSync(
       join(proof.transcripts, side.transcriptName),
@@ -120,9 +134,14 @@ async function proveSide(proof: Proof, side: SideCopy, guard: Guard): Promise<vo
  * directory that is removed on every way out; the signal handlers are in place before it exists.
  */
 export async function proveCheck(proof: Proof): Promise<void> {
+  // A side this run never reaches must not leave an earlier run's transcript behind.
+  for (const name of TRANSCRIPT_NAMES) {
+    if (proof.transcripts !== null) rmSync(join(proof.transcripts, name), { force: true });
+  }
   const { guard, release } = guardSignals();
+  const limits = { timeoutSeconds: proof.timeout, env: checkEnvironment(process.env, proof.root) };
   try {
-    for (const side of makeCopies(proof, guard)) await proveSide(proof, side, guard);
+    for (const side of makeCopies(proof, guard)) await proveSide(proof, side, { guard, limits });
   } finally {
     removeDirs(guard.dirs);
     release();

@@ -221,6 +221,11 @@ function transcriptsDir(dir: string | undefined): string | null {
 /** Validates the proposal `file` against the queue, the history and the working tree; prints. */
 async function propose(file: string, options: ProposeOptions): Promise<void> {
   const timeout = parseTimeout(options.timeout);
+  if (options.run === false && options.transcripts !== undefined) {
+    throw new ProposeRefusal([
+      "correct propose: --transcripts needs a run; drop --no-run or --transcripts",
+    ]);
+  }
   // The proposal first, so schema problems show outside a repository too.
   const proposal = readProposal(file);
   const root = repoRoot();

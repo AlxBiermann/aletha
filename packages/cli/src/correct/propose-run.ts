@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { rmSync } from "node:fs";
+import { realpathSync, rmSync } from "node:fs";
+import { delimiter, isAbsolute, relative, sep } from "node:path";
 
 /**
  * Caller variables a check's environment keeps: what a shell, a package manager's store and the
@@ -25,10 +26,47 @@ const PASSED = new Set([
 const passes = (key: string): boolean =>
   PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key);
 
-/** The environment a check and its setup run with: the passed variables of `env`, colour off. */
-export function checkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const kept = Object.entries(env).filter(([key, value]) => value !== undefined && passes(key));
-  return { ...Object.fromEntries(kept), NO_COLOR: "1", FORCE_COLOR: "0" };
+/** `path` with symlinks resolved, or as given when it does not exist. */
+function realOrGiven(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
+/** Whether the absolute `entry` is `root` or lies inside it, also through symlinks. */
+function inside(root: string, entry: string): boolean {
+  return [entry, realOrGiven(entry)].some((path) =>
+    [root, realOrGiven(root)].some((dir) => {
+      const rel = relative(dir, path);
+      return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+    }),
+  );
+}
+
+/**
+ * The environment a check and its setup run with: the passed variables of `env`, colour off, and
+ * `PATH` without absolute entries inside the repository at `root` (under pnpm it starts with the
+ * repository's `node_modules/.bin`, which the copies must not reach).
+ */
+export function checkEnvironment(env: NodeJS.ProcessEnv, root: string): NodeJS.ProcessEnv {
+  const kept = Object.fromEntries(
+    Object.entries(env).filter(([key, value]) => value !== undefined && passes(key)),
+  );
+  if (kept.PATH !== undefined) {
+    const entries = kept.PATH.split(delimiter);
+    kept.PATH = entries
+      .filter((entry) => !isAbsolute(entry) || !inside(root, entry))
+      .join(delimiter);
+  }
+  return { ...kept, NO_COLOR: "1", FORCE_COLOR: "0" };
+}
+
+/** What every run of one proof shares: its budget and its environment. */
+export interface RunLimits {
+  readonly timeoutSeconds: number;
+  readonly env: NodeJS.ProcessEnv;
 }
 
 /** A run printing more than this is stopped: no transcript or tail could hold it anyway. */
@@ -101,10 +139,10 @@ export function guardSignals(): { guard: Guard; release: () => void } {
 }
 
 /** Starts `command` with `/bin/sh` in `cwd` as the leader of a new group, stderr into stdout. */
-function start(command: string, cwd: string): ChildProcess {
+function start(command: string, cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
   return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
     cwd,
-    env: checkEnvironment(process.env),
+    env,
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -117,19 +155,19 @@ interface Ending {
 }
 
 /**
- * Runs `command` in `cwd` until its shell exits or `timeoutSeconds` pass, with the gate runner's
- * mechanism: an `AbortSignal.timeout` budget, no timer of its own (#282), the whole group killed
- * at the budget and after the shell exits. `guard.pid` names the group while it runs.
+ * Runs `command` in `cwd` until its shell exits or `limits.timeoutSeconds` pass, with the gate
+ * runner's mechanism: an `AbortSignal.timeout` budget, no timer of its own (#282), the whole group
+ * killed at the budget and after the shell exits. `guard.pid` names the group while it runs.
  */
 export function runInCopy(
   command: string,
   cwd: string,
-  timeoutSeconds: number,
+  limits: RunLimits,
   guard: Guard,
 ): Promise<RunResult> {
   // The executor form: `Promise.withResolvers` is ES2024, beyond the packages' `lib`.
   return new Promise((resolve) => {
-    watch(start(command, cwd), timeoutSeconds, guard, resolve);
+    watch(start(command, cwd, limits.env), limits.timeoutSeconds, guard, resolve);
   });
 }
 
