@@ -1,0 +1,2 @@
+protected paths touched; this change needs a human merge:
+.trellis/gate.json ← .trellis/gate.json

@@ -1,0 +1,14 @@
+{
+  "name": "trellis-reference-electron",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.4.1"
+  }
+}

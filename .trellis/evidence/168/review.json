@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 168,
+  "reviewer": "omp task Ticket168.Review168",
+  "changedHash": "1ec2da03846ffea3ae885de8a1a46cfa8a163059976b8455dd033a5d94cc6f17",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/reference/electron/smoke.mjs",
+      "line": 278,
+      "summary": "The leftover-process check matches any process started from the shared `node_modules/.pnpm/electron@45.4.1/…/dist` path and then SIGKILLs it (line 285), so the smoke kills Electron instances it did not start. I reproduced this: a hidden fixture window with its own profile, started before the smoke, was killed (exit 137) and the smoke failed with '4 process(es) of Electron still running'. Fix: track only this run's processes, for example the spawned PID and its descendants by ppid, or a process group via `detached: true` plus `ps -o pgid=`, or only the temp-profile mark; never kill a process this run did not start.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "fixtures/reference/electron/smoke.mjs",
+      "line": 296,
+      "summary": "The smoke exits 0 without printing a failure line, and leaves its temp profile behind, when Electron dies after DevTools started listening. The 60 s timer is `unref()`ed, the CDP client never rejects pending `send()` calls when the socket closes or errors (lines 137-151), and `launch` only fails on an exit before DevTools listens (lines 98-100). Once Electron and the socket are gone the event loop drains and Node exits 0. I reproduced it by SIGKILLing Electron after the title check: exit 0, last line 'ok: Dark mode is checked', and `reference-electron-*` left in TMPDIR. CI and the driver still go red because they check the last line, but the smoke's own exit code fails open. Fix: keep the app timer ref'd and clear it on success; reject all pending CDP calls on socket close or error; fail on any exit of the app other than the one `quit()` expects.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/168/summary.md",
+      "line": null,
+      "summary": "The ticket requires the `fixtures (electron)` run URL and duration in `summary.md`, and both are missing (the download size, 123,983,877 bytes, is correct). No PR exists yet, so the Linux, xvfb and namespace-sandbox path has never run, yet the summary states it as fact and lists 'Untested until merge: none'. Fix: open the PR, confirm the job is green with `gh pr checks`, and add its run URL and duration; until then, say the Linux smoke is unproven.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/reference-electron.md",
+      "line": 82,
+      "summary": "The feature map's gotcha and the summary's Risks bullet say a concurrent Electron from the same install only 'makes the check fail'; in fact the smoke SIGKILLs it. Fix: correct both texts, or better, fix the matching as in the first finding and drop the caveat.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/reference-electron.mjs",
+      "line": 125,
+      "summary": "The 'nothing extracted' check looks at `<temp>/missing`, but Electron's `install.js` always extracts into the real `node_modules/electron/dist` whatever `ELECTRON_OVERRIDE_DIST_PATH` says, so this check can never fail. Fix: compare the real `dist/version` and `path.txt` before and after, or drop the check and its claim in the feature map (line 61).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/reference-electron.mjs",
+      "line": 117,
+      "summary": "In @electron/get 5.1.0 (`artifact-utils.js`, `mirrorVar`), `npm_config_electron_mirror`, `NPM_CONFIG_ELECTRON_MIRROR` and `npm_package_config_electron_*` take precedence over `ELECTRON_MIRROR`. With an Electron mirror set in .npmrc, the 'never downloads, real install untouched' run would download and extract into the real dist. Fix: remove `npm_config_electron_*`, `NPM_CONFIG_ELECTRON_*` and `npm_package_config_electron_*` (and `ELECTRON_CUSTOM_DIR`/`_FILENAME`) from the env passed to the smoke.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/reference/electron/smoke.mjs",
+      "line": 285,
+      "summary": "`process.kill(pid, 'SIGKILL')` throws ESRCH when a process exits between the last `ps` and the kill (EPERM for another user's process). The throw ends up in `main().catch` as a confusing 'kill ESRCH' failure. Fix: ignore ESRCH, and fail with the leftover count only after a final `ps` re-check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/reference/electron/main.js",
+      "line": 28,
+      "summary": "Electron's security checklist asks to check the sender of IPC calls and to handle permission requests, which Electron grants by default. Fix: check `event.senderFrame.url` against the `index.html` file URL in the `app:version` handler, and add `session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false))`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/reference/electron/main.js",
+      "line": 31,
+      "summary": "The sender check compares the frame's URL with pathToFileURL(PAGE).href, but Chromium leaves `[` and `]` unescaped in file URLs while pathToFileURL encodes them (tested on Electron 45.4.1 with a folder named `we ird^|[x]{y}é`: frame URL has `[x]`, pathToFileURL has `%5Bx%5D`). In a checkout path with brackets the app rejects its own page: no version and no 'reference app ready', so the smoke fails closed. Fix: check the frame's identity, e.g. `event.senderFrame === window.webContents.mainFrame` (keep the window from createWindow), or compare with `window.webContents.getURL()` after loadFile.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/reference/electron/smoke.mjs",
+      "line": 314,
+      "summary": "survivors() matches tracked PIDs by number alone, so a PID the OS reuses for another process within the 10 s after the app quit would be counted and SIGKILLed. Fix: store pid together with its command at snapshot time and match both.",
+      "resolution": "fixed"
+    }
+  ]
+}

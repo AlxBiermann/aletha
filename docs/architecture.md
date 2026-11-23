@@ -49,13 +49,37 @@ in `docs/prd.md`.
 | PRD module | Code                                                                                                                                                                            | MVP (stages 0–2)                                                                                                                                 | Later               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | Verify     | `cli/src/verify`, `cli/src/map`, `cli/src/evidence`, skill `create-verification-skill` (template shipped by `init`)                                                             | V-1…V-5: skill generator = skill + CLI validation; drivers wrap Playwright CLI and CDP behind `trellis drive`; map lint + drift; evidence bundle | V-6, V-7            |
-| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (size and complexity thresholds of `eslint.config.ratchet.js` via `gate:ratchet`)                                                       | G-3, G-4            |
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (thresholds and the `node` preset from the judge's plugin bundle in `eslint.config.ratchet.js` via `gate:ratchet`)                      | G-3, G-4            |
 | Loop       | `cli/src/correct`, skill `correct`                                                                                                                                              | L-1, L-2                                                                                                                                         | L-3, L-4            |
 | Gates      | `cli/src/gate`, `cli/src/hook` (adapters: Claude Code, Cursor, Codex, omp), GitHub Action publishing check runs `trellis/guardrails`, `trellis/evidence`, `trellis/feature-map` | H-1, H-2, H-3                                                                                                                                    | GitHub App          |
 | Cockpit    | `cli/src/level`, `cli/src/metrics` (CSV)                                                                                                                                        | K-1, K-2 via CLI                                                                                                                                 | web app (K-3, K-4)  |
 | Factory    | –                                                                                                                                                                               | –                                                                                                                                                | GitHub App: F-1…F-4 |
 
 Code paths are relative to `packages/`.
+
+dependency-cruiser presets are pure data in `core`, so a consumer's config and later `cli`'s
+`init` reach them, and `core` does not depend on dependency-cruiser (it declares the rule shape it
+returns). The first is `electronBoundaries` (G-1, feature map `depcruise-electron-preset`): rules
+for Electron's process boundaries, each citing Electron's documentation and naming its fix, over
+the consumer's layout (`main`, `preload` and `renderer` required, `shared` optional; no default).
+A consumer adds two things to its `.dependency-cruiser.cjs`, the `require` and one spread entry in
+`forbidden`, once `@trellis/core` ships as a built package (Node.js loads its ES module with
+`require`); in this repo the fixture configs under `fixtures/depcruise-electron/` import its
+sources by relative path instead:
+
+```js
+const { electronBoundaries } = require("@trellis/core");
+
+module.exports = {
+  forbidden: [
+    ...electronBoundaries({
+      main: "^src/main/",
+      preload: "^src/preload/",
+      renderer: "^src/renderer/",
+    }),
+  ],
+};
+```
 
 ## Packages and dependency rules
 
@@ -99,22 +123,22 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                  | Schema                               | Stage 0 check                                          |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------ |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                 |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)                  |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                     |
-| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`) |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                        |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                     |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`          |
-| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                       |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                               |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)              |
-| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                 |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                      |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                                                   |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; read by no gate yet (#25) |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                                              |
+| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`)                          |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                                                |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)                                       |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -219,8 +243,10 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
 4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
    two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
    any wait. The `correct` skill forms the class, chooses the level and writes the check into a
-   proposal file; `trellis correct propose <file>` validates it (L-2, #299). A valid proposal
-   becomes a correction ticket whose check fails at the cited past mistake.
+   proposal file (`.agents/skills/correct/references/proposals.md`);
+   `trellis correct propose <file>` validates it (L-2, #299) and proves the check: it fails at the
+   cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
+   ticket.
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
@@ -256,14 +282,50 @@ the proposal's; fewer than two distinct occurrences among the sources; `failsAt.
 the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
 an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
 segment (any case), is reached through a symlink or in another case than on disk, repeats an
-earlier path, or is not a regular file in the working tree. It reads git only and writes nothing.
-`check.command` and `check.setup` are text here (one
-non-blank line, no NUL) and never run; the next slice (#301) runs them in temporary copies, failing
-at `failsAt.commit` with `check.files` overlaid and passing on the working tree. The folder is
-outside `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner:
-that merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in
-yet; `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167
-and #200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`) and its refusals.
+earlier path, is not a regular file in the working tree, or is ignored by git (the PR would not
+ship it). `--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
+`agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner: that
+merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in yet;
+`fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167 and
+#200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`), the misfiled #210
+(`misfiled-flake.json`, refused at `5cae8c7`, where the mistake was a late signal handler, #215)
+and the static refusals.
+
+**Proving the check** (#301; `cli/src/correct/propose-*.ts`). A valid file's check runs twice, in
+copies under one `trellis-propose-*` temp directory, never in the repository: no worktree,
+checkout, stash or index change, so the working tree, the index and `.git` stay as they were.
+`fails-at/` holds the files of `failsAt.commit` from `git archive` (its `export-ignore` and
+`export-subst` attributes apply) with exactly the `check.files` copied over them from the working
+tree, since the check did not exist then; a check file whose place there is a directory or lies
+under a symlink or file refuses before anything runs. `working-tree/` holds what
+`git ls-files --cached --others --exclude-standard` names, so uncommitted and untracked work is
+proven before it is committed and ignored files stay out. Neither copy holds `.git` or
+`node_modules` (class `temp-copy-writes-real-install`): dependencies come from `check.setup`, in
+this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`, about a second per copy
+with a warm store; offline, it fails when the store lacks a package. In each copy `setup` (when set) and
+the check run with `/bin/sh -c` in their own process group, stdin `/dev/null`, each with
+`--timeout` seconds (default 600, at most a day) on the gate runner's mechanism: an
+`AbortSignal.timeout`, no timer of its own (#282), the group killed with SIGKILL at the budget,
+after the shell exits, and beyond 64 MiB of output. The environment passes only `PATH`, `HOME`,
+`USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`,
+`LC_*` and `XDG_*_HOME`, plus `NO_COLOR=1` and `FORCE_COLOR=0`: no `GITHUB_TOKEN`, `GH_TOKEN`,
+`TRELLIS_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
+`npm_config_*`; `PATH` loses its absolute entries inside the repository (under pnpm the
+repository's `node_modules/.bin` comes first). No network or file-system policy is promised: the
+check is the proposer's code and runs with the user's rights, and the owner's merge of the
+correction PR is its review (#19). The verdict: valid only when the check exits non-zero at the
+commit and 0 on the working tree. A check that passes at the commit, fails on the working tree,
+cannot start (exit 126 or 127), is killed by a signal (also a command the shell waited for: exit
+128 + a signal's number), times out, or whose setup fails is refused, since none of these is a
+failure the check found; the refusal shows the last 40 lines of that run's output (the copy's
+path as `<copy>`, the temp directory as `<copy>/..`) and a `fix:` line; no output line holds a
+temp path or a duration. The runner mirrors `gate/run-exec.ts` instead of sharing it (#301 could
+not change the gate module); #332 moves both onto one. `--transcripts <dir>`
+writes each side's full output to `fails-at.txt` and `working-tree.txt` (an earlier run's are
+removed first); nothing else is written, the queue never. The
+SIGINT, SIGTERM and SIGHUP handlers are installed before the temp directory exists (class
+`signal-handler-installed-late`, #215): they kill the running group, remove the copies and
+raise the signal again; every other way out removes the copies too.
 
 ### GitHub review signals
 
@@ -492,6 +554,34 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
   `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
   it in #247.
+- **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
+  steps, and every step keeps the rule that the judging job never runs the judged tree's code.
+  `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  of `CHECKS`, same id, order and phase, whose command only names the check
+  (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gives the
+  whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
+  Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
+  hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
+  off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
+  `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
+  without its check, another order, phase, command or fix is red, and so is a budget or next step
+  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
+  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
+  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
+  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
+  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
+  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
+  it, in #245's parity proofs. The order:
+  1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
+     an advisory local layer that already runs from the working tree; what it loads of that tree
+     (bundle, config, the Stage 0 scripts the rows name) is protected.
+  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
+     and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
+     code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
+     a row that runs `tools/` from its working directory would run the PR's copy there.
+  3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -573,7 +663,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     blamed for `main`'s changes, and spelled as a full ref, so a tag named `origin/main` cannot
     stand in for the branch. A missing base ref is red, never a skip. Locally the base is
     `origin/main` as of the last `git fetch`; committed changes count, uncommitted ones do not.
-  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds.
+  - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds and
+    the `node` preset of `@trellis/eslint-plugin` (G-1; see "The `node` preset" below).
     The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
     threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
     and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
@@ -600,7 +691,33 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       `dist/`, since a force-added one would then escape the check.
     - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
       made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
-      override), not in the baseline.
+      override, or a newly enabled rule whose existing violations are admitted), not in the
+      baseline.
+    - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
+      files as the thresholds, with `trellis/no-imperative-timers` on and
+      `"trellis/no-comments": "off"` on its own line, the default until the owner decides (#16)
+      whether to require comment-free code here (on #171's tree it would admit 2,086 counts in 126
+      files), a one-line change when it comes. The plugin comes from `TRELLIS_ESLINT_PLUGIN`, which
+      `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`,
+      the default branch's tip; a missing one is red naming `pnpm promote`); a plain
+      `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
+      checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
+      repo's ratchet only through a promote PR. A new timer is red with the rule's message and
+      its fix text under the count.
+    - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
+      `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
+      the judged tree (working tree included) differs from the one at its merge base with
+      `refs/remotes/origin/main`, which only a protected, human-merged change can do. On such a
+      branch `update` writes the counts of rules no baseline has seen
+      (`admitted: <rule> <n> count(s) in <m> file(s)`) and refuses with `no new rule` when there
+      is none, so there the baseline is lowered only once the config change is on `main`; the
+      check accepts the `ratchet base: new rule … admitted` lines between `ratchet ok:` and
+      `ratchet base ok:`. Limits: a rule is known only through a count or `cleared`, so an
+      enabled rule without any violation (`trellis/no-imperative-timers` since #282) stays new,
+      and the next config change would admit violations of it that arrive with that change.
+      And the judge is `main`'s `ratchet.mjs`: the PR that first enables a rule with existing
+      violations is judged by code that may not admit yet. #171's own `gate` run admitted
+      nothing, which is why #282 removed the two timers first (#283 tracks the general case).
     - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
       lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
       without the baseline is red; when `origin/main` has one the output says to merge it (a
@@ -616,8 +733,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     imports the bundle under the protected `tools/`, never `packages/eslint-plugin/src`. It is
     plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
     the feature map `eslint-plugin-bundle` drives it and compares its messages on every fixture of
-    `fixtures/eslint-plugin/node/` with the sources'. Nothing in this repo's lint loads it yet:
-    #171 turns the `node` preset on through `eslint.config.ratchet.js`, from the judge's bundle.
+    `fixtures/eslint-plugin/node/` with the sources'. `eslint.config.ratchet.js` loads it through
+    `TRELLIS_ESLINT_PLUGIN` (#171, above); `eslint.config.js` (`lint`) does not load the plugin.
 - **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
   the bundles on `main` can lag the sources: a change to `packages/` without a promote leaves the
@@ -841,7 +958,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `features/` and `references/`, every case variant of an agent path, and, through the new
     protected patterns, `docs/prd.md`, any `CODEOWNERS` (also the renderer fixture
     `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
-    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file).
+    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file). `protectedPaths`
+    also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
+    anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too.
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
@@ -1687,6 +1806,24 @@ only adds a folder. The Vite/React fixture came first (#161).
   closed without an install. Install, build and smoke are proven by the `fixtures` job; the
   browser drive (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`) runs
   locally after the fixture install and is recorded by its feature map's `last_verified`.
+- **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
+  module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
+  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
+  navigation and permission requests, and has a Content-Security-Policy; the page reaches the main
+  process only through `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`,
+  answered only to the app's own page), its stack-only part.
+  Browser code sits in `renderer.js`, so `lint` sees it as Node code: it takes `document` and
+  `localStorage` from `globalThis`. Its 13 packages have no install script; Electron's binary is
+  no package: `smoke.mjs` runs Electron's own installer when it is missing (the zip of the locked
+  version from `github.com/electron/electron/releases`, checked against the `checksums.json` of
+  the locked package, unpacked into `node_modules/electron/dist/`), so the download happens in the
+  `fixtures` job's smoke step, and a failed download ends the smoke naming
+  `pnpm --dir fixtures/reference/electron exec install-electron`. Its smoke serves no HTTP: it
+  starts the app hidden (`--hidden`) with `--remote-debugging-port=0` and a temp profile, checks
+  the reference behaviour and the IPC answer over the Chrome DevTools Protocol, quits through
+  `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
+  job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
+  sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
 
 ## Metrics
 
