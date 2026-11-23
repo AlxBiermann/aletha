@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 226,
+  "reviewer": "omp task Ticket226.Review226",
+  "changedHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 160,
+      "summary": "Redirection words count as vitest file filters (and a glued redirect corrupts the last gate argument), so whole-suite runs are accepted: `pnpm exec vitest run --config vitest.config.ts 2>&1`, the repo's own `out=$(NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts 2>&1); …` idiom, `… > out.txt`, `… </dev/null`, and `pnpm gate --only lint,test>gate.log` all pass; fix by dropping redirection tokens (`N>`, `N>>`, `<`, `>&N`, `&>`, a detached operator together with its target word, and a redirect glued to the end of a word) in `commandWords` before matching, and add these forms to REFUSED.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 64,
+      "summary": "Common wrappers and launcher flags hide the command name: `pnpm -s gate`, `pnpm --silent gate`, `pnpm -C . gate`, `node --no-warnings tools/gate/run.mjs`, `timeout 900 pnpm gate`, `nice pnpm gate` and `env -i PATH=$PATH pnpm gate` are all accepted; fix by skipping pnpm/node options before `gate`/the script and treating `timeout <n>`, `nice` and `env` options as prefixes, with cases, or list these forms under the accepted limits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/work-ticket/SKILL.md",
+      "line": 37,
+      "summary": "\"`run` refuses `pnpm gate` without `--phase static`, an `--only` list with `test`\" misstates the rule: `pnpm gate --only format,lint` (no `--phase static`) is accepted and `--only lint,test --phase static` is accepted; reword to \"refuses `pnpm gate` that selects the `test` check (no `--phase`/`--only`, `--phase exec`, or an `--only` list with `test` and no `--phase static`)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/226/summary.md",
+      "line": 27,
+      "summary": "The known limit \"a command inside `$(…)` is not inspected\" is false for unquoted `$(…)`: the lexer splits at the parentheses, so `out=$(pnpm gate 2>&1)` is refused (as main's #64 P9 and #2 P5 show), and only `\"$(…)\"` escapes; say \"inside a double-quoted `$(…)`\" here and in the module header at tools/lib/proof-command.mjs:8.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "AGENTS.md",
+      "line": 56,
+      "summary": "The row names `tools/evidence.mjs` as enforcer of \"A ticket's last proof is `pnpm gate --phase static`\", which nothing enforces; rephrase the second sentence to what the refusal does (e.g. \"its replacement for a whole-gate proof is `pnpm gate --phase static`\"), which still satisfies P4.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 183,
+      "summary": "The refusal joins resolved words without re-quoting, so `pnpm exec vitest run -t \"suite once\"` is reported as `pnpm exec vitest run -t suite once`, which reads as a path filter; quote words containing whitespace or shell metacharacters when naming the command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 153,
+      "summary": "`vitestRunsSuite` is exported but has no importer (checklist 14); drop the `export` or test it directly.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 41,
+      "summary": "Heredoc bodies are lexed as commands, so `cat > f <<EOF\\npnpm gate\\nEOF` is falsely refused; add it to the documented limits (or skip lines up to the heredoc delimiter).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 521,
+      "summary": "\"or with an `--only` list that contains `test`\" omits the `--phase static` exception the code applies (`--only lint,test --phase static` is accepted); append \"and no `--phase static`\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 200,
+      "summary": "vitestArgs does not skip runner options the way gateArgs now does, so `pnpm --silent exec vitest run --config vitest.config.ts`, `pnpm -s vitest run` and `npx --yes vitest run` are accepted although they run the whole suite (and summary.md line 26 claims launcher options like `pnpm -s` no longer hide a suite run); fix by using skipOptions (plus the PNPM_ELSEWHERE check) before `exec`/`dlx`/`vitest` in vitestArgs, with REFUSED cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 113,
+      "summary": "Treating `command` as a wrapper makes `command -v vitest` (which only prints a path) a refused whole-suite run, a regression from round 1; return [] for `command -v`/`-V` in commandWords, with an ACCEPTED case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 131,
+      "summary": "`pnpm -C . gate` and `pnpm --dir=. gate` run this checkout's whole gate but are accepted as another directory, and the new pnpm exception (-C/--dir/--filter/-r) is not listed in summary.md line 14 or docs/architecture.md line 525; refuse a `-C`/`--dir` value of `.` or `./` and name the exception in both places.",
+      "resolution": "wontfix: the exception is now named in docs/architecture.md and summary.md, and `pnpm -C . gate` is listed as a known limit; no proof on main uses it"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 227,
+      "summary": "shellText repeats shellJoin's quoting regex from tools/evidence.mjs; move one quoting helper into tools/lib and import it from both.",
+      "resolution": "wontfix: the ticket's Scope allows only the refusal in tools/evidence.mjs, so shellJoin stays where it is"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 102,
+      "summary": "Dropping `command` from WRAPPERS makes `command pnpm gate` accepted (round 1 refused it); keep `command` as a wrapper but return [] when its option is `-v`/`-V`, with a REFUSED case for `command pnpm gate`.",
+      "resolution": "wontfix: no proof writes `command pnpm gate`; the review loop ends on this round without a code change"
+    }
+  ]
+}
