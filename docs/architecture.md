@@ -123,22 +123,22 @@ module boundary comes with its rule in the same PR.
 Each contract file has one owning module and one zod schema in `core`. Until the owning module is
 promoted, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                  | Schema                               | Stage 0 check                                          |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------ |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                 |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | none (`tools/gate/run.mjs` until #25)                  |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                     |
-| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`) |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                        |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                     |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`          |
-| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                       |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                               |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)              |
-| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                 |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                      |
+| File                                                | Owning module                  | Schema                               | Stage 0 check                                                                   |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `.trellis/policy.json`                              | Gates (`cli/src/gate`)         | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
+| `.trellis/gate.json`                                | Gates (`cli/src/gate`)         | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; read by no gate yet (#25) |
+| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)       | `core/src/correction.ts`             | `gate:corrections`                                                              |
+| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)       | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`)                          |
+| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)    | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
+| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)         | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
+| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`) | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
+| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)         | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
+| Rule table in `AGENTS.md`                           | Loop (`cli/src/correct`)       | `core/src/agents-md.ts`              | `gate:agents-md`                                                                |
+| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
+| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)         | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
+| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)    | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)                                       |
+| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)       | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
+| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)         | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -550,6 +550,34 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
   `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
   it in #247.
+- **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
+  steps, and every step keeps the rule that the judging job never runs the judged tree's code.
+  `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  of `CHECKS`, same id, order and phase, whose command only names the check
+  (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gives the
+  whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
+  Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
+  hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
+  off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
+  `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
+  without its check, another order, phase, command or fix is red, and so is a budget or next step
+  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
+  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
+  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
+  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
+  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
+  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
+  it, in #245's parity proofs. The order:
+  1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
+     an advisory local layer that already runs from the working tree; what it loads of that tree
+     (bundle, config, the Stage 0 scripts the rows name) is protected.
+  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
+     and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
+     code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
+     a row that runs `tools/` from its working directory would run the PR's copy there.
+  3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
 - **Explicit config paths.** Gate tools never search for their own config: `run.mjs` passes
   `--config` to ESLint, Prettier (plus `--ignore-path .prettierignore --no-editorconfig`) and
   Vitest, `--config` to dependency-cruiser and `-p` to `tsc`. A config a tool discovers on its own
@@ -926,7 +954,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `features/` and `references/`, every case variant of an agent path, and, through the new
     protected patterns, `docs/prd.md`, any `CODEOWNERS` (also the renderer fixture
     `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
-    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file).
+    root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file). `protectedPaths`
+    also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
+    anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too.
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,

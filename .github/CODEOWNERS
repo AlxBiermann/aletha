@@ -17,6 +17,7 @@
 /.claude/** @AlxBiermann
 /.omp/** @AlxBiermann
 /.trellis/policy.json @AlxBiermann
+/.trellis/gate.json @AlxBiermann
 /tools/** @AlxBiermann
 **/eslint.config.* @AlxBiermann
 /.prettierrc* @AlxBiermann
