@@ -53,11 +53,27 @@ status: verified
 - Loop guard (`guardStop` in `packages/core/src/stop-guard.ts`, pure), harness-neutral. The
   codec turns stdin into `active` (`true`: this stop follows a continuation the hook asked for;
   `false`: a fresh stop; absent: the harness does not say) and `session` (the harness's session
-  id, if sent). Green: allow, state removed. A saved state of another session counts as none. A
+  id, if sent). It gives a red session `stop.rounds` blocks in a row (gate config, 1 to 8, default
+  3, `stopRounds`; schema in feature map `gate-run`); a config the gate refuses, and a policy or
+  other failure without a ticket number, get 3. Green: allow, state removed. A saved state of
+  another session counts as none. A
   stop is a continuation when `active` is `true`, or when `active` is absent and a state is saved.
-  Red and not a continuation: block, state `{ "session", "hash": null, "blocks": 1 }`. Red and a
-  continuation: allowed, state removed, when the report hash equals the saved one (no progress) or
-  8 blocks in a row were given; else block, saving the hash and counting one more. The hash is
+  Red and not a continuation: block, state `{ "session", "hash": null, "blocks": 1, "handoff": false }`
+  (`true` with `rounds` 1): a fresh stop restarts the count and clears `handoff`. Red and a
+  continuation: allowed, state removed, only when the saved state says `"handoff": true`; else
+  block, saving the hash and counting one more. That block is the hand-over round
+  (`"handoff": true`) when it reaches `rounds`, or when the report hash equals the saved one (no
+  progress). Its reason ends with the hand-over step instead of the next step: the config's
+  `stop.handoff`, every `{issue}` the ticket's number and every `{rounds}` the round's number (the
+  blocks in a row, this one included; `stopHandoff`), else
+  ``Round <n> and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-<N>` lets the session stop).``
+  Like `stop.next` it is data: printed, never run, the numbers inserted literally. For a policy
+  problem or any other failure without a ticket number the next step stays and
+  `Last round: the next stop is let through.` is appended to it. With the default, three differing
+  reports get block, block, hand-over block, release; the same report every time gets the same
+  (the fresh block saves no hash, so the third stop is the first repeat). A state saved without
+  `handoff` (by the guard before #343) reads as `false`: its next red continuation gets the
+  hand-over block, never a silent release. The hash is
   sha256 of the full report with durations and clock times replaced by `<t>` (`normalizeReport`),
   so a difference past the 60-line cap is progress.
 - State file: one per work tree, `.trellis/.cache/stop-state.json` under its top level (git-ignored,
@@ -75,6 +91,9 @@ status: verified
   | gate refused: no or invalid config, a base not resolving                         | block with the refusal; loop guard (missing config driven)                                                                                                     |
   | gate red or refused, the config sets `stop.next` (driven for the four harnesses) | block; the reason ends with `stop.next`, every `{issue}` the ticket's number, instead of the default next step                                                 |
   | `stop.next` blank, multi-line or with an unknown placeholder                     | the config is invalid: block with its refusal naming `stop.next`, then the default next step                                                                   |
+  | red continuation reaching `stop.rounds` or repeating the saved report (driven)   | the hand-over round: block; the reason ends with `stop.handoff`, `{issue}` and `{rounds}` filled in, else the default hand-over step                           |
+  | red continuation after the hand-over round (driven)                              | allow; state removed                                                                                                                                           |
+  | `stop.rounds` not 1 to 8; `stop.handoff` blank, multi-line, unknown placeholder  | the config is invalid: block with its refusal naming the key, then the default steps and 3 rounds                                                              |
   | policy missing or invalid                                                        | block with its problems; loop guard (invalid driven)                                                                                                           |
   | not in a git work tree                                                           | block with git's message; loop guard                                                                                                                           |
   | any other exception in the hook                                                  | block with `hook stop: internal error: <message>`; loop guard                                                                                                  |
@@ -83,7 +102,7 @@ status: verified
   | Cursor `status: "error"` (driven)                                                | gated like `completed`                                                                                                                                         |
   | Cursor `loop_count` missing or not an integer ≥ 0                                | `active` absent: a saved state marks the continuation                                                                                                          |
   | state file unreadable or invalid                                                 | as no state                                                                                                                                                    |
-  | state file cannot be written                                                     | a stop marked fresh (`active: false`) is blocked, the reason ending with the write error; any other stop is allowed with the error on stderr, so nothing traps |
+  | state file cannot be written                                                     | a fresh stop (`active: false`) is blocked, the reason ending with the write error; any other is allowed, error on stderr: the only release without a hand-over |
   | `--harness` missing or unknown (unknown driven)                                  | usage error naming the four harnesses, exit 1                                                                                                                  |
   | the harness kills the hook at its timeout (SIGTERM)                              | the running check is killed and the hook ends by the signal without a verdict; the harness decides                                                             |
 
@@ -139,35 +158,44 @@ Codex then lists the hook for review, and it runs only once the user trusts it. 
 ticket branch:
 `printf '{"stop_hook_active":false}' | node packages/cli/src/bin.ts hook stop --harness claude`.
 A user sees nothing on a green gate; on a red one the session continues with the report and the
-next step (in Cursor and Codex as the next user prompt).
+next step (in Cursor and Codex as the next user prompt); the last of `stop.rounds` rounds ends with
+the hand-over step, and the stop after it goes through.
 
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs hook-stop`. Each step copies
 `fixtures/hook/repo/` (a policy with `branchPrefix` `bot/`; `red.json` with `always-green` and
 `always-red`, which prints `red on purpose` with `fix: make it green`; `next.json`, `red.json` plus
-`stop.next` with `{issue}` twice; `green.json`; `changing.json`, whose check prints another random
-number every run) into a `trellis-verify-*`
+`stop.next` with `{issue}` twice; `handoff.json`, `red.json` plus `stop.rounds` 2 and
+`stop.handoff` with `{issue}` and `{rounds}`; `green.json`; `changing.json`, whose check prints
+another random number every run) into a `trellis-verify-*`
 temp directory, commits it on `main`, points `refs/remotes/origin/main` at that commit and checks
 out `bot/7-probe`. It asserts the whole stdout and the exit code of each call: Claude Code and omp
 block the red gate with the same reason (report plus the `blocked-7` next step) and the fresh block
-is saved as `{"session":null,"hash":null,"blocks":1}`; a fresh stop and two `stop_hook_active`
-continuations, then three stops with `{}`, end in a release with the state file removed;
-`changing.json` blocks 8 continuations in a row and releases the 9th; a green gate allows in both
+is saved as `{"session":null,"hash":null,"blocks":1,"handoff":false}`; a fresh stop and three
+`stop_hook_active` continuations, then four stops with `{}`, give block, block, the hand-over block
+(the default hand-over step, `Round 3`) and a release with the state file removed; a state saved
+without `handoff`, as the guard before #343 wrote it, gets the hand-over block, then the release;
+`changing.json` blocks two continuations with the next step, the third with the hand-over step and
+releases the fourth; a green gate allows in both
 formats and removes the state; the `blocked-7` marker, branch `scratch`, branch `7-probe` under
 this repo's own `branchPrefix` (read from its policy; no ticket branch under the fixture's) and a
 detached HEAD allow a red gate; `--config nope.json` blocks with the
 gate's refusal; a policy without `branchPrefix` blocks with the policy problem; `--harness nope`
 exits 1 naming the four harnesses. `next.json` blocks under `claude`, `omp`, `cursor` and `codex`
 with a reason that ends with its `stop.next`, both `{issue}` filled in with 7, and `red.json` still
-ends on the default next step. Cursor and Codex get the stop input of their documentation
+ends on the default next step. `handoff.json` blocks under the four harnesses with the default
+next step, then ends the second round's reason with its `stop.handoff`, `{issue}` filled in with 7
+and `{rounds}` with 2, and lets the third stop go in each harness's allow format. Cursor and Codex
+get the stop input of their documentation
 (`fixtures/hook/input/cursor-stop.json`, `codex-stop.json`) with the field under test replaced:
 Cursor blocks the red gate with `{"followup_message":…}` and the state records `conv-123`;
-`loop_count` 1 blocks, a new turn's `loop_count` 0 restarts the count, then `loop_count` 1 and 2
-end in a release (`{}`) with the state removed; `status: "aborted"` is allowed and removes the saved
+`loop_count` 1 blocks, a new turn's `loop_count` 0 restarts the count, then `loop_count` 1 blocks,
+2 is the hand-over round and 3 is released (`{}`) with the state removed; `status: "aborted"` is
+allowed and removes the saved
 state, `status: "error"` is blocked, a green gate gets `{}`. Codex blocks the red gate with
 `{"decision":"block",…}` and records `thr_123`; one `stop_hook_active` continuation blocks, the
-next is released with `{}`, and a green gate gets `{}`.
+next is the hand-over round, the one after it is released with `{}`, and a green gate gets `{}`.
 
 ## Gotchas
 
@@ -185,17 +213,24 @@ next is released with `{}`, and a green gate gets `{}`.
   `{ continue: true, additionalContext }` returns at 8, but a `{ decision: "block", reason }`
   return keeps blocking until the hook allows, so there the Trellis loop guard is the only escape.
   Which return the extension uses is #25's decision. Cursor ends follow-ups after `loop_limit` per
-  script, default 5 for hooks in `.cursor/hooks.json`: it would cut a loop that still makes progress
-  short of Trellis's 8, so the install above sets `"loop_limit": null` and leaves the end to the
-  loop guard, which always comes (no progress, or 8 blocks). Codex documents no continuation cap of
-  its own; the loop guard is the only one there.
+  script, default 5 for hooks in `.cursor/hooks.json`: enough for the default 3 rounds, but it
+  would cut a `stop.rounds` of 6 to 8 before the hand-over round, so the install above sets
+  `"loop_limit": null` and leaves the end to the loop guard, which always comes (the hand-over round
+  after `stop.rounds` blocks or at the first repeated report, then one release). Codex documents no
+  continuation cap of its own; the loop guard is the only one there. `stop.rounds` stops at 8 for
+  Claude Code: with 8, the eighth block is the hand-over round, Claude Code honours it as its
+  eighth continuation, and the ninth stop, whose block it would override, is the guard's release
+  anyway. A harness that cuts first (a lower `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` or `loop_limit`)
+  ends the turn red without the hand-over text: the saved state keeps `"handoff": false`, and the
+  next fresh stop restarts the count.
 - Cursor runs the Stop hooks of `.claude/settings.json` too, when "Include Third-Party Plugins,
   Skills, and Other Configs" is on (Cursor Settings → Agents → Third-Party Imports; on by default),
   takes their `{"decision":"block","reason":…}` as a follow-up and applies no loop limit to them
   (`loop_limit` default `null` for Claude Code hooks). Its documented stop input has no
   `stop_hook_active`, so the Claude codec run by Cursor never sees `active`; the loop guard still
-  ends such a loop: it releases two continuations with the same report and stops at 8 blocks in a
-  row. Install the stop hook for Cursor in one of the two files, not both, or the gate runs twice
+  ends such a loop: the hand-over round at the first repeated report or after `stop.rounds` blocks
+  in a row, then the release. Install the stop hook for Cursor in one of the two files, not both,
+  or the gate runs twice
   per stop. Which `followup_message` then wins is documented both ways: the hooks page says the
   last response wins, so the lower-priority `.claude/settings.json` one; the third-party-hooks page
   says higher-priority sources take precedence. In a repo that keeps the Claude Code hook, either
@@ -212,7 +247,8 @@ next is released with `{}`, and a green gate gets `{}`.
   (`active: false`, as Claude Code, Codex and the omp extension send, and Cursor through
   `loop_count` 0) always restarts the count. Without `active` (Cursor running Claude Code hooks), a
   turn interrupted after two or more blocks leaves a state with a hash, and the next turn's first
-  red stop with the same report is released without a block (a different `session_id` would count
+  red stop with the same report gets the hand-over block, or, after an interrupted hand-over round
+  (`"handoff": true`), is released without a block (a different `session_id` would count
   as a new session; Cursor's stays the same across turns). Cursor's docs count `loop_count` "for
   this conversation" and do not say that a new user message resets it. The Cursor codec therefore
   removes the state when the user aborts, so an interrupted loop leaves nothing behind either way;

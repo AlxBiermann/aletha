@@ -20,6 +20,7 @@ export const fixtures = [
   "hook/repo/green.json",
   "hook/repo/changing.json",
   "hook/repo/next.json",
+  "hook/repo/handoff.json",
   "hook/input/cursor-stop.json",
   "hook/input/codex-stop.json",
 ];
@@ -45,9 +46,17 @@ const NEXT =
   "Fix the cause; the session can end once the gate is green. Blocked on a human decision: " +
   "record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop).";
 const RED_REASON = `${RED_REPORT}\n\n${NEXT}`;
+/** The default hand-over step of round `n`, issue 7. */
+const handoff = (n) =>
+  `Round ${n} and the gate is still red: stop fixing. Hand over to a human: say what each round ` +
+  "tried and what is still red, as your workflow says (`.trellis/.cache/blocked-7` lets the session stop).";
+const HANDOFF_REASON = `${RED_REPORT}\n\n${handoff(3)}`;
 /** `stop.next` of `next.json`, its two `{issue}` filled in with 7. */
 const CONFIGURED_NEXT =
   'Fix the cause, then finish with `ticket ship`. Blocked on a human decision: `ticket block 7 "<question>"` (ticket 7).';
+/** `stop.handoff` of `handoff.json` (`stop.rounds` 2), `{issue}` filled in with 7, `{rounds}` with 2. */
+const CONFIGURED_HANDOFF =
+  'Round 2 and still red: stop fixing. Park it: `ticket block 7 "<what each round tried>"` (ticket 7, 2 rounds).';
 
 const claudeBlock = (reason) => `${JSON.stringify({ decision: "block", reason })}\n`;
 
@@ -95,16 +104,16 @@ function documented(name, fields) {
 }
 
 /**
- * Cursor: a red gate gets a follow-up message; `loop_count` marks continuations, so the third stop
- * of a loop without progress is released and a new turn's first stop (`loop_count` 0) restarts the
- * count; `status: "aborted"` is never held and ends the loop (state removed); `status: "error"` is
- * gated; green allows.
+ * Cursor: a red gate gets a follow-up message; `loop_count` marks continuations, so a loop without
+ * progress gets the hand-over at the third stop and is released at the fourth, and a new turn's
+ * first stop (`loop_count` 0) restarts the count; `status: "aborted"` is never held and ends the
+ * loop (state removed); `status: "error"` is gated; green allows.
  */
 function driveCursor(dir) {
   const red = ["--harness", "cursor", "--config", "red.json"];
   const stop = (fields) => documented("cursor-stop.json", fields);
   const followup = `${JSON.stringify({ followup_message: RED_REASON })}\n`;
-  const fresh = '{"session":"conv-123","hash":null,"blocks":1}\n';
+  const fresh = '{"session":"conv-123","hash":null,"blocks":1,"handoff":false}\n';
   for (const [label, loops, out] of [
     ["cursor: a red gate gets a follow-up message (loop_count 0)", 0, followup],
     ["cursor: loop_count 1 is a continuation with progress: blocked", 1, followup],
@@ -113,20 +122,17 @@ function driveCursor(dir) {
     expectHook({ label, args: red, dir, stdin: stop({ loop_count: loops }), out });
   }
   expectState(dir, fresh, "cursor: loop_count 0 restarted the count (no hash)");
-  expectHook({
-    label: "cursor: loop_count 1 blocks",
-    args: red,
-    dir,
-    stdin: stop({ loop_count: 1 }),
-    out: followup,
-  });
-  expectHook({
-    label: "cursor: loop_count 2, no progress: released",
-    args: red,
-    dir,
-    stdin: stop({ loop_count: 2 }),
-    out: "{}\n",
-  });
+  for (const [label, loops, out] of [
+    ["cursor: loop_count 1 blocks", 1, followup],
+    [
+      "cursor: loop_count 2, no progress: the hand-over round",
+      2,
+      `${JSON.stringify({ followup_message: HANDOFF_REASON })}\n`,
+    ],
+    ["cursor: loop_count 3, after the hand-over round: released", 3, "{}\n"],
+  ]) {
+    expectHook({ label, args: red, dir, stdin: stop({ loop_count: loops }), out });
+  }
   expectState(dir, "(no state file)", "cursor: the release clears the state");
   expectHook({
     label: "cursor: a red gate blocks",
@@ -173,23 +179,19 @@ function driveCodex(dir) {
   });
   expectState(
     dir,
-    '{"session":"thr_123","hash":null,"blocks":1}\n',
+    '{"session":"thr_123","hash":null,"blocks":1,"handoff":false}\n',
     "codex: session_id is recorded",
   );
-  expectHook({
-    label: "codex: continuation with progress: blocked",
-    args: red,
-    dir,
-    stdin: stop(true),
-    out: block,
-  });
-  expectHook({
-    label: "codex: no progress: released with {}",
-    args: red,
-    dir,
-    stdin: stop(true),
-    out: "{}\n",
-  });
+  for (const [label, out] of [
+    ["codex: continuation with progress: blocked", block],
+    [
+      "codex: no progress: the hand-over round",
+      `${JSON.stringify({ decision: "block", reason: HANDOFF_REASON })}\n`,
+    ],
+    ["codex: after the hand-over round: released with {}", "{}\n"],
+  ]) {
+    expectHook({ label, args: red, dir, stdin: stop(true), out });
+  }
   expectHook({
     label: "codex: a green gate allows with {}",
     args: ["--harness", "codex", "--config", "green.json"],
@@ -217,7 +219,11 @@ function driveHarnesses(dir) {
     stdin: FRESH,
     out: claudeBlock(RED_REASON),
   });
-  expectState(dir, '{"session":null,"hash":null,"blocks":1}\n', "a fresh block counts 1, no hash");
+  expectState(
+    dir,
+    '{"session":null,"hash":null,"blocks":1,"handoff":false}\n',
+    "a fresh block counts 1, no hash, not handed over",
+  );
   expectHook({
     label: "omp: the same verdict in the extension's format",
     args: ["--harness", "omp", "--config", "red.json"],
@@ -227,41 +233,98 @@ function driveHarnesses(dir) {
   });
 }
 
-/** Two continuations without progress release the session, with and without `stop_hook_active`. */
+/**
+ * Without progress, with and without `stop_hook_active`: block, block, the hand-over round,
+ * release. A state saved by the guard before the hand-over round existed (no `handoff`) gets the
+ * hand-over block, not a silent release.
+ */
 function driveRelease(dir) {
   const args = ["--harness", "claude", "--config", "red.json"];
   const block = claudeBlock(RED_REASON);
+  const handOver = claudeBlock(HANDOFF_REASON);
   for (const [what, first, next] of [
     ["stop_hook_active", FRESH, ACTIVE],
     ["no stop_hook_active (a harness that does not send it)", "{}", "{}"],
   ]) {
     expectHook({ label: `${what}: first stop blocks`, args, dir, stdin: first, out: block });
     expectHook({ label: `${what}: continuation blocks`, args, dir, stdin: next, out: block });
-    expectHook({ label: `${what}: no progress, released`, args, dir, stdin: next, out: "" });
+    const label = `${what}: no progress: the hand-over round`;
+    expectHook({ label, args, dir, stdin: next, out: handOver });
+    expectHook({ label: `${what}: after it, released`, args, dir, stdin: next, out: "" });
     expectState(dir, "(no state file)", `${what}: the release clears the state`);
+  }
+  expectHook({ label: "a red block saves a hash", args, dir, stdin: FRESH, out: block });
+  expectHook({ label: "and its continuation", args, dir, stdin: ACTIVE, out: block });
+  const path = join(dir, STATE);
+  const { session, hash, blocks } = JSON.parse(readFileSync(path, "utf8"));
+  writeFileSync(path, `${JSON.stringify({ session, hash, blocks })}\n`);
+  expectState(dir, readFileSync(path, "utf8"), "the state as the guard before #343 wrote it");
+  const label = "a state without handoff, no progress: the hand-over round, not a release";
+  expectHook({ label, args, dir, stdin: ACTIVE, out: handOver });
+  expectHook({ label: "after it, released", args, dir, stdin: ACTIVE, out: "" });
+}
+
+/** A report that changes every run is progress each time: two blocks, the hand-over round, release. */
+function driveRounds(dir) {
+  const args = ["--harness", "claude", "--config", "changing.json"];
+  const changing = String.raw`^\{"decision":"block","reason":"✖ changing\\n\\n✖ changing\\nrun 0\.\d+\\n`;
+  const next = new RegExp(`${changing}[^]*\\\\n\\\\nFix the cause; [^"]*"\\}\\n$`);
+  const handOver = new RegExp(
+    `${changing}[^]*\\\\n\\\\nRound 3 and the gate is still red: stop fixing\\. Hand over to a human: [^"]*"\\}\\n$`,
+  );
+  for (const [label, out] of [
+    ["changing report: block 1 of 3", next],
+    ["changing report: block 2 of 3", next],
+    ["changing report: block 3 of 3 is the hand-over round", handOver],
+    ["after the hand-over round the next continuation is released", ""],
+  ]) {
+    expectHook({ label, args, dir, stdin: ACTIVE, out });
   }
 }
 
-/** A report that changes every run is progress each time, until the cap of 8 blocks in a row. */
-function driveCap(dir) {
-  const args = ["--harness", "claude", "--config", "changing.json"];
-  const changing = /^\{"decision":"block","reason":"✖ changing\\n\\n✖ changing\\nrun 0\.\d+\\n/;
-  for (let n = 1; n <= 8; n++) {
-    expectHook({
-      label: `changing report: block ${n} of 8`,
-      args,
-      dir,
-      stdin: ACTIVE,
-      out: changing,
-    });
+/**
+ * `handoff.json` (`red.json` plus `stop.rounds` 2 and `stop.handoff` with `{issue}` and
+ * `{rounds}`): under every harness the second round is the hand-over, its reason ending with that
+ * text, both filled in; the third stop goes.
+ */
+function driveHandoff(dir) {
+  const reason = `${RED_REPORT}\n\n${CONFIGURED_HANDOFF}`;
+  const cursor = (loops) => documented("cursor-stop.json", { loop_count: loops });
+  const codex = (active) => documented("codex-stop.json", { stop_hook_active: active });
+  const cases = [
+    ["claude", FRESH, ACTIVE, claudeBlock(RED_REASON), claudeBlock(reason), ""],
+    [
+      "omp",
+      FRESH,
+      ACTIVE,
+      `${JSON.stringify({ block: true, reason: RED_REASON })}\n`,
+      `${JSON.stringify({ block: true, reason })}\n`,
+      '{"block":false}\n',
+    ],
+    [
+      "cursor",
+      cursor(0),
+      cursor(1),
+      `${JSON.stringify({ followup_message: RED_REASON })}\n`,
+      `${JSON.stringify({ followup_message: reason })}\n`,
+      "{}\n",
+    ],
+    [
+      "codex",
+      codex(false),
+      codex(true),
+      `${JSON.stringify({ decision: "block", reason: RED_REASON })}\n`,
+      `${JSON.stringify({ decision: "block", reason })}\n`,
+      "{}\n",
+    ],
+  ];
+  for (const [harness, fresh, active, block, handOver, allow] of cases) {
+    const args = ["--harness", harness, "--config", "handoff.json"];
+    expectHook({ label: `${harness}: round 1 of 2 blocks`, args, dir, stdin: fresh, out: block });
+    const label = `${harness}: round 2 of 2 ends with stop.handoff, {issue} 7, {rounds} 2`;
+    expectHook({ label, args, dir, stdin: active, out: handOver });
+    expectHook({ label: `${harness}: then released`, args, dir, stdin: active, out: allow });
   }
-  expectHook({
-    label: "after 8 blocks in a row the next continuation is released",
-    args,
-    dir,
-    stdin: ACTIVE,
-    out: "",
-  });
 }
 
 /** A green gate allows and clears the state; the marker and other branches allow a red gate. */
@@ -395,8 +458,8 @@ function driveNext(dir) {
 }
 
 export default function drive() {
-  const steps = [driveHarnesses, driveRelease, driveCap, driveAllow, driveFailures, driveNext];
-  for (const step of [...steps, driveCursor, driveCodex]) {
+  const steps = [driveHarnesses, driveRelease, driveRounds, driveAllow, driveFailures, driveNext];
+  for (const step of [...steps, driveHandoff, driveCursor, driveCodex]) {
     withFixtures([REPO], (dir) => {
       ticketRepo(dir);
       step(dir);

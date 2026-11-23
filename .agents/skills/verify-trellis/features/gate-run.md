@@ -13,7 +13,7 @@ status: verified
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `trellis hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>" } }`;
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `files`, `changed`,
   `dir`, `base` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix` and `changed` not blank and without a NUL byte; `files` at least one
@@ -21,13 +21,22 @@ status: verified
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
   the pure planning (`planCheck`) are in `packages/core/src/gate-config.ts`.
 - `stop` is for `trellis hook stop` (feature map `hook-stop`), which ends the reason of a blocked
-  stop with `stop.next`; `gate run` validates it and otherwise ignores it. `stop` is an object with
-  the one key `next`: not blank, no NUL byte, one line (a `\n` or `\r` is refused with
+  stop with `stop.next`, gives a red session `stop.rounds` blocks in a row and ends the last one,
+  the hand-over round, with `stop.handoff`; `gate run` validates it and otherwise ignores it.
+  `stop` is an object with the optional keys `next`, `rounds` and `handoff` (schema and readers in
+  `packages/core/src/stop-guard.ts`). `next`: not blank, no NUL byte, one line (a `\n` or `\r` is
+  refused with
   `stop.next: must be one line`), and no `{name}` (word characters, `.`, `-` between braces) but
   `{issue}` (`stop.next: unknown placeholder {pr}; only {issue} is replaced`); braces around other
-  text, and `<question>`, stay text. An unknown key under `stop` is refused at `stop`, a `stop`
+  text, and `<question>`, stay text. `rounds`: a whole number from 1 to 8, default 3; `0`, `9`,
+  `1.5` are refused with `stop.rounds: must be a whole number from 1 to 8`, a string at
+  `stop.rounds` as not a number. `handoff`: the same rules as `next`, with the placeholders
+  `{issue}` and `{rounds}` (`stop.handoff: unknown placeholder {branch}; only {issue} and {rounds} are replaced`).
+  An unknown key under `stop` is refused at `stop`, a `stop`
   that is not an object at `stop`. `stopNext(config, issue)` (core) returns the text with every
-  `{issue}` replaced by the number, literally (`$&` stays `$&`). A refused `stop` refuses the
+  `{issue}` replaced by the number, literally (`$&` stays `$&`); `stopRounds(config)` the rounds;
+  `stopHandoff(config, issue, round)` the hand-over text with every `{issue}` and `{rounds}` (the
+  round's number) replaced the same way. A refused `stop` refuses the
   whole run before any check, like every other config problem.
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
