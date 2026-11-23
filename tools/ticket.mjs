@@ -37,12 +37,13 @@ import {
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
+import { branchKeys, mergeKeepsKey } from "./lib/change-key.mjs";
 import { branchFiles } from "./lib/source-hash.mjs";
 import {
   REVIEW_HINT,
-  changedHash,
   prReview,
   readReview,
+  recordedKeys,
   reviewRequired,
   reviewedFiles,
 } from "./review.mjs";
@@ -1360,7 +1361,7 @@ function gateBeforePush(s) {
     read: readReview(ROOT, n),
     required: reviewRequired(reviewed),
     issue: n,
-    currentHash: changedHash(ROOT, reviewed),
+    keys: branchKeys(ROOT, reviewed),
   });
   if (reviewErrors.length) {
     throw new Refusal(
@@ -1473,6 +1474,7 @@ function shipWaitOps(s, plan) {
     now: Date.now,
     say,
     branchFiles: () => branchFiles(ROOT),
+    mergeKeepsKey: () => mergeKeepsKey(ROOT, BASE_REF, recordedKeys(ROOT, s.n)),
     waitForChecks: (sha) => {
       const required = plan.wait === "required";
       waitForChecks({ repo, pr, sha, required, armed: s.inputs.armed }, WAIT_OPS);

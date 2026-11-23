@@ -1,12 +1,13 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { branchKeys } from "./lib/change-key.mjs";
 import {
-  changedHash,
   prReview,
   readReview,
+  recordedKeys,
   reviewCheck,
   reviewRequired,
   validateReview,
@@ -42,7 +43,9 @@ function finding(overrides) {
   return { severity: "major", file: "tools/x.mjs", line: 1, summary: "probe", ...overrides };
 }
 
-const validate = (r, issue = 7) => validateReview(r, { issue, currentHash: HASH });
+/** `branchKeys` of a checkout whose change key is HASH and content key another value. */
+const KEYS = { change: HASH, content: "c".repeat(64), record: HASH };
+const validate = (r, issue = 7) => validateReview(r, { issue, keys: KEYS });
 
 describe("review validation", () => {
   it("accepts one complete, current file", () => {
@@ -151,7 +154,7 @@ describe("review requirement", () => {
 
 describe("review on the PR", () => {
   const read = (record) => ({ review: record, errors: [] });
-  const args = { issue: 7, currentHash: HASH };
+  const args = { issue: 7, keys: KEYS };
 
   it("shows a valid record and no record on a Markdown-only diff", () => {
     expect(prReview({ read: read(review()), required: true, ...args })).toEqual({
@@ -261,7 +264,7 @@ describe("reviewCheck on another checkout", () => {
     expect(missing.output).toContain(`${PATH} is missing`);
 
     mkdirSync(join(root, ".trellis", "evidence", "7"), { recursive: true });
-    const record = review({ changedHash: changedHash(root), findings: [] });
+    const record = review({ changedHash: branchKeys(root).record, findings: [] });
     writeFileSync(join(root, PATH), JSON.stringify(record));
     expect(reviewCheck({}, root)).toMatchObject({ status: "pass" });
 
@@ -332,5 +335,141 @@ describe("reviewCheck with the branch prefix from the policy", () => {
       status: "fail",
       output: '.trellis/policy.json: "branchPrefix" is missing',
     });
+  });
+});
+
+// The review record through the transition of #263: a record holds the change key or the content
+// key of #155; it is current while the one it holds matches. Real git in a temp repo whose `main`
+// is also origin/main; git reads no global config and no inherited GIT_* variable.
+describe("branch change key", () => {
+  let root;
+  const PREFIX = loadPolicy().branchPrefix;
+  const DOC = "docs/table.md";
+  const rows = (n) => Array.from({ length: n }, (_, i) => `| row ${i + 1}`);
+  const text = (lines) => `${lines.join("\n")}\n`;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  const tryGit = (...args) => spawnSync("git", args, { cwd: root }).status === 0;
+  const write = (path, content) => writeFileSync(join(root, path), content);
+  const commit = (message) => {
+    git("add", "-A");
+    git("commit", "-q", "-m", message);
+  };
+
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    }
+    vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+    for (const role of ["AUTHOR", "COMMITTER"]) {
+      vi.stubEnv(`GIT_${role}_NAME`, "probe");
+      vi.stubEnv(`GIT_${role}_EMAIL`, "probe@example.invalid");
+    }
+    root = mkdtempSync(join(tmpdir(), "trellis-review-key-"));
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(root, "docs"));
+    write(DOC, text(rows(12)));
+    write(
+      "a.mjs",
+      text(Array.from({ length: 30 }, (_, i) => `export const v${i + 1} = ${i + 1};`)),
+    );
+    commit("base");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("switch", "-q", "-c", `${PREFIX}7-probe`);
+    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Edits line `at` (1-based) of `path`, or inserts `row` after it when `insert`. */
+  const edit = (path, at, row, insert = false) => {
+    const lines = readFileSync(join(root, path), "utf8").split("\n");
+    lines.splice(insert ? at : at - 1, insert ? 0 : 1, row);
+    write(path, lines.join("\n"));
+  };
+  /**
+   * `main` gets a commit made by `change()` (tracked files only), origin/main moves there, and the
+   * branch merges it; returns whether git merged it without a conflict.
+   */
+  const mergeMain = (change) => {
+    git("switch", "-q", "main");
+    change();
+    git("commit", "-q", "-am", "main moves");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("switch", "-q", `${PREFIX}7-probe`);
+    return tryGit("merge", "-q", "--no-edit", "main");
+  };
+  const recordReview = (changedHash) =>
+    write(PATH, JSON.stringify(review({ changedHash, findings: [] })));
+  const status = () => reviewCheck({}, root);
+
+  it("accepts a record holding the content key or the change key while it matches", () => {
+    edit("a.mjs", 20, "export const v20 = 'branch';");
+    commit("branch");
+    const keys = branchKeys(root);
+    expect(keys.change).not.toBe(keys.content);
+    expect(keys.record).toBe(keys.content);
+    for (const key of [keys.content, keys.change]) {
+      recordReview(key);
+      expect(status()).toMatchObject({ status: "pass" });
+    }
+    expect(recordedKeys(root, 7)).toEqual([keys.change]);
+  });
+
+  it("keeps a change-key record current after main changes another part of a shared file", () => {
+    edit("a.mjs", 20, "export const v20 = 'branch';");
+    commit("branch");
+    const keys = branchKeys(root);
+    expect(mergeMain(() => edit("a.mjs", 2, "export const v2 = 'main';"))).toBe(true);
+    recordReview(keys.change);
+    expect(status()).toMatchObject({ status: "pass" });
+    recordReview(keys.content);
+    const stale = status();
+    expect(stale.status).toBe("fail");
+    expect(stale.output).toContain(
+      `"changedHash" is stale: the branch's own change differs from the reviewed one (its edit, or a merge of main inside or within 3 lines of its hunks; now ${branchKeys(root).content})`,
+    );
+  });
+
+  it("records the content key until origin/main has tools/lib/change-key.mjs, then the change key", () => {
+    edit("a.mjs", 20, "export const v20 = 'branch';");
+    commit("branch");
+    const before = branchKeys(root);
+    expect(before.record).toBe(before.content);
+    git("switch", "-q", "main");
+    mkdirSync(join(root, "tools/lib"), { recursive: true });
+    write("tools/lib/change-key.mjs", "export {};\n");
+    commit("main gets the change key");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("switch", "-q", `${PREFIX}7-probe`);
+    expect(branchKeys(root)).toEqual({ ...before, record: before.change });
+  });
+
+  // #172's case: git sees the edit right above the new row as a conflict; resolved by hand, the
+  // review is stale. One unchanged line between merges cleanly, inside the 3 lines of context:
+  // stale as well.
+  it("adjacent edit: main edits the line right above the branch's new table row; the review is stale", () => {
+    edit("a.mjs", 20, "export const v20 = 'branch';");
+    edit(DOC, 9, "| branch row", true);
+    commit("branch adds a row");
+    const reviewed = branchKeys(root).change;
+    recordReview(reviewed);
+    expect(status()).toMatchObject({ status: "pass" });
+    rmSync(join(root, PATH));
+    expect(mergeMain(() => edit(DOC, 9, "| row 9, edited on main"))).toBe(false);
+    const resolved = [...rows(8), "| row 9, edited on main", "| branch row", ...rows(12).slice(9)];
+    write(DOC, text(resolved));
+    commit("resolved by hand");
+    recordReview(reviewed);
+    expect(status().output).toContain('"changedHash" is stale');
+
+    const again = branchKeys(root).change;
+    rmSync(join(root, PATH));
+    expect(mergeMain(() => edit(DOC, 8, "| row 8, edited on main"))).toBe(true);
+    recordReview(again);
+    expect(status().output).toContain('"changedHash" is stale');
   });
 });

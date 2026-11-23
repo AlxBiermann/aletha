@@ -76,10 +76,14 @@ in the PR body. Never drop or weaken a criterion to answer a finding.
 
 ## Review again
 
-Any change to a reviewed file after the hash (a fix, a merge of `main` that touched the same files)
-makes `changedHash` stale and the check red. Commit, note the new hash and commit, and send the
-reviewer the ticket, the checklist, the current `summary.md`, the earlier findings with your
-resolutions, and
-`git diff <reviewed commit>..HEAD -- . ':(exclude).trellis/evidence'`. Record its new verdict, its
-new findings and the new hash; keep the answered findings. Repeat until a review needs no further
-code change. A fix you make without sending it back is unreviewed code.
+`changedHash` is the branch's own change: its hunks with 3 lines of context
+(`tools/lib/change-key.mjs`). It goes stale, and the check red, when that change differs from the
+reviewed one: a fix or any other edit of yours, a merge of `main` that changed a line inside or
+within 3 lines of one of your hunks, or a conflict you resolved by hand. A merge of `main` that
+changed other files, or other parts of your files further away, keeps the review current: no new
+round. When it is stale, commit, note the new hash and commit, and send the reviewer the ticket,
+the checklist, the current `summary.md`, the earlier findings with your resolutions, and
+`git diff <reviewed commit>..HEAD -- . ':(exclude).trellis/evidence'`, naming the hunks that came
+from `main`. Record its new verdict, its new findings and the new hash; keep the answered findings.
+Repeat until a review needs no further code change. A fix you make without sending it back is
+unreviewed code.

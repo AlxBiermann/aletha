@@ -34,7 +34,7 @@ function entryKind(path) {
  * untracked-but-not-ignored file that exists, excluding `.trellis/evidence/**`, sorted by path.
  * `oid` is the git blob id of the file as git would store it (filters applied); for symlinks, the
  * blob id of the link target. Still written and format-checked, but no Stage 0 check compares it:
- * a run is current by `branchHash` (#155).
+ * a run is current by its `changeHash` (`branchKeys` of `tools/lib/change-key.mjs`, #155, #263).
  */
 export function sourceHash(root = ROOT) {
   const listed = git(["ls-files", "-co", "--exclude-standard", "-z"], root)
@@ -90,13 +90,19 @@ function hashFiles(root, paths) {
   return oids;
 }
 
+/** git's mode of a regular file: executable when the owner may execute it, as git records it. */
+function fileMode(stat) {
+  return (stat.mode & 0o100) === 0 ? "100644" : "100755";
+}
+
 /**
- * `hashEntries` of `paths` (repo-relative, under `root`): a regular file's oid is the
- * `git hash-object` of its working-tree content, a symlink's the blob id of its target; a path that
- * no longer holds a file or symlink (missing, under a file, now a directory) is `deleted`.
+ * What the working tree at `root` holds at each of `paths` (repo-relative), in input order:
+ * `{ path, mode, oid }` with git's mode (`100644`, `100755`, `120000`) and blob id (a regular
+ * file's `git hash-object` of its content, a symlink's of its target), or mode and oid `null` when
+ * the path no longer holds a file or symlink (missing, under a file, now a directory).
  */
-function pathsHash(paths, root) {
-  const entries = [];
+export function worktreeObjects(paths, root = ROOT) {
+  const objects = [];
   const regular = [];
   for (const path of paths) {
     let stat = null;
@@ -105,18 +111,27 @@ function pathsHash(paths, root) {
     } catch (error) {
       if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
     }
+    const object = { path, mode: null, oid: null };
+    objects.push(object);
     if (stat?.isSymbolicLink()) {
-      const oid = git(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim();
-      entries.push({ path, oid });
+      object.mode = "120000";
+      object.oid = git(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim();
     } else if (stat?.isFile()) {
-      regular.push(path);
-    } else {
-      entries.push({ path, oid: "deleted" });
+      object.mode = fileMode(stat);
+      regular.push(object);
     }
   }
-  const oids = hashFiles(root, regular);
-  regular.forEach((path, i) => entries.push({ path, oid: oids[i] }));
-  return hashEntries(entries);
+  const oids = hashFiles(
+    root,
+    regular.map((object) => object.path),
+  );
+  regular.forEach((object, i) => (object.oid = oids[i]));
+  return objects;
+}
+
+/** `paths` without `.trellis/evidence/`, which no key covers. Pure. */
+export function keyedFiles(paths) {
+  return paths.filter((path) => !path.startsWith(EXCLUDED_PREFIX));
 }
 
 /**
@@ -124,15 +139,18 @@ function pathsHash(paths, root) {
  * (`changedFiles`: committed, uncommitted and untracked), minus `.trellis/evidence/`.
  */
 export function branchFiles(root = ROOT) {
-  return changedFiles(BASE_REF, root).filter((path) => !path.startsWith(EXCLUDED_PREFIX));
+  return keyedFiles(changedFiles(BASE_REF, root));
 }
 
 /**
- * The hash of what the branch at `root` changes: `pathsHash` of `files`, by default
- * `branchFiles(root)` (a caller that already holds that list passes it). A merge of `main` that
- * touches none of these files leaves it unchanged; an edit of one of them, by the branch or by such
- * a merge, changes it. A run's `changeHash` and the review record's `changedHash` are this value.
+ * The content key of #155: `hashEntries` of `files` (by default `branchFiles(root)`; a caller that
+ * already holds that list passes it), a regular file's oid its working-tree blob id, a symlink's
+ * the blob id of its target, a path that no longer holds either `deleted`. A merge of `main` that
+ * touches none of these files leaves it unchanged; any edit of one of them, by the branch or by
+ * such a merge, changes it. Records written before #263 hold it; the change key
+ * (`tools/lib/change-key.mjs`) replaces it, and `branchKeys` there accepts both.
  */
 export function branchHash(root = ROOT, files = branchFiles(root)) {
-  return pathsHash(files, root);
+  const entries = worktreeObjects(files, root);
+  return hashEntries(entries.map(({ path, oid }) => ({ path, oid: oid ?? "deleted" })));
 }

@@ -80,16 +80,30 @@ describe("catchUpDecision", () => {
 
   it("updates on GitHub when main changed none of the branch's files", () => {
     const input = { upToDate: false, branchFiles: ["tools/a.mjs"], mainFiles: ["docs/b.md"] };
-    expect(catchUpDecision(input)).toEqual({ action: "update" });
+    expect(catchUpDecision(input)).toEqual({ action: "update", overlap: [] });
   });
 
-  it("merges here when main changed a file the branch changes, naming the files", () => {
+  it("merges here when main changed a file the branch changes and the merge does not keep the key, naming the files", () => {
     const input = {
       upToDate: false,
       branchFiles: ["tools/a.mjs", "docs/x.md", "b"],
       mainFiles: ["docs/x.md", "c", "b"],
     };
     expect(catchUpDecision(input)).toEqual({ action: "merge-here", overlap: ["b", "docs/x.md"] });
+    expect(catchUpDecision({ ...input, keyKept: false })).toEqual({
+      action: "merge-here",
+      overlap: ["b", "docs/x.md"],
+    });
+  });
+
+  it("clean merge in a shared file: updates on GitHub when the trial merge keeps the key, naming the shared files", () => {
+    const input = {
+      upToDate: false,
+      branchFiles: ["tools/a.mjs", "docs/x.md"],
+      mainFiles: ["docs/x.md", "c"],
+      keyKept: true,
+    };
+    expect(catchUpDecision(input)).toEqual({ action: "update", overlap: ["docs/x.md"] });
   });
 
   it("overlapOf and fileList", () => {
@@ -102,13 +116,17 @@ describe("catchUpDecision", () => {
 describe("recheckDecision after the update", () => {
   const green = { green: true, failed: [] };
 
-  it("waits when evidence and review are green and the update changed no branch file", () => {
+  it("waits when evidence and review are green, also when the update changed a branch file", () => {
     expect(recheckDecision({ checks: green, overlap: [], pr: 12, sha: SHA })).toEqual({
+      action: "wait",
+    });
+    // The key, not the file, decides: green means proofs and review are current on the new head.
+    expect(recheckDecision({ checks: green, overlap: ["x"], pr: 12, sha: SHA })).toEqual({
       action: "wait",
     });
   });
 
-  it("refuses when the update changed a branch file or a check is red, naming both", () => {
+  it("refuses when a check is red, naming the branch files the update changed", () => {
     const red = { green: false, failed: ["evidence", "review"] };
     const decision = recheckDecision({ checks: red, overlap: ["tools/a.mjs"], pr: 12, sha: SHA });
     expect(decision.action).toBe("refuse");
@@ -117,9 +135,6 @@ describe("recheckDecision after the update", () => {
     );
     expect(decision.next).toBe(
       "node tools/ticket.mjs ship re-runs the proofs; when gate:review is red, do a re-review round first (review-pr skill: send the reviewer the diff since the reviewed commit and name the hunks that came from main)",
-    );
-    expect(recheckDecision({ checks: green, overlap: ["x"], pr: 12, sha: SHA }).cause).toBe(
-      "main changed files this branch changes while GitHub updated PR #12 at 0123456 (x); auto-merge is cancelled",
     );
   });
 

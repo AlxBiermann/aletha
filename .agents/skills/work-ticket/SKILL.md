@@ -64,17 +64,22 @@ One ticket, one branch, one PR. You are done when `node tools/ticket.mjs ship` p
    step: capture it last.
 8. **Commit** small conventional commits (`feat(core): …`), then `node tools/ticket.mjs ship`.
    On a red check it prints the failing log; fix and ship again. `ship` re-runs every proof but
-   rewrites a transcript only when a file the branch changes is no longer as it was when the proof
-   ran (your edit, or a merge of `main` that touched one of those files), the exit code or the
-   `--expect-output` verdict changed, or the run has no `changeHash` yet
-   (`node tools/evidence.mjs rerun --refresh` rewrites all). So a re-ship of an unchanged branch
-   pushes nothing, and a merge of `main` that changes none of your files keeps every proof and the
-   review current. `ship` waits up to 10 min for CI to start, printing a line per minute. When
-   `main` moves while an armed PR waits, `ship` updates the PR on GitHub's side and keeps waiting
+   rewrites a transcript only when the branch's own change (its hunks with 3 lines of context,
+   `tools/lib/change-key.mjs`) is no longer as it was when the proof ran (your edit, a merge of
+   `main` that changed a line inside or within 3 lines of a hunk, a conflict you resolved), the
+   exit code or the `--expect-output` verdict changed, the run has no `changeHash` yet, or it holds
+   the content key of #155 while `main` already has the change key
+   (`node tools/evidence.mjs rerun --refresh` rewrites all). So a
+   re-ship of an unchanged branch pushes nothing, and a merge of `main` that changes other files or
+   other parts of your files keeps every proof and the review current. `ship` waits up to 10 min
+   for CI to start, printing a line per minute. When `main` moves while an armed PR waits, `ship`
+   updates the PR on GitHub's side and keeps waiting
    (`ship: main moved; updated PR #<n> to <sha7> (<k>/3)`), as long as `main` changed none of your
-   files. If it did, `ship` merges `origin/main` here without pushing, re-runs the proofs and
-   stops: do the re-review round it names, then ship again. After three updates it stops with
-   auto-merge still armed; ship again once the other merges landed.
+   files, or a trial merge keeps the change key of every record
+   (`ship: main changed <files> away from this branch's hunks; proofs and review stay current`).
+   Otherwise `ship` merges `origin/main` here without pushing, re-runs the proofs and stops: do
+   the re-review round it names, then ship again. After three updates it stops with auto-merge
+   still armed; ship again once the other merges landed.
 9. **Reflect** (five minutes at most):
    - A human corrected you, or the same gate or tool failure hit you twice: record it with the
      `correct` skill.
