@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 57,
+  "hash": "f82af8c19a2dc1945b8b58b4322fdb05e083577b950758cc6fc03de7d5620b5f",
+  "criteria": "- [ ] **P1** `pnpm gate --only skills,format` exits 0 and prints `✔ skills` and `✔ format`.\n- [ ] **P2** `SKILL.md` links the gotchas, which have the five sections: `grep -q 'references/gotchas.md' .agents/skills/work-ticket/SKILL.md && grep -c '^## \\(Scope\\|Overlap\\|Gate\\|Proofs\\|Ship\\)$' .agents/skills/work-ticket/references/gotchas.md` prints `5`.\n- [ ] **P3** `SKILL.md` stays short: `test \"$(wc -l < .agents/skills/work-ticket/SKILL.md)\" -le 60` exits 0.\n- [ ] **P4** Gate gotcha, fresh branch: in a `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git` copy with one new non-Markdown file, `pnpm gate --phase static --only evidence,review` exits 1 and prints `✖ evidence` and `✖ review`.\n- [ ] **P5** Gate gotcha, pipes: `pnpm gate --only nope | tail -n 1; echo \"gate exit ${PIPESTATUS[0]}, pipeline exit ${PIPESTATUS[1]}\"` prints `gate exit 1, pipeline exit 0`.\n- [ ] **P6** Gate and Proofs gotchas, captured through the quoted-heredoc form the gotcha shows: in a `with-copy.mjs` copy, `pnpm exec eslint` on a test file with `const { x: _omitted, ...rest } = value` exits 1 naming `'_omitted' is assigned a value but never used`, and on the `Reflect.deleteProperty` and `Object.fromEntries` forms exits 0.\n- [ ] **P7** Scope gotcha: `node .agents/skills/verify-trellis/scripts/drive.mjs map-drift` exits 0 and prints `drive map-drift: ok`.\n- [ ] **P8** `pnpm gate --phase static` exits 0 and prints `gate: GREEN`, captured last.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

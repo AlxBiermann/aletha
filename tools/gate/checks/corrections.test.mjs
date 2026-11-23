@@ -23,10 +23,20 @@ describe("lintCorrections", () => {
     const withoutSource = { ...valid };
     delete withoutSource.source;
     const errors = lintCorrections(`${line()}\n${JSON.stringify(withoutSource)}\n`);
-    expect(errors).toEqual([expect.stringMatching(/corrections\.jsonl:2: "source"/)]);
+    expect(errors).toEqual([
+      '.trellis/corrections.jsonl:2: "source" must be a non-empty PR, issue, or commit URL',
+    ]);
   });
 
-  it("rejects bad dates, classes, notes, rules, and non-JSON", () => {
+  it("rejects bad dates, classes, notes, rules, non-objects, blank lines, and non-JSON", () => {
+    // The parser's own wording, so the expectation does not depend on the Node version.
+    const parseError = (() => {
+      try {
+        return JSON.parse("{nope");
+      } catch (error) {
+        return error.message;
+      }
+    })();
     const errors = lintCorrections(
       [
         line({ date: "2026-02-30" }),
@@ -34,14 +44,31 @@ describe("lintCorrections", () => {
         line({ note: " " }),
         line({ rule: 3 }),
         "{nope",
+        "[]",
+        "",
+        JSON.stringify({ rule: null }),
       ].join("\n"),
     );
-    expect(errors.map((error) => error.split(": ")[0])).toEqual([
-      ".trellis/corrections.jsonl:1",
-      ".trellis/corrections.jsonl:2",
-      ".trellis/corrections.jsonl:3",
-      ".trellis/corrections.jsonl:4",
-      ".trellis/corrections.jsonl:5",
+    expect(errors).toEqual([
+      '.trellis/corrections.jsonl:1: "date" must be a YYYY-MM-DD date',
+      '.trellis/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)',
+      '.trellis/corrections.jsonl:3: "note" must be a non-empty string',
+      '.trellis/corrections.jsonl:4: "rule" must be null or the enforcer (for example "gate:lint")',
+      `.trellis/corrections.jsonl:5: invalid JSON (${parseError})`,
+      ".trellis/corrections.jsonl:6: must be a JSON object",
+      ".trellis/corrections.jsonl:7: empty line; one JSON object per line",
+      '.trellis/corrections.jsonl:8: "date" must be a YYYY-MM-DD date',
+      '.trellis/corrections.jsonl:8: "class" must be kebab-case (a-z, 0-9, -)',
+      '.trellis/corrections.jsonl:8: "source" must be a non-empty PR, issue, or commit URL',
+      '.trellis/corrections.jsonl:8: "note" must be a non-empty string',
+    ]);
+  });
+
+  it('rejects a line without the "rule" key', () => {
+    const withoutRule = { ...valid };
+    delete withoutRule.rule;
+    expect(lintCorrections(`${JSON.stringify(withoutRule)}\n`)).toEqual([
+      '.trellis/corrections.jsonl:1: "rule" must be null or the enforcer (for example "gate:lint")',
     ]);
   });
 

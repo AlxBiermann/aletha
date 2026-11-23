@@ -1,0 +1,2 @@
+jq: error: Could not open file .trellis/corrections.jsonl: No such file or directory
+correct collect: --since must be a YYYY-MM-DD date, got ""

@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 166,
+  "reviewer": "omp task Ticket166.Review166Merge3",
+  "changedHash": "71930b71638fa7d11cdd66e265cb3ef064acbadcc6cc7d379e3d6430a8c27fc8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 45,
+      "summary": "The recorder treats a connect as a local socket file when `options.path === undefined` is false, but http/https requests pass `path: null`, so every http.request/https.request connection beyond loopback is skipped. Only the dns.lookup hook catches those, by host name, so a request to an IP address or one with a custom `lookup` is never recorded and the map's claim that it 'records every … socket connect' (reference-next.md:54-55) is false. Fix: treat it as a socket file only when `typeof options.path === \"string\"` (or `options.path != null`) and add a rejecting probe for `http.get(\"http://10.255.255.1/\")`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 48,
+      "summary": "Only callback `dns.lookup` is hooked: `dns.promises.lookup`, `dns.resolve*`/`Resolver` and `dgram` queries are not recorded, although the comment and map say 'each DNS lookup'. Fix: hook `dns.promises.lookup` and the resolve functions too, or narrow the wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 118,
+      "summary": "The git-status check only compares before and after `next build`, but the ticket says the driver asserts at the end that the fixture has no untracked or changed file. Anything `next start` or the drive writes goes unchecked, and summary.md does not list this as a deviation. Fix: repeat the comparison after `stopServer` (or assert an empty status), or record the deviation in summary.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 282,
+      "summary": "The driver asserts less than the feature map claims. The build's route list (`○ /` static, `ƒ /api/health` dynamic, reference-next.md:22-23) is thrown away on success, and the console check does not prove 'runs once after hydration' or catch a hydration error. Fix: assert those route lines in `next build` stdout, and assert `Total messages: 1 (Errors: 0, Warnings: 0)` in the console step.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 166,
+      "summary": "When `startServer` fails, it sends SIGTERM without waiting for the exit, it runs outside the try/finally, and it prints the raw `next start` output, which contains `http://127.0.0.1:<port>` (and an EADDRINUSE line naming the port), not filtered by `stable`. Fix: wait for `exited` after the kill and print `stable(out, origin)`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 140,
+      "summary": "The `fetch` calls in `get()` have no timeout, and neither does `await exited` in `stopServer`/`finally`. A server that accepts but never answers, or ignores SIGTERM, hangs the drive until it is killed. Fix: add `AbortSignal.timeout(...)` to the fetches and a deadline (then SIGKILL) on the exit wait.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/reference/next/app/reference-app.jsx",
+      "line": 76,
+      "summary": "Under `next dev`, App Router Strict Mode (on by default since Next 13.5.1, unconfirmed for 16.4.6) runs mount effects twice, so `reference app ready` is logged twice in dev, while the Vite fixture logs it once. Fix: add a module-level once-guard, or note it in the map's Gotchas.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1426,
+      "summary": "'Next.js 16.4 reaches out by default in three ways' counts `next dev` writing `AGENTS.md`, which is a local file write, not a network connection. Fix: say 'two network calls and one file write'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 68,
+      "summary": "The recorder self-check cannot catch the round-1 bug: fetch's own socket connect already records `connect 192.0.2.1:80`, so PROBE passes the same with the old `options.path === undefined` recorder (verified: old recorder + PROBE records both expected entries; old recorder + http.get alone records nothing). Fix: send http.get and fetch to different addresses (e.g. http.get to http://192.0.2.1/, fetch to http://192.0.2.2/) and expect `connect 192.0.2.1:80` and `fetch http://192.0.2.2/`; update the map's wording (reference-next.md, Driving section) to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 218,
+      "summary": "On a start failure, `stable(out, origin)` hides only the `http://127.0.0.1:<port>` form, so an EADDRINUSE line (`address already in use 127.0.0.1:<port>`) still prints the port. Fix: also replace the bare `127.0.0.1:<port>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/reference-next.mjs",
+      "line": 128,
+      "summary": "The route-list check reads `next build` stdout as plain text, but nothing sets `NO_COLOR`/`FORCE_COLOR=0` for the build. A caller with `FORCE_COLOR` set gets ANSI codes, and the check fails (closed). Fix: set `NO_COLOR=1` and delete `FORCE_COLOR` in `nextEnv`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 1681,
+      "summary": "After the merge, \"`lint` sees only the fixture's `.js` and `.mjs` files (…, Electron's `main.js` and `renderer.js`)\" is wrong: root ESLint lints `**/*.{js,mjs,cjs}`, and `pnpm exec eslint` on the fixtures does lint `fixtures/reference/electron/preload.cjs`; change it to \"`.js`, `.mjs` and `.cjs` files (…, Electron's `main.js`, `preload.cjs` and `renderer.js`)\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1702,
+      "summary": "The Smoke contract bullet now gives per-stack variants (Vite:, Next.js:), but its general wording (free port on 127.0.0.1, `/` serves HTML) does not hold for Electron, whose smoke serves no HTTP (only the Electron bullet says so); optionally add \"Electron: no HTTP, see below\" so the list names all three.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/166/summary.md",
+      "line": 30,
+      "summary": "The `docs/architecture.md` change bullet lists only the Next.js notes; since the merge it also updates the intro sentence, the driver/feature-map example list and the `lint` file list to name all three fixtures, so mention that.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/166/summary.md",
+      "line": 67,
+      "summary": "The `fixtures (next)` run URL is from a head before this merge (PR #306 head is still `df886cb`); once `efcb3c5` is pushed the matrix also runs `fixtures (electron)`, so record that run's URL and duration, and electron's result next to vite-react's.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -39,7 +39,7 @@
       "max-depth": 1
     },
     "tools/gate/checks/agents-md.mjs": {
-      "complexity": 2
+      "complexity": 1
     },
     "tools/gate/checks/corrections.mjs": {
       "complexity": 1
