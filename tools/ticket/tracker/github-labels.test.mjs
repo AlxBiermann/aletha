@@ -128,6 +128,7 @@ describe("github-labels adapter", () => {
         ["status:sideways", "priority:p0"],
         "#4: status:sideways is not a status of the label model",
       ],
+      [["status:ready", "status:sideways"], "#4: 2 status labels (status:ready, status:sideways)"],
       [
         ["status:ready", "status:in-review", "size:xxl"],
         "#4: 2 status labels (status:ready, status:in-review); size:xxl is not a size of the label model",
@@ -154,6 +155,15 @@ describe("github-labels adapter", () => {
     expect(refused.message).toContain("#4: priority:p9 is not a priority of the label model");
     expect(stub.calls()).toEqual(["issue list"]);
     expect(pauses).toEqual([]);
+  });
+
+  it("a refusal says seen on N reads only when every problem left is a pair", () => {
+    const issue = (problems, pairs) => ({ number: 4, problems, involved: ["status:ready"], pairs });
+    const pair = issue(["2 status labels (status:ready, status:in-review)"], 1);
+    const three = issue(["3 status labels (status:ready, status:in-review, status:done)"], 0);
+    expect(labels.broken([pair], 4).message).toContain(", seen on 4 reads over 9 s:");
+    expect(labels.broken([pair], 1).message).not.toContain("seen on");
+    expect(labels.broken([three], 2).message).not.toContain("seen on");
   });
 
   it("a label of a dimension the model does not know is refused, naming it", () => {

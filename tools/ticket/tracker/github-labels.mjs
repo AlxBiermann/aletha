@@ -126,7 +126,9 @@ function inFlight(broken) {
  * the model, `[{ number, problems, involved, pairs }]`) until a read shows no pair of a label
  * change in flight (#314): while every problem is such a pair, up to `PAIR_REREADS` more reads,
  * each after `pause(PAIR_PAUSE_MS)`. Any other problem ends the reads at once. Returns the last
- * read with the number of reads made (`reads`).
+ * read with the number of reads made (`reads`). The count is per read, not per issue: a read
+ * with a pair on any issue counts, so a pair that moved to another issue meanwhile counts too
+ * (a busy repository waits the full time, never longer).
  */
 function readSettled(readOnce, pause) {
   let last = readOnce();
