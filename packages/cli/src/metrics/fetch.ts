@@ -15,6 +15,7 @@ import {
   parsePullsPage,
   parseRunsPage,
   pullsEndBefore,
+  reusableRun,
   serializeGithubSnapshot,
 } from "@trellis/core";
 import type {
@@ -23,10 +24,12 @@ import type {
   ListedRun,
   PullsPage,
   SnapshotPull,
+  SnapshotRun,
 } from "@trellis/core";
 import { MetricsFailure, originUrl, repoRoot } from "./git.ts";
 import { ACCESS, GithubApi, RateLimited } from "./github-api.ts";
 import type { FetchFn, Reply } from "./github-api.ts";
+import { fetchJobs, previousRuns } from "./jobs.ts";
 
 /** GitHub lists at most this many results of one `created` query. */
 const RESULT_CAP = 1000;
@@ -59,11 +62,16 @@ interface Plan {
   readonly out: { readonly path: string; readonly shown: string };
 }
 
-/** The runs collected so far and the oldest day from which on they are complete (null: none). */
+/**
+ * The runs collected so far, the oldest day from which on they are complete (null: none), the
+ * runs of the snapshot `--out` held before by id, and how many of them were reused.
+ */
 interface Progress {
   pulls: SnapshotPull[] | null;
-  readonly runs: CollectedRun[];
+  runs: CollectedRun[];
   completeFrom: string | null;
+  readonly previous: ReadonlyMap<number, SnapshotRun>;
+  reused: number;
 }
 
 function refuse(...lines: string[]): never {
@@ -149,10 +157,25 @@ async function listAll(api: GithubApi, first: Reply<{ runs: ListedRun[] }>): Pro
   return [...runs.values()];
 }
 
-/** `runs` with their earlier attempts, one call per earlier attempt. */
-async function withAttempts(api: GithubApi, plan: Plan, runs: readonly ListedRun[]) {
+/**
+ * `runs` with their earlier attempts, one call per earlier attempt; a run `reusableRun` finds in
+ * `progress.previous` is taken from there with its attempts and jobs, without a call.
+ */
+async function withAttempts(
+  api: GithubApi,
+  plan: Plan,
+  progress: Progress,
+  runs: readonly ListedRun[],
+) {
   const collected: CollectedRun[] = [];
-  for (const { latest, ...run } of runs) {
+  for (const listed of runs) {
+    const reused = reusableRun(progress.previous.get(listed.id), listed);
+    if (reused !== null) {
+      progress.reused += 1;
+      collected.push(reused);
+      continue;
+    }
+    const { latest, ...run } = listed;
     const attempts = [];
     for (let k = 1; k < latest.attempt; k += 1) {
       const path = `/repos/${plan.owner}/${plan.name}/actions/runs/${String(run.id)}/attempts/${String(k)}`;
@@ -172,7 +195,7 @@ async function fetchRuns(api: GithubApi, plan: Plan, progress: Progress): Promis
   const listing = (created: string) => api.url(path, { created, per_page: "100" });
   const first = await api.get(listing(`>=${plan.since}T00:00:00Z`), parseRunsPage);
   if (first.value.totalCount <= RESULT_CAP) {
-    progress.runs.push(...(await withAttempts(api, plan, await listAll(api, first))));
+    progress.runs.push(...(await withAttempts(api, plan, progress, await listAll(api, first))));
     progress.completeFrom = plan.since;
     return;
   }
@@ -184,7 +207,7 @@ async function fetchRuns(api: GithubApi, plan: Plan, progress: Progress): Promis
         `${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`,
       );
     }
-    progress.runs.push(...(await withAttempts(api, plan, await listAll(api, page))));
+    progress.runs.push(...(await withAttempts(api, plan, progress, await listAll(api, page))));
     progress.completeFrom = day;
   }
 }
@@ -202,10 +225,15 @@ function writeSnapshot(out: Plan["out"], snapshot: GithubSnapshot): void {
   }
 }
 
-/** `<p> merged PRs and <r> workflow runs (<a> attempts)`. */
+/** The runs of `snapshot` without job data: unfinished, or not reached before a rate limit. */
+const withoutJobs = (snapshot: GithubSnapshot) =>
+  snapshot.runs.filter(({ attempts }) => attempts[0]?.jobs === undefined).length;
+
+/** `<p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs)`. */
 function counts(snapshot: GithubSnapshot): string {
   const attempts = snapshot.runs.reduce((sum, run) => sum + run.attempts.length, 0);
-  return `${String(snapshot.pulls.length)} merged PRs and ${String(snapshot.runs.length)} workflow runs (${String(attempts)} attempts)`;
+  const jobs = snapshot.runs.length - withoutJobs(snapshot);
+  return `${String(snapshot.pulls.length)} merged PRs and ${String(snapshot.runs.length)} workflow runs (${String(attempts)} attempts, jobs of ${String(jobs)} runs)`;
 }
 
 /** The snapshot of what `progress` holds from `since` on; refuses data that breaks the schema. */
@@ -244,17 +272,30 @@ function stopAtRateLimit(limit: RateLimited, plan: Plan, calls: number, progress
   );
 }
 
-/** Fetches everything `plan` names; on a rate limit, `stopAtRateLimit`. */
-async function fetchSnapshot(api: GithubApi, plan: Plan): Promise<GithubSnapshot> {
-  const progress: Progress = { pulls: null, runs: [], completeFrom: null };
+/**
+ * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit before
+ * the jobs, `stopAtRateLimit`. A rate limit during the jobs calls ends them: the snapshot keeps
+ * what they got, and the limit is returned with it.
+ */
+async function fetchSnapshot(api: GithubApi, plan: Plan, previous: Progress["previous"]) {
+  const progress: Progress = { pulls: null, runs: [], completeFrom: null, previous, reused: 0 };
+  let pulls: SnapshotPull[];
   try {
-    progress.pulls = await fetchPulls(api, plan);
+    pulls = await fetchPulls(api, plan);
+    progress.pulls = pulls;
     await fetchRuns(api, plan, progress);
   } catch (error) {
     if (error instanceof RateLimited) stopAtRateLimit(error, plan, api.calls, progress);
     throw error;
   }
-  return snapshotOf(plan, plan.since, progress.pulls, progress);
+  const jobs = await fetchJobs(
+    api,
+    `/repos/${plan.owner}/${plan.name}/actions/runs`,
+    progress.runs,
+  );
+  progress.runs = jobs.runs;
+  const snapshot = snapshotOf(plan, plan.since, pulls, progress);
+  return { snapshot, reused: progress.reused, limit: jobs.limit };
 }
 
 function defaultContext(): FetchContext {
@@ -286,12 +327,21 @@ export async function runFetch(
     token = plan.token;
     const now = () => context.now().getTime();
     const api = new GithubApi({ base: plan.base, token, fetch: context.fetch, now });
-    const snapshot = await fetchSnapshot(api, plan);
+    const previous = previousRuns(plan.out.path, `${plan.owner}/${plan.name}`);
+    const { snapshot, reused, limit } = await fetchSnapshot(api, plan, previous.runs);
     writeSnapshot(plan.out, snapshot);
     context.log(
       `fetched ${counts(snapshot)} of ${snapshot.repo} since ${snapshot.since}: ${plan.out.shown}`,
     );
+    const note = previous.note === null ? "" : ` (${plan.out.shown} ${previous.note})`;
+    context.log(`reused ${String(reused)} runs${note}`);
     context.log(`${String(api.calls)} API calls`);
+    if (limit !== null) {
+      const after = limit.resetAt ?? "the rate limit resets (GitHub named no time)";
+      context.log(
+        `rate limit reached: ${String(withoutJobs(snapshot))} runs without jobs; fetch again after ${after}`,
+      );
+    }
     return 0;
   } catch (error) {
     if (!(error instanceof MetricsFailure)) throw error;

@@ -296,9 +296,10 @@ const snapshotRun = (id: number, branch: string, createdAt: string, conclusions:
  * A snapshot of `squashHistory`: PR #9 merged as commit `a` (matched by commit, not by `a`'s
  * `#1`), with a run re-run from failure to success and a first commit 1.5 h before `a`; PR #2 of
  * an unknown merge commit (matched by number) without a first commit, with a failed run, and a
- * run on its branch after the merge (left out).
+ * run on its branch after the merge (left out). With `jobSeconds`, every attempt has one job of
+ * that length; without, the snapshot holds no job data (as one written before jobs were fetched).
  */
-function writeSnapshot(a: string): string {
+function writeSnapshot(a: string, jobSeconds: number | null = null): string {
   const pull = (number: number, branch: string, createdAt: string, mergedAt: string) => ({
     number,
     headRefName: branch,
@@ -322,14 +323,28 @@ function writeSnapshot(a: string): string {
       snapshotRun(1, "agent/9-a", "2026-11-01T07:10:00Z", ["failure", "success"]),
       snapshotRun(2, "agent/2-b", "2026-11-01T13:00:00Z", ["failure"]),
       snapshotRun(3, "agent/2-b", "2026-11-02T10:00:00Z", ["success"]),
-    ],
+    ].map((run) =>
+      jobSeconds === null
+        ? run
+        : {
+            ...run,
+            attempts: run.attempts.map((attempt) => {
+              const end = Date.parse(attempt.startedAt) + jobSeconds * 1000;
+              const completedAt = new Date(end).toISOString().replace(".000Z", "Z");
+              return {
+                ...attempt,
+                jobs: [{ name: "gate", startedAt: attempt.startedAt, completedAt }],
+              };
+            }),
+          },
+    ),
   };
   writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
   return file;
 }
 
 describe("trellis metrics changes --github", () => {
-  it("fills the CI counts and lead times of the changes whose PR the snapshot has", () => {
+  it("fills the CI counts and lead times of the changes whose PR the snapshot has; ci_minutes stays empty without job data, and says why", () => {
     const dir = tempRepo();
     const { a, b, revert, reland } = squashHistory(dir);
     const file = writeSnapshot(a);
@@ -350,14 +365,32 @@ describe("trellis metrics changes --github", () => {
       "github snapshot: acme/widgets from 2026-10-31, fetched 2026-11-05T00:00:00Z; not compared: no GitHub origin remote",
     );
     expect(text.slice(1, 4).map((line) => line.replace(/^.* reverted_by=\S+ /, ""))).toEqual([
-      "ci_runs=2 ci_flaky_runs=1 lead_time_hours=1.5",
-      "ci_runs=1 ci_flaky_runs=0 lead_time_hours=-",
-      "ci_runs=- ci_flaky_runs=- lead_time_hours=-",
+      "ci_runs=2 ci_flaky_runs=1 lead_time_hours=1.5 ci_minutes=-",
+      "ci_runs=1 ci_flaky_runs=0 lead_time_hours=- ci_minutes=-",
+      "ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
     ]);
-    expect(text.slice(-3)).toEqual([
+    expect(text.slice(-4)).toEqual([
       "lead time: 1 of 2 changes; 0 without a snapshot PR, 1 without a first commit, 0 skipped (started after the merge)",
-      "not measured: ci_minutes (need the GitHub API); tokens (no data source)",
+      "not measured: ci_minutes (the snapshot holds no job data; write it again with `trellis metrics fetch`)",
+      "not measured: tokens (no data source; see #256)",
       "",
+    ]);
+  });
+
+  it("fills ci_minutes from the jobs of every attempt of the PR's runs", () => {
+    const dir = tempRepo();
+    const { a, b } = squashHistory(dir);
+    const file = writeSnapshot(a, 90);
+    const csv = metrics(dir, ["--format", "csv", "--github", file]).stdout.split("\n");
+    expect(csv.slice(1, 3)).toEqual([
+      `2026-11-01T08:00:00Z,${a},1,change,yes,1,no,,2026-11-01T06:30:00Z,2026-11-01T07:00:00Z,1.5,2,1,3.0,`,
+      `2026-11-02T09:00:00Z,${b},2,change,invalid,,no,,,2026-11-01T12:00:00Z,,1,0,1.5,`,
+    ]);
+    const text = metrics(dir, ["--github", file]).stdout.split("\n");
+    expect(text[1]).toMatch(/ ci_minutes=3\.0$/);
+    expect(text.slice(-3, -1)).toEqual([
+      "ci minutes: 2 of 2 changes; 0 without their runs in the snapshot, 0 with a run without job data",
+      "not measured: tokens (no data source; see #256)",
     ]);
   });
 
@@ -369,7 +402,7 @@ describe("trellis metrics changes --github", () => {
       [
         `2026-11-01T08:00:00Z ${a.slice(0, 7)} #1 change evidence=yes media=no reverted_by=-`,
         "1 changes, 1 with evidence, 0 with media evidence, 0 reverted, 0 unresolved reverts",
-        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source)",
+        "not measured: started_at, opened_at, lead_time_hours, ci_runs, ci_flaky_runs, ci_minutes (need the GitHub API); tokens (no data source; see #256)",
         "",
       ].join("\n"),
     );

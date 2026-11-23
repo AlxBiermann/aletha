@@ -1,0 +1,56 @@
+{
+  "total_count": 3,
+  "jobs": [
+    {
+      "id": 9011,
+      "run_id": 501,
+      "run_attempt": 2,
+      "workflow_name": "gate",
+      "head_branch": "agent/12-widgets-api",
+      "head_sha": "1212121212121212121212121212121212121212",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-05T08:30:01Z",
+      "started_at": "2026-11-05T08:30:05Z",
+      "completed_at": "2026-11-05T08:36:05Z",
+      "name": "gate",
+      "labels": ["ubuntu-latest"],
+      "runner_name": "GitHub Actions 12",
+      "steps": []
+    },
+    {
+      "id": 9012,
+      "run_id": 501,
+      "run_attempt": 2,
+      "workflow_name": "gate",
+      "head_branch": "agent/12-widgets-api",
+      "head_sha": "1212121212121212121212121212121212121212",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-05T08:30:01Z",
+      "started_at": "2026-11-05T08:30:05Z",
+      "completed_at": "2026-11-05T08:31:35Z",
+      "name": "lint",
+      "labels": ["ubuntu-latest"],
+      "runner_name": "GitHub Actions 13",
+      "steps": []
+    },
+    {
+      "id": 9001,
+      "run_id": 501,
+      "run_attempt": 1,
+      "workflow_name": "gate",
+      "head_branch": "agent/12-widgets-api",
+      "head_sha": "1212121212121212121212121212121212121212",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-11-05T08:00:01Z",
+      "started_at": "2026-11-05T08:00:10Z",
+      "completed_at": "2026-11-05T08:04:10Z",
+      "name": "gate",
+      "labels": ["ubuntu-latest"],
+      "runner_name": "GitHub Actions 7",
+      "steps": []
+    }
+  ]
+}

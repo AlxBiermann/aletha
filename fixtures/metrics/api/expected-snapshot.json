@@ -40,7 +40,20 @@
       "headSha": "c11c11c11c11c11c11c11c11c11c11c11c11c11c",
       "headBranch": "main",
       "createdAt": "2026-11-03T09:00:05Z",
-      "attempts": [{ "attempt": 1, "conclusion": "success", "startedAt": "2026-11-03T09:00:05Z" }]
+      "attempts": [
+        {
+          "attempt": 1,
+          "conclusion": "success",
+          "startedAt": "2026-11-03T09:00:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-03T09:00:10Z",
+              "completedAt": "2026-11-03T09:07:10Z"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 501,
@@ -50,8 +63,35 @@
       "headBranch": "agent/12-widgets-api",
       "createdAt": "2026-11-05T08:00:00Z",
       "attempts": [
-        { "attempt": 1, "conclusion": "failure", "startedAt": "2026-11-05T08:00:05Z" },
-        { "attempt": 2, "conclusion": "success", "startedAt": "2026-11-05T08:30:00Z" }
+        {
+          "attempt": 1,
+          "conclusion": "failure",
+          "startedAt": "2026-11-05T08:00:05Z",
+          "jobs": [
+            {
+              "name": "gate",
+              "startedAt": "2026-11-05T08:00:10Z",
+              "completedAt": "2026-11-05T08:04:10Z"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "conclusion": "success",
+          "startedAt": "2026-11-05T08:30:00Z",
+          "jobs": [
+            {
+              "name": "lint",
+              "startedAt": "2026-11-05T08:30:05Z",
+              "completedAt": "2026-11-05T08:31:35Z"
+            },
+            {
+              "name": "gate",
+              "startedAt": "2026-11-05T08:30:05Z",
+              "completedAt": "2026-11-05T08:36:05Z"
+            }
+          ]
+        }
       ]
     }
   ]

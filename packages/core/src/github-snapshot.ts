@@ -28,10 +28,22 @@ const pullSchema = z.strictObject({
   firstCommitAt: timestamp.nullable(),
 });
 
+/** A job of an attempt: when it started and when it completed, both set (a finished run). */
+const jobSchema = z.strictObject({
+  name: z.string().min(1),
+  startedAt: timestamp,
+  completedAt: timestamp,
+});
+
+/**
+ * `jobs` is optional, so snapshots written before job data was fetched still parse under schema 1;
+ * a run has it on every attempt or on none (`runSchema`).
+ */
 const attemptSchema = z.strictObject({
   attempt: z.number().int().positive(),
   conclusion: z.string().min(1).nullable(),
   startedAt: timestamp.nullable(),
+  jobs: z.array(jobSchema).optional(),
 });
 
 const runSchema = z.strictObject({
@@ -47,6 +59,15 @@ const runSchema = z.strictObject({
     .refine(
       (attempts) => attempts.every((attempt, index) => attempt.attempt === index + 1),
       "must hold attempts 1 to n, in order",
+    )
+    .refine(
+      (attempts) => new Set(attempts.map(({ jobs }) => jobs === undefined)).size === 1,
+      "must have jobs on every attempt or on none",
+    )
+    .refine(
+      (attempts) =>
+        attempts.every(({ jobs, conclusion }) => jobs === undefined || conclusion !== null),
+      "must not have jobs while an attempt is unfinished (conclusion null)",
     ),
 });
 
@@ -78,6 +99,8 @@ export type SnapshotPull = z.infer<typeof pullSchema>;
 export type SnapshotRun = z.infer<typeof runSchema>;
 /** One attempt of a workflow run. */
 export type SnapshotAttempt = z.infer<typeof attemptSchema>;
+/** One job of an attempt. */
+export type SnapshotJob = z.infer<typeof jobSchema>;
 
 /** `<dotted.key.path>: <message>` per problem; an unknown key is named with its own path. */
 export function issueLines(issues: readonly z.core.$ZodIssue[]): string[] {
@@ -128,9 +151,28 @@ export interface CollectedData {
   readonly runs: readonly CollectedRun[];
 }
 
+/** `a` before `b` by start, then completion, then name: the order jobs are written in. */
+function byStart(a: SnapshotJob, b: SnapshotJob): number {
+  const order = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return (
+    order(a.startedAt, b.startedAt) || order(a.completedAt, b.completedAt) || order(a.name, b.name)
+  );
+}
+
+/** An attempt with its keys in schema order; `jobs` only when it has them, sorted by `byStart`. */
+function canonicalAttempt({ attempt, conclusion, startedAt, jobs }: SnapshotAttempt) {
+  const ordered = jobs === undefined ? undefined : [...jobs].sort(byStart);
+  const keyed = ordered?.map((job) => ({
+    name: job.name,
+    startedAt: job.startedAt,
+    completedAt: job.completedAt,
+  }));
+  return { attempt, conclusion, startedAt, ...(keyed === undefined ? {} : { jobs: keyed }) };
+}
+
 /**
  * The snapshot text of `data`: keys in schema order, pulls by number, runs by id, attempts by
- * number, two-space indent, a final newline; equal data gives equal text.
+ * number, jobs by start, two-space indent, a final newline; equal data gives equal text.
  */
 export function serializeGithubSnapshot(data: CollectedData): string {
   const canonical = {
@@ -158,9 +200,7 @@ export function serializeGithubSnapshot(data: CollectedData): string {
         headSha: run.headSha,
         headBranch: run.headBranch,
         createdAt: run.createdAt,
-        attempts: [...run.attempts]
-          .sort((a, b) => a.attempt - b.attempt)
-          .map(({ attempt, conclusion, startedAt }) => ({ attempt, conclusion, startedAt })),
+        attempts: [...run.attempts].sort((a, b) => a.attempt - b.attempt).map(canonicalAttempt),
       })),
   };
   return `${JSON.stringify(canonical, null, 2)}\n`;

@@ -374,6 +374,49 @@ describe("trellis metrics summary --github", () => {
     ]);
   });
 
+  it("fills ci_minutes and ci_minutes_per_change from the jobs started in each window, any event", () => {
+    const dir = history();
+    const withJobs = <T extends { attempts: { startedAt: string }[] }>(run: T) => ({
+      ...run,
+      attempts: run.attempts.map((attempt) => {
+        const completedAt = new Date(Date.parse(attempt.startedAt) + 60_000).toISOString();
+        const job = { name: "gate", startedAt: attempt.startedAt, completedAt };
+        return { ...attempt, jobs: [job] };
+      }),
+    });
+    const runs = [
+      withJobs(snapshotRun(1, "2026-11-02T08:00:00Z", ["failure", "success"])),
+      withJobs(snapshotRun(2, "2026-11-03T08:00:00Z", ["success"], "2")),
+      {
+        ...withJobs(snapshotRun(3, "2026-11-03T08:00:00Z", ["failure"])),
+        event: "pull_request_target",
+      },
+    ];
+    const file = writeSnapshot({ runs });
+    const csv = summary(dir, [...range, "--format", "csv", "--github", file]);
+    expect(csvCells(csv.stdout).map((cells) => cells.slice(16))).toEqual([
+      ["", "", ""],
+      ["4.0", "2.0", ""],
+      ["2.0", "2.0", ""],
+    ]);
+    const text = summary(dir, [...range, "--github", file]).stdout.split("\n");
+    expect(text.filter((line) => / CI minutes|tokens/.test(line))).toEqual([
+      "  not measured: CI minutes (the snapshot starts 2026-11-02)",
+      "  not measured: tokens (no data source; see #256)",
+      "  CI minutes 4.0, per change 2.0 (2 changes)",
+      "  not measured: tokens (no data source; see #256)",
+      "  CI minutes 2.0, per change 2.0 (1 changes)",
+      "  not measured: tokens (no data source; see #256)",
+    ]);
+    const json = summary(dir, [...range, "--github", file, "--format", "json"]);
+    const { rows } = JSON.parse(json.stdout) as { rows: Record<string, unknown>[] };
+    expect(rows.map((row) => [row.ci_minutes, row.ci_minutes_per_change])).toEqual([
+      [null, null],
+      [4, 2],
+      [2, 2],
+    ]);
+  });
+
   it("prints byte for byte what it printed before when --github is absent", () => {
     const dir = history();
     for (const format of ["text", "csv", "json"]) {
@@ -395,7 +438,7 @@ describe("trellis metrics summary --github", () => {
         "  not measured: flake rate (needs a GitHub snapshot)",
         "  not measured: lead time (needs a GitHub snapshot)",
         "  not measured: CI minutes (needs a GitHub snapshot)",
-        "  not measured: tokens per change (no data source)",
+        "  not measured: tokens (no data source; see #256)",
         "",
       ].join("\n"),
     );

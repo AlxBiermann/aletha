@@ -22,12 +22,17 @@ export const fixtures = [
   "metrics/api/graphql-page-2.json",
   "metrics/api/runs-page-1.json",
   "metrics/api/run-501-attempt-1.json",
+  "metrics/api/run-501-jobs.json",
+  "metrics/api/run-500-jobs.json",
   "metrics/api/expected-snapshot.json",
 ];
 
 /** A dummy token: never a real one, recognizable in any output or file it leaks into. */
 const TOKEN = "dummy-token-7f3a9c-for-the-local-stub";
 const RUNS = "/repos/acme/widgets/actions/runs?created=>=2026-11-01T00:00:00Z&per_page=100";
+const JOBS = (id) => `/repos/acme/widgets/actions/runs/${id}/jobs?filter=all&per_page=100`;
+/** When the stub's rate limit resets: a fixed instant, so the output never depends on the clock. */
+const RESET = "2026-11-23T13:00:00.000Z";
 const SNAPSHOT_PATH = ".trellis/.cache/metrics/github.json";
 const ACCESS =
   "metrics fetch: the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)";
@@ -52,6 +57,13 @@ function answer(mode, method, url, body) {
   }
   if (method === "GET" && url === "/repos/acme/widgets/actions/runs/501/attempts/1") {
     return [200, {}, fixture("run-501-attempt-1.json")];
+  }
+  if (method === "GET" && url === JOBS(501)) return [200, {}, fixture("run-501-jobs.json")];
+  if (method === "GET" && url === JOBS(500)) {
+    if (mode !== "jobs-limit") return [200, {}, fixture("run-500-jobs.json")];
+    const reset = String(Date.parse(RESET) / 1000);
+    const headers = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset };
+    return [403, headers, '{"message":"API rate limit exceeded"}'];
   }
   return [404, {}, '{"message":"Not Found"}'];
 }
@@ -186,22 +198,35 @@ export default async function drive() {
     const file = join(dir, "snapshot.json");
     await expectFetch(stub, {
       label:
-        "fetch: two GraphQL pages (the second ends before --since), one runs page, one earlier attempt",
+        "fetch: two GraphQL pages (the second ends before --since), one runs page, one earlier attempt, the jobs of each run, newest first",
       cwd: dir,
       exit: 0,
-      out: "fetched 3 merged PRs and 2 workflow runs (3 attempts) of acme/widgets since 2026-11-01: snapshot.json\n4 API calls\n",
+      out: "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 0 runs\n6 API calls\n",
     });
     expectRequests(stub, "fetch", [
       "POST /graphql",
       "POST /graphql",
       `GET ${RUNS}`,
       "GET /repos/acme/widgets/actions/runs/501/attempts/1",
+      `GET ${JOBS(501)}`,
+      `GET ${JOBS(500)}`,
     ]);
     const cursors = stub.state.requests.slice(0, 2).map((r) => JSON.parse(r.body).variables.cursor);
     if (cursors[0] !== null || cursors[1] !== "Y3Vyc29yOnYyOpK5MjAyNi0xMS0wNFQwOTowMDowMFo=") {
       throw new DriveFailure(`GraphQL cursors not as expected: ${JSON.stringify(cursors)}`);
     }
     const text = expectSnapshot(file);
+    writeFileSync(file, text);
+
+    await expectFetch(stub, {
+      label:
+        "fetch again into the same file: both runs finished there with jobs, so neither their attempts nor their jobs are asked for",
+      cwd: dir,
+      exit: 0,
+      out: "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 2 runs\n3 API calls\n",
+    });
+    expectRequests(stub, "reuse", ["POST /graphql", "POST /graphql", `GET ${RUNS}`]);
+    expectSnapshot(file);
     writeFileSync(file, text);
 
     stub.state.mode = "401";
@@ -232,6 +257,8 @@ export default async function drive() {
     expectRequests(stub, "redirect", ["POST /graphql", "POST /graphql", `GET ${RUNS}`]);
     expectUnchanged(file, text, "redirect");
 
+    await driveJobsRateLimit(stub);
+
     stub.state.mode = "ok";
     const repo = makeTempDir();
     initRepo(repo, [OWNER_MARKER]);
@@ -241,7 +268,7 @@ export default async function drive() {
       cwd: repo,
       args: ["metrics", "fetch", "--since", "2026-11-01"],
       exit: 0,
-      out: `fetched 3 merged PRs and 2 workflow runs (3 attempts) of acme/widgets since 2026-11-01: ${SNAPSHOT_PATH}\n4 API calls\n`,
+      out: `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: ${SNAPSHOT_PATH}\nreused 0 runs\n6 API calls\n`,
     });
     expectSnapshot(join(repo, SNAPSHOT_PATH));
     const ignored = spawnSync("git", ["check-ignore", "-q", SNAPSHOT_PATH], {
@@ -253,4 +280,41 @@ export default async function drive() {
   } finally {
     await stub.stop();
   }
+}
+
+/**
+ * A rate limit on the jobs of run 500 (403, no requests left): fetch writes what it has, says how
+ * many runs lack jobs and when to go on, and exits 0; the next fetch reuses run 501 and asks only
+ * for the jobs of run 500.
+ */
+async function driveJobsRateLimit(stub) {
+  const dir = makeTempDir();
+  const file = join(dir, "snapshot.json");
+  stub.state.mode = "jobs-limit";
+  await expectFetch(stub, {
+    label: "a rate limit on a jobs call: the snapshot is written without those jobs; exit 0",
+    cwd: dir,
+    exit: 0,
+    out: `fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 1 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 0 runs\n6 API calls\nrate limit reached: 1 runs without jobs; fetch again after ${RESET}\n`,
+  });
+  const partial = JSON.parse(readFileSync(file, "utf8"));
+  const lacking = partial.runs.filter((run) => run.attempts.some((a) => a.jobs === undefined));
+  if (JSON.stringify(lacking.map((run) => run.id)) !== "[500]") {
+    throw new DriveFailure(`expected only run 500 without jobs, got ${JSON.stringify(lacking)}`);
+  }
+  console.log("the snapshot holds the jobs of run 501; run 500 has none\n");
+  stub.state.mode = "ok";
+  await expectFetch(stub, {
+    label: "the next fetch reuses run 501 and asks only for the jobs of run 500",
+    cwd: dir,
+    exit: 0,
+    out: "fetched 3 merged PRs and 2 workflow runs (3 attempts, jobs of 2 runs) of acme/widgets since 2026-11-01: snapshot.json\nreused 1 runs\n4 API calls\n",
+  });
+  expectRequests(stub, "continue", [
+    "POST /graphql",
+    "POST /graphql",
+    `GET ${RUNS}`,
+    `GET ${JOBS(500)}`,
+  ]);
+  expectSnapshot(file);
 }

@@ -153,8 +153,9 @@ describe("the lead-time columns of metrics changes", () => {
     pull(5, "2026-11-01T12:00:00Z", "2026-11-01T11:30:00Z"),
   ];
   const github = {
-    ci: new Map<string, { runs: number; flaky: number }>(),
+    ci: new Map<string, { runs: number; flaky: number; minutes: number | null }>(),
     leadTimes: changesLeadTime(pulls, rows),
+    jobData: true,
   };
 
   it("fills started_at, opened_at and lead_time_hours in CSV; empty without a start, when skipped, without a PR and for a revert", () => {
@@ -169,11 +170,11 @@ describe("the lead-time columns of metrics changes", () => {
 
   it("appends lead_time_hours to each text line and counts the changes without one", () => {
     expect(changesText(rows, github).split("\n").slice(0, 7)).toEqual([
-      "2026-11-02T09:00:00Z 1111111 #1 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=21.5",
-      "2026-11-02T09:00:00Z 2222222 #2 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-",
-      "2026-11-02T09:00:00Z 3333333 #3 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-",
-      "2026-11-02T09:00:00Z 4444444 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-",
-      "2026-11-02T09:00:00Z 5555555 #5 revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=-",
+      "2026-11-02T09:00:00Z 1111111 #1 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=21.5 ci_minutes=-",
+      "2026-11-02T09:00:00Z 2222222 #2 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
+      "2026-11-02T09:00:00Z 3333333 #3 change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
+      "2026-11-02T09:00:00Z 4444444 - change evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
+      "2026-11-02T09:00:00Z 5555555 #5 revert evidence=no media=no reverted_by=- ci_runs=- ci_flaky_runs=- lead_time_hours=- ci_minutes=-",
       "4 changes, 0 with evidence, 0 with media evidence, 0 reverted, 1 unresolved reverts",
       "lead time: 1 of 4 changes; 1 without a snapshot PR, 1 without a first commit, 1 skipped (started after the merge)",
     ]);
@@ -241,7 +242,7 @@ describe("the lead-time columns of metrics summary", () => {
 
   it("prints one decimal in CSV and numbers in JSON", () => {
     const summary = summaryRows(rows, spec("2026-11-02", 1), data);
-    expect(summaryCsv(summary).split("\n")[1]).toMatch(/,2,2\.0,21\.5,,,$/);
+    expect(summaryCsv(summary).split("\n")[1]).toMatch(/,2,2\.0,21\.5,0\.0,0\.0,$/);
     expect(summaryJson(sha("1"), spec("2026-11-02", 1), summary)).toContain(
       '"lead_time_n": 2,\n      "lead_time_p50_hours": 2,\n      "lead_time_p90_hours": 21.5,',
     );
