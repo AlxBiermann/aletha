@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { branchKeys, keyCurrent } from "./lib/change-key.mjs";
 import {
   bundlePath,
   isProofId,
@@ -13,7 +14,7 @@ import {
 import { CONFIG_ENV as APP_CONFIG_ENV, GITHUB_TOKEN_VARS } from "./identity/app-token.mjs";
 import { branchPattern, ticketBranch } from "./lib/git.mjs";
 import { ROOT, run } from "./lib/sh.mjs";
-import { branchHash, sourceHash } from "./lib/source-hash.mjs";
+import { sourceHash } from "./lib/source-hash.mjs";
 
 const USAGE = `usage:
   node tools/evidence.mjs run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
@@ -44,26 +45,22 @@ function outputVerdict(pattern, output) {
 
 /**
  * Why `rerun` rewrites a stored run (its transcript, `exitCode`, `sourceHash` and `changeHash`), or
- * null to keep it byte-identical. A run is unchanged when the stored `changeHash` equals
- * `currentHash` (the `branchHash` now: the files the branch changes are as they were), the fresh
- * `exitCode` equals the stored one, and the `--expect-output` verdict of the fresh `output` equals
- * that of `storedTranscript`. So neither a line that changes on every run (a duration, a temp
- * path) nor a merge of `main` that changes none of the branch's files makes a new evidence commit;
- * a run without `changeHash` (recorded before it existed) is rewritten once. Accepted limit: a run
- * without `--expect-output` whose output changed while those files and the exit code did not keeps
- * its earlier transcript; its content was never asserted. `refresh` rewrites. Pure.
+ * null to keep it byte-identical. A run is unchanged when its stored `changeHash` is current against
+ * `keys` (`branchKeys` now: the branch's own change is as it was) and is the key a new record holds
+ * (`keys.record`), the fresh `exitCode` equals the stored one, and the `--expect-output` verdict of
+ * the fresh `output` equals that of `storedTranscript`. So neither a line that changes on every run
+ * (a duration, a temp path) nor a merge of `main` that changes nothing in or next to the branch's
+ * hunks makes a new evidence commit; a run without `changeHash` (recorded before it existed) is
+ * rewritten once, and so is a run holding the other key (the content key of #155 once the judge
+ * knows the change key). Accepted limit: a run without `--expect-output` whose output changed while
+ * the branch's change and the exit code did not keeps its earlier transcript; its content was never
+ * asserted. `refresh` rewrites. Pure.
  */
-export function rewriteReason({
-  stored,
-  storedTranscript,
-  exitCode,
-  output,
-  currentHash,
-  refresh,
-}) {
+export function rewriteReason({ stored, storedTranscript, exitCode, output, keys, refresh }) {
   if (refresh) return "--refresh";
   if (stored.changeHash === undefined) return "no changeHash";
-  if (stored.changeHash !== currentHash) return "changed files differ";
+  if (!keyCurrent(stored.changeHash, keys)) return "the branch's change differs";
+  if (stored.changeHash !== keys.record) return "recorded with the other key";
   if (exitCode !== stored.exitCode) return `exit code ${stored.exitCode} → ${exitCode}`;
   const before = outputVerdict(stored.expectOutput, storedTranscript);
   const after = outputVerdict(stored.expectOutput, output);
@@ -284,7 +281,7 @@ function cmdRun(argv) {
     exitCode,
     transcript,
     sourceHash: sourceHash(),
-    changeHash: branchHash(),
+    changeHash: branchKeys().record,
   };
   writeTranscript(transcript, output);
   writeBundle(issue, upsertRun(bundle?.runs ?? [], entry));
@@ -331,15 +328,15 @@ function cmdRerun(argv) {
       if (!report({ ...r, exitCode }, output)) failed++;
       return r;
     }
-    const currentHash = branchHash();
+    const keys = branchKeys();
     const storedTranscript = readFileSync(join(ROOT, r.transcript), "utf8");
-    const args = { stored: r, storedTranscript, exitCode, output, currentHash, refresh };
+    const args = { stored: r, storedTranscript, exitCode, output, keys, refresh };
     const reason = rewriteReason(args);
     if (reason === null) {
       if (!report(r, output, "transcript kept")) failed++;
       return r;
     }
-    const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: currentHash };
+    const updated = { ...r, exitCode, sourceHash: sourceHash(), changeHash: keys.record };
     writeTranscript(updated.transcript, output);
     rewritten++;
     if (!report(updated, output, `transcript rewritten: ${reason}`)) failed++;

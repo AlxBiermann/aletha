@@ -7,6 +7,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BASE_REF } from "../lib/bundle.mjs";
+import { branchKeys, mergeKeepsKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { branchFiles } from "../lib/source-hash.mjs";
 import { shipWait, syncBranch } from "./catch-up.mjs";
@@ -140,9 +142,13 @@ function world() {
 
 /**
  * The ops of `shipWait` on world `w`, with a fake clock and a record of what ran. `tick`: how far
- * a sleep moves the clock (default: the pause asked for).
+ * a sleep moves the clock (default: the pause asked for). `recorded`: the keys the ticket's records
+ * hold (none by default), as `mergeKeepsKey` reads them.
  */
-function opsFor(w, { onChecks = () => {}, checks = { green: true, failed: [] }, tick } = {}) {
+function opsFor(
+  w,
+  { onChecks = () => {}, checks = { green: true, failed: [] }, tick, recorded = [] } = {},
+) {
   const record = { checks: [], rerun: 0, disarm: 0, said: [], clock: 0 };
   const ops = {
     git: (args) => run("git", args, { cwd: w.local }),
@@ -150,6 +156,7 @@ function opsFor(w, { onChecks = () => {}, checks = { green: true, failed: [] }, 
     now: () => record.clock,
     say: (line) => record.said.push(line),
     branchFiles: () => branchFiles(w.local),
+    mergeKeepsKey: () => mergeKeepsKey(w.local, BASE_REF, recorded),
     waitForChecks: (sha) => {
       record.checks.push(sha);
       w.state((state) => state.green.push(sha));
@@ -230,8 +237,31 @@ describe("shipWait: catch-up on the auto-merge path", () => {
     expect(record.clock).toBe(10_000);
   });
 
-  it("main changes a file the branch changes: no update call, disarmed, merged here, not pushed", () => {
+  it("clean merge in a shared file: main edits a.txt away from the branch's hunk; updated on GitHub with the trial merge's tree, still armed", () => {
+    // Review and proofs recorded with the change key of the branch as it waits.
+    const reviewed = branchKeys(w.local).change;
     w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w, { recorded: [reviewed, reviewed] });
+    const result = shipWait(waitOf(w), ops);
+    const head = w.remoteHead();
+    expect(result).toEqual({ path: "merged", head });
+    expect(w.updateCalls()).toHaveLength(1);
+    expect(record).toMatchObject({ disarm: 0, rerun: 0 });
+    expect(w.read().armed).toBe(true);
+    expect(record.said).toContain(
+      "ship: main changed a.txt away from this branch's hunks; proofs and review stay current",
+    );
+    expect(record.said).toContain(
+      `ship: main moved; updated PR #${PR} to ${head.slice(0, 7)} (1/3)`,
+    );
+    // GitHub's merge commit (the stub merges in its own clone) has the tree of the trial merge.
+    const trial = w.git(w.local, "merge-tree", "--write-tree", w.head, "refs/remotes/origin/main");
+    expect(w.git(w.local, "rev-parse", `${head}^{tree}`)).toBe(trial);
+    expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\n[\s\S]*\nEIGHT\n$/);
+  });
+
+  it("clean merge in a shared file next to the branch's hunk: no update call, disarmed, merged here, not pushed", () => {
+    w.moveMain("a.txt", `${LINES.slice(0, 2).join("\n")}\nTHREE\n${LINES.slice(3).join("\n")}\n`);
     const { ops, record } = opsFor(w, { checks: { green: false, failed: ["review"] } });
     const error = thrown(() => shipWait(waitOf(w), ops));
     expect(error).toBeInstanceOf(Refusal);
@@ -244,16 +274,42 @@ describe("shipWait: catch-up on the auto-merge path", () => {
     expect(record).toMatchObject({ disarm: 1, rerun: 1 });
     expect(w.read().armed).toBe(false);
     expect(record.said).toContain(
-      `ship: main changed a.txt, which this branch changes too; cancelling auto-merge on PR #${PR} and merging origin/main here`,
+      `ship: main changed a.txt, which this branch changes too, and the merge does not keep its proofs and review current; cancelling auto-merge on PR #${PR} and merging origin/main here`,
     );
     // Merged locally: main's commit is in HEAD; the PR's branch on origin is untouched.
     const main = w.git(w.local, "rev-parse", "refs/remotes/origin/main");
     expect(w.git(w.local, "merge-base", "HEAD", main)).toBe(main);
-    expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\n[\s\S]*\nEIGHT\n$/);
+    expect(readFileSync(join(w.local, "a.txt"), "utf8")).toMatch(/^ONE\ntwo\nTHREE\n/);
     expect(w.remoteHead()).toBe(w.head);
   });
 
-  it("an overlapping change that conflicts: the local merge is aborted and named", () => {
+  it("clean merge in a shared file with a record holding the content key: disarmed, merged here", () => {
+    const recorded = [branchKeys(w.local).change, branchKeys(w.local).content];
+    w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w, { recorded });
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toMatch(/^main changed files this branch changes while PR #12 waited/);
+    expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 1, rerun: 1 });
+    expect(w.remoteHead()).toBe(w.head);
+  });
+
+  it("clean merge in a shared file, but the trial merge fails: said, disarmed, merged here", () => {
+    w.moveMain("a.txt", `${LINES.slice(0, -1).join("\n")}\nEIGHT\n`);
+    const { ops, record } = opsFor(w);
+    ops.mergeKeepsKey = () => {
+      throw new Error("git merge-tree failed (exit 129): usage: git merge-tree");
+    };
+    const error = thrown(() => shipWait(waitOf(w), ops));
+    expect(error.message).toMatch(/^main changed files this branch changes while PR #12 waited/);
+    expect(record.said).toContain(
+      "ship: the trial merge of origin/main failed (git merge-tree failed (exit 129): usage: git merge-tree); treating the merge as one that changes this branch's hunks",
+    );
+    expect(w.updateCalls()).toEqual([]);
+    expect(record).toMatchObject({ disarm: 1, rerun: 1 });
+  });
+
+  it("not a clean merge in a shared file (a conflict): the local merge is aborted and named", () => {
     w.moveMain("a.txt", `uno\n${LINES.slice(1).join("\n")}\n`);
     const { ops, record } = opsFor(w);
     const error = thrown(() => shipWait(waitOf(w), ops));

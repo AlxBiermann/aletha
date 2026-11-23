@@ -10,6 +10,7 @@ import {
   MERGE_TIMEOUT_MS,
   UPDATE_HEAD_WAIT_MS,
   catchUpDecision,
+  fileList,
   mergeWaitDecision,
   mergedHereRefusal,
   overlapOf,
@@ -71,13 +72,14 @@ export function syncBranch(git, branch) {
 }
 
 /**
- * main changed `overlap`, files this branch changes too: cancel auto-merge, merge origin/main
- * here, re-run the proofs, and refuse; nothing is pushed, so no merge that makes the recorded review
- * stale reaches the PR unannounced.
+ * main changed `overlap`, files this branch changes too, and a merge does not keep the change key
+ * of the records (a conflict, an edit inside or next to the branch's hunks, or a record holding the
+ * content key): cancel auto-merge, merge origin/main here, re-run the proofs, and refuse; nothing is
+ * pushed, so no merge that makes the recorded review stale reaches the PR unannounced.
  */
 function mergeHere(c, ops, overlap) {
   ops.say(
-    `ship: main changed ${overlap.join(", ")}, which this branch changes too; cancelling auto-merge on PR #${c.pr} and merging origin/main here`,
+    `ship: main changed ${overlap.join(", ")}, which this branch changes too, and the merge does not keep its proofs and review current; cancelling auto-merge on PR #${c.pr} and merging origin/main here`,
   );
   ops.disarm();
   const merge = ops.git(["merge", "--no-edit", BASE_REF]);
@@ -107,7 +109,8 @@ function waitForNewHead(c, ops) {
 }
 
 /**
- * Updates the PR on GitHub's side (it merges main into the head `c.head`), fast-forwards the local
+ * Updates the PR on GitHub's side (it merges main into the head `c.head`), fetches (the new head
+ * and the main it merged, so the re-check's merge base is that main), fast-forwards the local
  * branch to the new head, re-checks evidence and review there and waits for its checks. `files`:
  * the branch's files before the update. Returns the new head.
  */
@@ -116,7 +119,7 @@ function updateOnGitHub(c, ops, files) {
   const call = gh(["api", path, "-X", "PUT", "-f", `expected_head_sha=${c.head}`]);
   if (call.code !== 0) throw refusal(updateRefusal({ out: call.out, pr: c.pr, head: c.head }));
   const head = waitForNewHead(c, ops);
-  gitOk(ops, ["fetch", "origin", c.branch]);
+  gitOk(ops, ["fetch", "origin"]);
   gitOk(ops, ["merge", "--ff-only", head]);
   ops.say(
     `ship: main moved; updated PR #${c.pr} to ${head.slice(0, 7)} (${c.k}/${CATCH_UP_LIMIT})`,
@@ -129,9 +132,27 @@ function updateOnGitHub(c, ops, files) {
 }
 
 /**
+ * Whether a merge of origin/main keeps the change key of every record (`ops.mergeKeepsKey`); a
+ * trial merge that fails (git older than 2.38, a git error) counts as not keeping it, so `ship`
+ * merges here as before, and says why.
+ */
+function keyKeptByMerge(ops) {
+  try {
+    return ops.mergeKeepsKey();
+  } catch (error) {
+    const line = String(error.message).split("\n")[0];
+    ops.say(
+      `ship: the trial merge of origin/main failed (${line}); treating the merge as one that changes this branch's hunks`,
+    );
+    return false;
+  }
+}
+
+/**
  * One catch-up of the behind PR at `c.head` (local HEAD must be it): fetch, decide by the files
- * main changed (`catchUpDecision`), then update on GitHub's side or merge here. Returns the PR's
- * head afterwards (`c.head` when GitHub only lagged).
+ * main changed and, when it changed one of the branch's, by a trial merge (`catchUpDecision`),
+ * then update on GitHub's side or merge here. Returns the PR's head afterwards (`c.head` when
+ * GitHub only lagged).
  */
 function catchUpOnce(c, ops) {
   gitOk(ops, ["fetch", "origin"]);
@@ -147,9 +168,15 @@ function catchUpOnce(c, ops) {
   const files = ops.branchFiles();
   const upToDate = base === main;
   const mainFiles = upToDate ? [] : diffFiles(ops, base, main);
-  const decision = catchUpDecision({ upToDate, branchFiles: files, mainFiles });
+  const keyKept = overlapOf(files, mainFiles).length > 0 && keyKeptByMerge(ops);
+  const decision = catchUpDecision({ upToDate, branchFiles: files, mainFiles, keyKept });
   if (decision.action === "wait") return c.head;
   if (decision.action === "merge-here") return mergeHere(c, ops, decision.overlap);
+  if (decision.overlap.length > 0) {
+    ops.say(
+      `ship: main changed ${fileList(decision.overlap)} away from this branch's hunks; proofs and review stay current`,
+    );
+  }
   return updateOnGitHub(c, ops, files);
 }
 
@@ -190,7 +217,8 @@ function waitForMerge(w, ops) {
  * return there (`{ path: "human" }`: no merge wait, no catch-up; the owner clicks "Update branch");
  * otherwise merge (`poll` mode) or wait for the armed auto-merge, catching up with main. `w`:
  * `{ repo, pr, url, branch, head, plan, mode }`. `ops`: `git(args)` → `{ code, stdout, out }` in the
- * checkout, `sleep(ms)`, `now()`, `say(line)`, `branchFiles()`, `waitForChecks(sha)`,
+ * checkout, `sleep(ms)`, `now()`, `say(line)`, `branchFiles()`, `mergeKeepsKey()` (a trial merge
+ * of origin/main keeps the change key every record holds), `waitForChecks(sha)`,
  * `staticChecks()` → `{ green, failed }`, `rerunProofs()`, `disarm()`, `mergeNow()`.
  * Returns `{ path: "merged", head }` once merged.
  */

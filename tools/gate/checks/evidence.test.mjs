@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EVIDENCE_RUN_ENV } from "../../evidence.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
-import { branchHash } from "../../lib/source-hash.mjs";
+import { branchKeys } from "../../lib/change-key.mjs";
 import { SUMMARY_HINT } from "../../ticket/summary.mjs";
 import { check, checkRuns } from "./evidence.mjs";
 
 const HASH = "a".repeat(64);
+/** `branchKeys` of a checkout whose change key is HASH, with another content key. */
+const KEYS = { change: HASH, content: "c".repeat(64), record: HASH };
 
 function bundle(runOverrides = {}) {
   return {
@@ -36,18 +38,18 @@ const transcriptOf = () => "ok\n";
 
 describe("checkRuns", () => {
   it("accepts a current bundle", () => {
-    expect(checkRuns({ issue: 7, bundle: bundle(), currentHash: HASH, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: bundle(), keys: KEYS, transcriptOf })).toEqual([]);
   });
 
-  it("reports a run whose changeHash differs as stale, naming the re-run", () => {
+  it("reports a run whose changeHash matches neither key as stale, naming the re-run", () => {
     const errors = checkRuns({
       issue: 7,
-      bundle: bundle(),
-      currentHash: "b".repeat(64),
+      bundle: bundle({ changeHash: "b".repeat(64) }),
+      keys: KEYS,
       transcriptOf,
     });
     expect(errors).toEqual([
-      ".trellis/evidence/7/evidence.json: P1: stale, files this branch changes differ from when it ran (changeHash differs); re-run: node tools/evidence.mjs rerun",
+      ".trellis/evidence/7/evidence.json: P1: stale, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: node tools/evidence.mjs rerun",
     ]);
   });
 
@@ -55,7 +57,7 @@ describe("checkRuns", () => {
     const errors = checkRuns({
       issue: 7,
       bundle: bundle({ changeHash: undefined }),
-      currentHash: HASH,
+      keys: KEYS,
       transcriptOf,
     });
     expect(errors).toEqual([
@@ -65,24 +67,29 @@ describe("checkRuns", () => {
 
   it("keeps a run with the current changeHash current whatever its sourceHash", () => {
     const old = bundle({ sourceHash: "c".repeat(64) });
-    expect(checkRuns({ issue: 7, bundle: old, currentHash: HASH, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: old, keys: KEYS, transcriptOf })).toEqual([]);
+  });
+
+  it("branch change key: a run holding the content key of #155 is current while it matches", () => {
+    const content = bundle({ changeHash: KEYS.content });
+    expect(checkRuns({ issue: 7, bundle: content, keys: KEYS, transcriptOf })).toEqual([]);
   });
 
   it("reports a wrong exit code and accepts an expected failure", () => {
     const wrong = checkRuns({
       issue: 7,
       bundle: bundle({ exitCode: 1 }),
-      currentHash: HASH,
+      keys: KEYS,
       transcriptOf,
     });
     expect(wrong).toEqual([expect.stringContaining("P1: exit 1, expected 0")]);
     const expected = bundle({ expectExit: 1, exitCode: 1 });
-    expect(checkRuns({ issue: 7, bundle: expected, currentHash: HASH, transcriptOf })).toEqual([]);
+    expect(checkRuns({ issue: 7, bundle: expected, keys: KEYS, transcriptOf })).toEqual([]);
   });
 
   it("re-checks the output assertion against the transcript", () => {
     const asserted = bundle({ expectOutput: "^yes$" });
-    const errors = checkRuns({ issue: 7, bundle: asserted, currentHash: HASH, transcriptOf });
+    const errors = checkRuns({ issue: 7, bundle: asserted, keys: KEYS, transcriptOf });
     expect(errors).toEqual([expect.stringContaining("P1: output does not match /^yes$/")]);
   });
 });
@@ -229,7 +236,8 @@ describe("check: summary.md", () => {
     git("commit", "-q", "-am", "change");
     mkdirSync(join(root, DIR), { recursive: true });
     writeFileSync(join(root, DIR, "P1.txt"), "ok\n");
-    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash: branchHash(root) };
+    const changeHash = branchKeys(root).record;
+    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash };
     writeFileSync(
       join(root, DIR, "evidence.json"),
       JSON.stringify({ ...bundle(), issue: 999, runs: [run] }),
@@ -280,22 +288,28 @@ describe("check: summary.md", () => {
     });
   });
 
-  it("changeHash: current after merging an unrelated main commit, stale after a merge that changes a branch file", () => {
-    const lines = ["1", "2", "3", "4", "5", "6", "7", "8"];
+  const lines = ["1", "2", "3", "4", "5", "6", "7", "8"];
+  const withLine = (at, row) => lines.map((line, i) => (i === at - 1 ? row : line));
+
+  /**
+   * A branch that changes line 8 of `a.mjs`, with a run recorded under the key `keyOf(root)`
+   * picks; returns `mergeMain(file, content)`: `main` gets a commit on top of origin/main, which
+   * the branch then merges.
+   */
+  function keyedRun(keyOf) {
     summaryRepo({ judgeKnows: false, changed: "a.md", summary: null });
     writeFileSync(join(root, "a.mjs"), lines.join("\n") + "\n");
     git("add", "a.mjs");
     git("commit", "-q", "-m", "add a.mjs");
     git("update-ref", "refs/remotes/origin/main", "HEAD");
-    writeFileSync(join(root, "a.mjs"), [...lines.slice(0, 7), "branch"].join("\n") + "\n");
+    writeFileSync(join(root, "a.mjs"), withLine(8, "branch").join("\n") + "\n");
     git("commit", "-q", "-am", "branch changes a.mjs");
-    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash: branchHash(root) };
+    const run = { ...bundle().runs[0], transcript: `${DIR}/P1.txt`, changeHash: keyOf(root) };
     writeFileSync(
       join(root, DIR, "evidence.json"),
       JSON.stringify({ issue: 999, runs: [run], schema: 1 }),
     );
-    // `main` gets a commit on top of origin/main, which the branch then merges.
-    const mergeMain = (file, content) => {
+    return (file, content) => {
       git("switch", "-q", "-c", "probe-main", "refs/remotes/origin/main");
       writeFileSync(join(root, file), content);
       git("add", file);
@@ -305,14 +319,31 @@ describe("check: summary.md", () => {
       git("branch", "-q", "-D", "probe-main");
       git("merge", "-q", "--no-edit", "refs/remotes/origin/main");
     };
+  }
+
+  it("changeHash with the content key: current after an unrelated main commit, stale after a merge that changes a branch file", () => {
+    const mergeMain = keyedRun((dir) => branchKeys(dir).content);
     mergeMain("unrelated.mjs", "x\n");
     expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
-    mergeMain("a.mjs", ["main", ...lines.slice(1)].join("\n") + "\n");
+    mergeMain("a.mjs", withLine(1, "main").join("\n") + "\n");
     expect(readFileSync(join(root, "a.mjs"), "utf8")).toBe(
       ["main", ...lines.slice(1, 7), "branch"].join("\n") + "\n",
     );
     const result = check(root, {});
     expect(result.status).toBe("fail");
-    expect(result.output).toContain("P1: stale, files this branch changes differ");
+    expect(result.output).toContain("P1: stale, the branch's own change differs");
+  });
+
+  it("branch change key: a change-key run stays current after main changes another part of a branch file, not after an edit in its context", () => {
+    const mergeMain = keyedRun((dir) => branchKeys(dir).change);
+    mergeMain("a.mjs", withLine(1, "main").join("\n") + "\n");
+    expect(check(root, {})).toEqual({ status: "pass", output: "1 proof runs current" });
+    mergeMain("a.mjs", ["main", ...lines.slice(1, 5), "main six", "7", "8"].join("\n") + "\n");
+    expect(readFileSync(join(root, "a.mjs"), "utf8")).toBe(
+      ["main", ...lines.slice(1, 5), "main six", "7", "branch"].join("\n") + "\n",
+    );
+    const result = check(root, {});
+    expect(result.status).toBe("fail");
+    expect(result.output).toContain("P1: stale, the branch's own change differs");
   });
 });
