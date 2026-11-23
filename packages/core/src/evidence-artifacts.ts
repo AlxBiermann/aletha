@@ -201,8 +201,11 @@ export function chapterFileRefusal(
   }
 }
 
-/** `text` parsed as a chapter file; throws a `VideoChaptersError` with one line per problem. */
-function parseChapterText(text: string): VideoChapters {
+/**
+ * `text` parsed as a chapter file; throws a `VideoChaptersError` with one line per problem. Also
+ * read by `trellis evidence page` (`evidence-page.ts`), which checks the file again at build time.
+ */
+export function parseChapterText(text: string): VideoChapters {
   let input: unknown;
   try {
     input = JSON.parse(text);

@@ -11,15 +11,17 @@ import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
 import { Command } from "commander";
 import { UsageError, parseRunArgs } from "./args.ts";
 import { registerArtifacts } from "./artifacts.ts";
+import { removePage, writePage } from "./page.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
-import { EvidenceFailure, sourceHash, ticketBranch } from "./repo.ts";
+import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   trellis evidence rerun [--check]
   trellis evidence summary
-  trellis evidence artifacts <P-id>`;
+  trellis evidence artifacts <P-id>
+  trellis evidence page`;
 
 /** The refusal off a ticket branch; `pattern` is `<branchPrefix><N>-…`. */
 function noBranch(pattern: string): string {
@@ -157,6 +159,14 @@ function summarizeEvidence(): number {
   return 0;
 }
 
+/** Writes the page of the registered media; a page left by an earlier build goes first. */
+function buildEvidencePage(): number {
+  const { issue, root } = ticketRepo();
+  removePage(root, issue);
+  console.log(writePage(root, issue, loadRuns(root, issue), shortHead(root)));
+  return 0;
+}
+
 /** Runs one subcommand; refusals and usage errors are printed and exit 1. */
 function exitCodeOf(name: string, action: () => number): number {
   try {
@@ -175,7 +185,7 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `trellis evidence run|rerun|summary|artifacts`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `trellis evidence run|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
  * ancestor command.
  */
@@ -216,6 +226,14 @@ export function evidenceCommand(): Command {
     .argument("[P-id]", "the proof id whose transcript names the files")
     .action((id: string | undefined) => {
       process.exitCode = exitCodeOf("artifacts", () => registerEvidenceArtifacts(id));
+    });
+  evidence
+    .command("page")
+    .description(
+      "write one self-contained HTML page with the registered videos, chapters, screenshots and traces to .trellis/.cache/evidence/<N>/evidence-<N>.html",
+    )
+    .action(() => {
+      process.exitCode = exitCodeOf("page", buildEvidencePage);
     });
   return evidence;
 }

@@ -1,0 +1,2 @@
+11:   `node packages/cli/src/bin.ts evidence artifacts P<n>`, then build the page with
+12:   `node packages/cli/src/bin.ts evidence page` and open the file it prints: what you see there is
