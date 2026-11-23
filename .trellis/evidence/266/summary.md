@@ -13,7 +13,7 @@ Until now only the root lockfile was checked against the npm advisory database; 
 
 ## After merge
 
-- none
+none
 
 ## Risks and deviations
 
