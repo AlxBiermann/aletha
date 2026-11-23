@@ -830,6 +830,30 @@ describe("signal", () => {
     expect(code).toBe(1);
   });
 
+  it("a stop requested while the end-of-PR check waits for GitHub: the update is not judged early, the run stops", async () => {
+    const w = world();
+    const gh = github(w, {
+      5: { name: "agent/5-five", files: { "five.txt": "5\n" }, sim: { dismiss: true } },
+      6: { name: "agent/6-six", files: { "six.txt": "6\n" } },
+    });
+    let reviewsAtStop;
+    const hook = (state, ticks) => {
+      // Someone closes the PR 10 s after the update; the end-of-PR check waits for GitHub.
+      if (ticks === 1) state.views[5].state = "CLOSED";
+      if (ticks === 3) reviewsAtStop = state.calls.filter((c) => c.includes("/reviews")).length;
+    };
+    const { said, code, state } = await runLoop(w, gh, [5, 6], { hook, stopAt: 3 });
+    expect(state.calls.filter((c) => c.includes("/reviews"))).toHaveLength(reviewsAtStop);
+    expect(said).not.toContainEqual(expect.stringMatching(/GitHub dismissed/));
+    expect(lastLines(said, 4)).toEqual([
+      "keep-current: stopped: SIGTERM",
+      "keep-current: 0 merged, 0 skipped, 2 still waiting, 0 left alone",
+      "  PR #5: still waiting: update not confirmed: the run stopped on SIGTERM",
+      "  PR #6: still waiting: not reached",
+    ]);
+    expect(code).toBe(1);
+  });
+
   it("a stop requested right after a PR merged: the next PR is not reached and never read", async () => {
     const w = world();
     const gh = github(w, {

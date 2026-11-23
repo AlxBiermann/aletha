@@ -168,6 +168,11 @@ async function finalHold(r, c) {
   if (!c.held) return;
   const rest = c.updatedAt + HOLD_SETTLE_MS - r.ops.now();
   if (rest > 0) await r.ops.sleep(rest);
+  // A signal ends the sleep early; judging now could blame GitHub for a review it is still moving.
+  const signal = r.ops.stopRequested();
+  if (signal !== null) {
+    throw new RunStop(signal, `update not confirmed: the run stopped on ${signal}`);
+  }
   try {
     holdSettled(r, c, readView(r.repo, c.n), { now: true });
   } catch (error) {
