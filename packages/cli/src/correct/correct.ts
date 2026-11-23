@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   CORRECTIONS_PATH,
@@ -109,16 +118,32 @@ function readQueue(queue: Queue): { text: string; entries: Correction[] } {
 }
 
 /**
+ * The file a write of `path` replaces: an existing queue's real path (through a symlink) with its
+ * permission bits, else `path` itself.
+ */
+function writeTarget(path: string): { path: string; mode: number | null } {
+  try {
+    const real = realpathSync(path);
+    return { path: real, mode: statSync(real).mode & 0o7777 };
+  } catch {
+    return { path, mode: null };
+  }
+}
+
+/**
  * Writes the queue as `existing` plus `entries`, creating it and its directory when missing: once,
- * through a temp file next to it renamed over it, so a failed write leaves the queue as it was.
+ * through a temp file next to it renamed over it (a symlinked queue's target, keeping its mode),
+ * so a failed write leaves the queue as it was.
  */
 function append(queue: Queue, existing: string, entries: readonly Correction[]): void {
   if (entries.length === 0) return;
-  const temp = `${queue.path}.${String(process.pid)}.tmp`;
+  const target = writeTarget(queue.path);
+  const temp = `${target.path}.${String(process.pid)}.tmp`;
   try {
-    mkdirSync(dirname(queue.path), { recursive: true });
+    mkdirSync(dirname(target.path), { recursive: true });
     writeFileSync(temp, existing + queueAppendix(existing, entries));
-    renameSync(temp, queue.path);
+    if (target.mode !== null) chmodSync(temp, target.mode);
+    renameSync(temp, target.path);
   } catch (error) {
     rmSync(temp, { force: true });
     throw new CorrectFailure([

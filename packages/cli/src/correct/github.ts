@@ -48,7 +48,7 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
     const reason =
       (error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : String(error);
     throw new Refusal([
-      `${COMMAND}: cannot read --github ${file}: ${reason}`,
+      `${COMMAND}: cannot read --github ${file}: ${reason}; nothing written`,
       `fix: write it with \`trellis correct fetch --since ${since} --out ${file}\``,
     ]);
   }
@@ -58,6 +58,7 @@ function readSnapshot(file: string, since: string): CorrectionSnapshot {
   } catch (error) {
     throw new Refusal([
       `${COMMAND}: --github ${file} is not JSON: ${String(error)}; nothing written`,
+      `fix: write it again with \`trellis correct fetch --since ${since} --out ${file}\``,
     ]);
   }
   try {

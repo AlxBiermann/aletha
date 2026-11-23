@@ -57,7 +57,8 @@ status: verified
   whose `source` is already in the queue is skipped, whatever that entry's class (also one
   collected before `unclassified`, with class `revert` or `workaround-comment`), so a second run
   over the same range adds nothing and a dismissed signal stays dismissed. The queue is written
-  once per run, through a temp file renamed over it. It prints the `skipped …` lines, one
+  once per run (`add` too), through a temp file renamed over it; a symlinked queue is written at
+  its target, which keeps its permission bits. It prints the `skipped …` lines, one
   `+ <class> <source>` line per added entry and the summary
   `correct collect: <n> entries added to <file> (<r> revert, <w> workaround comment, <f> review finding), <k> already queued; main since <date>`.
 - `correct collect --since <date> --github <snapshot>` also reads a snapshot of `correct fetch`

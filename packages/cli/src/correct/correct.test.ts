@@ -1,12 +1,16 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -218,6 +222,29 @@ describe("trellis correct add", () => {
       "dismissed",
     ]);
     expect(stage0.lintCorrections(queue)).toEqual([]);
+  });
+
+  it("P1: writes through a symlinked queue to its target, keeping the target's mode, no temp file left", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "real.jsonl"), `${entry("flaky-test", SOURCE)}\n`);
+    chmodSync(join(dir, "real.jsonl"), 0o640);
+    symlinkSync("real.jsonl", join(dir, "q.jsonl"));
+    const { result } = add(
+      dir,
+      "--file",
+      "q.jsonl",
+      "--class",
+      "x",
+      "--source",
+      "s",
+      "--note",
+      "n",
+    );
+    expect(result.code).toBe(0);
+    expect(lstatSync(join(dir, "q.jsonl")).isSymbolicLink()).toBe(true);
+    expect(lines(read(join(dir, "real.jsonl")))).toHaveLength(2);
+    expect(statSync(join(dir, "real.jsonl")).mode & 0o777).toBe(0o640);
+    expect(readdirSync(dir).sort()).toEqual(["q.jsonl", "real.jsonl"]);
   });
 });
 
@@ -956,13 +983,13 @@ describe("trellis correct collect --github", () => {
     );
     expect(refused(repo, "missing.json")).toBe(
       [
-        "correct collect: cannot read --github missing.json: no such file",
+        "correct collect: cannot read --github missing.json: no such file; nothing written",
         "fix: write it with `trellis correct fetch --since 2026-11-10 --out missing.json`",
         "",
       ].join("\n"),
     );
     expect(refused(repo, "text.json")).toMatch(
-      /^correct collect: --github text\.json is not JSON: SyntaxError: .*; nothing written\n$/,
+      /^correct collect: --github text\.json is not JSON: SyntaxError: .*; nothing written\nfix: write it again with `trellis correct fetch --since 2026-11-10 --out text\.json`\n$/,
     );
   });
 
