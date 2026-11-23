@@ -357,4 +357,33 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     git(root, "update-ref", "-d", BASE_REF);
     expect(configChanged(root)).toBe(false);
   });
+
+  it("admit: a config absent at the merge base and added on the branch counts as changed", () => {
+    const root = judged();
+    git(root, "rm", "-q", RATCHET_CONFIG);
+    git(root, "commit", "-q", "-m", "drop the config");
+    git(root, "update-ref", BASE_REF, "HEAD");
+    copyFileSync(join(ROOT, RATCHET_CONFIG), join(root, RATCHET_CONFIG));
+    expect(configChanged(root)).toBe(false);
+    git(root, "add", RATCHET_CONFIG);
+    expect(configChanged(root)).toBe(true);
+  });
+
+  it("admit: lines of admitted rules pass only when the base line follows them", () => {
+    const ok = "ratchet ok: 1 file(s) linted, 1 violation(s) within the baseline b";
+    const admitted =
+      "ratchet base: new rule r admitted: 1 count(s) in 1 file(s), not in m's baseline";
+    const judgedBy = (lines) => {
+      const tools = tempDir();
+      write(tools, BUNDLE, `console.log(${JSON.stringify(lines.join("\n"))});\n`);
+      write(tools, PLUGIN_BUNDLE, readFileSync(join(ROOT, PLUGIN_BUNDLE), "utf8"));
+      return check(judged(), tools);
+    };
+    const red = judgedBy([ok, admitted]);
+    expect(red.status).toBe("fail");
+    expect(red.output).toContain("exited 0 without its result lines");
+    expect(judgedBy([ok, admitted, admitted, "ratchet base ok: b is within m"])).toEqual({
+      status: "pass",
+    });
+  });
 });

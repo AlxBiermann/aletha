@@ -22,8 +22,9 @@ status: verified
   position, severity, rule id, message id and text, on every fixture of
   `fixtures/eslint-plugin/node/`.
 - The bundle lags the sources by design: a plugin change without a promote leaves the bundle as it
-  was; `pnpm promote --check` names it (`tools/vendor/eslint-plugin.mjs differs …`). A gate config
-  that loads the bundle (#171) sees the promoted plugin, never the judged tree's `packages/`.
+  was; `pnpm promote --check` names it (`tools/vendor/eslint-plugin.mjs differs …`). The gate
+  config that loads the bundle (`eslint.config.ratchet.js`, #171) sees the promoted plugin, never
+  the judged tree's `packages/`.
 
 ## How to get to it (user POV)
 
@@ -40,7 +41,8 @@ A gate config imports the bundle instead of the sources:
 From the repo root,
 `pnpm exec eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs fixtures/eslint-plugin/node/timers.ts`
 prints the same four `trellis/no-imperative-timers` errors as the source config of
-`eslint-node-preset` and exits 1. This repo's own lint does not load the bundle yet; #171 does.
+`eslint-node-preset` and exits 1. In this repo the gate check `ratchet` loads the bundle through
+`TRELLIS_ESLINT_PLUGIN` (#171).
 
 ## Driving it with the CLI harness
 

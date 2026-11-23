@@ -17,7 +17,7 @@
 // `ratchet update`: it lowers the baseline after violations were fixed (`--init` creates it); on a
 // branch whose config differs from the merge base it admits the new rules' counts instead, and
 // refuses when no rule is new.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BASE_REF, runBundle } from "../../lib/bundle.mjs";
@@ -29,7 +29,7 @@ export const RATCHET_CONFIG = "eslint.config.ratchet.js";
 /** The baseline, relative to the judged tree. */
 export const BASELINE = ".trellis/baseline.json";
 /** The variable naming the plugin bundle `eslint.config.ratchet.js` imports. */
-export const PLUGIN_ENV = "TRELLIS_ESLINT_PLUGIN";
+const PLUGIN_ENV = "TRELLIS_ESLINT_PLUGIN";
 const ADMIT = "--admit-new-rules";
 const LINTED = ["packages", "tools"];
 const OK =
@@ -38,16 +38,16 @@ const SLACK = /^ratchet ok: .*; \d+ count\(s\) below it/m;
 const USAGE = "usage: node tools/gate/checks/ratchet.mjs update [--init]";
 
 /**
- * Whether the judged tree's threshold config (working tree included) differs from the one at its
- * merge base with `BASE_REF`; a config absent there counts as changed. Without a merge base it is
- * `false`: nothing is admitted, and `ratchet check --base` reports the missing ref itself.
+ * Whether git sees the judged tree's threshold config (working tree included) differ from the one
+ * at its merge base with `BASE_REF` (`git diff --quiet`, exit 1); a tracked config absent there
+ * counts as changed. Anything else, a missing merge base or a git error, is `false`: nothing is
+ * admitted, and `ratchet check --base` reports a missing ref itself.
  */
 export function configChanged(root) {
   const base = run("git", ["merge-base", "HEAD", BASE_REF], { cwd: root });
   if (base.code !== 0) return false;
-  const shown = run("git", ["show", `${base.stdout.trim()}:${RATCHET_CONFIG}`], { cwd: root });
-  if (shown.code !== 0) return true;
-  return shown.stdout !== readFileSync(join(root, RATCHET_CONFIG), "utf8");
+  const args = ["diff", "--quiet", "--no-ext-diff", base.stdout.trim(), "--", RATCHET_CONFIG];
+  return run("git", args, { cwd: root }).code === 1;
 }
 
 /**
