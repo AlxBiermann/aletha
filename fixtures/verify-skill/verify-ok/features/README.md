@@ -11,7 +11,7 @@ Frontmatter:
 
 - `covers`: non-empty list of repo-relative globs of the files that implement the feature.
 - `last_verified`: ISO date (`YYYY-MM-DD`) of the last passing drive.
-- `status`: `verified`, `draft` or `stale`. Only a recorded passing drive sets `verified`.
+- `status`: `verified`, `draft` or `stale`. Only `trellis verify drive <id> --record` sets `verified`, after a pass, together with the run record `<id>.run.json` beside the map; `trellis verify lint` refuses `verified` without a record of the current files.
 
 Body: exactly these H2 sections, in this order, none empty:
 

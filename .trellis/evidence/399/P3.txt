@@ -1,0 +1,8 @@
+✔ P1 exit 0 → .trellis/evidence/999/P1.txt
+evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one
+usage:
+  trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
+  trellis evidence rerun [--check | --refresh]
+  trellis evidence summary
+  trellis evidence artifacts <P-id>
+  trellis evidence page

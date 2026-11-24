@@ -1,4 +1,7 @@
 import type { Command } from "commander";
+import packageJson from "../../package.json" with { type: "json" };
+import { applyRecord, recordHashes } from "./record.ts";
+import type { RecordRequest } from "./record.ts";
 import { printVerdict, runVerify } from "./run.ts";
 import { resolveTarget } from "./target.ts";
 import type { TargetOptions, VerifyTarget } from "./target.ts";
@@ -14,9 +17,10 @@ export function target(name: string, options: TargetOptions): VerifyTarget | nul
   return null;
 }
 
-/** Options of `doctor` and `drive`. */
+/** Options of `doctor` and `drive`; `record` is `drive`'s alone. */
 export interface RunOptions extends TargetOptions {
   timeout: string;
+  record?: boolean;
 }
 
 /** Adds `--timeout <seconds>` to `doctor` and `drive`. */
@@ -56,6 +60,23 @@ export async function verifyRun(
     return 1;
   }
   const cli = { node: process.execPath, script };
+  const request = recordRequest(found, feature, options);
   const result = await runVerify(found, { feature, timeoutSeconds: Number(options.timeout), cli });
-  return printVerdict(result, ids.length);
+  const verdict = request === null ? result.verdict : applyRecord(result.verdict, request);
+  return printVerdict({ ...result, verdict }, ids.length);
+}
+
+/**
+ * What `drive --record` writes from, or null without `--record`. The hashes are taken before the
+ * run, so a record names the files as they were run; the date is the UTC day.
+ */
+function recordRequest(
+  found: VerifyTarget,
+  feature: string | null,
+  options: RunOptions,
+): RecordRequest | null {
+  if (feature === null || options.record !== true) return null;
+  const date = new Date().toISOString().slice(0, 10);
+  const before = recordHashes(found.skill, feature);
+  return { skill: found.skill, feature, before, date, version: packageJson.version };
 }

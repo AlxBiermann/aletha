@@ -58,6 +58,18 @@ export interface MarkdownLint {
   findings: FeatureMapFinding[];
 }
 
+/** A Markdown file's frontmatter as `readFrontmatter` parsed it, before any schema. */
+export interface FrontmatterRead {
+  /** The parsed keys; null when the block is missing or not closed. */
+  fields: Readonly<Record<string, unknown>> | null;
+  /** 1-based line of each key. */
+  keyLines: ReadonlyMap<string, number>;
+  /** The parser's findings (a missing or open block, unsupported lines, duplicate keys), by line. */
+  findings: FeatureMapFinding[];
+  /** 1-based line where the body starts: after the closing `---`, or 1 without a block. */
+  bodyLine: number;
+}
+
 /** A section whose title is exactly `label`. */
 export function exactSection(label: string): RequiredSection {
   return { label, matches: (title) => title === label };
@@ -290,6 +302,20 @@ function splitLines(text: string): string[] {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
   return lines;
+}
+
+/**
+ * Reads the frontmatter of a Markdown file with the parser every Markdown contract here uses (a
+ * YAML subset), without a schema: what `map lint`, `verify lint` and `skills lint` all read.
+ */
+export function readFrontmatter(text: string): FrontmatterRead {
+  const fm = parseFrontmatter(splitLines(text));
+  return {
+    fields: fm.data,
+    keyLines: fm.keyLines,
+    findings: fm.findings,
+    bodyLine: fm.bodyStart + 1,
+  };
 }
 
 const coversSchema = frontmatterSchema.pick({ covers: true });

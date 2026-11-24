@@ -10,6 +10,7 @@ covers:
   - "packages/cli/src/verify-skill/output*"
   - "packages/cli/src/verify-skill/process*"
   - "packages/cli/src/verify-skill/ps*"
+  - "packages/cli/src/verify-skill/record*"
   - "packages/cli/src/verify-skill/run*"
   - "packages/cli/src/verify-skill/scope*"
   - "packages/cli/src/verify-skill/start*"
@@ -25,7 +26,8 @@ status: verified
 ## Sub-features
 
 - `trellis verify list` prints one line `<id>\t<status>` per feature map of a verify skill, sorted
-  by id, the status from the map's frontmatter.
+  by id, the status from the map's frontmatter; a map marked `verified` without a matching run
+  record shows as `unrecorded`.
 - `trellis verify doctor` imports `app.mjs` and every driver in a child process, reports each
   missing export with its fix (`app.mjs: no exported function "launch"; …`,
   `drivers/<id>.mjs: no default export function; …`), then calls the skill's `doctor(ctx)`;
@@ -60,6 +62,13 @@ status: verified
   SIGKILL), one line per group and dir, sorted, then
   `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`; `--dry-run` prints
   `would stop …`/`would remove …` and changes nothing.
+- `trellis verify drive <feature> --record` (#370) hashes `app.mjs`, the driver and the map before
+  the run. After a pass with the files unchanged it writes `features/<feature>.run.json` (a temp
+  file and a rename) and sets the map's `status: verified` and `last_verified` in place, every
+  other byte kept: `recorded features/<id>.run.json: features/<id>.md is verified, last_verified <date>`.
+  After a failure or timeout it removes the record first, then sets `status: draft`:
+  `features/<id>.md is a draft; removed features/<id>.run.json` (or `no record`). A file changed
+  during the run fails the step `record`. Record findings of `verify lint` do not stop a run.
 
 ## How to get to it (user POV)
 
@@ -86,7 +95,12 @@ shown as `| verify drive counter: ok`, and the temp dir must be gone. `verify-sl
 a killed run: a copy whose driver waits forever is driven with `TMPDIR` set to a scratch dir and
 killed with SIGKILL once it printed `| driving`; `ps` must list the server's group,
 `cleanup --dry-run` must list it and leave it running, `cleanup` must stop it and remove the
-run's dir, and `ps` must then list no process of that group.
+run's dir, and `ps` must then list no process of that group. Right after the pass and the failure,
+`drive --record` runs in a copy through the real browser: the pass prints the `recorded …` line
+and `list` shows `counter\tverified`; an edit to `app.mjs` turns it to `unrecorded`; a recorded
+drive against the broken page prints
+`features/counter.md is a draft; removed features/counter.run.json`, the record is gone and
+`list` shows `counter\tdraft`.
 
 ## Gotchas
 
@@ -114,3 +128,9 @@ run's dir, and `ps` must then list no process of that group.
   that it holds nothing any more: a connection it held is closed by the kernel and its port is
   free.
 - `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.
+- `packages/core/src/verify-skill.ts`, which this map covers, also holds the lint of
+  `verify lint` (its `name` and `description` rules come from `skill.ts`): a change there drifts
+  this map too; drive both features.
+- The record's `date` is the UTC day of the run, also written as the map's `last_verified`; the
+  committed fixture `verify-ok` stays a draft (a committed record would go stale with every
+  fixture edit), so every recorded drive runs in a copy.

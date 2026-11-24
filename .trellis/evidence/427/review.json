@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 427,
+  "reviewer": "omp task Ticket427.Review427",
+  "changedHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 270,
+      "summary": "The ordering of verify lint's findings within a line changed beyond the message text: the `verify-` prefix finding now comes after the folder-equality finding (it came before), and the `description` rule now comes after placeholder findings on line 3 (`placeholder \"<app>\"`, `placeholder \"TODO\"`, then the Use-when rule, where it used to come first). The summary says only the messages change; record this reordering under 'Risks and deviations', or merge the rules ahead of lint.findings before the stable sort to keep the old order.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/427/summary.md",
+      "line": 3,
+      "summary": "'Only those two messages of verify lint change' claims more than the diff does: verify lint now also refuses a `verify-` name longer than 64 characters, which it accepted before (e.g. `name: verify-` plus 60 characters gives '`name` has 67 characters, at most 64 allowed'); add this new rejection to 'Changes' or 'Risks and deviations'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill.test.ts",
+      "line": 306,
+      "summary": "The one constraint verify lint newly enforces (`name` at most 64 characters) has no rejecting test in verify-skill.test.ts, and the parity test leaves it out; add `[\"verify-\" + \"a\".repeat(60), SKILL_MD.replace(\"name: verify-web\", ...)]` to the `defects` list (skills lint gives exactly one finding there too).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 20,
+      "summary": "The contract table still describes the `name` rule without the 64-character limit and does not say the name and description rules come from `skill.ts`; add 'at most 64 characters' (here, or in a follow-up, since docs/ is outside the ticket's Scope).",
+      "resolution": "ticket:#442"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/427/evidence.json",
+      "line": null,
+      "summary": "evidence.json records P1–P5 but not P6 (`pnpm gate --phase static`), which the ticket's criteria include; record P6 once review.json exists (the gate is otherwise green: every static check except `review` passes).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/427/evidence.json",
+      "line": null,
+      "summary": "P1–P5 were recorded at e31c757 and `pnpm gate --phase static` at 4c525da now marks all five as stale (changeHash differs). Run `node tools/evidence.mjs rerun` before capturing P6; the gate already enforces this, so it is not a bypass.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -76,8 +76,10 @@ status: verified
   changes in the window, or below the minimum sample), the unresolved reverts, and one
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
   snapshot; tokens: no data source; see #256).
-- Text, CSV and JSON render the same computed rows. `readSummary` from
-  `packages/cli/src/metrics/index.ts` returns those rows to other modules (`trellis level`).
+- Text, CSV and JSON render the same computed rows. `readSummary` in
+  `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it once
+  another module imports it (`trellis level`, #23), since `gate:dead-code` rejects an unread
+  re-export (#114).
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),

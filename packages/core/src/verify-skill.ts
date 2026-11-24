@@ -1,7 +1,15 @@
 import { z } from "zod";
-import { exactSection, lintFeatureMap, lintMarkdownContract } from "./feature-map.ts";
+import {
+  exactSection,
+  lintFeatureMap,
+  lintMarkdownContract,
+  readFrontmatter,
+} from "./feature-map.ts";
 import type { MarkdownContract } from "./feature-map.ts";
+import { SKILL_NAME, skillFrontmatterRules } from "./skill.ts";
+import type { SkillRuleFinding } from "./skill.ts";
 
+export * from "./verify-skill-record.ts";
 export * from "./verify-skill-run.ts";
 
 /** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */
@@ -26,22 +34,6 @@ export const VERIFY_SKILL_FILES = {
   app: "app.mjs",
   readme: "features/README.md",
 } as const;
-
-/** Frontmatter of a verify skill's `SKILL.md`; other keys are allowed and not checked. */
-export const verifySkillFrontmatterSchema = z.object({
-  name: z
-    .string()
-    .regex(VERIFY_SKILL_NAME, `must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`),
-  description: z
-    .string()
-    .min(1, "must say what the skill verifies and when to use it")
-    .max(1024, "must be at most 1024 characters")
-    .refine((text) => text.includes("Use when"), {
-      message: 'must say when to use the skill in a sentence starting "Use when"',
-    }),
-});
-
-export type VerifySkillFrontmatter = z.infer<typeof verifySkillFrontmatterSchema>;
 
 /**
  * One entry of a skill folder as the caller read it, without following symlinks: `path` is POSIX
@@ -93,25 +85,20 @@ export interface VerifySkillLint {
   findings: VerifySkillFinding[];
 }
 
-const SKILL_MD: MarkdownContract<VerifySkillFrontmatter> = {
-  frontmatter: verifySkillFrontmatterSchema,
+/**
+ * The sections and placeholders of a verify skill's `SKILL.md`; its `name` and `description` are
+ * checked by the rules of `skill.ts`, so the schema here is open.
+ */
+const SKILL_MD: MarkdownContract<unknown> = {
+  frontmatter: z.unknown(),
   sections: VERIFY_SKILL_SECTIONS.map(exactSection),
   kind: "a verify skill's SKILL.md",
-};
-
-/** Only the frontmatter of a map, parsed by the map lint's reader; the map's findings come apart. */
-const MAP_FIELDS: MarkdownContract<unknown> = {
-  frontmatter: z.unknown(),
-  sections: [],
-  kind: "a feature map",
 };
 
 /** The `status` of a map's frontmatter, or null when it holds no valid one. */
 function mapStatus(text: string | undefined): VerifyFeatureStatus | null {
   if (text === undefined) return null;
-  const parsed = featureStatusSchema.safeParse(
-    lintMarkdownContract(text, MAP_FIELDS).fields?.status,
-  );
+  const parsed = featureStatusSchema.safeParse(readFrontmatter(text).fields?.status);
   return parsed.success ? parsed.data : null;
 }
 
@@ -264,20 +251,29 @@ function requiredFindings(
   return findings;
 }
 
+/** The verify skill's own `name` rule on a kebab-case name: `verify-` and the app name. */
+function verifyNameRule(name: unknown): SkillRuleFinding[] {
+  if (typeof name !== "string" || !SKILL_NAME.test(name) || VERIFY_SKILL_NAME.test(name)) return [];
+  const message = `\`name\` "${name}" must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`;
+  return [{ key: "name", message }];
+}
+
+/**
+ * The findings of `SKILL.md`: the `name` and `description` rules of `skill.ts` (the words
+ * `skills lint` prints) at their key's line, the prefix rule first, then the parser's, the sections
+ * and placeholders. The group's stable sort by line keeps that order within a line.
+ */
 function skillMdFindings(text: string | undefined, folder: string): VerifySkillFinding[] {
   if (text === undefined) return [];
   const file = VERIFY_SKILL_FILES.skill;
   const lint = lintMarkdownContract(text, SKILL_MD);
   const findings = lint.findings.map(({ line, message }) => ({ file, line, message }));
-  const name = lint.fields?.name;
-  if (typeof name === "string" && name !== folder) {
-    findings.push({
-      file,
-      line: lint.keyLines.get("name") ?? 1,
-      message: `name "${name}" must equal the folder name "${folder}"; rename one of them`,
-    });
-  }
-  return findings;
+  if (lint.fields === null) return findings;
+  const rules = [
+    ...verifyNameRule(lint.fields.name),
+    ...skillFrontmatterRules(lint.fields, folder),
+  ].map(({ key, message }) => ({ file, line: lint.keyLines.get(key) ?? 1, message }));
+  return [...rules, ...findings];
 }
 
 function mapFindings(

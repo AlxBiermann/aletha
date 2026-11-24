@@ -9,7 +9,11 @@ export function driveCommand(): Command {
     .description(
       "drive one feature of a verify skill: doctor, launch, its driver, stop; the last line is `verify drive <feature>: ok` or `verify drive <feature>: failed`",
     )
-    .argument("<feature>", "the feature id: its map is features/<id>.md");
+    .argument("<feature>", "the feature id: its map is features/<id>.md")
+    .option(
+      "--record",
+      "after a pass write features/<id>.run.json and mark the map verified; after a failure remove the record and mark the map a draft",
+    );
   return timeoutOption(targetOptions(command)).action(
     async (feature: string, options: RunOptions) => {
       process.exitCode = await verifyRun("drive", feature, options);

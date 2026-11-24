@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 114,
+  "reviewer": "omp task Ticket114.Review114",
+  "changedHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "tools/gate/checks/dead-code-graph.mjs",
+      "line": 135,
+      "summary": "An export is treated as used by its own module if its name appears anywhere in the file, including inside its own declaration and in JSDoc comments, even in .ts files where TypeScript ignores JSDoc types. So `export function dead(n){ return dead(n); }`, a self-referencing `export interface DeadTree { kids: DeadTree[] }`, and `/** @type {typeof x} */ export const x = 1;` in a .ts file are all missed (probed in a --git copy: dead-code, lint, typecheck and format stayed green; only a `{@link}` probe was caught). That makes a JSDoc comment work as the inline ignore the ticket forbids. Fix: count only references outside the export's own declaration and its JSDoc, and ignore JSDoc type references and `import()` types in .ts/.tsx files (dead-code-parse.mjs:139,155); add rejecting tests for each of the three forms.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/dead-code.test.mjs",
+      "line": null,
+      "summary": "Some validation rules have no rejecting test: `analysed: a glob is not a string` (dead-code.mjs:36), entry data that is `null` or not an object (`not an object`), and an entry missing `glob` or `kind` (only a missing `reason` and a non-object item are tested). Add one rejecting case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/dead-code-graph.mjs",
+      "line": 146,
+      "summary": "The check is green when it judged nothing: an `analysed` glob that matches no file, or an empty `analysed` list, is accepted without a finding, and the pass line counts all paths, not the judged files. Report a stale `analysed` glob like the stale entry and skipped globs, and fail when zero files are judged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/dead-code-parse.mjs",
+      "line": null,
+      "summary": "CommonJS exports (`module.exports = …`, `exports.x = …`) are never recorded, so a .cjs/.js module under packages/ or tools/ is only judged as a whole file and its unused exports can never be reported. This is not documented. Either parse these assignments as exports or reject CommonJS files in the analysed globs (fail closed), and document the choice.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/114/summary.md",
+      "line": 7,
+      "summary": "Ticket item 6 requires the PR to report three timed runs, but the summary only says 'about half a second'. Its 'Lenient by design' note (line 40) names only shadowed names, not exports hidden by their own declaration or by JSDoc. Add the three timings and fix the leniency note to match the code.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/dead-code.json",
+      "line": 106,
+      "summary": "The `test` entry `packages/**/*.test.ts` is wider than vitest's include `packages/*/src/**/*.test.ts`, so a `*.test.ts` file outside `src/` counts as a live test root that never runs. Also, `.agents/skills/*/scripts/*.mjs` (line 151) matches `doctor.test.mjs`, so that test file counts as a production importer. Make the test glob match vitest's include and exclude test files from the importer glob.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/criteria.test.mjs",
+      "line": 14,
+      "summary": "The same `criteriaHash = (text) => textHash(normaliseCriteria(text))` line is now copied into three test files (criteria, coverage, scenarios). Keep a single copy (for example in the existing `body-fixture.mjs` support helper) or call `frozen-criteria.mjs`'s path.",
+      "resolution": "wontfix: one-line local helpers keep each test self-contained; a shared copy would add an export to body-fixture.mjs, outside this ticket's Scope (the reviewer accepted this)"
+    },
+    {
+      "severity": "major",
+      "file": "tools/gate/checks/dead-code-parse.mjs",
+      "line": 184,
+      "summary": "An export is kept when another declaration in its module references it, even if that declaration is itself dead. So dead exports in a reference cycle are never reported: `export function deadA(){ return keepA; } function keepA(){ return deadA; }` and `export const deadB = () => deadC; export const deadC = () => deadB;` both stay green. Natural mutual recursion hides the same way, and it reopens round 1's blocker with one extra hop. Fix: per module, compute which top-level declarations are live, starting from top-level statements that are not declarations plus the exports other modules use, and following references between declaration spans; then report the exports that are not live. Add tests for the export–private-helper cycle and the export–export cycle.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/checks/dead-code-parse.mjs",
+      "line": 157,
+      "summary": "`isCommonJsExport` only matches `module.exports = …`, `exports.x = …` and `module.exports.x = …`. A reached `tools/lib/probe-cjs.cjs` with `Object.assign(module.exports, {…})` and `exports[\"deadE\"] = 2` passed green. Fix: flag any reference to the free identifiers `module.exports` or `exports` (element access, `Object.assign`/`defineProperty` arguments), or refuse `.cjs` files under the analysed globs; add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/114/summary.md",
+      "line": 44,
+      "summary": "'the check never reports a live one' is no longer true. Since comments are no longer read, an export that a .mjs file uses only in JSDoc types (its own `@param {Foo}` or another module's `import(\"./x.mjs\").Foo`) is reported as unused. That departs from ticket item 2 ('a type annotation keeps it'), which in tools/ JavaScript means JSDoc. Fix: list this under 'Risks and deviations' and drop the claim, or adjust the wording.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
   evidenceBundlePath,
@@ -16,11 +18,12 @@ import { removePage, writePage } from "./page.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
+import { rewriteReason } from "./rewrite.ts";
 import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
-  trellis evidence rerun [--check]
+  trellis evidence rerun [--check | --refresh]
   trellis evidence summary
   trellis evidence artifacts <P-id>
   trellis evidence page`;
@@ -50,17 +53,18 @@ function loadRuns(root: string, issue: number): EvidenceBundle["runs"] {
   return bundle.runs;
 }
 
-/** Prints the result line of a run (and the tail of its output when it failed); true if it passed. */
-function report(run: EvidenceRun, output: string): boolean {
+/**
+ * Prints the result line of a run, with `note` after the transcript path (and the tail of its
+ * output when it failed); true if it passed.
+ */
+function report(run: EvidenceRun, output: string, note = ""): boolean {
   const failure = runFailure(run, output, stripVTControlCharacters);
-  if (failure === null) {
-    const exit = `exit ${String(run.exitCode)}`;
-    const pass =
-      run.expectOutput === undefined ? exit : `${exit}, output matches /${run.expectOutput}/`;
-    console.log(`✔ ${run.id} ${pass} → ${run.transcript}`);
-    return true;
-  }
-  console.log(`✖ ${run.id} ${failure} → ${run.transcript}`);
+  const exit = `exit ${String(run.exitCode)}`;
+  const pass =
+    run.expectOutput === undefined ? exit : `${exit}, output matches /${run.expectOutput}/`;
+  const line = `${failure === null ? "✔" : "✖"} ${run.id} ${failure ?? pass} → ${run.transcript}`;
+  console.log(note === "" ? line : `${line} (${note})`);
+  if (failure === null) return true;
   const lines = output.split("\n");
   if (lines.at(-1) === "") lines.pop();
   if (output.trim()) console.log(lines.slice(-TAIL_LINES).join("\n"));
@@ -118,7 +122,38 @@ function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
   return failed > 0 || stale > 0 ? 1 : 0;
 }
 
-function rerunEvidence(check: boolean): number {
+/**
+ * Runs a stored proof again and keeps the run byte-identical, transcript included, unless
+ * `rewriteReason` names a reason; then writes its transcript and returns it with the fresh exit
+ * code and keys. Prints the run's line with `transcript kept` or the reason.
+ */
+function rerunOne(
+  root: string,
+  stored: EvidenceRun,
+  refresh: boolean,
+): { run: EvidenceRun; rewritten: boolean; passed: boolean } {
+  const { exitCode, output } = executeProof(root, stored.command);
+  const current = branchChangeKey(root);
+  const storedTranscript = readFileSync(join(root, stored.transcript), "utf8");
+  const reason = rewriteReason({ stored, storedTranscript, exitCode, output, current, refresh });
+  if (reason === null) {
+    return { run: stored, rewritten: false, passed: report(stored, output, "transcript kept") };
+  }
+  const run = { ...stored, exitCode, sourceHash: sourceHash(root), changeHash: current };
+  writeTranscript(root, run.transcript, output);
+  const passed = report(run, output, `transcript rewritten: ${reason}`);
+  return { run, rewritten: true, passed };
+}
+
+/**
+ * `rerun`: runs every stored proof again and rewrites only the runs `rewriteReason` names;
+ * `evidence.json` is written only when one was rewritten. `--refresh` rewrites all; `--check`
+ * writes nothing (`checkEvidence`); the two exclude each other.
+ */
+function rerunEvidence(check: boolean, refresh: boolean): number {
+  if (check && refresh) {
+    throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
+  }
   const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
   if (issue === null) {
     if (!check) throw new EvidenceFailure(noBranch(pattern));
@@ -129,15 +164,14 @@ function rerunEvidence(check: boolean): number {
   mergeBase(root); // refuses without origin/main before any proof runs
   if (check) return checkEvidence(root, stored);
   let failed = 0;
+  let rewritten = 0;
   const runs = stored.map((r) => {
-    const { exitCode, output } = executeProof(root, r.command);
-    const keys = { sourceHash: sourceHash(root), changeHash: branchChangeKey(root) };
-    const updated = { ...r, exitCode, ...keys };
-    writeTranscript(root, updated.transcript, output);
-    if (!report(updated, output)) failed++;
-    return updated;
+    const result = rerunOne(root, r, refresh);
+    if (!result.passed) failed++;
+    if (result.rewritten) rewritten++;
+    return result.run;
   });
-  writeBundle(root, issue, runs);
+  if (rewritten > 0) writeBundle(root, issue, runs);
   if (failed > 0) {
     console.log(
       `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
@@ -220,13 +254,16 @@ export function evidenceCommand(): Command {
     });
   evidence
     .command("rerun")
-    .description("re-run every stored proof command and update the bundle")
+    .description(
+      "re-run every stored proof command; rewrite a run only when its change key, exit code or output verdict changed",
+    )
     .option(
       "--check",
       "write nothing; also fail on runs whose changeHash is not the branch's change key now (stale)",
     )
-    .action(({ check }: { check?: boolean }) => {
-      process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true));
+    .option("--refresh", "rewrite every run, also the unchanged ones")
+    .action(({ check, refresh }: { check?: boolean; refresh?: boolean }) => {
+      process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true, refresh === true));
     });
   evidence
     .command("summary")

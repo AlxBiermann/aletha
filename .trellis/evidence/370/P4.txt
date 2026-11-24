@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (changed since the recorded run: drivers/counter.mjs); run trellis verify drive counter --record
+verify lint: 1 finding(s) in verify-ok

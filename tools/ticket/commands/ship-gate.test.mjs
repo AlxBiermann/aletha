@@ -18,6 +18,7 @@ const LEFT_TO_CI = [
   "typecheck",
   "test",
   "boundaries",
+  "dead-code",
   "repo-files",
   "secrets",
   "actions-pinned",
