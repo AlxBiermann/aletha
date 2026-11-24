@@ -15,13 +15,14 @@ Cleanup, Helpers and a seed feature map (PRD J1 steps 3 and 4). Trellis has no m
 
 A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 
-| Path                 | Rule                                                                                                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SKILL.md`           | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`; `description` of 1 to 1024 characters containing `Use when`. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
-| `app.mjs`            | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`trellis verify doctor` checks the exports).                                                                                                                                                      |
-| `features/README.md` | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                     |
-| `features/<id>.md`   | At least one; `<id>` kebab-case; each valid by the feature-map rules of `trellis map lint`. Other files in `features/` are allowed (the run record of #370).                                                                                                |
-| `drivers/<id>.mjs`   | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
+| Path                     | Rule                                                                                                                                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SKILL.md`               | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`; `description` of 1 to 1024 characters containing `Use when`. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
+| `app.mjs`                | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`trellis verify doctor` checks the exports).                                                                                                                                                      |
+| `features/README.md`     | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                     |
+| `features/<id>.md`       | At least one; `<id>` kebab-case; each valid by the feature-map rules of `trellis map lint`. `status: verified` only with a matching run record (below). Other files in `features/` are allowed.                                                             |
+| `features/<id>.run.json` | The run record of a feature (#370), written only by `trellis verify drive <id> --record` and committed with the skill; needed by a map with `status: verified`.                                                                                             |
+| `drivers/<id>.mjs`       | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
 
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
 in the folder, at any depth and in any case, carries a name this repo's policy protects wherever it
@@ -58,8 +59,10 @@ none or several are refused naming `--skill`) and `--root <dir>` (the app's repo
 the working directory), both explicit paths, so a skill outside the current repository runs too.
 `resolveTarget` (`cli/src/verify-skill/target.ts`) loads the skill with `loadVerifySkill`, the
 function `verify lint` uses, and refuses a skill with findings (a symlink out of the folder among
-them) naming `trellis verify lint <dir>`. `list` prints `<id>\t<status>` per map, sorted by id;
-the status comes with the lint's features.
+them) naming `trellis verify lint <dir>`; the run-record findings do not count, so a skill whose
+record went stale can be driven and recorded again. `list` prints `<id>\t<status>` per map, sorted
+by id; the status comes with the lint's features, and a map marked `verified` without a matching
+record shows as `unrecorded`.
 
 `doctor` and `drive` start the CLI itself again (`process.execPath` with `process.argv[1]`, so it
 works from sources and from the bundle) as the hidden `trellis verify host`: a child process that
@@ -189,16 +192,95 @@ prints `would stop …`, `would remove …` and changes nothing. A skill that no
 `verify lint` can still be cleaned up; a failing `ps` refuses with exit 1 and touches nothing.
 Dirs of a run with another `TMPDIR` are found only with that `TMPDIR`.
 
+## Run records: `status: verified` only through `drive --record`
+
+PRD J1 step 4: the skill runs once end to end, and if that fails it counts as a draft. A map's
+frontmatter `status` could say `verified` by hand, so `verified` needs a run record: the file
+`features/<id>.run.json` beside the map, written by `trellis verify drive <id> --record` and
+committed with the skill (repo contract; schema `verifyRunRecordSchema` in
+`core/src/verify-skill-record.ts`, re-exported by `core/src/verify-skill.ts`, parsed once where the
+lint reads it):
+
+```json
+{
+  "schema": 1,
+  "feature": "counter",
+  "verdict": "ok",
+  "date": "2026-11-24",
+  "trellis": "0.0.0",
+  "files": {
+    "app.mjs": "<sha256>",
+    "drivers/counter.mjs": "<sha256>",
+    "features/counter.md": "<sha256>"
+  }
+}
+```
+
+- **What it binds.** The feature id; the verdict (`ok` only: a failed run is never recorded); the
+  UTC day of the run (`date`, also written as the map's `last_verified`) and the CLI's version
+  (`trellis`); and the sha256 of the files the run took from the skill (`verifyRecordFiles`):
+  `app.mjs` and `drivers/<id>.mjs`, the code the run executed, and the map, the description it
+  verified, hashed without its frontmatter lines `status` and `last_verified` so that the command
+  can set them. `SKILL.md` is out: the run never reads it (it is the agent's instructions), and an
+  edit there would make every feature's record stale. A module that `app.mjs` or a driver imports
+  from elsewhere in the skill is out as well; the contract keeps helpers in `app.mjs` or a driver.
+- **What it does not bind: the app.** The drive exercised whatever `--root` held, but hashing an
+  application is the evidence system's job (`evidence.md`: `sourceHash` and `rerun`), not the
+  skill's. A record says: these skill files, at this content, passed one run on this day with this
+  CLI, against some app. It does not say which revision of the app, on which machine, or that the
+  app still passes. Re-drive with `--record` after app changes that matter; a PR's evidence is
+  what proves the app.
+- **Not a signature.** Nothing secret goes into a record: a record written by hand with the right
+  hashes (sha256 of three files) passes `verify lint`. The record is evidence for a reviewer that
+  the command ran on these files, in the PR that commits it; it is not proof against forgery.
+
+**Writing.** `drive --record` takes the hashes before the run. After a pass it takes them again: if
+a file changed during the run, it fails the step `record`
+(`✖ record: drivers/<id>.mjs changed during the run, so it is not recorded; drive again`) and goes
+on as after a failure. Otherwise it writes the record (a temp file beside it and a rename), then
+sets the map's `status: verified` and `last_verified` in place, every other byte of the map kept
+(`setVerifyMapStatus`), and prints
+`recorded features/<id>.run.json: features/<id>.md is verified, last_verified <date>`. After a
+failed run or a timeout it removes the record first, then sets `status: draft` (keeping
+`last_verified`, the day of the last pass) and prints
+`features/<id>.md is a draft; removed features/<id>.run.json` (or `; no record`): an interrupted
+write leaves a draft or a `verified` map without a record, which the lint refuses, never a
+`verified` map with a valid record of a run that just failed. The exit code is the run's; a write
+that fails fails the step `record`. Without `--record` nothing is written.
+
+**Checking.** `verify lint` reads every regular file `features/<id>.run.json` and, for each map with
+`status: verified`, checks (`verifyRecordProblem`) that the record exists, parses by the schema,
+names the feature, has the map's `last_verified` as its `date` and names exactly the current
+hashes. Otherwise one finding at the map's `status` line, after the contract's findings:
+`features/<id>.md:<line> status verified without a recorded passing run of these files (<reason>); run trellis verify drive <id> --record`,
+the reason one of `no record features/<id>.run.json`, `features/<id>.run.json is not valid JSON`,
+`features/<id>.run.json is not a valid record: <key>: <message>` (a failing verdict:
+`verdict: must be "ok": only a passing run is recorded`), `the record is for feature "<x>"`,
+`the record's date <d> is not last_verified <l>`, `the record names <files>, not <files>`,
+`missing since the recorded run: <files>`, `changed since the recorded run: <files>`. A record
+without its map is a finding of its own; a record next to a `draft` or `stale` map is ignored.
+
+**Skill status.** A skill is verified when at least one feature is verified with a matching record
+(pstack proves one feature end to end; later runs cover the rest), otherwise it is a draft. The ok
+line is `verify lint ok: <name> (<n> feature(s), <k> verified)`; `--require-verified` refuses a
+draft with
+`verify lint: <name> is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: <ids>)`.
+The committed fixture `fixtures/verify-skill/verify-ok/` stays a draft: a committed record would go
+stale with every fixture edit, so the proofs and tests record in copies.
+
 ## What the later tickets build on
 
 - `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `trellis verify`
   command that needs a valid skill; `resolveTarget` adds the default skill and the refusal.
 - `ctx.start` and `verify cleanup` (#369): `RunResources.stoppers` holds every started process's
   stop; `RunDirs` (`run-dirs.ts`) makes the run's temp dirs with marker and process record.
-- #370 (run records): `runVerify` (`run.ts`) returns the run's `VerifyRunResult` (skill, feature,
-  session, verdict) before `printVerdict` prints it; a `--record` writes from a passing one. The
-  run record and the rule that `status: verified` needs it go into `core/src/verify-skill.ts` and
-  this lint; the record files in `features/` are already allowed.
+- Run records (#370): `loadVerifySkill` returns `records` (`verified` and `unrecorded` ids and the
+  record findings) beside `lint`; `verify lint` counts both. #351's `trellis verify new` writes
+  every map with `status: draft` and no record, and its `features/README.md` can state the rule as
+  the fixture's does: only `trellis verify drive <id> --record` sets `verified`. #371's template
+  tells the agent to finish with `trellis verify drive <feature> --record` on at least one feature
+  and `trellis verify lint <dir> --require-verified`, and to commit the record with the skill; it
+  must not tell it to set `status` by hand. #372 and #373 commit their records produced that way.
 - Each subcommand is its own `Command` in its own file of the module, added in
   `cli/src/verify-skill/index.ts`, so `program.ts` keeps one line for `verify`.
 

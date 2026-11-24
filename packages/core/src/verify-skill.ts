@@ -9,6 +9,7 @@ import type { MarkdownContract } from "./feature-map.ts";
 import { SKILL_NAME, skillFrontmatterRules } from "./skill.ts";
 import type { SkillRuleFinding } from "./skill.ts";
 
+export * from "./verify-skill-record.ts";
 export * from "./verify-skill-run.ts";
 
 /** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */

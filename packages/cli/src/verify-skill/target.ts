@@ -1,6 +1,6 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { VerifySkillLint } from "@trellis/core";
+import type { VerifyRecordsLint, VerifySkillLint } from "@trellis/core";
 import type { Command } from "commander";
 import { loadVerifySkill } from "./lint.ts";
 
@@ -13,11 +13,15 @@ export interface TargetOptions {
   root?: string | undefined;
 }
 
-/** A skill that keeps the contract and the app it verifies, both as real paths. */
+/**
+ * A skill that keeps the contract and the app it verifies, both as real paths, and its run records'
+ * lint: a map marked verified without a matching record does not stop a run.
+ */
 export interface VerifyTarget {
   readonly skill: string;
   readonly root: string;
   readonly lint: VerifySkillLint;
+  readonly records: VerifyRecordsLint;
 }
 
 type Resolved<T> = { ok: true; value: T } | { ok: false; refusal: string };
@@ -112,5 +116,5 @@ export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
       refusal: `${lint.name} has ${count} lint finding(s); see trellis verify lint ${shown(skillDir)}`,
     };
   }
-  return { ok: true, value: { skill: loaded.root, root, lint } };
+  return { ok: true, value: { skill: loaded.root, root, lint, records: loaded.records } };
 }
