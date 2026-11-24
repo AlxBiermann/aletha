@@ -6,7 +6,7 @@ description: Drive the counter page of the verify-skill fixture app end to end a
 # Verify the counter app
 
 The app is one static page with a `Count: 0` button. This skill keeps the contract of
-`trellis verify lint`; the runner commands below come with later V-1 tickets.
+`trellis verify lint`; `trellis verify doctor`, `list` and `drive` run it.
 
 ## Launch
 

@@ -1,0 +1,2 @@
+✖ doctor: app.mjs: no exported function "launch"; export async function launch(ctx) that resolves to { url, stop }
+verify doctor failed: verify-ok
