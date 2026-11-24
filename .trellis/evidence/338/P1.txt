@@ -1,0 +1,6 @@
+correct propose: detector-misses-equivalent-form: 2 occurrences (AlxBiermann/trellis#49, AlxBiermann/trellis#53); cites 59ccd5a83702fdf0e5259c0489c7e755094f5fb0, a commit of pull request #100 merged as de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc, from fixtures/corrections/walkthrough/pr-100.bundle (head 93bc2baaa07fc4166d9493522bc95e0f35556241)
+compare: git bundle list-heads fixtures/corrections/walkthrough/pr-100.bundle refs/pull/100/head
+compare: git ls-remote origin refs/pull/100/head
+fails at 59ccd5a83702fdf0e5259c0489c7e755094f5fb0: exit 1
+passes on the working tree: exit 0
+correct propose: detector-misses-equivalent-form: valid

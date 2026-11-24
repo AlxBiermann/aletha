@@ -8,8 +8,9 @@ import {
   overlayCheckFiles,
   placementProblems,
 } from "./propose-copy.ts";
-import { ProposeRefusal } from "./propose-git.ts";
-import { checkEnvironment, guardSignals, removeDirs, runInCopy } from "./propose-run.ts";
+import { ProposeRefusal, bareGit, git } from "./propose-git.ts";
+import type { GitRunner } from "./propose-git.ts";
+import { checkEnvironment, runInCopy } from "./propose-run.ts";
 import type { Guard, RunLimits } from "./propose-run.ts";
 import { checkProblem, setupProblem, tail, transcript } from "./propose-verdict.ts";
 import type { Problem, Run, Side } from "./propose-verdict.ts";
@@ -28,6 +29,11 @@ export interface Proof {
   readonly timeout: number;
   /** Where the transcripts go, or null. */
   readonly transcripts: string | null;
+  /**
+   * The temporary bare repository a pull request's bundle was read into, which holds the cited
+   * commit; null when it is an ancestor of `HEAD` in the repository at `root`.
+   */
+  readonly gitDir: string | null;
 }
 
 /** A side of the proof with its copy and its transcript's file name. */
@@ -63,7 +69,8 @@ function makeCopies(proof: Proof, guard: Guard): [SideCopy, SideCopy] {
   });
   const failsAt = side("fails-at", `at ${commit}`, true);
   const workingTree = side("working-tree", "on the working tree", false);
-  extractCommit(root, commit, copyRoot, failsAt.dir);
+  const read: GitRunner = proof.gitDir === null ? (args) => git(args, root) : bareGit(proof.gitDir);
+  extractCommit(read, commit, copyRoot, failsAt.dir);
   const placement = placementProblems(failsAt.dir, proposal.check.files);
   if (placement.length > 0) {
     throw new ProposeRefusal([
@@ -131,20 +138,15 @@ async function proveSide(proof: Proof, side: SideCopy, runner: Runner): Promise<
 /**
  * Runs the check of a validated proposal: it must exit non-zero in a copy of the cited commit
  * (check files overlaid) and 0 in a copy of the working tree. Both copies live in one temp
- * directory that is removed on every way out; the signal handlers are in place before it exists.
+ * directory in `guard`'s keeping: the caller installed the signal handlers before and removes
+ * `guard.dirs` on every way out.
  */
-export async function proveCheck(proof: Proof): Promise<void> {
+export async function proveCheck(proof: Proof, guard: Guard): Promise<void> {
   // A side this run never reaches must not leave an earlier run's transcript behind.
   for (const name of TRANSCRIPT_NAMES) {
     if (proof.transcripts !== null) rmSync(join(proof.transcripts, name), { force: true });
   }
-  const { guard, release } = guardSignals();
   const limits = { timeoutSeconds: proof.timeout, env: checkEnvironment(process.env, proof.root) };
-  try {
-    for (const side of makeCopies(proof, guard)) await proveSide(proof, side, { guard, limits });
-  } finally {
-    removeDirs(guard.dirs);
-    release();
-  }
+  for (const side of makeCopies(proof, guard)) await proveSide(proof, side, { guard, limits });
   console.log(`correct propose: ${proof.proposal.class}: valid`);
 }
