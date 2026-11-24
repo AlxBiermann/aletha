@@ -105,7 +105,7 @@ jobs:
             echo
             echo "## Proof criteria"
             echo
-            echo "- [ ] **P1** A \`grep\` on \`pnpm-lock.yaml\` finds none of the vulnerable versions the run's advisories name (offline, so CI can re-run it)."
+            echo "- [ ] **P1** Each advisory the run names is fixed or ignored, offline so CI can re-run it: \`grep -c '<package>@<vulnerable version>' pnpm-lock.yaml\` prints 0 (upgraded), or \`grep -c '<GHSA id>' pnpm-workspace.yaml\` prints 1 (listed under \`auditConfig.ignoreGhsas\` with its reason, when it does not apply)."
             echo "- [ ] **P2** \`pnpm gate --phase static\` exits 0."
             echo
             echo "## Scope"
