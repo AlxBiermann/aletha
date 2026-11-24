@@ -66,6 +66,8 @@ agentPaths are required`), one with `codeOwner` only exits 1 as an invalid polic
 
 ## Gotchas
 
+- `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
+  re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
 - CODEOWNERS paths are case sensitive and the policy's `protectedPaths` matching is not: a case
   variant of a protected file inside the allowlist (`packages/cli/TSCONFIG.json` under
   `packages/**`) is unowned in the rendered file while `trellis gate protected-paths` still asks

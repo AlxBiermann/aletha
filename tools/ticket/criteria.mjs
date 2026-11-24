@@ -5,9 +5,9 @@ import { codeSpan } from "../review.mjs";
 import { parseSections } from "./body.mjs";
 
 /**
- * The `## Proof criteria` section as `criteriaHash` hashes it: read like `parseSections` (LF line
- * endings, HTML comments dropped, trimmed), trailing spaces and tabs removed from every line, and
- * every ticked box (`- [x]`, `- [X]`) unticked. Throws when the body has no such section.
+ * The `## Proof criteria` section as `start` freezes and hashes it: read like `parseSections` (LF
+ * line endings, HTML comments dropped, trimmed), trailing spaces and tabs removed from every line,
+ * and every ticked box (`- [x]`, `- [X]`) unticked. Throws when the body has no such section.
  */
 export function normaliseCriteria(body) {
   const text = parseSections(body).sections.get("Proof criteria");
@@ -18,11 +18,6 @@ export function normaliseCriteria(body) {
     .split("\n")
     .map((line) => line.replace(/[ \t]+$/, "").replace(/^(\s*[-*] )\[[xX]\]/, "$1[ ]"))
     .join("\n");
-}
-
-/** sha256 of the normalised `## Proof criteria` section (`normaliseCriteria`). */
-export function criteriaHash(body) {
-  return textHash(normaliseCriteria(body));
 }
 
 /** The `criteria.json` record `start` writes for the normalised `criteria` text, frozen on `at`. */

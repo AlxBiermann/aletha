@@ -16,9 +16,13 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { SECTIONS, body } from "../body-fixture.mjs";
-import { criteriaHash } from "../criteria.mjs";
+import { normaliseCriteria } from "../criteria.mjs";
+
+/** The hash `start` freezes for a body (frozen-criteria.mjs). */
+const criteriaHash = (text) => textHash(normaliseCriteria(text));
 
 // A stub `gh` for scratch repos: answers from `state.json` next to it, writes Status changes back,
 // and fails on any call it does not know, so a test sees every new GitHub call.
