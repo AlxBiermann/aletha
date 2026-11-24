@@ -10,10 +10,18 @@
 // bundle into a temp directory, writes nothing, and exits 1 naming each committed bundle that
 // differs from that build. The bundles change only in a human-merged PR, since `tools/` is
 // protected; a package change without a promote leaves the gate on the promoted version.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { ROOT, run } from "./lib/sh.mjs";
 
 /** Repo-relative path of the promoted CLI; the gate's Stage 1 checks run it. */
@@ -33,6 +41,86 @@ const USAGE = "usage: pnpm promote [--check]";
 
 const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
 const DYNAMIC_LOAD = /\b(import|require|__require)\s*\(\s*(?:(["'`])([^"'`\n]*)\2\s*\))?/g;
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/**
+ * The one dynamic import a bundle may hold: `trellis verify host` loading a verify skill's
+ * `app.mjs` and drivers (docs/architecture/promote.md, "The one admitted import"). It is admitted
+ * only on a line that rolldown's source map attributes to `source` alone, only with exactly this
+ * text, and only when it is the one dynamic load from `source` in the whole bundle. The source map
+ * is the bundler's record of its module graph; a module comment (`// <path>`) is not, since any
+ * file can print one through a template literal or a doc comment.
+ */
+export const ADMITTED_IMPORT = Object.freeze({
+  source: "packages/cli/src/verify-skill/host.ts",
+  line: "return await import(pathToFileURL(join(spec.skill, file)).href);",
+});
+
+/** The integers of one base64 VLQ source-map segment. Pure. */
+function vlq(segment) {
+  const values = [];
+  let value = 0;
+  let shift = 0;
+  for (const char of segment) {
+    const digit = BASE64.indexOf(char);
+    value += (digit & 31) * 2 ** shift;
+    shift += 5;
+    if (digit & 32) continue;
+    values.push(value % 2 === 1 ? -(value - 1) / 2 : value / 2);
+    value = 0;
+    shift = 0;
+  }
+  return values;
+}
+
+/**
+ * For each generated line of a source map's `mappings`, the `sources` its segments map to, sorted
+ * and without repeats; `[]` for a line without a mapped segment. Pure.
+ */
+export function lineSources({ mappings, sources }) {
+  let source = 0;
+  return mappings.split(";").map((line) => {
+    const found = new Set();
+    for (const segment of line.split(",")) {
+      const values = vlq(segment);
+      if (values.length < 4) continue;
+      source += values[1];
+      found.add(sources[source]);
+    }
+    return [...found].sort();
+  });
+}
+
+/** Every `import(…)`, `require(…)` and `__require(…)` on a code line, but of a `node:` literal. */
+function dynamicLoads(lines) {
+  return lines.flatMap((line, i) => {
+    if (COMMENT_LINE.test(line)) return [];
+    return [...line.matchAll(DYNAMIC_LOAD)]
+      .filter(([, , , literal]) => !literal?.startsWith("node:"))
+      .map(([, fn, , literal]) => ({
+        index: i,
+        found: `${fn}(${literal === undefined ? "<expression>" : literal}) on line ${i + 1}`,
+      }));
+  });
+}
+
+/**
+ * The dynamic loads `ADMITTED_IMPORT` does not cover: all of `loads`, except the one load on a
+ * line that `sourcesOf` attributes to `ADMITTED_IMPORT.source` alone and whose text is
+ * `ADMITTED_IMPORT.line`, when it is the only load attributed to that source. Pure.
+ */
+function unadmitted(loads, lines, sourcesOf) {
+  const fromHost = loads.filter(({ index }) => {
+    const sources = sourcesOf[index] ?? [];
+    return sources.length === 1 && sources[0] === ADMITTED_IMPORT.source;
+  });
+  const [only] = fromHost;
+  const admitted =
+    fromHost.length === 1 &&
+    only !== undefined &&
+    lines[only.index]?.trim() === ADMITTED_IMPORT.line;
+  return admitted ? loads.filter((load) => load !== only) : loads;
+}
 
 /**
  * The first line of the bundle built from `entry` (`packages/<name>/…`): the package it comes from
@@ -48,22 +136,23 @@ export function banner(entry) {
  * `import "x"` and `export … from` statement at the start of a line (where rolldown hoists
  * externals) that is not a Node builtin (`node:` prefix), and every `import(…)`, `require(…)`,
  * `__require(…)` or `createRequire` on a code line whose argument is not a `node:` string literal
- * (`import(<expression>) on line 12`). Comment lines (`* @typedef { import("./x.js") }`) do not
- * count. Empty means the bundle loads only Node builtins. Pure.
+ * (`import(<expression>) on line 12`), but the one `ADMITTED_IMPORT`. `sourcesOf` (`lineSources`
+ * of the bundle's source map, repo-relative) tells which module each line comes from; without it
+ * nothing is admitted. Comment lines (`* @typedef { import("./x.js") }`) do not count. Empty means
+ * the bundle loads only Node builtins and the admitted import. Pure.
  */
-export function foreignImports(code) {
+export function foreignImports(code, sourcesOf = []) {
   const statements = [
     /^(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']/gm,
     /^import\s*["']([^"']+)["']/gm,
   ].flatMap((pattern) => [...code.matchAll(pattern)].map((m) => m[1]));
   const found = statements.filter((specifier) => !specifier.startsWith("node:"));
-  code.split("\n").forEach((line, i) => {
-    if (COMMENT_LINE.test(line)) return;
-    for (const [, fn, , literal] of line.matchAll(DYNAMIC_LOAD)) {
-      if (literal?.startsWith("node:")) continue;
-      found.push(`${fn}(${literal === undefined ? "<expression>" : literal}) on line ${i + 1}`);
+  const lines = code.split("\n");
+  for (const { found: load } of unadmitted(dynamicLoads(lines), lines, sourcesOf)) found.push(load);
+  lines.forEach((line, i) => {
+    if (!COMMENT_LINE.test(line) && /\bcreateRequire\b/.test(line)) {
+      found.push(`createRequire on line ${i + 1}`);
     }
-    if (/\bcreateRequire\b/.test(line)) found.push(`createRequire on line ${i + 1}`);
   });
   return [...new Set(found)].sort();
 }
@@ -105,16 +194,41 @@ function rolldownVersion(root) {
   return existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).version : null;
 }
 
+function real(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
 /**
- * Builds `bundle` (an entry of `BUNDLES`) of the repo at `root` via `outFile`; returns `{ error }`
- * or `{ bytes }`.
+ * `lineSources` of the hidden source map rolldown wrote beside `outFile`, each source relative to
+ * the repo at `root` (both sides real paths, as rolldown resolves modules); `[]` without a map.
+ */
+function sourcesByLine(outFile, root) {
+  const file = `${outFile}.map`;
+  if (!existsSync(file)) return [];
+  const map = JSON.parse(readFileSync(file, "utf8"));
+  const base = real(root);
+  const sources = map.sources.map((source) =>
+    relative(base, real(resolve(dirname(outFile), source))),
+  );
+  return lineSources({ mappings: map.mappings, sources });
+}
+
+/**
+ * Builds `bundle` (an entry of `BUNDLES`) of the repo at `root` via `outFile`, with a hidden source
+ * map beside it (`<outFile>.map`; the bundle's bytes do not mention it), which tells
+ * `foreignImports` which module each line comes from; returns `{ error }` or `{ bytes }`.
  */
 export function buildBundle(bundle, outFile, root) {
   const bin = join(root, "node_modules", ".bin", "rolldown");
   if (!existsSync(bin)) return { error: `${bin} not found; run \`pnpm install\`` };
   const args = [bundle.entry, "--file", outFile, "--format", "esm", "--platform", "node"];
   const options = ["--tsconfig", bundle.tsconfig, "--banner", banner(bundle.entry)];
-  const result = run(bin, [...args, ...options, "--logLevel", "warn"], {
+  const map = ["--sourcemap", "hidden"];
+  const result = run(bin, [...args, ...options, ...map, "--logLevel", "warn"], {
     cwd: root,
     env: { NO_COLOR: "1", FORCE_COLOR: "0" },
   });
@@ -129,7 +243,7 @@ export function buildBundle(bundle, outFile, root) {
   if (outside.length > 0) {
     return { error: `module paths outside the repo:\n  ${outside.join("\n  ")}` };
   }
-  const foreign = foreignImports(code);
+  const foreign = foreignImports(code, sourcesByLine(outFile, root));
   if (foreign.length > 0) {
     return { error: `the bundle loads modules outside itself: ${foreign.join(", ")}` };
   }

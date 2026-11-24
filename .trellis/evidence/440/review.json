@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "issue": 440,
+  "reviewer": "omp task subagents Ticket440.Review440 (first review at 94cd02a); re-reviews Ticket440.Review440R2 (862d2ec), R3 (afe1906), R4 (c5c1b16), R5 (ab37992), R6 (a7a5dc9), R7 (476f22b), R8 (bbf9fe9)",
+  "changedHash": "34abe2d2a2a1a7c22538b5af36d6f59c7aa884e010d1f2f9ed6d31edf5399248",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 159,
+      "summary": "The test ignores `use` rows in `.trellis/gate.json`. The vendored `gate run` runs these by spawning itself (`cliOf` uses `process.argv[1]` in `packages/cli/src/gate/run.ts`) with the arguments from `BUILTINS` in `packages/core/src/gate-config.ts`. The row swaps this ticket unblocks (#396 to #398) add exactly such rows (`gate codeowners`, `correct check`, `skills lint`), and the test would neither see them nor hold them to the allow-list. A future `verify` built-in would pass unseen. Fix: map each `use` row to its built-in's arguments, check those against ALLOWED, and assert that no `BUILTINS` entry's arguments start with `verify`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 101,
+      "summary": "The test only sees calls that literally read `runBundle(` or `bundleCheck(`, plus the `BUNDLE` / `vendor/trellis.mjs` naming check. In a copy, `import { runBundle as rb } ...; rb([\"verify\",\"drive\",\"app\"])` and `spawnSync(process.execPath, [join(\"tools\",\"vendor\",\"trellis\"+\".mjs\"), \"verify\", \"drive\"])` were both missed and the test passed. Fix: pin the list of modules that import `tools/lib/bundle.mjs`, require every reference to `runBundle`/`bundleCheck` to be a direct call, and pin modules that spawn `process.execPath` with a computed script path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 65,
+      "summary": "`words()` can read the wrong subcommand. A shadowed `const ARGS = [\"gate\",\"run\"]` between the real `const ARGS = [\"verify\",\"doctor\"]` and the call, `[\"gate\",\"run\"].map(() => \"verify\")`, and a dead early `return [\"gate\",\"run\"]` in a helper (line 83 takes the first `return [`) all come out as `gate run`. In a copy, both `verify` calls in a new file were reported as `gate run`; only the pinned site list caught them, and that list does not help when an existing site is changed this way. Fix: treat any argument other than a literal array or a single-assignment const as unreadable, and require a helper to have exactly one `return`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/440/summary.md",
+      "line": 18,
+      "summary": "The ticket requires the owner's choice (exception vs. narrower bundle entry) to come first under `## Risks and deviations`. It is second, after a `policy check` bullet, and that bullet appears again further down. Fix: move the choice bullet to the top and delete the duplicate `policy check` bullet.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/promote.md",
+      "line": 75,
+      "summary": "The doc and the summary say the caller test 'finds every place this repository invokes the vendored CLI', but it misses `use` rows, aliased imports and direct spawns. Fix: correct the claim once the test covers those forms, or narrow it to what the test actually checks.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 331,
+      "summary": "`repoSites` leaves `tools/lib/bundle.mjs` out of `jsSites` entirely, and the ticket names that file as one that must not invoke `verify`. In a with-copy run, adding `export const verifyAll = () => runBundle([\"verify\", \"drive\"]);` to bundle.mjs still passed all 12 tests: the module was already pinned in both module lists, and `referenceProblems` sees a direct call. Fix: scan bundle.mjs too, exempting only bundleCheck's pass-through `runBundle(args, …)` (pin it as the one call there), and add a rejecting case for a literal `verify` call inside bundle.mjs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 343,
+      "summary": "`STARTS_NODE` misses `fork(path, args)`, `execSync(\"node \" + path + \" verify …\")` (no quote right after `node`) and `process.argv[0]`/`argv0`. A probe module using `fork` and `execSync` this way, building the bundle path as `join(\"tools\",\"vendor\",\"trellis\"+\".mjs\")`, passed all tests, and a new spawn inside one of the five modules already pinned never changes the list. So docs/architecture/promote.md:87-88 ('A new direct spawn therefore shows up as a new module') and summary.md:21 claim more than the test proves. Fix: widen the pattern (`fork(`, a `node` word at the start of any string literal, `argv0`/`argv[0]`) and reword both claims to 'a module that newly starts Node in one of these forms'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 134,
+      "summary": "`constBefore` takes the last `const NAME =` match before the call even when it sits in a `//` or `/* */` comment. `inScope` (line 117) counts braces inside strings and comments, and a later mutation or reassignment (`ARGS.splice(0,2,\"verify\",\"drive\")`, `g = () => [\"verify\",…]`) is never seen. Probes 'const ARGS=[verify,drive]; // const ARGS=[gate,run]; runBundle(ARGS)', the same with a block comment, an inner-block shadow followed by `log(\"{\")`, the splice, and the helper reassignment each read as `gate run` with no problem reported. Fix: match declarations only on code (reuse `skip`, add block comments), skip strings and comments in `inScope`, and treat any assignment or method call on the name between the declaration and the call (and any `name =` for a helper) as unreadable, with rejecting cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 201,
+      "summary": "`jsSites` needs `runBundle(` with nothing in between, but `referenceProblems` (line 225) accepts `\\s*\\(` as a direct call. So `runBundle ([\"verify\",\"drive\"])` is neither a site nor a problem (only Prettier's format row catches it, confirmed by `prettier --check`). Fix: allow `\\s*` before `(` in the `jsSites` regex.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 101,
+      "summary": "codeOnly blanks fake comments: a regex literal after a keyword (`return /\\/*$/` or `return /^https?:\\/\\//`) is read as division, and a nested template literal (the shell-quote pattern already in tools/identity/agent-session.mjs:80) desyncs string parsing, so jsSites/referenceProblems never see a literal `runBundle([\"verify\",\"drive\"])` or `bundleCheck([\"verify\",\"doctor\"],…)` after it (two new tools/gate/checks probe modules passed all 14 caller tests); fix: find sites and references on the raw text, or fail when a blanked span contains runBundle/bundleCheck (no comment in tools/ or .omp/ names them today), use the scanner only to read arguments, and add rejecting cases for both shapes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 205,
+      "summary": "constBefore's declaration regex also matches inside string and template literals, so `log(\"const A = ['gate', 'run'];\")` placed between `const A = [\"verify\",\"drive\"]` and `runBundle(A)` (or the same declaration inside a template literal) is read as `gate run` without any failure; fix: match declarations only in code (through walk) or treat a match inside a literal as unreadable, and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 189,
+      "summary": "changed() only catches syntactic changes made through the const's own name, so `const B = A; B.splice(0,2,\"verify\",\"drive\")`, `prepare(A)`, `A[\"splice\"](…)` and `g().splice(…)` with a helper g returning A are all read as `gate run`, while docs/architecture/promote.md says the const must be one that 'nothing reassigns or changes'; fix: read a const only when every reference to it is its declaration or a runBundle/bundleCheck argument (or a helper's return), otherwise report it unreadable, or narrow the doc wording.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 417,
+      "summary": "runnerSites does not read the runner's own body: `args = [\"verify\", ...args]` in bundleCheck before the pass-through, or `[bundle, \"verify\", ...args]` in runBundle's spawn, keeps passThrough at 1 and passes, and the doc does not say this is left to review; fix: pin the exact pass-through and spawn text (and that bundleCheck never assigns or mutates `args`), or state the limit in the doc and summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 220,
+      "summary": "The round-3 misread (a regex after `return` read as the start of a block comment that a later `/** … */` closes) is blanked by codeOnly, and constBefore/changed/declares (lines 214-220, fed codeOnly text from jsSites line 290) and runnerBody (line 452) resolve against that blanked text, so a `verify` const, a `.unshift(\"verify\")` or `args = [\"verify\", ...args]` inside the misread region passes as `gate run` or as an unchanged runner (reproduced); fix by counting declarations, assignments and mutations of the name in the raw source (codeAt-filtered only to choose the declaration) and by running runnerBody's `changed` on the raw source, so a misread can only make the site unreadable, with a rejecting case for each shape.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 206,
+      "summary": "A misread can still produce a wrong allowed reading: `constBefore` takes the last declaration that `codeAt` calls code, so a `\"const A = ['gate', 'run']\"` string that a misread regex (`return /\"/.test(x)`) makes look like code is chosen over the real `const A = [\"verify\",\"drive\"]` above it. The raw-text checks only look between the chosen declaration and the call, and the extra declaration offsets the `changed` count, so `runBundle(A)` reads as `gate run` (reproduced). Fix: take the nearest raw-text match before `at` and return NONE when it is not code, then add this case as a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 216,
+      "summary": "`bodyOf`/`helperReturn` still bound a helper's body with the code-only walker, so a nested template (`` `${x ? `}` : \"\"}` ``) closes the body early and hides a second `return`. For `function g(x){ if (x) return [\"gate\",\"run\"]; const s = `${x ? `}` : \"\"}`; return [\"verify\",\"drive\"]; }`, `runBundle(g(0))` reads as `gate run` but runs `verify drive` (reproduced). Fix: also count braces over the raw text and return null unless both counts close at the same index, then add this case as a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 142,
+      "summary": "`declares` misses method-shorthand parameters (`{ m(A) { return runBundle(A); } }`) and parameter lists with a parenthesised default (`(x = g(), A) => runBundle(A)`, `function f(x = g(), A)`). Both read the outer `const A` as `gate run` (reproduced). Fix: treat `A` inside any parameter list that is followed by `{` or `=>`, nested parentheses included, as a shadow, or else return unreadable.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 179,
+      "summary": "`changed` sees only plain `=` and `[…] =`, so logical, compound and destructuring assignments pass. `A[0] &&= \"verify\"` reads as `gate run` but runs `verify run`, and in the runner `args &&= [\"verify\", ...args]` or `[args] = [[\"verify\", ...args]]` leaves `runnerBody` empty (all reproduced). Fix: match an optional operator before `=` (`&&`, `||`, `??`, `+` and the others) for both the name and `name[…]`, and treat the name as a target inside a `[…] =` or `({…} =)` pattern as changed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 88,
+      "summary": "The runner pin checks only four lines plus a count of the word `args`, so a change to the arguments that avoids that word still passes: one inserted line `arguments[0].unshift(\"verify\", \"drive\");` in `runBundle` makes every gate call run `verify` and all 14 tests stay green (shown in a with-copy run); the count of 5 also includes the doc-comment mention on bundle.mjs line 20, so rewording that comment frees one `args` for `args.unshift(\"verify\")`, which also passes. Fix: pin the whole `runBundle` and `bundleCheck` bodies verbatim (both are short), which also catches `arguments`, and add a rejecting case for this.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 42,
+      "summary": "The `ratchet check` pin has `words: {}`, and `pinProblems` matches pin text as a substring rather than whole lines, so `//` written in front of `  const args = [...]` together with a default parameter `args = [\"verify\", \"drive\"]` on `judge` is still read as `ratchet check` (shown in a with-copy run; tests pass). The same gap lets `export ` go in front of the pinned `const BUNDLE_ARGS`. Fix: require each pin text to start at a line start, pin the count of `args` in ratchet.mjs, and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/promote.md",
+      "line": 82,
+      "summary": "The doc says each pin names its lines and how often each name occurs, so any change around a pinned call fails, and summary.md line 10 says the same; neither is true while the ratchet pin has no counts and edits like the two above pass. Fix the pins so the claim holds, or state the residual limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 266,
+      "summary": "The BUILTINS shape check only catches `...`/`[` at the start of a line and counts `args` only inside the table, so a spread placed after a built-in's pinned `args:` line passes the test while the built-in now runs `verify drive` (`const DRIVE = { args: () => [\"verify\", \"drive\"] };` above the table, `fix: \"…\", ...DRIVE,` inside `trellis/skills`; the same goes for a computed key `[ARGS]:` declared outside); this contradicts docs/architecture/promote.md:92 ('may hold no spread or computed key') in unprotected packages/ code. Fix: pin the whole BUILTINS block by sha256 like the function pins, or reject `...` and `[…]:` anywhere in the table outside the pinned `args` lines, and add the mid-line spread as a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 41,
+      "summary": "`lines` pins only check that the text starts a line, so wrapping `const BUNDLE_ARGS = …` in a block comment and setting `globalThis[\"BUNDLE\" + \"_ARGS\"]` leaves the stop.mjs pin passing while the call runs `verify drive`; this is deliberate disguise in protected tools/, but 'nothing can change the arguments without failing here' overclaims. Fix: hash stop.mjs from its start through the `const COMMAND` line (or pass the literal in the call), or name pinned text hidden in comments with identifiers supplied through globalThis among the stated limits.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/bundle-callers.test.mjs",
+      "line": 254,
+      "summary": "The `builtins` doc comment says the table-hash message comes for a table 'whose text changed in any other way', but it also fires when an `args` line changes (the tests expect both messages then); reword it to say any change to the table text.",
+      "resolution": "wontfix: wording of a test-internal doc comment only; the behaviour and both messages are pinned by the tests, and the round that raised it approved"
+    }
+  ]
+}
