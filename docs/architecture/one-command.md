@@ -28,10 +28,11 @@
     on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
-    runs `pnpm gate --phase exec --durations` and, on pull requests,
-    `node tools/evidence.mjs rerun --check`.
-    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
-    requests, between the exec gate and the evidence re-run,
+    runs `pnpm gate --phase exec --durations` and `node tools/evidence.mjs rerun --check`, on pull
+    requests and dispatched runs only (#357: not on a push to `main`, see [Which event runs which
+    job](security-checks.md)).
+    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. Between the
+    exec gate and the evidence re-run,
     `pnpm exec playwright install --with-deps --only-shell chromium` fetches the browser for proofs
     (#156): Chrome Headless Shell and FFmpeg (video) from Playwright's CDN, at the builds the exact
     `playwright` root devDependency names (the lockfile pins the version, the version pins the
@@ -46,7 +47,9 @@
     once per machine, into Playwright's shared cache outside the repo; `--no-remove` keeps the builds
     other Playwright installations use. A proof without it fails with one line naming that command
     (`fixtures/playwright/probe.mjs`).
-- **Red main line.** A failing `gate`, `gate-exec`, `audit` or `workflow-lint` run on `main` opens
+- **Red main line.** A failing `gate` run on a push to `main`, a failing `gate`, `gate-exec` or
+  `workflow-lint` in a `gate.yml` run dispatched on `main`, and a failing daily or dispatched
+  `audit` of `main` (`audit.yml`) open
   a `main-red` issue; `node tools/ticket.mjs next` returns it before any other ticket. Only an
   issue the Actions bot filed counts (`trustedMainRed`): a `main-red` label set by anyone else
   lifts no `start` rule.

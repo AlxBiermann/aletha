@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 378,
+  "reviewer": "omp task Ticket378.Review378",
+  "changedHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/378/evidence.json",
+      "line": null,
+      "summary": "Proof P6 (`pnpm gate --phase static` exits 0) has no recorded run: the evidence file holds only P1–P5, and `node tools/ticket.mjs coverage` refuses with `no evidence for P6 of #378`, so `ship` stops at its coverage step. Fix: capture it with `node tools/evidence.mjs run P6 \"<claim>\" -- pnpm gate --phase static` and commit (in a `--git` copy every static check passed except `evidence`, which only failed because the copy is on branch 999).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/378/summary.md",
+      "line": 3,
+      "summary": "The bold claim that the stop hook of every agent session changes on merge, repeated in the Risks entry on line 21, overstates the change: `tools/hooks/stop.mjs` runs the bundle of the session's own checkout, so sessions in existing worktrees and branches keep the old guard until they merge `origin/main`. Fix: reword so it says the change reaches a checkout only once it contains the merge.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/378/summary.md",
+      "line": 23,
+      "summary": "The summary describes only the red-gate change. #361 also changes the failure path (invalid policy, git error, internal error), which `branchPrefix` reaches on every branch because the policy is read before the branch check: it used to be block, block, release, and is now block, block, a third block ending `Last round: the next stop is let through.`, then release. That is exactly how an invalid `overrides` entry would show up. Fix: add this sequence and that it applies on every branch to this Risks entry.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 781,
+      "summary": "The rewrapped line is 110 characters long, past the 100-character width the surrounding text keeps. Fix: move `loads it` (or more) to the next line.",
+      "resolution": "fixed"
+    }
+  ]
+}

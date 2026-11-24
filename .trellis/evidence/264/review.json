@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "reviewer": "omp task Ticket264.Review264",
+  "changedHash": "14884f8841a23d91d1341d719da27925b69fb4d1f2afb570dd9aa966445f4709",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/ticket/disarm.mjs",
+      "line": 31,
+      "summary": "`readJson(...).autoMergeRequest ?? null` treats gh output that has no `autoMergeRequest` key as 'nothing pending' and skips the cancel, and a JSON `null` body throws a TypeError that fails ship/start; check the shape (an object with the key set to null or an object) and treat anything else as `{ error }`, so the blind cancel runs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/plan.mjs",
+      "line": 176,
+      "summary": "The `unknown` line puts `outcome.error` in as it is, but a `parseGhJson` refusal (non-JSON output) carries a newline and up to 20 lines of output, which breaks the promised single line; use only the error's first line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/disarm.test.mjs",
+      "line": 164,
+      "summary": "The blind-cancel-fails-without-request test checks only that two lines were said (`toHaveLength(2)`), not what they say, and no test covers an unreadable request followed by a blind cancel that fails while the request is still there (a refusal is expected); assert the exact retry lines and add that rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/disarm.mjs",
+      "line": 14,
+      "summary": "`requestRead` rebuilds what `viewRead` in `tools/ticket/checks.mjs` already returns (same `what` and `again` strings); build it from `viewRead({ pr, armed: false, subject, deadline, limitMs })` plus `command`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/disarm.mjs",
+      "line": 11,
+      "summary": "`DISARM_READ_MS` is exported but nothing imports it, and the test hard-codes 30_000; import it in `disarm.test.mjs` or drop the export.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/264/summary.md",
+      "line": 10,
+      "summary": "'`start`'s retry lines now start with `start:` instead of `ship:`' claims more than the diff does, because `start` had no retry lines before #264; say that `start` now repeats a failed read with `start:` lines.",
+      "resolution": "fixed"
+    }
+  ]
+}

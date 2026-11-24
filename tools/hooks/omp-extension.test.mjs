@@ -109,7 +109,7 @@ describe("session_stop", () => {
     expect(result.additionalContext).toMatch(/^✖ probe\n/);
     expect(result.additionalContext).toMatch(/gate: RED \(probe\)\n\nFix it, then ship #7\.$/);
     const state = JSON.parse(readFileSync(join(root, STATE), "utf8"));
-    expect(state).toEqual({ session: SESSION, hash: null, blocks: 1 });
+    expect(state).toEqual({ session: SESSION, hash: null, blocks: 1, handoff: false });
   });
 
   it("lets a session go off a ticket branch, with the blocked marker, and on a green gate", async () => {
@@ -127,10 +127,13 @@ describe("session_stop", () => {
     expect(existsSync(join(root, STATE))).toBe(false);
   });
 
-  it("releases the same red report on the second continuation", async () => {
+  it("hands over on the third red stop and releases the fourth", async () => {
     const handlers = await repo();
-    expect(stop(handlers, false)?.continue).toBe(true);
-    expect(stop(handlers, true)?.continue).toBe(true);
+    expect(stop(handlers, false)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
+    expect(stop(handlers, true)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
+    expect(stop(handlers, true)?.additionalContext).toMatch(
+      /\n\nRound 3 and the gate is still red: stop fixing\. Hand over to a human: .*`\.trellis\/\.cache\/blocked-7` lets the session stop\)\.$/,
+    );
     expect(stop(handlers, true)).toBeUndefined();
     expect(existsSync(join(root, STATE))).toBe(false);
   });

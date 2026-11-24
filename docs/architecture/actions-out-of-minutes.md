@@ -7,7 +7,8 @@
   included minutes are used up: about 630 workflow runs in November, 247 of them on 2026-11-23,
   and a `gate` run bills about 10 minutes. The owner decided the same evening not to raise the
   budget. Until the minutes reset on 2026-12-01, `gate`, `gate-exec` and `workflow-lint` fail on
-  every PR without running a step, and so do `protected-paths`, `audit` and the other jobs. No PR
+  every PR without running a step, and so do `protected-paths` and the other jobs (`audit` too,
+  where a lockfile PR or its daily schedule starts it, #357). No PR
   merges by itself: the App is no bypass actor, and the `protected-paths` bot approval is an
   Actions job. The owner merges each PR through the pull-request-only admin bypass instead, after
   the local verification below. That is the override in `overrides` of `.trellis/policy.json`
@@ -57,5 +58,8 @@
     checked runs its own checks.
   - **How it ends.** On or after 2026-12-01 the first PR runs CI again. #362 removes the entry from
     `overrides` once `main` has one green `gate` and `gate-exec` run on a commit merged after that
-    date, and lists the commits merged under the override so that their first CI run is looked at.
+    date (since #357 a push to `main` runs only `gate`, so that run is the one
+    `gh workflow run gate --ref main` starts, the check for any bypass merge:
+    [Which event runs which job](security-checks.md)), and lists the commits merged under the override so that their
+    first CI run is looked at.
     The entry's `until` makes no check fail by itself ([Maturity levels](maturity-levels.md), Override).

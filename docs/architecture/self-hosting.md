@@ -29,7 +29,13 @@
      both harnesses hold. The omp extension sends
      `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
      omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
-     end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an
+     end to a loop next to the product's loop guard (feature map `hook-stop`). Since the promote of
+     #378 the bundle's loop guard (#361) gives a red ticket branch `stop.rounds` blocks in a row
+     (unset here: 3): the first two end with `stop.next`, the third is the hand-over round, which
+     ends with `stop.handoff` (unset here until #379: the product's default, "Round 3 and the
+     gate is still red: stop fixing. Hand over to a human: …"), and the stop after it goes
+     through, whether the report repeats or changes. Before, a repeated report was let through
+     silently at the third stop and a changing one was blocked up to 8 times. The hooks are an
      advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
      (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
      run the working tree's `packages/` source.

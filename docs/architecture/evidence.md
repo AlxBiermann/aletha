@@ -50,10 +50,11 @@
   changes something it depends on away from the branch's hunks, and no reviewer reads the merged
   file again. What still catches a bad combination: `gate-exec` re-runs every proof on the PR head,
   and the ruleset requires the branch to be up to date, so that head contains `main`'s tip and is
-  the tree the squash merge produces; the push run on `main` runs the static gate and the tests but
-  no proof (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue; a
-  conflict or an edit within 3 lines of a hunk still asks for a re-review. A bypass merge does not
-  enforce "up to date". `sourceHash` (the whole tree) is still written and format-checked but
+  the tree the squash merge produces; the push run on `main` runs only the static gate (#357), and
+  a red run there opens a `main-red` issue; a conflict or an edit within 3 lines of a hunk still
+  asks for a re-review. A bypass merge does not enforce "up to date": after one the owner runs
+  `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
+  `sourceHash` (the whole tree) is still written and format-checked but
   compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
   optional `changeHash`, which the product keeps as read (#192). `rerun` keeps a run
   byte-identical while its `changeHash` is current and the key a new record gets, its exit code

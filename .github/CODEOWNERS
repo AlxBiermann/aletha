@@ -38,6 +38,7 @@
 **/AGENTS.md @AlxBiermann
 **/pnpm-lock.yaml @AlxBiermann
 /.agents/skills/*/SKILL.md @AlxBiermann
+/.agents/skills/review-pr/references/** @AlxBiermann
 **/scripts/** @AlxBiermann
 **/CODEOWNERS @AlxBiermann
 /docs/prd.md @AlxBiermann

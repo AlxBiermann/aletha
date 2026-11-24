@@ -7,7 +7,7 @@ const EXPECT_ERROR_LINE = /^\/?\s*@ts-expect-error/;
 const EXPECT_ERROR_BLOCK = /^[/*]*\s*@ts-expect-error/;
 const REFERENCE = /^\/\s*<reference\s.*?\/>/i;
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
-const messages$3 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
+const messages$4 = { comment: "Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc." };
 /** A comment TypeScript reads as `@ts-expect-error`, with or without a description. */
 function isExpectError(comment) {
 	if (comment.type === "Line") return EXPECT_ERROR_LINE.test(comment.value);
@@ -27,7 +27,7 @@ const noComments = {
 		type: "suggestion",
 		docs: { description: "Disallow comments, except the `@ts-expect-error` and triple-slash reference directives TypeScript reads" },
 		schema: [],
-		messages: messages$3
+		messages: messages$4
 	},
 	create(context) {
 		const { sourceCode } = context;
@@ -43,6 +43,385 @@ const noComments = {
 				});
 			}
 		} };
+	}
+};
+// packages/eslint-plugin/src/rules/no-flake-workarounds-roots.ts
+const TEST_EXPORTS = [
+	["it", "test"],
+	["test", "test"],
+	["describe", "test"],
+	["suite", "test"]
+];
+const CONFIG_EXPORTS = [["defineConfig", "config"], ["defineProject", "config"]];
+const JEST_EXPORTS = [
+	["xit", "skipped"],
+	["xtest", "skipped"],
+	["xdescribe", "skipped"],
+	["jest", "jest"]
+];
+/** Per module: the exports the rule knows. */
+const MODULES = /* @__PURE__ */ new Map([
+	["vitest", new Map(TEST_EXPORTS)],
+	["node:test", new Map(TEST_EXPORTS)],
+	["bun:test", new Map(TEST_EXPORTS)],
+	["@jest/globals", new Map([...TEST_EXPORTS, ...JEST_EXPORTS])],
+	["@playwright/test", new Map([...TEST_EXPORTS, ...CONFIG_EXPORTS])],
+	["vitest/config", new Map(CONFIG_EXPORTS)],
+	["vite", new Map(CONFIG_EXPORTS)]
+]);
+const PLAYWRIGHT = "@playwright/test";
+const DEFAULT_IS_TEST = /* @__PURE__ */ new Set(["node:test", PLAYWRIGHT]);
+/** Globals of vitest (`globals: true`), Jest, Mocha (BDD and TDD), Jasmine and Cypress. */
+const GLOBALS = new Map([
+	...TEST_EXPORTS,
+	["context", "test"],
+	["specify", "test"],
+	["xit", "skipped"],
+	["xtest", "skipped"],
+	["xdescribe", "skipped"],
+	["xcontext", "skipped"],
+	["xspecify", "skipped"],
+	["jest", "jest"],
+	["cy", "cy"]
+]);
+/** ESLint sets `parent` on every node before rules run; scope references carry plain nodes. */
+function asNode$3(node) {
+	return node;
+}
+/** The name in `object.name`, `object["name"]`, `{ name: x }`, `{ "name": x }`, `import { name }`. */
+function staticName$3(key, computed = false) {
+	if (key.type === "Literal") return typeof key.value === "string" ? key.value : void 0;
+	if (computed || key.type !== "Identifier") return void 0;
+	return typeof key.name === "string" ? key.name : void 0;
+}
+/** `import type …` and `import { type x }` bind no value. */
+function isTypeOnly$3(node) {
+	return "importKind" in node && node.importKind === "type";
+}
+/** Every read of `name` that resolves to the global: unresolved, or a configured global. */
+function globalReads(globalScope, name) {
+	const variable = globalScope.set.get(name);
+	const configured = variable?.defs.length === 0 ? variable.references : [];
+	const unresolved = globalScope.through.filter((ref) => ref.identifier.name === name);
+	return [.../* @__PURE__ */ new Set([...unresolved, ...configured])].filter((ref) => ref.isRead()).map((ref) => asNode$3(ref.identifier));
+}
+/** Every read of the binding an import specifier declares. */
+function importReads(sourceCode, specifier) {
+	return sourceCode.getDeclaredVariables(specifier).flatMap((variable) => variable.references).filter((ref) => ref.isRead()).map((ref) => asNode$3(ref.identifier));
+}
+/** `ns.it` on a namespace (or default) import: a root when the module exports a known name. */
+function namespaceMember(use, exports, playwright) {
+	const parent = use.parent;
+	if (parent?.type !== "MemberExpression" || parent.object !== use) return [];
+	const name = staticName$3(parent.property, parent.computed);
+	const kind = name === void 0 ? void 0 : exports.get(name);
+	return kind === void 0 ? [] : [{
+		node: parent,
+		kind,
+		playwright
+	}];
+}
+/** The roots one import specifier of a known module yields: one per use. */
+function specifierRoots(sourceCode, specifier, module) {
+	const exports = MODULES.get(module);
+	if (exports === void 0 || isTypeOnly$3(specifier)) return [];
+	const uses = importReads(sourceCode, specifier);
+	const playwright = module === PLAYWRIGHT;
+	if (specifier.type === "ImportSpecifier") {
+		const name = staticName$3(specifier.imported);
+		const kind = name === void 0 ? void 0 : exports.get(name);
+		return kind === void 0 ? [] : uses.map((node) => ({
+			node,
+			kind,
+			playwright
+		}));
+	}
+	if (specifier.type === "ImportDefaultSpecifier" && DEFAULT_IS_TEST.has(module)) return uses.map((node) => ({
+		node,
+		kind: "test",
+		playwright
+	}));
+	return uses.flatMap((use) => namespaceMember(use, exports, playwright));
+}
+/** The roots of one import declaration; none for a type-only import or an unknown module. */
+function importRoots(sourceCode, declaration) {
+	const module = declaration.source.value;
+	if (typeof module !== "string" || isTypeOnly$3(declaration)) return [];
+	return declaration.specifiers.flatMap((specifier) => specifierRoots(sourceCode, specifier, module));
+}
+/** Every use of a test runner's binding in the file, globals and imports. */
+function runnerRoots(sourceCode) {
+	const globalScope = sourceCode.scopeManager.globalScope;
+	const globals = globalScope === null ? [] : [...GLOBALS].flatMap(([name, kind]) => globalReads(globalScope, name).map((node) => ({
+		node,
+		kind,
+		playwright: false
+	})));
+	const imports = sourceCode.ast.body.flatMap((statement) => statement.type === "ImportDeclaration" ? importRoots(sourceCode, statement) : []);
+	return [...globals, ...imports];
+}
+// packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts
+const SKIPS = /* @__PURE__ */ new Set([
+	"skip",
+	"todo",
+	"fixme"
+]);
+const OFF_WHEN_TRUE = /* @__PURE__ */ new Set(["skipIf", "todoIf"]);
+const OFF_WHEN_FALSE = /* @__PURE__ */ new Set(["runIf", "if"]);
+const SKIP_OPTIONS = /* @__PURE__ */ new Set(["skip", "todo"]);
+const RETRY_KEYS = /* @__PURE__ */ new Set(["retry", "retries"]);
+const TS_WRAPPERS$2 = /* @__PURE__ */ new Set([
+	"TSAsExpression",
+	"TSNonNullExpression",
+	"TSSatisfiesExpression",
+	"TSTypeAssertion"
+]);
+/** `node` without the TypeScript wrappers around it. */
+function unwrapped$2(node) {
+	let inner = node;
+	while (TS_WRAPPERS$2.has(inner.type) && "expression" in inner) inner = inner.expression;
+	return asNode$3(inner);
+}
+/** Whether `node` is the literal `value` (through TypeScript wrappers). */
+function isLiteral(node, value) {
+	const literal = node === void 0 ? void 0 : unwrapped$2(node);
+	return literal?.type === "Literal" && literal.value === value;
+}
+/** A text that is not empty: a string literal, or a template literal with text or `${}`. */
+function isText(node) {
+	const value = unwrapped$2(node);
+	if (value.type === "TemplateLiteral") return value.expressions.length > 0 || value.quasis.some((quasi) => quasi.value.raw !== "");
+	return value.type === "Literal" && typeof value.value === "string" && value.value !== "";
+}
+/** A skip reason: `true`, or a text (`node:test` shows a string as the reason). */
+function skipsOff(node) {
+	return isLiteral(node, true) || isText(node);
+}
+/** The next link after `current`: a member or call on it, through TypeScript wrappers. */
+function nextLink(current) {
+	let inner = current;
+	while (inner.parent !== null && TS_WRAPPERS$2.has(inner.parent.type)) inner = inner.parent;
+	const parent = inner.parent;
+	if (parent?.type === "MemberExpression" && parent.object === inner) return parent;
+	return parent?.type === "CallExpression" && parent.callee === inner ? parent : void 0;
+}
+/** The links of the member and call chain that starts at `start`: `it`, `it.skip`, `it.skip(…)`. */
+function chainOf(start) {
+	const links = [start];
+	for (let link = nextLink(start); link !== void 0; link = nextLink(link)) links.push(link);
+	return links;
+}
+/** The name of a member link; undefined for a call or a computed member. */
+function memberName(link) {
+	return link.type === "MemberExpression" ? staticName$3(link.property, link.computed) : void 0;
+}
+/** The call whose callee is `link`, through TypeScript wrappers, if the chain goes on with one. */
+function callOf(link) {
+	const next = nextLink(link);
+	return next?.type === "CallExpression" ? next : void 0;
+}
+/** A `skipped` report showing `node`'s source on one line (`describe\n  .skip` as `describe.skip`). */
+function skipped(sourceCode, node) {
+	return {
+		node,
+		messageId: "skipped",
+		data: { call: sourceCode.getText(node).replace(/\s*\n\s*/g, "") }
+	};
+}
+function retried(node, key) {
+	return {
+		node,
+		messageId: "retried",
+		data: { key }
+	};
+}
+/**
+* Playwright's `test.skip(…)` and `test.fixme(…)`: a title, a test body (second or third
+* argument, after the details), no argument or `true` switch the test off; `false` does not; any
+* other first argument is a condition and is not judged.
+*/
+function playwrightSwitchesOff(call) {
+	const [first, ...rest] = call?.arguments ?? [];
+	if (first === void 0) return true;
+	if (rest.some((argument) => argument.type === "FunctionExpression" || argument.type === "ArrowFunctionExpression") || isText(first)) return true;
+	return isLiteral(first, true);
+}
+/** Whether `skipIf(c)`, `todoIf(c)`, `runIf(c)` or `if(c)` switch the test off for good. */
+function conditionSwitchesOff(name, condition) {
+	if (OFF_WHEN_TRUE.has(name)) return isLiteral(condition, true);
+	return OFF_WHEN_FALSE.has(name) && isLiteral(condition, false);
+}
+/**
+* Whether a `skip` or `fixme` link may be Playwright's conditional form: only on `test` itself
+* (`test.skip(condition)`); `test.describe.skip` and `test.step.skip` have no such form.
+*/
+function isConditionalForm(root, link) {
+	return root.playwright && link.type === "MemberExpression" && unwrapped$2(link.object) === root.node;
+}
+/** The skip one link of a test chain makes, if any. */
+function linkSkip(sourceCode, root, link) {
+	const name = memberName(link);
+	if (name === void 0) return void 0;
+	if (SKIPS.has(name)) return !isConditionalForm(root, link) || playwrightSwitchesOff(callOf(link)) ? skipped(sourceCode, link) : void 0;
+	const call = callOf(link);
+	if (call === void 0 || !conditionSwitchesOff(name, call.arguments[0])) return void 0;
+	return skipped(sourceCode, call);
+}
+/** A `skip`, `todo`, `retry` or `retries` key in the options object of a test call. */
+function optionFindings(sourceCode, options) {
+	return options.properties.flatMap((property) => {
+		if (property.type !== "Property") return [];
+		const key = staticName$3(property.key, property.computed);
+		if (key === void 0) return [];
+		if (SKIP_OPTIONS.has(key)) return skipsOff(property.value) ? [skipped(sourceCode, asNode$3(property))] : [];
+		return RETRY_KEYS.has(key) && !isLiteral(property.value, 0) ? [retried(asNode$3(property), key)] : [];
+	});
+}
+/** The object literals among a call's arguments, from `first` to the third argument. */
+function objectArguments(call, first) {
+	return call.arguments.slice(first, 3).flatMap((argument) => {
+		const value = unwrapped$2(argument);
+		return value.type === "ObjectExpression" ? [value] : [];
+	});
+}
+/** `<test>.describe.configure({ … })`: its argument holds options too. */
+function isDescribeConfigure(call) {
+	const callee = call.callee;
+	if (callee.type !== "MemberExpression" || memberName(asNode$3(callee)) !== "configure") return false;
+	return memberName(asNode$3(callee.object)) === "describe";
+}
+/** A test chain: its first skip, the options of each of its calls, the bodies it receives. */
+function testFindings(sourceCode, root) {
+	const links = chainOf(root.node);
+	const skip = links.map((link) => linkSkip(sourceCode, root, link)).find(Boolean);
+	const calls = links.filter((link) => link.type === "CallExpression");
+	const options = calls.flatMap((call) => objectArguments(call, isDescribeConfigure(call) ? 0 : 1).flatMap((object) => optionFindings(sourceCode, object)));
+	const bodies = calls.flatMap((call) => call.arguments.filter((argument) => argument.type === "FunctionExpression").map(asNode$3));
+	return {
+		findings: [...skip ? [skip] : [], ...options],
+		bodies
+	};
+}
+/** Each `retry` or `retries` key in the object and array literals of a config, at any depth. */
+function configFindings(node) {
+	const value = unwrapped$2(node);
+	if (value.type === "ArrayExpression") return value.elements.flatMap((element) => element === null || element.type === "SpreadElement" ? [] : configFindings(element));
+	if (value.type === "ArrowFunctionExpression") return value.body.type === "BlockStatement" ? [] : configFindings(value.body);
+	if (value.type !== "ObjectExpression") return [];
+	return value.properties.flatMap((property) => {
+		if (property.type !== "Property") return [];
+		const key = staticName$3(property.key, property.computed);
+		if (key === void 0 || !RETRY_KEYS.has(key)) return configFindings(property.value);
+		return isLiteral(property.value, 0) ? [] : [retried(asNode$3(property), key)];
+	});
+}
+/** `<root>.<method>(<argument>, …)`: the call, when the chain goes on that way. */
+function methodCall(root, method) {
+	const member = root.node.parent;
+	if (member?.type !== "MemberExpression" || member.object !== root.node) return void 0;
+	return memberName(member) === method ? callOf(member) : void 0;
+}
+/** `jest.retryTimes(n)` with `n` not the literal `0`. */
+function jestFindings(sourceCode, root) {
+	const call = methodCall(root, "retryTimes");
+	const count = call?.arguments[0];
+	if (call === void 0 || count === void 0 || isLiteral(count, 0)) return [];
+	return [retried(call, sourceCode.getText(call.callee))];
+}
+/** `cy.wait(<number literal>)`; `cy.wait("@alias")` waits on a request. */
+function cypressFindings(sourceCode, root) {
+	const call = methodCall(root, "wait");
+	const duration = call?.arguments[0] === void 0 ? void 0 : unwrapped$2(call.arguments[0]);
+	if (call === void 0 || duration?.type !== "Literal" || typeof duration.value !== "number") return [];
+	return [{
+		node: call,
+		messageId: "slept",
+		data: { call: sourceCode.getText(call.callee) }
+	}];
+}
+/** What one use of a runner binding reports, by what the binding is. */
+function rootFindings(sourceCode, root) {
+	switch (root.kind) {
+		case "test": return testFindings(sourceCode, root);
+		case "skipped": return {
+			findings: [skipped(sourceCode, root.node)],
+			bodies: []
+		};
+		case "jest": return {
+			findings: jestFindings(sourceCode, root),
+			bodies: []
+		};
+		case "cy": return {
+			findings: cypressFindings(sourceCode, root),
+			bodies: []
+		};
+		case "config": {
+			const argument = callOf(root.node)?.arguments[0];
+			return {
+				findings: argument === void 0 ? [] : configFindings(argument),
+				bodies: []
+			};
+		}
+	}
+}
+// packages/eslint-plugin/src/rules/no-flake-workarounds.ts
+const messages$3 = {
+	skipped: "`{{call}}` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message.",
+	retried: "`{{key}}` runs a failing test again until it passes. Fix: find what differs between a passing and a failing run (shared state, order, time, a port) and remove it; keep `{{key}}` at 0.",
+	slept: "`{{call}}` waits for a guessed duration. Fix: wait on the condition the test needs (a locator, a response, `expect.poll`)."
+};
+/** The function whose `this` a node sees: the nearest enclosing non-arrow function. */
+function thisFunction(node) {
+	for (let current = node.parent; current !== null; current = current.parent) if (current.type === "FunctionExpression" || current.type === "FunctionDeclaration") return current;
+}
+const noFlakeWorkarounds = {
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow skipping, retrying and sleeping in tests: workarounds that leave a flaky test's cause in place" },
+		schema: [],
+		messages: messages$3
+	},
+	create(context) {
+		const { sourceCode } = context;
+		const retries = [];
+		const report = ({ node, messageId, data }) => {
+			context.report({
+				node,
+				messageId,
+				data
+			});
+		};
+		return {
+			CallExpression(node) {
+				const { callee } = node;
+				if (callee.type !== "MemberExpression") return;
+				const name = staticName$3(callee.property, callee.computed);
+				if (name === "waitForTimeout") {
+					report({
+						node,
+						messageId: "slept",
+						data: { call: sourceCode.getText(callee) }
+					});
+					return;
+				}
+				const [count] = node.arguments;
+				const zero = isLiteral(count, 0);
+				if (name === "retries" && callee.object.type === "ThisExpression" && count && !zero) retries.push({
+					call: node,
+					body: thisFunction(node)
+				});
+			},
+			"Program:exit"() {
+				const results = runnerRoots(sourceCode).map((root) => rootFindings(sourceCode, root));
+				const bodies = new Set(results.flatMap(({ bodies: found }) => found));
+				results.flatMap(({ findings }) => findings).forEach(report);
+				for (const { call, body } of retries) if (body !== void 0 && bodies.has(body)) report({
+					node: asNode$3(call),
+					messageId: "retried",
+					data: { key: "this.retries" }
+				});
+			}
+		};
 	}
 };
 // packages/eslint-plugin/src/rules/no-imperative-timers.ts
@@ -655,6 +1034,13 @@ const electron = {
 	name: "trellis/electron",
 	rules: { "trellis/no-unsafe-web-preferences": "error" }
 };
+const test = {
+	name: "trellis/test",
+	rules: {
+		"trellis/no-flake-workarounds": "error",
+		"trellis/no-imperative-timers": "error"
+	}
+};
 const plugin = {
 	meta: {
 		name,
@@ -662,6 +1048,7 @@ const plugin = {
 	},
 	rules: {
 		"no-comments": noComments,
+		"no-flake-workarounds": noFlakeWorkarounds,
 		"no-imperative-timers": noImperativeTimers,
 		"no-unsafe-web-preferences": noUnsafeWebPreferences,
 		"no-use-effect": noUseEffect
@@ -669,12 +1056,14 @@ const plugin = {
 	configs: {
 		node,
 		react,
-		electron
+		electron,
+		test
 	}
 };
 for (const preset of [
 	node,
 	react,
-	electron
+	electron,
+	test
 ]) preset.plugins = { trellis: plugin };
 export { plugin as default };

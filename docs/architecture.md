@@ -25,7 +25,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [gate.md](architecture/gate.md): Stage 0, Phases, Explicit config paths, Rule-table enforcers (`gate:agents-md`).
 - [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`trellis gate run --root`).
 - [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.trellis/gate.json`, the stop hook (`trellis hook stop`), the steps to the product runner.
-- [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, `audit`), Required checks.
+- [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.
 - [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@trellis/eslint-plugin` and its presets' fixtures.
@@ -33,7 +33,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
 - [protected-paths.md](architecture/protected-paths.md): Protected paths: Code-owner model, This repo's lists, Driver files, Where the rule runs.
-- [code-owner-enforcement.md](architecture/code-owner-enforcement.md): Code-owner enforcement (#129): What gets approved, Withdrawal, Who can forge it, Presets, Facts, Transition, Post-merge probes, `ship`.
+- [code-owner-enforcement.md](architecture/code-owner-enforcement.md): Code-owner enforcement (#129): What gets approved, Withdrawal, Who can forge it, Presets, Facts, Transition, Post-merge probes, `ship`, Cancelling auto-merge says so.
 - [merge-queue.md](architecture/merge-queue.md): the owner's merge queue: Catch-up (#157), Keep-current (#326).
 - [ruleset.md](architecture/ruleset.md): Ruleset drift: What a token sees, Drift job, Ship precondition, Changing and applying the ruleset.
 - [evidence.md](architecture/evidence.md): CI fails closed, Evidence re-runs in CI (when a proof is current), Frozen proof criteria.
@@ -47,7 +47,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 
 ## Fixtures, metrics, levels
 
-- [reference-fixtures.md](architecture/reference-fixtures.md): Reference fixtures: the shape every fixture keeps, Smoke contract, CI jobs `fixtures` and `audit`, Electron.
+- [reference-fixtures.md](architecture/reference-fixtures.md): Reference fixtures: the shape every fixture keeps, Smoke contract, CI job `fixtures`, CI job `audit` (the fixtures' `audit (<name>)` jobs), Electron.
 - [metrics.md](architecture/metrics.md): Metrics (K-2): merged changes, the CSV contracts, Daily summary.
 - [metrics-github-snapshot.md](architecture/metrics-github-snapshot.md): GitHub snapshot (`trellis metrics fetch`).
 - [metrics-flake-rate.md](architecture/metrics-flake-rate.md): Flake rate.

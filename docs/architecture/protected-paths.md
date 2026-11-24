@@ -49,7 +49,14 @@
     also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
     anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
-    holds the repo policy to it, so the shared cases pin this repo's verdicts too.
+    holds the repo policy to it, so the shared cases pin this repo's verdicts too. Since #344
+    `protectedPaths` also names `.agents/skills/review-pr/references/**`, the reviewer's checklist:
+    it lies inside `.agents/skills/*/references/**`, and a protected name inside `agentPaths`
+    wins, so it needs the owner while every other skill's `references/**` stays an agent path.
+    CODEOWNERS renders the owned line after the unowned `/.agents/skills/*/references/**`, so
+    GitHub's last-match rule gives the same answer. A case variant (`.agents/skills/Review-pr/…`)
+    needs a human under the policy (protected patterns ignore case) but is unowned in CODEOWNERS
+    (case sensitive): the class #141 tracks.
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
     one driver per feature of the `verify-trellis` skill, which the protected runner
     `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:

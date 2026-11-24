@@ -102,7 +102,6 @@ import {
   MergeRefusal,
   Refusal,
   checkBuckets,
-  disarmAutoMerge,
   fetchIssue,
   fetchRelated,
   gh,
@@ -126,8 +125,11 @@ import {
   useActor,
   withTempFile,
 } from "./ticket/github.mjs";
+import { cancelAutoMerge, disarmAutoMerge } from "./ticket/disarm.mjs";
 import {
+  CANCEL_REASONS,
   PROTECTED_CHECK,
+  humanCancelReason,
   humanMergeHint,
   mergeCallFlags,
   protectedCheckConclusion,
@@ -955,7 +957,14 @@ function cmdStart(args, ctx) {
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
-  if (started.decision.disarm) disarmAutoMerge(repo, started.pr.number);
+  if (started.decision.disarm) {
+    const pr = started.pr.number;
+    const { codeOwner } = policy;
+    cancelAutoMerge(
+      { command: "start", repo, pr, reason: CANCEL_REASONS.start, codeOwner },
+      WAIT_OPS,
+    );
+  }
   // Before the status: a failure in between leaves a Ready ticket, whose rerun checks again.
   if (comment !== null) {
     postComment(repo, n, comment);
@@ -1243,7 +1252,10 @@ function shipStart(ctx) {
   // An open PR from an earlier ship may still hold an auto-merge request: cancel it before
   // anything else is decided, so nothing merges while this ship re-checks the change.
   const earlier = openPr(repo, branch);
-  if (earlier) disarmAutoMerge(repo, earlier.number);
+  if (earlier) {
+    const cancel = { command: "ship", repo, pr: earlier.number, codeOwner: policy.codeOwner };
+    cancelAutoMerge({ ...cancel, reason: CANCEL_REASONS.reship }, WAIT_OPS);
+  }
   const evidenceDir = bundleDir(n);
   const dirty = dirtyOutside(evidenceDir);
   if (dirty.length) {
@@ -1492,7 +1504,7 @@ function shipWaitOps(s, plan) {
     },
     staticChecks: localChecks,
     rerunProofs: () => rerunEvidence(s),
-    disarm: () => disarmAutoMerge(repo, pr),
+    disarm: () => disarmAutoMerge({ command: "ship", repo, pr }, WAIT_OPS),
     mergeNow: () => mergePr(repo, pr, mergeCallFlags(policy.autoMerge)),
   };
 }
@@ -1503,7 +1515,7 @@ function settleAndWait(s) {
   const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
   const settled = shipPrBody(s.parts, plan);
   if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
-  if (plan.disarm) disarmAutoMerge(repo, s.pr.number);
+  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan.reason));
   if (plan.arm) {
     inputs.armed = true;
     mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
@@ -1523,6 +1535,13 @@ function settleAndWait(s) {
   return "human";
 }
 
+/** `ship` cancels auto-merge on its PR and says so when something was pending (#264). */
+function cancelOnShip(s, reason) {
+  const { repo, pr, policy } = s;
+  const cancel = { command: "ship", repo, pr: pr.number, reason, codeOwner: policy.codeOwner };
+  cancelAutoMerge(cancel, WAIT_OPS);
+}
+
 /**
  * A refusal after the PR exists: cancel auto-merge and move back to In progress, except after a
  * refused merge call (the PR stays open for a merge, so the ticket stays In review) or a refusal
@@ -1537,7 +1556,7 @@ function refuseAfterPr(s, error) {
   });
   const followUps = [];
   try {
-    if (plan.disarm) disarmAutoMerge(s.repo, s.pr.number);
+    if (plan.disarm) cancelOnShip(s, CANCEL_REASONS.refused);
   } catch (disarmError) {
     followUps.push(disarmError.message);
   }

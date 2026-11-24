@@ -2,7 +2,7 @@
 covers:
   - "tools/vendor/eslint-plugin.mjs"
   - "fixtures/eslint-plugin-bundle/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -17,8 +17,8 @@ status: verified
   imports `eslint` only with `import type`, and its `package.json` is inlined).
 - The bundle is an ESLint 10 flat-config plugin that loads from plain `.mjs` on Node >= 24 without
   type stripping and without the workspace: default export with `meta` (`name`, `version`),
-  `rules` and `configs` with the presets `node`, `react` and `electron`, each of which registers
-  the bundle itself as `trellis`.
+  `rules` and `configs` with the presets `node`, `react`, `electron` and `test`, each of which
+  registers the bundle itself as `trellis`.
 - It reports exactly what the source plugin reports: same exit code and, per message, the same
   position, severity, rule id, message id and text, on every fixture of every preset
   (`fixtures/eslint-plugin/<preset>/`), each linted with that preset's config.
@@ -46,12 +46,15 @@ From the repo root,
 `pnpm exec eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs fixtures/eslint-plugin/node/timers.ts`
 prints the same four `trellis/no-imperative-timers` errors as the source config of
 `eslint-node-preset` and exits 1;
-`pnpm exec eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs fixtures/eslint-plugin/react/effects.tsx`
-and
+`pnpm exec eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs fixtures/eslint-plugin/react/effects.tsx`,
 `pnpm exec eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs fixtures/eslint-plugin/electron/main.ts`
-do the same for `trellis/no-use-effect` and `trellis/no-unsafe-web-preferences`. In this repo the
-gate check `ratchet` loads the bundle through `TRELLIS_ESLINT_PLUGIN` (#171) and applies only the
-`node` preset's rules; `react` and `electron` are proven on fixtures only.
+and
+`pnpm exec eslint --config fixtures/eslint-plugin-bundle/test-preset.config.mjs fixtures/eslint-plugin/test/workarounds.ts`
+do the same for `trellis/no-use-effect`, `trellis/no-unsafe-web-preferences` and
+`trellis/no-flake-workarounds` (the last one: five errors, plus one `trellis/no-imperative-timers`).
+In this repo the gate check `ratchet` loads the bundle through `TRELLIS_ESLINT_PLUGIN` (#171) and
+applies only the `node` preset's rules; `react`, `electron` and `test` are proven on fixtures only
+(#380 applies `test` to this repo's test files).
 
 ## Driving it with the CLI harness
 

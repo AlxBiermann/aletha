@@ -5,8 +5,13 @@ on:
     # `edited` covers a retargeted base branch: the check must not keep a verdict that a run against
     # another base (and its workflow file) produced.
     types: [opened, synchronize, reopened, edited]
+  # A push to main runs only `gate` (and `main-red` when it fails): the squash merge of an up-to-date
+  # PR has the tree its pull-request run already tested (docs/architecture.md, "Gate architecture").
   push:
     branches: [main]
+  # The full set on any ref by hand, for a merge that skipped those checks (the admin bypass):
+  # `gh workflow run gate --ref main`.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,14 +19,17 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: gate-${{ github.ref }}
+  # Per event: a push to main must not cancel the owner's dispatched run on main, nor the reverse.
+  group: gate-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   # The required check. It judges the PR head (pr/) with the default branch's Stage 0 gate (base/)
   # and runs only the static phase: no PR test file, no proof command, no PR script. What it does
   # load from pr/ is protected: the tool packages pnpm-lock.yaml pins, eslint.config.js,
-  # .dependency-cruiser.cjs, and pnpm's version from package.json.
+  # .dependency-cruiser.cjs, and pnpm's version from package.json. On a push and a dispatch it
+  # judges the commit with its own tools/ (base/ and pr/ are the same commit); on a push it is the
+  # only job that runs.
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -117,6 +125,10 @@ jobs:
   # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
   # print anything: it guards against honest mistakes, not a deliberate PR. No step gets a token.
   gate-exec:
+    # Pull requests and dispatched runs, never a push to main: the merged tree is the PR head this
+    # job tested (docs/architecture.md, "Gate architecture"). A job skipped by its `if` reports
+    # success, so a required check that runs on pull requests must never be skipped there.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     # Measured in #204 (docs/architecture.md, "Gate architecture"): 3.7 to 7.3 minutes on the ten
     # pull requests before it, and growing; 20 still stops a real hang.
@@ -126,7 +138,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # A dispatched run checks out its branch by name, so `rerun --check` sees a ticket branch
+          # (on any other ref it re-runs nothing); a PR run gets the branch from GITHUB_HEAD_REF.
+          ref: ${{ github.event.pull_request.head.sha || github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
           fetch-depth: 0
           # Proof commands re-run below; they must not find a GitHub token in .git/config.
           persist-credentials: false
@@ -151,15 +165,13 @@ jobs:
       # `playwright` version in pnpm-lock.yaml names, from Playwright's CDN (cdn.playwright.dev);
       # `--with-deps` installs their OS libraries with apt. Uncached: restoring takes about as long as
       # downloading, the OS libraries cannot be cached (https://playwright.dev/docs/ci), and a cache
-      # entry a PR-scope run saves is PR-controlled. Pull requests only: push runs re-run no proofs.
+      # entry a PR-scope run saves is PR-controlled. Pull requests and dispatched runs, like the job.
       # After the exec gate, so a unit test that launches Playwright's bundled browser fails here
       # too: only proofs may, and `pnpm gate` keeps running without a browser.
       - name: Install the browser for proofs
-        if: github.event_name == 'pull_request'
         run: pnpm exec playwright install --with-deps --only-shell chromium
       # tools/evidence.mjs also strips tokens from the proof environment.
       - name: Re-run evidence
-        if: github.event_name == 'pull_request'
         run: node tools/evidence.mjs rerun --check
 
   # Workflow lint. zizmor reads the PR head's .github/ as data: offline (no API lookups, so no
@@ -167,6 +179,8 @@ jobs:
   # comments in the protected workflow files. A job and not a gate check: it needs Python and a
   # download, and the gate must run offline and dependency-free in the stop hook and pre-push.
   workflow-lint:
+    # Pull requests and dispatched runs: a push to main brings the workflow files its PR run linted.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -198,40 +212,12 @@ jobs:
             exit 1
           fi
 
-  # Dependency audit of the PR head's lockfile against the npm advisory database: no install, no
-  # token. A job and not a gate check: it needs the network. Not a required check: its verdict
-  # changes with the advisory database, not only with the PR (see docs/architecture.md); on main it
-  # opens a main-red issue through the job below.
-  audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      # Fail closed: green only on exit 0 with one of pnpm's two summary lines.
-      - name: pnpm audit
-        shell: bash
-        env:
-          NO_COLOR: "1"
-        run: |
-          set -o pipefail
-          pnpm audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt"
-          if ! grep -Eq '^(No known vulnerabilities found|Severity: )' "$RUNNER_TEMP/audit.txt"; then
-            echo "::error::pnpm audit exited 0 without its summary line"
-            exit 1
-          fi
-
+  # A red run on main: a push runs only `gate` (a skipped job is no failure), a dispatched run on
+  # main all three. The dependency audit files its own main-red issue (audit.yml, a copy of this
+  # job's script with its own title and body: change both).
   main-red:
-    needs: [gate, gate-exec, audit, workflow-lint]
-    if: failure() && github.event_name == 'push'
+    needs: [gate, gate-exec, workflow-lint]
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -244,7 +230,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RESULTS: "gate: ${{ needs.gate.result }}, gate-exec: ${{ needs.gate-exec.result }}, audit: ${{ needs.audit.result }}, workflow-lint: ${{ needs.workflow-lint.result }}"
+          RESULTS: "gate: ${{ needs.gate.result }}, gate-exec: ${{ needs.gate-exec.result }}, workflow-lint: ${{ needs.workflow-lint.result }}"
         run: |
           open=$(gh issue list --label main-red --state open --json number --jq 'length')
           if [ "$open" != "0" ]; then
@@ -260,7 +246,6 @@ jobs:
             echo "## Proof criteria"
             echo
             echo "- [ ] **P1** \`pnpm gate --phase static\` exits 0 (the tests run in \`gate-exec\`)."
-            echo "- [ ] **P2** \`pnpm audit --audit-level high\` exits 0."
             echo
             echo "## Scope"
             echo

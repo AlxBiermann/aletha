@@ -17,6 +17,11 @@ divided by all runs; above 2 % it blocks promotion (level 2, [Maturity levels](m
   unfinished attempts are not counted; `pull_request_target` runs are left out (they run the base
   branch's workflow; here `protected-paths`, red by design whenever a PR touches a protected
   path), and so are `schedule`, `workflow_dispatch` and the like (they belong to no change).
+  Since #357 a push to `main` runs only the static `gate` job of `gate.yml`, and `audit` runs in
+  its own path-filtered workflow: a flaky test or proof shows only in pull-request attempts, and
+  a push attempt, still counted, can flake only in the static checks. The sample of flake-prone
+  attempts gets smaller (on 2026-11-23, 84 of the 126 successful `gate.yml` attempts ran the
+  tests), not the count of attempts.
 - **Flaky attempt**: the counted attempts of the runs with the same `workflow`, `event` and
   `headSha` are put in the order they ran (run `createdAt`, run `id`, attempt number); a
   `success` right after a `failure` in that order is flaky: a re-run attempt of the run, or a

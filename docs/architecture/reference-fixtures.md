@@ -38,7 +38,7 @@ followed.
   and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
   build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
   flat config no `.gitignore`). A fixture's lockfile is audited by the `audit` job of
-  `fixtures.yml`, not by `gate.yml`'s `audit` (see "CI job `audit`" below).
+  `fixtures.yml`, not by `audit.yml`'s `audit` (see "CI job `audit`" below).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only the fixture's `.js`, `.mjs` and `.cjs` files (`smoke.mjs`, the
   bundler config, the Next.js route handler, Electron's `main.js`, `preload.cjs` and
@@ -87,7 +87,10 @@ followed.
   folder the `discover` job lists, so a new fixture is audited without an edit. It runs
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
   lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
-  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
+  `fixtures`, no dependency step and no cache; 10 minutes. Since #357 a second schedule,
+  `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
+  run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
+  before; with three fixtures about 4 billed minutes a day. An advisory that does not apply is
   ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
   closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
   after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
@@ -97,7 +100,7 @@ followed.
   line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
   still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
   but only the owner can change what a fixture installs, and a fixture is never shipped, so its
-  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  advisory must not stop the board. The daily runs show advisories published while no fixture
   changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:

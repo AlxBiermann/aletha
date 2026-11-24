@@ -1,0 +1,3 @@
+codeowners: .github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 41
+  expected: "/.agents/skills/review-pr/references/** @AlxBiermann"
+  found:    "**/scripts/** @AlxBiermann"

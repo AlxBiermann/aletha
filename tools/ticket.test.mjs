@@ -57,6 +57,7 @@ import { loadPolicy } from "./lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { appActor } from "./ticket/actor.mjs";
 import { readLiveRuleset, useActor } from "./ticket/github.mjs";
+import { CANCEL_REASONS, autoMergeCancelLine, humanCancelReason } from "./ticket/plan.mjs";
 import { checksState, watchVerdict } from "./ticket/wait.mjs";
 
 const SECTIONS = {
@@ -516,6 +517,77 @@ describe("ship plan", () => {
       expect(shipRunsGate({ ...active, hookExecutable: false })).toBe(true);
       expect(shipRunsGate({ ...active, publishes: false })).toBe(true);
     });
+  });
+});
+
+describe("cancelled auto-merge line", () => {
+  const owner = { login: "AlxBiermann", is_bot: false };
+  const cancelled = { state: "cancelled", enabledBy: owner };
+  const line = (reason, extra = {}) =>
+    autoMergeCancelLine({
+      command: "ship",
+      pr: 225,
+      outcome: cancelled,
+      reason,
+      codeOwner: "AlxBiermann",
+      ...extra,
+    });
+  const again = "@AlxBiermann enables it again after approving the new head";
+
+  it("protected hits: the human path names the code owner and his next step", () => {
+    const reason = humanCancelReason([{ file: "tools/x.mjs", pattern: "tools/**" }], "ignored");
+    expect(line(reason)).toBe(
+      `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: it changes protected paths, so a human merges; ${again}`,
+    );
+  });
+
+  it("a human path without hits gives the first line of the plan's reason, nothing after it", () => {
+    const reason = humanCancelReason([], "ruleset main differs\n  rules.x: missing");
+    expect(line(reason)).toBe(
+      `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: a human merges: ruleset main differs; ${again}`,
+    );
+  });
+
+  it("the re-ship, the refusal and start each give their own reason", () => {
+    expect(line(CANCEL_REASONS.reship)).toBe(
+      `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: every ship cancels it before re-checking the change, and arms it again only on a PR that may merge automatically; ${again}`,
+    );
+    expect(line(CANCEL_REASONS.refused)).toBe(
+      `ship: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: ship stopped; nothing merges until the next ship; ${again}`,
+    );
+    expect(line(CANCEL_REASONS.start, { command: "start" })).toBe(
+      `start: cancelled auto-merge on PR #225, enabled by the code owner @AlxBiermann: work resumes on it; ${again}`,
+    );
+  });
+
+  it("names the App, another login or an unknown one by what they are", () => {
+    const app = {
+      state: "cancelled",
+      enabledBy: { login: "app/trellis-ai-workflow-agent", is_bot: true },
+    };
+    expect(line(CANCEL_REASONS.refused, { outcome: app })).toBe(
+      "ship: cancelled auto-merge on PR #225, enabled by the App app/trellis-ai-workflow-agent: ship stopped; nothing merges until the next ship; ship arms it again once the PR may merge by itself",
+    );
+    const other = { state: "cancelled", enabledBy: { login: "octo", is_bot: false } };
+    expect(line("work resumes on it", { outcome: other })).toBe(
+      "ship: cancelled auto-merge on PR #225, enabled by @octo: work resumes on it; @octo enables it again after approving the new head",
+    );
+    const unknown = { state: "cancelled", enabledBy: null };
+    expect(line("work resumes on it", { outcome: unknown })).toBe(
+      "ship: cancelled auto-merge on PR #225, enabled by an unknown login: work resumes on it; enable it again after approving the new head",
+    );
+  });
+
+  it("nothing pending: no line; a request that could not be read: said so", () => {
+    expect(line(CANCEL_REASONS.reship, { outcome: { state: "none" } })).toBeNull();
+    const outcome = { state: "unknown", error: "could not read it" };
+    expect(line(CANCEL_REASONS.start, { command: "start", outcome })).toBe(
+      `start: could not tell whether auto-merge was armed on PR #225: could not read it; cancelled it in case it was: work resumes on it; if it was, ${again}`,
+    );
+    const multiline = { state: "unknown", error: "gh pr view printed no JSON:\n<html>" };
+    expect(line(CANCEL_REASONS.reship, { outcome: multiline })).toMatch(
+      /^ship: could not tell whether auto-merge was armed on PR #225: gh pr view printed no JSON:; cancelled it in case it was: [^\n]*$/,
+    );
   });
 });
 

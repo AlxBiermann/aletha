@@ -129,3 +129,14 @@
     (`mergeWaitDecision`, `tools/ticket/wait.mjs`). On the human path a `REVIEW_REQUIRED` PR
     gets the line `waiting for: an approving review by @<codeOwner> (code owner); …`
     (`humanMergeHint`).
+  - **Cancelling auto-merge says so (#264).** `ship` (on a PR from an earlier ship, on the human
+    path, after a refusal) and `start` (resuming a red or pending PR) cancel a pending auto-merge,
+    the owner's included (#42, #317). `disarmAutoMerge` (`tools/ticket/disarm.mjs`) reads the
+    PR's `autoMergeRequest` first: none pending costs that one read, no cancel call and no line.
+    A cancellation prints one line (`autoMergeCancelLine`, `tools/ticket/plan.mjs`): the PR, who
+    had enabled it (the code owner, the App, another login), the site's reason, and the next step
+    (the code owner enables it again after approving the new head; `ship` re-arms the App's on a
+    PR that may merge by itself). A read that fails is repeated for 30 s as in #190; still unread,
+    the cancel runs blind as before and the line says
+    `could not tell whether auto-merge was armed`. The catch-up path prints its own line and adds
+    none.
