@@ -1,0 +1,78 @@
+---
+covers:
+  - "packages/cli/src/verify-skill/index.ts"
+  - "packages/cli/src/verify-skill/calls*"
+  - "packages/cli/src/verify-skill/doctor*"
+  - "packages/cli/src/verify-skill/drive*"
+  - "packages/cli/src/verify-skill/host*"
+  - "packages/cli/src/verify-skill/list*"
+  - "packages/cli/src/verify-skill/output*"
+  - "packages/cli/src/verify-skill/process*"
+  - "packages/cli/src/verify-skill/run*"
+  - "packages/cli/src/verify-skill/target*"
+  - "packages/core/src/verify-skill*"
+  - "fixtures/verify-skill/**"
+last_verified: 2026-11-24
+status: verified
+---
+
+# verify-drive
+
+## Sub-features
+
+- `trellis verify list` prints one line `<id>\t<status>` per feature map of a verify skill, sorted
+  by id, the status from the map's frontmatter.
+- `trellis verify doctor` imports `app.mjs` and every driver in a child process, reports each
+  missing export with its fix (`app.mjs: no exported function "launch"; …`,
+  `drivers/<id>.mjs: no default export function; …`), then calls the skill's `doctor(ctx)`;
+  `verify doctor ok: <name> (<n> feature(s))`, or `✖ doctor: <message>` lines and
+  `verify doctor failed: <name>`, exit 1.
+- `trellis verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
+  `stop()`, then closes the browser session `<skill>-<feature>` once the run got to `launch` and
+  removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0) or, after
+  one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1). A doctor
+  failure never launches; an unknown feature is refused naming the known ones.
+- All three take `--skill <dir>` (default: the root's only `.agents/skills/verify-*/` folder; none
+  or several are refused) and `--root <dir>` (default: the working directory) and refuse a skill
+  with `trellis verify lint` findings. `doctor` and `drive` take `--timeout <seconds>` (default
+  300): past it the run's processes are killed and it fails with `✖ timeout: no verdict after <s> s`.
+- The verdict is the runner's: every `ctx.fail`, failed `expect` of `ctx.trellis`/`ctx.run` and
+  thrown error is recorded by the CLI process when it happens, so a driver that catches it, prints
+  the verdict line itself or ends the process with exit 0 still fails. Everything the skill and
+  its commands print is passed through behind `| `; the runner's own lines start at column 0.
+- The skill's code runs in a child process of its own process group with a minimal environment
+  (no tokens); whatever it leaves running in that group is killed when it ends.
+
+## How to get to it (user POV)
+
+In a repo with one generated skill: `trellis verify list`, `trellis verify doctor`,
+`trellis verify drive <feature>`. During development: `node packages/cli/src/bin.ts verify drive
+counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app` drives the
+fixture app in a headless Chromium and prints the transcript of each `drive web` call.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-trellis/scripts/drive.mjs verify-drive`. It asserts the exact
+output of `doctor` and `list` on the fixture skill, the refusals of an unknown feature and of a
+root without a skill, an `app.mjs` without `launch`, and a doctor failure that stops the run
+before `launch` (a copy whose `launch` would write a marker file). It drives `counter` through a
+real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
+broken page to a failure in the step `counter`, checking after each that `playwright cli list`
+shows no `verify-ok-counter` session. A copy whose driver makes a `ctx.tempDir()`, catches the
+failed expectation and prints `verify drive counter: ok` itself must still end with
+`verify drive counter: failed`, its line shown as `| verify drive counter: ok`, and the temp dir
+must be gone.
+
+## Gotchas
+
+- The session name is `<skill name>-<feature>` on every run, so two drives of the same feature at
+  once share a browser session; the session's output directory `.trellis/.cache/drive/<session>/`
+  in the app's git top level stays after the run as its evidence.
+- A failed close of the session fails the step `stop` only when the run called
+  `ctx.trellis(["drive", "web", …])`; otherwise (a skill without Playwright) its transcript block
+  shows why. A run ended by SIGINT or SIGTERM leaves the session to Playwright's 15-minute idle
+  timeout.
+- `launch` may serve from the skill's own process (the fixture does): that process lives until
+  the run's end, and its process group is killed after it exits. Processes that leave the group
+  are not tracked until `ctx.start` (#369).
+- `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.

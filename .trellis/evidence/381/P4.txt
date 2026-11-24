@@ -1,0 +1,1 @@
+--row takes one check id and no --only, --phase, --fix or --durations

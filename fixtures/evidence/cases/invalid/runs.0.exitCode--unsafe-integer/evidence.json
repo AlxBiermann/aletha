@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "issue": 7,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "README names AGENTS.md",
+      "command": "grep -q AGENTS.md README.md",
+      "expectExit": 0,
+      "exitCode": 9007199254740992,
+      "transcript": ".trellis/evidence/7/P1.txt",
+      "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

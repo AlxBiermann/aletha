@@ -4,6 +4,8 @@
 // CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the default
 // branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
 // `--phase exec --durations` in the PR checkout.
+// `--row <id> [--root <dir>]` runs one check for a row of `.trellis/gate.json` and prints only
+// that check's own output, so the product runner's report of the row is Stage 0's (#381).
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
@@ -30,7 +32,8 @@ import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 export const PHASES = ["static", "exec"];
 
 const USAGE =
-  "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]";
+  "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations] | --row <id> [--root <dir>]";
+const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
 // `--durations` appends each check's seconds to its line; without it the report is the one the
 // product runner's parity test compares byte for byte (packages/cli/src/gate/run.test.ts).
 const SWITCHES = ["--fix", "--durations"];
@@ -226,53 +229,78 @@ function isFlag(arg, name) {
   return arg === name || arg.startsWith(`${name}=`);
 }
 
+/** The check ids of a comma list: `{ ids }`, or `{ error }` naming the unknown ones. Pure. */
+function checkIds(value) {
+  const valid = CHECKS.map((c) => c.id);
+  const ids = (value ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id !== "");
+  const unknown = ids.filter((id) => !valid.includes(id));
+  if (ids.length > 0 && unknown.length === 0) return { ids };
+  return {
+    error: `unknown check id(s): ${unknown.join(", ") || "(none given)"}; valid: ${valid.join(", ")}`,
+  };
+}
+
+/** `--root`'s value resolved against `cwd`: `{ root }`, or `{ error }` unless a directory. */
+function rootDir(value, cwd) {
+  if (!value) return { error: `--root needs a directory; ${USAGE}` };
+  const root = resolve(cwd, value);
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    return { error: `--root ${value}: ${root} is not a directory` };
+  }
+  return { root };
+}
+
+/** Each value flag: the option it sets from its value, or `{ error }`. */
+const VALUE_FLAGS = {
+  "--only": (value) => {
+    const { ids, error } = checkIds(value);
+    return error ? { error } : { only: ids };
+  },
+  "--row": (value) => {
+    const { ids, error } = checkIds(value);
+    if (error) return { error };
+    return ids.length === 1 ? { row: ids[0] } : { error: ROW_ALONE };
+  },
+  "--phase": (value) =>
+    PHASES.includes(value)
+      ? { phase: value }
+      : { error: `unknown phase "${value ?? ""}"; valid: ${PHASES.join(", ")}` },
+  "--root": (value, cwd) => rootDir(value, cwd),
+};
+
+/** `--row` with a second `--row` or anything that selects or changes the run. Pure. */
+function rowConflict(options, rows) {
+  const others = options.only !== null || options.phase !== null;
+  return rows > 1 || (rows === 1 && (others || options.fix || options.durations));
+}
+
 /**
- * Parses the gate's arguments: `{ only, phase, root, fix, durations }` or `{ error }`. `--root`
- * is resolved against `cwd` and must be a directory.
+ * Parses the gate's arguments: `{ only, phase, row, root, fix, durations }` or `{ error }`.
+ * `--root` is resolved against `cwd` and must be a directory; `--row` stands alone.
  */
 export function parseArgs(argv, cwd = process.cwd()) {
-  const ids = CHECKS.map((c) => c.id);
-  const options = { only: null, phase: null, root: ROOT, fix: false, durations: false };
+  const options = { only: null, phase: null, row: null, root: ROOT, fix: false, durations: false };
+  let rows = 0;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    const flag = Object.keys(VALUE_FLAGS).find((name) => isFlag(arg, name));
     if (arg === "--") continue;
     if (SWITCHES.includes(arg)) {
       options[arg.slice(2)] = true;
-    } else if (isFlag(arg, "--only")) {
-      const { value, next } = flagValue(argv, i, "--only");
-      i = next;
-      const selected = (value ?? "")
-        .split(",")
-        .map((id) => id.trim())
-        .filter((id) => id !== "");
-      const unknown = selected.filter((id) => !ids.includes(id));
-      if (selected.length === 0 || unknown.length > 0) {
-        return {
-          error: `unknown check id(s): ${unknown.join(", ") || "(none given)"}; valid: ${ids.join(", ")}`,
-        };
-      }
-      options.only = selected;
-    } else if (isFlag(arg, "--phase")) {
-      const { value, next } = flagValue(argv, i, "--phase");
-      i = next;
-      if (!PHASES.includes(value)) {
-        return { error: `unknown phase "${value ?? ""}"; valid: ${PHASES.join(", ")}` };
-      }
-      options.phase = value;
-    } else if (isFlag(arg, "--root")) {
-      const { value, next } = flagValue(argv, i, "--root");
-      i = next;
-      if (!value) return { error: `--root needs a directory; ${USAGE}` };
-      const root = resolve(cwd, value);
-      if (!existsSync(root) || !statSync(root).isDirectory()) {
-        return { error: `--root ${value}: ${root} is not a directory` };
-      }
-      options.root = root;
-    } else {
-      return { error: `unknown argument "${arg}"; ${USAGE}` };
+      continue;
     }
+    if (flag === undefined) return { error: `unknown argument "${arg}"; ${USAGE}` };
+    const { value, next } = flagValue(argv, i, flag);
+    i = next;
+    const parsed = VALUE_FLAGS[flag](value, cwd);
+    if (parsed.error) return parsed;
+    if (flag === "--row") rows++;
+    Object.assign(options, parsed);
   }
-  return options;
+  return rowConflict(options, rows) ? { error: ROW_ALONE } : options;
 }
 
 /**
@@ -338,14 +366,38 @@ export function runGate({
   return { report: lines.join("\n"), green };
 }
 
-if (import.meta.main) {
-  const options = parseArgs(process.argv.slice(2));
-  const selection = options.error ? options : selectChecks(options);
+/**
+ * Runs `check` for a row of `.trellis/gate.json` against the tree at `root`: `{ output, green }`.
+ * `output` is only the check's own: a red check's output, a skipped check's reason, nothing for a
+ * pass. No status, `fix:` or `gate:` line: the product runner prints those for the row, so its
+ * report of the row is the one `runGate` prints for the check.
+ */
+export function runRow(check, { root = ROOT, env = process.env } = {}) {
+  const { result } = runCheck(check, { root, env, clock: () => 0 });
+  if (result.status === "fail") return { output: result.output ?? "", green: false };
+  return { output: result.status === "skip" ? result.reason : "", green: true };
+}
+
+/** Runs the gate, or with `--row` one check; returns the exit code. */
+function main(options) {
+  if (options.row !== null) {
+    const check = CHECKS.find((c) => c.id === options.row);
+    const { output, green } = runRow(check, options);
+    if (output !== "") console.log(output);
+    return green ? 0 : 1;
+  }
+  const selection = selectChecks(options);
   if (selection.error) {
     console.error(selection.error);
-    process.exit(1);
+    return 1;
   }
   const { report, green } = runGate({ ...options, checks: selection.checks });
   console.log(report);
-  process.exitCode = green ? 0 : 1;
+  return green ? 0 : 1;
+}
+
+if (import.meta.main) {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.error) console.error(options.error);
+  process.exitCode = options.error ? 1 : main(options);
 }

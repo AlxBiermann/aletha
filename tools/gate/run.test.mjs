@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CHECKS, PHASES, parseArgs, runGate, selectChecks } from "./run.mjs";
+import { CHECKS, PHASES, parseArgs, runGate, runRow, selectChecks } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const ids = (checks) => checks.map((c) => c.id);
@@ -44,7 +45,14 @@ describe("phase", () => {
 
   it("no flags select every check of every phase", () => {
     const options = parseArgs([]);
-    expect(options).toEqual({ only: null, phase: null, root: ROOT, fix: false, durations: false });
+    expect(options).toEqual({
+      only: null,
+      phase: null,
+      row: null,
+      root: ROOT,
+      fix: false,
+      durations: false,
+    });
     expect(ids(selectChecks(options).checks)).toEqual(ids(CHECKS));
   });
 });
@@ -164,5 +172,136 @@ describe("test worker cap: the test check", () => {
     } finally {
       rmSync(empty, { recursive: true, force: true });
     }
+  });
+});
+
+describe("--row: one check for a row of .trellis/gate.json", () => {
+  const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
+  let dir;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  /** A tree whose correction queue is `content`. */
+  function queue(content) {
+    dir = mkdtempSync(join(tmpdir(), "gate-row-"));
+    mkdirSync(join(dir, ".trellis"));
+    writeFileSync(join(dir, ".trellis", "corrections.jsonl"), content);
+    return dir;
+  }
+  /** Two lines that are not JSON: the check's output has two lines. */
+  const brokenQueue = () => queue("not json\nnor this\n");
+
+  /** `node tools/gate/run.mjs --row <id> --root <root>` as a row runs it. */
+  const row = (id, root) =>
+    spawnSync(
+      process.execPath,
+      [join(ROOT, "tools", "gate", "run.mjs"), "--row", id, "--root", root],
+      { encoding: "utf8" },
+    );
+
+  /**
+   * The product's report of one red row whose command printed `output` (at most 40 lines, no
+   * ANSI codes): packages/cli/src/gate/run-report.ts trims the output and puts it under `✖ <id>`,
+   * then the row's `fix:` line and the last line.
+   */
+  const productReport = (id, output, fix) =>
+    [
+      `✖ ${id}`,
+      "",
+      `✖ ${id}`,
+      ...output.trim().split("\n"),
+      `fix: ${fix}`,
+      "",
+      `gate: RED (${id})`,
+    ].join("\n");
+
+  it("selects the one check, with --root, and nothing else", () => {
+    dir = mkdtempSync(join(tmpdir(), "gate-row-"));
+    expect(parseArgs(["--row", "lint", "--root", dir])).toEqual({
+      only: null,
+      phase: null,
+      row: "lint",
+      root: dir,
+      fix: false,
+      durations: false,
+    });
+    expect(parseArgs(["--row=corrections"]).row).toBe("corrections");
+  });
+
+  it("refuses --only, --phase, --fix, --durations, a second id and a second --row", () => {
+    for (const argv of [
+      ["--row", "corrections", "--only", "lint"],
+      ["--only", "lint", "--row", "corrections"],
+      ["--row", "corrections", "--phase", "static"],
+      ["--row", "corrections", "--fix"],
+      ["--durations", "--row", "corrections"],
+      ["--row", "corrections,lint"],
+      ["--row", "corrections", "--row", "lint"],
+    ]) {
+      expect(parseArgs(argv), argv.join(" ")).toEqual({ error: ROW_ALONE });
+    }
+  });
+
+  it("refuses an unknown or missing id with Stage 0's refusal", () => {
+    const valid = CHECKS.map((c) => c.id).join(", ");
+    expect(parseArgs(["--row", "nope"])).toEqual({
+      error: `unknown check id(s): nope; valid: ${valid}`,
+    });
+    expect(parseArgs(["--row"])).toEqual({
+      error: `unknown check id(s): (none given); valid: ${valid}`,
+    });
+  });
+
+  it("returns only the check's own output: a red check's output, a skip's reason, nothing on pass", () => {
+    const of = (run) => runRow({ id: "x", fix: "fix x", run }, { root: ROOT });
+    expect(of(() => ({ status: "fail", output: "boom\n" }))).toEqual({
+      output: "boom\n",
+      green: false,
+    });
+    expect(of(() => ({ status: "skip", reason: "nothing to do" }))).toEqual({
+      output: "nothing to do",
+      green: true,
+    });
+    expect(of(() => ({ status: "pass", output: "all fine" }))).toEqual({ output: "", green: true });
+    const thrown = of(() => {
+      throw new Error("thrown");
+    });
+    expect(thrown.green).toBe(false);
+    expect(thrown.output).toMatch(/^Error: thrown\n/);
+  });
+
+  it("the report the product builds from a red row's output is Stage 0's report of the check", () => {
+    const multiline = { id: "x", fix: "fix x", run: () => ({ status: "fail", output: "a\nb\n" }) };
+    expect(runGate({ checks: [multiline], root: ROOT }).report).toBe(
+      productReport("x", runRow(multiline).output, "fix x"),
+    );
+    const root = brokenQueue();
+    const check = CHECKS.find((c) => c.id === "corrections");
+    const { output, green } = runRow(check, { root });
+    expect(green).toBe(false);
+    expect(output.split("\n")).toHaveLength(2);
+    expect(runGate({ checks: [check], root }).report).toBe(
+      productReport("corrections", output, check.fix),
+    );
+  });
+
+  it("the command judges --root and prints no status, fix or gate line", () => {
+    const result = row("corrections", brokenQueue());
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:1: invalid JSON \(/);
+    expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:2: invalid JSON \(/m);
+    expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
+  });
+
+  it("the command exits 0 and prints nothing on a pass, only the reason on a skip", () => {
+    const root = queue("");
+    expect(row("corrections", root)).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    const typecheck = CHECKS.find((c) => c.id === "typecheck");
+    const { output: reason } = runRow(typecheck, { root });
+    expect(reason).not.toBe("");
+    expect(row("typecheck", root)).toMatchObject({ status: 0, stdout: `${reason}\n`, stderr: "" });
   });
 });

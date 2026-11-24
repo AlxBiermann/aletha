@@ -1,0 +1,1 @@
+verify drive: unknown feature "nope"; features: counter

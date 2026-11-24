@@ -5,7 +5,9 @@
   run the same checks of both phases through the product (#246): `tools/hooks/stop.mjs` launches
   `node tools/vendor/trellis.mjs hook stop`, which runs `gate run --changed` over
   `.trellis/gate.json` (no row sets `files`, so every row runs; each row is
-  `node tools/gate/run.mjs --only <id>`) one check after another within the config's
+  `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$TRELLIS_GATE_ROOT"`, which
+  without `--root` is the checkout's own runner on the checkout; [Self-hosting](self-hosting.md))
+  one check after another within the config's
   `budgetSeconds` of 150; a spent budget shows the checks that ran, the one that timed out and
   the ones not run. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the

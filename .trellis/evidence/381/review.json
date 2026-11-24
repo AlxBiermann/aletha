@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 381,
+  "reviewer": "omp task Ticket381.Rereview381 (round 2; round 1: omp task Ticket381.Review381)",
+  "changedHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 16,
+      "summary": "The reflow left a two-word line (\"stop hook gave the\"), and another short line near 185 (\"`{ next, handoff }` in\"); rewrap the paragraph so its lines are evenly filled.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 178,
+      "summary": "\"a second `gate: RED` line per red check, which `ship`'s catch-up reads first\" suggests ship read the product's nested report, but catch-up (`localChecks` in tools/ticket.mjs:1482) only reads Stage 0's own output; say instead that a reader taking the first `gate:` line would have misread it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.test.mjs",
+      "line": 197,
+      "summary": "The test 'the report the product builds from a red row's output is Stage 0's report' copies the product's layout by hand and puts the raw `output` in place of `outputExcerpt(output)`, so it holds only for single-line output with no trailing newline; build the expected lines with the same excerpt rules (or a multi-line, trailing-newline fixture) so it pins the equivalence it names. P2 already covers this end to end.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.test.mjs",
+      "line": 203,
+      "summary": "The spawn test covers only a red `--row` (exit 1); add spawn cases for a pass (exit 0, empty stdout) and a skip (exit 0, only the reason) to pin the ticket's exit contract at the command level, not just through `runRow`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/381/evidence.json",
+      "line": null,
+      "summary": "Only P4, P5 and P6 are recorded; record P1, P2, P3 and P7 with `node tools/evidence.mjs run` before `ship` (my runs of P1 to P3 in copies behave as required, so this is bookkeeping, not a defect in the code).",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+verify list: no verify skill in fixtures/verify-skill/app/.agents/skills; pass --skill <dir>

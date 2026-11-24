@@ -1,6 +1,8 @@
 // Drift guard for this repo's `.trellis/gate.json` (#245): the product gate config must mirror
-// Stage 0's `CHECKS`, one row per check that only names it (`node tools/gate/run.mjs --only <id>`),
-// so a gate run over the config can never lose a check `pnpm gate` has or run it in the other phase.
+// Stage 0's `CHECKS`, one row per check that only names it, so a gate run over the config can never
+// lose a check `pnpm gate` has or run it in the other phase. Since #381 a row runs the judge's
+// Stage 0 runner against the judged tree (`rowCommand`): never `tools/` of its working directory,
+// which under `trellis gate run --root` is the judged tree.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -26,6 +28,14 @@ const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
 const ROW_KEYS = ["id", "phase", "run", "fix"];
 
+/**
+ * The command of check `id`'s row: the judge's runner (`TRELLIS_GATE_JUDGE`, the directory the
+ * product runs from) prints that check's own output for the judged tree (`TRELLIS_GATE_ROOT`).
+ * Without `--root` both are the working directory, so the stop hook judges what it judged before.
+ */
+const rowCommand = (id) =>
+  `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row ${id} --root "$TRELLIS_GATE_ROOT"`;
+
 const show = (value) => (value === undefined ? "(none)" : String(value));
 
 /** The row that mirrors Stage 0 check `check`. Pure. */
@@ -33,7 +43,7 @@ function mirrorRow(check) {
   const row = {
     id: check.id,
     phase: check.phase,
-    run: `node tools/gate/run.mjs --only ${check.id}`,
+    run: rowCommand(check.id),
   };
   return check.fix ? { ...row, fix: check.fix } : row;
 }
@@ -147,7 +157,7 @@ describe("rejecting cases", () => {
 
   it("a row without its Stage 0 check", () => {
     const config = mirror(CHECKS);
-    config.checks.push({ id: "nope", phase: "static", run: "node tools/gate/run.mjs --only nope" });
+    config.checks.push({ id: "nope", phase: "static", run: rowCommand("nope") });
     expect(gateJsonProblems(config, CHECKS)).toEqual(["row nope: no Stage 0 check of that id"]);
   });
 
@@ -194,7 +204,31 @@ describe("rejecting cases", () => {
   it("a row whose command does more than name its check", () => {
     const config = withRow("lint", (row) => ({ ...row, run: "true" }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
-      "row lint: run true, Stage 0 has node tools/gate/run.mjs --only lint",
+      `row lint: run true, Stage 0 has ${rowCommand("lint")}`,
+    ]);
+  });
+
+  it("a row in the old form, which nests Stage 0's report and runs the judged tree's tools/", () => {
+    const old = "node tools/gate/run.mjs --only lint";
+    const config = withRow("lint", (row) => ({ ...row, run: old }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      `row lint: run ${old}, Stage 0 has ${rowCommand("lint")}`,
+    ]);
+  });
+
+  it("a row that runs tools/ relative to its working directory, the judged tree under --root", () => {
+    const relative = 'node tools/gate/run.mjs --row lint --root "$TRELLIS_GATE_ROOT"';
+    const config = withRow("lint", (row) => ({ ...row, run: relative }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      `row lint: run ${relative}, Stage 0 has ${rowCommand("lint")}`,
+    ]);
+  });
+
+  it("a row that runs the judge's runner without --root, which judges the judge's own tree", () => {
+    const own = 'node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row lint';
+    const config = withRow("lint", (row) => ({ ...row, run: own }));
+    expect(gateJsonProblems(config, CHECKS)).toEqual([
+      `row lint: run ${own}, Stage 0 has ${rowCommand("lint")}`,
     ]);
   });
 

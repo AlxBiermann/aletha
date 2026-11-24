@@ -152,7 +152,13 @@ refused naming P3 and the path, and the page is gone.
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
   them) and the run transcripts, also for Stage 0; artifact files therefore live outside
   `.trellis/evidence/<N>/`.
-- An unknown key in `evidence.json` is an error here; Stage 0 ignores it. A misspelt
-  `expectOutput` would otherwise drop its assertion silently.
+- An unknown key in `evidence.json` is an error here; Stage 0 ignores it (so also anything wrong
+  inside `artifacts`). A misspelt `expectOutput` would otherwise drop its assertion silently.
+- The verdicts of both readers on a bundle are pinned by the shared cases in
+  `fixtures/evidence/cases/` (`packages/cli/src/evidence/bundle-cases.test.ts` for the product,
+  `tools/lib/evidence-bundle.test.mjs` for Stage 0; the README says how a case is named, which
+  ones only the product rejects, and which disagreement waits for its ticket), and both readers
+  accept every `.trellis/evidence/<N>/` record in this repository. A new rule for the bundle gets
+  its case there, not an inline test.
 - `run` needs `--` before the command: options are positional throughout the CLI, so the command's
   own flags reach it verbatim.

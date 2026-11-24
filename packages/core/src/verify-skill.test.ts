@@ -112,9 +112,22 @@ describe("lintVerifySkill", () => {
   it("accepts a skill that keeps the contract and lists its features", () => {
     expect(lintVerifySkill(skill())).toEqual({
       name: "verify-web",
-      features: [{ id: "login", map: "features/login.md", driver: "drivers/login.mjs" }],
+      features: [
+        { id: "login", map: "features/login.md", driver: "drivers/login.mjs", status: "draft" },
+      ],
       findings: [],
     });
+  });
+
+  it("gives each feature its map's status, null when the map holds no valid one", () => {
+    const stale = MAP.replace("status: draft", "status: stale");
+    expect(lintVerifySkill(withTexts({ "features/login.md": stale })).features[0]?.status).toBe(
+      "stale",
+    );
+    const bad = MAP.replace("status: draft", "status: done");
+    const lint = lintVerifySkill(withTexts({ "features/login.md": bad }));
+    expect(lint.features[0]?.status).toBeNull();
+    expect(lint.findings.map((f) => f.file)).toEqual(["features/login.md"]);
   });
 
   it("names the texts it needs: SKILL.md, the README and every map that is a file", () => {

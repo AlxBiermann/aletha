@@ -57,99 +57,13 @@ function issuesOf(input: unknown, entries = folder("P1")): readonly string[] {
   throw new Error("expected parseEvidenceBundle to throw");
 }
 
-const artifact = (fields: Record<string, unknown>) => bundle([run("P1", { artifacts: [fields] })]);
-
+// The single-problem cases live in `fixtures/evidence/cases/`, shared with Stage 0's reader and run
+// by `packages/cli/src/evidence/bundle-cases.test.ts` (core reads no files).
 describe("parseEvidenceBundle", () => {
-  it("accepts a Stage 0 bundle unchanged, and optional expectOutput, changeHash and artifacts", () => {
-    const input = bundle([
-      run("P1", { claim: "  padded claim ", changeHash: "b".repeat(64) }),
-      run("P2", { expectExit: 1, exitCode: 1, expectOutput: "^ok$" }),
-      run("P3", {
-        artifacts: [
-          { kind: "screenshot", path: "shots/home.png" },
-          { kind: "video", path: "videos/flow.webm", chapter: "Sign in" },
-          { kind: "trace", path: "trace.zip" },
-        ],
-      }),
-    ]);
-    const entries = [...folder("P1", "P2", "P3"), file("review.json"), file("criteria.json")];
-    expect(parseEvidenceBundle(input, 7, entries)).toEqual(input);
-  });
-
-  it.each<[string, Record<string, unknown>, string]>([
-    ["schema", bundle([run("P1")], { schema: 2 }), "schema: "],
-    ["issue of another branch", bundle([run("P1")], { issue: 8 }), "issue: is 8, expected 7"],
-    ["issue 0", bundle([run("P1")], { issue: 0 }), "issue: "],
-    ["no runs", bundle([]), "runs: must list at least one run"],
-    ["unknown key in the bundle", bundle([run("P1")], { note: "x" }), "(root): "],
-    ["unknown key in a run", bundle([run("P1", { expectExitt: 1 })]), "runs.0: "],
-    ["id", bundle([run("Q1")]), "runs.0.id: must look like P1"],
-    ["duplicate id", bundle([run("P1"), run("P1")]), "runs.1.id: duplicate P1"],
-    ["blank claim", bundle([run("P1", { claim: "  " })]), "runs.0.claim: must be a non-empty"],
-    ["empty command", bundle([run("P1", { command: "" })]), "runs.0.command: must be a non-empty"],
-    ["expectExit above 255", bundle([run("P1", { expectExit: 256 })]), "runs.0.expectExit: "],
-    ["negative expectExit", bundle([run("P1", { expectExit: -1 })]), "runs.0.expectExit: "],
-    ["fractional expectExit", bundle([run("P1", { expectExit: 0.5 })]), "runs.0.expectExit: "],
-    ["fractional exitCode", bundle([run("P1", { exitCode: 0.5 })]), "runs.0.exitCode: "],
-    ["empty expectOutput", bundle([run("P1", { expectOutput: "" })]), "runs.0.expectOutput: not a"],
-    [
-      "invalid expectOutput",
-      bundle([run("P1", { expectOutput: "(" })]),
-      "runs.0.expectOutput: not a",
-    ],
-    [
-      "transcript elsewhere",
-      bundle([run("P1", { transcript: "P1.txt" })]),
-      'runs.0.transcript: must be ".trellis/evidence/7/P1.txt"',
-    ],
-    [
-      "short sourceHash",
-      bundle([run("P1", { sourceHash: "abc" })]),
-      "runs.0.sourceHash: must be 64",
-    ],
-    [
-      "changeHash in uppercase",
-      bundle([run("P1", { changeHash: "A".repeat(64) })]),
-      "runs.0.changeHash: must be 64 lowercase hex characters",
-    ],
-    ["artifact kind", artifact({ kind: "audio", path: "a.mp3" }), "runs.0.artifacts.0.kind: "],
-    [
-      "unknown artifact key",
-      artifact({ kind: "trace", path: "t.zip", at: 1 }),
-      "runs.0.artifacts.0: ",
-    ],
-    [
-      "blank chapter",
-      artifact({ kind: "video", path: "v.webm", chapter: " " }),
-      "runs.0.artifacts.0.chapter: ",
-    ],
-    ...[
-      "../t.zip",
-      "/t.zip",
-      "~/t.zip",
-      "C:/t.zip",
-      "a\\t.zip",
-      "a//t.zip",
-      "./t.zip",
-      " /t",
-      "a\nb",
-      "",
-    ].map((path): [string, Record<string, unknown>, string] => [
-      `artifact path ${JSON.stringify(path)}`,
-      artifact({ kind: "trace", path }),
-      "runs.0.artifacts.0.path: ",
-    ]),
-  ])("rejects %s and names its key path", (_, input, expected) => {
-    const issues = issuesOf(input);
-    expect(
-      issues.some((line) => line.startsWith(`${FILE}: ${expected}`)),
-      issues.join("\n"),
-    ).toBe(true);
-  });
-
-  it("rejects input that is not an object", () => {
-    expect(issuesOf([], [file("evidence.json")])).toEqual([
-      `${FILE}: (root): Invalid input: expected object, received array`,
+  // A case is read as the bundle of its own issue; the issue of the branch is the caller's.
+  it("rejects the bundle of another issue", () => {
+    expect(issuesOf(bundle([run("P1")], { issue: 8 }))).toEqual([
+      `${FILE}: issue: is 8, expected 7 (from the branch)`,
     ]);
   });
 
@@ -185,18 +99,6 @@ describe("parseEvidenceBundle", () => {
       1,
     );
     expect(issues.some((line) => line.includes("unexpected"))).toBe(false);
-  });
-
-  // Mirrors "evidence bundle folder > summary.md" in tools/lib/evidence-bundle.test.mjs.
-  it("accepts summary.md in the folder and still rejects another unknown file or a summary.md directory", () => {
-    const input = bundle([run("P1")]);
-    expect(parseEvidenceBundle(input, 7, [...folder("P1"), file("summary.md")])).toEqual(input);
-    expect(issuesOf(input, [...folder("P1"), file("summary.md"), file("notes.md")])).toEqual([
-      `.trellis/evidence/7/notes.md: unexpected file; ${STRAY} of its runs`,
-    ]);
-    expect(issuesOf(input, [...folder("P1"), { name: "summary.md", isFile: false }])).toEqual([
-      `.trellis/evidence/7/summary.md: unexpected entry; ${STRAY} of its runs`,
-    ]);
   });
 });
 

@@ -1,0 +1,2 @@
+✖ doctor: not installed; run the install
+verify drive counter: failed

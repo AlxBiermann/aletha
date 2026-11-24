@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "issue": 79,
+  "reviewer": "omp task Ticket79.Review79",
+  "changedHash": "d2c8b441dc02c80b61b900456d6c0f968b53970687606b2af9b398d0b0611422",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/bundle-cases.test.ts",
+      "line": 47,
+      "summary": "`CORE_ONLY_KEY` allows the `--core-only` suffix on `bundle` and `runs.<i>` by key path alone, so a later product rule reported on the whole document or the whole run (for example a whole-run refine on keys Stage 0 reads) could still be marked core-only; fix by requiring, for those two paths, that the product's message is the unknown-key one (zod's unrecognized-key issue).",
+      "resolution": "wontfix: the product has no whole-document or whole-run rule besides the object type (Stage 0 rejects that too) and unknown keys, and pinning zod's message wording would couple both tests to the library; a new whole-run rule needs its own case and review"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/bundle-cases.test.ts",
+      "line": 97,
+      "summary": "Nothing checks that a `--core-only` case is really about a key Stage 0 does not read, so any real disagreement can be hidden by renaming its case: in a with-copy run, renaming `invalid/runs.0.exitCode--unsafe-integer` to `…--core-only` made both suites pass (104 passed, 0 failed; the baseline is 102). Fix: make both tests require a `--core-only` key path to be `bundle`, `runs.<i>`, or under `runs.<i>.artifacts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/evidence-bundle.test.mjs",
+      "line": 36,
+      "summary": "The `## Skipped` list skips only the cases it names, but a stale entry never fails: once #419 fixes Stage 0, the case stays out of both suites without any warning. It is also dropped from the product test, where core already rejects 2^53 correctly. Fix: skip it only in the Stage 0 test and add an assertion that each listed case exists and Stage 0 still accepts it, so the fix for #419 forces the entry's removal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/bundles.test.ts",
+      "line": 51,
+      "summary": "The existing P6 tests already parse every repository record with the product reader and keep inline rejecting cases (transcript elsewhere, duplicate id, stray file) that the new shared cases and the new `records of this repository` describe now cover. Fix: merge P6 into the new records test, or drop it, and move or remove those inline cases (this file is outside the ticket scope, so a follow-up ticket is acceptable).",
+      "resolution": "ticket:#422"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/79/summary.md",
+      "line": 21,
+      "summary": "The summary says P4 (`pnpm gate --phase static`) was 'captured as written', but the bundle at review time holds only runs P1–P3 and no `P4.txt`. Fix: capture P4 before shipping, or correct the summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/evidence/cases/invalid/issue--zero/evidence.json",
+      "line": null,
+      "summary": "Because a case with a non-positive `issue` is read as issue 7, Stage 0 rejects this case only because 0 is not 7; it has no positivity check, and only core tests `issue: z.int().positive()`. Fix: say in the README that `issue--*` cases pin the mismatch with the default issue for Stage 0.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/evidence-bundle.test.mjs",
+      "line": 57,
+      "summary": "The `RUN` regex makes the key suffix optional, so a run message in an unrecognised form maps to `runs.<i>` instead of throwing, and could satisfy a `runs.<i>--…` case for the wrong reason. Fix: require the suffix except for the `runs[<i>] must be an object` form.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/evidence/cases/valid/expect-output-and-exit/evidence.json",
+      "line": 22,
+      "summary": "This case also pins that an uppercase `sourceHash` is accepted, which its name does not say. Fix: move that run into its own `valid/source-hash-uppercase` case.",
+      "resolution": "fixed"
+    }
+  ]
+}

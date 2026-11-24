@@ -85,7 +85,7 @@ describe("trellis verify lint", () => {
     const loaded = loadVerifySkill(FIXTURE);
     expect(loaded.ok && loaded.root).toBe(FIXTURE);
     expect(loaded.ok && loaded.lint.features).toEqual([
-      { id: "counter", map: "features/counter.md", driver: "drivers/counter.mjs" },
+      { id: "counter", map: "features/counter.md", driver: "drivers/counter.mjs", status: "draft" },
     ]);
   });
 });
