@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 344,
+  "reviewer": "omp task Ticket344.Review344",
+  "changedHash": "608e05bf9fec2cdb16dd3b8f01aa0521fdcb0908576c33d0112e3ae61a430169",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/344/evidence.json",
+      "line": null,
+      "summary": "Proof criterion P6 (`pnpm gate --phase static` exits 0) is in the frozen criteria.json but has no run in evidence.json, so `node tools/ticket.mjs ship` will stop with \"no evidence for P6 of #344\"; capture it with `node tools/evidence.mjs run P6 \"<claim>\" -- pnpm gate --phase static`.",
+      "resolution": "wontfix: P6 is captured last, after this review record, as work-ticket step 8 prescribes"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1531,
+      "summary": "The \"Independent review\" paragraph this diff re-wraps still says `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`, sha256 over path\\0blob-oid), but `tools/review.mjs` and the review-pr SKILL.md say it is the hunk-based key in `tools/lib/change-key.mjs`; the error was already on main, so file a follow-up ticket rather than widen this one.",
+      "resolution": "wontfix: pre-existing on main and outside this ticket; open #269 removes branchHash and rewrites the doc"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 1529,
+      "summary": "\"a branch that changes the checklist is reviewed with `origin/main`'s copy\" reads as if every such branch gets a review, but a branch that changes only the checklist (Markdown only) gets none and is held only by the owner's merge; add \"when it needs a review\" or similar.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/344/summary.md",
+      "line": null,
+      "summary": "\"Reviewed with the checklist as it is on main\" appears both in the opening paragraph and as the last bullet of \"Risks and deviations\"; drop one of them.",
+      "resolution": "fixed"
+    }
+  ]
+}
