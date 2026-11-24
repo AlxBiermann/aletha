@@ -7,9 +7,6 @@
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
     },
-    "packages/cli/src/evidence/index.ts": {
-      "complexity": 1
-    },
     "packages/cli/src/gate/protected-paths.ts": {
       "complexity": 1
     },

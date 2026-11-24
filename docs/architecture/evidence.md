@@ -56,9 +56,19 @@
   `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
   `sourceHash` (the whole tree) is still written and format-checked but
   compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
-  optional `changeHash`, which the product keeps as read (#192). `rerun` keeps a run
-  byte-identical while its `changeHash` is current and the key a new record gets, its exit code
-  and its `--expect-output` verdict match, and rewrites a run without `changeHash` once.
+  optional `changeHash`. **The product's key (#192):** `trellis evidence run` and `rerun` write the
+  change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
+  checkout: the hashing is pure in `packages/core/src/change-key.ts` (sha256 handed in), the git
+  calls with the same pinned options in `packages/cli/src/evidence/change-key.ts`, and since
+  `tools/` cannot import `packages/` the two implementations are pinned to each other by the
+  cases in `packages/cli/src/evidence/change-key.test.ts`, which build small git histories and
+  assert both strings and the current or stale verdict after each merge of `main` (Stage 0's
+  trial merge included). `trellis evidence rerun --check` judges a run stale when its
+  `changeHash` is missing or not the change key now; the product computes no content key, so a
+  record that still holds one is stale there (#269 drops it from Stage 0). Stage 0's `rerun`
+  keeps a run byte-identical while its `changeHash` is current and the key a new record gets, its
+  exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash`
+  once; the product's `rerun` still rewrites every run (#399).
   **Transition (#263):** `gate` judges with `main`'s tools and `review.json` refuses unknown keys,
   so a record holds one key in its existing field. A recorded key is current when it equals the
   change key or the content key of #155 (`branchHash` in `tools/lib/source-hash.mjs`: path and

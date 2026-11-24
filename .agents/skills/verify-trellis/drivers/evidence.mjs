@@ -19,33 +19,58 @@ import {
 
 export const fixtures = [
   "evidence/repo/src/app.js",
+  "evidence/repo/src/notes.txt",
   "evidence/repo/.trellis/policy.json",
   "evidence/media/demo.mjs",
 ];
 
 /**
  * Reads a bundle with the Stage 0 modules; runs in a child process with `ENV`, so an inherited
- * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, hash }` as JSON.
+ * GIT_DIR cannot point Stage 0's git calls at this repo. Prints `{ errors, runs, hash, change }`
+ * as JSON: `hash` is Stage 0's `sourceHash`, `change` its change key (`changeKey`).
  */
 const STAGE0_READ = `
-const [bundleModule, hashModule, dir, issue] = process.argv.slice(1);
+const [bundleModule, hashModule, changeModule, dir, issue] = process.argv.slice(1);
 const { readBundle } = await import(bundleModule);
 const { sourceHash } = await import(hashModule);
+const { changeKey } = await import(changeModule);
 const { bundle, errors } = readBundle(dir, Number(issue));
-const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash, artifacts: r.artifacts }));
-process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir) }));
+const runs = bundle === null ? null : bundle.runs.map((r) => ({ id: r.id, sourceHash: r.sourceHash, changeHash: r.changeHash, artifacts: r.artifacts }));
+process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir), change: changeKey(dir) }));
 `;
 
 /**
- * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
- * wrote for `issue` in `dir`, and that every run's `sourceHash` equals Stage 0's `sourceHash`.
- * Returns what Stage 0 read: `{ errors, runs: [{ id, sourceHash, artifacts }], hash }`.
+ * Throws unless every run's `changeHash` is Stage 0's change key now (with `current: false`: is
+ * not, so Stage 0 judges the run stale too) and, with `wholeTree`, its `sourceHash` Stage 0's
+ * `sourceHash` (which any merge of `main` changes).
  */
-function expectStage0Accepts(dir, issue) {
+function expectStage0Keys(read, { wholeTree, current }) {
+  const keys = [["changeHash", read.change, "tools/lib/change-key.mjs"]];
+  if (wholeTree) keys.unshift(["sourceHash", read.hash, "tools/lib/source-hash.mjs"]);
+  const relation = current ? "=" : "≠";
+  for (const [key, value, module] of keys) {
+    const wrong = read.runs.filter((r) => (r[key] === value) !== current).map((r) => r.id);
+    if (wrong.length > 0) {
+      throw new DriveFailure(`${key} of ${wrong} is not ${relation} ${module}'s ${value}`);
+    }
+    console.log(`${module}: ${value} ${relation} ${key} of every run`);
+  }
+}
+
+/**
+ * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
+ * wrote for `issue` in `dir` and that every run's keys are Stage 0's (`expectStage0Keys`; after a
+ * merge of `main`, `wholeTree: false` compares only `changeHash`, and `current: false` expects
+ * Stage 0's change key to differ from it).
+ * Returns what Stage 0 read: `{ errors, runs: [{ id, sourceHash, changeHash, artifacts }], … }`.
+ */
+function expectStage0Accepts(dir, issue, { wholeTree = true, current = true } = {}) {
   console.log(`## Stage 0 reads the bundle the CLI wrote`);
-  const modules = ["tools/lib/evidence-bundle.mjs", "tools/lib/source-hash.mjs"].map(
-    (path) => pathToFileURL(join(ROOT, path)).href,
-  );
+  const modules = [
+    "tools/lib/evidence-bundle.mjs",
+    "tools/lib/source-hash.mjs",
+    "tools/lib/change-key.mjs",
+  ].map((path) => pathToFileURL(join(ROOT, path)).href);
   const result = spawnSync(
     process.execPath,
     ["--input-type=module", "-e", STAGE0_READ, ...modules, dir, String(issue)],
@@ -61,12 +86,9 @@ function expectStage0Accepts(dir, issue) {
   if (read.runs === null) {
     throw new DriveFailure(`Stage 0 rejects the bundle: ${read.errors.join("; ") || "missing"}`);
   }
-  const differing = read.runs.filter((r) => r.sourceHash !== read.hash).map((r) => r.id);
-  if (differing.length > 0) {
-    throw new DriveFailure(`sourceHash differs from tools/lib/source-hash.mjs: ${differing}`);
-  }
   console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
-  console.log(`tools/lib/source-hash.mjs: ${read.hash} = sourceHash of every run\nok\n`);
+  expectStage0Keys(read, { wholeTree, current });
+  console.log("ok\n");
   return read;
 }
 
@@ -141,11 +163,11 @@ function driveEvidenceCapture(repo) {
   });
 }
 
-/** After a source change: every run is stale until `rerun` captures it again. */
+/** After the branch changes a file: every run is stale until `rerun` captures it again. */
 function driveEvidenceStale(repo) {
   commitChange(repo, ["src/app.js"]);
   expectRun({
-    label: "rerun --check after a source change reports every run as stale",
+    label: "rerun --check after the branch changes a file reports every run as stale",
     args: ["evidence", "rerun", "--check"],
     cwd: repo,
     exit: 1,
@@ -165,6 +187,68 @@ function driveEvidenceStale(repo) {
     exit: 0,
   });
   expectStage0Accepts(repo, 1);
+}
+
+const NOTES = "src/notes.txt";
+
+/** Replaces line `at` (1-based) of `src/notes.txt` in `repo` with `row`. */
+function replaceNote(repo, at, row) {
+  const lines = readFileSync(join(repo, NOTES), "utf8").split("\n");
+  lines[at - 1] = row;
+  writeFileSync(join(repo, NOTES), lines.join("\n"));
+}
+
+/** `main` edits line `at` of `src/notes.txt`, origin/main follows, `branch` merges it (as `ship`). */
+function mainEditsNote(repo, branch, at) {
+  git(["switch", "-q", "main"], repo);
+  replaceNote(repo, at, `main's note ${at}`);
+  git(["commit", "-qam", `main edits note ${at}`], repo);
+  git(["update-ref", "refs/remotes/origin/main", "main"], repo);
+  git(["switch", "-q", branch], repo);
+  git(["merge", "-q", "--no-edit", "refs/remotes/origin/main"], repo);
+  console.log(`## main edits line ${at} of ${NOTES}; ${branch} merges origin/main\n`);
+}
+
+/**
+ * The change key across merges of `main`: the branch edits line 15 of `src/notes.txt`; a merge of
+ * `main` that edits line 2 (12 unchanged lines away) keeps every run current, and Stage 0 computes
+ * the same key; one that edits line 12 (two unchanged lines between) makes every run stale.
+ */
+function driveEvidenceMerges(repo, branch) {
+  replaceNote(repo, 15, "branch's note 15");
+  git(["commit", "-qam", "branch edits note 15"], repo);
+  expectRun({
+    label: "rerun captures the branch's edit",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: ["✔ P1", "✔ P2", "✔ P3"],
+  });
+  git(["add", "-A"], repo);
+  git(["commit", "-qm", "chore(evidence): the runs, as ship commits them"], repo);
+  mainEditsNote(repo, branch, 2);
+  expectRun({
+    label: "rerun --check stays green after a merge of main far from the branch's hunk",
+    args: ["evidence", "rerun", "--check"],
+    cwd: repo,
+    exit: 0,
+    includes: ["✔ P1", "✔ P2", "✔ P3"],
+  });
+  expectStage0Accepts(repo, 1, { wholeTree: false });
+  mainEditsNote(repo, branch, 12);
+  expectRun({
+    label: "rerun --check reports every run stale after a merge of main next to the branch's hunk",
+    args: ["evidence", "rerun", "--check"],
+    cwd: repo,
+    exit: 1,
+    includes: [
+      "stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)",
+      "stale: P2",
+      "stale: P3",
+      "3 run(s) stale",
+    ],
+  });
+  expectStage0Accepts(repo, 1, { wholeTree: false, current: false });
 }
 
 /**
@@ -243,20 +327,25 @@ function prepareMediaRepo(repo, prefix) {
   git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
 }
 
-/** `node tools/evidence.mjs rerun` in `repo` rewrites P1 (no `changeHash` yet) and keeps its list. */
+/**
+ * `node tools/evidence.mjs rerun --refresh` in `repo` rewrites P1 (whose `changeHash` the product
+ * wrote, so a plain `rerun` would keep it byte-identical) and keeps its list.
+ */
 function expectStage0RerunKeeps(repo) {
-  console.log("## Stage 0's rerun rewrites P1 and keeps its artifacts");
-  console.log("$ node tools/evidence.mjs rerun   (cwd: temp copy, tools/ copied from this repo)");
-  const { code, stdout, stderr } = node(["tools/evidence.mjs", "rerun"], repo);
+  console.log("## Stage 0's rerun --refresh rewrites P1 and keeps its artifacts");
+  console.log(
+    "$ node tools/evidence.mjs rerun --refresh   (cwd: temp copy, tools/ copied from this repo)",
+  );
+  const { code, stdout, stderr } = node(["tools/evidence.mjs", "rerun", "--refresh"], repo);
   process.stdout.write(stdout + stderr);
   console.log(`exit ${code}`);
-  if (code !== 0) throw new DriveFailure(`node tools/evidence.mjs rerun: exit ${code}`);
-  if (!stdout.includes("P1") || !stdout.includes("transcript rewritten")) {
+  if (code !== 0) throw new DriveFailure(`node tools/evidence.mjs rerun --refresh: exit ${code}`);
+  if (!stdout.includes("P1") || !stdout.includes("transcript rewritten: --refresh")) {
     throw new DriveFailure(
-      "node tools/evidence.mjs rerun did not rewrite P1, which proves nothing",
+      "node tools/evidence.mjs rerun --refresh did not rewrite P1, which proves nothing",
     );
   }
-  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "node tools/evidence.mjs rerun");
+  expectArtifacts(repo, "P1", MEDIA_ARTIFACTS, "node tools/evidence.mjs rerun --refresh");
   console.log("ok\n");
 }
 
@@ -470,9 +559,11 @@ export default function drive() {
     }
     console.log(`## the fixture's branchPrefix is ${prefix}, this repo's ${ownPrefix}\n`);
     initGitRepo(repo);
+    git(["update-ref", "refs/remotes/origin/main", "main"], repo);
     git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
     driveEvidenceCapture(repo);
     driveEvidenceStale(repo);
+    driveEvidenceMerges(repo, `${prefix}1-probe`);
     initGitRepo(offBranch);
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     driveEvidenceArtifacts(media, prefix);
