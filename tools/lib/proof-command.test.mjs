@@ -145,6 +145,17 @@ const PRODUCT_REFUSED = [
   ["node tools/vendor/trellis.mjs gate run 2>&1 | tail -n 3", 0, STATIC_GATE],
   ["node tools/gate/launch.mjs --only lint,test>gate.log 2>&1", 0, "pnpm gate --only lint"],
   ["node tools/gate/launch.mjs --phase static; trellis gate run", 0, STATIC_GATE],
+  // The executable sources, `node <script>` through pnpm or npx, and a tree or config that is
+  // this checkout's own (the last `--root` wins).
+  ["./packages/cli/src/bin.ts gate run", 0, STATIC_GATE],
+  ["packages/cli/src/bin.ts gate run --only test", 0, BY_PATH],
+  ["pnpm exec node tools/gate/launch.mjs", 0, STATIC_GATE],
+  ["pnpm node tools/vendor/trellis.mjs gate run --phase exec", 0, BY_PATH],
+  ["npx node tools/gate/launch.mjs --only lint,test", 0, "pnpm gate --only lint"],
+  ["node tools/vendor/trellis.mjs gate run --config .trellis/gate.json", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --root=.", 0, STATIC_GATE],
+  ["pnpm gate --root ./ --config ./.trellis/gate.json", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --root pr --root .", 0, STATIC_GATE],
 ];
 
 // [command, expected exit]
@@ -166,6 +177,11 @@ const PRODUCT_ACCEPTED = [
   ["pnpm --filter @trellis/cli exec trellis gate run", 0],
   // `pnpm dlx` fetches npm's `trellis`, a foreign package: not this checkout's gate.
   ["pnpm dlx trellis gate run", 0],
+  ["node tools/gate/launch.mjs --root . --root pr", 0],
+  ["node tools/gate/launch.mjs --root=./pr/", 0],
+  ["pnpm exec node tools/gate/launch.mjs --phase static", 0],
+  ["./packages/cli/src/bin.ts gate run --phase static", 0],
+  ["./packages/cli/src/bin.ts policy check", 0],
   ["node base/tools/gate/launch.mjs --phase exec", 0],
   ["node tools/gate/run.mjs --row lint", 0],
   ["node tools/gate/run.mjs --row test --root pr", 0],
@@ -238,7 +254,7 @@ describe("storedRunRefusals: the rule on a stored bundle", () => {
   const runs = (cases) =>
     cases.map(([command, expectExit], i) => ({ id: `P${i + 1}`, command, expectExit }));
 
-  it("refuses exactly the runs proofRefusal refuses, one line per run naming it", () => {
+  it("refuses exactly the runs proofRefusal refuses (pnpm and product gate forms), one line per run naming it", () => {
     const cases = [...REFUSED, ...PRODUCT_REFUSED, ...ACCEPTED, ...PRODUCT_ACCEPTED].map(
       ([command, exit]) => [command, exit],
     );

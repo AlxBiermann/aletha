@@ -674,7 +674,7 @@ describe("ship runs the product gate through the launcher against a stub gh", ()
       const silent = ticket("ship");
       expect(silent.stdout).toContain('gate run` exited 0 without "gate: GREEN" as its last line');
       expect(silent.stderr).toContain(
-        "ticket ship: gate is red: the run ended without a `gate: ` verdict line\n",
+        "ticket ship: gate is red: the run ended without a verdict line\n",
       );
       expect(silent.status).toBe(1);
       expect(git("ls-remote", "origin", branch)).toBe("");

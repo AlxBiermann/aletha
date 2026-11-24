@@ -54,17 +54,22 @@ export function shipEvidence(n) {
 /** The script `ship` runs this checkout's gate with: the launcher `pnpm gate` runs (#385, #386). */
 export const GATE_LAUNCHER = "tools/gate/launch.mjs";
 
+/** A gate's verdict line: `gate: GREEN`, or `gate: RED (<ids>)` with the red ids. */
+const VERDICT = /^gate: (?:GREEN|RED \(([^)]*)\))$/;
+
 /**
  * The verdict of a gate run `{ code, stdout }` as the launcher guarantees it: `line` is the last
- * `gate: ` line of stdout, or null; green only on exit 0 with `gate: GREEN` as that line; red with
- * the ids of that line when it is `gate: RED (<ids>)` (an earlier one may be a nested report's),
- * else with `["gate"]`: a run without a verdict (a crash, a missing bundle) is red. Pure.
+ * line of stdout when it is a verdict line (an earlier `gate: RED (<id>)` may be a nested
+ * report's), else null; green only on exit 0 with `gate: GREEN` there; red with the ids of a
+ * `gate: RED (<ids>)` there, else with `["gate"]`: a run without a verdict (a crash, a missing
+ * bundle, output after the verdict) is red. Pure.
  */
 export function gateVerdict({ code, stdout }) {
-  const line = [...stdout.matchAll(/^gate: .*$/gm)].at(-1)?.[0] ?? null;
+  const last = stdout.trimEnd().split("\n").at(-1) ?? "";
+  const verdict = VERDICT.exec(last);
+  const line = verdict === null ? null : last;
   if (code === 0 && line === "gate: GREEN") return { green: true, failed: [], line };
-  const red = /^gate: RED \(([^)]*)\)$/.exec(line ?? "");
-  return { green: false, failed: red ? red[1].split(", ") : ["gate"], line };
+  return { green: false, failed: verdict?.[1]?.split(", ") ?? ["gate"], line };
 }
 
 /**
@@ -81,7 +86,7 @@ export function runGate() {
   const gate = launchGate([]);
   process.stdout.write(gate.out);
   if (!gate.green) {
-    const missing = gate.line === null ? ": the run ended without a `gate: ` verdict line" : "";
+    const missing = gate.line === null ? ": the run ended without a verdict line" : "";
     throw new Refusal(
       `gate is red${missing}`,
       "fix each failing check at its cause (the report names the fix), commit, then ship again",

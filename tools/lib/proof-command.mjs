@@ -13,6 +13,7 @@
 // no further shell parsing. A command inside `bash -c '…'`, a double-quoted `"$(…)"`, backticks,
 // a script file or a `with-copy.mjs` argument is one word and not inspected (`with-copy.mjs` runs
 // it on another tree, often expecting red); the lines of a heredoc body are read as commands.
+import { posix } from "node:path";
 
 /** The gate check that runs the test suite, and the only check of its phase. */
 export const TEST_CHECK = { id: "test", phase: "exec" };
@@ -126,6 +127,8 @@ function commandWords(words) {
   return words.slice(i);
 }
 
+/** The product gate's config; a `--config` naming another file runs another gate. */
+const GATE_CONFIG = ".trellis/gate.json";
 /** Scripts that take the gate's flags directly: Stage 0's runner and the launcher (#385). */
 const GATE_SCRIPT = /^(\.\/)?tools\/gate\/(run|launch)\.mjs$/;
 /** Scripts of the product CLI, whose `gate run` runs this checkout's `.trellis/gate.json`. */
@@ -163,29 +166,35 @@ function nodeGateArgs(rest) {
   return CLI_SCRIPT.test(script) ? cliGateArgs(rest.slice(at + 1)) : null;
 }
 
-/** The gate arguments of the product CLI's bin `args` (`trellis gate run …`), or null. */
-function binGateArgs(args) {
-  return args !== null && CLI_BIN.test(args[0] ?? "") ? cliGateArgs(args.slice(1)) : null;
+/**
+ * The gate arguments of a command run directly, `words` from its name on: `node <script> …`, or
+ * the product CLI's bin (`trellis gate run …`) or script path (`packages/cli/src/bin.ts` is
+ * executable), or null.
+ */
+function directGateArgs(words) {
+  if (words === null) return null;
+  const [name = "", ...rest] = words;
+  if (name === "node") return nodeGateArgs(rest);
+  return CLI_BIN.test(name) || CLI_SCRIPT.test(name) ? cliGateArgs(rest) : null;
 }
 
-/** The gate arguments of `pnpm …`: the `gate` script (the launcher) or the CLI's bin, or null. */
+/** The gate arguments of `pnpm …`: the `gate` script (the launcher) or a direct command, or null. */
 function pnpmGateArgs(rest) {
   const script = launched(rest, ["run"]);
   if (script?.[0] === "gate") return script.slice(1);
-  return binGateArgs(launched(rest, ["exec"]));
+  return directGateArgs(launched(rest, ["exec"]));
 }
 
 /**
  * The arguments of a run of this checkout's gate, or null for anything else: `pnpm gate` (the
  * launcher), `node tools/gate/launch.mjs`, Stage 0's `node tools/gate/run.mjs`, and the product
- * CLI's `gate run` (the vendored bundle, the sources, or the `trellis` bin, also through
- * `pnpm exec` or `npx`).
+ * CLI's `gate run` (the vendored bundle, the sources, or the `trellis` bin), each also through
+ * `pnpm exec` or `npx`.
  */
 function gateArgs(words) {
   const [name, ...rest] = words;
-  if (name === "node") return nodeGateArgs(rest);
   if (name === "pnpm") return pnpmGateArgs(rest);
-  return binGateArgs(name === "npx" ? launched(rest, []) : words);
+  return directGateArgs(name === "npx" ? launched(rest, []) : words);
 }
 
 const checkIds = (value) =>
@@ -194,29 +203,37 @@ const checkIds = (value) =>
     .map((id) => id.trim())
     .filter((id) => id !== "");
 
-/** The flags that select checks or move the run to another tree or config. */
+/** The flags that select checks or name the tree or config the gate runs on. */
 const GATE_FLAGS = {
   "--only": (selection, value) => ({ ...selection, only: checkIds(value) }),
   // Stage 0's row flag (`--row <id>`) runs that one check.
   "--row": (selection, value) => ({ ...selection, only: checkIds(value) }),
   "--phase": (selection, value) => ({ ...selection, phase: value ?? "" }),
-  "--root": (selection) => ({ ...selection, elsewhere: true }),
-  "--config": (selection) => ({ ...selection, elsewhere: true }),
+  "--root": (selection, value) => ({ ...selection, root: value ?? "" }),
+  "--config": (selection, value) => ({ ...selection, config: value ?? "" }),
 };
 
+/** `path` without `./` segments and trailing slashes; `.` for the working directory. */
+const plainPath = (path) => posix.normalize(path).replace(/(.)\/+$/, "$1");
+
 /**
- * The gate's selection as both runners parse it: the last `--only`, `--row` or `--phase` wins;
- * `elsewhere` when `--root` judges another tree or `--config` names another gate config.
+ * The gate's selection as both runners parse it: the last `--only`, `--row`, `--phase`, `--root`
+ * and `--config` win; `elsewhere` when `--root` names another tree than the working directory or
+ * `--config` another gate than `.trellis/gate.json`.
  */
 export function gateSelection(args) {
-  let selection = { only: null, phase: null, elsewhere: false };
+  let selection = { only: null, phase: null, root: null, config: null };
   for (let i = 0; i < args.length; i++) {
     const [flag, inline] = splitFlag(args[i]);
     if (!Object.hasOwn(GATE_FLAGS, flag)) continue;
     const value = inline ?? args[++i];
     selection = GATE_FLAGS[flag](selection, value);
   }
-  return selection;
+  const { root, config } = selection;
+  const elsewhere =
+    (root !== null && plainPath(root) !== ".") ||
+    (config !== null && plainPath(config) !== GATE_CONFIG);
+  return { ...selection, elsewhere };
 }
 
 /** The replacement for a gate whose selection includes `test`. */

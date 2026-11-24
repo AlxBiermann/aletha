@@ -58,6 +58,8 @@ describe("ship reads the product gate's verdict from its last line", () => {
       [1, "gate: GREEN\n"],
       [0, "gate: RED (lint)\n"],
       [2, "✔ lint\n\ngate: GREEN\n"],
+      [0, "gate: GREEN\nTypeError: boom\n"],
+      [0, "gate: GREENISH\n"],
     ]) {
       expect(gateVerdict(result(code, stdout)).green).toBe(false);
     }
@@ -67,6 +69,9 @@ describe("ship reads the product gate's verdict from its last line", () => {
       line: null,
     });
     expect(gateVerdict(result(0, "gate: RED (lint)\n")).failed).toEqual(["lint"]);
+    // Output after a nested report's verdict: no verdict of the run, so no ids to trust.
+    const crashed = "✖ evidence\ngate: RED (evidence)\n    at main (bundle.mjs:1:1)\n";
+    expect(gateVerdict(result(1, crashed))).toEqual({ green: false, failed: ["gate"], line: null });
   });
 
   it("does not read a verdict from the launcher's own message on stderr", () => {
