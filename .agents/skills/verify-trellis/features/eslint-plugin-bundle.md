@@ -53,8 +53,8 @@ and
 do the same for `trellis/no-use-effect`, `trellis/no-unsafe-web-preferences` and
 `trellis/no-flake-workarounds` (the last one: five errors, plus one `trellis/no-imperative-timers`).
 In this repo the gate check `ratchet` loads the bundle through `TRELLIS_ESLINT_PLUGIN` (#171) and
-applies only the `node` preset's rules; `react`, `electron` and `test` are proven on fixtures only
-(#380 applies `test` to this repo's test files).
+applies the `node` preset's rules to source files and only the `test` preset's rules to vitest's
+test files (#380); `react` and `electron` are proven on fixtures only.
 
 ## Driving it with the CLI harness
 

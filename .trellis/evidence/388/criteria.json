@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 388,
+  "hash": "6871b4310d34342cc0c39e807a09d023085070495a3b55a1119c8016197b9be3",
+  "criteria": "- [ ] **P1** This repo's queue is valid: `node packages/cli/src/bin.ts correct check` exits 0 and its output matches `^corrections ok: [1-9][0-9]* line\\(s\\)$`.\n- [ ] **P2** A bad date is refused in Stage 0's words: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"{\\\"date\\\":\\\"2026-13-01\\\",\\\"class\\\":\\\"x\\\",\\\"source\\\":\\\"s\\\",\\\"note\\\":\\\"n\\\",\\\"rule\\\":null}\\n\" >> .trellis/corrections.jsonl && node packages/cli/src/bin.ts correct check'` exits 1 (`--expect-exit 1`) and its output matches `^\\.trellis/corrections\\.jsonl:[0-9]+: \"date\" must be a YYYY-MM-DD date$`.\n- [ ] **P3** A missing queue is refused: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm .trellis/corrections.jsonl && node packages/cli/src/bin.ts correct check'` exits 1 (`--expect-exit 1`) and its output matches `\\.trellis/corrections\\.jsonl is missing; create it empty`.\n- [ ] **P4** Every case of `fixtures/corrections/cases.json` gets the same verdict and message from the command as from Stage 0's check (imported by URL, as the case tests do): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t \"correct check\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-trellis/scripts/drive.mjs correct` exits 0 (with a `check` case).\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

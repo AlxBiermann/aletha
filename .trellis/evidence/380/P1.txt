@@ -1,0 +1,13 @@
+$ node tools/gate/run.mjs --only ratchet
+✖ ratchet
+
+✖ ratchet
+packages/core/src/probe.test.ts: trellis/no-flake-workarounds 1 > 0 allowed
+  packages/core/src/probe.test.ts:2:1 `it.skip` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+new rule(s) unknown to the baseline: trellis/no-flake-workarounds; a rule just turned on enters it only with `trellis ratchet update --admit-new-rules`, in a change the owner merges
+fix: split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.

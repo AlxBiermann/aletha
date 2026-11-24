@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 380,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A skipped test turns the ratchet red with the rule's fix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"import { it } from \\\"vitest\\\";\\nit.skip(\\\"probe\\\", () => {});\\n\" > packages/core/src/probe.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^packages/core/src/probe\\.test\\.ts: trellis/no-flake-workarounds 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/380/P1.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P2",
+      "claim": "A new timer in a tools/ test turns the ratchet red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"import { it } from \\\"vitest\\\";\\nit(\\\"probe\\\", async () => { await new Promise((done) => setTimeout(done, 10)); });\\n\" > tools/lib/probe.test.mjs && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/probe\\.test\\.mjs: trellis/no-imperative-timers 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/380/P2.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P3",
+      "claim": "Test files get no size or complexity thresholds",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '{ printf \"import { it } from \\\"vitest\\\";\\nit(\\\"probe\\\", () => {\\n\"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf \"  if (Math.random() > 0.5) console.log($i);\\n\"; done; printf \"});\\n\"; } > packages/core/src/probe.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "^✔ ratchet$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/380/P3.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P4",
+      "claim": "The baseline holds timer counts for test files only",
+      "command": "jq -e '[.counts | to_entries[] | select(.value[\"trellis/no-imperative-timers\"]) | .key] | length > 0 and all(test(\"\\\\.test\\\\.(ts|mjs)$\"))' .trellis/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/380/P4.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P5",
+      "claim": "The rule table names the test preset",
+      "command": "grep -F 'preset violation per test file' AGENTS.md",
+      "expectExit": 0,
+      "expectOutput": "gate:ratchet",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/380/P5.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/380/P6.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    }
+  ]
+}

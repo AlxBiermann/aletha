@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 388,
+  "reviewer": "omp task Ticket388.Review388",
+  "changedHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/check.test.ts",
+      "line": 153,
+      "summary": "The 'Stage 0 has exactly these refusals' guard only counts `errors.push(` in the Stage 0 source. A new refusal that Stage 0's `check()` returns directly, the way it returns the missing-file refusal (for example a not-a-file check), would get past it without a case, so the summary's claim that the test 'fails if Stage 0 gains a refusal without a case' is too strong. Fix: also count the `status: \"fail\"` returns in `check()` (expect 2), or tone down the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/check.ts",
+      "line": 58,
+      "summary": "The non-git fallback catches every `CorrectFailure` from `queueAt`. That includes `correct: cannot run git` and any git failure that `repoRoot` reports as 'not inside a git repository' (for example dubious ownership). In those cases, run from a subdirectory of a real repository, the command checks `<cwd>/.trellis/corrections.jsonl` and not the root's queue. Fix: fall back only on the not-a-repository refusal, or record this as a known limit.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/correct.mjs",
+      "line": null,
+      "summary": "The driver runs the outside-a-git-repository fallback only in its red (missing) form and does not check that the triage copy stays free of `.trellis`. Fix: add a green run, with a queue in a non-git directory, and an existence check on the triage copy, as `check.test.ts` already does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/correct.md",
+      "line": 34,
+      "summary": "There are odd hand line breaks ('Every refusal Stage 0 has' / 'is a case …' here, and 'drive `correct-propose` again. The' at `features/correct-propose.md:159`). Fix: reflow both paragraphs.",
+      "resolution": "fixed"
+    }
+  ]
+}

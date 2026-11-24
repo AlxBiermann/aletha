@@ -112,9 +112,10 @@ whether the baseline is within the base's.
 
 In this repo the gate check `ratchet` (`tools/gate/checks/ratchet.mjs`) does all of this through
 the promoted bundle: ESLint with `eslint.config.ratchet.js` (size and complexity thresholds and
-the plugin's `node` preset, `trellis/no-comments` off; the plugin from `TRELLIS_ESLINT_PLUGIN`,
-which the check sets to the judging checkout's `tools/vendor/eslint-plugin.mjs`) over
-`packages tools`, then `check --base refs/remotes/origin/main`. After fixing violations,
+the plugin's `node` preset, `trellis/no-comments` off, and for vitest's test files only the
+plugin's `test` preset (#380); the plugin from `TRELLIS_ESLINT_PLUGIN`, which the check sets to
+the judging checkout's `tools/vendor/eslint-plugin.mjs`) over `packages tools`, then
+`check --base refs/remotes/origin/main`. After fixing violations,
 `node tools/gate/checks/ratchet.mjs update` lowers `.trellis/baseline.json`. The bundle prints the
 ESLint messages under each offender, knows `cleared` and accepts `--admit-new-rules`; the gate
 check and `ratchet.mjs update` pass the flag only when `eslint.config.ratchet.js` differs from its

@@ -22,3 +22,11 @@
   it finds no `.trellis/gate.json`, and with `--config base/.trellis/gate.json` the checks'
   `TRELLIS_GATE_JUDGE` would be the workspace, not `base/`. Feature map `gate-run`; CI switches to
   it in #247.
+- **Check times in the report.** `trellis gate run --durations` ends each check's line with its
+  seconds as Stage 0's `pnpm gate --durations` does (`✔ test (149.2 s)`; a skipped check and one
+  the budget left unrun show `(0.0 s)`), so `gate-exec`'s log keeps its per-check times when
+  `pnpm gate` moves to the product (#247). Only the status lines change: the detail blocks, the
+  `fix:` lines and the last line (`gate: GREEN` or `gate: RED (<ids>)`, which consumers match)
+  stay as without the flag, and without it the report is byte for byte Stage 0's. The runner
+  reads a monotonic clock as a check starts and ends, never a timer; `runGate` takes the clock as
+  an option so tests pin the seconds. The stop hook does not pass the flag.
