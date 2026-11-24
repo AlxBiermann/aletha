@@ -1,0 +1,11 @@
+✔ corrections
+✔ skills
+✖ codeowners
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 45
+  expected: ""
+  found:    "/extra @someone"
+fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS
+
+gate: RED (codeowners)

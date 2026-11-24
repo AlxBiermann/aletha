@@ -1,0 +1,712 @@
+## a green config prints the green report
+$ trellis gate run --config green.json   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## a red check prints its output and fix in Stage 0's layout
+$ trellis gate run --config red.json   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## --durations: each check's line ends with its seconds; the rest is unchanged
+$ trellis gate run --config green.json --durations   (cwd: temp copy)
+✔ always-green (0.1 s)
+
+gate: GREEN
+exit 0
+ok
+
+## --durations on a red gate: same exit code, details and last line
+$ trellis gate run --config red.json --durations   (cwd: temp copy)
+✔ always-green (0.1 s)
+✖ always-red (0.1 s)
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an invalid config is refused with its key path
+$ trellis gate run --config invalid.json   (cwd: temp copy)
+gate config invalid: invalid.json
+  checks.1.run: required unless use names a built-in check
+exit 1
+ok
+
+## without .trellis/gate.json and --config the gate refuses
+$ trellis gate run   (cwd: temp copy)
+gate: no config at .trellis/gate.json; create it or pass --config
+exit 1
+ok
+
+## the default config is .trellis/gate.json; --only runs the named checks
+$ trellis gate run --only always-green   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+exit 0
+ok
+
+## --only in another order keeps the file order
+$ trellis gate run --only always-red,always-green   (cwd: temp copy)
+✔ always-green
+✖ always-red
+
+✖ always-red
+red on purpose
+fix: make it green
+
+gate: RED (always-red)
+exit 1
+ok
+
+## an unknown --only id is refused
+$ trellis gate run --only nope   (cwd: temp copy)
+unknown check id(s): nope; valid: always-green, always-red
+exit 1
+ok
+
+## an empty --only list is refused
+$ trellis gate run --only ,   (cwd: temp copy)
+unknown check id(s): (none given); valid: always-green, always-red
+exit 1
+ok
+
+## every check runs in the cwd with colour off; output is cleaned, capped, and explained
+$ trellis gate run --config edges.json   (cwd: temp copy)
+✔ in-cwd
+✖ colour-off
+✖ ansi
+✖ long
+✖ silent
+✖ killed
+
+✖ colour-off
+10
+
+✖ ansi
+red
+to stderr
+fix: strip it
+
+✖ long
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39
+line 40
+… 5 more lines (run the check alone to see all)
+
+✖ silent
+(no output)
+
+✖ killed
+before
+killed by SIGKILL
+
+gate: RED (colour-off, ansi, long, silent, killed)
+exit 1
+ok
+
+## a check still running when the 1-second budget ends is killed; the rest is not run
+$ trellis gate run --config slow.json   (cwd: temp copy)
+✖ slow
+✖ after
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## --durations on a timed-out check and one not run, which shows (0.0 s)
+$ trellis gate run --config slow.json --durations   (cwd: temp copy)
+✖ slow (1.0 s)
+✖ after (0.0 s)
+
+✖ slow
+timed out after the gate's budget of 1 s
+fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)
+
+✖ after
+not run: the gate's budget of 1 s was spent
+
+gate: RED (slow, after)
+exit 1
+ok
+
+## a built-in check with run and use together is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: not allowed together with run
+exit 1
+ok
+
+## a built-in check with an unknown use is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.use: unknown built-in check "trellis/nope"; known: trellis/codeowners, trellis/corrections, trellis/map-drift, trellis/map-lint, trellis/skills
+exit 1
+ok
+
+## a built-in check with dir on map drift is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.dir: only with use trellis/map-lint
+exit 1
+ok
+
+## a built-in check with files is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.files: not allowed with use; a built-in check runs in full under --changed
+exit 1
+ok
+
+## a built-in check with autofix on trellis/corrections is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on trellis/skills is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## a built-in check with autofix on trellis/codeowners is refused
+$ trellis gate run --config use.json   (cwd: temp copy)
+gate config invalid: use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## --phase static runs only the static check
+$ trellis gate run --config phases.json --phase static   (cwd: temp copy)
+✔ reads
+
+gate: GREEN
+exit 0
+ok
+
+## --phase exec runs the exec check and the one without a phase
+$ trellis gate run --config phases.json --phase exec   (cwd: temp copy)
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## without --phase every check runs
+$ trellis gate run --config phases.json   (cwd: temp copy)
+✔ reads
+✔ executes
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only intersects, in file order
+$ trellis gate run --config phases.json --phase exec --only reads,undeclared   (cwd: temp copy)
+✔ undeclared
+
+gate: GREEN
+exit 0
+ok
+
+## --phase with --only selecting nothing is refused
+$ trellis gate run --config phases.json --phase static --only executes,undeclared   (cwd: temp copy)
+--phase static with --only selects no check (executes is exec, undeclared is exec)
+exit 1
+ok
+
+## an unknown phase is refused
+$ trellis gate run --config phases.json --phase later   (cwd: temp copy)
+unknown phase "later"; valid: static, exec
+exit 1
+ok
+
+## a phase on a built-in and an unknown phase value are refused at their key paths
+$ trellis gate run --config phase-invalid.json   (cwd: temp copy)
+gate config invalid: phase-invalid.json
+  checks.0.phase: not allowed with use; a built-in is static
+  checks.1.phase: must be one of static, exec
+exit 1
+ok
+
+## a built-in is static: --phase exec on builtins.json selects nothing and is refused
+$ trellis gate run --config builtins.json --phase exec   (cwd: temp copy)
+--phase exec selects no check (feature-map is static)
+exit 1
+ok
+
+## --changed outside a git work tree is refused
+$ trellis gate run --changed --config changed.json   (cwd: temp copy)
+gate: --changed needs a git work tree; the working directory is not in one
+exit 1
+ok
+
+## --changed hands only the changed .md files, quoted, to docs and skips code
+$ trellis gate run --changed --config changed.json   (cwd: temp copy)
+✖ docs
+– code (no changed files)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --durations with --changed: a skipped check shows (0.0 s)
+$ trellis gate run --changed --config changed.json --durations   (cwd: temp copy)
+✖ docs (0.1 s)
+– code (no changed files) (0.0 s)
+
+✖ docs
+README.md
+it's a note.md
+
+gate: RED (docs)
+exit 1
+ok
+
+## --changed with a base that does not resolve is refused, not run in full
+$ trellis gate run --changed --config changed.json --base refs/remotes/origin/nope   (cwd: temp copy)
+gate: base refs/remotes/origin/nope does not resolve to a commit; run git fetch or pass --base <ref>
+exit 1
+ok
+
+## --root: checks run in the judged tree, with the caller's config and both variables
+$ trellis gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## without --root the same checks run in the caller's directory
+$ trellis gate run --config judge.json --only judged-tree,variables   (cwd: temp copy)
+✖ judged-tree
+✖ variables
+
+✖ judged-tree
+(no output)
+
+✖ variables
+(no output)
+
+gate: RED (judged-tree, variables)
+exit 1
+ok
+
+## inherited TRELLIS_GATE_ROOT and TRELLIS_GATE_JUDGE are overridden
+$ TRELLIS_GATE_ROOT=/nowhere TRELLIS_GATE_JUDGE=/nowhere trellis gate run --config judge.json --root root-tree   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✔ changed
+
+gate: GREEN
+exit 0
+ok
+
+## --only and --phase select from the caller's config, as without --root
+$ trellis gate run --config judge.json --root root-tree --phase exec --only judged-tree   (cwd: temp copy)
+✔ judged-tree
+
+gate: GREEN
+exit 0
+ok
+
+## --durations with --root, --phase and --only
+$ trellis gate run --config judge.json --root root-tree --phase exec --only judged-tree --durations   (cwd: temp copy)
+✔ judged-tree (0.0 s)
+
+gate: GREEN
+exit 0
+ok
+
+## the judged tree's own .trellis/gate.json is never read
+$ trellis gate run --root root-tree   (cwd: temp copy)
+gate: no config at .trellis/gate.json; create it or pass --config
+exit 1
+ok
+
+## --root no-such-tree is refused before any check runs
+$ trellis gate run --config judge.json --root no-such-tree   (cwd: temp copy)
+gate: --root no-such-tree is not a directory
+exit 1
+ok
+
+## --root judge.json is refused before any check runs
+$ trellis gate run --config judge.json --root judge.json   (cwd: temp copy)
+gate: --root judge.json is not a directory
+exit 1
+ok
+
+## --changed with a root that is no git work tree is refused, naming --root
+$ trellis gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+gate: --changed needs a git work tree; --root root-tree is not in one
+exit 1
+ok
+
+## --changed lists the judged tree's changed files while the caller sits elsewhere
+$ trellis gate run --config judge.json --root root-tree --changed   (cwd: temp copy)
+✔ judged-tree
+✔ variables
+✖ changed
+
+✖ changed
+judged-tree.txt
+
+gate: RED (changed)
+exit 1
+ok
+
+## trellis/map-lint lints the judged tree's maps
+$ trellis gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## trellis/map-drift measures the judged tree's history: a covered file changed alone
+$ trellis gate run --config drift.json --root maps-tree   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## trellis/map-lint is red on a placeholder in the judged tree's map
+$ trellis gate run --config builtins.json --root maps-tree   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map lint alone: green
+$ trellis map lint   (cwd: temp copy)
+map lint ok: 1 file(s)
+exit 0
+ok
+
+## trellis/map-lint is green where map lint is
+$ trellis gate run --config builtins.json   (cwd: temp copy)
+✔ feature-map
+
+gate: GREEN
+exit 0
+ok
+
+## map lint alone: a placeholder
+$ trellis map lint   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+exit 1
+ok
+
+## trellis/map-lint is red where map lint is, with its output and Stage 0's fix
+$ trellis gate run --config builtins.json   (cwd: temp copy)
+✖ feature-map
+
+✖ feature-map
+.agents/skills/verify-demo/features/greet.md:27 placeholder "TODO"
+map lint: 1 finding(s) in 1 file(s)
+fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md
+
+gate: RED (feature-map)
+exit 1
+ok
+
+## map drift alone: green
+$ trellis map drift --base refs/remotes/origin/main   (cwd: temp copy)
+map drift ok: 1 map file(s), 0 changed file(s) since refs/remotes/origin/main
+exit 0
+ok
+
+## trellis/map-drift is green where map drift is
+$ trellis gate run --config drift.json   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## --changed runs a built-in in full, never skipped
+$ trellis gate run --config drift.json --changed   (cwd: temp copy)
+✔ map-drift
+
+gate: GREEN
+exit 0
+ok
+
+## map drift alone: covered file without its map
+$ trellis map drift --base refs/remotes/origin/main   (cwd: temp copy)
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+exit 1
+ok
+
+## trellis/map-drift is red where map drift is, base refs/remotes/origin/main
+$ trellis gate run --config drift.json   (cwd: temp copy)
+✖ map-drift
+
+✖ map-drift
+.agents/skills/verify-demo/features/greet.md: covered files changed since refs/remotes/origin/main, the map did not
+  src/greet/index.js
+  fix: update the map, drive the feature again, set `last_verified`
+map drift: 1 of 1 map file(s) drifted
+fix: update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change
+
+gate: RED (map-drift)
+exit 1
+ok
+
+## correct check --file .trellis/corrections.jsonl alone: green
+$ trellis correct check --file .trellis/corrections.jsonl   (cwd: temp copy)
+corrections ok: 22 line(s)
+exit 0
+ok
+
+## skills lint alone: green
+$ trellis skills lint   (cwd: temp copy)
+skills ok: 5 skill(s)
+exit 0
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: green
+$ trellis gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners ok: .github/CODEOWNERS
+exit 0
+ok
+
+## trellis/corrections, trellis/skills, trellis/codeowners green on this repo's files
+$ trellis gate run --config builtins-self-host.json   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## correct check --file .trellis/corrections.jsonl alone: broken
+$ trellis correct check --file .trellis/corrections.jsonl   (cwd: temp copy)
+.trellis/corrections.jsonl:23: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+exit 1
+ok
+
+## skills lint alone: broken
+$ trellis skills lint   (cwd: temp copy)
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+skills lint: 1 finding(s) in 6 skill(s)
+exit 1
+ok
+
+## gate codeowners --check .github/CODEOWNERS alone: broken
+$ trellis gate codeowners --check .github/CODEOWNERS   (cwd: temp copy)
+codeowners: .github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 45
+  expected: ""
+  found:    "/extra @someone"
+  fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS
+exit 1
+ok
+
+## all three red: each the command's lines once, then the built-in's fix
+$ trellis gate run --config builtins-self-host.json   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.trellis/corrections.jsonl:23: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 45
+  expected: ""
+  found:    "/extra @someone"
+fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## --root judged: the judged tree's clean files decide, not the caller's broken ones
+$ trellis gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✔ corrections
+✔ skills
+✔ codeowners
+
+gate: GREEN
+exit 0
+ok
+
+## --root judged: all three red once the judged tree is broken
+$ trellis gate run --config builtins-self-host.json --root judged   (cwd: temp copy)
+✖ corrections
+✖ skills
+✖ codeowners
+
+✖ corrections
+.trellis/corrections.jsonl:23: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+✖ skills
+.agents/skills/bad-skill/SKILL.md: `name` "other-name" must equal the folder name "bad-skill"
+fix: correct the SKILL.md frontmatter
+
+✖ codeowners
+codeowners: .github/CODEOWNERS differs from the rendering of .trellis/policy.json at line 45
+  expected: ""
+  found:    "/extra @someone"
+fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS
+
+gate: RED (corrections, skills, codeowners)
+exit 1
+ok
+
+## without --fix the autofix does not run
+$ trellis gate run --config fix.json   (cwd: temp copy)
+✖ marker
+
+✖ marker
+(no output)
+fix: trellis gate run --fix
+
+gate: RED (marker)
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix with --root is refused before anything runs
+$ trellis gate run --config fix.json --fix --root .   (cwd: temp copy)
+gate: --fix writes the tree it judges; run it without --root
+exit 1
+ok
+
+fixed.txt is absent: ok
+
+## --fix runs the autofix before its check, which turns green
+$ trellis gate run --config fix.json --fix   (cwd: temp copy)
+✔ marker
+
+gate: GREEN
+exit 0
+ok
+
+fixed.txt exists: ok
+
+## --fix with no autofix among the checks says so on stderr; the report is unchanged
+$ trellis gate run --config green.json --fix   (cwd: temp copy)
+✔ always-green
+
+gate: GREEN
+gate: --fix: no selected check has an autofix command; nothing was repaired
+exit 0
+ok
+
+## autofix on a built-in check is refused at its key path
+$ trellis gate run --config autofix-use.json   (cwd: temp copy)
+gate config invalid: autofix-use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
+exit 1
+ok
+
+## an autofix still running when the 1-second budget ends is killed; no check runs
+$ trellis gate run --config hang.json --fix   (cwd: temp copy)
+✖ hangs
+
+✖ hangs
+not run: its autofix timed out after the gate's budget of 1 s
+fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)
+
+gate: RED (hangs)
+exit 1
+ok
+
+drive gate-run: ok

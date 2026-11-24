@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 390,
+  "reviewer": "omp task Ticket390.Review390",
+  "changedHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-config.ts",
+      "line": 117,
+      "summary": "The `trellis/corrections` args hard-code \".trellis/corrections.jsonl\", but core already exports `CORRECTIONS_PATH` (packages/core/src/correction.ts:4); build the args from that constant so the path is defined in one place (checklist 13).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/gate-run.md",
+      "line": 79,
+      "summary": "The map says the reports \"equal Stage 0's … green and red, but for codeowners' prefix and its fix\", but on error paths only the verdict matches and the wording differs: a missing CODEOWNERS (`codeowners: ENOENT … open '.github/CODEOWNERS'` vs Stage 0's `.github/CODEOWNERS: cannot read (…lstat '<abs>')`), and a missing, invalid or unrenderable policy (`policy invalid: …` / `codeowners: cannot render …` vs `.trellis/policy.json: cannot read (…)` / `cannot render .github/CODEOWNERS from …`). The skills differences listed further down the same doc also contradict the sentence. Narrow it to the cases tested (a hand-edited CODEOWNERS, bad queue lines, a misnamed skill) and say the error paths differ only in wording; docs/architecture/gate-runner.md:69 needs the same change.",
+      "resolution": "fixed"
+    }
+  ]
+}

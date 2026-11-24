@@ -1,0 +1,26 @@
+$ node tools/gate/run.mjs --phase static
+✔ format
+✔ lint
+✔ typecheck
+✔ boundaries
+✔ repo-files
+✔ secrets
+✔ actions-pinned
+✔ codeowners
+✔ skills
+✔ agents-md
+✔ corrections
+✔ feature-map
+✔ map-drift
+✖ ratchet
+– evidence (inside an evidence run)
+✔ review
+
+✖ ratchet
+packages/cli/src/evidence/index.ts: complexity 1 > 0 allowed on refs/remotes/origin/main
+ratchet check failed: 1 count(s) of .trellis/baseline.json above refs/remotes/origin/main:.trellis/baseline.json
+fix: the baseline only shrinks: restore these counts from the base and fix the violations instead; raising the baseline is an owner decision
+fix: split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.
