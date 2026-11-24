@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 386,
+  "hash": "0542b3b7e02a6f88835db6486100a952dcf659309ddd9d456bc8b3e6a5d3a791",
+  "criteria": "- [ ] **P1** A whole product gate is refused as a proof: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"whole gate\" -- node tools/vendor/trellis.mjs gate run'` exits 1 (`--expect-exit 1`) and its output matches `^evidence run: refused, nothing captured: .node tools/vendor/trellis\\.mjs gate run. runs the test suite on this checkout`.\n- [ ] **P2** The launcher with `test` selected is refused too: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"lint and test\" -- node tools/gate/launch.mjs --only lint,test'` exits 1 (`--expect-exit 1`) and its output matches `pnpm gate --only lint. \\(the same list without test\\)`.\n- [ ] **P3** A static product gate is a valid proof: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"corrections\" -- node tools/gate/launch.mjs --only corrections'` exits 0.\n- [ ] **P4** The rule's cases, `ship`'s gate calls through the launcher, the id parsing from the last line (two red rows give both ids), a run without a verdict read as red, and the local check ids pinned to the rows: `pnpm exec vitest run --config vitest.config.ts tools/lib/proof-command.test.mjs tools/ticket/commands -t \"product gate|local checks\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** No `ship` path runs Stage 0's runner directly: `grep -rn --exclude='*.test.mjs' 'tools/gate/run.mjs' tools/ticket.mjs tools/ticket` exits 1 (`--expect-exit 1`).\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

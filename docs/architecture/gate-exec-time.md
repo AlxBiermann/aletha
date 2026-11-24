@@ -27,13 +27,21 @@
   byte for byte.
 
   Since #226 the suite runs once per `gate-exec` run (the exec gate) and once per `ship` (the
-  pre-push gate): `node tools/evidence.mjs run` refuses, before it executes anything, a proof that
-  runs the gate's `test` check on the checkout (`pnpm gate` or `node tools/gate/run.mjs` with
-  neither `--phase` nor `--only`, with `--phase exec`, or with an `--only` list that contains
-  `test` and no `--phase static`) or vitest without a file filter, and names the replacement
-  (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a gate with `--root`, a pnpm
-  call with `-C`, `--dir`, `--filter` or `-r` (another directory or package) and anything inside
-  a `with-copy.mjs` argument are not refused). A ticket's tests are proven by
+  pre-push gate, or `ship`'s own run of `node tools/gate/launch.mjs` when the hook will not run):
+  `node tools/evidence.mjs run` refuses, before it executes anything, a proof that runs the gate's
+  `test` check on the checkout (with neither `--phase` nor `--only`, with `--phase exec`, or with
+  an `--only` list that contains `test` and no `--phase static`) or vitest without a file filter,
+  and names the replacement (`tools/lib/proof-command.mjs`; a proof expecting a non-zero exit, a
+  gate with `--root` naming another tree than `.` or `--config` another file than
+  `.trellis/gate.json`, a pnpm call with `-C`, `--dir`, `--filter` or `-r` (another directory or
+  package) and anything inside a `with-copy.mjs` argument are not refused). Since #386 every way
+  into this checkout's gate counts, with the same selection rules and the same replacement:
+  `pnpm gate` and `node tools/gate/launch.mjs` (the launcher, #385), Stage 0's
+  `node tools/gate/run.mjs` (its `--row <id>` selects that one check), and the product CLI's
+  `gate run` as `node tools/vendor/trellis.mjs gate run`, `packages/cli/src/bin.ts gate run`
+  (executable, or through `node`) or the `trellis` bin; each `node` form and the bin also through
+  `pnpm exec` or `npx`. `--changed` still runs the `test` row (it sets no `files`), and `--fix`,
+  `--durations`, `--budget` and `--base` select nothing. A ticket's tests are proven by
   path, and its last proof is `pnpm gate --phase static`. That proof is still worth its 12 to
   31 s: the job `gate` runs the static checks with `main`'s `tools/`, so the proof's re-run in
   `gate-exec` is the only place CI runs the branch's own versions of them (a branch that changes a

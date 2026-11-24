@@ -51,13 +51,44 @@ export function shipEvidence(n) {
   return { summary: summary.stdout, total: runs.length, failed };
 }
 
-/** Runs the whole gate and prints its report; refuses when it is red. */
+/** The script `ship` runs this checkout's gate with: the launcher `pnpm gate` runs (#385, #386). */
+export const GATE_LAUNCHER = "tools/gate/launch.mjs";
+
+/** A gate's verdict line: `gate: GREEN`, or `gate: RED (<ids>)` with the red ids. */
+const VERDICT = /^gate: (?:GREEN|RED \(([^)]*)\))$/;
+
+/**
+ * The verdict of a gate run `{ code, stdout }` as the launcher guarantees it: `line` is the last
+ * line of stdout when it is a verdict line (an earlier `gate: RED (<id>)` may be a nested
+ * report's), else null; green only on exit 0 with `gate: GREEN` there; red with the ids of a
+ * `gate: RED (<ids>)` there, else with `["gate"]`: a run without a verdict (a crash, a missing
+ * bundle, output after the verdict) is red. Pure.
+ */
+export function gateVerdict({ code, stdout }) {
+  const last = stdout.trimEnd().split("\n").at(-1) ?? "";
+  const verdict = VERDICT.exec(last);
+  const line = verdict === null ? null : last;
+  if (code === 0 && line === "gate: GREEN") return { green: true, failed: [], line };
+  return { green: false, failed: verdict?.[1]?.split(", ") ?? ["gate"], line };
+}
+
+/**
+ * Runs this checkout's gate through the launcher with `args`: `gateVerdict` and `out`, the report
+ * with the launcher's own messages. `exec` runs a command as `run` of `tools/lib/sh.mjs` does.
+ */
+export function launchGate(args, exec = run) {
+  const gate = exec("node", [GATE_LAUNCHER, ...args]);
+  return { ...gateVerdict(gate), out: gate.out };
+}
+
+/** Runs the whole gate and prints its report; refuses unless its verdict is green. */
 export function runGate() {
-  const gate = run("node", ["tools/gate/run.mjs"]);
+  const gate = launchGate([]);
   process.stdout.write(gate.out);
-  if (gate.code !== 0) {
+  if (!gate.green) {
+    const missing = gate.line === null ? ": the run ended without a verdict line" : "";
     throw new Refusal(
-      "gate is red",
+      `gate is red${missing}`,
       "fix each failing check at its cause (the report names the fix), commit, then ship again",
     );
   }

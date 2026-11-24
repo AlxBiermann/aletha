@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CHECKS, parseArgs, selectChecks } from "../gate/run.mjs";
 import {
@@ -8,6 +10,7 @@ import {
   simpleCommands,
   storedRunRefusals,
 } from "./proof-command.mjs";
+import { ROOT } from "./sh.mjs";
 
 const WITH_COPY = "node .agents/skills/verify-trellis/scripts/with-copy.mjs";
 const BY_PATH = "pnpm exec vitest run --config vitest.config.ts <path>";
@@ -106,6 +109,89 @@ const ACCEPTED = [
   ["pnpm --filter @trellis/cli exec vitest run", 0],
 ];
 
+// Every way into this checkout's gate since #385 (#386): the launcher, the product CLI's
+// `gate run` (bundle, sources, bin) and Stage 0's row flag. [command, expected exit, replacement]
+const PRODUCT_REFUSED = [
+  ["node tools/gate/launch.mjs", 0, STATIC_GATE],
+  ["node ./tools/gate/launch.mjs --only lint,test", 0, "pnpm gate --only lint"],
+  ["node tools/gate/launch.mjs --phase exec --durations", 0, BY_PATH],
+  ["node tools/gate/launch.mjs -- --only test", 0, BY_PATH],
+  ["node tools/gate/launch.mjs --changed --base origin/main", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --fix", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --budget 600 --only=test,format", 0, "pnpm gate --only format"],
+  ["node tools/vendor/trellis.mjs gate run", 0, STATIC_GATE],
+  ["node tools/vendor/trellis.mjs gate run --only=test", 0, BY_PATH],
+  [
+    "node tools/vendor/trellis.mjs gate run --durations --only lint,test",
+    0,
+    "pnpm gate --only lint",
+  ],
+  ["node tools/vendor/trellis.mjs gate run --phase static --phase exec", 0, BY_PATH],
+  ["node --no-warnings ./tools/vendor/trellis.mjs gate run --changed", 0, STATIC_GATE],
+  ["node packages/cli/src/bin.ts gate run --only lint,test", 0, "pnpm gate --only lint"],
+  ["trellis gate run", 0, STATIC_GATE],
+  ["node_modules/.bin/trellis gate run --phase=exec", 0, BY_PATH],
+  ["pnpm exec trellis gate run --budget=900", 0, STATIC_GATE],
+  ["pnpm -s exec trellis gate run --only test", 0, BY_PATH],
+  ["pnpm trellis gate run", 0, STATIC_GATE],
+  ["npx trellis gate run --only lint,test", 0, "pnpm gate --only lint"],
+  ["node tools/gate/run.mjs --row test", 0, BY_PATH],
+  ["node tools/gate/run.mjs --row=test", 0, BY_PATH],
+  // Environment prefixes, wrappers, compound commands and redirections, as for `pnpm gate`.
+  ["CI=1 NO_COLOR=1 node tools/gate/launch.mjs --only test,lint", 0, "pnpm gate --only lint"],
+  ["TRELLIS_GATE_JUDGE=. timeout 900 node tools/vendor/trellis.mjs gate run", 0, STATIC_GATE],
+  ["env -u GH_TOKEN trellis gate run --durations", 0, STATIC_GATE],
+  ["pnpm promote --check && node tools/vendor/trellis.mjs gate run", 0, STATIC_GATE],
+  ["node tools/vendor/trellis.mjs gate run 2>&1 | tail -n 3", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --only lint,test>gate.log 2>&1", 0, "pnpm gate --only lint"],
+  ["node tools/gate/launch.mjs --phase static; trellis gate run", 0, STATIC_GATE],
+  // The executable sources, `node <script>` through pnpm or npx, and a tree or config that is
+  // this checkout's own (the last `--root` wins).
+  ["./packages/cli/src/bin.ts gate run", 0, STATIC_GATE],
+  ["packages/cli/src/bin.ts gate run --only test", 0, BY_PATH],
+  ["pnpm exec node tools/gate/launch.mjs", 0, STATIC_GATE],
+  ["pnpm node tools/vendor/trellis.mjs gate run --phase exec", 0, BY_PATH],
+  ["npx node tools/gate/launch.mjs --only lint,test", 0, "pnpm gate --only lint"],
+  ["node tools/vendor/trellis.mjs gate run --config .trellis/gate.json", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --root=.", 0, STATIC_GATE],
+  ["pnpm gate --root ./ --config ./.trellis/gate.json", 0, STATIC_GATE],
+  ["node tools/gate/launch.mjs --root pr --root .", 0, STATIC_GATE],
+];
+
+// [command, expected exit]
+const PRODUCT_ACCEPTED = [
+  ["node tools/gate/launch.mjs --phase static", 0],
+  ["node tools/gate/launch.mjs --only corrections", 0],
+  ["node tools/gate/launch.mjs --phase=static --fix", 0],
+  ["node tools/gate/launch.mjs --phase static --root pr", 0],
+  ["node tools/gate/launch.mjs --only lint,test --phase static --durations", 0],
+  ["node tools/vendor/trellis.mjs gate run --phase static --changed", 0],
+  ["node tools/vendor/trellis.mjs gate run --only skills,ratchet", 0],
+  ["node tools/vendor/trellis.mjs gate run --root /tmp/copy", 0],
+  ["node tools/vendor/trellis.mjs gate run --config fixtures/gate/other.json", 0],
+  ["node tools/vendor/trellis.mjs gate run --config=fixtures/gate/other.json --only test", 0],
+  ["node tools/vendor/trellis.mjs gate protected-paths --files-from x", 0],
+  ["node tools/vendor/trellis.mjs --version", 0],
+  ["node tools/vendor/trellis.mjs hook", 0],
+  ["trellis gate run --phase static", 0],
+  ["pnpm --filter @trellis/cli exec trellis gate run", 0],
+  // `pnpm dlx` fetches npm's `trellis`, a foreign package: not this checkout's gate.
+  ["pnpm dlx trellis gate run", 0],
+  ["node tools/gate/launch.mjs --root . --root pr", 0],
+  ["node tools/gate/launch.mjs --root=./pr/", 0],
+  ["pnpm exec node tools/gate/launch.mjs --phase static", 0],
+  ["./packages/cli/src/bin.ts gate run --phase static", 0],
+  ["./packages/cli/src/bin.ts policy check", 0],
+  ["node base/tools/gate/launch.mjs --phase exec", 0],
+  ["node tools/gate/run.mjs --row lint", 0],
+  ["node tools/gate/run.mjs --row test --root pr", 0],
+  ["node tools/vendor/trellis.mjs gate run", 1],
+  ["node tools/gate/launch.mjs --only test", 1],
+  ["echo node tools/gate/launch.mjs", 0],
+  ["grep -n 'trellis gate run' docs/architecture/one-command.md", 0],
+  [`${WITH_COPY} --git -- 'node tools/vendor/trellis.mjs gate run'`, 0],
+];
+
 describe("proofRefusal: the rule's cases", () => {
   it.each(REFUSED)("refuses %j (expect exit %i) and names %s", (command, exit, replacement) => {
     const refusal = proofRefusal(command, exit);
@@ -140,18 +226,43 @@ describe("proofRefusal: the rule's cases", () => {
   });
 });
 
+describe("proofRefusal: the product gate and the launcher", () => {
+  it.each(PRODUCT_REFUSED)(
+    "refuses %j (expect exit %i) and names %s",
+    (command, exit, replacement) => {
+      const [, capture] = proofRefusal(command, exit).split("\n");
+      expect(capture).toMatch(/^capture instead: (specific tests by path: )?`/);
+      expect(capture).toContain(replacement);
+      expect(proofRefusal(command, exit)).toContain("the exec gate already runs it once");
+    },
+  );
+
+  it.each(PRODUCT_ACCEPTED)("accepts %j (expect exit %i)", (command, exit) => {
+    expect(proofRefusal(command, exit)).toBeNull();
+  });
+
+  it("names the product command it refuses, options and all", () => {
+    const refusal = proofRefusal("CI=1 node tools/vendor/trellis.mjs gate run --durations 2>&1");
+    expect(refusal.split("\n")[0]).toMatch(
+      /^`node tools\/vendor\/trellis\.mjs gate run --durations` runs the test suite on this checkout/,
+    );
+  });
+});
+
 describe("storedRunRefusals: the rule on a stored bundle", () => {
   const FILE = ".trellis/evidence/7/evidence.json";
   const runs = (cases) =>
     cases.map(([command, expectExit], i) => ({ id: `P${i + 1}`, command, expectExit }));
 
-  it("refuses exactly the runs proofRefusal refuses, one line per run naming it", () => {
-    const cases = [...REFUSED.map(([command, exit]) => [command, exit]), ...ACCEPTED];
+  it("refuses exactly the runs proofRefusal refuses (pnpm and product gate forms), one line per run naming it", () => {
+    const cases = [...REFUSED, ...PRODUCT_REFUSED, ...ACCEPTED, ...PRODUCT_ACCEPTED].map(
+      ([command, exit]) => [command, exit],
+    );
     const lines = storedRunRefusals(FILE, runs(cases));
     const refusedIds = runs(cases)
       .filter((r) => proofRefusal(r.command, r.expectExit) !== null)
       .map((r) => r.id);
-    expect(refusedIds).toHaveLength(REFUSED.length);
+    expect(refusedIds).toHaveLength(REFUSED.length + PRODUCT_REFUSED.length);
     expect(lines.map((line) => line.split(": ")[1])).toEqual(refusedIds);
     for (const line of lines) {
       expect(line).toMatch(
@@ -196,6 +307,20 @@ describe("the rule matches the gate it guards", () => {
   it("test is the only check of the exec phase", () => {
     const exec = CHECKS.filter((c) => c.phase === TEST_CHECK.phase).map((c) => c.id);
     expect(exec).toEqual([TEST_CHECK.id]);
+  });
+
+  it("test is the only exec row of the product gate's config (a row without phase is exec)", () => {
+    const { checks } = JSON.parse(readFileSync(join(ROOT, ".trellis", "gate.json"), "utf8"));
+    const exec = checks.filter((c) => (c.phase ?? "exec") === TEST_CHECK.phase).map((c) => c.id);
+    expect(exec).toEqual([TEST_CHECK.id]);
+  });
+
+  it("refuses Stage 0's row flag exactly for the test row (product gate rows)", () => {
+    for (const { id } of CHECKS) {
+      expect(gateSelection(["--row", id]).only).toEqual([id]);
+      const refused = proofRefusal(`node tools/gate/run.mjs --row ${id}`) !== null;
+      expect(refused).toBe(id === TEST_CHECK.id);
+    }
   });
 
   const ARGVS = [
