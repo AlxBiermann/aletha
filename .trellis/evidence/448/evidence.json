@@ -67,6 +67,16 @@
       "transcript": ".trellis/evidence/448/P6.txt",
       "sourceHash": "922ecf2a8c7a2a307e0db53846d4ffff7248883894f5bf19602a27d28f474273",
       "changeHash": "13ac8873fa8273e6f87f2b0982e02b7a99967747ce4d553a31684a0830630d38"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P7.txt",
+      "sourceHash": "922ecf2a8c7a2a307e0db53846d4ffff7248883894f5bf19602a27d28f474273",
+      "changeHash": "13ac8873fa8273e6f87f2b0982e02b7a99967747ce4d553a31684a0830630d38"
     }
   ]
 }
