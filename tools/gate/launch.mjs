@@ -29,20 +29,21 @@ export const RESTORE =
 const absolute = (value, cwd) => (value === "" ? value : resolve(cwd, value));
 
 /**
- * The bundle's arguments for the launcher's `args`: `gate run`, each `--root` resolved against
- * `cwd` (the bundle runs in this checkout), `--budget` 1200 unless given, and no bare `--`
- * (Stage 0 skipped it; the bundle would read the flags after it as operands). Pure.
+ * The bundle's arguments for the launcher's `args`: `gate run`, `--budget` 1200 unless given, then
+ * `args` with each `--root` resolved against `cwd` (the bundle runs in this checkout) and without a
+ * bare `--` (Stage 0 skipped it; the bundle would read the flags after it as operands). The default
+ * budget goes first, so a value flag at the end stays without its value and is refused. Pure.
  */
 export function bundleArgs(args, cwd) {
-  const out = ["gate", "run"];
+  const flags = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === "--root" && i + 1 < args.length) out.push(arg, absolute(args[++i], cwd));
-    else if (arg.startsWith("--root=")) out.push(`--root=${absolute(arg.slice(7), cwd)}`);
-    else if (arg !== "--") out.push(arg);
+    if (arg === "--root" && i + 1 < args.length) flags.push(arg, absolute(args[++i], cwd));
+    else if (arg.startsWith("--root=")) flags.push(`--root=${absolute(arg.slice(7), cwd)}`);
+    else if (arg !== "--") flags.push(arg);
   }
-  const budget = out.some((arg) => arg === "--budget" || arg.startsWith("--budget="));
-  return budget ? out : [...out, "--budget", String(BUDGET_SECONDS)];
+  const given = flags.some((arg) => arg === "--budget" || arg.startsWith("--budget="));
+  return ["gate", "run", ...(given ? [] : ["--budget", String(BUDGET_SECONDS)]), ...flags];
 }
 
 const lastLine = (text) => text.trimEnd().split("\n").at(-1) ?? "";
@@ -73,10 +74,14 @@ export function readOutcome(result) {
   return { code: 1, problem: `${COMMAND} ${cause}${note === "" ? "" : ` (${note})`}; ${RESTORE}` };
 }
 
+/** Flags that ask the bundle for its usage instead of a gate run. */
+const HELP = ["-h", "--help"];
+
 /**
  * Runs the bundle of the checkout at `root` for `args`: the exit code and the output in the order
  * to print it, each `{ stream: "stdout" | "stderr", text }`. The bundle's stderr comes first, so a
- * report's verdict stays the last line of a joined output; a launcher's cause comes last.
+ * report's verdict stays the last line of a joined output; a launcher's cause comes last. A
+ * request for help runs no gate, so its output and exit code pass through as they are.
  */
 export function launch(args, cwd = process.cwd(), root = ROOT) {
   const result = runBundle(bundleArgs(args, cwd), root, root);
@@ -86,9 +91,11 @@ export function launch(args, cwd = process.cwd(), root = ROOT) {
       output: [{ stream: "stderr", text: `gate: ${BUNDLE} is missing; ${RESTORE}\n` }],
     };
   }
-  const { code, problem } = readOutcome(result);
   const stdout = { stream: "stdout", text: result.stdout };
   const stderr = { stream: "stderr", text: result.stderr };
+  if (args.some((arg) => HELP.includes(arg)))
+    return { code: result.code, output: [stderr, stdout] };
+  const { code, problem } = readOutcome(result);
   if (problem === undefined) return { code, output: [stderr, stdout] };
   return { code, output: [stdout, stderr, { stream: "stderr", text: `gate: ${problem}\n` }] };
 }

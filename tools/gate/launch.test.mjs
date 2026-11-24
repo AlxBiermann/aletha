@@ -10,52 +10,38 @@ import { BUDGET_SECONDS, RESTORE, bundleArgs, readOutcome } from "./launch.mjs";
 const COMMAND = "`node tools/vendor/trellis.mjs gate run`";
 const BUDGET = ["--budget", String(BUDGET_SECONDS)];
 
+/** The bundle's arguments with the default budget, then `flags`. */
+const run = (...flags) => ["gate", "run", ...BUDGET, ...flags];
+
 describe("bundleArgs", () => {
-  it("runs `gate run` with the caller's flags and the 1200 s budget unless one is given", () => {
+  it("runs `gate run` with the 1200 s budget unless one is given, then the caller's flags", () => {
     expect(BUDGET_SECONDS).toBe(1200);
-    expect(bundleArgs([], "/w")).toEqual(["gate", "run", ...BUDGET]);
+    expect(bundleArgs([], "/w")).toEqual(run());
     const flags = ["--phase", "exec", "--durations", "--only", "lint,test", "--fix"];
-    expect(bundleArgs(flags, "/w")).toEqual(["gate", "run", ...flags, ...BUDGET]);
+    expect(bundleArgs(flags, "/w")).toEqual(run(...flags));
     expect(bundleArgs(["--budget", "30"], "/w")).toEqual(["gate", "run", "--budget", "30"]);
     expect(bundleArgs(["--budget=0"], "/w")).toEqual(["gate", "run", "--budget=0"]);
   });
 
+  it("leaves a value flag at the end without its value, for the bundle to refuse", () => {
+    expect(bundleArgs(["--only"], "/w")).toEqual(run("--only"));
+    expect(bundleArgs(["--phase", "static", "--root"], "/w")).toEqual(
+      run("--phase", "static", "--root"),
+    );
+  });
+
   it("resolves each --root against the caller's directory and leaves an empty one to the bundle", () => {
-    expect(bundleArgs(["--root", "pr", "--phase", "static"], "/w/base")).toEqual([
-      "gate",
-      "run",
-      "--root",
-      "/w/base/pr",
-      "--phase",
-      "static",
-      ...BUDGET,
-    ]);
-    expect(bundleArgs(["--root=../pr"], "/w/base")).toEqual([
-      "gate",
-      "run",
-      "--root=/w/pr",
-      ...BUDGET,
-    ]);
-    expect(bundleArgs(["--root", "/abs"], "/w")).toEqual([
-      "gate",
-      "run",
-      "--root",
-      "/abs",
-      ...BUDGET,
-    ]);
-    expect(bundleArgs(["--root="], "/w")).toEqual(["gate", "run", "--root=", ...BUDGET]);
-    expect(bundleArgs(["--root", ""], "/w")).toEqual(["gate", "run", "--root", "", ...BUDGET]);
-    expect(bundleArgs(["--root"], "/w")).toEqual(["gate", "run", "--root", ...BUDGET]);
+    expect(bundleArgs(["--root", "pr", "--phase", "static"], "/w/base")).toEqual(
+      run("--root", "/w/base/pr", "--phase", "static"),
+    );
+    expect(bundleArgs(["--root=../pr"], "/w/base")).toEqual(run("--root=/w/pr"));
+    expect(bundleArgs(["--root", "/abs"], "/w")).toEqual(run("--root", "/abs"));
+    expect(bundleArgs(["--root="], "/w")).toEqual(run("--root="));
+    expect(bundleArgs(["--root", ""], "/w")).toEqual(run("--root", ""));
   });
 
   it("drops a bare -- as Stage 0 did, so the flags after it stay flags", () => {
-    expect(bundleArgs(["--", "--only", "lint"], "/w")).toEqual([
-      "gate",
-      "run",
-      "--only",
-      "lint",
-      ...BUDGET,
-    ]);
+    expect(bundleArgs(["--", "--only", "lint"], "/w")).toEqual(run("--only", "lint"));
   });
 });
 
@@ -168,11 +154,11 @@ describe("the launcher in a checkout", () => {
     const result = launch(["--phase", "static", "--root", "pr"], root);
     expect(result).toEqual({
       status: 0,
-      stdout: `args gate run --phase static --root ${root}/pr ${BUDGET.join(" ")}\ncwd ${root}\n\ngate: GREEN\n`,
+      stdout: `args gate run --budget 1200 --phase static --root ${root}/pr\ncwd ${root}\n\ngate: GREEN\n`,
       stderr: "",
     });
-    const above = launch(["--root", "pr"], join(root, "pr")).stdout;
-    expect(above).toContain(`args gate run --root ${root}/pr/pr --budget 1200\ncwd ${root}\n`);
+    const below = launch(["--root", "pr"], join(root, "pr")).stdout;
+    expect(below).toContain(`args gate run --budget 1200 --root ${root}/pr/pr\ncwd ${root}\n`);
   });
 
   it("passes a red report and a refusal through unchanged", () => {
@@ -189,6 +175,16 @@ describe("the launcher in a checkout", () => {
       stdout: "",
       stderr: "unknown check id(s): nope; valid: lint\n",
     });
+  });
+
+  it("passes a request for help through, since it runs no gate", () => {
+    checkout("console.log('Usage: trellis gate run [options]');");
+    expect(launch(["--help"])).toEqual({
+      status: 0,
+      stdout: "Usage: trellis gate run [options]\n",
+      stderr: "",
+    });
+    expect(launch(["--only", "lint"]).status).toBe(1);
   });
 
   it("fails closed when the bundle is missing, crashes, exits non-zero or exits 0 without a verdict", () => {
