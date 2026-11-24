@@ -42,7 +42,8 @@ too or when only `src/other.js` changed.
 - Only committed changes count (`base...HEAD`); commit before you run it, or it reports
   `0 changed file(s)`.
 - `map drift` and `map lint` cover the same files, so a change to either command drifts both maps:
-  drive both and touch both map files. `verify-lint` covers `packages/core/src/feature-map*` too.
+  drive both and touch both map files. `verify-lint` covers `packages/core/src/feature-map*` too,
+  and `skills-lint` reads its frontmatter parser (`readFrontmatter`) through `skill.ts`.
 - Globs follow `path.matchesGlob`: `*` does not match a leading dot, so `src/*` misses `src/.env`.
 - The drive and its tests strip inherited `GIT_*` variables; a git hook sets `GIT_DIR`, which would
   point the temp repo's git commands at this repo.

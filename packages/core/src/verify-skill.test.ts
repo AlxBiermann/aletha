@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lintFeatureMap, lintVerifySkill, verifySkillTextFiles } from "./index.ts";
+import { lintFeatureMap, lintSkill, lintVerifySkill, verifySkillTextFiles } from "./index.ts";
 import type { VerifySkillEntry, VerifySkillInput } from "./index.ts";
 
 const SKILL_MD = [
@@ -165,12 +165,40 @@ describe("lintVerifySkill", () => {
 
   it("refuses a name that differs from the folder, a bad name and a description without Use when", () => {
     expect(lines(skill({ folder: "verify-shop" }))).toEqual([
-      'SKILL.md:2 name "verify-web" must equal the folder name "verify-shop"; rename one of them',
+      'SKILL.md:2 `name` "verify-web" must equal the folder name "verify-shop"',
     ]);
     const text = SKILL_MD.replace("name: verify-web", "name: web").replace("Use when", "For");
     expect(lines(skill({ folder: "web", texts: { ...skill().texts, "SKILL.md": text } }))).toEqual([
-      "SKILL.md:2 name: must match ^verify-[a-z0-9]+(-[a-z0-9]+)*$: verify- and the app name",
-      'SKILL.md:3 description: must say when to use the skill in a sentence starting "Use when"',
+      'SKILL.md:2 `name` "web" must match ^verify-[a-z0-9]+(-[a-z0-9]+)*$: verify- and the app name',
+      'SKILL.md:3 `description` must say when to use the skill ("Use when …")',
+    ]);
+    const upper = SKILL_MD.replace("name: verify-web", "name: Verify_Web");
+    expect(
+      lines(skill({ folder: "Verify_Web", texts: { ...skill().texts, "SKILL.md": upper } })),
+    ).toEqual(['SKILL.md:2 `name` "Verify_Web" must be lowercase kebab-case (a-z, 0-9, -)']);
+    const missing = SKILL_MD.replace("name: verify-web\n", "");
+    expect(lines(withTexts({ "SKILL.md": missing }))).toEqual([
+      'SKILL.md:1 frontmatter needs `name` (equal to the folder name "verify-web")',
+    ]);
+    const long = `verify-${"a".repeat(58)}`;
+    const longText = SKILL_MD.replace("name: verify-web", `name: ${long}`);
+    expect(
+      lines(skill({ folder: long, texts: { ...skill().texts, "SKILL.md": longText } })),
+    ).toEqual(["SKILL.md:2 `name` has 65 characters, at most 64 allowed"]);
+  });
+
+  it("keeps the name and description rules first within their line", () => {
+    const text = SKILL_MD.replace("name: verify-web", "name: web").replace(
+      "Use when verifying a change to it.",
+      "For <app>, TODO.",
+    );
+    const texts = { ...skill().texts, "SKILL.md": text };
+    expect(lines(skill({ folder: "verify-shop", texts }))).toEqual([
+      'SKILL.md:2 `name` "web" must match ^verify-[a-z0-9]+(-[a-z0-9]+)*$: verify- and the app name',
+      'SKILL.md:2 `name` "web" must equal the folder name "verify-shop"',
+      'SKILL.md:3 `description` must say when to use the skill ("Use when …")',
+      'SKILL.md:3 placeholder "<app>"',
+      'SKILL.md:3 placeholder "TODO"',
     ]);
   });
 
@@ -178,12 +206,33 @@ describe("lintVerifySkill", () => {
     const empty = SKILL_MD.replace(/description: .*/, 'description: ""');
     const long = SKILL_MD.replace("Use when", `${"x".repeat(1020)} Use when`);
     expect(lines(withTexts({ "SKILL.md": empty }))).toEqual([
-      "SKILL.md:3 description: must say what the skill verifies and when to use it",
-      'SKILL.md:3 description: must say when to use the skill in a sentence starting "Use when"',
+      "SKILL.md:3 frontmatter needs a single-line `description` (1-1024 characters)",
     ]);
     expect(lines(withTexts({ "SKILL.md": long }))).toEqual([
-      "SKILL.md:3 description: must be at most 1024 characters",
+      "SKILL.md:3 `description` has 1085 characters, at most 1024 allowed",
     ]);
+  });
+
+  it("prints the rule text of `skills lint` for the same name or description defect", () => {
+    const defects: [string, string][] = [
+      ["verify-shop", SKILL_MD],
+      ["Verify_Web", SKILL_MD.replace("name: verify-web", "name: Verify_Web")],
+      ["verify-web", SKILL_MD.replace("Use when", "For")],
+      ["verify-web", SKILL_MD.replace(/description: .*/, 'description: ""')],
+      ["verify-web", SKILL_MD.replace("Use when", `${"x".repeat(1020)} Use when`)],
+      [
+        `verify-${"a".repeat(58)}`,
+        SKILL_MD.replace("name: verify-web", `name: verify-${"a".repeat(58)}`),
+      ],
+    ];
+    for (const [folder, text] of defects) {
+      const verify = lintVerifySkill(
+        skill({ folder, texts: { ...skill().texts, "SKILL.md": text } }),
+      );
+      const rules = lintSkill({ folder, text }).map(({ message }) => message);
+      expect(rules).toHaveLength(1);
+      expect(verify.findings.map(({ message }) => message)).toEqual(rules);
+    }
   });
 
   it("reads a folded description and a metadata map in the frontmatter", () => {
