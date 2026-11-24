@@ -31,8 +31,7 @@
       "max-params": 1
     },
     "packages/core/src/feature-map.ts": {
-      "complexity": 2,
-      "max-lines-per-function": 1
+      "complexity": 1
     },
     "packages/core/src/policy-paths.ts": {
       "complexity": 1
