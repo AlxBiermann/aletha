@@ -1,0 +1,62 @@
+# Ratchet
+
+- `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds and
+  the `node` preset of `@trellis/eslint-plugin` (G-1; see "The `node` preset" below).
+  The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
+  threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
+  and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
+  `max-params` 4, `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not
+  counted; `noInlineConfig`, so an `eslint-disable` comment becomes a message without a rule id,
+  which the ratchet refuses). The judge's bundle then runs
+  `trellis ratchet check --eslint-json <temp file> --base refs/remotes/origin/main` in the
+  judged tree: each count of violations per file and rule may not exceed
+  `.trellis/baseline.json`, and that baseline may not exceed the one at
+  `refs/remotes/origin/main` (`compareCounts`), so a branch can neither add a violation to a
+  file nor raise its own baseline. A count below the baseline is red too, until the baseline is
+  lowered with `node tools/gate/checks/ratchet.mjs update` (same ESLint call, bundle's
+  `ratchet update`): otherwise a fix would leave room for the next violation. Phase `static`:
+  the only code of the judged tree it loads is the protected config, the baseline is data.
+  Green only on exit 0 with `ratchet ok:` (without counts below the baseline) followed by
+  `ratchet base ok:` or `ratchet base: no baseline at`.
+  - **Limits.** The counts do not measure size: a function or file already over a threshold
+    can grow further while its count stays the same (#116). Code outside `packages/` and
+    `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
+    judged, nor is a file without a JS or TS extension (Node can import one; under the
+    protected `tools/` it waits for a human merge anyway). Untracked or ignored files under
+    `packages/` and `tools/` are judged locally (ESLint walks the directories): delete build
+    output such as a `dist/` there before running the gate. The config does not ignore
+    `dist/`, since a force-added one would then escape the check.
+  - The baseline stays unprotected, so lowering it is routine. Raising it is an owner decision,
+    made in a human-merged change to `eslint.config.ratchet.js` (for example a file-scoped
+    override, or a newly enabled rule whose existing violations are admitted), not in the
+    baseline.
+  - **The `node` preset (#171).** The config spreads `configs.node` of the plugin into the same
+    files as the thresholds, with `trellis/no-imperative-timers` on and
+    `"trellis/no-comments": "off"` on its own line, the default until the owner decides (#16)
+    whether to require comment-free code here (on #171's tree it would admit 2,086 counts in 126
+    files), a one-line change when it comes. The plugin comes from `TRELLIS_ESLINT_PLUGIN`, which
+    `ratchet.mjs` sets to the judging checkout's `tools/vendor/eslint-plugin.mjs` (in CI `base/`,
+    the default branch's tip; a missing one is red naming `pnpm promote`); a plain
+    `pnpm exec eslint --config eslint.config.ratchet.js` by hand falls back to the config's own
+    checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
+    repo's ratchet only through a promote PR. A new timer is red with the rule's message and
+    its fix text under the count.
+  - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
+    `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
+    the judged tree (working tree included) differs from the one at its merge base with
+    `refs/remotes/origin/main`, which only a protected, human-merged change can do. On such a
+    branch `update` writes the counts of rules no baseline has seen
+    (`admitted: <rule> <n> count(s) in <m> file(s)`) and refuses with `no new rule` when there
+    is none, so there the baseline is lowered only once the config change is on `main`; the
+    check accepts the `ratchet base: new rule … admitted` lines between `ratchet ok:` and
+    `ratchet base ok:`. Limits: a rule is known only through a count or `cleared`, so an
+    enabled rule without any violation (`trellis/no-imperative-timers` since #282) stays new,
+    and the next config change would admit violations of it that arrive with that change.
+    And the judge is `main`'s `ratchet.mjs`: the PR that first enables a rule with existing
+    violations is judged by code that may not admit yet. #171's own `gate` run admitted
+    nothing, which is why #282 removed the two timers first (#283 tracks the general case).
+  - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
+    lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
+    without the baseline is red; when `origin/main` has one the output says to merge it (a
+    branch from before the baseline). A base without the file passes with `no baseline at`:
+    that is the PR that introduces it (#54), on which `main`'s judge does not run the check.

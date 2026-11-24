@@ -1,0 +1,17 @@
+# Plugin bundle
+
+- **Plugin bundle (#170).** The same `pnpm promote` bundles `packages/eslint-plugin` (entry
+  `src/index.ts`, tsconfig `packages/eslint-plugin/tsconfig.json`; its `package.json` inlined
+  through the JSON import) into `tools/vendor/eslint-plugin.mjs` (`PLUGIN_BUNDLE` in
+  `tools/promote.mjs`), which loads no module at all: the plugin imports `eslint` only with
+  `import type`. Why a bundle: the gate's ESLint runs (`lint`, `ratchet`) are phase `static`, and
+  a static check may load the judge's code and the judged tree's protected config, never the
+  judged tree's `packages/` (an agent path, so code no human reviewed). A gate config therefore
+  imports the bundle under the protected `tools/`, never `packages/eslint-plugin/src`. It is
+  plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
+  the feature map `eslint-plugin-bundle` drives it and compares its exports and its messages with
+  the sources' on every fixture of every preset the sources' `configs` name
+  (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/` and `electron/`, each with that
+  preset's config; a preset without fixtures fails the drive). `eslint.config.ratchet.js` loads it
+  through `TRELLIS_ESLINT_PLUGIN` (#171, above) and applies only the `node` preset's rules;
+  `eslint.config.js` (`lint`) does not load the plugin.

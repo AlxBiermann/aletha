@@ -1,0 +1,41 @@
+# Self-hosting: `.trellis/gate.json` and the stop hook
+
+- **Self-hosting (#25).** This repo moves its own gate from Stage 0 to the product runner in
+  steps, and every step keeps the rule that the judging job never runs the judged tree's code.
+  `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
+  of `CHECKS`, same id, order and phase, whose command only names the check
+  (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gave the
+  whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
+  Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
+  hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
+  off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
+  `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
+  without its check, another order, phase, command or fix is red, and so is a budget or next step
+  other than Stage 0's stop hook's (pinned in the test as they were before #246), so a gate run
+  over the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0
+  check brings its row in the same PR. The test cannot load the product's schema (`tools/` never
+  imports `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a
+  refused file is a red gate. The vendored bundle reads it since #287. The order:
+  1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
+     entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
+     it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
+     level as working directory and the harness's stdin unchanged, and prints the verdict in the
+     calling harness's format. It always asks in omp's format, which prints a verdict for allow
+     too (`{"block":false}`), so a bundle that exits 0 without judging is not read as Claude Code's
+     silent allow. When the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no
+     verdict on stdout) it holds a fresh stop with the cause and the fix and lets a continuation
+     go, so a broken bundle never traps a session; a usage error exits 2 at a fresh stop, which
+     both harnesses hold. The omp extension sends
+     `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
+     omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
+     end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an
+     advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
+     (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
+     run the working tree's `packages/` source.
+  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
+     and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
+     code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
+     a row that runs `tools/` from its working directory would run the PR's copy there.
+  3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
+     swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.
