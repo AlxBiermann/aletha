@@ -33,6 +33,7 @@ function listProblems(data) {
   const lists = DATA_KEYS.filter((key) => Array.isArray(data[key]));
   if (lists.length < DATA_KEYS.length) return [`needs the lists ${DATA_KEYS.join(", ")}`];
   return [
+    ...(data.analysed.length === 0 ? ["analysed: empty; name the globs to judge"] : []),
     ...data.analysed.filter((glob) => !isText(glob)).map(() => "analysed: a glob is not a string"),
     ...data.skipped.flatMap((item, i) =>
       itemProblems(item, `skipped.${String(i)}`, ["glob", "reason"]),
@@ -113,6 +114,6 @@ export function check(root = ROOT) {
   const readText = (path) => readFileSync(join(root, path), "utf8");
   const findings = findDeadCode({ ts, paths, readText, data });
   return findings.length === 0
-    ? { status: "pass", output: `${String(paths.length)} paths: no dead code` }
+    ? { status: "pass", output: "no unused file or export" }
     : { status: "fail", output: findings.join("\n") };
 }

@@ -1,16 +1,18 @@
 // What the `dead-code` check (dead-code.mjs) reads from one module, by syntax only: the caller
 // passes the TypeScript module (`ts`) and the file's text, `ts.createSourceFile` parses it, and
-// nothing of the file runs. Pure.
+// nothing of the file runs. Comments, JSDoc included, are never read: a comment cannot keep an
+// export alive. Pure.
 //
 // The facts of a module:
-// - `exports`: name → `{ line, local }`; `local` is the binding the module itself can use (`null`
-//   for a re-export or an anonymous default).
+// - `exports`: name → `{ line, usedLocally }`; `usedLocally` when the module references the
+//   export's binding outside the binding's own top-level declaration (a recursive call or a
+//   self-referencing type does not count; a re-export or an anonymous default has no binding).
 // - `imports`: `{ spec, names, all }` per import; `all` when every export of `spec` may be read
 //   (`import("…")`, `require("…")`, `export * as`, a namespace used other than as `ns.x`).
 // - `reexports`: `{ spec, from, as }` per name of `export { from as as } from spec`.
 // - `stars`: the specifiers of `export * from`.
-// - `refs`: the identifiers the module references (declaration names, property names and import
-//   or export specifiers excluded), so an export its own module uses is live.
+// - `commonJs`: whether the module assigns `module.exports` or `exports.x`, exports this parser
+//   does not track.
 
 function lineOf(sourceFile, node) {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
@@ -26,6 +28,22 @@ function bindingNames(ts, name) {
   return name.elements
     .filter((element) => !ts.isOmittedExpression(element))
     .flatMap((element) => bindingNames(ts, element.name));
+}
+
+/**
+ * The span of each top-level binding's own declaration: the statement (with its leading comments),
+ * or, in a statement declaring several variables, that variable's declarator.
+ */
+function declarationSpans(ts, statement, spans) {
+  if (ts.isVariableStatement(statement)) {
+    const { declarations } = statement.declarationList;
+    for (const declaration of declarations) {
+      const node = declarations.length === 1 ? statement : declaration;
+      for (const name of bindingNames(ts, declaration.name)) spans.set(name, [node.pos, node.end]);
+    }
+  } else if (statement.name && ts.isIdentifier(statement.name)) {
+    spans.set(statement.name.text, [statement.pos, statement.end]);
+  }
 }
 
 function importFacts(ts, statement, facts, namespaces) {
@@ -82,7 +100,8 @@ function exportedDeclarationFacts(ts, statement, facts, sourceFile) {
 }
 
 function statementFacts(ts, statement, facts, context) {
-  const { sourceFile, namespaces } = context;
+  const { sourceFile, namespaces, spans } = context;
+  declarationSpans(ts, statement, spans);
   if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
     importFacts(ts, statement, facts, namespaces);
   } else if (ts.isExportDeclaration(statement)) {
@@ -124,7 +143,7 @@ function callImport(ts, node) {
   return isImport || isRequire ? { spec: first.text, names: [], all: true } : null;
 }
 
-/** `import("./x").T` and `typeof import("./x")` in a type, JSDoc included. */
+/** `import("./x").T` and `typeof import("./x")` in a type. */
 function typeImport(ts, node) {
   const argument = node.argument;
   if (!ts.isLiteralTypeNode(argument) || !ts.isStringLiteral(argument.literal)) return null;
@@ -134,28 +153,37 @@ function typeImport(ts, node) {
   return { spec: argument.literal.text, names, all: names.length === 0 };
 }
 
-function identifierFacts(ts, node, facts, namespaces) {
+/** `module.exports = …`, `module.exports.x = …` or `exports.x = …`. */
+function isCommonJsExport(ts, node) {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
+    return false;
+  }
+  const text = ts.isPropertyAccessExpression(node.left) ? node.left.getText() : "";
+  return /^(?:module\.exports|exports\.[\w$]+|module\.exports\.[\w$]+)$/.test(text);
+}
+
+function identifierFacts(ts, node, refs, namespaces) {
   if (isNameOnly(ts, node)) return;
-  facts.refs.add(node.text);
+  const positions = refs.get(node.text);
+  if (positions) positions.push(node.end);
+  else refs.set(node.text, [node.end]);
   const record = namespaces.get(node.text);
   if (record) namespaceUse(ts, node, record);
 }
 
-function nodeFacts(ts, node, facts, namespaces) {
-  if (ts.isIdentifier(node)) identifierFacts(ts, node, facts, namespaces);
+function nodeFacts(ts, node, facts, context) {
+  if (ts.isIdentifier(node)) identifierFacts(ts, node, context.refs, context.namespaces);
+  if (isCommonJsExport(ts, node)) facts.commonJs = true;
   const found = ts.isCallExpression(node)
     ? callImport(ts, node)
     : ts.isImportTypeNode(node) && typeImport(ts, node);
   if (found) facts.imports.push(found);
 }
 
-function visitAll(ts, root, facts, namespaces) {
-  const visit = (node) => {
-    nodeFacts(ts, node, facts, namespaces);
-    for (const doc of node.jsDoc ?? []) visit(doc);
-    ts.forEachChild(node, visit);
-  };
-  visit(root);
+/** Whether `local` is referenced outside its own declaration span. */
+function usedOutside(local, { refs, spans }) {
+  const [start, end] = spans.get(local) ?? [-1, -1];
+  return (refs.get(local) ?? []).some((at) => at <= start || at > end);
 }
 
 /** The script kind of `file` by its extension: `.ts`, `.mts`, `.cts`, `.tsx`, `.jsx`, else JS. */
@@ -169,11 +197,16 @@ function scriptKind(ts, file) {
 export function moduleFacts(ts, file, text) {
   const kind = scriptKind(ts, file);
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const facts = { exports: new Map(), imports: [], reexports: [], stars: [], refs: new Set() };
-  const namespaces = new Map();
-  for (const statement of sourceFile.statements) {
-    statementFacts(ts, statement, facts, { sourceFile, namespaces });
+  const facts = { exports: new Map(), imports: [], reexports: [], stars: [], commonJs: false };
+  const context = { sourceFile, namespaces: new Map(), spans: new Map(), refs: new Map() };
+  for (const statement of sourceFile.statements) statementFacts(ts, statement, facts, context);
+  const visit = (node) => {
+    nodeFacts(ts, node, facts, context);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  for (const [name, { line, local }] of facts.exports) {
+    facts.exports.set(name, { line, usedLocally: local !== null && usedOutside(local, context) });
   }
-  visitAll(ts, sourceFile, facts, namespaces);
   return facts;
 }

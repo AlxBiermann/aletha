@@ -131,21 +131,26 @@ function fileFindings(file, context) {
   }
   if (kindOf(file, entries) === "public") return [];
   const fileFacts = facts.get(file);
-  return [...fileFacts.exports]
-    .filter(([, entry]) => entry.local === null || !fileFacts.refs.has(entry.local))
-    .map(([name, entry]) => exportFinding({ file, name, entry, side }, uses))
-    .filter((finding) => finding !== null);
+  const commonJs = fileFacts.commonJs
+    ? [
+        `${file}: assigns module.exports or exports.x, which dead-code cannot judge: write it as an ES module`,
+      ]
+    : [];
+  const exports = [...fileFacts.exports]
+    .filter(([, entry]) => !entry.usedLocally)
+    .map(([name, entry]) => exportFinding({ file, name, entry, side }, uses));
+  return [...commonJs, ...exports.filter((finding) => finding !== null)];
 }
 
 /**
- * Problems of the entry data itself, against `files` (every code file git lists): an entry or a
- * skipped glob that matches no file, an `importer` entry that matches an analysed file.
+ * Problems of the entry data itself, against `files` (every code file git lists): an analysed,
+ * skipped or entry glob that matches no file, an `importer` entry that matches an analysed file.
  */
 function dataFindings(data, files, dataFile) {
   const none = (glob) => !files.some((file) => matches(file, glob));
-  const stale = [...data.skipped, ...data.entries]
-    .filter((item) => none(item.glob))
-    .map((item) => `${dataFile}: ${item.glob} matches no file: remove it`);
+  const stale = [...data.analysed, ...[...data.skipped, ...data.entries].map((item) => item.glob)]
+    .filter(none)
+    .map((glob) => `${dataFile}: ${glob} matches no file: remove it`);
   const misplaced = data.entries
     .filter((entry) => entry.kind === "importer")
     .flatMap((entry) => files.filter((f) => matches(f, entry.glob) && isAnalysed(f, data)))

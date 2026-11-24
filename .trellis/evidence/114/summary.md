@@ -3,20 +3,22 @@
 Ticket #114 asked for a gate check that stops new dead code. The new check `dead-code` turns the
 gate red when a file in `packages/` or `tools/` is reached by no entry point, or when an export is
 imported by nothing (or only by tests) and its own module does not use it; each finding names the
-file, the symbol and the fix. It runs in the static phase (stop hook, pre-push, CI's `gate` job),
-takes about half a second, and needs no new dependency: it reads the code with the TypeScript
-parser the repository already installs. Files that run on their own (bins, scripts, tests, test
-helpers) are listed with a reason in `tools/gate/checks/dead-code.json`, a protected file, so an
-exception is always a change you merge.
+file, the symbol and the fix. It runs in the static phase (stop hook, pre-push, CI's `gate` job)
+and needs no new dependency: it reads the code with the TypeScript parser the repository already
+installs. Three timed runs took 1.0, 1.0 and 1.1 s with the machine at a load of 8 (0.4 s each at
+a lighter load); parsing the 353 files is most of it. Files that run on their own (bins, scripts,
+tests, test helpers) are listed with a reason in `tools/gate/checks/dead-code.json`, a protected
+file, so an exception is always a change you merge.
 
 ## Changes
 
 - New gate check `dead-code` (`tools/gate/checks/dead-code*.mjs`): parses every module of
   `packages/` and `tools/` with `ts.createSourceFile` (syntax only, nothing of the tree runs),
-  builds the import graph, and reports unused files, files only tests reach, unused exports and
-  exports only tests use. Type-only exports count like values.
-- Entry data `tools/gate/checks/dead-code.json`: analysed globs, skipped `tools/vendor/**`, and 35
-  entries, each with a kind and a reason; an entry that matches no file is red. No inline ignore
+  builds the import graph, and reports unused files, files only tests reach, unused exports,
+  exports only tests use, and modules with CommonJS exports it cannot judge. Type-only exports
+  count like values; a use inside the export's own declaration or in a comment does not count.
+- Entry data `tools/gate/checks/dead-code.json`: analysed globs, skipped `tools/vendor/**`, and 36
+  entries, each with a kind and a reason; a glob that matches no file is red. No inline ignore
   exists.
 - Removed today's three dead exports: the re-exports `GateRunOptions` (`packages/cli/src/gate`) and
   `readSummary` (`packages/cli/src/metrics`, its test now imports `summary.ts`), and
@@ -37,9 +39,10 @@ none
 
 - The ticket first named knip; it was replaced before `start` (in the ticket): knip 6.48.0 resolves
   to 62 packages, 44 of them per-platform native bindings, and loads tool configs through `jiti`.
-- Lenient by design: any identifier in a module with the name of one of its exports counts as a use
-  (no scope analysis), so a shadowed name can hide a dead export; it never reports a live one.
-- An export only used by its own module is not reported (61 today, mostly types in function
+- Lenient by design: a name the module references outside the export's own declaration counts as
+  a use, without scope analysis, so a local variable of the same name in another function can hide
+  a dead export; the check never reports a live one.
+- An export only used by its own module is not reported (about 60 today, mostly types in function
   signatures): the check is about dead code, not about `export` keywords.
 - An export read only through a string (a generated script) needs a `public` entry, as the stub
   `gh` has.

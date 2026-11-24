@@ -43,14 +43,29 @@ describe("dead-code: entry data", () => {
         { glob: "tools/run.mjs", kind: "script", reason: " " },
         { glob: "tools/x.mjs", kind: "ignored", reason: "never" },
         "tools/y.mjs",
+        { kind: "script", reason: "no glob" },
+        { glob: "tools/z.mjs", reason: "no kind" },
       ],
     };
     expect(errorOf(data)?.split("\n")).toEqual([
       `${DATA_FILE}: skipped.0.reason: missing`,
       `${DATA_FILE}: entries.0.reason: missing`,
       `${DATA_FILE}: entries.2: not an object`,
+      `${DATA_FILE}: entries.3.glob: missing`,
+      `${DATA_FILE}: entries.4.kind: missing`,
       `${DATA_FILE}: entry tools/x.mjs: kind ignored; valid: public, script, test, support, importer`,
     ]);
+  });
+
+  it("rejects data that is no object, and an analysed list that is empty or holds no glob", () => {
+    expect(errorOf("null")).toBe(`${DATA_FILE}: not an object`);
+    expect(errorOf('"tools/**"')).toBe(`${DATA_FILE}: not an object`);
+    expect(errorOf({ ...VALID, analysed: [] })).toBe(
+      `${DATA_FILE}: analysed: empty; name the globs to judge`,
+    );
+    expect(errorOf({ ...VALID, analysed: ["tools/**", 3] })).toBe(
+      `${DATA_FILE}: analysed: a glob is not a string`,
+    );
   });
 });
 

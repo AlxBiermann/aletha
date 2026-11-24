@@ -103,7 +103,7 @@
       "reason": "node tools/ticket.mjs: the ticket tool (AGENTS.md)"
     },
     {
-      "glob": "packages/**/*.test.ts",
+      "glob": "packages/*/src/**/*.test.ts",
       "kind": "test",
       "reason": "vitest runs it (vitest.config.ts include)"
     },
@@ -148,9 +148,14 @@
       "reason": "stub gh of the tracker tests: the gh script it writes imports runStub from it by URL"
     },
     {
-      "glob": ".agents/skills/*/scripts/*.mjs",
+      "glob": ".agents/skills/verify-trellis/scripts/drive.mjs",
       "kind": "importer",
-      "reason": "skill helpers agents and proofs run (drive.mjs, with-copy.mjs); they import tools/"
+      "reason": "the verify-trellis drive helper agents and proofs run"
+    },
+    {
+      "glob": ".agents/skills/verify-trellis/scripts/with-copy.mjs",
+      "kind": "importer",
+      "reason": "the scratch-copy helper of proofs; it imports tools/evidence.mjs and tools/lib/policy.mjs"
     },
     {
       "glob": ".agents/skills/*/drivers/*.mjs",

@@ -14,18 +14,21 @@
   tool configs through `jiti`; dependency-cruiser sees files but not imported names. A named,
   default or type-only import marks its name; `ns.x` of a namespace import marks `x`, any other
   use of `ns` all; `import()`, `require()` and `export * as` mark all; `export … from` and
-  `export *` pass a use on. An export its own module uses is live; one only test files import is
+  `export *` pass a use on. An export its own module references outside the export's own
+  declaration is live (recursion and self-referencing types do not count); comments, JSDoc
+  included, are never read, so no comment keeps an export alive. One only test files import is
   dead ("used only by tests"), and so is a production file only tests reach. Type-only exports
-  count like values. What runs on its own is data, once, with a reason each:
+  count like values. A module that assigns `module.exports` or `exports.x` is red: those exports
+  are not tracked. What runs on its own is data, once, with a reason each:
   `tools/gate/checks/dead-code.json` (protected) lists the analysed globs, the skipped ones
   (`tools/vendor/**`), and the entries by kind: `public` (exports read from outside the graph and
   not judged: each package's `src/index.ts`, #292; the tracker tests' stub `gh`), `script` (the
   `trellis` bin, every `tools/` file a command, hook or workflow runs), `test`, `support` (test
-  helpers), `importer` (files outside the analysed globs whose imports count: skill scripts and
-  drivers, the omp hook, root configs). A stale entry is red too. A false positive is fixed in that
-  file, never by a comment in the code. About 0.4 s on this repo; `--changed` never skips it (its
-  row has no `files`: a change anywhere can make an export unused). As #248 decided, it stays this
-  repository's script for good.
+  helpers), `importer` (files outside the analysed globs whose imports count: the verify-trellis
+  helper scripts and drivers, the omp hook, root configs). A glob of the file that matches no file
+  is red too. A false positive is fixed in that file, never by a comment in the code. About 0.4 to
+  1 s on this repo; `--changed` never skips it (its row has no `files`: a change anywhere can make
+  an export unused). As #248 decided, it stays this repository's script for good.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
   of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
   only `exec` check; a new check that executes repo code other than protected config is `exec`.

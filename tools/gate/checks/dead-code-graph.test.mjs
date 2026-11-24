@@ -152,15 +152,51 @@ describe("dead-code: exports", () => {
     expect(findings(whole)).toEqual([]);
   });
 
-  it("reads import(), require() and JSDoc import types as uses", () => {
+  it("reads import(), require() and import types as uses", () => {
     const tree = {
-      "tools/run.mjs":
-        'await import("./lib/d.mjs");\nrequire("./lib/r.cjs");\n/** @param {import("./lib/t.mjs").T} x */\nexport function f(x) {\n  return x;\n}\nf(1);\n',
+      "tools/run.mjs": 'await import("./lib/d.mjs");\nrequire("./lib/r.cjs");\n',
       "tools/lib/d.mjs": "export const d = 1;\n",
-      "tools/lib/r.cjs": "module.exports = {};\n",
-      "tools/lib/t.mjs": "export class T {}\nexport class U {}\n",
+      "tools/lib/r.cjs": "const r = 1;\nconsole.log(r);\n",
+      "packages/cli/src/bin.ts": 'let x: import("./t.ts").T | undefined;\nconsole.log(x);\n',
+      "packages/cli/src/t.ts": "export type T = string;\nexport type U = number;\n",
     };
-    expect(findings(tree)).toEqual(["tools/lib/t.mjs:2: export U is unused: delete it, or use it"]);
+    expect(findings(tree)).toEqual([
+      "packages/cli/src/t.ts:2: export U is unused: delete it, or use it",
+    ]);
+  });
+
+  it("counts no use inside the export's own declaration, and none in a comment", () => {
+    const tree = {
+      "tools/run.mjs": 'import "./lib/self.mjs";\n',
+      "tools/lib/self.mjs":
+        'export function dead(n) {\n  return n > 0 ? dead(n - 1) : 0;\n}\n/** @see dead2 {@link dead2} */\nexport const dead2 = 1;\n/** @typedef {import("./kept.mjs").K} K */\n',
+      "tools/lib/kept.mjs": "export class K {}\n",
+      "packages/cli/src/bin.ts": 'import "./tree.ts";\n',
+      "packages/cli/src/tree.ts":
+        "export interface DeadTree {\n  kids: DeadTree[];\n}\n/** @type {typeof x} */\nexport const x = 1;\n",
+    };
+    expect(findings(tree)).toEqual([
+      "packages/cli/src/tree.ts:1: export DeadTree is unused: delete it, or use it",
+      "packages/cli/src/tree.ts:5: export x is unused: delete it, or use it",
+      "tools/lib/kept.mjs: unused file, no entry point reaches it: delete it, or import it",
+      "tools/lib/self.mjs:1: export dead is unused: delete it, or use it",
+      "tools/lib/self.mjs:5: export dead2 is unused: delete it, or use it",
+    ]);
+  });
+
+  it("counts a use by a sibling declarator of the same statement", () => {
+    const tree = { "tools/run.mjs": "export const a = 1,\n  b = a;\n" };
+    expect(findings(tree)).toEqual(["tools/run.mjs:2: export b is unused: delete it, or use it"]);
+  });
+
+  it("rejects a module with CommonJS exports, which it cannot judge", () => {
+    const tree = {
+      "tools/run.mjs": 'require("./lib/c.cjs");\n',
+      "tools/lib/c.cjs": "module.exports = { a: 1 };\nexports.b = 2;\n",
+    };
+    expect(findings(tree)).toEqual([
+      "tools/lib/c.cjs: assigns module.exports or exports.x, which dead-code cannot judge: write it as an ES module",
+    ]);
   });
 
   it("never judges a skipped file", () => {
@@ -169,13 +205,15 @@ describe("dead-code: exports", () => {
 });
 
 describe("dead-code: entry data", () => {
-  it("rejects an entry or a skipped glob that matches no file", () => {
+  it("rejects an analysed, entry or skipped glob that matches no file", () => {
     const data = {
       ...DATA,
+      analysed: [...DATA.analysed, "lib/**"],
       skipped: [...DATA.skipped, { glob: "tools/gone/**", reason: "test" }],
       entries: [...DATA.entries, entry("tools/gone.mjs", "script")],
     };
     expect(findings({}, data)).toEqual([
+      `${DATA_FILE}: lib/** matches no file: remove it`,
       `${DATA_FILE}: tools/gone/** matches no file: remove it`,
       `${DATA_FILE}: tools/gone.mjs matches no file: remove it`,
     ]);
