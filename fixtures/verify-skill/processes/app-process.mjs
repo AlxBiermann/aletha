@@ -6,11 +6,12 @@
 //                                          `<url>`), then `listening on http://127.0.0.1:<port>/`;
 //                                          with --ignore-term it survives SIGTERM and reports
 //                                          `SIGTERM ignored` on stdout and to the report port
-//   group [--detached | --child-ignores-term <report-port>]
+//   group [--detached | --child-ignores-term <report-port> [--quiet]]
 //                                          starts `child` first (same process group, or with
 //                                          --detached a session of its own that inherits stderr),
 //                                          prints `child <pid> <port>`, then serves like `serve`;
-//                                          the child ignores SIGTERM with --child-ignores-term
+//                                          the child ignores SIGTERM with --child-ignores-term,
+//                                          and with --quiet holds no pipe of the runner
 //   child [--ignore-term <report-port>]    prints `child <pid> <port>`; with --ignore-term it
 //                                          survives SIGTERM and reports only to the report port
 //   never                                  pid <pid>, `waiting`, and never the ready line
@@ -42,10 +43,10 @@ function ignoreTerm(reportPort, print) {
   });
 }
 
-function group(childArgs, detached) {
+function group(childArgs, detached, quiet) {
   const child = spawn(process.execPath, [import.meta.filename, "child", ...childArgs], {
     detached,
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"],
   });
   child.stdout.setEncoding("utf8").once("data", (line) => {
     process.stdout.write(line);
@@ -58,7 +59,7 @@ if (mode === "serve") {
   serve();
 } else if (mode === "group") {
   const ignoring = option === "--child-ignores-term" ? ["--ignore-term", value] : [];
-  group(ignoring, option === "--detached");
+  group(ignoring, option === "--detached", process.argv[5] === "--quiet");
 } else if (mode === "child") {
   if (option === "--ignore-term") ignoreTerm(value, false);
   listen((port) => console.log(`child ${process.pid} ${port}`));

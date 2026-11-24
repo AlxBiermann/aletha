@@ -133,7 +133,8 @@ function call(args: string[], extra: Partial<StartCall> = {}): StartCall {
 function running(pid: number): boolean {
   const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
   const state = stat.stdout.trim();
-  return state !== "" && !state.startsWith("Z");
+  // Z: a zombie; E (macOS) and X (Linux): exiting or dead, its sockets already closed.
+  return state !== "" && !/^[ZEX]/.test(state);
 }
 
 /** Whether nothing listens on `port` of 127.0.0.1: this test can listen there itself. */
@@ -285,22 +286,35 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect([await portFree(app.port), await portFree(childPort)]).toEqual([true, true]);
   });
 
-  it("gives the rest of the group the grace when the leader exits at SIGTERM first", async () => {
-    const h = harness();
-    const report = await reportServer();
-    const app = await started(h, ["group", "--child-ignores-term", report.port]);
-    const child = numberAfter(app.output, "child");
-    const stopping = stopCall(h.scope, "launch", app.id);
-    expect(await report.reported).toBe("SIGTERM ignored\n");
-    const grace = await h.clock.wait(1);
-    expect(running(child)).toBe(true);
-    grace.controller.abort();
-    expect(await stopping).toEqual({ ok: true, value: null });
-    expect([running(app.pid), running(child)]).toEqual([false, false]);
-    expect(h.printed.join("")).toMatch(
-      /\nkilled by SIGTERM; the rest of its process group was still running 5 s after SIGTERM and was killed\n$/,
-    );
-  });
+  // Whether the leader's own death by SIGTERM was seen before the test ends the grace is a race
+  // the test cannot wait out (no event), so the endings below accept both readings; the processes'
+  // fates are what they assert.
+  const LEADER = String.raw`killed by SIG(?:TERM|KILL: still running 5 s after SIGTERM)`;
+
+  it.each([
+    { holds: "holds the runner's stderr", extra: [] },
+    { holds: "holds no pipe of the runner", extra: ["--quiet"] },
+  ])(
+    "gives a member that ignores SIGTERM the grace and then kills it, when it $holds",
+    async ({ extra }) => {
+      const h = harness();
+      const report = await reportServer();
+      const app = await started(h, ["group", "--child-ignores-term", report.port, ...extra]);
+      const child = numberAfter(app.output, "child");
+      const stopping = stopCall(h.scope, "launch", app.id);
+      expect(await report.reported).toBe("SIGTERM ignored\n");
+      const grace = await h.clock.wait(1);
+      expect(running(child)).toBe(true);
+      grace.controller.abort();
+      expect(await stopping).toEqual({ ok: true, value: null });
+      expect([running(app.pid), running(child)]).toEqual([false, false]);
+      expect(h.printed.join("")).toMatch(
+        new RegExp(
+          `\\n${LEADER}(?:; the rest of its process group was still running 5 s after SIGTERM and was killed)?\\n$`,
+        ),
+      );
+    },
+  );
 
   it("cannot reach a process that left the group for a session of its own, says so, and still ends", async () => {
     const h = harness();
@@ -309,7 +323,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     strays.push(child);
     const stopping = stopCall(h.scope, "launch", app.id);
     // The child holds the inherited stderr, so the group never ends by itself: the grace (wait 1)
-    // runs out, SIGKILL finds no process left in the group, and the pipes get one more (wait 2).
+    // runs out, nothing of the group is left to kill, and the pipes get one more grace (wait 2).
     (await h.clock.wait(1)).controller.abort();
     const pipes = await h.clock.wait(2);
     expect(pipes.ms).toBe(5_000);
@@ -318,7 +332,9 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect(running(app.pid)).toBe(false);
     expect(running(child)).toBe(true);
     expect(h.printed.join("")).toMatch(
-      /\nkilled by SIGTERM; a process that left its process group still holds its output and runs on: trellis cannot stop it\n$/,
+      new RegExp(
+        `\\n${LEADER}; a process that left its process group still holds its output and runs on: trellis cannot stop it\\n$`,
+      ),
     );
   });
 
@@ -346,7 +362,10 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect(await replying).toEqual({ ok: false, message: "stopped: the run's time ran out" });
     expect(h.scope.state.failures).toEqual([]);
     expect(running(pid)).toBe(false);
-    expect(h.printed.join("")).toMatch(/\nstopped: the run's time ran out; killed by SIGKILL\n$/);
+    // The budget's SIGKILL and the stop's SIGTERM race when the budget ends right after the spawn.
+    expect(h.printed.join("")).toMatch(
+      /\nstopped: the run's time ran out; killed by SIG(KILL|TERM)\n$/,
+    );
   });
 
   it("stops a process still waiting when the run ends, without a failure of its own", async () => {

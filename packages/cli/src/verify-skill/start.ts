@@ -116,21 +116,55 @@ function readyPattern(ready: StartCall["ready"]): RegExp | string {
   }
 }
 
+/** Resolves once `signal` aborts. */
+function aborted(signal: AbortSignal): Promise<void> {
+  return new Promise<void>((done) => {
+    if (signal.aborted) done();
+    else
+      signal.addEventListener(
+        "abort",
+        () => {
+          done();
+        },
+        { once: true },
+      );
+  });
+}
+
 /**
- * Stops the group: SIGTERM to all of it, and SIGKILL to whatever of it still runs once the grace
- * is over, leader or not. Then waits for the pipes, closing them from this side when a process
- * outside the group still holds them after another grace.
+ * SIGTERM to the whole group, then the grace: it ends early only when the group has ended (pipes
+ * closed) and a probe finds no process left in it. Whatever of the group still runs after the
+ * grace gets SIGKILL, also members that outlived a leader which exited at SIGTERM; a group that is
+ * empty is never signalled again. Returns what SIGKILL ended, and whether the stop was graceful.
+ */
+async function graceOver(
+  scope: CallScope,
+  started: Started,
+): Promise<{ killed: StopResult["killed"]; graceful: boolean }> {
+  const { group } = started;
+  const pid = group.child?.pid;
+  const grace = scope.clock.after(GRACE_MS);
+  if (!group.hasExited()) killGroup(pid, "SIGTERM");
+  const ended = await settlesBefore(group.ended, grace);
+  const members = killGroup(pid, 0);
+  if (ended && !members) return { killed: null, graceful: true };
+  await aborted(grace);
+  const leaderGone = group.hasExited();
+  if (!killGroup(pid, 0) || !killGroup(pid)) return { killed: null, graceful: false };
+  const exit = await group.exited;
+  if (exit.signal === "SIGKILL") return { killed: "leader", graceful: false };
+  return { killed: leaderGone ? "group" : null, graceful: false };
+}
+
+/**
+ * Stops the group (`graceOver`), then waits for the pipes, closing them from this side when a
+ * process outside the group still holds them after another grace.
  */
 async function stopGroup(scope: CallScope, started: Started): Promise<StopResult> {
   const { group } = started;
-  const pid = group.child?.pid;
   started.hold.active = true;
-  const grace = scope.clock.after(GRACE_MS);
-  if (!group.hasExited()) killGroup(pid, "SIGTERM");
-  const graceful = await settlesBefore(group.ended, grace);
-  const delivered = !graceful && killGroup(pid);
-  const exit = await group.exited;
-  const killed = delivered ? (exit.signal === "SIGKILL" ? "leader" : "group") : null;
+  const { killed, graceful } = await graceOver(scope, started);
+  await group.exited;
   const closed = graceful || (await settlesBefore(group.ended, scope.clock.after(GRACE_MS)));
   if (!closed) {
     group.child?.stdout?.destroy();

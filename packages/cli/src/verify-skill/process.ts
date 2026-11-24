@@ -3,11 +3,14 @@ import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { rmSync } from "node:fs";
 
 /**
- * Sends `signal` (default SIGKILL) to the process group `pid` leads; true when it was delivered.
- * A group that is gone (`ESRCH`) or holds only zombies (`EPERM` on macOS) needs nothing more (the
- * gate runner's `killGroup`; one shared copy is #332).
+ * Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
+ * was delivered, so the group has a process. A group that is gone (`ESRCH`) or holds only zombies
+ * (`EPERM` on macOS) needs nothing more (the gate runner's `killGroup`; one shared copy is #332).
  */
-export function killGroup(pid: number | undefined, signal: NodeJS.Signals = "SIGKILL"): boolean {
+export function killGroup(
+  pid: number | undefined,
+  signal: NodeJS.Signals | 0 = "SIGKILL",
+): boolean {
   if (pid === undefined) return false;
   try {
     process.kill(-pid, signal);

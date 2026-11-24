@@ -87,14 +87,16 @@ export function cleanupLeftovers(options: CleanupOptions): string[] {
     if (!dryRun) rmSync(join(tempRoot, dir), { recursive: true, force: true, maxRetries: 3 });
     lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
   }
-  const groups = String(dryRun ? plan.stop.length : stopped);
-  const dirs = String(plan.remove.length);
-  lines.push(
-    dryRun
-      ? `verify cleanup --dry-run: would stop ${groups} process group(s), would remove ${dirs} temp dir(s)`
-      : `verify cleanup: stopped ${groups} process group(s), removed ${dirs} temp dir(s)`,
-  );
+  lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
   return lines;
+}
+
+/** The report's last line: what was (or with `dryRun` would be) stopped and removed. */
+function summaryLine(dryRun: boolean, groups: number, dirs: number): string {
+  const [g, d] = [String(groups), String(dirs)];
+  return dryRun
+    ? `verify cleanup --dry-run: would stop ${g} process group(s), would remove ${d} temp dir(s)`
+    : `verify cleanup: stopped ${g} process group(s), removed ${d} temp dir(s)`;
 }
 
 /** `trellis verify cleanup`; returns the exit code. */
