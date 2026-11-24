@@ -74,6 +74,7 @@ jobs:
 
   # A red audit of main (the daily run or one dispatched on main) files a main-red issue, which
   # `node tools/ticket.mjs next` returns before any other ticket. Pull requests see the red check.
+  # The script is the one of gate.yml's main-red with this workflow's title and body: change both.
   main-red:
     needs: [audit]
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -100,11 +101,11 @@ jobs:
           {
             echo "## Goal"
             echo
-            echo "The dependency audit failed on main at $SHA: $RUN_URL ($RESULTS). The run's error line says whether pnpm reported an advisory at high or above (its table names package and advisory) or gave no report. Make main green again."
+            echo "The dependency audit failed on main at $SHA: $RUN_URL ($RESULTS). The run's error line says whether pnpm reported an advisory at high or above (its table names package, advisory and patched versions) or gave no report (then nothing in the repo needs to change). Make main green again; the owner confirms with \`gh workflow run audit --ref main\` after the merge, since the audit needs the network and proofs re-run without it."
             echo
             echo "## Proof criteria"
             echo
-            echo "- [ ] **P1** \`pnpm audit --audit-level high\` exits 0."
+            echo "- [ ] **P1** A \`grep\` on \`pnpm-lock.yaml\` finds none of the vulnerable versions the run's advisories name (offline, so CI can re-run it)."
             echo "- [ ] **P2** \`pnpm gate --phase static\` exits 0."
             echo
             echo "## Scope"

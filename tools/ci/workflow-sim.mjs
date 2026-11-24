@@ -14,39 +14,58 @@ import { evaluate, templates, truthy, unwrap } from "./workflow-expr.mjs";
 const STATUS = /\b(?:success|failure|always|cancelled)\s*\(/i;
 const SHA = (digit) => digit.repeat(40);
 
+const REPO = "AlxBiermann/trellis";
+
 /**
- * The `github` context of an event: `pull_request` (PR 7 from branch `topic-7`), `push` (to
- * `ref`), `workflow_dispatch` (on `ref`) or `schedule` (`cron`). Like GitHub, `head_ref` is empty
- * and `event.pull_request` absent outside pull requests.
+ * The `github` context of an event: `pull_request`, `push` (to `ref`), `workflow_dispatch` (on
+ * `ref`) or `schedule` (`cron`), started by `actor`. Like GitHub, `head_ref` is empty and
+ * `event.pull_request` absent outside pull requests. A pull request is PR 7 with activity type
+ * `pr.action` from branch `pr.headRef`, a draft or not (`pr.draft`), from a fork or not
+ * (`pr.fork`).
  */
-export function githubContext({ event, ref = "refs/heads/main", cron = null }) {
+export function githubContext({
+  event,
+  ref = "refs/heads/main",
+  cron = null,
+  actor = "AlxBiermann",
+  pr = {},
+}) {
   const base = {
     event_name: event,
-    repository: "AlxBiermann/trellis",
+    repository: REPO,
     server_url: "https://github.com",
     run_id: "1",
     token: "***",
+    actor,
+    triggering_actor: actor,
     head_ref: "",
     base_ref: "",
     ref,
     ref_name: ref.replace(/^refs\/(?:heads|tags)\//, ""),
     sha: SHA("a"),
-    event: { repository: { default_branch: "main", full_name: "AlxBiermann/trellis" } },
+    event: { repository: { default_branch: "main", full_name: REPO } },
   };
   if (event === "schedule") return { ...base, event: { schedule: cron } };
-  if (event !== "pull_request") return base;
+  return event === "pull_request" ? pullRequestContext(base, pr) : base;
+}
+
+function pullRequestContext(
+  base,
+  { action = "synchronize", headRef = "topic-7", draft = false, fork = false },
+) {
   const pullRequest = {
     number: 7,
-    head: { sha: SHA("b"), ref: "topic-7", repo: { full_name: "AlxBiermann/trellis" } },
+    draft,
+    head: { sha: SHA("b"), ref: headRef, repo: { full_name: fork ? "someone/trellis" : REPO } },
     base: { sha: SHA("c"), ref: "main" },
   };
   return {
     ...base,
     ref: "refs/pull/7/merge",
     ref_name: "7/merge",
-    head_ref: "topic-7",
+    head_ref: headRef,
     base_ref: "main",
-    event: { ...base.event, pull_request: pullRequest },
+    event: { ...base.event, action, pull_request: pullRequest },
   };
 }
 
@@ -79,7 +98,7 @@ function ancestors(jobs, id) {
 }
 
 /** The `if` of a job or step as GitHub evaluates it: `success() && (…)` without a status function. */
-export function condition(raw) {
+function condition(raw) {
   if (raw === undefined || raw === null) return "success()";
   const source = unwrap(String(raw));
   return STATUS.test(source) ? source : `success() && (${source})`;

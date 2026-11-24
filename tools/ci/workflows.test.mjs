@@ -10,10 +10,12 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { evaluate, interpolate } from "./workflow-expr.mjs";
 import {
   emptyPullRequestReads,
+  jobOrder,
   githubContext,
   simulate,
   stepsThatRun,
@@ -35,6 +37,25 @@ const EVENTS = {
   "dispatch on main": DISPATCH_MAIN,
   "dispatch on another branch": DISPATCH_BRANCH,
 };
+
+/**
+ * Every kind of pull request a required job must run for: each activity type the workflow takes,
+ * draft or not, from a ticket branch or another, from this repo or a fork, opened by the App's bot
+ * or by the owner.
+ */
+function pullRequestContexts(types) {
+  const ticket = `${loadPolicy(ROOT).branchPrefix}7-x`;
+  const contexts = [];
+  for (const action of types)
+    for (const draft of [false, true])
+      for (const headRef of [ticket, "topic-7"])
+        for (const fork of [false, true])
+          for (const actor of ["trellis-ai-workflow-agent[bot]", "AlxBiermann"])
+            contexts.push(
+              githubContext({ event: "pull_request", actor, pr: { action, draft, headRef, fork } }),
+            );
+  return contexts;
+}
 
 /** `source` with `from` replaced by `to`; throws when `from` is not in it, so no mutation is a no-op. */
 function mutate(source, from, to) {
@@ -83,10 +104,13 @@ function requiredProblems(workflow, required) {
     if (job === undefined || (job.name ?? name) !== name)
       problems.push(`required check ${name} is no job of gate.yml`);
   }
-  for (const outcome of scenarios(workflow)) {
-    const results = simulate(workflow, PR, outcome);
-    for (const name of required.filter((n) => results[n] === "skipped")) {
-      problems.push(`required job ${name} is skipped on pull_request`);
+  const types = workflow.on?.pull_request?.types ?? ["opened", "synchronize", "reopened"];
+  for (const github of pullRequestContexts(types)) {
+    for (const outcome of scenarios(workflow)) {
+      const results = simulate(workflow, github, outcome);
+      for (const name of required.filter((n) => results[n] === "skipped")) {
+        problems.push(`required job ${name} is skipped on pull_request`);
+      }
     }
   }
   return [...new Set(problems)];
@@ -263,6 +287,20 @@ describe(".github/workflows/gate.yml", () => {
     expect(group(PUSH)).toBe("gate-push-refs/heads/main");
     expect(group(DISPATCH_MAIN)).toBe("gate-workflow_dispatch-refs/heads/main");
     expect(group(PR)).toBe("gate-pull_request-refs/pull/7/merge");
+  });
+
+  it.each([
+    ["on an edited pull request", "github.event.action != 'edited'"],
+    ["on a ticket branch", `!startsWith(github.head_ref, '${loadPolicy(ROOT).branchPrefix}')`],
+    ["on a draft", "github.event.pull_request.draft == false"],
+    ["for the App's bot", "github.actor != 'trellis-ai-workflow-agent[bot]'"],
+    ["on a fork", "github.event.pull_request.head.repo.full_name == github.repository"],
+  ])("catches a required job skipped %s", (_, extra) => {
+    const from = "    if: github.event_name != 'push'\n    runs-on: ubuntu-latest\n    # Measured";
+    const to = `    if: github.event_name != 'push' && ${extra}\n    runs-on: ubuntu-latest\n    # Measured`;
+    expect(gateProblems(mutate(source, from, to))).toContain(
+      "required job gate-exec is skipped on pull_request",
+    );
   });
 
   it.each([
@@ -515,6 +553,12 @@ describe("the readers behind these tests", () => {
     expect(value("startsWith(github.ref, 'refs/heads/')")).toBe(true);
     expect(() => value("github.ref ==")).toThrow(/unexpected end/);
     expect(() => value("nope()")).toThrow(/unknown function nope/);
+  });
+
+  it("order jobs after the jobs they need, and refuse a cycle or an unknown need", () => {
+    expect(jobOrder({ b: { needs: ["a"] }, a: {}, c: { needs: "b" } })).toEqual(["a", "b", "c"]);
+    expect(() => jobOrder({ a: { needs: "b" }, b: { needs: ["a"] } })).toThrow(/needs cycle/);
+    expect(() => jobOrder({ a: { needs: "x" } })).toThrow(/a needs unknown job x/);
   });
 });
 

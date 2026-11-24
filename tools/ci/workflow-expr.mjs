@@ -8,7 +8,7 @@ const TOKEN =
   /\s*(?:('(?:[^']|'')*')|(-?\d+(?:\.\d+)?(?![\w-]))|([A-Za-z_][\w-]*)|(==|!=|<=|>=|&&|\|\||[!<>().,[\]]))/y;
 
 /** The tokens of `source`: `{ kind: "string"|"number"|"name"|"op", value }`. */
-export function tokenize(source) {
+function tokenize(source) {
   const tokens = [];
   TOKEN.lastIndex = 0;
   while (TOKEN.lastIndex < source.length) {
@@ -30,7 +30,7 @@ function tokenOf(match) {
 }
 
 /** The parse tree of `source` (an `if:` value or the inside of `${{ }}`). */
-export function parseExpression(source) {
+function parseExpression(source) {
   const state = { tokens: tokenize(source), at: 0 };
   const tree = parseBinary(state, 0);
   if (state.at !== state.tokens.length) {

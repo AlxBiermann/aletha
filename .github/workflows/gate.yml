@@ -213,7 +213,8 @@ jobs:
           fi
 
   # A red run on main: a push runs only `gate` (a skipped job is no failure), a dispatched run on
-  # main all three. The dependency audit files its own main-red issue (audit.yml).
+  # main all three. The dependency audit files its own main-red issue (audit.yml, a copy of this
+  # job's script with its own title and body: change both).
   main-red:
     needs: [gate, gate-exec, workflow-lint]
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

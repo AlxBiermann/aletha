@@ -727,8 +727,16 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     Measured on 2026-11-23 (138 `gate.yml` runs, each job's duration rounded up to whole minutes
     as GitHub bills it): a successful push run took 8.3 billed minutes on average (`gate-exec`
     4.8, `gate` 1.5, `audit` 1, `workflow-lint` 1) and now takes `gate`'s 1.5; a pull-request run
-    10.0, now 9.0 without `audit`. At that day's 84 successful PR runs and 42 pushes that is 382
-    of the workflow's 1,254 billed minutes a day, less about 5 for the daily audits.
+    10.0, now 9.0 without `audit`. At that day's volume (96 pull-request runs, 84 of them
+    successful and 95 with an `audit` job, and 42 pushes) that is 382 of the workflow's 1,254
+    billed minutes a day (push runs: `gate-exec` 203, `audit` 42, `workflow-lint` 42; PR runs:
+    `audit` 95), less about 5 for the daily audits. **Dependency cache.** `gate-exec`'s
+    `setup-node` cache (`cache: pnpm`, keyed by the lockfile's hash and restored by that exact key
+    only) was saved on `main` by every push run, where every PR could restore it; now no run on
+    `main` saves it after a lockfile change (a dispatched one does), so each PR's first `gate-exec`
+    run installs without it and saves its own entry of about 39 MB. That costs no billed minute:
+    on 2026-11-23 the install took 4 s without a cache (`gate`'s `Install pr/`) and 3 to 4 s plus
+    4 s of restoring with it (`gate-exec`), so no job refreshes it.
 - **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
   `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
   through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that loads only Node
