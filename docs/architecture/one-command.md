@@ -30,8 +30,9 @@
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
     runs `pnpm gate --phase exec --durations` and `node tools/evidence.mjs rerun --check`, on pull
     requests and dispatched runs only (#357: not on a push to `main`, see [Which event runs which
-    job](security-checks.md)).
-    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. Between the
+    job](security-checks.md)), then builds and uploads the evidence page ([Evidence page in
+    CI](evidence.md)). No `run:` step gets a token (the upload action authenticates with the
+    runner's runtime token). It is a required check, next to `gate` and `workflow-lint`. Between the
     exec gate and the evidence re-run,
     `pnpm exec playwright install --with-deps --only-shell chromium` fetches the browser for proofs
     (#156): Chrome Headless Shell and FFmpeg (video) from Playwright's CDN, at the builds the exact

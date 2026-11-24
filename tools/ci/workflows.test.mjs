@@ -140,6 +140,36 @@ function mainRedProblems(workflow) {
   return problems;
 }
 
+/** evidence-link on every kind of pull request: it runs for this repository, whatever gate-exec's
+ * result, and never for a fork. */
+function evidenceLinkPullRequestProblems(workflow) {
+  const problems = [];
+  const types = workflow.on?.pull_request?.types ?? ["opened", "synchronize", "reopened"];
+  for (const github of pullRequestContexts(types)) {
+    const fork = github.event.pull_request.head.repo.full_name !== github.repository;
+    for (const outcome of scenarios(workflow)) {
+      const ran = simulate(workflow, github, outcome)["evidence-link"] !== "skipped";
+      if (fork && ran) problems.push("evidence-link runs on a fork pull request");
+      if (!fork && !ran)
+        problems.push("evidence-link is skipped on a pull request of this repository");
+    }
+  }
+  return problems;
+}
+
+/** The PR comment job: pull requests of this repository only, never on a push or a dispatch (no
+ * pull request to comment on), and no required check. */
+function evidenceLinkProblems(workflow) {
+  if (workflow.jobs["evidence-link"] === undefined) return ["gate.yml has no evidence-link job"];
+  const problems = evidenceLinkPullRequestProblems(workflow);
+  if (REQUIRED.includes("evidence-link")) problems.push("evidence-link is a required check");
+  const others = Object.fromEntries(Object.entries(EVENTS).filter(([e]) => e !== "pull_request"));
+  for (const [event, jobs] of Object.entries(eligibility(workflow, others))) {
+    if (jobs.includes("evidence-link")) problems.push(`evidence-link runs on ${event}`);
+  }
+  return [...new Set(problems)];
+}
+
 /** Everything gate.yml must hold; `[]` when it does. */
 function gateProblems(source) {
   const workflow = parseWorkflowYaml(source);
@@ -147,6 +177,7 @@ function gateProblems(source) {
     ...requiredProblems(workflow, REQUIRED),
     ...mainRedProblems(workflow),
     ...unlistedNeeds(workflow),
+    ...evidenceLinkProblems(workflow),
   ];
   for (const github of [PUSH, DISPATCH_MAIN, DISPATCH_BRANCH]) {
     const results = simulate(workflow, github);
@@ -233,7 +264,7 @@ describe(".github/workflows/gate.yml", () => {
 
   it("runs each job on these events: on a push to main only gate, and main-red when it fails", () => {
     expect(eligibility(workflow, EVENTS)).toEqual({
-      pull_request: ["gate", "gate-exec", "workflow-lint"],
+      pull_request: ["gate", "gate-exec", "evidence-link", "workflow-lint"],
       "push to main": ["gate", "main-red"],
       "dispatch on main": ["gate", "gate-exec", "workflow-lint", "main-red"],
       "dispatch on another branch": ["gate", "gate-exec", "workflow-lint"],
@@ -241,6 +272,7 @@ describe(".github/workflows/gate.yml", () => {
     expect(simulate(workflow, PUSH)).toEqual({
       gate: "success",
       "gate-exec": "skipped",
+      "evidence-link": "skipped",
       "workflow-lint": "skipped",
       "main-red": "skipped",
     });
@@ -265,7 +297,7 @@ describe(".github/workflows/gate.yml", () => {
     expect(refOf("workflow-lint", DISPATCH_MAIN)).toBe(DISPATCH_MAIN.sha);
   });
 
-  it("runs coverage on pull requests only and the proofs wherever gate-exec runs", () => {
+  it("runs coverage on pull requests only and the proofs and the page wherever gate-exec runs", () => {
     const names = (job, github) =>
       stepsThatRun(workflow, job, github)
         .map((s) => s.name)
@@ -275,11 +307,44 @@ describe(".github/workflows/gate.yml", () => {
       expect(names("gate", github)).not.toContain("Proof criteria coverage");
     }
     for (const github of [PR, DISPATCH_MAIN, DISPATCH_BRANCH]) {
-      expect(names("gate-exec", github).slice(-2)).toEqual([
+      expect(names("gate-exec", github).slice(-3)).toEqual([
         "Install the browser for proofs",
         "Re-run evidence",
+        "Evidence page",
       ]);
     }
+    // The upload follows the page step's output only, on every event gate-exec runs on.
+    const upload = workflow.jobs["gate-exec"].steps.find((s) => s.id === "upload");
+    const uploads = (path) =>
+      evaluate(upload.if, { github: DISPATCH_BRANCH, steps: { page: { outputs: { path } } } });
+    expect(uploads(".trellis/.cache/evidence/7/evidence-7.html")).toBe(true);
+    expect(uploads("")).toBe(false);
+  });
+
+  it.each([
+    [
+      "on a fork",
+      [" && github.event.pull_request.head.repo.full_name == github.repository }}", " }}"],
+      "evidence-link runs on a fork pull request",
+    ],
+    [
+      "on a dispatch",
+      [
+        "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}",
+        "github.event_name != 'push' }}",
+      ],
+      "evidence-link runs on dispatch on another branch",
+    ],
+    [
+      "never once gate-exec failed",
+      [
+        "${{ !cancelled() && github.event_name == 'pull_request'",
+        "${{ github.event_name == 'pull_request'",
+      ],
+      "evidence-link is skipped on a pull request of this repository",
+    ],
+  ])("catches evidence-link commenting %s", (_, [from, to], problem) => {
+    expect(gateProblems(mutate(source, from, to))).toContain(problem);
   });
 
   it("keeps a dispatched run on main out of the push runs' concurrency group", () => {
