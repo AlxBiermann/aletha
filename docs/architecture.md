@@ -1526,8 +1526,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
   (skill `review-pr`) reviewed the diff with `references/checklist.md` (protected since #344, so a
   PR cannot change the rules of its own review without the owner; a branch that changes the
-  checklist is reviewed with `origin/main`'s copy), and the author recorded its verdict and findings
-  and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or `wontfix: <reason>`).
+  checklist and needs a review is reviewed with `origin/main`'s copy), and the author recorded its
+  verdict and findings and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or
+  `wontfix: <reason>`).
   `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`), the value a proof run records as
   `changeHash`: only the branch's own changed files (sha256 over
   `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them, or a merge of `main`
