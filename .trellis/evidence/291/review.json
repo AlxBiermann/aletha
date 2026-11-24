@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 291,
+  "reviewer": "omp task Ticket291.Review291",
+  "changedHash": "54f4d04592b5ffa95db65662f476012f94607f10b0eab9281aa850e6bda0f78d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "docs/architecture/metrics.md",
+      "line": 43,
+      "summary": "Six references still say '(\"Flake rate\" below)', '(\"Lead time\" below)' and '(\"CI minutes\" below)' on lines 43-44 and 96-98, but that text now lives in metrics-flake-rate.md, metrics-lead-time.md and metrics-ci-minutes.md; step 2 requires links, so replace each with a relative link to its file, as line 7 already does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/protected-paths.md",
+      "line": 64,
+      "summary": "'(\"Still exposed\")' points at text that is now in base-judges-pr.md and has no link, although the same reference was linked in code-owner-enforcement.md and this-repo.md; change it to ([Still exposed](base-judges-pr.md)).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/291/evidence.json",
+      "line": null,
+      "summary": "The P12 command skips every extra line that contains '](', so a duplicated old line with an external link (38 such lines in the old file) or a newly added line with a link passes with 'unlisted 0'; check the extra lines against an explicit key list as the missing lines are, or map each linked line back to a missing line by turning the link back into the old quoted name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/291/summary.md",
+      "line": 22,
+      "summary": "Calls #395 a bare \"Gate architecture\" note, but its Scope note also names \"Independent review\", which maps to review.md; either edit #395 to name review.md plus the gate file(s) it touches (ratchet.md, gate.md) or describe it correctly, and say that Ready #395 and #398 still name the index in their Scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/291/summary.md",
+      "line": 21,
+      "summary": "Says 'P11 is captured as `pnpm gate --phase static`', but there is no P11 in the evidence yet (work-ticket step 8 captures it after the review); capture it before ship or write the sentence so it does not claim the capture already happened.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/291/summary.md",
+      "line": 15,
+      "summary": "The only 'After merge' step tells the agents of PRs #365/#366/#376/#405 to merge main, which is the orchestrator's job, not one only the owner can do; move it to Risks, or say in the step who does it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate.md",
+      "line": 1,
+      "summary": "The title 'Gate: Stage 0 and phases' leaves out the file's Explicit config paths and Rule-table enforcers bullets, and evidence.md's title 'Evidence in CI' leaves out Frozen proof criteria; consider titles that cover everything the file holds.",
+      "resolution": "fixed"
+    }
+  ]
+}
