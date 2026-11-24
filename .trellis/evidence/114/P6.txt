@@ -1,0 +1,4 @@
+$ node tools/gate/launch.mjs --only dead-code
+✔ dead-code
+
+gate: GREEN

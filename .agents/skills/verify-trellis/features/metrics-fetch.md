@@ -7,7 +7,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "packages/cli/src/metrics/jobs.ts"
   - "fixtures/metrics/api/**"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -109,6 +109,9 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
 
 ## Gotchas
 
+- `packages/cli/src/metrics/index.ts` exports only the `metrics` command: a reader another
+  module wants (`readSummary` for `trellis level`, #23) is exported there when that module
+  imports it; `gate:dead-code` rejects an unread re-export (#114).
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
   (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
   client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000

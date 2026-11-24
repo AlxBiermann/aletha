@@ -3,13 +3,12 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { textHash } from "../../lib/evidence-bundle.mjs";
 import { loadPolicy } from "../../lib/policy.mjs";
-import {
-  criteriaHash,
-  freezeCriteria,
-  normaliseCriteria,
-  recordCriteriaChange,
-} from "../criteria.mjs";
+import { freezeCriteria, normaliseCriteria, recordCriteriaChange } from "../criteria.mjs";
+
+/** The hash `start` freezes for a body (frozen-criteria.mjs). */
+const criteriaHash = (text) => textHash(normaliseCriteria(text));
 
 describe("coverage --root", () => {
   const ticket = join(import.meta.dirname, "..", "..", "ticket.mjs");

@@ -6,7 +6,6 @@ import { addRunCommand } from "./run.ts";
 
 export { GateRefusal, readGateConfig } from "./run-config.ts";
 export { runGate } from "./run.ts";
-export type { GateRunOptions } from "./run.ts";
 
 /**
  * `trellis gate protected-paths --files-from <file> [-z] [--policy <path>]`,

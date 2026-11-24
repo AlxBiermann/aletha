@@ -3,13 +3,15 @@ import { textHash } from "../lib/evidence-bundle.mjs";
 import { SECTIONS, body } from "./body-fixture.mjs";
 import { lintTicketBody, proofIds } from "./body.mjs";
 import {
-  criteriaHash,
   criteriaRequired,
   criteriaVerdict,
   freezeCriteria,
   normaliseCriteria,
   recordCriteriaChange,
 } from "./criteria.mjs";
+
+/** The hash `start` freezes for a body (frozen-criteria.mjs). */
+const criteriaHash = (text) => textHash(normaliseCriteria(text));
 
 describe("criteria hash", () => {
   const criteria = SECTIONS["Proof criteria"];
@@ -34,7 +36,6 @@ describe("criteria hash", () => {
   it("changes the hash when a word in a criterion changes", () => {
     const edited = body({ "Proof criteria": criteria.replace("names", "mentions") });
     expect(criteriaHash(edited)).not.toBe(criteriaHash(body()));
-    expect(criteriaHash(body())).toBe(textHash(normaliseCriteria(body())));
     expect(normaliseCriteria(body())).toBe(criteria.replace("- [x]", "- [ ]"));
   });
 

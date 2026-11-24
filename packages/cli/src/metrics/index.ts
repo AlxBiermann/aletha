@@ -7,8 +7,6 @@ import type { FetchOptions } from "./fetch.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
-export { readSummary } from "./summary.ts";
-
 /**
  * `trellis metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
  * [--min-sample <n>] [--github <file>] [--format …]`.
