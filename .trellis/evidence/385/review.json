@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 385,
+  "reviewer": "omp task Ticket385.Review385",
+  "changedHash": "10348074a1ff6fc71f440b447ac1a0091c4b8039e0c3f95da88ad9b5aa2dbf21",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "tools/gate/launch.mjs",
+      "line": 96,
+      "summary": "The help pass-through fires on any -h/--help token and returns the bundle's exit code unchecked, so `pnpm gate --phase static --help` now exits 0 without judging (Stage 0 exited 1), as does a broken bundle that exits 0; pass through only when the bundle exits 0 with stdout starting `Usage: trellis gate run` and no `^gate: ` line, otherwise apply readOutcome.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/launch.test.mjs",
+      "line": 144,
+      "summary": "The output order that CI's `2>&1 | tee` last-line check and ship's last `^gate: ` match depend on (bundle stderr before stdout on a verdict, the launcher's cause last) is untested because the spawn tests read the two pipes separately and the exported `launch()` is never imported; add a test of `launch()`'s output array, or a spawn through `sh -c '... 2>&1'`, with a green stand-in that also writes stderr, and a failing one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/launch.mjs",
+      "line": 22,
+      "summary": "STACK_FRAME `/^\\s+at /m` lets `\\s` match a newline, so a refusal with a blank line before a line starting `at ` is classed as a crash; use `/^[ \\t]+at /m`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/launch.mjs",
+      "line": 24,
+      "summary": "RESTORE repeats tools/hooks/stop.mjs's string word for word (checklist 13); export it once from tools/lib/bundle.mjs and import it in both launchers.",
+      "resolution": "wontfix: the other copy is in tools/hooks/stop.mjs and the shared home would be tools/lib/bundle.mjs, both outside this ticket's Scope; launch.test.mjs pins the text"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.mjs",
+      "line": 2,
+      "summary": "The Stage 0 header still says `pnpm gate` is this file and the same command runs in pre-push and gate-exec (also docs/architecture/gate-runner.md:26,33 \"Stage 0's `pnpm gate --durations`/`--fix`\"); reword them or note it for #386, since run.mjs is outside this ticket's Scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/one-command.md",
+      "line": 19,
+      "summary": "`pnpm gate --help` prints the bundle's \"--budget (default: budgetSeconds or 120)\" while the launcher passes 1200; say next to the --help sentence that through the launcher the default is 1200.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/385/summary.md",
+      "line": null,
+      "summary": "The summary no longer matches the diff: add `tools/gate/run.mjs` (protected; header comment and USAGE now name `node tools/gate/run.mjs`) to Changes, and reword the `--help` sentence to say only the bundle's usage (exit 0, stdout starting `Usage: trellis gate run`, no `gate:` line) passes, anything else is judged like a gate run.",
+      "resolution": "fixed"
+    }
+  ]
+}

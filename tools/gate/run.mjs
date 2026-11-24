@@ -1,9 +1,9 @@
 // Stage 0 gate:
-// `pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
-// Without flags it runs every check: the same command in the stop hook, pre-push, and locally.
-// CI splits it by phase (.github/workflows/gate.yml): the required job `gate` runs the default
-// branch's copy of this file with `--phase static --root pr`, the job `gate-exec` runs
-// `--phase exec --durations` in the PR checkout.
+// `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
+// Without flags it runs every check. Since #385 `pnpm gate` and pre-push run the product
+// (`tools/gate/launch.mjs`), whose `.trellis/gate.json` rows run this file's checks one by one
+// (`--row`, below). The required CI job `gate` (.github/workflows/gate.yml) still runs the default
+// branch's copy of this file with `--phase static --root pr` until #387.
 // `--row <id> [--root <dir>]` runs one check for a row of `.trellis/gate.json` and prints only
 // that check's own output, so the product runner's report of the row is Stage 0's (#381).
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -32,7 +32,7 @@ import { REVIEW_HINT, reviewCheck } from "../review.mjs";
 export const PHASES = ["static", "exec"];
 
 const USAGE =
-  "usage: pnpm gate [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations] | --row <id> [--root <dir>]";
+  "usage: node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations] | --row <id> [--root <dir>]";
 const ROW_ALONE = "--row takes one check id and no --only, --phase, --fix or --durations";
 // `--durations` appends each check's seconds to its line; without it the report is the one the
 // product runner's parity test compares byte for byte (packages/cli/src/gate/run.test.ts).

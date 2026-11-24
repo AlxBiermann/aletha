@@ -6,13 +6,15 @@
       "id": "format",
       "phase": "static",
       "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row format --root \"$TRELLIS_GATE_ROOT\"",
-      "fix": "pnpm gate --fix"
+      "fix": "pnpm gate --fix",
+      "autofix": "node_modules/.bin/prettier --config .prettierrc.json --ignore-path .prettierignore --no-editorconfig --write ."
     },
     {
       "id": "lint",
       "phase": "static",
       "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row lint --root \"$TRELLIS_GATE_ROOT\"",
-      "fix": "follow the rule message; exceptions only via a ticket that changes eslint.config.js"
+      "fix": "follow the rule message; exceptions only via a ticket that changes eslint.config.js",
+      "autofix": "node_modules/.bin/eslint --config eslint.config.js . --fix"
     },
     {
       "id": "typecheck",
