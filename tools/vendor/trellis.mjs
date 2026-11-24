@@ -11469,6 +11469,131 @@ function humanMergeFiles(files, policy) {
 	}
 	return hits;
 }
+/** The loop guard's state file, relative to the git work tree's top level (git-ignored). */
+const STOP_STATE_PATH = ".trellis/.cache/stop-state.json";
+/** The marker that lets the session of ticket `issue` stop: a human decision is pending. */
+function blockedMarkerPath(issue) {
+	return `.trellis/.cache/blocked-${String(issue)}`;
+}
+/** A `{name}` in a `stop` text: a placeholder it may hold, or a misspelt one the schema refuses. */
+const PLACEHOLDER = /\{[\w.-]*\}/g;
+/**
+* A `stop` text: one non-blank line without a NUL byte whose only `{name}`s are `placeholders`. It
+* is data from whichever file `--config` names, printed as the reason's last line, never run; one
+* line, so the reason stays the capped report plus one line.
+*/
+function stopText(placeholders) {
+	const verb = placeholders.length === 1 ? "is" : "are";
+	const only = `only ${placeholders.join(" and ")} ${verb} replaced`;
+	return string().regex(/\S/, "must not be blank").regex(/^[^\0]*$/, "must not contain a NUL byte").regex(/^[^\r\n]*$/, "must be one line").superRefine((text, ctx) => {
+		const unknown = [...new Set(text.match(PLACEHOLDER))].filter((name) => !placeholders.includes(name));
+		if (unknown.length === 0) return;
+		const noun = unknown.length === 1 ? "placeholder" : "placeholders";
+		ctx.addIssue({
+			code: "custom",
+			message: `unknown ${noun} ${unknown.join(", ")}; ${only}`
+		});
+	});
+}
+const ROUNDS = `must be a whole number from 1 to ${String(8)}`;
+/**
+* `stop` of `.trellis/gate.json`: what `trellis hook stop` says after a red gate of a ticket branch
+* and how many rounds it gives. `next`: the next step of every round but the last (`{issue}`).
+* `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the last round's step, which
+* tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
+*/
+const stopConfigSchema = strictObject({
+	next: stopText(["{issue}"]).optional(),
+	rounds: number().int(ROUNDS).min(1, ROUNDS).max(8, ROUNDS).optional(),
+	handoff: stopText(["{issue}", "{rounds}"]).optional()
+});
+/**
+* The config's `stop.next` for the ticket branch of issue `issue`, every `{issue}` replaced by the
+* number and nothing else touched; undefined when the config sets none.
+*/
+function stopNext(config, issue) {
+	return config.stop?.next?.replaceAll("{issue}", () => String(issue));
+}
+/** The config's `stop.rounds`, else `DEFAULT_STOP_ROUNDS`. */
+function stopRounds(config) {
+	return config.stop?.rounds ?? 3;
+}
+/**
+* The config's `stop.handoff` for the hand-over round `round` of issue `issue`: every `{issue}`
+* the issue number, every `{rounds}` the round's number (the blocks in a row, this one included),
+* nothing else touched; undefined when the config sets none.
+*/
+function stopHandoff(config, issue, round) {
+	const numbers = {
+		"{issue}": issue,
+		"{rounds}": round
+	};
+	return config.stop?.handoff?.replace(/\{issue\}|\{rounds\}/g, (name) => String(numbers[name]));
+}
+const stopStateSchema = object({
+	session: string().min(1).nullable(),
+	hash: string().min(1).nullable(),
+	blocks: number().int().positive(),
+	handoff: boolean().default(false)
+}).strict();
+/** The saved state, or null when `input` is not a valid one: unreadable state counts as none. */
+function parseStopState(input) {
+	const parsed = stopStateSchema.safeParse(input);
+	return parsed.success ? parsed.data : null;
+}
+/** Durations and clock times differ between otherwise identical gate runs (Stage 0's rule, #106). */
+const VOLATILE = /\d+(\.\d+)?\s?(ms|s)\b|\d{1,2}:\d{2}:\d{2}/g;
+/**
+* The full gate report with durations and clock times replaced by `<t>`: what the guard compares.
+* The whole report counts, so a difference past the reason's 60-line cap is progress.
+*/
+function normalizeReport(report) {
+	return report.replace(VOLATILE, "<t>");
+}
+/**
+* The loop guard, giving a red session `rounds` blocks in a row. Green: allow and clear. A saved
+* state of another session counts as none. A stop is a continuation when `active` is true, or when
+* `active` is absent and a state is saved, so it never depends on a field only one harness sends.
+* Red and not a continuation: block, counting 1 without a hash. Red and a continuation: allow and
+* clear only when the saved state is the hand-over round's; else block, saving the hash. A block
+* is the hand-over round when it reaches `rounds`, or when the report hash equals the saved one
+* (no progress). So no red session is released before it was told to hand over.
+*/
+function guardStop(stop, gate, saved, rounds) {
+	if (gate.green) return {
+		block: false,
+		next: null
+	};
+	const session = stop.session ?? null;
+	const previous = saved?.session === session ? saved : null;
+	if (!(stop.active ?? previous !== null)) return {
+		block: true,
+		next: {
+			session,
+			hash: null,
+			blocks: 1,
+			handoff: rounds <= 1
+		}
+	};
+	return continuation(previous, session, gate.hash, rounds);
+}
+/** A red continuation: released after the hand-over round, else blocked with its hash. */
+function continuation(previous, session, hash, rounds) {
+	if (previous?.handoff === true) return {
+		block: false,
+		next: null
+	};
+	const blocks = (previous?.blocks ?? 0) + 1;
+	return {
+		block: true,
+		next: {
+			session,
+			hash,
+			blocks,
+			handoff: previous?.hash === hash || blocks >= rounds
+		}
+	};
+}
 // packages/core/src/gate-config.ts
 /** Where `trellis gate run` looks for its config, relative to the working directory. */
 const GATE_CONFIG_PATH = ".trellis/gate.json";
@@ -11596,39 +11721,16 @@ const checkSchema = strictObject({
 		message
 	});
 }).transform(toCheck);
-/** The placeholder in `stop.next` that receives the ticket's issue number. */
-const ISSUE_PLACEHOLDER = "{issue}";
-/** A `{name}` in `stop.next`: `{issue}`, or a misspelt placeholder the schema refuses. */
-const PLACEHOLDER = /\{[\w.-]*\}/g;
-/** The distinct placeholders in `next` other than `{issue}`, in order of appearance. */
-function unknownPlaceholders(next) {
-	const names = new Set(next.match(PLACEHOLDER));
-	names.delete(ISSUE_PLACEHOLDER);
-	return [...names];
-}
 /**
-* `stop`: what `trellis hook stop` says after a red gate of a ticket branch. `next` is data, from
-* whichever file `--config` names: printed as the reason's last line, never run. One line, so the
-* reason stays the capped report plus one line; no placeholder but `{issue}`.
-*/
-const stopSchema = strictObject({ next: text.regex(/^[^\r\n]*$/, "must be one line").superRefine((next, ctx) => {
-	const unknown = unknownPlaceholders(next);
-	if (unknown.length === 0) return;
-	const message = `unknown ${unknown.length === 1 ? "placeholder" : "placeholders"} ${unknown.join(", ")}; only ${ISSUE_PLACEHOLDER} is replaced`;
-	ctx.addIssue({
-		code: "custom",
-		message
-	});
-}) });
-/**
-* Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs, and the
-* next step `trellis hook stop` names after a red gate (`stop`, ignored by `gate run`).
+* Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs, and what
+* `trellis hook stop` says and how many rounds it gives after a red gate (`stop`, `stop-guard.ts`;
+* ignored by `gate run`).
 */
 const gateConfigSchema = strictObject({
 	schema: literal(1),
 	budgetSeconds: number().int("must be a whole number of seconds").positive("must be at least 1").optional(),
 	checks: array(checkSchema).min(1, "must list at least one check"),
-	stop: stopSchema.optional()
+	stop: stopConfigSchema.optional()
 }).superRefine((config, ctx) => {
 	const firstIndex = /* @__PURE__ */ new Map();
 	config.checks.forEach(({ id }, index) => {
@@ -11649,13 +11751,6 @@ const gateConfigSchema = strictObject({
 		});
 	});
 });
-/**
-* The config's `stop.next` for the ticket branch of issue `issue`, every `{issue}` replaced by the
-* number and nothing else touched; undefined when the config sets none.
-*/
-function stopNext(config, issue) {
-	return config.stop?.next.replaceAll(ISSUE_PLACEHOLDER, () => String(issue));
-}
 /** Invalid gate config; `issues` holds one `<dotted.key.path>: <message>` line per problem. */
 var GateConfigError = class extends Error {
 	issues;
@@ -12327,11 +12422,11 @@ const SUMMARY_DECIMALS = {
 };
 /** The largest `--window` and `--days`: ten years of days. */
 const SUMMARY_MAX_DAYS = 3660;
-const DAY_MS = 864e5;
+const DAY_MS$1 = 864e5;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** `date` (`YYYY-MM-DD`) moved by `days` whole days. */
 function addDays(date, days) {
-	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS$1).toISOString().slice(0, 10);
 }
 /** Whether `text` is a real calendar date `YYYY-MM-DD` from 1970-01-01 on. */
 function isSummaryDate(text) {
@@ -12621,6 +12716,40 @@ function summaryText(rows, spec, ci = null) {
 // packages/core/src/policy.ts
 /** A path glob: the Stage 0 matcher (`tools/lib/glob.mjs`) treats these characters literally. */
 const globPattern = string().min(1).regex(/^[^{}[\]!]*$/, "unsupported glob syntax ({, }, [, ] or !); only *, ? and ** are supported");
+/** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
+const TRACKER_ADAPTERS = ["github-labels", "github-project"];
+/** PRD "Override": an override expires after 14 days at the latest. */
+const MAX_OVERRIDE_DAYS = 14;
+const DAY_MS = 864e5;
+const isoDate = date();
+/**
+* One dated override of a rule (`overrides` in `.trellis/policy.json`): what it overrides, who
+* granted it, when, until when, why, and where the procedure that replaces the rule is written.
+*/
+const overrideEntry = object({
+	rule: string().min(1),
+	grantedBy: string().min(1),
+	grantedAt: isoDate,
+	until: isoDate,
+	reason: string().min(1),
+	see: string().min(1)
+}).superRefine((entry, ctx) => {
+	if (![entry.grantedAt, entry.until].every((date) => isoDate.safeParse(date).success)) return;
+	const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS;
+	if (days <= 0) ctx.addIssue({
+		code: "custom",
+		path: ["until"],
+		message: "must be after grantedAt"
+	});
+	else if (days > MAX_OVERRIDE_DAYS) {
+		const message = `must be at most ${String(MAX_OVERRIDE_DAYS)} days after grantedAt`;
+		ctx.addIssue({
+			code: "custom",
+			path: ["until"],
+			message
+		});
+	}
+});
 /** Schema of `.trellis/policy.json`, schema version 1. */
 const policySchema = object({
 	schema: literal(1),
@@ -12635,7 +12764,7 @@ const policySchema = object({
 	codeOwner: string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "expected a GitHub login (1 to 39 letters, digits or inner single hyphens)").optional(),
 	agentPaths: array(globPattern).min(1, "must list at least one pattern").optional(),
 	identity: object({ agent: _enum(["shared", "app"]) }).optional(),
-	tracker: object({ adapter: _enum(["github-labels", "github-project"]) }).optional(),
+	tracker: object({ adapter: _enum(TRACKER_ADAPTERS) }).optional(),
 	autoMerge: object({
 		enabled: boolean(),
 		mode: _enum(["native", "poll"]),
@@ -12649,7 +12778,8 @@ const policySchema = object({
 			grantedAt: date(),
 			reason: string().min(1)
 		})
-	})
+	}),
+	overrides: array(overrideEntry).optional()
 }).superRefine((policy, ctx) => {
 	if (policy.codeOwner !== void 0 && policy.agentPaths === void 0) ctx.addIssue({
 		code: "custom",
@@ -12684,71 +12814,6 @@ function parsePolicy(input) {
 	const result = policySchema.safeParse(input);
 	if (result.success) return result.data;
 	throw new PolicyError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
-}
-/** The loop guard's state file, relative to the git work tree's top level (git-ignored). */
-const STOP_STATE_PATH = ".trellis/.cache/stop-state.json";
-/** The marker that lets the session of ticket `issue` stop: a human decision is pending. */
-function blockedMarkerPath(issue) {
-	return `.trellis/.cache/blocked-${String(issue)}`;
-}
-const stopStateSchema = object({
-	session: string().min(1).nullable(),
-	hash: string().min(1).nullable(),
-	blocks: number().int().positive()
-}).strict();
-/** The saved state, or null when `input` is not a valid one: unreadable state counts as none. */
-function parseStopState(input) {
-	const parsed = stopStateSchema.safeParse(input);
-	return parsed.success ? parsed.data : null;
-}
-/** Durations and clock times differ between otherwise identical gate runs (Stage 0's rule, #106). */
-const VOLATILE = /\d+(\.\d+)?\s?(ms|s)\b|\d{1,2}:\d{2}:\d{2}/g;
-/**
-* The full gate report with durations and clock times replaced by `<t>`: what the guard compares.
-* The whole report counts, so a difference past the reason's 60-line cap is progress.
-*/
-function normalizeReport(report) {
-	return report.replace(VOLATILE, "<t>");
-}
-/**
-* The loop guard. Green: allow and clear. A saved state of another session counts as none. A stop
-* is a continuation when `active` is true, or when `active` is absent and a state is saved, so it
-* never depends on a field only one harness sends. Red and not a continuation: block, counting 1
-* without a hash. Red and a continuation: allow and clear when the report hash equals the saved one
-* (no progress) or `STOP_BLOCK_CAP` blocks were given in a row; else block, saving the hash.
-*/
-function guardStop(stop, gate, saved) {
-	if (gate.green) return {
-		block: false,
-		next: null
-	};
-	const session = stop.session ?? null;
-	const previous = saved?.session === session ? saved : null;
-	if (!(stop.active ?? previous !== null)) return {
-		block: true,
-		next: {
-			session,
-			hash: null,
-			blocks: 1
-		}
-	};
-	return continuation(previous, session, gate.hash);
-}
-/** A red continuation: released without progress or at the cap, else blocked with its hash. */
-function continuation(previous, session, hash) {
-	const blocks = previous?.blocks ?? 0;
-	if (previous?.hash === hash || blocks >= 8) return {
-		block: false,
-		next: null
-	};
-	return {
-		block: true,
-		next: {
-			session,
-			hash,
-			blocks: blocks + 1
-		}
-	};
 }
 // packages/cli/src/policy/index.ts
 const DEFAULT_POLICY_PATH = ".trellis/policy.json";
@@ -15724,6 +15789,15 @@ function capReport(report) {
 function ticketNext(issue) {
 	return `Fix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`;
 }
+/**
+* The hand-over step of round `round` on the ticket branch of issue `issue` (the last round's
+* reason ends with it) when the gate config names none (`stop.handoff`), or cannot be read.
+*/
+function ticketHandoff(issue, round) {
+	return `Round ${String(round)} and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`;
+}
+/** Appended to the next step of a failure without a ticket number in its last round. */
+const LAST_ROUND = "Last round: the next stop is let through.";
 /** The next step when the hook could not judge the session (policy, git, an internal error). */
 const ERROR_NEXT = "The stop gate could not judge this session: fix the cause above; the session can end once the gate is green.";
 /** The next step when the policy that names the ticket branches cannot be read. */
@@ -15770,6 +15844,17 @@ function removeQuietly(path) {
 	} catch {}
 }
 // packages/cli/src/hook/stop.ts
+/**
+* The steps of a failure without a ticket number (policy, git, an internal error): `next` on every
+* round, the last one saying that the next stop goes through; the default number of rounds.
+*/
+function failureSteps(next) {
+	return {
+		next,
+		handoff: () => `${next} ${LAST_ROUND}`,
+		rounds: 3
+	};
+}
 /** A failure the hook expects (git, policy); reported as a red outcome with its next step. */
 var HookFailure = class extends Error {
 	next;
@@ -15820,22 +15905,28 @@ function branchPrefix(root) {
 	throw new HookFailure([`hook stop: ${DEFAULT_POLICY_PATH} cannot be used:`, ...problems].join("\n"), POLICY_NEXT);
 }
 /**
-* The next step after a red gate of issue `issue`: the gate config's `stop.next`, else
-* `ticketNext`. The config is read as `gate run` reads it (`readGateConfig`, from `root`, the
-* directory the gate runs from); one it refuses has none here, and `runGate` reports why.
+* The steps after a red gate of issue `issue`: the gate config's `stop.next`, `stop.handoff` and
+* `stop.rounds`, else `ticketNext`, `ticketHandoff` and the default rounds. The config is read as
+* `gate run` reads it (`readGateConfig`, from `root`, the directory the gate runs from); one it
+* refuses has none here, and `runGate` reports why.
 */
-function nextStep(root, configPath, issue) {
+function ticketSteps(root, configPath, issue) {
+	let stop;
 	try {
-		return stopNext(readGateConfig(configPath, root), issue) ?? ticketNext(issue);
+		stop = readGateConfig(configPath, root).stop;
 	} catch (error) {
 		if (!(error instanceof GateRefusal)) throw error;
-		return ticketNext(issue);
 	}
+	return {
+		next: stopNext({ stop }, issue) ?? ticketNext(issue),
+		handoff: (round) => stopHandoff({ stop }, issue, round) ?? ticketHandoff(issue, round),
+		rounds: stopRounds({ stop })
+	};
 }
 /**
 * Gates a ticket branch (`branchPrefix` + `<N>-…`) without a `blocked-<N>` marker with
-* `gate run --changed`; any other branch passes. A gate refusal is a red report. The next step
-* comes from the config as it was before the checks ran.
+* `gate run --changed`; any other branch passes. A gate refusal is a red report. The steps come
+* from the config as it was before the checks ran.
 */
 async function judge(root, options, runner) {
 	const env = options.env ?? process.env;
@@ -15845,7 +15936,7 @@ async function judge(root, options, runner) {
 	if (issue === null) return { kind: "pass" };
 	if (existsSync(join(root, blockedMarkerPath(issue)))) return { kind: "pass" };
 	const config = options.config ?? ".trellis/gate.json";
-	const next = nextStep(root, config, issue);
+	const steps = ticketSteps(root, config, issue);
 	const base = options.base === void 0 ? {} : { base: options.base };
 	try {
 		const gate = await runner(config, {
@@ -15858,14 +15949,14 @@ async function judge(root, options, runner) {
 		return {
 			kind: "red",
 			report: gate.report,
-			next
+			steps
 		};
 	} catch (error) {
 		if (!(error instanceof GateRefusal)) throw error;
 		return {
 			kind: "red",
 			report: error.message,
-			next
+			steps
 		};
 	}
 }
@@ -15874,12 +15965,12 @@ function failed(error) {
 	if (error instanceof HookFailure) return {
 		kind: "red",
 		report: error.message,
-		next: error.next
+		steps: failureSteps(error.next)
 	};
 	return {
 		kind: "red",
 		report: `hook stop: internal error: ${error instanceof Error ? error.message : String(error)}`,
-		next: ERROR_NEXT
+		steps: failureSteps(ERROR_NEXT)
 	};
 }
 /** The work tree (the cwd when there is none, for the state file) and the session's outcome. */
@@ -15898,17 +15989,22 @@ async function locate(options, runner) {
 		};
 	}
 }
+/** The reason of a block: the capped report, a blank line, then the round's step. */
+function reasonOf$1(report, steps, saved) {
+	const step = saved?.handoff === true ? steps.handoff(saved.blocks) : steps.next;
+	return `${capReport(report)}\n\n${step}`;
+}
 /**
 * The verdict after the loop guard. When the state cannot be saved, nothing counts the blocks:
 * only a stop the harness marks fresh is held (with the write error), any other is allowed with
-* the error on stderr, so the session is never trapped.
+* the error on stderr, so the session is never trapped: the one release without a hand-over round.
 */
-function verdictOf(outcome, block, unsaved, stop) {
-	if (!block || outcome.kind !== "red") return {
+function verdictOf(outcome, decision, unsaved, stop) {
+	if (!decision.block || outcome.kind !== "red") return {
 		verdict: { block: false },
 		stderr: unsaved === null ? "" : `hook stop: ${unsaved}\n`
 	};
-	const reason = `${capReport(outcome.report)}\n\n${outcome.next}`;
+	const reason = reasonOf$1(outcome.report, outcome.steps, decision.next);
 	if (unsaved === null) return {
 		verdict: {
 			block: true,
@@ -15946,7 +16042,7 @@ function endLoop(options) {
 * `trellis hook stop`: reads the harness's stop JSON, gates a ticket branch, runs the loop guard
 * and returns the harness's stdout and a note for stderr. A stop the user aborted is allowed before
 * anything is judged and clears the guard's state. Never rejects: any failure becomes a red report
-* that the loop guard releases once it repeats without progress.
+* that the loop guard releases after its hand-over round, like a red gate.
 */
 async function stopHook(options, runner = runGate) {
 	const codec = CODECS[options.harness];
@@ -15960,13 +16056,14 @@ async function stopHook(options, runner = runGate) {
 		stdout: codec.render({ block: false }),
 		stderr: ""
 	};
-	const hash = outcome.kind === "green" ? "" : createHash("sha256").update(normalizeReport(outcome.report)).digest("hex");
+	const red = outcome.kind === "red";
+	const hash = red ? createHash("sha256").update(normalizeReport(outcome.report)).digest("hex") : "";
+	const rounds = red ? outcome.steps.rounds : 3;
 	const decision = guardStop(stop, {
-		green: outcome.kind === "green",
+		green: !red,
 		hash
-	}, readStopState(root));
-	const unsaved = saveStopState(root, decision.next);
-	const { verdict, stderr } = verdictOf(outcome, decision.block, unsaved, stop);
+	}, readStopState(root), rounds);
+	const { verdict, stderr } = verdictOf(outcome, decision, saveStopState(root, decision.next), stop);
 	return {
 		stdout: codec.render(verdict),
 		stderr

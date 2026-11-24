@@ -17,7 +17,7 @@ const CLEAN = /^clean\.[cm]?[jt]sx?$/;
  * The presets the plugin has today, for `doctor` only: add a new preset here too, so `doctor`
  * checks its fixture paths. The drive itself takes the presets from the sources' `configs`.
  */
-const PRESETS = ["node", "react", "electron"];
+const PRESETS = ["node", "react", "electron", "test"];
 
 /** Per preset: its fixture folder, the source config and the bundle config, relative to `fixtures/`. */
 function presetPaths(preset) {

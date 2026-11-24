@@ -108,8 +108,9 @@ file it is given. From the repo root,
 `pnpm exec eslint --config fixtures/eslint-plugin/test-preset.config.mjs fixtures/eslint-plugin/test/workarounds.ts`
 prints six errors (five `trellis/no-flake-workarounds`, one `trellis/no-imperative-timers`) and
 exits 1; on `fixtures/eslint-plugin/test/clean.ts` it prints nothing and exits 0. In this repo
-nothing loads the preset yet: the gate's ratchet config ignores test files and loads the promoted
-bundle `tools/vendor/eslint-plugin.mjs`, which gets `configs.test` with #346.
+nothing loads the preset yet: the gate's ratchet config ignores test files and applies only the
+`node` preset of the promoted bundle `tools/vendor/eslint-plugin.mjs`, which carries
+`configs.test` since #378 (#380 applies it to this repo's test files).
 
 ## Driving it with the CLI harness
 
@@ -132,11 +133,8 @@ the message names), each message containing `. Fix: `:
 - The fixtures are `.ts` and not named `*.test.ts`: the root lint config does not lint them and
   vitest does not run them; nothing type-checks them (`charge`, `queue` and `server` are
   undeclared).
-- The promoted bundle lags: `eslint-plugin-bundle` compares the bundle's exports with the
-  sources' and requires `fixtures/eslint-plugin-bundle/test-preset.config.mjs`, so it is red from
-  this preset's merge until #346 promotes the plugin and adds that config. It is not part of the
-  gate. `workarounds.ts` holds a `setTimeout` sleep so that each rule of the preset reports on its
-  fixtures, as that driver demands.
+- `workarounds.ts` holds a `setTimeout` sleep so that each rule of the preset reports on its
+  fixtures, as the `eslint-plugin-bundle` driver demands of every preset.
 - `RuleTester` reports a `skipped` case's column at the chain's start (`v.describe.skip` at `v`),
   a `retried` option at its key and a call at its callee's start.
 - ESLint's stylish output drops the message's final full stop; the JSON output keeps it.
