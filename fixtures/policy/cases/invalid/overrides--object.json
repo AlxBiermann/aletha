@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "board": { "owner": "example", "number": 1, "repo": "example/app" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 1 },
+  "protectedPaths": ["tools/**", ".github/**"],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "example",
+      "grantedAt": "2026-01-01",
+      "reason": "Fixture: a complete policy with one defect."
+    }
+  },
+  "overrides": {
+    "rule": "Fixture: the required check gate.",
+    "grantedBy": "example",
+    "grantedAt": "2026-02-20",
+    "until": "2026-02-21",
+    "reason": "Fixture: one entry instead of a list.",
+    "see": "docs/ci.md"
+  }
+}

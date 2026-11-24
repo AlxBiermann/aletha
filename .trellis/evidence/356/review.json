@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 356,
+  "reviewer": "omp task Ticket356.Review356",
+  "changedHash": "3f10b2edc05524d7f2274c0a3207d76bbc043506162be773787777893d8d4236",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "fixtures/policy/cases/invalid/overrides.0.until--missing.json",
+      "line": null,
+      "summary": "Checklist item 8 is not met: no test in either reader rejects a bad `grantedBy`, a bad `grantedAt` date, a bad `reason`, or an entry that is not an object, so wiring one of these fields to the wrong check would pass unnoticed; add shared cases such as `overrides.0.grantedBy--empty.json`, `overrides.0.grantedAt--impossible-day.json`, `overrides.0.reason--missing.json` and `overrides.0--string.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 2576,
+      "summary": "\"Not covered meanwhile\" leaves out CI's `pnpm install --frozen-lockfile --ignore-scripts` of the PR tree (done in both `gate` and `gate-exec`); the local script never installs, so its gate runs on the worktree's `node_modules` from `start`, and a manifest/lockfile mismatch (for example in an unprotected `packages/*/package.json`) goes undetected. Add it to the list and qualify the \"as CI's …\" comparison at line 2562.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 2555,
+      "summary": "The docs name an unreviewed script at a shared, world-writable, temporary path (`/tmp/trellis-local-ci.sh`) as the procedure (checklist item 3); describe it as the orchestrator's out-of-repo script until #363 instead of giving a runnable `/tmp` path.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 2554,
+      "summary": "`ship` exits with `a required check failed` only on the human path (`requiredWord` in `tools/ticket/checks.mjs`); on the auto-merge path the cause is `a check failed (log above)`, so name both or drop the exact text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 676,
+      "summary": "\"after a local run of the same checks\" claims too much (zizmor, `audit` and `protected-paths` do not run, and the exec phase runs on macOS); say \"a local stand-in for them\", here and in the `rule` text at `.trellis/policy.json` line 64.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/policy-check.md",
+      "line": 29,
+      "summary": "The new line is 104 characters, over the 100-column width the rest of the file wraps to, and `gate-protected-paths.md` line 92 is left with a short ragged line; rewrap both paragraphs.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/356/summary.md",
+      "line": 3,
+      "summary": "The summary's opening paragraph still says PRs merge \"after a local run of the required checks\", the wording fixed in the docs and the policy `rule`; change it to \"after a local stand-in for the required checks\".",
+      "resolution": "fixed"
+    }
+  ]
+}

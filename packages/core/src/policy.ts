@@ -12,6 +12,37 @@ const globPattern = z
 /** The tracker adapters of the ticket tools (#127); an absent `tracker` means the first one. */
 const TRACKER_ADAPTERS = ["github-labels", "github-project"] as const;
 
+/** PRD "Override": an override expires after 14 days at the latest. */
+const MAX_OVERRIDE_DAYS = 14;
+const DAY_MS = 86_400_000;
+const isoDate = z.iso.date();
+
+/**
+ * One dated override of a rule (`overrides` in `.trellis/policy.json`): what it overrides, who
+ * granted it, when, until when, why, and where the procedure that replaces the rule is written.
+ */
+const overrideEntry = z
+  .object({
+    rule: z.string().min(1),
+    grantedBy: z.string().min(1),
+    grantedAt: isoDate,
+    until: isoDate,
+    reason: z.string().min(1),
+    see: z.string().min(1),
+  })
+  .superRefine((entry, ctx) => {
+    // Zod may run this after a date failed; `Date.parse` rolls "2026-02-30" over to March 2.
+    const dates = [entry.grantedAt, entry.until];
+    if (!dates.every((date) => isoDate.safeParse(date).success)) return;
+    const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS;
+    if (days <= 0) {
+      ctx.addIssue({ code: "custom", path: ["until"], message: "must be after grantedAt" });
+    } else if (days > MAX_OVERRIDE_DAYS) {
+      const message = `must be at most ${String(MAX_OVERRIDE_DAYS)} days after grantedAt`;
+      ctx.addIssue({ code: "custom", path: ["until"], message });
+    }
+  });
+
 /** Schema of `.trellis/policy.json`, schema version 1. */
 const policySchema = z
   .object({
@@ -54,6 +85,8 @@ const policySchema = z
         reason: z.string().min(1),
       }),
     }),
+    // Dated overrides of a rule, each with an end date (#356); `autoMerge.override` predates them.
+    overrides: z.array(overrideEntry).optional(),
   })
   .superRefine((policy, ctx) => {
     if (policy.codeOwner !== undefined && policy.agentPaths === undefined) {
