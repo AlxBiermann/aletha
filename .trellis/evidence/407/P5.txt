@@ -1,0 +1,12 @@
+$ node tools/gate/run.mjs --only ratchet
+✖ ratchet
+
+✖ ratchet
+packages/cli/src/correct/propose.test.ts: trellis/no-imperative-timers 1 > 0 allowed
+  packages/cli/src/correct/propose.test.ts:786:28 `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+ratchet check failed: 1 count(s) above the baseline, 0 message(s) without a rule id
+fix: fix the new violation at its cause; the baseline only shrinks
+fix: split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision
+
+gate: RED (ratchet)
+[ELIFECYCLE] Command failed with exit code 1.

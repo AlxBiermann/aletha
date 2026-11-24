@@ -294,9 +294,12 @@ red as `not run: its autofix timed out after the gate's budget of 1 s` with the 
 - A check that cannot start cannot be produced through the CLI, whose working directory always
   exists; `packages/cli/src/gate/run.test.ts` covers it through `runGate` with a missing `cwd`.
   The test file also proves that a timed-out check's background child, a finished check's
-  leftover process, and the running check of a gate ended by SIGTERM are gone afterwards (by PID,
-  waiting until they are, bounded by vitest's `testTimeout`), also for a SIGTERM raised inside the
-  gate's `spawn` of the check, and that a process that left the group does not hold the gate.
+  leftover process, and the running check of a gate ended by SIGTERM are gone afterwards, also
+  for a SIGTERM raised inside the gate's `spawn` of the check, and that a process that left the
+  group does not hold the gate. It waits on the process itself, not on a timer: the check opens a
+  FIFO's write end (`exec 3>x.fifo`, or fd 3 handed to the shell at spawn) before it starts the
+  process, so the test's read of the FIFO ends exactly when the process does (#407); vitest's
+  `testTimeout` bounds the wait.
 - A process that leaves the check's process group (`setsid`, a daemon) is out of the runner's
   reach: it outlives the check and the budget (the gate no longer waits for it). A SIGKILL to the
   gate cannot be handled, so it leaves the running check behind.

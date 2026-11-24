@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 407,
+  "reviewer": "omp task Ticket407.Review407",
+  "changedHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 120,
+      "summary": "FIFO readers of a failed test are released only in afterAll (end of file), not afterEach as in propose.test.ts; a reader stuck in open() holds one of libuv's 4 threadpool threads for the rest of the file (two per SIGTERM test), so a few failures can stall later fifo() readers and fs.promises calls and turn into a chain of unrelated timeouts. Move the release into an afterEach.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run.test.ts",
+      "line": 870,
+      "summary": "pidFrom's /^\\d+\\n$/ guard was replaced by a bare Number(readFileSync(...)) in the finally blocks (lines 870 and 909): a missing PID file throws ENOENT that hides the test's real failure, and an empty file runs process.kill(0, \"SIGKILL\"), which kills the test worker's own process group. Parse with the guard and skip the kill when there is no PID.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/407/summary.md",
+      "line": null,
+      "summary": "'a failure cannot leave the test worker hanging' claims too much: the release only frees readers still blocked in open(); a reader blocked in read() behind a sleep the code under test failed to kill stays blocked, and propose.test.ts kills no leftover process (run.test.ts kills the PIDs in `awaited`). Reword the line, or SIGKILL the recorded sleep in propose's afterEach.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose.test.ts",
+      "line": 389,
+      "summary": "The --timeout test works only because fs.promises.readFile hands its blocking open() to the threadpool as soon as it is called: the test thread then sits in spawnSync (prove) while the check's `exec 3>` waits for that reader. This holds on Node 24 but is not documented, so the fifo() doc comment should say it.",
+      "resolution": "fixed"
+    }
+  ]
+}

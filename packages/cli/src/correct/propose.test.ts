@@ -1,9 +1,12 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -11,6 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +25,16 @@ const QUEUE = ".trellis/corrections.jsonl";
 const PR = "https://github.com/acme/widgets/pull";
 
 const temps: string[] = [];
+/** FIFOs made by `fifo`; a reader still waiting for a writer after its test is released. */
+const fifos: string[] = [];
 afterEach(() => {
+  for (const path of fifos.splice(0)) {
+    try {
+      closeSync(openSync(path, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch {
+      // no reader waiting (ENXIO)
+    }
+  }
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -367,30 +380,20 @@ describe("trellis correct propose", () => {
 });
 
 /**
- * Polls until `pid` is gone or a zombie; the test's timeout bounds the wait. A real delay: the
- * process belongs to another process tree, so no event of this one announces its end.
+ * Makes a FIFO at `path` and reads it: resolves with what was written once every process that
+ * opened it for writing has closed it, which a process does at its end, killed or not. A check
+ * that opens it (`exec 3>x.fifo`) before it starts a process hands that process the write end,
+ * so the read ends with the process: no event of this process tree announces that otherwise.
+ * Call it before the check runs: a check's open of the FIFO waits for this reader. `readFile`
+ * hands its blocking open to libuv's threadpool at once, so the reader is there even while the
+ * test's own thread waits in `spawnSync` (the `--timeout` test). The test's timeout bounds the
+ * wait.
  */
-async function gone(pid: number): Promise<void> {
-  for (;;) {
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ESRCH") return;
-      throw error;
-    }
-    const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
-    if (stat.stdout.trim().startsWith("Z")) return;
-    await new Promise((done) => setTimeout(done, 100));
-  }
-}
-
-/** The PID a check writes to `file`, once it is there. */
-async function pidFrom(file: string): Promise<number> {
-  for (;;) {
-    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-    if (/^\d+\n$/.test(text)) return Number(text);
-    await new Promise((done) => setTimeout(done, 50));
-  }
+function fifo(path: string): Promise<string> {
+  const made = spawnSync("mkfifo", [path], { encoding: "utf8" });
+  if (made.status !== 0) throw new Error(`mkfifo ${path}: ${made.stderr}`);
+  fifos.push(path);
+  return readFile(path, "utf8");
 }
 
 /**
@@ -614,8 +617,9 @@ describe("trellis correct propose runs the check", () => {
 
   it("kills a check and its children at --timeout, and refuses it as timed out", async () => {
     const { dir, base } = runRepo();
-    const pidFile = join(tempDir(), "sleep.pid");
-    const command = `sleep 300 & echo $! > ${pidFile}; wait`;
+    const heldPath = join(tempDir(), "sleep.fifo");
+    const held = fifo(heldPath);
+    const command = `exec 3>${heldPath}; sleep 300 & wait`;
     const { code, stderr, file, left } = prove(dir, base, { command }, "--timeout", "1");
     expect([code, stderr.split("\n").slice(0, 2), left]).toEqual([
       1,
@@ -625,7 +629,7 @@ describe("trellis correct propose runs the check", () => {
       ],
       [],
     ]);
-    await gone(await pidFrom(pidFile));
+    await held;
   });
 
   it("refuses a --timeout that is not 1 to 86400 seconds and a --transcripts that is a file, before running", () => {
@@ -700,7 +704,9 @@ describe("trellis correct propose runs the check", () => {
     const before = repoState(dir);
     const copies = tempDir();
     const pidFile = join(tempDir(), "sleep.pid");
-    const command = `sleep 300 & echo $! > ${pidFile}; wait`;
+    const heldPath = join(tempDir(), "sleep.fifo");
+    const [started, held] = [fifo(pidFile), fifo(heldPath)];
+    const command = `exec 3>${heldPath}; sleep 300 & echo $! > ${pidFile}; wait`;
     const file = proposalFile(proposal(base, { check: { command, files: [], setup: null } }));
     const child = spawn(process.execPath, [BIN, "correct", "propose", file], {
       cwd: dir,
@@ -712,27 +718,31 @@ describe("trellis correct propose runs the check", () => {
         done(signal);
       });
     });
-    const pid = await pidFrom(pidFile);
+    await started;
     child.kill("SIGTERM");
     expect(await exited).toBe("SIGTERM");
-    await gone(pid);
+    await held;
     expect([readdirSync(copies), repoState(dir)]).toEqual([[], before]);
   });
 
   it("a SIGTERM raised while the check is being spawned still kills its group and removes the copies", async () => {
     // The patched `spawn` raises SIGTERM the moment the check's shell exists (#215's window);
-    // it must be in place before propose's modules load, hence the dynamic import.
+    // it must be in place before propose's modules load, hence the dynamic import. The shell gets
+    // the FIFO's write end as its fd 3 at spawn, before any signal can reach it, so the sleep
+    // holds it until it ends.
     const { dir, base } = runRepo();
     const copies = tempDir();
-    const pidFile = join(tempDir(), "spawned.pid");
+    const heldPath = join(tempDir(), "spawned.fifo");
+    const held = fifo(heldPath);
     const driver = [
       'import childProcess from "node:child_process";',
-      'import { writeFileSync } from "node:fs";',
+      'import { closeSync, openSync } from "node:fs";',
       'import { syncBuiltinESMExports } from "node:module";',
       "const spawn = childProcess.spawn;",
-      "childProcess.spawn = (...args) => {",
-      "  const child = spawn(...args);",
-      "  writeFileSync(process.argv[3], `${child.pid}\\n`);",
+      'const holder = openSync(process.argv[3], "w");',
+      "childProcess.spawn = (command, args, options) => {",
+      "  const child = spawn(command, args, { ...options, stdio: [...options.stdio, holder] });",
+      "  closeSync(holder);",
       '  process.kill(process.pid, "SIGTERM");',
       "  return child;",
       "};",
@@ -746,7 +756,7 @@ describe("trellis correct propose runs the check", () => {
     const entry = pathToFileURL(join(import.meta.dirname, "propose.ts")).href;
     const child = spawn(
       process.execPath,
-      ["--input-type=module", "-e", driver, entry, file, pidFile],
+      ["--input-type=module", "-e", driver, entry, file, heldPath],
       { cwd: dir, env: { ...ENV, TMPDIR: copies }, stdio: "ignore" },
     );
     const exited = new Promise<NodeJS.Signals | null>((done) => {
@@ -755,7 +765,7 @@ describe("trellis correct propose runs the check", () => {
       });
     });
     expect(await exited).toBe("SIGTERM");
-    await gone(await pidFrom(pidFile));
+    await held;
     expect(readdirSync(copies)).toEqual([]);
   });
 

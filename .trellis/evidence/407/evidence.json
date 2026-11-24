@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 407,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "No timer is left in the two test files",
+      "command": "grep -c -E 'setTimeout|setInterval|setImmediate' packages/cli/src/correct/propose.test.ts packages/cli/src/gate/run.test.ts",
+      "expectExit": 1,
+      "expectOutput": "^packages/cli/src/correct/propose\\.test\\.ts:0\\npackages/cli/src/gate/run\\.test\\.ts:0$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/407/P1.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    },
+    {
+      "id": "P2",
+      "claim": "The baseline holds no timer count for the two files",
+      "command": "jq -e '[.counts[\"packages/cli/src/correct/propose.test.ts\"][\"trellis/no-imperative-timers\"], .counts[\"packages/cli/src/gate/run.test.ts\"][\"trellis/no-imperative-timers\"]] == [null, null]' .trellis/baseline.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/407/P2.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    },
+    {
+      "id": "P3",
+      "claim": "The rewritten tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts packages/cli/src/gate/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/407/P3.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/407/P4.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    },
+    {
+      "id": "P5",
+      "claim": "The ratchet refuses a new timer in propose.test.ts",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/cli/src/correct/propose.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "propose\\.test\\.ts: trellis/no-imperative-timers 1 > 0 allowed",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/407/P5.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    },
+    {
+      "id": "P6",
+      "claim": "The ratchet refuses a new timer in run.test.ts",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/cli/src/gate/run.test.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "run\\.test\\.ts: trellis/no-imperative-timers 1 > 0 allowed",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/407/P6.txt",
+      "sourceHash": "eb5152bab72805466bacb6df16c0e8f50949fb8aca3cbac1aae62c8dab92cb76",
+      "changeHash": "523a0444ede30b1655bae5efd2fb878758c55d871ec70a7da25d229e0abbd6ba"
+    }
+  ]
+}

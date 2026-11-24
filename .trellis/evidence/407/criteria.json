@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 407,
+  "hash": "fd6d920b64db96ee77948d05f4adbde06b1ab27f0627a53d3fb5170faf0d3399",
+  "criteria": "- [ ] **P1** No timer is left in the two files: `grep -c -E 'setTimeout|setInterval|setImmediate' packages/cli/src/correct/propose.test.ts packages/cli/src/gate/run.test.ts` exits 1 (`--expect-exit 1`) and its output matches `^packages/cli/src/correct/propose\\.test\\.ts:0\\npackages/cli/src/gate/run\\.test\\.ts:0$`.\n- [ ] **P2** The baseline holds no timer count for them: `jq -e '[.counts[\"packages/cli/src/correct/propose.test.ts\"][\"trellis/no-imperative-timers\"], .counts[\"packages/cli/src/gate/run.test.ts\"][\"trellis/no-imperative-timers\"]] == [null, null]' .trellis/baseline.json` exits 0 and its output matches `^true$`.\n- [ ] **P3** The rewritten tests pass: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts packages/cli/src/gate/run.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.\n- [ ] **P5** The ratchet refuses a new timer in `propose.test.ts`: in a scratch copy, `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/cli/src/correct/propose.test.ts && pnpm gate --only ratchet'` exits 1 (`--expect-exit 1`) and its output matches `propose\\.test\\.ts: trellis/no-imperative-timers 1 > 0 allowed`.\n- [ ] **P6** The ratchet refuses a new timer in `run.test.ts`: the same probe appending to `packages/cli/src/gate/run.test.ts` exits 1 (`--expect-exit 1`) and its output matches `run\\.test\\.ts: trellis/no-imperative-timers 1 > 0 allowed`.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

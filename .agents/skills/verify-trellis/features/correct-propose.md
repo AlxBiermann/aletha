@@ -197,3 +197,6 @@ exactly `missing-evidence 2` and the triage line.
   (`…/pull/<n>`, `…#pullrequestreview-…`, `…#discussion_r…`), so on github.com all GitHub signals
   of one pull request are one occurrence; links of a GitHub Enterprise Server snapshot are each an
   occurrence of their own.
+- The tests that kill a check (`--timeout`, SIGTERM, SIGTERM inside `spawn`) see its `sleep` end
+  through a FIFO the check opened before starting it (`exec 3>x.fifo`, or fd 3 handed to the
+  shell at spawn): the read ends when the last holder exits, so no timer polls the PID (#407).
