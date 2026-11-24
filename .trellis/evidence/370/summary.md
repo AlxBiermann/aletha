@@ -22,7 +22,7 @@ none
 - The `--require-verified` refusal adds ` (features: <ids>)` after the message the ticket specifies, so the user sees which feature ids the `<feature>` of the fix stands for.
 - A record that cannot be read (for example `EACCES`) is a finding of its map (`features/<id>.run.json cannot be read: EACCES`), not a refusal of the whole skill; only records of maps marked verified are read at all (review finding).
 - The schema lives in a new file `packages/core/src/verify-skill-record.ts`, re-exported by `verify-skill.ts`, because that file is close to the 400-line limit; the ticket's Scope and P7's test path were changed before `start` accordingly.
-- `SKILL.md` is deliberately not hashed: the run never reads it, and an edit there would make every feature's record stale. A helper module that `app.mjs` or a driver imports from elsewhere in the skill is not hashed either; the contract keeps helpers in those files.
+- `SKILL.md` is deliberately not hashed: the run never reads it, and an edit there would make every feature's record stale. A helper module that `app.mjs` or a driver imports from elsewhere in the skill is not hashed either; the contract keeps helpers in those files, and #446 (Backlog) makes `verify lint` enforce that or binds such modules.
 - The record's `date` is the UTC day of the run, so a run shortly after local midnight east of UTC carries the day before.
 - `ship` merges `main` after #440, which may add a sentence to `features/verify-drive.md`; this branch was started with `--allow-overlap` on the orchestrator's decision and does not touch `packages/cli/src/verify-skill/host.ts`.
 - `tools/vendor/trellis.mjs` is not re-promoted (not asked by the ticket), so the vendored CLI still prints the old ok line until the next promote.
