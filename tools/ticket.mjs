@@ -65,8 +65,6 @@ import {
 import {
   checksOverlap,
   inFlightItems,
-  nextChoice,
-  nextOverlapRefusal,
   startOverlap,
   withScopes,
   worktreeStartArgs,
@@ -77,6 +75,7 @@ import { cmdBlock } from "./ticket/commands/block.mjs";
 import { cmdCoverage, requireCoverage } from "./ticket/commands/coverage.mjs";
 import { frozenCriteria, liveCriteria, today } from "./ticket/frozen-criteria.mjs";
 import { cmdMigrateLabels } from "./ticket/commands/migrate-labels.mjs";
+import { cmdNext } from "./ticket/commands/next.mjs";
 import {
   OVERLAP_COMMENT,
   judgeKnowsSummary,
@@ -104,7 +103,6 @@ import {
   ghJson,
   git,
   gitOk,
-  hasLabel,
   mergePr,
   openBlockers,
   openIssueBodies,
@@ -308,84 +306,9 @@ function realDir(path) {
 // ---------------------------------------------------------------------------------------------
 // Commands
 
-/** `next`'s order: by the tracker's Priority rank (unset last), then by issue number. */
-export function priorityOrder(tracker) {
-  return (a, b) =>
-    tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
-    a.number - b.number;
-}
-
-/** The open Ready items of `items()` as `{ number, priority }`, in `next`'s order. */
-export function readyQueue(tracker, items) {
-  return items
-    .filter((item) => item.state === "OPEN" && item.status === "Ready")
-    .map((item) => ({ number: item.number, priority: item.priority }))
-    .sort(priorityOrder(tracker));
-}
-
 /** The items of `items()` in progress other than issue `n`: what `start`'s WIP limit counts. */
 export function othersInProgress(items, n) {
   return items.filter((item) => item.status === "In progress" && item.number !== n);
-}
-
-/** `next`'s queue: the open Ready issues of `bodies` in `next`'s order, and the tickets in flight. */
-function nextQueue(tracker, items, bodies) {
-  const ready = readyQueue(tracker, items)
-    .filter((candidate) => bodies.has(candidate.number))
-    .map((candidate) => bodies.get(candidate.number));
-  return { ready, flights: withScopes(inFlightItems(items), bodies) };
-}
-
-/** `next` with nothing Ready to start: names the ticket to groom, else refuses. Always throws. */
-function refuseNothingReady(repo, tracker, items, cache) {
-  const priorities = new Map(items.map((item) => [item.number, item.priority]));
-  const grooming = openIssues(repo, "needs-grooming", "number,title,body,labels")
-    .filter((issue) => !hasLabel(issue, "needs-human"))
-    .map((issue) => ({ ...issue, priority: priorities.get(issue.number) ?? null }))
-    .sort(priorityOrder(tracker));
-  for (const issue of grooming) {
-    if (openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length) continue;
-    throw new Refusal(
-      "nothing Ready with closed blockers on the board",
-      `run the groom-ticket skill on #${issue.number} (${issue.title})`,
-    );
-  }
-  throw new Refusal(
-    "nothing Ready and nothing to groom with closed blockers",
-    "file new work with node tools/ticket.mjs new <file.md>, or ask the owner for priorities",
-  );
-}
-
-function cmdNext(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length) throw new UsageError("next takes no arguments");
-  const policy = ctx.policy;
-  const repo = policy.board.repo;
-  const tracker = trackerFor(policy);
-  const cache = new Map();
-  let items = [];
-  const choice = nextChoice({
-    red: openIssues(repo, "main-red", RED_FIELDS).find(trustedMainRed) ?? null,
-    queue: () => {
-      items = tracker.items();
-      return nextQueue(tracker, items, openIssueBodies(repo));
-    },
-    blocked: (issue) => openBlockers(repo, parseBlockers(issue.body ?? ""), cache).length > 0,
-    prUrl: ticketPrUrls(policy),
-    repo,
-  });
-  for (const line of choice.lines) say(line);
-  if (choice.pick !== null) {
-    const { number, title } = choice.pick;
-    say(`#${number} ${title}`);
-    say(`${choice.red ? "main is red; start" : "start"}: node tools/ticket.mjs start ${number}`);
-    return;
-  }
-  if (choice.skipped.length > 0) {
-    const refusal = nextOverlapRefusal(choice.skipped);
-    throw new Refusal(refusal.cause, refusal.next);
-  }
-  refuseNothingReady(repo, tracker, items, cache);
 }
 
 /**
