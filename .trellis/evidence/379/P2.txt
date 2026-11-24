@@ -1,0 +1,4 @@
+block: Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block 999 "<question>"`.
+block: Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block 999 "<question>"`.
+block: Round 3 and the gate is still red: stop fixing and run `node tools/ticket.mjs block 999 "<what each round tried; what is still red>"`.
+allow

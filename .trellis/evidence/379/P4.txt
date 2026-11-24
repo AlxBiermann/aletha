@@ -1,0 +1,2 @@
+gate config invalid: .trellis/gate.json
+  stop.handoff: unknown placeholder {round}; only {issue} and {rounds} are replaced
