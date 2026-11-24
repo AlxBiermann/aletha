@@ -9,7 +9,7 @@ import type { SummaryColumn } from "@trellis/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const ENTRY = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/index.ts")).href;
+const READER = pathToFileURL(join(REPO_ROOT, "packages/cli/src/metrics/summary.ts")).href;
 const HEADER =
   "date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change";
 
@@ -116,7 +116,7 @@ function summary(cwd: string, args: readonly string[] = []) {
 
 /** Calls the exported reader in a child with `ENV` (git.ts reads the environment on import). */
 function readSummaryIn(cwd: string, ref: string, input: Record<string, unknown>): unknown {
-  const script = `import { readSummary } from ${JSON.stringify(ENTRY)};
+  const script = `import { readSummary } from ${JSON.stringify(READER)};
 process.stdout.write(JSON.stringify(readSummary(${JSON.stringify(ref)}, ${JSON.stringify(input)}, process.cwd())));`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd,
@@ -485,10 +485,10 @@ describe("trellis metrics summary --github", () => {
     );
   });
 
-  it("reads the snapshot through readSummary for other modules", () => {
+  it("reads the snapshot through readSummary", () => {
     const dir = history();
     const file = writeSnapshot();
-    const script = `import { readSummary } from ${JSON.stringify(ENTRY)};
+    const script = `import { readSummary } from ${JSON.stringify(READER)};
 const { rows } = readSummary("main", { until: "2026-11-03", window: 2, days: 1, minSample: 1 }, process.cwd(), ${JSON.stringify(file)});
 process.stdout.write(JSON.stringify([rows[0].ci_runs, rows[0].ci_flaky_runs, rows[0].flake_rate, rows[0].lead_time_p90_hours]));`;
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {

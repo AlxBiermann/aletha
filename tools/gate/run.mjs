@@ -13,6 +13,7 @@ import * as actionsPinned from "./checks/actions-pinned.mjs";
 import * as agentsMd from "./checks/agents-md.mjs";
 import * as codeowners from "./checks/codeowners.mjs";
 import * as corrections from "./checks/corrections.mjs";
+import * as deadCode from "./checks/dead-code.mjs";
 import * as evidence from "./checks/evidence.mjs";
 import * as featureMap from "./checks/feature-map.mjs";
 import * as ratchet from "./checks/ratchet.mjs";
@@ -124,6 +125,12 @@ export const CHECKS = [
     phase: "static",
     fix: "keep the dependency direction described in docs/architecture.md",
     run: ({ root }) => boundaries(root),
+  },
+  {
+    id: "dead-code",
+    phase: "static",
+    fix: `delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in ${deadCode.DATA_FILE} with its reason (protected, human-merged)`,
+    run: ({ root }) => deadCode.check(root),
   },
   {
     id: "repo-files",
