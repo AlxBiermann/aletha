@@ -63,9 +63,9 @@
       "command": "pnpm gate --phase static",
       "expectExit": 0,
       "expectOutput": "^gate: GREEN$",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".trellis/evidence/390/P6.txt",
-      "sourceHash": "16bdf15592c63f8454fbddca7e88279e6e148c85b6da394354a9d9cf454c0547",
+      "sourceHash": "1bae91a6a2ab35c6e920e4251c7f7accb8c486f5eb3960c2d2637d46548851e1",
       "changeHash": "602415c32999b19d04b03301eef91c851b4e8e125698a69cf6509515938afac8"
     }
   ]
