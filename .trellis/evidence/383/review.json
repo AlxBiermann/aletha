@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 383,
+  "reviewer": "omp task Ticket383.Review383",
+  "changedHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 198,
+      "summary": "`--fix` does nothing and says nothing when no selected check has an `autofix`: with this repo's current `.trellis/gate.json`, or with `--only test --fix`, it is a silent no-op where Stage 0's `pnpm gate --fix` always formats and lints; when no selected check has one, print a one-line note on stderr such as `gate: --fix: no selected check has an autofix`, so the report stays unchanged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 18,
+      "summary": "The drift guard's `ROW_KEYS` (`id`, `phase`, `run`, `fix`) rejects any `autofix` key in `.trellis/gate.json`, so #385 must add `autofix` to `ROW_KEYS` together with the `format`/`lint` autofix rows; say this in the Gotchas line about #385 so the switch is not surprised.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/383/criteria.json",
+      "line": null,
+      "summary": "P3 runs `--fix --root fixtures/gate/root-tree` in the real worktree rather than through `with-copy.mjs`, so a broken refusal would leave a stray `fixtures/gate/root-tree/fixed.txt` there; wrap it in `with-copy.mjs` the next time the criteria change (only through `ship --criteria-changed`).",
+      "resolution": "wontfix: the refusal is the first statement of runGate and runs before the config is read; run.test.ts and the driver (P6, in a temp copy) assert no file is written, so a criteria change for this nit is not worth it"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run.ts",
+      "line": 218,
+      "summary": "The new exported `GateRunResult` has no importer and, unlike `GateRunOptions`, is not re-exported from `packages/cli/src/gate/index.ts`, even though it is now `runGate`'s public return type; add `export type { GateRunResult }` there next to `GateRunOptions`, or drop the `export`.",
+      "resolution": "wontfix: callers take the type through `typeof runGate` (the hook's `GateRunner`); no importer needs the name, and a code change would only reopen the review for a nit"
+    }
+  ]
+}

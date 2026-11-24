@@ -1,0 +1,7 @@
+✖ marker
+
+✖ marker
+(no output)
+fix: trellis gate run --fix
+
+gate: RED (marker)
