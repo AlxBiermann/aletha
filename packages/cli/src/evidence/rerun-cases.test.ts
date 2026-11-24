@@ -463,10 +463,14 @@ describe("rerun cases: Stage 0 and the product print the same rewrite reason lin
         written: step.written,
         clean: step.clean ?? byStage0.clean,
       });
-      const bundle = `${DIR}evidence.json`;
-      expect(readFileSync(join(product, bundle), "utf8")).toBe(
-        readFileSync(join(stage0, bundle), "utf8"),
-      );
+      // `evidence.json` and every transcript whose proof prints the same on each run (no `$$`).
+      const steady = runs.filter((r) => !r.command.includes("$$")).map((r) => transcript(r.id));
+      for (const path of [`${DIR}evidence.json`, ...steady]) {
+        const [ours, theirs] = [product, stage0].map((repo) =>
+          existsSync(join(repo, path)) ? readFileSync(join(repo, path), "utf8") : null,
+        );
+        expect(ours, path).toBe(theirs);
+      }
     }
     for (const repo of [stage0, product]) expect(existsSync(join(repo, "ignored/ran"))).toBe(false);
   });

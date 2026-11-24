@@ -7,7 +7,7 @@ The ticket asked the product's `trellis evidence rerun` to keep or rewrite each 
 - `trellis evidence rerun` rewrites a run only when it is `--refresh`, it has no `changeHash`, its `changeHash` is not the branch's change key now, its exit code changed, or its `--expect-output` verdict flipped; otherwise the run and its transcript are not touched, and `evidence.json` is written only when a run was rewritten.
 - The rule is a pure function, `rewriteReason` in `packages/cli/src/evidence/rewrite.ts`; its tests compare it with Stage 0's `rewriteReason` on 14 inputs.
 - `trellis evidence rerun --refresh` rewrites every run; `--check` together with `--refresh` is refused with Stage 0's message before any proof runs.
-- New shared cases (`packages/cli/src/evidence/rerun-cases.test.ts`) build a small git history and a record per case, run Stage 0 in one copy and the product in another, and require the same lines, exit code, written files (bytes and mtime) and `evidence.json`.
+- New shared cases (`packages/cli/src/evidence/rerun-cases.test.ts`) build a small git history and a record per case, run Stage 0 in one copy and the product in another, and require the same lines, exit code and set of written record files (a file counts as written when its bytes or mtime changed), and the same bytes of `evidence.json` and of every transcript whose proof prints the same on each run.
 - The `evidence` feature map, its driver and `docs/architecture/evidence.md` describe the new behaviour; the driver now also checks a kept rerun after a far merge of `main`, a rewrite after a near one, `--refresh` and the refusal.
 
 ## After merge
@@ -23,4 +23,4 @@ none
 
 ## Untested until merge
 
-- The shared cases and the drive ran only on macOS. On the Linux runner they rely on nanosecond file mtimes, which `ext4` has, and on `bash`, `git` and `node`.
+- The shared cases and the drive ran only on macOS. On the Linux runner the cases need a rewrite's mtime to move past the record's; the gap is at least one Node start, far more than a kernel's timestamp tick. They also need `bash`, `git` and `node`, which the runner has.

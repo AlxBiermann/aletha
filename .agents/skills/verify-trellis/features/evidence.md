@@ -184,9 +184,11 @@ refused naming P3 and the path, and the page is gone.
   leaves staleness to the gate check `evidence`.
 - That both `rerun`s keep and rewrite the same runs is pinned by the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts`: each builds a git history and a record, runs
-  Stage 0 in one copy and the product in another, and compares lines, exit codes, the record
-  folder's written files (bytes and mtime) and `evidence.json`; `rewrite.test.ts` pins the rule
-  against Stage 0's `rewriteReason` imported by URL. A change to either side's rule gets its case
+  Stage 0 in one copy and the product in another, and compares lines, exit codes, which files of
+  the record folder each writes (a file counts as written when its bytes or its mtime changed),
+  and the bytes of `evidence.json` and of every transcript whose proof prints the same on each
+  run; `rewrite.test.ts` pins the rule against Stage 0's `rewriteReason` imported by URL. A change
+  to either side's rule gets its case
   there.
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
