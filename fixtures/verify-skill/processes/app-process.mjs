@@ -18,16 +18,17 @@
 //                         stdout in `serve`)
 //   --detached            (group) the child starts a session of its own, inheriting stderr
 //   --child-ignores-term <port>  (group) the child survives SIGTERM, reporting to the port
+//   --child-hold <port>  (group) the child holds a connection to the port, as with --hold
 //   --quiet               (group) the child holds no pipe of the runner
 import { spawn } from "node:child_process";
 import { connect, createServer } from "node:net";
 
 const [mode = "serve", ...rest] = process.argv.slice(2);
+const VALUED = ["--hold", "--ignore-term", "--child-ignores-term", "--child-hold"];
 const flags = new Map();
 for (let index = 0; index < rest.length; index += 1) {
   const flag = rest[index];
-  const takesValue = ["--hold", "--ignore-term", "--child-ignores-term"].includes(flag);
-  flags.set(flag, takesValue ? rest[(index += 1)] : true);
+  flags.set(flag, VALUED.includes(flag) ? rest[(index += 1)] : true);
 }
 
 /** Listens on an ephemeral port of 127.0.0.1; calls `ready(port)` once it accepts connections. */
@@ -56,7 +57,8 @@ function group() {
   const ignoring = flags.has("--child-ignores-term")
     ? ["--ignore-term", flags.get("--child-ignores-term")]
     : [];
-  const child = spawn(process.execPath, [import.meta.filename, "child", ...ignoring], {
+  const holding = flags.has("--child-hold") ? ["--hold", flags.get("--child-hold")] : [];
+  const child = spawn(process.execPath, [import.meta.filename, "child", ...ignoring, ...holding], {
     detached: flags.has("--detached"),
     stdio: ["ignore", "pipe", flags.has("--quiet") ? "ignore" : "inherit"],
   });

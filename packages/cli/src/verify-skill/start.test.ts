@@ -275,14 +275,16 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     );
   });
 
-  it("stops a grandchild in the same process group with it", async () => {
+  it("stops a grandchild in the same process group with it: the leader is gone, the grandchild holds nothing any more", async () => {
     const h = harness();
-    const app = await started(h, ["group"]);
+    const hold = await holdListener();
+    const app = await started(h, ["group", "--child-hold", String(hold.port)]);
     const child = numberAfter(app.output, "child");
     const childPort = Number(/^child \d+ (\d+)$/m.exec(app.output)?.[1]);
     expect(running(child)).toBe(true);
     await stopCall(h.scope, "launch", app.id);
-    expect([running(app.pid), running(child)]).toEqual([false, false]);
+    await hold.closed;
+    expect(noSuchProcess(app.pid)).toBe(true);
     expect([await portFree(app.port), await portFree(childPort)]).toEqual([true, true]);
   });
 
@@ -295,19 +297,30 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     { holds: "holds the runner's stderr", extra: [] },
     { holds: "holds no pipe of the runner", extra: ["--quiet"] },
   ])(
-    "gives a member that ignores SIGTERM the grace and then kills it, when it $holds",
+    "gives a member that ignores SIGTERM the grace, then kills it so it holds nothing any more, when it $holds",
     async ({ extra }) => {
       const h = harness();
       const report = await reportServer();
-      const app = await started(h, ["group", "--child-ignores-term", report.port, ...extra]);
+      const hold = await holdListener();
+      const app = await started(h, [
+        "group",
+        "--child-ignores-term",
+        report.port,
+        "--child-hold",
+        String(hold.port),
+        ...extra,
+      ]);
       const child = numberAfter(app.output, "child");
+      const childPort = Number(/^child \d+ (\d+)$/m.exec(app.output)?.[1]);
       const stopping = stopCall(h.scope, "launch", app.id);
       expect(await report.reported).toBe("SIGTERM ignored\n");
       const grace = await h.clock.wait(1);
       expect(running(child)).toBe(true);
       grace.controller.abort();
       expect(await stopping).toEqual({ ok: true, value: null });
-      expect([running(app.pid), running(child)]).toEqual([false, false]);
+      await hold.closed;
+      expect(noSuchProcess(app.pid)).toBe(true);
+      expect(await portFree(childPort)).toBe(true);
       expect(h.printed.join("")).toMatch(
         new RegExp(
           `\\n${LEADER}(?:; the rest of its process group was still running 5 s after SIGTERM and was killed)?\\n$`,
