@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 357,
+  "hash": "4c4b8a9e734509637fedfa91428a57933d5829c4734ecd9f0904928aaf39507e",
+  "criteria": "- [ ] **P1** On a push to `main` only the static job and `main-red` are eligible: the workflow test `tools/ci/workflows.test.mjs` (new) asserts for every job of `gate.yml` on which events it runs (`pull_request`, `push` to `main`, `workflow_dispatch`), that no required job is skipped on `pull_request`, and that the required job names are unchanged: `pnpm exec vitest run --config vitest.config.ts tools/ci/workflows.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `audit` runs for a changed lockfile or manifest (also `pnpm-workspace.yaml`, `.npmrc` and `audit.yml` itself, which change its verdict or the job) and on a daily schedule, and not otherwise: the same test asserts its triggers and paths; `grep -c -E '^ +- cron:' .github/workflows/audit.yml` prints `1` and exits 0.\n- [ ] **P3** The workflows are valid and pinned: `node tools/gate/run.mjs --phase static --only actions-pinned,repo-files` exits 0.\n- [ ] **P4** The ruleset file still requires exactly `gate`, `gate-exec` and `workflow-lint`: `grep -c -E '\"context\": \"(gate|gate-exec|workflow-lint)\"' .github/ruleset-main.json` prints `3` and exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

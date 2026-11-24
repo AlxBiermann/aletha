@@ -625,7 +625,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   session: offline, deterministic, dependency-free, fast (the stop hook and pre-push run the whole
   gate locally, possibly offline, within the PRD's 2-minute budget). It then runs in the required
   job `gate` too and needs no check context of its own. A check that needs the network or non-Node
-  tooling is a job of `.github/workflows/gate.yml` instead.
+  tooling is a CI job instead: `workflow-lint` in `.github/workflows/gate.yml`, `audit` in
+  `.github/workflows/audit.yml`.
   - `gate:secrets` (phase `static`) scans every file git would commit from the judged tree
     (`git ls-files -co --exclude-standard`; tracked files even when ignored), evidence transcripts
     included, for GitHub (including the `ghs_<app id>_<JWT>` installation tokens GitHub issues
@@ -656,25 +657,89 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     inline `# zizmor: ignore[<rule>]` comments with a reason, in the protected workflow files; the
     one today allows `pull_request_target` in `protected-paths.yml`. Offline, its online audits
     (`impostor-commit`, `ref-confusion`, `known-vulnerable-actions`) do not run.
-  - Job `audit` runs `pnpm audit --audit-level high` on the PR head's lockfile (no install, no
-    token). An advisory that does not apply is ignored in the protected `pnpm-workspace.yaml`
-    (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
-    line, so a local `pnpm audit --audit-level high` gives the same verdict. The root lockfile
-    only: each reference fixture's lockfile has its own advisory `audit (<name>)` job in
-    `fixtures.yml`, outside `main-red` (see "Reference fixtures").
-  - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
+  - Job `audit` (`.github/workflows/audit.yml`, #357) runs `pnpm audit --audit-level high` on the
+    lockfile (no install, no token). An advisory that does not apply is ignored in the protected
+    `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`, with its reason in a comment; none today),
+    never on the command line, so a local `pnpm audit --audit-level high` gives the same verdict.
+    The root lockfile only: each reference fixture's lockfile has its own advisory
+    `audit (<name>)` job in `fixtures.yml`, outside `main-red` (see "Reference fixtures"). It runs
+    on a pull request that changes `pnpm-lock.yaml`, `package.json`, a `packages/*/package.json`,
+    `pnpm-workspace.yaml`, `.npmrc` or `audit.yml` (a `paths` filter, hence its own workflow file:
+    `gate.yml` must run for every PR), once a day on `main` (`cron: "7 5 * * *"`; the advisory
+    database changes without a push) and by hand (`gh workflow run audit --ref main`). Before #357
+    it ran in every `gate.yml` run, 137 billed minutes on 2026-11-23 for a lockfile no PR of that
+    day changed. It fails closed and tells a finding from no report, as the fixture audits do: red
+    with pnpm's severity counts after its `Severity:` line, red and "no finding" when pnpm exits
+    non-zero without one (registry or audit endpoint unreachable), red on exit 0 without a summary
+    line. A red run on `main` (the daily one, or one dispatched on `main`) files a `main-red` issue
+    through the workflow's own `main-red` job, so a new advisory is worked before anything else
+    without anyone opening the Actions tab. An issue rather than a failed run's notification:
+    GitHub notifies of a failed scheduled run only the user who created the workflow or last
+    changed its cron line
+    ([notifications for workflow runs](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)),
+    here an agent's bot commit, not the owner.
+  - Both jobs assert their tool's result line (fail closed). A red `workflow-lint` in a run
+    dispatched on `main` and a red `audit` of `main` open a `main-red` issue.
   - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
     each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
     function of the PR's protected `.github/` files and the pinned zizmor alone, so it costs only
     PyPI availability and stops a human from merging a red workflow change. `audit` stays
-    advisory: its verdict changes with the advisory database rather than the PR, and a registry
-    outage would block every merge. Every change that can alter it (`pnpm-lock.yaml`,
-    `package.json`, `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for a human merge, who
-    sees a red `audit`; an advisory published later turns the next `main` run red. Any change to
-    the required checks also changes `.github/ruleset-main.json` (see "Ruleset drift" below).
+    advisory: its verdict changes with the advisory database rather than the PR, a registry
+    outage would block every merge, and a path-filtered workflow never reports on most PRs, which
+    a required check must ("If a workflow is skipped due to path filtering … checks associated
+    with that workflow will remain in a 'Pending' state",
+    [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)).
+    Every change that can alter its verdict (`pnpm-lock.yaml`, `package.json`,
+    `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for a human merge, who sees a red
+    `audit`; an advisory published later turns the next daily `audit` of `main` red. The three
+    required jobs run on every pull request: none has an `if:` that can be false there, since a
+    job skipped by its `if:` reports "Success" and does not block a merge even as a required check
+    ([Using conditions to control job execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)).
+    `tools/ci/workflows.test.mjs` holds that, and the per-event table below. Any change to the
+    required checks also changes `.github/ruleset-main.json` (see "Ruleset drift" below).
     From 2026-11-23 until 2026-12-01 Actions runs none of them and the owner merges every PR
     through the admin bypass after a local stand-in for them (override in `overrides` of
     `.trellis/policy.json`; "This repo vs. the product", "Actions out of minutes").
+  - **Which event runs which job (#357).** The test evaluates every `if:` and `needs:` of the
+    workflows as GitHub does (`tools/ci/workflow-sim.mjs`, `workflow-expr.mjs`,
+    `workflow-yaml.mjs`; no YAML dependency, the `actions-pinned` grammar keeps the files simple):
+
+    | `gate.yml` run          | `gate` | `gate-exec` | `workflow-lint` | `main-red`             |
+    | ----------------------- | ------ | ----------- | --------------- | ---------------------- |
+    | pull request            | runs   | runs        | runs            | never                  |
+    | push to `main`          | runs   | skipped     | skipped         | when `gate` fails      |
+    | dispatch on `main`      | runs   | runs        | runs            | when any of them fails |
+    | dispatch on another ref | runs   | runs        | runs            | never                  |
+
+    A push to `main` runs only the static `gate`: the ruleset requires a branch that is up to date
+    with `main` and merges by squash, so the merge commit's tree is the PR head's, which
+    `gate-exec` and `workflow-lint` tested minutes before. `gate` stays, judged by the pushed
+    commit's own `tools/`, to notice a `main` that is red for a reason outside any PR (a judge
+    that changed on the default branch); `main-red` needs all three jobs, and a skipped one is no
+    failure (`failure()` is true when "any ancestor job fails",
+    [expressions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions)).
+    **What that gives up:** a flaky or runner-dependent failure of the tests or proofs on `main`
+    after a merge is no longer seen there, only in the next PR's run; and a merge through the
+    admin bypass (not up to date, or with failed checks) is not tested on `main` at all. After
+    such a merge the owner runs the full set on `main` by hand: `gh workflow run gate --ref main`
+    (`workflow_dispatch`; a red run opens a `main-red` issue). A dispatched run has no pull
+    request: `gate` judges the ref with its own `tools/` and skips the coverage step;
+    `gate-exec` checks out the branch by name (`github.ref`), so `rerun --check` re-runs the proofs
+    of a ticket branch and re-runs nothing on any other. Pushes and dispatched runs are
+    separate concurrency groups (`gate-<event>-<ref>`), so a merge does not cancel the owner's run.
+    Measured on 2026-11-23 (138 `gate.yml` runs, each job's duration rounded up to whole minutes
+    as GitHub bills it): a successful push run took 8.3 billed minutes on average (`gate-exec`
+    4.8, `gate` 1.5, `audit` 1, `workflow-lint` 1) and now takes `gate`'s 1.5; a pull-request run
+    10.0, now 9.0 without `audit`. At that day's volume (96 pull-request runs, 84 of them
+    successful and 95 with an `audit` job, and 42 pushes) that is 382 of the workflow's 1,254
+    billed minutes a day (push runs: `gate-exec` 203, `audit` 42, `workflow-lint` 42; PR runs:
+    `audit` 95), less about 5 for the daily audits. **Dependency cache.** `gate-exec`'s
+    `setup-node` cache (`cache: pnpm`, keyed by the lockfile's hash and restored by that exact key
+    only) was saved on `main` by every push run, where every PR could restore it; now no run on
+    `main` saves it after a lockfile change (a dispatched one does), so each PR's first `gate-exec`
+    run installs without it and saves its own entry of about 39 MB. That costs no billed minute:
+    on 2026-11-23 the install took 4 s without a cache (`gate`'s `Install pr/`) and 3 to 4 s plus
+    4 s of restoring with it (`gate-exec`), so no job refreshes it.
 - **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
   `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
   through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that loads only Node
@@ -828,10 +893,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     on `edited`, so a PR retargeted to `main` is judged again instead of keeping a verdict from a
     run against another base branch.
   - **`gate-exec`** checks out the PR head, installs it the same way (with the dependency cache),
-    runs `pnpm gate --phase exec --durations` and, on pull requests,
-    `node tools/evidence.mjs rerun --check`.
-    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. On pull
-    requests, between the exec gate and the evidence re-run,
+    runs `pnpm gate --phase exec --durations` and `node tools/evidence.mjs rerun --check`, on pull
+    requests and dispatched runs only (#357: not on a push to `main`, see "Which event runs which
+    job" above).
+    No step gets a token. It is a required check, next to `gate` and `workflow-lint`. Between the
+    exec gate and the evidence re-run,
     `pnpm exec playwright install --with-deps --only-shell chromium` fetches the browser for proofs
     (#156): Chrome Headless Shell and FFmpeg (video) from Playwright's CDN, at the builds the exact
     `playwright` root devDependency names (the lockfile pins the version, the version pins the
@@ -1448,10 +1514,11 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   changes something it depends on away from the branch's hunks, and no reviewer reads the merged
   file again. What still catches a bad combination: `gate-exec` re-runs every proof on the PR head,
   and the ruleset requires the branch to be up to date, so that head contains `main`'s tip and is
-  the tree the squash merge produces; the push run on `main` runs the static gate and the tests but
-  no proof (the `evidence` check skips on `main`), and a red run there opens a `main-red` issue; a
-  conflict or an edit within 3 lines of a hunk still asks for a re-review. A bypass merge does not
-  enforce "up to date". `sourceHash` (the whole tree) is still written and format-checked but
+  the tree the squash merge produces; the push run on `main` runs only the static gate (#357), and
+  a red run there opens a `main-red` issue; a conflict or an edit within 3 lines of a hunk still
+  asks for a re-review. A bypass merge does not enforce "up to date": after one the owner runs
+  `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
+  `sourceHash` (the whole tree) is still written and format-checked but
   compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
   optional `changeHash`, which the product keeps as read (#192). `rerun` keeps a run
   byte-identical while its `changeHash` is current and the key a new record gets, its exit code
@@ -1528,7 +1595,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   a review took place on the current diff and that its findings were answered; it cannot prove
   that the review was good, that the reviewer was really a different agent, or that the author
   copied every finding. Those rest on the skill and the human reading the PR's `## Review` section.
-- **Red main line.** A failing `gate`, `gate-exec`, `audit` or `workflow-lint` run on `main` opens
+- **Red main line.** A failing `gate` run on a push to `main`, a failing `gate`, `gate-exec` or
+  `workflow-lint` in a `gate.yml` run dispatched on `main`, and a failing daily or dispatched
+  `audit` of `main` (`audit.yml`) open
   a `main-red` issue; `node tools/ticket.mjs next` returns it before any other ticket. Only an
   issue the Actions bot filed counts (`trustedMainRed`): a `main-red` label set by anyone else
   lifts no `start` rule.
@@ -1979,7 +2048,7 @@ followed.
   and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
   build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
   flat config no `.gitignore`). A fixture's lockfile is audited by the `audit` job of
-  `fixtures.yml`, not by `gate.yml`'s `audit` (see "CI job `audit`" below).
+  `fixtures.yml`, not by `audit.yml`'s `audit` (see "CI job `audit`" below).
 - **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
   at any depth), `lint` sees only the fixture's `.js`, `.mjs` and `.cjs` files (`smoke.mjs`, the
   bundler config, the Next.js route handler, Electron's `main.js`, `preload.cjs` and
@@ -2028,7 +2097,10 @@ followed.
   folder the `discover` job lists, so a new fixture is audited without an edit. It runs
   `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
   lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
-  `fixtures`, no dependency step and no cache; 10 minutes. An advisory that does not apply is
+  `fixtures`, no dependency step and no cache; 10 minutes. Since #357 a second schedule,
+  `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
+  run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
+  before; with three fixtures about 4 billed minutes a day. An advisory that does not apply is
   ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
   closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
   after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
@@ -2038,7 +2110,7 @@ followed.
   line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
   still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
   but only the owner can change what a fixture installs, and a fixture is never shipped, so its
-  advisory must not stop the board. The weekly run shows advisories published while no fixture
+  advisory must not stop the board. The daily runs show advisories published while no fixture
   changes, in the Actions tab only.
 - **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
   without a fixture install. So a fixture ticket's proofs check what needs only the root install:
@@ -2284,6 +2356,11 @@ divided by all runs; above 2 % it blocks promotion (level 2, "Maturity levels").
   unfinished attempts are not counted; `pull_request_target` runs are left out (they run the base
   branch's workflow; here `protected-paths`, red by design whenever a PR touches a protected
   path), and so are `schedule`, `workflow_dispatch` and the like (they belong to no change).
+  Since #357 a push to `main` runs only the static `gate` job of `gate.yml`, and `audit` runs in
+  its own path-filtered workflow: a flaky test or proof shows only in pull-request attempts, and
+  a push attempt, still counted, can flake only in the static checks. The sample of flake-prone
+  attempts gets smaller (on 2026-11-23, 84 of the 126 successful `gate.yml` attempts ran the
+  tests), not the count of attempts.
 - **Flaky attempt**: the counted attempts of the runs with the same `workflow`, `event` and
   `headSha` are put in the order they ran (run `createdAt`, run `id`, attempt number); a
   `success` right after a `failure` in that order is flaky: a re-run attempt of the run, or a
@@ -2509,7 +2586,10 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
   only its built-in "Item closed → Done" still runs). The `main` ruleset requires one approval and the
   code owner's review (#129): the `protected-paths` job's bot approval fills the count for PRs
   that need no human, the owner approves the App's protected PRs as code owner and merges them,
-  and he merges protected PRs he authored himself through the pull-request-only admin bypass. A
+  and he merges protected PRs he authored himself through the pull-request-only admin bypass.
+  Such a merge may be behind `main` or skip failed checks, and a push to `main` runs only the
+  static `gate` (#357), so after it he runs `gh workflow run gate --ref main` (the full set on
+  the merged tree; a red run opens a `main-red` issue). A
   team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
   agent that bypasses the launcher on purpose can still use it ("Still exposed").
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
@@ -2541,7 +2621,8 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
   included minutes are used up: about 630 workflow runs in November, 247 of them on 2026-11-23,
   and a `gate` run bills about 10 minutes. The owner decided the same evening not to raise the
   budget. Until the minutes reset on 2026-12-01, `gate`, `gate-exec` and `workflow-lint` fail on
-  every PR without running a step, and so do `protected-paths`, `audit` and the other jobs. No PR
+  every PR without running a step, and so do `protected-paths` and the other jobs (`audit` too,
+  where a lockfile PR or its daily schedule starts it, #357). No PR
   merges by itself: the App is no bypass actor, and the `protected-paths` bot approval is an
   Actions job. The owner merges each PR through the pull-request-only admin bypass instead, after
   the local verification below. That is the override in `overrides` of `.trellis/policy.json`
@@ -2591,5 +2672,8 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
     checked runs its own checks.
   - **How it ends.** On or after 2026-12-01 the first PR runs CI again. #362 removes the entry from
     `overrides` once `main` has one green `gate` and `gate-exec` run on a commit merged after that
-    date, and lists the commits merged under the override so that their first CI run is looked at.
+    date (since #357 a push to `main` runs only `gate`, so that run is the one
+    `gh workflow run gate --ref main` starts, the check for any bypass merge: "Gate architecture",
+    "Which event runs which job"), and lists the commits merged under the override so that their
+    first CI run is looked at.
     The entry's `until` makes no check fail by itself ("Maturity levels", Override).

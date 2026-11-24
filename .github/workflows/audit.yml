@@ -1,0 +1,127 @@
+# Dependency audit of the root lockfile against the npm advisory database (docs/architecture.md,
+# "Gate architecture", job `audit`): no install, no token. A workflow of its own so a path filter
+# can choose the pull requests: only one that changes what pnpm resolves or how it audits gets a
+# run; any other leaves nothing pending, since `audit` is not a required check. The advisory
+# database changes without a push, so main is audited once a day; a red run on main files a
+# main-red issue: GitHub notifies of a failed scheduled run only the user who created the workflow
+# or last changed its cron line, here an agent's bot commit, not the owner.
+name: audit
+
+on:
+  pull_request:
+    paths:
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "packages/*/package.json"
+      - "pnpm-workspace.yaml"
+      - ".npmrc"
+      - ".github/workflows/audit.yml"
+  # Scheduled workflows run on the default branch only.
+  schedule:
+    - cron: "7 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only pull-request runs cancel each other: the daily run and a dispatched one keep their verdict.
+concurrency:
+  group: audit-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    # pnpm tries the audit endpoint three times, 10 s and 1 min apart; a hanging endpoint costs up
+    # to its 60 s fetch timeout per try, about 4 minutes in all, before pnpm reports no result.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Fail closed, and tell a finding from no report: red with the severity counts when pnpm
+      # exits non-zero after its `Severity:` line (its table above names package, advisory and
+      # GHSA link); red without a finding when it exits non-zero without one (registry or audit
+      # endpoint unreachable); red when it exits 0 without a summary line.
+      - name: pnpm audit
+        shell: bash
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          status=0
+          pnpm audit --audit-level high 2>&1 | tee "$RUNNER_TEMP/audit.txt" || status=$?
+          summary=$(grep -E '^(No known vulnerabilities found|Severity: )' "$RUNNER_TEMP/audit.txt" | tail -n 1 || true)
+          if [ "$status" -ne 0 ] && [[ "$summary" == Severity:* ]]; then
+            echo "::error::pnpm audit reports advisories at high or above ($summary); the table above names each package and advisory"
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::pnpm audit exited $status without a report, so no finding: the registry or its audit endpoint did not answer, or pnpm failed (its message is above)"
+            exit 1
+          fi
+          if [ -z "$summary" ]; then
+            echo "::error::pnpm audit exited 0 without its summary line"
+            exit 1
+          fi
+
+  # A red audit of main (the daily run or one dispatched on main) files a main-red issue, which
+  # `node tools/ticket.mjs next` returns before any other ticket. Pull requests see the red check.
+  # The script is the one of gate.yml's main-red with this workflow's title and body: change both.
+  main-red:
+    needs: [audit]
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open a main-red issue unless one is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: "audit: ${{ needs.audit.result }}"
+        run: |
+          open=$(gh issue list --label main-red --state open --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "A main-red issue is already open."
+            exit 0
+          fi
+          gh label create main-red --color B60205 --description "main is red; fix before anything else" --force
+          {
+            echo "## Goal"
+            echo
+            echo "The dependency audit failed on main at $SHA: $RUN_URL ($RESULTS). The run's error line says whether pnpm reported an advisory at high or above (its table names package, advisory and patched versions) or gave no report (then nothing in the repo needs to change). Make main green again; the owner confirms with \`gh workflow run audit --ref main\` after the merge, since the audit needs the network and proofs re-run without it."
+            echo
+            echo "## Proof criteria"
+            echo
+            echo "- [ ] **P1** Each advisory the run names is fixed or ignored, offline so CI can re-run it: \`grep -c '<package>@<vulnerable version>' pnpm-lock.yaml\` prints 0 (upgraded), or \`grep -c '<GHSA id>' pnpm-workspace.yaml\` prints 1 (listed under \`auditConfig.ignoreGhsas\` with its reason, when it does not apply)."
+            echo "- [ ] **P2** \`pnpm gate --phase static\` exits 0."
+            echo
+            echo "## Scope"
+            echo
+            echo "- \`**\` whatever the failing run names"
+            echo
+            echo "## PRD"
+            echo
+            echo "process"
+            echo
+            echo "## Blocked by"
+            echo
+            echo "none"
+            echo
+            echo "## Playbook"
+            echo
+            echo "bugfix"
+          } > "$RUNNER_TEMP/body.md"
+          gh issue create --title "main is red: audit at ${SHA:0:7}" --label main-red --body-file "$RUNNER_TEMP/body.md"
