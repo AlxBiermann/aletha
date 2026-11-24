@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/features/counter.md:23 missing section "## Gotchas"
+verify lint: 1 finding(s) in verify-ok

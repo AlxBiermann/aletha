@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-renamed/SKILL.md:2 name "verify-ok" must equal the folder name "verify-renamed"; rename one of them
+verify lint: 1 finding(s) in verify-renamed
