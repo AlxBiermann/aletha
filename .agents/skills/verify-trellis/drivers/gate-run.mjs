@@ -236,21 +236,25 @@ const SECONDS = / \((\d+\.\d) s\)$/;
 /**
  * `args` once more with `--durations`: the same exit code, every status line (the lines before the
  * first blank one) ends with its seconds, those of the `zero` ids (skipped or not run) with
- * `(0.0 s)`, and without the seconds the output is `plain`, the report without the flag.
+ * `(0.0 s)`, and with the seconds taken off the status lines only, the output is `plain`, the
+ * report without the flag (so seconds anywhere else fail).
  */
 function expectDurations({ label, args, cwd, exit, plain, zero = [] }) {
   const timed = [...args, "--durations"];
   const { code, out } = trellis(timed, cwd);
   console.log(`## ${label}\n$ trellis ${timed.join(" ")}   (cwd: temp copy)\n${out}exit ${code}`);
   const problems = code === exit ? [] : [`expected exit ${exit}, got ${code}`];
-  for (const line of out.slice(0, out.indexOf("\n\n")).split("\n")) {
+  const end = out.indexOf("\n\n");
+  const status = out.slice(0, end).split("\n");
+  for (const line of status) {
     const seconds = SECONDS.exec(line)?.[1];
     if (seconds === undefined) problems.push(`no seconds on "${line}"`);
     else if (zero.includes(line.split(" ")[1]) && seconds !== "0.0") {
       problems.push(`expected (0.0 s) on "${line}"`);
     }
   }
-  if (out.replace(new RegExp(SECONDS.source, "gm"), "") !== plain) {
+  const stripped = status.map((line) => line.replace(SECONDS, "")).join("\n") + out.slice(end);
+  if (stripped !== plain) {
     problems.push("without the seconds the output differs from the report without --durations");
   }
   if (problems.length > 0) throw new DriveFailure(`${label}: ${problems.join("; ")}`);
