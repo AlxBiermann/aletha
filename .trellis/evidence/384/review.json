@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 384,
+  "reviewer": "omp task Ticket384.Review384",
+  "changedHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/384/summary.md",
+      "line": 3,
+      "summary": "The summary says merging 'changes nothing you can observe' and that the static gate is unchanged, and the #413 entry (line 9) mentions only `trellis verify lint`. But #413 rewrote the shared frontmatter parser in `packages/core/src/feature-map.ts`, so the vendored `map lint` (gate check `feature-map`) now passes `>`/`|` block scalars and one-level nested maps that the old bundle rejected. In a probe copy, a map with `status: >` / `  verified` gave the old bundle exit 1 with 2 findings and the new bundle `map lint ok: 26 file(s)`, exit 0. Fix: name this widening under #413 in Changes, and limit the 'nothing observable' sentence to the current tree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/384/summary.md",
+      "line": 9,
+      "summary": "The summary says the #415 proof environment 'also drops `TRELLIS_APP_CONFIG`'. The source (`packages/cli/src/evidence/proof.ts`, `NO_APP_CONFIG`) instead sets it to `/dev/null/trellis-agent-app.json`, and its comment says dropping is not enough; fix the wording (also in line 12).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/384/summary.md",
+      "line": 10,
+      "summary": "In `## Changes`, the bullets at lines 7, 8, 10 and 11 hold verification records (hashes, ESLint counts, the stop-hook comparison), not one behaviour each as the work-ticket skill asks. Move those details to `Risks and deviations` or shorten them so the list leads with what changes.",
+      "resolution": "fixed"
+    }
+  ]
+}
