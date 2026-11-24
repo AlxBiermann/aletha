@@ -102,7 +102,9 @@ status: verified
   of pull requests with their reviews and review threads from the GitHub API and touches no
   queue. Its own map: `correct-fetch.md`.
 - `correct propose` validates a class proposal and runs its check in temporary copies of the cited
-  commit and of the working tree; it never writes the queue. Its own map: `correct-propose.md`.
+  commit (an ancestor of `HEAD`, or a pull request commit read from the bundle the proposal
+  carries into a temporary repository) and of the working tree; it never writes the queue or the
+  repository. Its own map: `correct-propose.md`.
 
 ## How to get to it (user POV)
 

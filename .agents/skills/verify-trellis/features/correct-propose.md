@@ -16,13 +16,15 @@ status: verified
   checks one class proposal, by convention `.trellis/proposals/<class>.json`; `<file>`, `--file`
   and `--transcripts` are relative to the working directory, the queue defaults to
   `.trellis/corrections.jsonl` at the git repository root (a missing queue is empty). It reads
-  git only (`rev-parse`, `merge-base --is-ancestor`, `ls-files`, `archive`) and never writes the
+  git only (`rev-parse`, `merge-base`, `ls-files`, `log`, `archive`, and for a pull request commit
+  `bundle verify` and `bundle unbundle` into a temporary repository) and never writes the
   repository or the queue.
 - The file is JSON, schema 1, strict at every level (an unknown key is named with its path,
   `(root)` for the top level): `class` (kebab-case, not `unclassified` or `dismissed`), `level`
   (`architecture`, `type`, `lint`, `ci`, `test`; no `doc`), `sources` (non-empty, no string twice),
-  `failsAt` (`commit`: 40 or 64 lowercase hex digits; `source`), `check` (`command`; `files`, may
-  be empty, no path twice; `setup` or null; both commands non-blank, one line, no NUL) and `rule`
+  `failsAt` (`commit`: 40 or 64 lowercase hex digits; `source`; optional `pullRequest`, below),
+  `check` (`command`; `files`, may be empty, no path twice; `setup` or null; both commands
+  non-blank, one line, no NUL) and `rule`
   (non-blank). Problems with the file itself exit 1 before git is asked, each with its own message:
   a missing file `correct propose: cannot read <file>: no such file`, invalid JSON
   `correct propose: <file> is not valid JSON (…)`, a schema problem
@@ -51,6 +53,28 @@ status: verified
   With `--no-run` the next line is `check not run (--no-run)`, exit 0, nothing copied or written;
   `--no-run` with `--transcripts` refuses first
   (`correct propose: --transcripts needs a run; drop --no-run or --transcripts`).
+- `failsAt.pullRequest` (`{ "number": <n>, "bundle": "<path>" }`; `number` a positive whole
+  number, `bundle` non-blank, no other key) cites a commit of pull request `<n>` from a git bundle
+  instead of an ancestor of `HEAD`. The bundle path is refused like a check file, as
+  `failsAt.pullRequest.bundle: <path> …`, and also when it
+  `is <size> bytes, more than 1048576 (1 MiB); bundle only the pull request's commits`. Then
+  (also with `--no-run`) the bundle is read into a temporary bare repository (`init --template=`,
+  the repository's objects through `objects/info/alternates`, no inherited `GIT_*`) with
+  `git bundle verify` and `git bundle unbundle`; the repository's objects and refs never change.
+  Every problem is named at once, after `… refused; check not run`:
+  `failsAt.pullRequest.bundle: <path> does not verify: <git's message>` (`cannot be read: …`),
+  `… has no refs/pull/<n>/head (it holds <refs>)`,
+  `failsAt.commit: <sha> is not refs/pull/<n>/head of the bundle or one of its ancestors`,
+  `… is an ancestor of HEAD; cite it without failsAt.pullRequest`,
+  `… shares no history with HEAD`,
+  `failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#<n>), as the pull request's squash merge would`,
+  and, for a review record `failsAt.source` of ticket `<N>`,
+  `failsAt.pullRequest.number: <sha>, the squash merge of #<n>, does not close #<N>, the ticket of failsAt.source (no line "Closes #<N>")`;
+  the `fix:` line names how to make the bundle. Accepted, the first line ends
+  `cites <commit>, a commit of pull request #<n> merged as <squash>, from <path> (head <sha>)`,
+  followed by `compare: git bundle list-heads <path> refs/pull/<n>/head` and
+  `compare: git ls-remote origin refs/pull/<n>/head`; the copy of the cited commit comes from
+  `git archive` in the temporary repository.
 - Otherwise one `trellis-propose-*` directory under the OS temp directory holds two copies, made
   before anything runs: `fails-at/`, the files of `failsAt.commit` from `git archive` (a tar file
   next to it, removed again) with only `check.files` copied over them from the working tree; and
@@ -110,6 +134,10 @@ prints `2 occurrences (AlxBiermann/trellis#167, AlxBiermann/trellis#200)`,
 `the check exits 0 at 5cae8c7…; it must fail at the cited failure` (#210 was a late signal
 handler, #215). `one-occurrence.json` (the queue as it was, #167 alone) is refused with
 `1 occurrence`, `doc-level.json` with `level`.
+The walk-through's `fixtures/corrections/walkthrough/detector-misses-equivalent-form.json` cites
+`59ccd5a…`, the commit of PR #100 the review saw, from `pr-100.bundle` next to it: with the queue
+of `7db02c9` plus `triaged.jsonl` it prints `merged as de8b0b4…`, the two `compare:` lines,
+`fails at 59ccd5a…: exit 1`, `passes on the working tree: exit 0` and `valid`.
 
 ## Driving it with the CLI harness
 
@@ -119,19 +147,24 @@ Run `node .agents/skills/verify-trellis/scripts/drive.mjs correct-propose`. It c
 `guard-parses-shell-loosely` class with one entry enforced by `hook:command-guard`, two
 `unclassified` reverts, and `checks/evidence.mjs`, which exits 0 only where `.trellis/evidence`
 exists) into a `trellis-verify-*` temp directory and commits it with fixed dates and identity:
-`base` holds the queue only, a commit `side` on another branch, and `head` on `main` adds
-`.trellis/evidence/1/evidence.json`; `checks/evidence.mjs` stays untracked, so `base`'s copy gets
-it only as a check file. It writes fourteen proposals untracked under `.trellis/proposals/` and
-asserts the exact output and exit code of each, with the copies in a `TMPDIR` of its own: the
-valid proposal and the same class with the proposal's own rule (fail at `base`, pass now,
-`valid`), a source not queued, a foreign rule, two sources of one pull request (`1 occurrence`),
-`failsAt` unknown, on `side` and `head` itself, a check file `../evidence.mjs`, the reserved class
-`unclassified`, a check that fails on the working tree too, a failing setup, a command not found
-(exit 127) and a `sleep 30` under `--timeout 1`. After every run git status (ignored and untracked
-files included), every ref, `HEAD`, the worktree list (one entry) and the queue's bytes are as
-before and no copy is left. Then a run whose check sleeps gets SIGTERM: `propose` ends by it, the
-sleep is gone, the same holds. `report` then prints exactly `missing-evidence 2` and the triage
-line.
+`base` holds the queue only, a commit `side` on another branch, and `head` on `main`
+(`head: the squash merge of pull request 3 (#3)`) adds `.trellis/evidence/1/evidence.json`;
+`checks/evidence.mjs` stays untracked, so `base`'s copy gets it only as a check file. Pull request
+3 is made in a clone at `base` (`pr`, then `prHead` under `refs/pull/3/head`) and reaches the
+repository only as the untracked `bundles/pr-3.bundle` (`main..refs/pull/3/head`). It writes
+sixteen proposals untracked under `.trellis/proposals/` and asserts the exact output and exit code
+of each, with the copies in a `TMPDIR` of its own: the valid proposal and the same class with the
+proposal's own rule (fail at `base`, pass now, `valid`), a source not queued, a foreign rule, two
+sources of one pull request (`1 occurrence`), `failsAt` unknown, on `side` and `head` itself, a
+check file `../evidence.mjs`, the reserved class `unclassified`, `pr` cited as a commit of pull
+request 3 from the bundle (fails at `pr`, passes now, `valid`, with the two `compare:` lines), the
+same bundle cited for pull request 6 (no `refs/pull/6/head`, no `(#6)` on `HEAD`), a check that
+fails on the working tree too, a failing setup, a command not found (exit 127) and a `sleep 30`
+under `--timeout 1`. After every run git status (ignored and untracked files included), every
+ref, `HEAD`, the worktree list (one entry), `git count-objects -v` (the bundle never enters the
+object store) and the queue's bytes are as before and no copy is left. Then a run whose check
+sleeps gets SIGTERM: `propose` ends by it, the sleep is gone, the same holds. `report` then prints
+exactly `missing-evidence 2` and the triage line.
 
 ## Gotchas
 
@@ -142,6 +175,10 @@ line.
 - A SHA is recognised only at 40 or 64 hex digits; a short SHA is a source of its own.
 - `failsAt.commit` must be in the local history: a shallow clone refuses a commit older than its
   depth as `not a commit of this repository`. CI's `gate-exec` checks out with `fetch-depth: 0`.
+- A pull request commit needs `HEAD`'s squash merge `… (#<n>)` on its first-parent history: a
+  pull request merged by a merge commit or a rebase has no such subject and is refused. The
+  offline checks cannot show that the bundle's commits were ever on GitHub; the two `compare:`
+  lines are for the owner, who runs them before merging the proposal.
 - The proposal's `rule` may already sit on entries of the class: a proposal stays valid after its
   correction shipped and the entries got that rule.
 - The copy of the cited commit is what `git archive` gives: `export-ignore` and `export-subst`
