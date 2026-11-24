@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "disarmAutoMerge reads the request once, cancels only what is pending, prints the line naming who armed it and the next step, degrades on a failed read without refusing, refuses a failed cancel with the request still there",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/disarm.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +10 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/264/P1.txt",
+      "sourceHash": "d23af9bc041fb73ca0f3eacdf0e672d63d6d885044cbea330871107dc96b34af",
+      "changeHash": "14884f8841a23d91d1341d719da27925b69fb4d1f2afb570dd9aa966445f4709"
+    },
+    {
+      "id": "P2",
+      "claim": "the cancel line names PR, who and reason for each site, and is null for none",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket.test.mjs -t 'cancelled auto-merge line'",
+      "expectExit": 0,
+      "expectOutput": "Tests +5 passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/264/P2.txt",
+      "sourceHash": "d23af9bc041fb73ca0f3eacdf0e672d63d6d885044cbea330871107dc96b34af",
+      "changeHash": "14884f8841a23d91d1341d719da27925b69fb4d1f2afb570dd9aa966445f4709"
+    },
+    {
+      "id": "P3",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/264/P3.txt",
+      "sourceHash": "d23af9bc041fb73ca0f3eacdf0e672d63d6d885044cbea330871107dc96b34af",
+      "changeHash": "14884f8841a23d91d1341d719da27925b69fb4d1f2afb570dd9aa966445f4709"
+    }
+  ]
+}
