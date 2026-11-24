@@ -31,20 +31,50 @@ export interface FeatureMapDrift {
 /** Whether a repo-relative POSIX path matches a glob; injected so `core` needs no Node builtins. */
 export type GlobMatcher = (path: string, glob: string) => boolean;
 
-interface RequiredSection {
+/** An H2 section a Markdown contract file must have: its name in findings, the titles it takes. */
+export interface RequiredSection {
   label: string;
   matches: (title: string) => boolean;
 }
 
-/** The four H2 sections every feature-map file has, in this order. */
-const REQUIRED_SECTIONS: readonly RequiredSection[] = [
-  { label: "Sub-features", matches: (t) => t === "Sub-features" },
-  { label: "How to get to it (user POV)", matches: (t) => t === "How to get to it (user POV)" },
-  { label: "Driving it with …", matches: (t) => /^Driving it with \S/.test(t) },
-  { label: "Gotchas", matches: (t) => t === "Gotchas" },
-];
+/**
+ * The shape of a Markdown file with frontmatter that a lint checks: the frontmatter schema, the
+ * H2 sections it has exactly, in this order, none empty, and how findings name the file kind.
+ */
+export interface MarkdownContract<T> {
+  frontmatter: z.ZodType<T>;
+  sections: readonly RequiredSection[];
+  /** Names the file kind in "unexpected section", for example "a feature map". */
+  kind: string;
+}
 
-const SECTION_ORDER = REQUIRED_SECTIONS.map((s) => `"## ${s.label}"`).join(", ");
+/** What `lintMarkdownContract` found: the parsed frontmatter (null on any frontmatter finding). */
+export interface MarkdownLint<T> {
+  data: T | null;
+  /** The frontmatter keys as parsed, before the schema; null when the block is missing. */
+  fields: Readonly<Record<string, unknown>> | null;
+  /** 1-based line of each frontmatter key. */
+  keyLines: ReadonlyMap<string, number>;
+  /** Sorted by line. */
+  findings: FeatureMapFinding[];
+}
+
+/** A section whose title is exactly `label`. */
+export function exactSection(label: string): RequiredSection {
+  return { label, matches: (title) => title === label };
+}
+
+/** The frontmatter and the four H2 sections every feature-map file has, in this order. */
+const FEATURE_MAP: MarkdownContract<z.infer<typeof frontmatterSchema>> = {
+  frontmatter: frontmatterSchema,
+  sections: [
+    exactSection("Sub-features"),
+    exactSection("How to get to it (user POV)"),
+    { label: "Driving it with …", matches: (t) => /^Driving it with \S/.test(t) },
+    exactSection("Gotchas"),
+  ],
+  kind: "a feature map",
+};
 
 const FRONTMATTER_KEY = "frontmatter";
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -206,9 +236,22 @@ interface Section {
 
 /** Validates one feature-map file given its text; returns its findings sorted by line. */
 export function lintFeatureMap(text: string): FeatureMapFinding[] {
+  return lintMarkdownContract(text, FEATURE_MAP).findings;
+}
+
+/**
+ * Lints a Markdown file with frontmatter against `contract`: the frontmatter subset parser and
+ * schema, the required H2 sections (missing, unexpected, duplicate, out of order, empty), and
+ * placeholders outside code (`TODO`, `TBD`, angle-bracket markers), each at its line.
+ */
+export function lintMarkdownContract<T>(
+  text: string,
+  contract: MarkdownContract<T>,
+): MarkdownLint<T> {
   const lines = splitLines(text);
   const fm = parseFrontmatter(lines);
-  const findings = [...fm.findings, ...validateFrontmatter(fm, frontmatterSchema).findings];
+  const validated = validateFrontmatter(fm, contract.frontmatter);
+  const findings = [...fm.findings, ...validated.findings];
 
   const sections: Section[] = [];
   let fence: string | null = null;
@@ -232,19 +275,34 @@ export function lintFeatureMap(text: string): FeatureMapFinding[] {
       continue;
     }
     if (inBody && line.trim() !== "") markContent(sections);
-    const current = sections.at(-1);
-    for (const match of line.replace(INLINE_CODE, "").matchAll(PLACEHOLDER)) {
-      const message = `placeholder "${match[0]}"`;
-      findings.push(
-        !inBody
-          ? { line: i + 1, key: FRONTMATTER_KEY, message }
-          : { line: i + 1, section: current?.title ?? "(before the first section)", message },
-      );
-    }
+    findings.push(...placeholders(line, i + 1, inBody ? sections : null));
   }
 
-  findings.push(...checkSections(sections, lines.length));
-  return findings.sort((a, b) => a.line - b.line);
+  findings.push(...checkSections(sections, lines.length, contract));
+  return {
+    data: validated.data,
+    fields: fm.data,
+    keyLines: fm.keyLines,
+    findings: findings.sort((a, b) => a.line - b.line),
+  };
+}
+
+/** Placeholders in one line outside inline code; `sections` is null in the frontmatter. */
+function placeholders(
+  line: string,
+  lineNumber: number,
+  sections: readonly Section[] | null,
+): FeatureMapFinding[] {
+  return [...line.replace(INLINE_CODE, "").matchAll(PLACEHOLDER)].map((match) => {
+    const message = `placeholder "${match[0]}"`;
+    return sections === null
+      ? { line: lineNumber, key: FRONTMATTER_KEY, message }
+      : {
+          line: lineNumber,
+          section: sections.at(-1)?.title ?? "(before the first section)",
+          message,
+        };
+  });
 }
 
 function markContent(sections: Section[]): void {
@@ -252,16 +310,22 @@ function markContent(sections: Section[]): void {
   if (current) current.hasContent = true;
 }
 
-function checkSections(sections: readonly Section[], lastLine: number): FeatureMapFinding[] {
+function checkSections<T>(
+  sections: readonly Section[],
+  lastLine: number,
+  contract: MarkdownContract<T>,
+): FeatureMapFinding[] {
+  const required = contract.sections;
+  const order = required.map((s) => `"## ${s.label}"`).join(", ");
   const findings: FeatureMapFinding[] = [];
-  const matched: Section[][] = REQUIRED_SECTIONS.map(() => []);
+  const matched: Section[][] = required.map(() => []);
   for (const section of sections) {
-    const index = REQUIRED_SECTIONS.findIndex((r) => r.matches(section.title));
+    const index = required.findIndex((r) => r.matches(section.title));
     if (index === -1) {
       findings.push({
         line: section.line,
         section: section.title,
-        message: `unexpected section "## ${section.title}"; a feature map has exactly ${SECTION_ORDER}`,
+        message: `unexpected section "## ${section.title}"; ${contract.kind} has exactly ${order}`,
       });
     } else {
       matched[index]?.push(section);
@@ -274,7 +338,7 @@ function checkSections(sections: readonly Section[], lastLine: number): FeatureM
       });
     }
   }
-  REQUIRED_SECTIONS.forEach((required, index) => {
+  required.forEach((requiredSection, index) => {
     const found = matched[index] ?? [];
     for (const duplicate of found.slice(1)) {
       findings.push({
@@ -287,8 +351,8 @@ function checkSections(sections: readonly Section[], lastLine: number): FeatureM
     const next = matched.slice(index + 1).find((m) => m.length > 0)?.[0];
     findings.push({
       line: next?.line ?? Math.max(lastLine, 1),
-      section: required.label,
-      message: `missing section "## ${required.label}"`,
+      section: requiredSection.label,
+      message: `missing section "## ${requiredSection.label}"`,
     });
   });
   const firsts = matched.flatMap((m) => m.slice(0, 1));
@@ -298,7 +362,7 @@ function checkSections(sections: readonly Section[], lastLine: number): FeatureM
       findings.push({
         line: section.line,
         section: section.title,
-        message: `section "## ${section.title}" is out of order; expected ${SECTION_ORDER}`,
+        message: `section "## ${section.title}" is out of order; expected ${order}`,
       });
     }
   });

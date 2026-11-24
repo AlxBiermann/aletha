@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+import { lintFeatureMap, lintVerifySkill, verifySkillTextFiles } from "./index.ts";
+import type { VerifySkillEntry, VerifySkillInput } from "./index.ts";
+
+const SKILL_MD = [
+  "---",
+  "name: verify-web",
+  "description: Drive the web app end to end. Use when verifying a change to it.",
+  "---",
+  "",
+  "# Verify the web app",
+  "",
+  "## Launch",
+  "",
+  "`app.mjs` starts the app.",
+  "",
+  "### Ports",
+  "",
+  "Port 0, so two runs fit side by side.",
+  "",
+  "## Doctor",
+  "",
+  "Run `trellis verify doctor`.",
+  "",
+  "## Drive",
+  "",
+  "Run `trellis verify drive <feature>`.",
+  "",
+  "## Evidence",
+  "",
+  "Capture the drive with `trellis evidence run`.",
+  "",
+  "## Cleanup",
+  "",
+  "Run `trellis verify cleanup`.",
+  "",
+  "## Helpers",
+  "",
+  "`trellis verify list`.",
+].join("\n");
+
+const README = [
+  "# Feature map",
+  "",
+  "This folder is the list. Each map `features/<id>.md` has a driver `drivers/<id>.mjs`.",
+  "",
+  "## Adding a feature",
+  "",
+  "Add the map and its driver.",
+].join("\n");
+
+const MAP = [
+  "---",
+  "covers:",
+  '  - "src/**"',
+  "last_verified: 2026-11-24",
+  "status: draft",
+  "---",
+  "",
+  "# login",
+  "",
+  "## Sub-features",
+  "",
+  "- Signs in.",
+  "",
+  "## How to get to it (user POV)",
+  "",
+  "Open the start page.",
+  "",
+  "## Driving it with trellis verify",
+  "",
+  "`trellis verify drive login`.",
+  "",
+  "## Gotchas",
+  "",
+  "- None so far.",
+].join("\n");
+
+const files = (...paths: string[]): VerifySkillEntry[] =>
+  paths.map((path) => ({ path, kind: "file" as const }));
+
+/** A valid `verify-web` skill with the feature `login`; `change` edits its parts. */
+function skill(change: Partial<VerifySkillInput> = {}): VerifySkillInput {
+  return {
+    folder: "verify-web",
+    entries: [
+      ...files("SKILL.md", "app.mjs"),
+      { path: "drivers", kind: "dir" },
+      ...files("drivers/login.mjs"),
+      { path: "features", kind: "dir" },
+      ...files("features/README.md", "features/login.md"),
+    ],
+    texts: { "SKILL.md": SKILL_MD, "features/README.md": README, "features/login.md": MAP },
+    ...change,
+  };
+}
+
+function withTexts(texts: Record<string, string>): VerifySkillInput {
+  return skill({ texts: { ...skill().texts, ...texts } });
+}
+
+function withEntries(change: (entries: VerifySkillEntry[]) => VerifySkillEntry[]) {
+  return skill({ entries: change([...skill().entries]) });
+}
+
+const lines = (input: VerifySkillInput) =>
+  lintVerifySkill(input).findings.map(
+    (f) => `${f.file}${f.line === null ? ":" : `:${String(f.line)}`} ${f.message}`,
+  );
+
+describe("lintVerifySkill", () => {
+  it("accepts a skill that keeps the contract and lists its features", () => {
+    expect(lintVerifySkill(skill())).toEqual({
+      name: "verify-web",
+      features: [{ id: "login", map: "features/login.md", driver: "drivers/login.mjs" }],
+      findings: [],
+    });
+  });
+
+  it("names the texts it needs: SKILL.md, the README and every map that is a file", () => {
+    const entries = [
+      ...skill().entries,
+      ...files("features/login.run.json", "references/web.md"),
+      { path: "features/linked.md", kind: "symlink", target: "login.md", outside: false } as const,
+    ];
+    expect(verifySkillTextFiles(entries)).toEqual([
+      "SKILL.md",
+      "features/README.md",
+      "features/login.md",
+    ]);
+  });
+
+  it("refuses a missing, an empty and an unexpected section of SKILL.md", () => {
+    const text = SKILL_MD.replace("## Cleanup\n\nRun `trellis verify cleanup`.\n\n", "")
+      .replace("## Doctor", "## Usage")
+      .replace("Run `trellis verify drive <feature>`.", "");
+    expect(lines(withTexts({ "SKILL.md": text }))).toEqual([
+      'SKILL.md:16 unexpected section "## Usage"; a verify skill\'s SKILL.md has exactly "## Launch", "## Doctor", "## Drive", "## Evidence", "## Cleanup", "## Helpers"',
+      'SKILL.md:20 empty section "## Drive"',
+      'SKILL.md:20 missing section "## Doctor"',
+      'SKILL.md:28 missing section "## Cleanup"',
+    ]);
+  });
+
+  it("refuses a placeholder outside inline code with the feature-map message", () => {
+    const text = `${SKILL_MD}\nStart it with <command>, TODO.\n`;
+    expect(lines(withTexts({ "SKILL.md": text }))).toEqual([
+      'SKILL.md:35 placeholder "<command>"',
+      'SKILL.md:35 placeholder "TODO"',
+    ]);
+  });
+
+  it("refuses a name that differs from the folder, a bad name and a description without Use when", () => {
+    expect(lines(skill({ folder: "verify-shop" }))).toEqual([
+      'SKILL.md:2 name "verify-web" must equal the folder name "verify-shop"; rename one of them',
+    ]);
+    const text = SKILL_MD.replace("name: verify-web", "name: web").replace("Use when", "For");
+    expect(lines(skill({ folder: "web", texts: { ...skill().texts, "SKILL.md": text } }))).toEqual([
+      "SKILL.md:2 name: must match ^verify-[a-z0-9]+(-[a-z0-9]+)*$: verify- and the app name",
+      'SKILL.md:3 description: must say when to use the skill in a sentence starting "Use when"',
+    ]);
+  });
+
+  it("refuses missing required files, a folder for app.mjs, and a skill without maps", () => {
+    const input = withEntries((entries) =>
+      entries
+        .filter((e) => e.path !== "features/README.md" && !e.path.startsWith("drivers/"))
+        .filter((e) => e.path !== "features/login.md")
+        .map((e) => (e.path === "app.mjs" ? { path: "app.mjs", kind: "dir" } : e)),
+    );
+    expect(lines(input)).toEqual([
+      "app.mjs: app.mjs is a regular file, not a folder",
+      "features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs",
+      'features/README.md: missing; it holds the feature-map format and "Adding a feature", no list',
+    ]);
+    expect(lines(withEntries((e) => e.filter((x) => x.path !== "app.mjs")))).toEqual([
+      "app.mjs: missing; it exports doctor(ctx) and launch(ctx)",
+    ]);
+  });
+
+  it("reports an invalid map with exactly the findings of lintFeatureMap", () => {
+    const map = MAP.replace("## Gotchas\n\n", "").replace("status: draft", "status: done");
+    const expected = lintFeatureMap(map).map(
+      (f) => `features/login.md:${String(f.line)} ${f.message}`,
+    );
+    expect(expected.length).toBe(2);
+    expect(lines(withTexts({ "features/login.md": map }))).toEqual(expected);
+  });
+
+  it("pairs every map with a driver and every driver with a map, nothing else in drivers/", () => {
+    const input = withEntries((entries) => [
+      ...entries.filter((e) => e.path !== "drivers/login.mjs"),
+      ...files("drivers/extra.mjs", "drivers/notes.txt", "drivers/.DS_Store"),
+      { path: "drivers/linked.mjs", kind: "symlink", target: "extra.mjs", outside: false },
+      ...files("features/linked.md"),
+    ]);
+    expect(lines(input)).toEqual([
+      "drivers/extra.mjs: no feature map features/extra.md; add the map (format in features/README.md) or remove the driver",
+      "drivers/linked.mjs: a driver is a regular file, not a symlink, which is not followed",
+      "drivers/notes.txt: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else",
+      "features/login.md: no driver drivers/login.mjs; add the driver or remove the map",
+    ]);
+  });
+
+  it("refuses a README that lists the features: a table line or a line naming a map file", () => {
+    const readme = `${README}\n\n| id | status |\n\nSee login.md for the login.\nlogin.mdx and relogin.md are no maps.\n`;
+    expect(lines(withTexts({ "features/README.md": readme }))).toEqual([
+      'features/README.md:9 lists the features; the folder is the list (keep the format and "Adding a feature")',
+      'features/README.md:11 lists the features; the folder is the list (keep the format and "Adding a feature")',
+    ]);
+  });
+
+  it("refuses protected names at any depth, a folder once with nothing below it", () => {
+    const input = withEntries((entries) => [
+      ...entries,
+      { path: "scripts", kind: "dir" },
+      ...files("scripts/package.json", "references/AGENTS.md", "package.json"),
+      ...files("tsconfig.base.json", "references/web.md"),
+    ]);
+    const rule =
+      "not allowed in a generated skill (a protected name, so its PR would wait for a human)";
+    expect(lines(input)).toEqual([
+      `package.json: ${rule}; the skill runs with the repo's own dependencies`,
+      `references/AGENTS.md: ${rule}; instructions belong in SKILL.md`,
+      `scripts/: ${rule}; helpers belong in app.mjs or a driver`,
+      `tsconfig.base.json: ${rule}; the skill is plain .mjs`,
+    ]);
+  });
+
+  it("refuses a symlink that points out of the folder once, and reports groups in order", () => {
+    const input = withEntries((entries) => [
+      ...entries.filter((e) => e.path !== "app.mjs"),
+      { path: "app.mjs", kind: "symlink", target: "../../app.mjs", outside: true },
+      { path: "references", kind: "symlink", target: "/etc", outside: true },
+      ...files("AGENTS.md"),
+    ]);
+    const { findings } = lintVerifySkill(
+      skill({
+        entries: input.entries,
+        texts: { ...input.texts, "SKILL.md": `${SKILL_MD}\nTBD\n` },
+      }),
+    );
+    expect(findings.map((f) => f.file)).toEqual(["app.mjs", "references", "SKILL.md", "AGENTS.md"]);
+    expect(findings[0]?.message).toBe(
+      "symlink to ../../app.mjs points out of the skill folder and is not followed; put the file itself here",
+    );
+  });
+});

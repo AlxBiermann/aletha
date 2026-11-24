@@ -1,0 +1,65 @@
+---
+covers:
+  - "packages/core/src/verify-skill*"
+  - "packages/core/src/feature-map*"
+  - "packages/cli/src/verify-skill/lint*"
+  - "packages/cli/src/verify-skill/skill-dir*"
+last_verified: 2026-11-24
+status: verified
+---
+
+# verify lint
+
+## Sub-features
+
+- Checks a generated `verify-<app>` skill folder against its contract
+  (`docs/architecture/verify-skill.md`) without a model and without running any of its code.
+- A path that is not a folder, or a folder without `SKILL.md`, is refused with one line
+  `verify lint: cannot read <dir>: <reason>`, exit 1.
+- Otherwise one line per finding, `<dir>/<file>:<line> <message>` or `<dir>/<file>: <message>`,
+  each naming the rule and its fix, then `verify lint: N finding(s) in <name>`, exit 1; or
+  `verify lint ok: <name> (N feature(s))`, exit 0.
+- Findings come in this order, each group sorted by file and line: structure (a symlink pointing
+  out of the folder is refused and not followed; `features` and `drivers` are folders), required
+  files (`SKILL.md`, `app.mjs`, `features/README.md` as regular files, at least one feature map),
+  `SKILL.md` (frontmatter `name` equal to the folder and matching `verify-<app>`, `description`
+  of 1 to 1024 characters with `Use when`, the H2 sections `Launch`, `Doctor`, `Drive`,
+  `Evidence`, `Cleanup`, `Helpers` exactly and in order, none empty, no placeholder), every
+  feature map with the findings and messages of `trellis map lint` (shared code in
+  `packages/core/src/feature-map.ts`) and a kebab-case id, map and driver pairs (one regular
+  `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
+  naming a map file: the folder is the list), and protected names anywhere (`scripts/`,
+  `AGENTS.md`, `package.json`, `tsconfig*.json`).
+- Other files in `features/` (a later run record) and other folders (`references/`) are allowed.
+
+## How to get to it (user POV)
+
+From the repo root run `trellis verify lint .agents/skills/verify-<app>`. During development the
+command is `node packages/cli/src/bin.ts verify lint <dir>`. A user sees the ok line, or one line
+per problem to fix in the skill folder.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-trellis/scripts/drive.mjs verify-lint`. Each case copies
+`fixtures/verify-skill/verify-ok/` into a `trellis-verify-*` temp dir, changes the copy, and runs
+the CLI in that dir. It asserts the exact ok line for the unchanged copy; the one-line refusal for
+a missing folder and for a folder without `SKILL.md`; and for each check one refusal naming file,
+line and rule: a symlink out of the folder, missing `app.mjs`, missing `features/README.md`, no
+map, a renamed folder, a description without `Use when`, a missing `## Cleanup`, a placeholder,
+a map without `## Gotchas`, a map without driver, a driver without map, a stray file in
+`drivers/`, a table line and a map name in the README, and the four protected names. A last case
+with four problems asserts the whole output: grouped order, one line each, the count.
+
+## Gotchas
+
+- This repo's own `verify-trellis` skill has another layout (a runner under `scripts/`, no
+  `app.mjs`, placeholders in indented code blocks) and does not pass; the rules are not bent to it.
+- Placeholder detection skips inline code and fenced code blocks, not four-space indented code:
+  write command syntax such as `<feature>` in backticks or a fence.
+- The frontmatter parser is the feature map's YAML subset: `key: value` scalars and lists. A
+  multi-line `description` (`>` or `|`) is reported as an unsupported frontmatter line, and text
+  after ` #` in a plain scalar is read as a comment.
+- Symlinks are never followed: one that stays inside the folder is listed but is no regular file,
+  so it cannot stand in for `app.mjs`, a map, or a driver. The skill folder itself may be reached
+  through a symlink; the name checked is that of its real folder.
+- `app.mjs` and the drivers are only checked to exist; their exports are the runner's to check.

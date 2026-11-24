@@ -1,0 +1,341 @@
+import { z } from "zod";
+import { exactSection, lintFeatureMap, lintMarkdownContract } from "./feature-map.ts";
+import type { MarkdownContract } from "./feature-map.ts";
+
+/** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */
+export const VERIFY_SKILL_NAME = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** A feature id: the stem of its map `features/<id>.md` and of its driver `drivers/<id>.mjs`. */
+export const VERIFY_FEATURE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** The H2 sections of a verify skill's `SKILL.md`, exactly these, in this order, none empty. */
+export const VERIFY_SKILL_SECTIONS = [
+  "Launch",
+  "Doctor",
+  "Drive",
+  "Evidence",
+  "Cleanup",
+  "Helpers",
+] as const;
+
+/** The files every verify skill holds, as paths relative to the skill folder. */
+export const VERIFY_SKILL_FILES = {
+  skill: "SKILL.md",
+  app: "app.mjs",
+  readme: "features/README.md",
+} as const;
+
+/** Frontmatter of a verify skill's `SKILL.md`; other keys are allowed and not checked. */
+export const verifySkillFrontmatterSchema = z.object({
+  name: z
+    .string()
+    .regex(VERIFY_SKILL_NAME, `must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`),
+  description: z
+    .string()
+    .min(1, "must say what the skill verifies and when to use it")
+    .max(1024, "must be at most 1024 characters")
+    .refine((text) => text.includes("Use when"), {
+      message: 'must say when to use the skill in a sentence starting "Use when"',
+    }),
+});
+
+export type VerifySkillFrontmatter = z.infer<typeof verifySkillFrontmatterSchema>;
+
+/**
+ * One entry of a skill folder as the caller read it, without following symlinks: `path` is POSIX
+ * and relative to the folder; a symlink carries its raw `target` and whether it resolves outside
+ * the folder. Folders are listed with their contents; a symlinked folder is not entered.
+ */
+export type VerifySkillEntry =
+  | { path: string; kind: "file" | "dir" | "other" }
+  | { path: string; kind: "symlink"; target: string; outside: boolean };
+
+/** What `lintVerifySkill` checks: the folder's name, its entries, and the texts it needs. */
+export interface VerifySkillInput {
+  /** The skill folder's own name, for example `verify-web`. */
+  folder: string;
+  entries: readonly VerifySkillEntry[];
+  /** The text of every path `verifySkillTextFiles(entries)` names. */
+  texts: Readonly<Record<string, string>>;
+}
+
+/** One problem: the file relative to the skill folder, its 1-based line if any, the message. */
+export interface VerifySkillFinding {
+  file: string;
+  line: number | null;
+  message: string;
+}
+
+/** A feature of the skill: its id, its map, and its driver (null when the driver is missing). */
+export interface VerifySkillFeature {
+  id: string;
+  map: string;
+  driver: string | null;
+}
+
+/** The lint's verdict: no finding means the skill keeps the contract. */
+export interface VerifySkillLint {
+  name: string;
+  /** Every feature map, sorted by id. */
+  features: VerifySkillFeature[];
+  /** In report order: structure, required files, SKILL.md, maps, map–driver pairs, README, names. */
+  findings: VerifySkillFinding[];
+}
+
+const SKILL_MD: MarkdownContract<VerifySkillFrontmatter> = {
+  frontmatter: verifySkillFrontmatterSchema,
+  sections: VERIFY_SKILL_SECTIONS.map(exactSection),
+  kind: "a verify skill's SKILL.md",
+};
+
+const REQUIRED_FILES: readonly { path: string; missing: string }[] = [
+  {
+    path: VERIFY_SKILL_FILES.skill,
+    missing: "missing; it holds the frontmatter and the sections Launch to Helpers",
+  },
+  { path: VERIFY_SKILL_FILES.app, missing: "missing; it exports doctor(ctx) and launch(ctx)" },
+  {
+    path: VERIFY_SKILL_FILES.readme,
+    missing: 'missing; it holds the feature-map format and "Adding a feature", no list',
+  },
+];
+
+const README_LISTS =
+  'lists the features; the folder is the list (keep the format and "Adding a feature")';
+
+/** Names a generated skill must not hold: protected in a repo Trellis guards (#14). */
+const FORBIDDEN_NAMES: readonly { matches: (name: string) => boolean; fix: string }[] = [
+  { matches: (name) => name === "scripts", fix: "helpers belong in app.mjs or a driver" },
+  { matches: (name) => name === "AGENTS.md", fix: "instructions belong in SKILL.md" },
+  {
+    matches: (name) => name === "package.json",
+    fix: "the skill runs with the repo's own dependencies",
+  },
+  { matches: (name) => /^tsconfig.*\.json$/.test(name), fix: "the skill is plain .mjs" },
+];
+
+const MAP_PATH = /^features\/([^/]+)\.md$/;
+const DRIVER_PATH = /^drivers\/([^/]+)$/;
+
+/** The feature id of a map path `features/<id>.md` (not `README.md`), or null. */
+function mapId(path: string): string | null {
+  const id = MAP_PATH.exec(path)?.[1];
+  return id === undefined || path === VERIFY_SKILL_FILES.readme ? null : id;
+}
+
+/** The paths whose text `lintVerifySkill` reads: SKILL.md, the README and every map, if files. */
+export function verifySkillTextFiles(entries: readonly VerifySkillEntry[]): string[] {
+  return entries
+    .filter((entry) => entry.kind === "file")
+    .map((entry) => entry.path)
+    .filter((path) => path === "SKILL.md" || MAP_PATH.test(path))
+    .sort();
+}
+
+/**
+ * Checks a verify skill folder against the contract of `docs/architecture/verify-skill.md`, without
+ * running any of its code. Findings come grouped in report order, each group sorted by file and
+ * line, so the same folder always gives the same output.
+ */
+export function lintVerifySkill(input: VerifySkillInput): VerifySkillLint {
+  const entries = [...input.entries].sort((a, b) => compare(a.path, b.path));
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+  const maps = entries.flatMap((entry) => {
+    const id = mapId(entry.path);
+    return id === null ? [] : [{ id, entry }];
+  });
+  const drivers = new Set(driverEntries(entries).flatMap((entry) => driverId(entry.path) ?? []));
+  const ids = maps.map((map) => map.id);
+  const groups = [
+    structureFindings(entries),
+    requiredFindings(byPath, ids),
+    skillMdFindings(input.texts[VERIFY_SKILL_FILES.skill], input.folder),
+    maps.flatMap(({ id, entry }) => mapFindings(id, entry, input.texts[entry.path])),
+    pairFindings(entries, ids, drivers),
+    readmeFindings(input.texts[VERIFY_SKILL_FILES.readme], ids),
+    forbiddenFindings(entries),
+  ];
+  const features = ids.map((id) => ({
+    id,
+    map: `features/${id}.md`,
+    driver: drivers.has(id) ? `drivers/${id}.mjs` : null,
+  }));
+  return { name: input.folder, features, findings: groups.flatMap(sortFindings) };
+}
+
+function compare(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function sortFindings(findings: VerifySkillFinding[]): VerifySkillFinding[] {
+  return findings.sort((a, b) => compare(a.file, b.file) || (a.line ?? 0) - (b.line ?? 0));
+}
+
+function isOutside(entry: VerifySkillEntry): boolean {
+  return entry.kind === "symlink" && entry.outside;
+}
+
+/** `not a regular file` for an entry that must be one; none for a file or an outside symlink. */
+function regularFile(entry: VerifySkillEntry, what: string): VerifySkillFinding[] {
+  if (entry.kind === "file" || isOutside(entry)) return [];
+  const kind = {
+    dir: "a folder",
+    other: "a special file",
+    symlink: "a symlink, which is not followed",
+  }[entry.kind];
+  return [{ file: entry.path, line: null, message: `${what} is a regular file, not ${kind}` }];
+}
+
+function structureFindings(entries: readonly VerifySkillEntry[]): VerifySkillFinding[] {
+  const findings: VerifySkillFinding[] = [];
+  for (const entry of entries) {
+    if (entry.kind === "symlink" && entry.outside) {
+      findings.push({
+        file: entry.path,
+        line: null,
+        message: `symlink to ${entry.target} points out of the skill folder and is not followed; put the file itself here`,
+      });
+    }
+  }
+  for (const folder of ["drivers", "features"]) {
+    const entry = entries.find((e) => e.path === folder);
+    if (entry !== undefined && entry.kind !== "dir" && !isOutside(entry)) {
+      findings.push({ file: `${folder}/`, line: null, message: "must be a folder" });
+    }
+  }
+  return findings;
+}
+
+function requiredFindings(
+  byPath: ReadonlyMap<string, VerifySkillEntry>,
+  ids: readonly string[],
+): VerifySkillFinding[] {
+  const findings = REQUIRED_FILES.flatMap(({ path, missing }) => {
+    const entry = byPath.get(path);
+    if (entry === undefined) return [{ file: path, line: null, message: missing }];
+    return regularFile(entry, path);
+  });
+  if (ids.length === 0) {
+    findings.push({
+      file: "features/",
+      line: null,
+      message: "no feature map; add features/<id>.md and its driver drivers/<id>.mjs",
+    });
+  }
+  return findings;
+}
+
+function skillMdFindings(text: string | undefined, folder: string): VerifySkillFinding[] {
+  if (text === undefined) return [];
+  const file = VERIFY_SKILL_FILES.skill;
+  const lint = lintMarkdownContract(text, SKILL_MD);
+  const findings = lint.findings.map(({ line, message }) => ({ file, line, message }));
+  const name = lint.fields?.name;
+  if (typeof name === "string" && name !== folder) {
+    findings.push({
+      file,
+      line: lint.keyLines.get("name") ?? 1,
+      message: `name "${name}" must equal the folder name "${folder}"; rename one of them`,
+    });
+  }
+  return findings;
+}
+
+function mapFindings(
+  id: string,
+  entry: VerifySkillEntry,
+  text: string | undefined,
+): VerifySkillFinding[] {
+  const findings: VerifySkillFinding[] = [];
+  if (!VERIFY_FEATURE_ID.test(id)) {
+    findings.push({
+      file: entry.path,
+      line: null,
+      message: `feature id "${id}" must match ${VERIFY_FEATURE_ID.source}; rename the map and its driver`,
+    });
+  }
+  findings.push(...regularFile(entry, "a feature map"));
+  for (const { line, message } of text === undefined ? [] : lintFeatureMap(text)) {
+    findings.push({ file: entry.path, line, message });
+  }
+  return findings;
+}
+
+/** The entries directly in `drivers/`, dotfiles skipped. */
+function driverEntries(entries: readonly VerifySkillEntry[]): VerifySkillEntry[] {
+  return entries.filter((entry) => {
+    const name = DRIVER_PATH.exec(entry.path)?.[1];
+    return name !== undefined && !name.startsWith(".");
+  });
+}
+
+/** The feature id of a driver path `drivers/<id>.mjs`, or null. */
+function driverId(path: string): string | null {
+  const stem = /^drivers\/(.+)\.mjs$/.exec(path)?.[1];
+  return stem !== undefined && VERIFY_FEATURE_ID.test(stem) ? stem : null;
+}
+
+function pairFindings(
+  entries: readonly VerifySkillEntry[],
+  ids: readonly string[],
+  drivers: ReadonlySet<string>,
+): VerifySkillFinding[] {
+  const findings = driverEntries(entries).flatMap((entry): VerifySkillFinding[] => {
+    const id = driverId(entry.path);
+    if (id === null) {
+      const message = "not a driver; drivers/ holds one <id>.mjs per feature map and nothing else";
+      return [{ file: entry.path, line: null, message }];
+    }
+    const unpaired = ids.includes(id)
+      ? []
+      : [
+          {
+            file: entry.path,
+            line: null,
+            message: `no feature map features/${id}.md; add the map (format in features/README.md) or remove the driver`,
+          },
+        ];
+    return [...unpaired, ...regularFile(entry, "a driver")];
+  });
+  for (const id of ids.filter((map) => !drivers.has(map))) {
+    findings.push({
+      file: `features/${id}.md`,
+      line: null,
+      message: `no driver drivers/${id}.mjs; add the driver or remove the map`,
+    });
+  }
+  return findings;
+}
+
+function readmeFindings(text: string | undefined, ids: readonly string[]): VerifySkillFinding[] {
+  if (text === undefined) return [];
+  // A kebab-case id holds no regex syntax; other ids are refused as map names already.
+  const names = ids
+    .filter((id) => VERIFY_FEATURE_ID.test(id))
+    .map((id) => new RegExp(`(?<![\\w.-])${id}\\.md(?![\\w-])`));
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    const lists = /^\s*\|/.test(line) || names.some((name) => name.test(line));
+    return lists
+      ? [{ file: VERIFY_SKILL_FILES.readme, line: index + 1, message: README_LISTS }]
+      : [];
+  });
+}
+
+function forbiddenFindings(entries: readonly VerifySkillEntry[]): VerifySkillFinding[] {
+  const findings: VerifySkillFinding[] = [];
+  const reported: string[] = [];
+  for (const entry of entries) {
+    if (reported.some((path) => entry.path.startsWith(`${path}/`))) continue;
+    const name = entry.path.slice(entry.path.lastIndexOf("/") + 1);
+    const rule = FORBIDDEN_NAMES.find((forbidden) => forbidden.matches(name));
+    if (rule === undefined) continue;
+    reported.push(entry.path);
+    findings.push({
+      file: entry.kind === "dir" ? `${entry.path}/` : entry.path,
+      line: null,
+      message: `not allowed in a generated skill (a protected name, so its PR would wait for a human); ${rule.fix}`,
+    });
+  }
+  return findings;
+}
