@@ -8,6 +8,7 @@ import process$1 from "node:process";
 import { stripVTControlCharacters } from "node:util";
 import { constants as constants$1, tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 // node_modules/.pnpm/commander@15.1.0/node_modules/commander/lib/error.js
 /**
 * CommanderError class
@@ -3256,7 +3257,7 @@ function required(Class, schema, mask) {
 	}));
 	return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
-function aborted(x, startIndex = 0) {
+function aborted$1(x, startIndex = 0) {
 	if (x.aborted === true) return true;
 	for (let i = startIndex; i < x.issues.length; i++) if (x.issues[i]?.continue !== true) return true;
 	return false;
@@ -4349,7 +4350,7 @@ const $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
 	} else {
 		const runChecks = (payload, checks, ctx) => {
 			if (payload.memo) return payload;
-			let isAborted = aborted(payload);
+			let isAborted = aborted$1(payload);
 			let asyncResult;
 			for (const ch of checks) {
 				if (ch._zod.def.when) {
@@ -4363,12 +4364,12 @@ const $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
 					await _;
 					if (payload.issues.length === currLen) return;
 					attachSchema(payload.issues, currLen, inst);
-					if (!isAborted) isAborted = aborted(payload, currLen);
+					if (!isAborted) isAborted = aborted$1(payload, currLen);
 				});
 				else {
 					if (payload.issues.length === currLen) continue;
 					attachSchema(payload.issues, currLen, inst);
-					if (!isAborted) isAborted = aborted(payload, currLen);
+					if (!isAborted) isAborted = aborted$1(payload, currLen);
 				}
 			}
 			if (asyncResult) return asyncResult.then(() => {
@@ -4377,7 +4378,7 @@ const $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
 			return payload;
 		};
 		const handleCanaryResult = (canary, payload, ctx) => {
-			if (aborted(canary)) {
+			if (aborted$1(canary)) {
 				canary.aborted = true;
 				return canary;
 			}
@@ -4879,7 +4880,7 @@ const $ZodArray = /*@__PURE__*/ $constructor("$ZodArray", (inst, def) => {
 			if (result instanceof Promise) proms.push(result.then((result) => handleArrayResult(result, payload, i)));
 			else {
 				handleArrayResult(result, payload, i);
-				if (abortEarly && result.issues.length !== 0 && aborted(result)) break;
+				if (abortEarly && result.issues.length !== 0 && aborted$1(result)) break;
 			}
 		}
 		if (proms.length) return Promise.all(proms).then(() => payload);
@@ -4935,7 +4936,7 @@ function handleCatchall(proms, input, payload, ctx, def, inst, abortEarly) {
 	let seen = 0;
 	for (const key in input) {
 		if (abortEarly && payload.issues.length !== seen) {
-			if (aborted(payload, seen)) break;
+			if (aborted$1(payload, seen)) break;
 			seen = payload.issues.length;
 		}
 		if (keySet.has(key)) continue;
@@ -5018,7 +5019,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 		let seen = payload.issues.length;
 		for (const key of value.allKeys) {
 			if (abortEarly && payload.issues.length !== seen) {
-				if (aborted(payload, seen)) break;
+				if (aborted$1(payload, seen)) break;
 				seen = payload.issues.length;
 			}
 			if (key === "__proto__") continue;
@@ -5163,7 +5164,7 @@ function handleUnionResults(results, final, inst, ctx) {
 		final.value = result.value;
 		return final;
 	}
-	const nonaborted = results.filter((r) => !aborted(r));
+	const nonaborted = results.filter((r) => !aborted$1(r));
 	if (nonaborted.length === 1) {
 		final.value = nonaborted[0].value;
 		return nonaborted[0];
@@ -5211,6 +5212,70 @@ const $ZodUnion = /*@__PURE__*/ $constructor("$ZodUnion", (inst, def) => {
 		return Promise.all(results).then((results) => {
 			return handleUnionResults(results, payload, inst, ctx);
 		});
+	};
+});
+function discriminatorMap(def) {
+	const map = /* @__PURE__ */ new Map();
+	for (const option of def.options) {
+		const values = option._zod.propValues?.[def.discriminator];
+		if (!values || values.size === 0) throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option)}"`);
+		for (const value of values) if (map.has(value)) {
+			if (value !== void 0) throw new Error(`Duplicate discriminator value "${String(value)}"`);
+			map.set(value, null);
+		} else map.set(value, option);
+	}
+	return map;
+}
+const $ZodDiscriminatedUnion = /*@__PURE__*/ $constructor("$ZodDiscriminatedUnion", (inst, def) => {
+	def.inclusive = false;
+	$ZodUnion.init(inst, def);
+	const _super = inst._zod.parse;
+	defineLazyInternal(inst, "propValues", (zod) => {
+		const propValues = {};
+		let undefinedCount = 0;
+		for (const option of zod.def.options) {
+			const pv = option._zod.propValues;
+			if (!pv || Object.keys(pv).length === 0) throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option)}"`);
+			if (pv[zod.def.discriminator]?.has(void 0)) undefinedCount++;
+			for (const [k, v] of Object.entries(pv)) {
+				if (!Object.prototype.hasOwnProperty.call(propValues, k)) assignProp(propValues, k, /* @__PURE__ */ new Set());
+				for (const val of v) propValues[k].add(val);
+			}
+		}
+		if (!zod.def.unionFallback && undefinedCount > 1) propValues[zod.def.discriminator]?.delete(void 0);
+		return propValues;
+	});
+	def.options.forEach((option, i) => {
+		const propShape = rawShape(option._zod.def);
+		if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) throw new Error(`Invalid discriminated union option at index "${i}"`);
+	});
+	const disc = cached(() => discriminatorMap(def));
+	inst._zod.parse = (payload, ctx) => {
+		const input = payload.value;
+		if (!isObject(input)) {
+			payload.issues.push({
+				code: "invalid_type",
+				expected: "object",
+				input,
+				inst
+			});
+			return payload;
+		}
+		const value = input?.[def.discriminator];
+		const opt = disc.value.get(value);
+		if (opt && (value !== void 0 || ctx.direction !== "backward")) return opt._zod.run(payload, ctx);
+		if (def.unionFallback || ctx.direction === "backward") return _super(payload, ctx);
+		payload.issues.push({
+			code: "invalid_union",
+			errors: [],
+			note: "No matching discriminator",
+			discriminator: def.discriminator,
+			options: Array.from(disc.value.keys()).filter((value) => disc.value.get(value) !== null),
+			input,
+			path: [def.discriminator],
+			inst
+		});
+		return payload;
 	};
 });
 const $ZodIntersection = /*@__PURE__*/ $constructor("$ZodIntersection", (inst, def) => {
@@ -5321,7 +5386,7 @@ function handleIntersectionResults(result, left, right) {
 	}
 	const merged = mergeValues(left.value, right.value);
 	if (!merged.valid) {
-		if (aborted(result)) return result;
+		if (aborted$1(result)) return result;
 		throw new Error(`Unmergable intersection. Error path: ${JSON.stringify(merged.mergeErrorPath)}`);
 	}
 	result.value = merged.data;
@@ -8213,6 +8278,18 @@ function union(options, params) {
 		...normalizeParams(params)
 	});
 }
+const ZodDiscriminatedUnion = /*@__PURE__*/ $constructor("ZodDiscriminatedUnion", (inst, def) => {
+	ZodUnion.init(inst, def);
+	$ZodDiscriminatedUnion.init(inst, def);
+});
+function discriminatedUnion(discriminator, options, params) {
+	return new ZodDiscriminatedUnion({
+		type: "union",
+		options,
+		discriminator,
+		...normalizeParams(params)
+	});
+}
 const ZodIntersection = /*@__PURE__*/ $constructor("ZodIntersection", (inst, def) => {
 	$ZodIntersection.init(inst, def);
 	ZodType.init(inst, def);
@@ -8233,7 +8310,7 @@ const ZodRecord = /*@__PURE__*/ $constructor("ZodRecord", (inst, def) => {
 	inst.keyType = def.keyType;
 	inst.valueType = def.valueType;
 });
-function record(keyType, valueType, params) {
+function record$1(keyType, valueType, params) {
 	if (!valueType || !valueType._zod) return new ZodRecord({
 		type: "record",
 		keyType: string(),
@@ -8509,7 +8586,7 @@ const baselineSchema = strictObject({
 				});
 			}
 		}
-	}).pipe(record(string().refine(isRepoPath, REPO_PATH_MESSAGE), record(string().min(1, RULE_ID_MESSAGE), number().int().positive("expected a positive integer; zero counts are omitted")).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file"))),
+	}).pipe(record$1(string().refine(isRepoPath, REPO_PATH_MESSAGE), record$1(string().min(1, RULE_ID_MESSAGE), number().int().positive("expected a positive integer; zero counts are omitted")).refine((rules) => Object.keys(rules).length > 0, "expected at least one rule; omit the file"))),
 	cleared: array(string().min(1, RULE_ID_MESSAGE)).min(1, "expected at least one rule id; omit the key").optional()
 }).superRefine(({ counts, cleared = [] }, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
@@ -8704,6 +8781,104 @@ function admitNewRules(grown, known) {
 		})),
 		refused
 	};
+}
+const REGULAR = ["100644", "100755"];
+const HUNK_HEADER$1 = /^@@ -(\d+)(?:,\d+)? \+/;
+/**
+* Whether a blob's text (read as UTF-8) counts as binary: it holds a NUL byte, or U+FFFD, which is
+* where decoding replaced bytes that are not UTF-8 (two different invalid bytes would read the
+* same); a real U+FFFD only costs a whole-file entry.
+*/
+function isBinary(text) {
+	return text.includes("\0") || text.includes("�");
+}
+/**
+* Which match of `window` (lines) in `lines` starts at line `start` (1-based), counting from 0;
+* 0 for an empty window, -1 when none starts there.
+*/
+function occurrence(lines, window, start) {
+	if (window.length === 0) return 0;
+	let seen = 0;
+	for (let at = 0; at + window.length <= lines.length; at++) {
+		if (!window.every((line, i) => lines[at + i] === line)) continue;
+		if (at === start - 1) return seen;
+		seen++;
+	}
+	return -1;
+}
+/** The hunks of a diff's lines from the first `@@` on: `[{ start, body }]`. */
+function splitHunks(lines) {
+	const hunks = [];
+	for (const line of lines) {
+		const header = HUNK_HEADER$1.exec(line);
+		if (header) hunks.push({
+			start: Number(header[1]),
+			body: []
+		});
+		else hunks.at(-1)?.body.push(line);
+	}
+	return hunks;
+}
+/**
+* The hunks of a one-file `git diff` output against `base`, the old side's text: each hunk header
+* becomes `@@ <k>`, `k` counting which place in `base` that holds the hunk's old side (context and
+* removed lines) the hunk sits at, so neither line numbers nor the function name count, yet moving
+* a hunk to another place with the same lines around it does; every other line verbatim. `""`
+* without hunks.
+*/
+function hunkText(diff, base) {
+	const lines = diff.split("\n");
+	const first = lines.findIndex((line) => line.startsWith("@@"));
+	if (first === -1) return "";
+	const baseLines = base.split("\n");
+	return splitHunks(lines.slice(first)).map(({ start, body }) => {
+		const old = body.filter((l) => l.startsWith(" ") || l.startsWith("-")).map((l) => l.slice(1));
+		return [`@@ ${String(occurrence(baseLines, old, start))}`, ...body].join("\n");
+	}).join("\n");
+}
+/**
+* The hunks of a file from its two sides: null unless both are regular files whose blobs are text
+* (`isBinary`); `""` when both hold the same blob; else `hunkText` of git's diff of the two blobs.
+*/
+function fileHunks(before, after, git) {
+	if (before === null || after === null) return null;
+	if (!REGULAR.includes(before.mode) || !REGULAR.includes(after.mode)) return null;
+	if (before.oid === after.oid) return "";
+	const base = git.blob(before.oid);
+	if (isBinary(base) || isBinary(git.blob(after.oid))) return null;
+	return hunkText(git.diff(before.oid, after.oid), base);
+}
+/**
+* The key entry of one file. Added: the whole new content; deleted: the whole old content; binary,
+* symlink or a type change: both sides whole; text: both modes and the sha256 of the hunks.
+*/
+function fileEntry(file, sha256) {
+	const { before, after, hunks } = file;
+	if (before === null) return after === null ? "absent" : `add ${after.mode} ${after.oid}`;
+	if (after === null) return `delete ${before.mode} ${before.oid}`;
+	if (hunks === null) return `whole ${before.mode} ${before.oid} ${after.mode} ${after.oid}`;
+	return `diff ${before.mode} ${after.mode} ${sha256(hunks)}`;
+}
+/**
+* The change key of `files`: sha256 over one line `<path>\0<fileEntry>\n` per file, sorted by path
+* (UTF-16 code units, as Stage 0's `hashEntries` sorts). No file: the sha256 of the empty string.
+*/
+function changeKey(files, sha256) {
+	const lines = files.map((file) => ({
+		path: file.path,
+		entry: fileEntry(file, sha256)
+	}));
+	lines.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+	return sha256(lines.map(({ path, entry }) => `${path}\0${entry}\n`).join(""));
+}
+/**
+* Why a run recorded with `changeHash` is stale against the branch's change key `current`, or
+* null when it is current. A run without `changeHash` (recorded before it existed) is stale.
+*/
+function staleReason(changeHash, current) {
+	if (changeHash === void 0) return "recorded without changeHash";
+	if (changeHash === current) return null;
+	return `the branch's own change differs from when it ran (its edit, or a merge of main inside or within ${String(3)} lines of its hunks; changeHash differs)`;
 }
 // packages/core/src/codeowners.ts
 /** The rendered file's header; it names the policy as the source and the regeneration command. */
@@ -11379,6 +11554,19 @@ function splitLines(text) {
 	if (lines.at(-1) === "") lines.pop();
 	return lines;
 }
+/**
+* Reads the frontmatter of a Markdown file with the parser every Markdown contract here uses (a
+* YAML subset), without a schema: what `map lint`, `verify lint` and `skills lint` all read.
+*/
+function readFrontmatter(text) {
+	const fm = parseFrontmatter(splitLines(text));
+	return {
+		fields: fm.data,
+		keyLines: fm.keyLines,
+		findings: fm.findings,
+		bodyLine: fm.bodyStart + 1
+	};
+}
 const coversSchema = frontmatterSchema.pick({ covers: true });
 /** Reads only the `covers` globs of a feature-map file; other keys and the body are not checked. */
 function readFeatureMapCovers(text) {
@@ -11608,7 +11796,7 @@ const PLACEHOLDER = /\{[\w.-]*\}/g;
 * is data from whichever file `--config` names, printed as the reason's last line, never run; one
 * line, so the reason stays the capped report plus one line.
 */
-function stopText(placeholders) {
+function stopText$1(placeholders) {
 	const verb = placeholders.length === 1 ? "is" : "are";
 	const only = `only ${placeholders.join(" and ")} ${verb} replaced`;
 	return string().regex(/\S/, "must not be blank").regex(/^[^\0]*$/, "must not contain a NUL byte").regex(/^[^\r\n]*$/, "must be one line").superRefine((text, ctx) => {
@@ -11629,9 +11817,9 @@ const ROUNDS = `must be a whole number from 1 to ${String(8)}`;
 * tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).
 */
 const stopConfigSchema = strictObject({
-	next: stopText(["{issue}"]).optional(),
+	next: stopText$1(["{issue}"]).optional(),
 	rounds: number().int(ROUNDS).min(1, ROUNDS).max(8, ROUNDS).optional(),
-	handoff: stopText(["{issue}", "{rounds}"]).optional()
+	handoff: stopText$1(["{issue}", "{rounds}"]).optional()
 });
 /**
 * The config's `stop.next` for the ticket branch of issue `issue`, every `{issue}` replaced by the
@@ -11754,7 +11942,11 @@ function checkPhase(check) {
 }
 /**
 * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's
-* `feature-map` and `map-drift` checks (`tools/gate/run.mjs`, `tools/gate/checks/feature-map.mjs`).
+* `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
+* `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
+* reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
+* rather than the one at the git root around it, and `gate codeowners` reads that tree's
+* `CODEOWNERS` and `.trellis/policy.json`, as Stage 0's `codeowners` check does.
 */
 const BUILTINS = {
 	"trellis/map-lint": {
@@ -11775,6 +11967,33 @@ const BUILTINS = {
 		],
 		resultLine: /^map drift ok: [1-9]\d* map file\(s\), /m,
 		fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change"
+	},
+	"trellis/corrections": {
+		args: () => [
+			"correct",
+			"check",
+			"--file",
+			CORRECTIONS_PATH
+		],
+		resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
+		fix: "line format: see the `correct` skill"
+	},
+	"trellis/skills": {
+		args: () => ["skills", "lint"],
+		resultLine: /^skills ok: /m,
+		fix: "correct the SKILL.md frontmatter",
+		omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/
+	},
+	"trellis/codeowners": {
+		args: () => [
+			"gate",
+			"codeowners",
+			"--check",
+			".github/CODEOWNERS"
+		],
+		resultLine: /^codeowners ok: \.github\/CODEOWNERS$/m,
+		fix: "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
+		omit: /^ {2}fix: trellis gate codeowners /
 	}
 };
 /** The `use` names, sorted, as a refusal lists them. */
@@ -11918,7 +12137,8 @@ function planBuiltin(check, { cli, base }) {
 		fix: check.fix ?? builtin.fix,
 		expect: {
 			line: builtin.resultLine,
-			missing
+			missing,
+			omit: builtin.omit
 		}
 	};
 }
@@ -12007,7 +12227,7 @@ function addedOrModified(tail) {
 	}
 	return paths;
 }
-function parseRecord(record) {
+function parseRecord$1(record) {
 	const nul = record.includes("\0") ? record.indexOf("\0") : record.length;
 	const fields = record.slice(0, nul).split("");
 	const [sha = "", time = "", parents = "", subject = ""] = fields;
@@ -12027,7 +12247,7 @@ function parseRecord(record) {
 * stay in it.
 */
 function parseChangeLog(output) {
-	return output.split(RECORD_MARK).slice(1).map(parseRecord);
+	return output.split(RECORD_MARK).slice(1).map(parseRecord$1);
 }
 /** A positive safe integer from a regex group, else null. */
 function positive(text) {
@@ -12944,6 +13164,631 @@ function parsePolicy(input) {
 	if (result.success) return result.data;
 	throw new PolicyError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
 }
+// packages/core/src/skill.ts
+/**
+* The Agent Skills rules a skill folder keeps, in the words of Stage 0's `gate:skills`
+* (`tools/gate/checks/skills.mjs`), defined once for `trellis skills lint` and, for `name` and
+* `description`, `trellis verify lint`. Stage 0 and this module are pinned to each other by the
+* shared cases under `fixtures/skills/cases/`.
+*/
+/** The file every skill folder holds. */
+const SKILL_FILE = "SKILL.md";
+/** A skill's `name`: lowercase kebab-case, equal to its folder name (Agent Skills spec). */
+const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** The longest `description` the Agent Skills spec allows. */
+const SKILL_DESCRIPTION_MAX = 1024;
+/** What a `description` must say: when to use the skill (a Trellis rule beyond the spec, #248). */
+const SKILL_USE_WHEN = "Use when";
+/** The finding for a skill folder without its `SKILL.md`. */
+const MISSING_SKILL_FILE = `missing ${SKILL_FILE}`;
+/** The file's line count, split as the frontmatter parser splits it. */
+function lineCount(text) {
+	const lines = text.split(/\r?\n/);
+	if (lines.at(-1) === "") lines.pop();
+	return lines.length;
+}
+function nameMessages(name, folder) {
+	if (typeof name !== "string" || name === "") return [`frontmatter needs \`name\` (equal to the folder name "${folder}")`];
+	const messages = [];
+	if (!SKILL_NAME.test(name)) messages.push(`\`name\` "${name}" must be lowercase kebab-case (a-z, 0-9, -)`);
+	if (name.length > 64) messages.push(`\`name\` has ${String(name.length)} characters, at most ${String(64)} allowed`);
+	if (name !== folder) messages.push(`\`name\` "${name}" must equal the folder name "${folder}"`);
+	return messages;
+}
+function descriptionMessages(description) {
+	if (typeof description !== "string" || description === "") return [`frontmatter needs a single-line \`description\` (1-${String(SKILL_DESCRIPTION_MAX)} characters)`];
+	const messages = [];
+	if (description.length > 1024) messages.push(`\`description\` has ${String(description.length)} characters, at most ${String(SKILL_DESCRIPTION_MAX)} allowed`);
+	if (!description.includes("Use when")) messages.push(`\`description\` must say when to use the skill ("${SKILL_USE_WHEN} …")`);
+	return messages;
+}
+/**
+* The `name` and `description` rules a skill in `folder` breaks, given its parsed frontmatter, in
+* Stage 0's words and order. `verify lint` reports them at the key's line; Stage 0 has none.
+*/
+function skillFrontmatterRules(fields, folder) {
+	return [...nameMessages(fields.name, folder).map((message) => ({
+		key: "name",
+		message
+	})), ...descriptionMessages(fields.description).map((message) => ({
+		key: "description",
+		message
+	}))];
+}
+/**
+* Lints one skill's `SKILL.md`. Findings come in Stage 0's order: the frontmatter the parser
+* rejects (by line), then `name`, `description`, and the body's length. Without a readable
+* frontmatter block (missing or not closed) only that finding is reported.
+*/
+function lintSkill$1({ folder, text }) {
+	const frontmatter = readFrontmatter(text);
+	const findings = frontmatter.findings.map(({ line, message }) => ({
+		line,
+		message
+	}));
+	if (frontmatter.fields === null) return findings;
+	const rules = skillFrontmatterRules(frontmatter.fields, folder).map(({ message }) => message);
+	const bodyLines = lineCount(text) - frontmatter.bodyLine + 1;
+	if (bodyLines > 500) rules.push(`body has ${String(bodyLines)} lines, at most ${String(500)} allowed; move detail into references/`);
+	return [...findings, ...rules.map((message) => ({
+		line: null,
+		message
+	}))];
+}
+/** A finding as one output line: `<file>: <message>`, with `line <n>: ` before a parser message. */
+function formatSkillFinding(file, { line, message }) {
+	return line === null ? `${file}: ${message}` : `${file}: line ${String(line)}: ${message}`;
+}
+// packages/core/src/verify-skill-record.ts
+/**
+* The run record of one feature of a verify skill (#370): `features/<id>.run.json`, written only by
+* `trellis verify drive <id> --record` after a pass. It binds the feature id, the verdict, the date
+* and CLI version of the run, and the sha256 of each file the run took from the skill
+* (`verifyRecordFiles`). It is evidence for a reviewer, not a signature: a record written by hand
+* with the right hashes passes.
+*/
+const verifyRunRecordSchema = strictObject({
+	schema: literal(1),
+	feature: string().min(1),
+	verdict: literal("ok", { error: "must be \"ok\": only a passing run is recorded" }),
+	date: date(),
+	trellis: string().min(1),
+	files: record$1(string(), string().regex(/^[0-9a-f]{64}$/, { error: "must be a sha256 in lowercase hex" }))
+});
+/** The record of feature `id`, relative to the skill folder. */
+function verifyRecordPath(id) {
+	return `features/${id}.run.json`;
+}
+/** The map of feature `id`, relative to the skill folder. */
+function verifyMapPath(id) {
+	return `features/${id}.md`;
+}
+const RECORD_PATH = /^features\/([^/]+)\.run\.json$/;
+/** The feature id of a record path `features/<id>.run.json`, or null. */
+function verifyRecordId(path) {
+	return RECORD_PATH.exec(path)?.[1] ?? null;
+}
+/**
+* The files a record of feature `id` binds, relative to the skill folder, sorted: what the run
+* executes of the skill (`app.mjs`, the driver) and the map it verifies. `SKILL.md` is out: it is
+* the agent's instructions, the run never reads it, and an edit there would make every record
+* stale. The app's own source is out too: the run exercised whatever `--root` held.
+*/
+function verifyRecordFiles(id) {
+	return [
+		"app.mjs",
+		`drivers/${id}.mjs`,
+		verifyMapPath(id)
+	];
+}
+/** The frontmatter keys `--record` sets, and which a map's hash therefore leaves out. */
+const RECORD_KEYS = ["status", "last_verified"];
+/** The 1-based frontmatter lines of `status` and `last_verified` in a map, where present. */
+function recordKeyLines(text) {
+	const { keyLines, bodyLine } = readFrontmatter(text);
+	const lines = /* @__PURE__ */ new Map();
+	for (const key of RECORD_KEYS) {
+		const line = keyLines.get(key);
+		if (line !== void 0 && line < bodyLine) lines.set(key, line);
+	}
+	return lines;
+}
+/**
+* The text of a map that a record hashes: the map without its frontmatter lines `status` and
+* `last_verified`, so that `--record` can set them without changing the hash.
+*/
+function verifyRecordMapText(text) {
+	const dropped = new Set(recordKeyLines(text).values());
+	return text.split("\n").filter((_, index) => !dropped.has(index + 1)).join("\n");
+}
+/**
+* The map with its `status` line set to `status` and, unless `date` is null, its `last_verified`
+* line set to `date`; every other byte unchanged (a line's `\r` kept). Null when the frontmatter
+* lacks a line to set.
+*/
+function setVerifyMapStatus(text, status, date) {
+	const lines = recordKeyLines(text);
+	const values = /* @__PURE__ */ new Map();
+	const statusLine = lines.get("status");
+	if (statusLine === void 0) return null;
+	values.set(statusLine, `status: ${status}`);
+	if (date !== null) {
+		const dateLine = lines.get("last_verified");
+		if (dateLine === void 0) return null;
+		values.set(dateLine, `last_verified: ${date}`);
+	}
+	return text.split("\n").map((line, index) => {
+		const value = values.get(index + 1);
+		if (value === void 0) return line;
+		return line.endsWith("\r") ? `${value}\r` : value;
+	}).join("\n");
+}
+/** A record's text: two-space JSON with a final newline, its files sorted by path. */
+function formatVerifyRunRecord(record) {
+	const files = Object.fromEntries(Object.entries(record.files).sort(([a], [b]) => a < b ? -1 : 1));
+	return `${JSON.stringify({
+		...record,
+		files
+	}, null, 2)}\n`;
+}
+/** The first issue of a failed parse as `<path>: <message>`. */
+function issueText(error) {
+	const [issue] = error.issues;
+	if (issue === void 0) return "invalid";
+	const path = issue.path.map(String).join(".");
+	return path === "" ? issue.message : `${path}: ${issue.message}`;
+}
+/** The record parsed by the schema, or why it is none. */
+function parseRecord(id, text) {
+	const path = verifyRecordPath(id);
+	let raw;
+	try {
+		raw = JSON.parse(text);
+	} catch {
+		return `${path} is not valid JSON`;
+	}
+	const parsed = verifyRunRecordSchema.safeParse(raw);
+	return parsed.success ? parsed.data : `${path} is not a valid record: ${issueText(parsed.error)}`;
+}
+/** Why the record's files differ from the current ones, or null. */
+function filesProblem(id, recorded, hashes) {
+	const expected = verifyRecordFiles(id);
+	const named = Object.keys(recorded).sort();
+	if (named.join("\n") !== expected.join("\n")) return `the record names ${named.join(", ") || "no file"}, not ${expected.join(", ")}`;
+	const missing = expected.filter((path) => (hashes[path] ?? null) === null);
+	if (missing.length > 0) return `missing or unreadable since the recorded run: ${missing.join(", ")}`;
+	const changed = expected.filter((path) => hashes[path] !== recorded[path]);
+	return changed.length > 0 ? `changed since the recorded run: ${changed.join(", ")}` : null;
+}
+/**
+* Why a map with `status: verified` is not backed by its record, or null when it is: the record
+* exists, parses by the schema (verdict `ok` included), names the feature, has the map's
+* `last_verified` as its date, and names exactly the current hashes of `verifyRecordFiles(id)`.
+*/
+function verifyRecordProblem(check) {
+	const { id } = check;
+	const path = verifyRecordPath(id);
+	if (check.unreadable !== void 0) return `${path} cannot be read: ${check.unreadable}`;
+	if (check.record === void 0) return `no record ${path}`;
+	const record = parseRecord(id, check.record);
+	if (typeof record === "string") return record;
+	if (record.feature !== id) return `the record is for feature "${record.feature}"`;
+	if (record.date !== check.lastVerified) return `the record's date ${record.date} is not last_verified ${String(check.lastVerified)}`;
+	return filesProblem(id, record.files, check.hashes);
+}
+/**
+* Checks each map with `status: verified` against its record (`verifyRecordProblem`) and finds
+* records without a map. A record next to a `draft` or `stale` map is ignored.
+*/
+function lintVerifyRecords(input) {
+	const verified = [];
+	const unrecorded = [];
+	const findings = [];
+	for (const { id, status, mapText } of input.features) {
+		if (status !== "verified" || mapText === void 0) continue;
+		const problem = verifyRecordProblem({
+			id,
+			lastVerified: readFrontmatter(mapText).fields?.last_verified,
+			record: input.records[verifyRecordPath(id)],
+			unreadable: input.unreadable[verifyRecordPath(id)],
+			hashes: input.hashes
+		});
+		if (problem === null) {
+			verified.push(id);
+			continue;
+		}
+		unrecorded.push(id);
+		findings.push({
+			file: verifyMapPath(id),
+			line: recordKeyLines(mapText).get("status") ?? null,
+			message: `status verified without a recorded passing run of these files (${problem}); run trellis verify drive ${id} --record`
+		});
+	}
+	findings.push(...orphanFindings(input));
+	findings.sort((a, b) => a.file < b.file ? -1 : Number(a.file > b.file));
+	return {
+		verified: verified.sort(),
+		unrecorded: unrecorded.sort(),
+		findings
+	};
+}
+/** A finding for each record whose feature has no map. */
+function orphanFindings(input) {
+	const ids = new Set(input.features.map(({ id }) => id));
+	return input.recordFiles.flatMap((path) => {
+		const id = verifyRecordId(path);
+		if (id === null || ids.has(id)) return [];
+		return [{
+			file: path,
+			line: null,
+			message: `a run record without its feature map ${verifyMapPath(id)}; remove the record or restore the map`
+		}];
+	});
+}
+// packages/core/src/verify-skill-run-processes.ts
+/**
+* What a `trellis verify doctor|drive` run leaves in each of its temp dirs, so that
+* `trellis verify cleanup` can later tell whether the run still runs and which process groups it
+* started, and the rule that decides what cleanup may stop and remove. A process is identified by
+* its PID together with its start time (`ps` `lstart`), never by its PID alone: a PID is reused
+* once its process is gone.
+*/
+/** The prefix of every temp dir of a run (and of `drive.mjs`'s own dirs). */
+const VERIFY_TEMP_PREFIX = "trellis-verify-";
+/** File in each temp dir holding the PID of the process that owns it (as in `drive.mjs`). */
+const VERIFY_OWNER_MARKER = ".trellis-verify-pid";
+/** The run's process record next to the marker: owner, skill and the process groups it started. */
+const VERIFY_PROCESS_RECORD = ".trellis-verify-processes.json";
+const pidSchema = number().int().positive();
+/** `ps` `lstart` with blanks collapsed; null when `ps` could not tell, which never matches. */
+const startedSchema = string().min(1).nullable();
+const verifyProcessRecordSchema = strictObject({
+	schema: literal(1),
+	/** Real path of the skill folder the run ran. */
+	skill: string().min(1),
+	/** The CLI process that runs the run; its PID is also the owner marker's content. */
+	owner: strictObject({
+		pid: pidSchema,
+		started: startedSchema
+	}),
+	/** Every process group the run started, each by its leader (PID = group id). */
+	groups: array(strictObject({
+		pgid: pidSchema,
+		started: startedSchema,
+		command: string()
+	}))
+});
+/** The `ps` columns `parseVerifyProcessTable` reads, in this order. */
+const VERIFY_PS_COLUMNS = "pid=,pgid=,stat=,lstart=";
+/**
+* The process table from the output of `ps -o pid=,pgid=,stat=,lstart=` (run with `LC_ALL=C` and
+* `TZ=UTC`, so the start time reads the same in every call), keyed by PID. A line that does not
+* parse is skipped.
+*/
+function parseVerifyProcessTable(text) {
+	const table = /* @__PURE__ */ new Map();
+	for (const line of text.split("\n")) {
+		const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S.*?)\s*$/.exec(line);
+		if (match === null) continue;
+		const [, pid = "", pgid = "", stat = "", started = ""] = match;
+		table.set(Number(pid), {
+			pid: Number(pid),
+			pgid: Number(pgid),
+			zombie: /^[ZEX]/.test(stat),
+			started: started.replace(/\s+/g, " ")
+		});
+	}
+	return table;
+}
+/**
+* Seconds two readings of one process's start time may differ. Linux's `ps` derives `lstart`
+* from the boot time in `/proc/stat`, whole seconds that move when the clock is stepped, so the
+* same process can read a second apart; a PID is not reused within seconds.
+*/
+const START_TOLERANCE_SECONDS = 2;
+const MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec"
+];
+/** An `lstart` (`Tue Nov 24 10:00:00 2026`, UTC) in seconds since the epoch; null if not one. */
+function startSeconds(started) {
+	const match = /^\w{3} (\w{3}) (\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/.exec(started);
+	if (match === null) return null;
+	const [, month = "", day, hours, minutes, seconds, year] = match;
+	const index = MONTHS.indexOf(month);
+	if (index < 0) return null;
+	const [y = 0, d = 0, h = 0, m = 0, s = 0] = [
+		year,
+		day,
+		hours,
+		minutes,
+		seconds
+	].map(Number);
+	return Date.UTC(y, index, d, h, m, s) / 1e3;
+}
+/** Whether two `lstart` readings name the same moment, within `START_TOLERANCE_SECONDS`. */
+function sameStart(a, b) {
+	const [first, second] = [startSeconds(a), startSeconds(b)];
+	if (first === null || second === null) return a === b;
+	return Math.abs(first - second) <= START_TOLERANCE_SECONDS;
+}
+/** The candidate's record when it is a run of `skill` whose marker names the record's owner. */
+function runOf(candidate, skill) {
+	const marker = candidate.marker?.trim() ?? "";
+	if (!/^[1-9]\d*$/.test(marker) || candidate.record === null) return null;
+	let parsed;
+	try {
+		parsed = JSON.parse(candidate.record);
+	} catch {
+		return null;
+	}
+	const record = verifyProcessRecordSchema.safeParse(parsed);
+	if (!record.success) return null;
+	const { data } = record;
+	return data.skill === skill && data.owner.pid === Number(marker) ? data : null;
+}
+/** The owner still runs: its PID is a live process and, when recorded, started at that time. */
+function ownerRuns(table, owner) {
+	const entry = table.get(owner.pid);
+	if (entry === void 0 || entry.zombie) return false;
+	return owner.started === null || sameStart(entry.started, owner.started);
+}
+/** The group's leader is still the recorded process: same PID, group and start time. */
+function leaderRuns(table, group) {
+	const entry = table.get(group.pgid);
+	if (entry === void 0 || entry.zombie || group.started === null) return false;
+	return entry.pgid === group.pgid && sameStart(entry.started, group.started);
+}
+/**
+* What cleanup may do with the leftovers of runs of `skill`, given the process table: a folder
+* without the owner marker, without a valid process record, of another skill, or whose marker
+* does not name the record's owner is never touched; one whose owner still runs stays. Of the
+* others, every recorded group whose leader is still the recorded process is stopped, and the
+* folder is removed. A group whose leader is gone or is another process now is left alone: its
+* group id alone does not prove it is the one the run started.
+*/
+function verifyCleanupPlan(candidates, table, skill) {
+	const stop = [];
+	const remove = [];
+	const sorted = [...candidates].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+	for (const candidate of sorted) {
+		if (!candidate.name.startsWith("trellis-verify-")) continue;
+		const run = runOf(candidate, skill);
+		if (run === null || ownerRuns(table, run.owner)) continue;
+		const seen = /* @__PURE__ */ new Set();
+		for (const group of run.groups) {
+			if (seen.has(group.pgid) || !leaderRuns(table, group)) continue;
+			seen.add(group.pgid);
+			stop.push({
+				dir: candidate.name,
+				pgid: group.pgid,
+				command: group.command
+			});
+		}
+		remove.push(candidate.name);
+	}
+	return {
+		stop,
+		remove
+	};
+}
+/** The process record of a run as written into its temp dirs. */
+function verifyProcessRecord(skill, owner, groups) {
+	const record = {
+		schema: 1,
+		skill,
+		owner,
+		groups: [...groups]
+	};
+	return `${JSON.stringify(record, null, 2)}\n`;
+}
+// packages/core/src/verify-skill-run.ts
+/**
+* The run contract between `trellis verify doctor|drive` (the runner, in the CLI's own process)
+* and the child process that imports a skill's `app.mjs` and drivers. The child reports which step
+* runs and forwards the skill's `ctx` calls; the runner executes the calls, checks their `expect`,
+* records every failure it sees, and alone decides the verdict (`verifyVerdict`).
+*/
+/** The first step of every run: import `app.mjs` and the drivers, check exports, `doctor(ctx)`. */
+const VERIFY_DOCTOR_STEP = "doctor";
+const VERIFY_LAUNCH_STEP = "launch";
+const VERIFY_STOP_STEP = "stop";
+/** The step a run that ran out of its budget fails in. */
+const VERIFY_TIMEOUT_STEP = "timeout";
+/** The steps of a run in order: `doctor` alone, or for a drive also `launch`, the feature, `stop`. */
+function verifyRunSteps(feature) {
+	if (feature === null) return [VERIFY_DOCTOR_STEP];
+	return [
+		VERIFY_DOCTOR_STEP,
+		VERIFY_LAUNCH_STEP,
+		feature,
+		VERIFY_STOP_STEP
+	];
+}
+/** The `expect` of `ctx.trellis(args, expect)` and `ctx.run(command, args, expect)`. */
+const verifyExpectSchema = strictObject({
+	/** The transcript block's title; default the command line. */
+	label: string().optional(),
+	/** The exit code the command must end with; default 0. */
+	exit: number().int().optional(),
+	/** Texts the output must contain. */
+	includes: array(string()).optional(),
+	/** Texts the output must not contain. */
+	excludes: array(string()).optional()
+});
+/** A `ctx` call the child forwards to the runner. */
+const verifyCallSchema = discriminatedUnion("kind", [
+	strictObject({
+		kind: literal("trellis"),
+		args: array(string()),
+		expect: verifyExpectSchema.optional()
+	}),
+	strictObject({
+		kind: literal("run"),
+		command: string().min(1),
+		args: array(string()),
+		expect: verifyExpectSchema.optional()
+	}),
+	strictObject({
+		kind: literal("fail"),
+		message: string()
+	}),
+	strictObject({ kind: literal("tempDir") }),
+	strictObject({
+		kind: literal("start"),
+		command: string().min(1),
+		args: array(string()),
+		/** Relative to the app's root; default the root. */
+		cwd: string().optional(),
+		/** Added to the run's environment. */
+		env: record$1(string(), string()).optional(),
+		/** The RegExp a line of the output must match, as its `source` and `flags`. */
+		ready: strictObject({
+			source: string(),
+			flags: string()
+		}, { error: "must be a RegExp, matched against each line of the output" }),
+		/** Seconds to wait for the ready line; default `VERIFY_START_TIMEOUT_SECONDS`. */
+		timeout: number().positive().max(86400).optional()
+	}),
+	strictObject({
+		kind: literal("stop"),
+		id: number().int()
+	})
+]);
+/** A message from the child process to the runner. A `call` is parsed apart (`parseVerifyCall`). */
+const verifyChildMessageSchema = discriminatedUnion("type", [
+	strictObject({
+		type: literal("output"),
+		stream: _enum(["stdout", "stderr"]),
+		text: string()
+	}),
+	strictObject({
+		type: literal("begin"),
+		step: string()
+	}),
+	strictObject({
+		type: literal("end"),
+		step: string(),
+		/** Null when the step resolved; the error's message otherwise. */
+		error: string().nullable(),
+		/** The error came from `ctx.fail` or a failed `expect`: the runner recorded it already. */
+		recorded: boolean()
+	}),
+	strictObject({
+		type: literal("launched"),
+		url: string()
+	}),
+	strictObject({
+		type: literal("call"),
+		id: number().int(),
+		call: unknown()
+	}),
+	strictObject({ type: literal("done") })
+]);
+/** Which `ctx` function a call kind is, for messages. */
+const CALL_NAMES = {
+	trellis: "ctx.trellis",
+	run: "ctx.run",
+	fail: "ctx.fail",
+	tempDir: "ctx.tempDir",
+	start: "ctx.start",
+	stop: "stop() of ctx.start"
+};
+/** A forwarded call, or the one-line reason it is malformed, naming the `ctx` function. */
+function parseVerifyCall(call) {
+	const parsed = verifyCallSchema.safeParse(call);
+	if (parsed.success) return {
+		ok: true,
+		call: parsed.data
+	};
+	const kind = typeof call === "object" && call !== null && "kind" in call ? String(call.kind) : "unknown";
+	const name = CALL_NAMES[kind] ?? "a ctx call";
+	const issue = parsed.error.issues[0];
+	return {
+		ok: false,
+		message: `${name}: ${issue === void 0 || issue.path.length === 0 ? "" : `${issue.path.join(".")}: `}${issue?.message ?? "malformed"}`
+	};
+}
+/** What is wrong with a command's result under `expect`; none when it holds. */
+function verifyExpectProblems(result, expect) {
+	const problems = [];
+	const exit = expect.exit ?? 0;
+	if (result.code !== exit) {
+		const got = result.code === null ? `killed by ${String(result.signal)}` : String(result.code);
+		problems.push(`expected exit ${String(exit)}, got ${got}`);
+	}
+	for (const text of expect.includes ?? []) if (!result.out.includes(text)) problems.push(`expected output to contain ${quote(text)}`);
+	for (const text of expect.excludes ?? []) if (result.out.includes(text)) problems.push(`expected output not to contain ${quote(text)}`);
+	return problems;
+}
+const quote = (text) => JSON.stringify(text);
+/**
+* `text` on one line: every line break with the blanks around it becomes one space, other control
+* characters are dropped. Everything the runner prints from a skill's text goes through it, so a
+* label or message cannot start a line of its own (a forged verdict).
+*/
+function verifyOneLine(text) {
+	return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ").replace(/\p{Cc}/gu, "").trim();
+}
+/** A command line for a transcript: words with blanks, quotes or controls are JSON-quoted. */
+function verifyCommandLine(command, args) {
+	return [command, ...args].map((word) => word === "" || /[\s"'\\$`\p{Cc}]/u.test(word) ? quote(word) : word).join(" ");
+}
+/** `text` with the launched `url` shown as `<url>` (also without its trailing slash). */
+function verifyShowUrl(text, url) {
+	if (url === null || url === "") return text;
+	const bare = url.replace(/\/+$/, "");
+	const shown = text.replaceAll(url, "<url>");
+	return bare === "" ? shown : shown.replaceAll(bare, "<url>");
+}
+function exitText$1(exit) {
+	return exit.code === null ? `killed by ${String(exit.signal)}` : `exit ${String(exit.code)}`;
+}
+/**
+* The verdict of a run, decided from what the runner observed and never from the skill's output:
+* a pass needs no recorded failure, the child's report of every step resolved, its end-of-run
+* message and exit code 0, and no timeout. Whatever is missing becomes a failure that names the
+* step, so a run that ends early or is cut off can never pass.
+*/
+function verifyVerdict(run) {
+	const failures = [...run.failures];
+	const step = run.current ?? run.steps[0] ?? "doctor";
+	if (run.timedOutAfter !== null) {
+		const message = `no verdict after ${String(run.timedOutAfter)} s`;
+		failures.push({
+			step: VERIFY_TIMEOUT_STEP,
+			message
+		});
+	} else if (!run.done) {
+		const message = `the skill's process ended (${exitText$1(run.exit)}) before ${step} finished; a skill must not end the process`;
+		failures.push({
+			step,
+			message
+		});
+	} else if (run.exit.code !== 0 && failures.length === 0) failures.push({
+		step,
+		message: `the skill's process ended with ${exitText$1(run.exit)}`
+	});
+	const missing = run.steps.find((expected) => !run.resolved.includes(expected));
+	if (failures.length === 0 && missing !== void 0) failures.push({
+		step: missing,
+		message: `${missing} never ran`
+	});
+	return {
+		pass: failures.length === 0,
+		failures
+	};
+}
 // packages/core/src/verify-skill.ts
 /** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */
 const VERIFY_SKILL_NAME = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -12964,14 +13809,27 @@ const VERIFY_SKILL_FILES = {
 	app: "app.mjs",
 	readme: "features/README.md"
 };
+/** A map's `status`: a recorded passing run makes `verified` (#370); new maps are `draft`. */
+const featureStatusSchema = _enum([
+	"verified",
+	"draft",
+	"stale"
+]);
+/**
+* The sections and placeholders of a verify skill's `SKILL.md`; its `name` and `description` are
+* checked by the rules of `skill.ts`, so the schema here is open.
+*/
 const SKILL_MD = {
-	frontmatter: object({
-		name: string().regex(VERIFY_SKILL_NAME, `must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`),
-		description: string().min(1, "must say what the skill verifies and when to use it").max(1024, "must be at most 1024 characters").refine((text) => text.includes("Use when"), { message: "must say when to use the skill in a sentence starting \"Use when\"" })
-	}),
+	frontmatter: unknown(),
 	sections: VERIFY_SKILL_SECTIONS.map(exactSection),
 	kind: "a verify skill's SKILL.md"
 };
+/** The `status` of a map's frontmatter, or null when it holds no valid one. */
+function mapStatus(text) {
+	if (text === void 0) return null;
+	const parsed = featureStatusSchema.safeParse(readFrontmatter(text).fields?.status);
+	return parsed.success ? parsed.data : null;
+}
 const REQUIRED_FILES = [
 	{
 		path: VERIFY_SKILL_FILES.skill,
@@ -13054,7 +13912,8 @@ function lintVerifySkill(input) {
 	const features = ids.map((id) => ({
 		id,
 		map: `features/${id}.md`,
-		driver: drivers.has(id) ? `drivers/${id}.mjs` : null
+		driver: drivers.has(id) ? `drivers/${id}.mjs` : null,
+		status: mapStatus(input.texts[`features/${id}.md`])
 	}));
 	return {
 		name: input.folder,
@@ -13120,6 +13979,19 @@ function requiredFindings(byPath, ids) {
 	});
 	return findings;
 }
+/** The verify skill's own `name` rule on a kebab-case name: `verify-` and the app name. */
+function verifyNameRule(name) {
+	if (typeof name !== "string" || !SKILL_NAME.test(name) || VERIFY_SKILL_NAME.test(name)) return [];
+	return [{
+		key: "name",
+		message: `\`name\` "${name}" must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`
+	}];
+}
+/**
+* The findings of `SKILL.md`: the `name` and `description` rules of `skill.ts` (the words
+* `skills lint` prints) at their key's line, the prefix rule first, then the parser's, the sections
+* and placeholders. The group's stable sort by line keeps that order within a line.
+*/
 function skillMdFindings(text, folder) {
 	if (text === void 0) return [];
 	const file = VERIFY_SKILL_FILES.skill;
@@ -13129,13 +14001,12 @@ function skillMdFindings(text, folder) {
 		line,
 		message
 	}));
-	const name = lint.fields?.name;
-	if (typeof name === "string" && name !== folder) findings.push({
+	if (lint.fields === null) return findings;
+	return [...[...verifyNameRule(lint.fields.name), ...skillFrontmatterRules(lint.fields, folder)].map(({ key, message }) => ({
 		file,
-		line: lint.keyLines.get("name") ?? 1,
-		message: `name "${name}" must equal the folder name "${folder}"; rename one of them`
-	});
-	return findings;
+		line: lint.keyLines.get(key) ?? 1,
+		message
+	})), ...findings];
 }
 function mapFindings(id, entry, text) {
 	const findings = [];
@@ -13344,7 +14215,7 @@ var CorrectFailure = class extends Error {
 /** The refusal outside a git repository (git ran and found none). */
 var NotInRepository = class extends CorrectFailure {};
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
-function git$7(args, cwd, allowFailure = false) {
+function git$8(args, cwd, allowFailure = false) {
 	const result = spawnSync("git", args, {
 		cwd,
 		encoding: "utf8",
@@ -13357,7 +14228,7 @@ function git$7(args, cwd, allowFailure = false) {
 }
 /** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
 function repoRoot$3(hint) {
-	const root = git$7(["rev-parse", "--show-toplevel"], process.cwd(), true);
+	const root = git$8(["rev-parse", "--show-toplevel"], process.cwd(), true);
 	if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
 	return root.trim();
 }
@@ -13486,7 +14357,7 @@ function add(options) {
 * record is not new); the record's text is read at that commit only when asked for.
 */
 function reviewsAddedOn(ref, root) {
-	const added = parseReviewAdditions(git$7([
+	const added = parseReviewAdditions(git$8([
 		"-c",
 		"log.showSignature=false",
 		"-c",
@@ -13503,7 +14374,7 @@ function reviewsAddedOn(ref, root) {
 	], root) ?? "");
 	return (sha) => (added.get(sha) ?? []).map((path) => ({
 		path,
-		text: git$7([
+		text: git$8([
 			"cat-file",
 			"blob",
 			`${sha}:${path}`
@@ -13515,7 +14386,7 @@ function collect$1({ since, file, github: snapshotFile }) {
 	const root = repoRoot$3("collect reads the history of a repository's main branch");
 	const queue = queueAt(file, root);
 	const { text, entries } = readQueue$1(queue);
-	const remote = git$7([
+	const remote = git$8([
 		"remote",
 		"get-url",
 		"origin"
@@ -13523,13 +14394,13 @@ function collect$1({ since, file, github: snapshotFile }) {
 	const github = remote === null ? null : githubRepo(remote);
 	const signals = githubSignals(snapshotFile, since, root, github);
 	const ref = `refs/heads/${BRANCH}`;
-	if (git$7([
+	if (git$8([
 		"rev-parse",
 		"--verify",
 		"--quiet",
 		`${ref}^{commit}`
 	], root, true) === null) throw new CorrectFailure([`correct collect: no branch ${BRANCH} in this repository`]);
-	const log = git$7([
+	const log = git$8([
 		"-c",
 		"log.showSignature=false",
 		"log",
@@ -13540,7 +14411,7 @@ function collect$1({ since, file, github: snapshotFile }) {
 		"--format=%H%x1f%cs%x1f%s%x1f%b",
 		"--"
 	], root);
-	const diffOf = (sha) => git$7([
+	const diffOf = (sha) => git$8([
 		"-c",
 		"core.quotePath=false",
 		"diff-tree",
@@ -13754,7 +14625,7 @@ function resetAt(response, now) {
 	return Number.isFinite(reset) ? (/* @__PURE__ */ new Date(reset * 1e3)).toISOString() : null;
 }
 /** The `message` of an error body on one line, cut short; null without one. */
-function errorMessage(json) {
+function errorMessage$1(json) {
 	if (typeof json !== "object" || json === null || !("message" in json)) return null;
 	const { message } = json;
 	if (typeof message !== "string") return null;
@@ -13799,7 +14670,7 @@ var GithubApi = class {
 		const problem = graphqlError(json);
 		const status = String(response.status);
 		if (problem?.rateLimited === true) throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
-		if (problem !== null) this.#refuse(`${call}: ${status} ${errorMessage(problem) ?? "GraphQL error"}`);
+		if (problem !== null) this.#refuse(`${call}: ${status} ${errorMessage$1(problem) ?? "GraphQL error"}`);
 		return this.#mapped(call, () => parse(json));
 	}
 	/** Throws a `GithubFailure` of `lines`, each after the command's name. */
@@ -13879,7 +14750,7 @@ var GithubApi = class {
 		if (response.ok && json !== void 0) return json;
 		if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);
 		if (isRateLimit(response)) throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
-		const lines = [`${call}: ${status} ${errorMessage(json) ?? response.statusText}`];
+		const lines = [`${call}: ${status} ${errorMessage$1(json) ?? response.statusText}`];
 		if (response.status === 401 || response.status === 403) lines.push(this.#options.access);
 		return this.#refuse(...lines);
 	}
@@ -13909,7 +14780,7 @@ var FetchFailure = class extends Error {
 		this.lines = lines;
 	}
 };
-function refuse$1(...lines) {
+function refuse$2(...lines) {
 	throw new FetchFailure(lines.map((line) => `correct fetch: ${line}`));
 }
 /** Trimmed stdout of a reading git command in `cwd`, or null when it fails. */
@@ -13923,7 +14794,7 @@ function gitOutput(args, cwd) {
 /** `--repo`, or the GitHub repository of the `origin` remote. */
 function repoOf$1(option, cwd) {
 	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse$1(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
+		if (!REPO_NAME.test(option)) refuse$2(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
 		return option;
 	}
 	const remote = gitOutput([
@@ -13932,7 +14803,7 @@ function repoOf$1(option, cwd) {
 		"origin"
 	], cwd);
 	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse$1("--repo <owner/name> is required: there is no origin remote on GitHub here");
+	if (github === null) refuse$2("--repo <owner/name> is required: there is no origin remote on GitHub here");
 	return `${github.owner}/${github.repo}`;
 }
 /** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
@@ -13942,7 +14813,7 @@ function outOf$1(option, cwd) {
 		shown: option
 	};
 	const root = gitOutput(["rev-parse", "--show-toplevel"], cwd);
-	if (root === null) refuse$1("--out <file> is required outside a git repository");
+	if (root === null) refuse$2("--out <file> is required outside a git repository");
 	return {
 		path: join(root, CORRECTION_SNAPSHOT_PATH),
 		shown: CORRECTION_SNAPSHOT_PATH
@@ -13955,11 +14826,11 @@ function outOf$1(option, cwd) {
 function planFetch$1(options, context) {
 	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
 	const { since } = options;
-	if (!isIsoDate(since)) refuse$1(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse$1(`--since ${since} is after today (UTC)`);
+	if (!isIsoDate(since)) refuse$2(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
+	if (since > fetchedAt.slice(0, 10)) refuse$2(`--since ${since} is after today (UTC)`);
 	const [owner = "", name = ""] = repoOf$1(options.repo, context.cwd).split("/");
 	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse$1(api.problem);
+	if ("problem" in api) refuse$2(api.problem);
 	const token = githubToken(context.env, CALLER$1);
 	const out = outOf$1(options.out, context.cwd);
 	return {
@@ -14048,7 +14919,7 @@ function writeSnapshot$1(out, snapshot) {
 		renameSync(temp, out.path);
 	} catch (error) {
 		rmSync(temp, { force: true });
-		refuse$1(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
+		refuse$2(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
 /** `<p> pull requests (<r> reviews, <t> review threads)`. */
@@ -14069,7 +14940,7 @@ function snapshotOf$1(plan, since, pulls) {
 		});
 	} catch (error) {
 		if (!(error instanceof CorrectionSnapshotError)) throw error;
-		return refuse$1("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$2("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /** After a rate limit: writes the complete days if there are any, says when and how to go on. */
@@ -14078,10 +14949,10 @@ function stopAtRateLimit$1(limit, plan, calls, progress) {
 	const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
 	const today = plan.fetchedAt.slice(0, 10);
 	const from = completeFrom(progress.lastRead, today);
-	if (from === null) refuse$1(first, `nothing written: no whole day was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
+	if (from === null) refuse$2(first, `nothing written: no whole day was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
 	const snapshot = snapshotOf$1(plan, from, progress.pulls);
 	writeSnapshot$1(plan.out, snapshot);
-	refuse$1(first, `wrote ${plan.out.shown} for pull requests updated from ${from} to ${today} only (${counts$1(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
+	refuse$2(first, `wrote ${plan.out.shown} for pull requests updated from ${from} to ${today} only (${counts$1(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
 }
 function defaultContext$1() {
 	return {
@@ -14147,7 +15018,7 @@ var ProposeRefusal = class extends Error {
 /** `git ls-files` of a large tree prints more than `spawnSync`'s default of 1 MiB. */
 const GIT_MAX_BUFFER = 268435456;
 /** Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit. */
-function git$6(args, cwd, env = process.env) {
+function git$7(args, cwd, env = process.env) {
 	const result = spawnSync("git", args, {
 		cwd,
 		env,
@@ -14172,7 +15043,7 @@ function bareGit(gitDir) {
 		GIT_CONFIG_GLOBAL: "/dev/null",
 		GIT_CONFIG_NOSYSTEM: "1"
 	};
-	return (args) => git$6([
+	return (args) => git$7([
 		"--git-dir",
 		gitDir,
 		...args
@@ -14198,7 +15069,7 @@ function makeCopyRoot(guard) {
 }
 /** The working tree's files git would commit: tracked and untracked, not ignored; repo-relative. */
 function committableFiles(root) {
-	const result = git$6([
+	const result = git$7([
 		"ls-files",
 		"-z",
 		"--cached",
@@ -14208,7 +15079,7 @@ function committableFiles(root) {
 	if (result.status !== 0) throw new ProposeRefusal([`correct propose: \`git ls-files\` failed: ${result.stderr.trim()}`]);
 	return new Set(result.stdout.split("\0").filter((path) => path !== ""));
 }
-function lstatOrNull(path) {
+function lstatOrNull$2(path) {
 	try {
 		return lstatSync(path);
 	} catch {
@@ -14224,7 +15095,7 @@ function copyWorkingTree(root, files, dest) {
 	mkdirSync(dest);
 	for (const path of files) {
 		const from = join(root, path);
-		const stat = lstatOrNull(from);
+		const stat = lstatOrNull$2(from);
 		if (stat === null) continue;
 		const to = join(dest, path);
 		mkdirSync(dirname(to), { recursive: true });
@@ -14273,12 +15144,12 @@ function placementProblem(copy, path) {
 	const segments = path.split("/");
 	for (let end = 1; end < segments.length; end++) {
 		const prefix = segments.slice(0, end).join("/");
-		const stat = lstatOrNull(join(copy, prefix));
+		const stat = lstatOrNull$2(join(copy, prefix));
 		if (stat === null) return null;
 		if (stat.isSymbolicLink()) return `${prefix} is a symlink there`;
 		if (!stat.isDirectory()) return `${prefix} is a file there`;
 	}
-	return lstatOrNull(join(copy, path))?.isDirectory() === true ? "it is a directory there" : null;
+	return lstatOrNull$2(join(copy, path))?.isDirectory() === true ? "it is a directory there" : null;
 }
 /**
 * One problem per `check.files` entry that cannot be placed in the copy of the cited commit: its
@@ -14387,7 +15258,7 @@ function bundleFileProblems(root, bundle, committable) {
 * locale need. Everything else stays out: tokens (`GITHUB_TOKEN`, `GH_TOKEN`), the App's
 * `TRELLIS_*`, a hook's `GIT_*` (it would point git at the repository) and `npm_config_*`.
 */
-const PASSED = /* @__PURE__ */ new Set([
+const PASSED$1 = /* @__PURE__ */ new Set([
 	"PATH",
 	"HOME",
 	"USER",
@@ -14401,7 +15272,7 @@ const PASSED = /* @__PURE__ */ new Set([
 	"PNPM_HOME",
 	"COREPACK_HOME"
 ]);
-const passes = (key) => PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key);
+const passes = (key) => PASSED$1.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key);
 /** `path` with symlinks resolved, or as given when it does not exist. */
 function realOrGiven(path) {
 	try {
@@ -14431,12 +15302,12 @@ function checkEnvironment(env, root) {
 		FORCE_COLOR: "0"
 	};
 }
-const MAX_OUTPUT_CHARS$1 = 67108864;
+const MAX_OUTPUT_CHARS$2 = 67108864;
 /**
 * Kills the process group `pid` leads. A group that is gone (`ESRCH`) or holds only zombies
 * (`EPERM` on macOS) needs nothing more (the gate runner's `killGroup`).
 */
-function killGroup$1(pid) {
+function killGroup$2(pid) {
 	if (pid === void 0) return;
 	try {
 		process.kill(-pid, "SIGKILL");
@@ -14453,7 +15324,7 @@ function removeDirs(dirs) {
 		maxRetries: 3
 	});
 }
-const FORWARDED$1 = [
+const FORWARDED$2 = [
 	"SIGINT",
 	"SIGTERM",
 	"SIGHUP"
@@ -14464,31 +15335,31 @@ const FORWARDED$1 = [
 * have. A handler runs only from the event loop, so never between a spawn and its `pid` being set.
 * Returns the guard to fill and the handlers' remover.
 */
-function guardSignals() {
+function guardSignals$1() {
 	const guard = {
 		pid: void 0,
 		dirs: []
 	};
 	function release() {
-		for (const signal of FORWARDED$1) process.removeListener(signal, handler);
+		for (const signal of FORWARDED$2) process.removeListener(signal, handler);
 	}
 	function handler(signal) {
 		release();
 		try {
-			killGroup$1(guard.pid);
+			killGroup$2(guard.pid);
 			removeDirs(guard.dirs);
 		} finally {
 			process.kill(process.pid, signal);
 		}
 	}
-	for (const signal of FORWARDED$1) process.on(signal, handler);
+	for (const signal of FORWARDED$2) process.on(signal, handler);
 	return {
 		guard,
 		release
 	};
 }
 /** Starts `command` with `/bin/sh` in `cwd` as the leader of a new group, stderr into stdout. */
-function start$1(command, cwd, env) {
+function start$2(command, cwd, env) {
 	return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
 		cwd,
 		env,
@@ -14507,7 +15378,7 @@ function start$1(command, cwd, env) {
 */
 function runInCopy(command, cwd, limits, guard) {
 	return new Promise((resolve) => {
-		watch(start$1(command, cwd, limits.env), limits.timeoutSeconds, guard, resolve);
+		watch(start$2(command, cwd, limits.env), limits.timeoutSeconds, guard, resolve);
 	});
 }
 /** Collects `child`'s output, kills its group at the budget, and resolves once it ended. */
@@ -14522,17 +15393,17 @@ function watch(child, timeoutSeconds, guard, resolve) {
 	const collect = (chunk) => {
 		if (ending.overflow) return;
 		output += chunk;
-		if (output.length <= MAX_OUTPUT_CHARS$1) return;
+		if (output.length <= MAX_OUTPUT_CHARS$2) return;
 		ending.overflow = true;
 		output = "";
-		killGroup$1(child.pid);
+		killGroup$2(child.pid);
 	};
 	child.stdout?.setEncoding("utf8").on("data", collect);
 	child.stderr?.setEncoding("utf8").on("data", collect);
 	const budget = AbortSignal.timeout(timeoutSeconds * 1e3);
 	const timeOut = () => {
 		ending.timedOut = true;
-		killGroup$1(child.pid);
+		killGroup$2(child.pid);
 	};
 	budget.addEventListener("abort", timeOut, { once: true });
 	let settled = false;
@@ -14552,7 +15423,7 @@ function watch(child, timeoutSeconds, guard, resolve) {
 	};
 	child.on("error", (error) => ending.spawnError = error);
 	child.on("exit", (code, signal) => {
-		killGroup$1(child.pid);
+		killGroup$2(child.pid);
 		finish(code, signal);
 	});
 	child.on("close", finish);
@@ -14687,7 +15558,7 @@ function makeCopies(proof, guard) {
 	});
 	const failsAt = side("fails-at", `at ${commit}`, true);
 	const workingTree = side("working-tree", "on the working tree", false);
-	extractCommit(proof.gitDir === null ? (args) => git$6(args, root) : bareGit(proof.gitDir), commit, copyRoot, failsAt.dir);
+	extractCommit(proof.gitDir === null ? (args) => git$7(args, root) : bareGit(proof.gitDir), commit, copyRoot, failsAt.dir);
 	const placement = placementProblems(failsAt.dir, proposal.check.files);
 	if (placement.length > 0) throw new ProposeRefusal([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
@@ -14784,7 +15655,7 @@ function isAncestor(read, ancestor, descendant) {
 * and writes its own: what it receives never reaches the repository. No template, so no hooks.
 */
 function borrowingRepository(root, guard) {
-	const repo = (args) => git$6(args, root);
+	const repo = (args) => git$7(args, root);
 	const objects = mustGit(repo, [
 		"rev-parse",
 		"--path-format=absolute",
@@ -14864,7 +15735,7 @@ function commitProblem(read, commit, tips) {
 * there, or one that does not close the ticket of a review record `failsAt.source`.
 */
 function squashMerge(root, input) {
-	const repo = (args) => git$6(args, root);
+	const repo = (args) => git$7(args, root);
 	const history = mustGit(repo, [
 		"log",
 		"--first-parent",
@@ -14935,7 +15806,7 @@ function bundleProblems(read, input, head) {
 */
 function citePullRequest(input, guard) {
 	const { root, file, proposal, pullRequest } = input;
-	const head = mustGit((args) => git$6(args, root), [
+	const head = mustGit((args) => git$7(args, root), [
 		"rev-parse",
 		"--verify",
 		"HEAD^{commit}"
@@ -14988,7 +15859,7 @@ function readProposal(file) {
 }
 /** Root of the git repository of the working directory. */
 function repoRoot$2() {
-	const result = git$6(["rev-parse", "--show-toplevel"], process.cwd());
+	const result = git$7(["rev-parse", "--show-toplevel"], process.cwd());
 	if (result.status !== 0) throw new ProposeRefusal(["correct propose: not inside a git repository; run it in the repository whose history the proposal cites"]);
 	return result.stdout.trim();
 }
@@ -15025,7 +15896,7 @@ function readQueue(file, root) {
 /** Why `sha` cannot be the failing commit: not a commit here, HEAD itself, or not before HEAD. */
 function commitProblems(root, sha) {
 	const at = "failsAt.commit";
-	const commit = git$6([
+	const commit = git$7([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -15034,7 +15905,7 @@ function commitProblems(root, sha) {
 	if (commit.status !== 0) return [`${at}: ${sha} is not a commit of this repository`];
 	const peeled = commit.stdout.trim();
 	if (peeled !== sha) return [`${at}: ${sha} is not a commit but an object pointing to commit ${peeled}; cite that`];
-	const head = git$6([
+	const head = git$7([
 		"rev-parse",
 		"--verify",
 		"--quiet",
@@ -15042,7 +15913,7 @@ function commitProblems(root, sha) {
 	], root);
 	if (head.status !== 0) return [`${at}: this repository has no HEAD commit`];
 	if (head.stdout.trim() === sha) return [`${at}: ${sha} is HEAD itself, not a strict ancestor of HEAD`];
-	const ancestor = git$6([
+	const ancestor = git$7([
 		"merge-base",
 		"--is-ancestor",
 		sha,
@@ -15122,7 +15993,7 @@ async function citeAndProve(validated, cites) {
 		console.log(`${cites}, an ancestor of HEAD\ncheck not run (--no-run)`);
 		return;
 	}
-	const { guard, release } = guardSignals();
+	const { guard, release } = guardSignals$1();
 	try {
 		const citation = pullRequest === void 0 ? {
 			gitDir: null,
@@ -15256,7 +16127,7 @@ function parseRunArgs(argv) {
 /** A refusal with its reason and next step; the command prints it and exits 1. */
 var EvidenceFailure = class extends Error {};
 /** Runs git in `cwd`; returns stdout or throws an `EvidenceFailure` with git's message. */
-function git$5(args, cwd, input) {
+function git$6(args, cwd, input) {
 	const result = spawnSync("git", args, {
 		cwd,
 		input,
@@ -15269,11 +16140,11 @@ function git$5(args, cwd, input) {
 }
 /** Root of the git repository that contains `cwd`. */
 function repoRoot$1(cwd) {
-	return git$5(["rev-parse", "--show-toplevel"], cwd).trim();
+	return git$6(["rev-parse", "--show-toplevel"], cwd).trim();
 }
 /** `git rev-parse --short HEAD` of the repo at `root`: the commit the evidence page names. */
 function shortHead(root) {
-	return git$5([
+	return git$6([
 		"rev-parse",
 		"--short",
 		"HEAD"
@@ -15345,7 +16216,7 @@ function entryKind(path) {
 * `sourceHash()` of `tools/lib/source-hash.mjs`.
 */
 function sourceHash(root) {
-	const listed = git$5([
+	const listed = git$6([
 		"ls-files",
 		"-co",
 		"--exclude-standard",
@@ -15360,11 +16231,11 @@ function sourceHash(root) {
 	}
 	const oids = /* @__PURE__ */ new Map();
 	if (files.length > 0) {
-		const hashes = git$5(["hash-object", "--stdin-paths"], root, `${files.join("\n")}\n`).split("\n").filter((line) => line !== "");
+		const hashes = git$6(["hash-object", "--stdin-paths"], root, `${files.join("\n")}\n`).split("\n").filter((line) => line !== "");
 		if (hashes.length !== files.length) throw new EvidenceFailure(`git hash-object returned ${String(hashes.length)} ids for ${String(files.length)} files`);
 		files.forEach((path, i) => oids.set(path, hashes[i] ?? ""));
 	}
-	for (const path of links) oids.set(path, git$5(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim());
+	for (const path of links) oids.set(path, git$6(["hash-object", "--stdin"], root, readlinkSync(join(root, path))).trim());
 	const hash = createHash("sha256");
 	for (const path of [...oids.keys()].sort()) hash.update(`${path}\0${oids.get(path) ?? ""}\n`);
 	return hash.digest("hex");
@@ -15436,7 +16307,7 @@ function fileState(root, realRoot, path) {
 	};
 }
 /** The text of `file`, or null when it cannot be read as a file. */
-function readText(file) {
+function readText$1(file) {
 	try {
 		return readFileSync(file, "utf8");
 	} catch {
@@ -15452,7 +16323,7 @@ function checkedLine(root, realRoot, id, artifact) {
 	const file = videoChaptersPath(artifact.path);
 	const fileProblem = chapterFileRefusal(id, artifact.path, fileState(root, realRoot, file));
 	if (fileProblem !== null) throw new EvidenceFailure(fileProblem);
-	const chapters = videoChapters(id, artifact.path, readText(join(root, file)));
+	const chapters = videoChapters(id, artifact.path, readText$1(join(root, file)));
 	if ("refusal" in chapters) throw new EvidenceFailure(chapters.refusal);
 	return `${line} (${String(chapters.chapters)} chapter${chapters.chapters === 1 ? "" : "s"})`;
 }
@@ -15504,7 +16375,7 @@ function probeOf(root) {
 	return {
 		state: (path) => fileState(root, realRoot, path),
 		head: (path) => readHead(join(root, path)),
-		text: (path) => readText(join(root, path))
+		text: (path) => readText$1(join(root, path))
 	};
 }
 /** The checked media grouped by run, in order, each file read in full and base64-encoded. */
@@ -15617,10 +16488,250 @@ function executeProof(root, command) {
 		output
 	};
 }
+// packages/cli/src/evidence/change-key.ts
+/**
+* Global git options of every call that reads sides, blobs and diffs: no lock, literal paths, no
+* line-ending conversion, no user attributes file (the repo's own `.gitattributes` still applies).
+*/
+const GIT_OPTIONS = [
+	"--no-optional-locks",
+	"--literal-pathspecs",
+	"-c",
+	"core.autocrlf=false",
+	"-c",
+	"core.safecrlf=false",
+	"-c",
+	"core.attributesFile=/dev/null",
+	"-c",
+	"diff.suppressBlankEmpty=false"
+];
+/** Every diff option that config could change, pinned; `--text`: `isBinary` decides what is binary. */
+const DIFF_OPTIONS = [
+	"--no-ext-diff",
+	"--no-textconv",
+	"--no-color",
+	"--text",
+	`-U${String(3)}`,
+	"--inter-hunk-context=0",
+	"--diff-algorithm=myers",
+	"--indent-heuristic"
+];
+/** Paths per `git ls-tree` or `git hash-object` call, well below any argument-length limit. */
+const BATCH = 200;
+const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
+/** The environment of a pinned call: no system attributes file, no variable that shapes a diff. */
+function pinnedEnv() {
+	const env = {
+		...process.env,
+		GIT_ATTR_NOSYSTEM: "1"
+	};
+	delete env.GIT_DIFF_OPTS;
+	delete env.GIT_EXTERNAL_DIFF;
+	return env;
+}
+/** Runs git at `root`; returns stdout (UTF-8) or throws an `EvidenceFailure` with git's message. */
+function git$5(root, args, call = { pinned: true }) {
+	const result = spawnSync("git", call.pinned ? [...GIT_OPTIONS, ...args] : args, {
+		cwd: root,
+		input: call.input,
+		env: call.pinned ? pinnedEnv() : process.env,
+		encoding: "utf8",
+		maxBuffer: 268435456
+	});
+	if (result.error) throw new EvidenceFailure(`cannot run git: ${result.error.message}`);
+	if (result.status !== 0) throw new EvidenceFailure(`\`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`);
+	return result.stdout;
+}
+function splitZ(out) {
+	return out.split("\0").filter((entry) => entry !== "");
+}
+function sha256(text) {
+	return createHash("sha256").update(text, "utf8").digest("hex");
+}
+/**
+* The merge base of HEAD with origin/main (`DEFAULT_BASE`), the change key's base; a missing ref
+* is an `EvidenceFailure` naming the fetch that brings it. `run` and `rerun` call it before any
+* proof runs, so they refuse first.
+*/
+function mergeBase$1(root) {
+	try {
+		return git$5(root, [
+			"merge-base",
+			DEFAULT_BASE,
+			"HEAD"
+		], { pinned: false }).trim();
+	} catch (error) {
+		if (!(error instanceof EvidenceFailure)) throw error;
+		throw new EvidenceFailure(`changeHash is keyed to the branch's change against its merge base with ${DEFAULT_BASE}, which cannot be found: ${error.message}; fetch it: git fetch origin main`);
+	}
+}
+/**
+* The files the branch changes: every file changed since `base` (committed, uncommitted, deleted)
+* and every untracked file, without `.trellis/evidence/`; renames count as delete and add. Sorted.
+*/
+function branchFiles(root, base) {
+	const plain = { pinned: false };
+	return [.../* @__PURE__ */ new Set([...splitZ(git$5(root, [
+		"diff",
+		"--name-only",
+		"--no-renames",
+		"-z",
+		base
+	], plain)), ...splitZ(git$5(root, [
+		"ls-files",
+		"--others",
+		"--exclude-standard",
+		"-z"
+	], plain))])].filter((path) => !path.startsWith(EVIDENCE_ROOT)).sort();
+}
+/** `{ mode, oid }` of each of `paths` that `treeish` holds as a blob, symlink or submodule. */
+function treeSides(root, treeish, paths) {
+	const sides = /* @__PURE__ */ new Map();
+	for (let i = 0; i < paths.length; i += BATCH) {
+		const args = [
+			"ls-tree",
+			"-z",
+			"--full-tree",
+			treeish,
+			"--",
+			...paths.slice(i, i + BATCH)
+		];
+		for (const line of splitZ(git$5(root, args))) {
+			const tab = line.indexOf("	");
+			const [mode = "", type, oid = ""] = line.slice(0, tab).split(" ");
+			if (type !== "tree") sides.set(line.slice(tab + 1), {
+				mode,
+				oid
+			});
+		}
+	}
+	return sides;
+}
+/** `lstat` of `file`, or null when nothing is there (missing, or a path under a file). */
+function lstatOrNull$1(file) {
+	try {
+		return lstatSync(file);
+	} catch (error) {
+		const code = error.code;
+		if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+		return null;
+	}
+}
+/** Blob ids of the regular files `paths`, written to the object database so a diff can read them. */
+function writeBlobs(root, paths) {
+	const oids = [];
+	for (let i = 0; i < paths.length; i += BATCH) {
+		const batch = paths.slice(i, i + BATCH);
+		const out = git$5(root, [
+			"hash-object",
+			"-w",
+			"--",
+			...batch
+		]).split("\n");
+		if (out.at(-1) === "") out.pop();
+		if (out.length !== batch.length || !out.every((oid) => OID.test(oid))) throw new EvidenceFailure(`git hash-object returned ${String(out.length)} ids for ${String(batch.length)} files`);
+		oids.push(...out);
+	}
+	return oids;
+}
+/**
+* What the working tree holds at each of `paths`: git's mode (an executable bit for the owner
+* gives `100755`) and blob id, a symlink's blob that of its target; a path that holds neither (gone,
+* under a file, a directory now) is left out.
+*/
+function worktreeSides(root, paths) {
+	const sides = /* @__PURE__ */ new Map();
+	const regular = [];
+	for (const path of paths) {
+		const stat = lstatOrNull$1(join(root, path));
+		if (stat?.isSymbolicLink()) {
+			const oid = git$5(root, ["hash-object", "--stdin"], {
+				pinned: true,
+				input: readlinkSync(join(root, path))
+			}).trim();
+			sides.set(path, {
+				mode: "120000",
+				oid
+			});
+		} else if (stat?.isFile() === true) regular.push({
+			path,
+			mode: (stat.mode & 64) === 0 ? "100644" : "100755"
+		});
+	}
+	const oids = writeBlobs(root, regular.map(({ path }) => path));
+	regular.forEach(({ path, mode }, i) => sides.set(path, {
+		mode,
+		oid: oids[i] ?? ""
+	}));
+	return sides;
+}
+/**
+* The change key of the branch checked out at `root`: each file it changes against its merge base
+* with origin/main, as the working tree holds it (untracked files included, whatever the index
+* says), hashed by `changeKey` of `@trellis/core`. Equal to `changeKey(root)` of Stage 0's
+* `tools/lib/change-key.mjs`.
+*/
+function branchChangeKey(root) {
+	const base = mergeBase$1(root);
+	const paths = branchFiles(root, base);
+	const before = treeSides(root, base, paths);
+	const after = worktreeSides(root, paths);
+	const reader = {
+		blob: (oid) => git$5(root, [
+			"cat-file",
+			"blob",
+			oid
+		]),
+		diff: (from, to) => git$5(root, [
+			"diff",
+			...DIFF_OPTIONS,
+			from,
+			to
+		])
+	};
+	return changeKey(paths.map((path) => {
+		const sides = {
+			before: before.get(path) ?? null,
+			after: after.get(path) ?? null
+		};
+		return {
+			path,
+			...sides,
+			hunks: fileHunks(sides.before, sides.after, reader)
+		};
+	}), sha256);
+}
+// packages/cli/src/evidence/rewrite.ts
+/** The `--expect-output` verdict of `output`: "none" without a regex, else whether it matches. */
+function outputVerdict(pattern, output) {
+	if (pattern === void 0) return "none";
+	return new RegExp(pattern, "m").test(stripVTControlCharacters(output)) ? "match" : "no match";
+}
+/**
+* Why `rerun` rewrites a stored run (its transcript, `exitCode`, `sourceHash` and `changeHash`), or
+* null to keep it byte-identical: unchanged when its `changeHash` is the change key now, the exit
+* code is the stored one, and the `--expect-output` verdict of the fresh output is that of the
+* stored transcript. A line that changes on every run (a duration, a temp path) or a merge of
+* `main` that leaves the branch's hunks alone therefore rewrites nothing. Accepted limit, as in
+* Stage 0: a run without `--expect-output` whose output changed while its key and exit code did
+* not keeps its earlier transcript; its content was never asserted. Pure.
+*/
+function rewriteReason(input) {
+	const { stored, exitCode } = input;
+	if (input.refresh) return "--refresh";
+	if (stored.changeHash === void 0) return "no changeHash";
+	if (stored.changeHash !== input.current) return "the branch's change differs";
+	if (exitCode !== stored.exitCode) return `exit code ${String(stored.exitCode)} → ${String(exitCode)}`;
+	const before = outputVerdict(stored.expectOutput, input.storedTranscript);
+	const after = outputVerdict(stored.expectOutput, input.output);
+	if (before === after) return null;
+	const regex = `/${stored.expectOutput ?? ""}/`;
+	return after === "match" ? `output matches ${regex} now` : `output no longer matches ${regex}`;
+}
 // packages/cli/src/evidence/index.ts
 const USAGE = `usage:
   trellis evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
-  trellis evidence rerun [--check]
+  trellis evidence rerun [--check | --refresh]
   trellis evidence summary
   trellis evidence artifacts <P-id>
   trellis evidence page`;
@@ -15642,16 +16753,17 @@ function loadRuns(root, issue) {
 	if (bundle === null) throw new EvidenceFailure(`no evidence in ${evidenceBundlePath(issue)}; capture it: trellis evidence run P1 "<claim>" -- <command>`);
 	return bundle.runs;
 }
-/** Prints the result line of a run (and the tail of its output when it failed); true if it passed. */
-function report(run, output) {
+/**
+* Prints the result line of a run, with `note` after the transcript path (and the tail of its
+* output when it failed); true if it passed.
+*/
+function report(run, output, note = "") {
 	const failure = runFailure(run, output, stripVTControlCharacters);
-	if (failure === null) {
-		const exit = `exit ${String(run.exitCode)}`;
-		const pass = run.expectOutput === void 0 ? exit : `${exit}, output matches /${run.expectOutput}/`;
-		console.log(`✔ ${run.id} ${pass} → ${run.transcript}`);
-		return true;
-	}
-	console.log(`✖ ${run.id} ${failure} → ${run.transcript}`);
+	const exit = `exit ${String(run.exitCode)}`;
+	const pass = run.expectOutput === void 0 ? exit : `${exit}, output matches /${run.expectOutput}/`;
+	const line = `${failure === null ? "✔" : "✖"} ${run.id} ${failure ?? pass} → ${run.transcript}`;
+	console.log(note === "" ? line : `${line} (${note})`);
+	if (failure === null) return true;
 	const lines = output.split("\n");
 	if (lines.at(-1) === "") lines.pop();
 	if (output.trim()) console.log(lines.slice(-40).join("\n"));
@@ -15661,6 +16773,7 @@ function runEvidence(argv) {
 	const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
 	const { issue, root } = ticketRepo();
 	const runs = readBundle(root, issue)?.runs ?? [];
+	mergeBase$1(root);
 	const { exitCode, output } = executeProof(root, command);
 	const entry = {
 		id,
@@ -15670,13 +16783,79 @@ function runEvidence(argv) {
 		...expectOutput === void 0 ? {} : { expectOutput },
 		exitCode,
 		transcript: evidenceTranscriptPath(issue, id),
-		sourceHash: sourceHash(root)
+		sourceHash: sourceHash(root),
+		changeHash: branchChangeKey(root)
 	};
 	writeTranscript(root, entry.transcript, output);
 	writeBundle(root, issue, upsertRun(runs, entry));
 	return report(entry, output) ? 0 : 1;
 }
-function rerunEvidence(check) {
+/**
+* `rerun --check`: writes nothing; exit 1 when a run is stale (`staleReason` against the branch's
+* change key, judged before any proof runs) or no longer passes.
+*/
+function checkEvidence(root, stored) {
+	const current = branchChangeKey(root);
+	let stale = 0;
+	for (const r of stored) {
+		const reason = staleReason(r.changeHash, current);
+		if (reason === null) continue;
+		console.log(`stale: ${r.id}, ${reason}`);
+		stale++;
+	}
+	let failed = 0;
+	for (const r of stored) {
+		const { exitCode, output } = executeProof(root, r.command);
+		if (!report({
+			...r,
+			exitCode
+		}, output)) failed++;
+	}
+	if (failed > 0) console.log(`evidence: ${String(failed)} run(s) no longer match their expected exit code or output`);
+	if (stale > 0) console.log(`evidence: ${String(stale)} run(s) stale; capture again: trellis evidence rerun`);
+	return failed > 0 || stale > 0 ? 1 : 0;
+}
+/**
+* Runs a stored proof again and keeps the run byte-identical, transcript included, unless
+* `rewriteReason` names a reason; then writes its transcript and returns it with the fresh exit
+* code and keys. Prints the run's line with `transcript kept` or the reason.
+*/
+function rerunOne(root, stored, refresh) {
+	const { exitCode, output } = executeProof(root, stored.command);
+	const current = branchChangeKey(root);
+	const reason = rewriteReason({
+		stored,
+		storedTranscript: readFileSync(join(root, stored.transcript), "utf8"),
+		exitCode,
+		output,
+		current,
+		refresh
+	});
+	if (reason === null) return {
+		run: stored,
+		rewritten: false,
+		passed: report(stored, output, "transcript kept")
+	};
+	const run = {
+		...stored,
+		exitCode,
+		sourceHash: sourceHash(root),
+		changeHash: current
+	};
+	writeTranscript(root, run.transcript, output);
+	return {
+		run,
+		rewritten: true,
+		passed: report(run, output, `transcript rewritten: ${reason}`)
+	};
+}
+/**
+* `rerun`: runs every stored proof again and rewrites only the runs `rewriteReason` names;
+* `evidence.json` is written only when one was rewritten. `--refresh` rewrites all; `--check`
+* writes nothing (`checkEvidence`); the two exclude each other.
+*/
+function rerunEvidence(check, refresh) {
+	if (check && refresh) throw new UsageError("--refresh rewrites transcripts and --check writes nothing; pass one");
 	const { issue, root, pattern } = ticketBranch(process.cwd(), process.env);
 	if (issue === null) {
 		if (!check) throw new EvidenceFailure(noBranch(pattern));
@@ -15684,34 +16863,17 @@ function rerunEvidence(check) {
 		return 0;
 	}
 	const stored = loadRuns(root, issue);
-	if (check) {
-		const current = sourceHash(root);
-		const stale = stored.filter((r) => r.sourceHash !== current);
-		for (const r of stale) console.log(`stale: ${r.id}, sources changed since it ran (sourceHash differs)`);
-		let failed = 0;
-		for (const r of stored) {
-			const { exitCode, output } = executeProof(root, r.command);
-			if (!report({
-				...r,
-				exitCode
-			}, output)) failed++;
-		}
-		if (failed > 0) console.log(`evidence: ${String(failed)} run(s) no longer match their expected exit code or output`);
-		if (stale.length > 0) console.log(`evidence: ${String(stale.length)} run(s) stale; capture again: trellis evidence rerun`);
-		return failed > 0 || stale.length > 0 ? 1 : 0;
-	}
+	mergeBase$1(root);
+	if (check) return checkEvidence(root, stored);
 	let failed = 0;
-	writeBundle(root, issue, stored.map((r) => {
-		const { exitCode, output } = executeProof(root, r.command);
-		const updated = {
-			...r,
-			exitCode,
-			sourceHash: sourceHash(root)
-		};
-		writeTranscript(root, updated.transcript, output);
-		if (!report(updated, output)) failed++;
-		return updated;
-	}));
+	let rewritten = 0;
+	const runs = stored.map((r) => {
+		const result = rerunOne(root, r, refresh);
+		if (!result.passed) failed++;
+		if (result.rewritten) rewritten++;
+		return result.run;
+	});
+	if (rewritten > 0) writeBundle(root, issue, runs);
 	if (failed > 0) {
 		console.log(`evidence: ${String(failed)} run(s) no longer match their expected exit code or output`);
 		return 1;
@@ -15764,8 +16926,8 @@ function evidenceCommand() {
 	evidence.command("run").description("run a proof command and record it as the run of a proof criterion").usage("<P-id> \"<claim>\" [--expect-exit <n>] [--expect-output <regex>] -- <command…>").argument("[args...]", "proof id, claim, flags, `--`, and the command").passThroughOptions().allowUnknownOption().action((args) => {
 		process.exitCode = exitCodeOf("run", () => runEvidence(args));
 	});
-	evidence.command("rerun").description("re-run every stored proof command and update the bundle").option("--check", "write nothing; also fail on runs whose sources changed (stale)").action(({ check }) => {
-		process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true));
+	evidence.command("rerun").description("re-run every stored proof command; rewrite a run only when its change key, exit code or output verdict changed").option("--check", "write nothing; also fail on runs whose changeHash is not the branch's change key now (stale)").option("--refresh", "rewrite every run, also the unchanged ones").action(({ check, refresh }) => {
+		process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true, refresh === true));
 	});
 	evidence.command("summary").description("print the bundle as Markdown for a PR body").action(() => {
 		process.exitCode = exitCodeOf("summary", summarizeEvidence);
@@ -16007,7 +17169,7 @@ const COLOR_OFF = {
 	FORCE_COLOR: "0"
 };
 /** A check printing more than this is stopped: the report could not hold it anyway. */
-const MAX_OUTPUT_CHARS = 268435456;
+const MAX_OUTPUT_CHARS$1 = 268435456;
 /** The `fix` line of a check that ran out of the gate's budget, instead of its own. */
 const BUDGET_FIX = "make the check faster, narrow it with \"files\" and \"changed\", or raise \"budgetSeconds\" (or pass --budget <s>)";
 /** The same for a built-in check, which takes no `files` or `changed` and always runs in full. */
@@ -16040,7 +17202,7 @@ function fixTimedOut(id, budgetSeconds) {
 * Kills the process group `pid` leads. A group that is gone (`ESRCH`) or holds only zombies
 * (`EPERM` on macOS) needs nothing more.
 */
-function killGroup(pid) {
+function killGroup$1(pid) {
 	if (pid === void 0) return;
 	try {
 		process.kill(-pid, "SIGKILL");
@@ -16048,6 +17210,15 @@ function killGroup(pid) {
 		const code = error instanceof Error && "code" in error ? error.code : void 0;
 		if (code !== "ESRCH" && code !== "EPERM") throw error;
 	}
+}
+/**
+* The output a red built-in shows: without the lines its `omit` matches (the command's own count
+* or fix line, which the report's `✖`, `fix:` and `gate:` lines say), so each is said once.
+*/
+function shownOutput(output, expect) {
+	const omit = expect?.omit;
+	if (omit === void 0) return output;
+	return output.split("\n").filter((line) => !omit.test(line.replace(/\r$/, ""))).join("\n");
 }
 /**
 * The result of a check that exited with `code`: green on 0, except a built-in whose output lacks
@@ -16058,7 +17229,7 @@ function exitResult(check, output, code) {
 	if (code !== 0) return {
 		id,
 		status: "fail",
-		output,
+		output: shownOutput(output, expect),
 		fix
 	};
 	if (expect === void 0 || expect.line.test(output)) return {
@@ -16094,7 +17265,7 @@ function resultOf$1(check, output, ending, budgetSeconds) {
 		id,
 		status: "fail",
 		output: "",
-		reason: `stopped: printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB`,
+		reason: `stopped: printed more than ${String(MAX_OUTPUT_CHARS$1 / 1024 / 1024)} MiB`,
 		fix
 	};
 	if (ending.code === null) return {
@@ -16107,7 +17278,7 @@ function resultOf$1(check, output, ending, budgetSeconds) {
 	return exitResult(check, output, ending.code);
 }
 /** Starts `command` with `/bin/sh` as the leader of a new process group, stderr into stdout. */
-function start(command, context) {
+function start$1(command, context) {
 	return spawn("/bin/sh", ["-c", `exec 2>&1\n${command}`], {
 		cwd: context.cwd,
 		env: {
@@ -16123,7 +17294,7 @@ function start(command, context) {
 	});
 }
 /** Signals that end the gate; the running check, in its own process group, gets killed first. */
-const FORWARDED = [
+const FORWARDED$1 = [
 	"SIGINT",
 	"SIGTERM",
 	"SIGHUP"
@@ -16138,14 +17309,14 @@ const FORWARDED = [
 */
 function killOnSignal(group) {
 	function remove() {
-		for (const signal of FORWARDED) process.removeListener(signal, handler);
+		for (const signal of FORWARDED$1) process.removeListener(signal, handler);
 	}
 	function handler(signal) {
 		remove();
-		killGroup(group.pid);
+		killGroup$1(group.pid);
 		process.kill(process.pid, signal);
 	}
-	for (const signal of FORWARDED) process.on(signal, handler);
+	for (const signal of FORWARDED$1) process.on(signal, handler);
 	return remove;
 }
 /**
@@ -16156,7 +17327,7 @@ function startForwarded(command, context) {
 	const group = { pid: void 0 };
 	const stopForwarding = killOnSignal(group);
 	try {
-		const child = start(command, context);
+		const child = start$1(command, context);
 		group.pid = child.pid;
 		return {
 			child,
@@ -16197,17 +17368,17 @@ function executeCheck(check, command, context) {
 		const collect = (chunk) => {
 			if (ending.overflow) return;
 			output += chunk;
-			if (output.length <= MAX_OUTPUT_CHARS) return;
+			if (output.length <= MAX_OUTPUT_CHARS$1) return;
 			ending.overflow = true;
 			output = "";
-			killGroup(child.pid);
+			killGroup$1(child.pid);
 		};
 		child.stdout?.setEncoding("utf8").on("data", collect);
 		child.stderr?.setEncoding("utf8").on("data", collect);
 		const budget = AbortSignal.timeout(msUntil(context.deadline));
 		const timeOut = () => {
 			ending.timedOut = true;
-			killGroup(child.pid);
+			killGroup$1(child.pid);
 		};
 		budget.addEventListener("abort", timeOut, { once: true });
 		let settled = false;
@@ -16229,7 +17400,7 @@ function executeCheck(check, command, context) {
 		};
 		child.on("error", (error) => ending.spawnError = error);
 		child.on("exit", (code, signal) => {
-			killGroup(child.pid);
+			killGroup$1(child.pid);
 			finish(code, signal);
 		});
 		child.on("close", finish);
@@ -16499,7 +17670,7 @@ function optionsOf(flags) {
 /** On stderr when `--fix` found no `autofix` among the selected checks; the report stays as is. */
 const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing was repaired";
 /** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
-async function runCommand(flags) {
+async function runCommand$1(flags) {
 	try {
 		const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
 		if (fixes === 0) console.error(NO_FIXES);
@@ -16517,7 +17688,7 @@ async function runCommand(flags) {
 */
 function addRunCommand(gate) {
 	gate.command("run").description("run the checks of the gate config in file order; exit 1 when one is red").option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH).option("--root <dir>", "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it").option("--only <ids>", "comma-separated ids of the checks to run").option("--phase <phase>", `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`).option("--changed", "run checks with files on the changed files only; skip those with none").option("--base <ref>", `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`).option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)").option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)").option("--fix", "first run each selected check's autofix command in this tree, within the budget; refused with --root").action(async (flags) => {
-		process.exitCode = await runCommand(flags);
+		process.exitCode = await runCommand$1(flags);
 	});
 }
 // packages/cli/src/gate/index.ts
@@ -16955,16 +18126,16 @@ function hookCommand() {
 	return hook;
 }
 // packages/cli/src/map/files.ts
-const SKILLS_DIR = ".agents/skills";
-const DEFAULT_LOCATION = `${SKILLS_DIR}/verify-*/features`;
+const SKILLS_DIR$2 = ".agents/skills";
+const DEFAULT_LOCATION = `${SKILLS_DIR$2}/verify-*/features`;
 /** Every `*.md` file in `dir` except `README.md`, sorted; `dir` is resolved against `root`. */
 function featureFiles(dir, root = ".") {
 	return readdirSync(join(root, dir), { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md") && e.name !== "README.md").map((e) => posix.join(dir, e.name)).sort();
 }
 /** Feature-map files of every `verify-*` skill under `root`, as `root`-relative POSIX paths. */
 function defaultFeatureFiles(root = ".") {
-	if (!existsSync(join(root, SKILLS_DIR))) return [];
-	return readdirSync(join(root, SKILLS_DIR)).filter((name) => name.startsWith("verify-")).sort().map((name) => posix.join(SKILLS_DIR, name, "features")).filter((dir) => existsSync(join(root, dir))).flatMap((dir) => featureFiles(dir, root));
+	if (!existsSync(join(root, SKILLS_DIR$2))) return [];
+	return readdirSync(join(root, SKILLS_DIR$2)).filter((name) => name.startsWith("verify-")).sort().map((name) => posix.join(SKILLS_DIR$2, name, "features")).filter((dir) => existsSync(join(root, dir))).flatMap((dir) => featureFiles(dir, root));
 }
 // packages/cli/src/map/drift.ts
 const FIX = "fix: update the map, drive the feature again, set `last_verified`";
@@ -17394,18 +18565,18 @@ const CALLER = {
 	userAgent: "trellis-metrics-fetch",
 	access: "the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)"
 };
-function refuse(...lines) {
+function refuse$1(...lines) {
 	throw new MetricsFailure(lines.map((line) => `metrics fetch: ${line}`));
 }
 /** `--repo`, or the GitHub repository of the `origin` remote. */
 function repoOf(option, cwd) {
 	if (option !== void 0) {
-		if (!REPO_NAME.test(option)) refuse(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
+		if (!REPO_NAME.test(option)) refuse$1(`--repo ${JSON.stringify(option)} is not <owner>/<name>`);
 		return option;
 	}
 	const remote = originUrl(cwd);
 	const github = remote === null ? null : githubRepo(remote);
-	if (github === null) refuse("--repo <owner/name> is required: there is no origin remote on GitHub here");
+	if (github === null) refuse$1("--repo <owner/name> is required: there is no origin remote on GitHub here");
 	return `${github.owner}/${github.repo}`;
 }
 /** The snapshot file: `--out` from `cwd`, or the default path at the repository root. */
@@ -17415,7 +18586,7 @@ function outOf(option, cwd) {
 		shown: option
 	};
 	const root = repoRoot(cwd);
-	if (root === null) refuse("--out <file> is required outside a git repository");
+	if (root === null) refuse$1("--out <file> is required outside a git repository");
 	return {
 		path: join(root, GITHUB_SNAPSHOT_PATH),
 		shown: GITHUB_SNAPSHOT_PATH
@@ -17428,11 +18599,11 @@ function outOf(option, cwd) {
 function planFetch(options, context) {
 	const fetchedAt = context.now().toISOString().replace(/\.\d+Z$/, "Z");
 	const { since } = options;
-	if (!isIsoDate(since)) refuse(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
-	if (since > fetchedAt.slice(0, 10)) refuse(`--since ${since} is after today (UTC)`);
+	if (!isIsoDate(since)) refuse$1(`--since ${JSON.stringify(since)} is not a real YYYY-MM-DD date`);
+	if (since > fetchedAt.slice(0, 10)) refuse$1(`--since ${since} is after today (UTC)`);
 	const [owner = "", name = ""] = repoOf(options.repo, context.cwd).split("/");
 	const api = checkApiUrl(options.apiUrl);
-	if ("problem" in api) refuse(api.problem);
+	if ("problem" in api) refuse$1(api.problem);
 	const token = githubToken(context.env, CALLER);
 	const out = outOf(options.out, context.cwd);
 	return {
@@ -17520,7 +18691,7 @@ async function fetchRuns(api, plan, progress) {
 	for (const day of daysBack(plan.since, plan.fetchedAt.slice(0, 10))) {
 		const page = await api.get(listing(`${day}T00:00:00Z..${day}T23:59:59Z`), parseRunsPage);
 		const count = page.value.totalCount;
-		if (count > RESULT_CAP) refuse(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
+		if (count > RESULT_CAP) refuse$1(`${day} has ${String(count)} workflow runs; GitHub lists at most ${String(RESULT_CAP)} per query, so that day cannot be fetched completely`);
 		progress.runs.push(...await withAttempts(api, plan, progress, await listAll(api, page)));
 		progress.completeFrom = day;
 	}
@@ -17534,7 +18705,7 @@ function writeSnapshot(out, snapshot) {
 		renameSync(temp, out.path);
 	} catch (error) {
 		rmSync(temp, { force: true });
-		refuse(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
+		refuse$1(`cannot write ${out.shown}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
 /** The runs of `snapshot` without job data: unfinished, or not reached before a rate limit. */
@@ -17558,7 +18729,7 @@ function snapshotOf(plan, since, pulls, progress) {
 		});
 	} catch (error) {
 		if (!(error instanceof GithubSnapshotError)) throw error;
-		return refuse("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
+		return refuse$1("the fetched data breaks the snapshot schema; nothing written:", ...error.issues);
 	}
 }
 /** After a rate limit: writes the complete days if there are any, says when and how to go on. */
@@ -17566,10 +18737,10 @@ function stopAtRateLimit(limit, plan, calls, progress) {
 	const after = limit.resetAt ?? "the rate limit resets";
 	const first = `${limit.call} rate limit reached after ${String(calls)} API calls; it resets at ${limit.resetAt ?? "a time GitHub did not name"}; not retried`;
 	const from = progress.completeFrom;
-	if (progress.pulls === null || from === null) refuse(first, `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
+	if (progress.pulls === null || from === null) refuse$1(first, `nothing written: no part of the range was complete; ${plan.out.shown} stays as it was; run the same command again after ${after}`);
 	const snapshot = snapshotOf(plan, from, progress.pulls, progress);
 	writeSnapshot(plan.out, snapshot);
-	refuse(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
+	refuse$1(first, `wrote ${plan.out.shown} for ${from} to ${plan.fetchedAt.slice(0, 10)} only (${counts(snapshot)}); run the same command again after ${after} for the range from ${plan.since}`);
 }
 /**
 * Fetches everything `plan` names, reusing finished runs of `previous`; on a rate limit before
@@ -18193,6 +19364,300 @@ function ratchetCommand() {
 	});
 	return ratchet;
 }
+// packages/cli/src/skills/lint.ts
+/** Where a repository keeps its skills (Agent Skills); `.claude/skills` links here in this repo. */
+const SKILLS_DIR$1 = ".agents/skills";
+/**
+* The repository around `cwd`: the git work tree, else `cwd` itself. Inherited `GIT_*` variables
+* are dropped, so a hook's `GIT_DIR` does not pick another repository.
+*/
+function repositoryRoot(cwd) {
+	const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+	const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+		cwd,
+		env,
+		encoding: "utf8"
+	});
+	return result.status === 0 ? result.stdout.trim() : cwd;
+}
+/** True when the real path `path` is `root` or lies below it. */
+function isInside(root, path) {
+	const fromRoot = relative(root, path);
+	return fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot);
+}
+/** The real path of `path`, or null when it is a link that does not resolve (or loops). */
+function realOrNull(path) {
+	try {
+		return realpathSync(path);
+	} catch {
+		return null;
+	}
+}
+/** The `lstat` of `path`, or null when nothing is there (a missing entry, or a file as parent). */
+function lstatOrNull(path) {
+	try {
+		return lstatSync(path);
+	} catch (error) {
+		const code = error instanceof Error && "code" in error ? error.code : null;
+		if (code === "ENOENT" || code === "ENOTDIR") return null;
+		throw error;
+	}
+}
+/** The first link on the absolute `path`, from the top down, that does not resolve; or null. */
+function danglingLink(path) {
+	let current = parse(path).root;
+	for (const part of path.slice(current.length).split(sep)) {
+		current = join(current, part);
+		const stat = lstatOrNull(current);
+		if (stat === null) return null;
+		if (stat.isSymbolicLink() && realOrNull(current) === null) return current;
+	}
+	return null;
+}
+/** The findings of the skill folder `name` at the real path `real`, each line naming its file. */
+function folderFindings(walk, name, real) {
+	walk.skills++;
+	const file = join(real, SKILL_FILE);
+	if (lstatOrNull(file) === null) return [`${walk.shown}${name}: ${MISSING_SKILL_FILE}`];
+	const shownFile = `${walk.shown}${name}/${SKILL_FILE}`;
+	const realFile = realOrNull(file);
+	if (realFile === null) return [`${shownFile}: symlink to ${readlinkSync(file)} does not resolve; fix or remove the link`];
+	if (!isInside(walk.root, realFile)) return [`${shownFile}: symlink to ${readlinkSync(file)} points out of the repository; put the file itself here`];
+	if (!statSync(realFile).isFile()) return [`${shownFile}: not a file; put the skill's text in it`];
+	return lintSkill$1({
+		folder: name,
+		text: readFileSync(realFile, "utf8")
+	}).map((finding) => formatSkillFinding(shownFile, finding));
+}
+/**
+* A symlink in the skills directory: refused when it does not resolve or leads out of the
+* repository; linted under its own name when it leads to a folder not linted yet; else skipped
+* (a link to a file, as Stage 0 skips files, or to a folder linted already).
+*/
+function linkFindings(walk, name) {
+	const path = join(walk.dir, name);
+	const link = `${walk.shown}${name}: symlink to ${readlinkSync(path)}`;
+	const real = realOrNull(path);
+	if (real === null) return [`${link} does not resolve; fix or remove the link`];
+	if (!isInside(walk.root, real)) return [`${link} points out of the repository; put the skill itself here`];
+	if (walk.linted.has(real) || !lstatSync(real).isDirectory()) return [];
+	walk.linted.add(real);
+	return folderFindings(walk, name, real);
+}
+/** The findings of one entry of the skills directory; none for a file, which is no skill. */
+function entryFindings(walk, entry) {
+	if (entry.isDirectory()) return folderFindings(walk, entry.name, join(walk.dir, entry.name));
+	return entry.isSymbolicLink() ? linkFindings(walk, entry.name) : [];
+}
+function refuse(summary) {
+	return {
+		code: 1,
+		summary: `skills lint: ${summary}`,
+		findings: []
+	};
+}
+/** Lints the skill folders of the real directory `dir` inside the real repository `root`. */
+function lintDir(root, dir) {
+	const fromRoot = relative(root, dir).split(sep).join("/");
+	const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : Number(a.name > b.name));
+	const walk = {
+		root,
+		dir,
+		shown: fromRoot === "" ? "" : `${fromRoot}/`,
+		linted: new Set(entries.filter((e) => e.isDirectory()).map((e) => join(dir, e.name))),
+		skills: 0
+	};
+	const findings = entries.flatMap((entry) => entryFindings(walk, entry));
+	const skills = String(walk.skills);
+	if (findings.length === 0) return {
+		code: 0,
+		summary: `skills ok: ${skills} skill(s)`,
+		findings
+	};
+	return {
+		code: 1,
+		summary: `skills lint: ${String(findings.length)} finding(s) in ${skills} skill(s)`,
+		findings
+	};
+}
+/**
+* Lints every skill folder of `dir` (resolved against `cwd`; default: `root`'s `.agents/skills`).
+* Paths are shown relative to `root` after resolving symlinks, so a linked skills directory
+* reports its folders where they live. A directory out of `root`, or a link that does not
+* resolve, is refused, never read; only a missing default directory passes, as in Stage 0.
+*/
+function lintSkills(root, dir, cwd) {
+	const target = dir === void 0 ? join(root, SKILLS_DIR$1) : resolve(cwd, dir);
+	const typed = dir ?? ".agents/skills";
+	const dangling = danglingLink(target);
+	if (dangling !== null) return refuse(`cannot read ${typed}: symlink ${isInside(root, dangling) ? relative(root, dangling).split(sep).join("/") : dangling} to ${readlinkSync(dangling)} does not resolve`);
+	if (lstatOrNull(target) === null) {
+		if (dir !== void 0) return refuse(`cannot read ${typed}: no such folder`);
+		return {
+			code: 0,
+			summary: `skills ok: no ${SKILLS_DIR$1} directory`,
+			findings: []
+		};
+	}
+	const real = realpathSync(target);
+	const realRoot = realpathSync(root);
+	if (!isInside(realRoot, real)) return refuse(`${typed} leads out of the repository; lint the skills where they live`);
+	if (!lstatSync(real).isDirectory()) return refuse(`cannot read ${typed}: not a folder`);
+	return lintDir(realRoot, real);
+}
+// packages/cli/src/skills/index.ts
+/** `trellis skills lint [dir]`: every skill folder against the Agent Skills rules (V-1). */
+function skillsCommand() {
+	const skills = new Command("skills").description("check the repository's agent skills");
+	skills.command("lint").description(`check every skill folder: name, description, body length (default: ${SKILLS_DIR$1})`).argument("[dir]", "a skills directory inside the repository, for example .claude/skills").action((dir) => {
+		const cwd = process.cwd();
+		const result = lintSkills(repositoryRoot(cwd), dir, cwd);
+		for (const line of result.findings) console.error(line);
+		if (result.code === 0) console.log(result.summary);
+		else console.error(result.summary);
+		process.exitCode = result.code;
+	});
+	return skills;
+}
+// packages/cli/src/verify-skill/record.ts
+/**
+* The sha256 of each file a record of `id` binds, read now; null for one that is no regular file
+* or cannot be read.
+*/
+function recordHashes(skill, id) {
+	return Object.fromEntries(verifyRecordFiles(id).map((path) => [path, fileHash(join(skill, path), path === verifyMapPath(id))]));
+}
+/** The sha256 of a regular file (a map's without its `status` and `last_verified`), or null. */
+function fileHash(file, isMap) {
+	try {
+		if (!lstatSync(file).isFile()) return null;
+		const bytes = readFileSync(file);
+		const hashed = isMap ? verifyRecordMapText(bytes.toString("utf8")) : bytes;
+		return createHash("sha256").update(hashed).digest("hex");
+	} catch {
+		return null;
+	}
+}
+/** The error code (`EACCES`) or message of a failed read. */
+function readError(error) {
+	if (error instanceof Error && "code" in error && typeof error.code === "string") return error.code;
+	return error instanceof Error ? error.message : String(error);
+}
+/**
+* The record lint of a skill read by `readSkillDir` at `skill`. Only the records of maps marked
+* verified are read and only their files hashed, so a record beside a draft is never opened; a
+* record that cannot be read is a finding of its map, not a refusal of the skill.
+*/
+function checkRecords(skill, input, lint) {
+	const recordFiles = input.entries.filter((entry) => entry.kind === "file" && verifyRecordId(entry.path) !== null).map(({ path }) => path);
+	const verified = lint.features.filter(({ status }) => status === "verified");
+	const records = {};
+	const unreadable = {};
+	const hashes = {};
+	for (const { id } of verified) {
+		Object.assign(hashes, recordHashes(skill, id));
+		const path = verifyRecordPath(id);
+		if (!recordFiles.includes(path)) continue;
+		try {
+			records[path] = readFileSync(join(skill, path), "utf8");
+		} catch (error) {
+			unreadable[path] = readError(error);
+		}
+	}
+	return lintVerifyRecords({
+		features: lint.features.map(({ id, map, status }) => ({
+			id,
+			status,
+			mapText: input.texts[map]
+		})),
+		recordFiles,
+		records,
+		unreadable,
+		hashes
+	});
+}
+/** Writes `text` to `file` through a temp file beside it and a rename, so no reader sees half. */
+function writeAtomic(file, text) {
+	const temp = join(dirname(file), `.${basename(file)}.${String(process.pid)}.tmp`);
+	try {
+		writeFileSync(temp, text);
+		renameSync(temp, file);
+	} finally {
+		rmSync(temp, { force: true });
+	}
+}
+/** Sets the map's `status` (and `last_verified` unless `date` is null) in place. */
+function setStatus(skill, id, status, date) {
+	const file = join(skill, verifyMapPath(id));
+	const text = readFileSync(file, "utf8");
+	const next = setVerifyMapStatus(text, status, date);
+	if (next === null) throw new Error(`${verifyMapPath(id)} has no status or last_verified line in its frontmatter`);
+	if (next !== text) writeAtomic(file, next);
+}
+/** The files whose hash after the run differs from before it, or that are missing. */
+function changedDuringRun(request) {
+	const after = recordHashes(request.skill, request.feature);
+	return Object.keys(request.before).filter((path) => request.before[path] === null || after[path] !== request.before[path]);
+}
+/** After a pass: the record first, then the map, so a half-done write leaves a draft. */
+function recordPass(request) {
+	const { skill, feature, before, date, version } = request;
+	const record = {
+		schema: 1,
+		feature,
+		verdict: "ok",
+		date,
+		trellis: version,
+		files: Object.fromEntries(Object.entries(before).map(([path, hash]) => [path, hash ?? ""]))
+	};
+	writeAtomic(join(skill, verifyRecordPath(feature)), formatVerifyRunRecord(record));
+	setStatus(skill, feature, "verified", date);
+	return `recorded ${verifyRecordPath(feature)}: ${verifyMapPath(feature)} is verified, last_verified ${date}`;
+}
+/** After a failure: the record first, then the map, so no valid record outlives the failure. */
+function recordFailure(request) {
+	const { skill, feature } = request;
+	const path = verifyRecordPath(feature);
+	let removed = true;
+	try {
+		lstatSync(join(skill, path));
+	} catch {
+		removed = false;
+	}
+	rmSync(join(skill, path), { force: true });
+	setStatus(skill, feature, "draft", null);
+	return `${verifyMapPath(feature)} is a draft; ${removed ? `removed ${path}` : "no record"}`;
+}
+/**
+* `drive --record`: after a pass whose files did not change during the run, writes the record and
+* marks the map verified; otherwise removes the record and marks the map a draft. Prints one line
+* and returns the verdict, failed in the step `record` when the files changed or a write failed.
+*/
+function applyRecord(verdict, request) {
+	const failures = [...verdict.failures];
+	try {
+		const changed = verdict.pass ? changedDuringRun(request) : [];
+		if (changed.length > 0) {
+			const message = `${changed.join(", ")} changed during the run, so it is not recorded; drive again`;
+			failures.push({
+				step: "record",
+				message
+			});
+		}
+		const line = verdict.pass && changed.length === 0 ? recordPass(request) : recordFailure(request);
+		console.log(line);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		failures.push({
+			step: "record",
+			message: `could not write the record: ${reason}`
+		});
+	}
+	return {
+		pass: verdict.pass && failures.length === verdict.failures.length,
+		failures
+	};
+}
 // packages/cli/src/verify-skill/skill-dir.ts
 /**
 * Reads the skill folder `dir` without following any symlink inside it: every entry with its kind,
@@ -18268,7 +19733,7 @@ function symlink(root, path) {
 }
 // packages/cli/src/verify-skill/lint.ts
 /** `dir` as the user typed it, without trailing slashes: the prefix of every finding. */
-function shown(dir) {
+function shown$1(dir) {
 	return dir.replace(/\/+$/, "") || "/";
 }
 /**
@@ -18280,46 +19745,1680 @@ function loadVerifySkill(dir) {
 		const read = readSkillDir(dir);
 		if (!read.ok) return {
 			ok: false,
-			refusal: `cannot read ${shown(dir)}: ${read.reason}`
+			refusal: `cannot read ${shown$1(dir)}: ${read.reason}`
 		};
+		const lint = lintVerifySkill(read.input);
 		return {
 			ok: true,
 			root: read.root,
-			lint: lintVerifySkill(read.input)
+			lint,
+			records: checkRecords(read.root, read.input, lint)
 		};
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
 		return {
 			ok: false,
-			refusal: `cannot read ${shown(dir)}: ${reason}`
+			refusal: `cannot read ${shown$1(dir)}: ${reason}`
 		};
 	}
 }
-function lintSkill(dir) {
+function lintSkill(dir, options) {
 	const loaded = loadVerifySkill(dir);
 	if (!loaded.ok) {
 		console.error(`verify lint: ${loaded.refusal}`);
 		return 1;
 	}
-	const { name, features, findings } = loaded.lint;
-	for (const { file, line, message } of findings) console.error(`${shown(dir)}/${file}${line === null ? ":" : `:${String(line)}`} ${message}`);
+	const { name, features } = loaded.lint;
+	const findings = [...loaded.lint.findings, ...loaded.records.findings];
+	for (const { file, line, message } of findings) console.error(`${shown$1(dir)}/${file}${line === null ? ":" : `:${String(line)}`} ${message}`);
 	if (findings.length > 0) {
 		console.error(`verify lint: ${String(findings.length)} finding(s) in ${name}`);
 		return 1;
 	}
-	console.log(`verify lint ok: ${name} (${String(features.length)} feature(s))`);
+	const verified = loaded.records.verified.length;
+	if (options.requireVerified === true && verified === 0) {
+		const ids = features.map(({ id }) => id).join(", ");
+		console.error(`verify lint: ${name} is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: ${ids})`);
+		return 1;
+	}
+	const counts = `${String(features.length)} feature(s), ${String(verified)} verified`;
+	console.log(`verify lint ok: ${name} (${counts})`);
 	return 0;
 }
-/** `trellis verify lint <skill-dir>`. */
+/** `trellis verify lint <skill-dir> [--require-verified]`. */
 function lintCommand() {
-	return new Command("lint").description("check a verify-<app> skill folder against its contract without running it").argument("<skill-dir>", "the skill folder, for example .agents/skills/verify-web").action((dir) => {
-		process.exitCode = lintSkill(dir);
+	return new Command("lint").description("check a verify-<app> skill folder against its contract and its run records without running it").argument("<skill-dir>", "the skill folder, for example .agents/skills/verify-web").option("--require-verified", "also refuse a draft: a skill none of whose features has a recorded passing run").action((dir, options) => {
+		process.exitCode = lintSkill(dir, options);
+	});
+}
+// packages/cli/src/verify-skill/process.ts
+/**
+* Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
+* was delivered (on Linux also to a group of unreaped zombies only). A group that is gone
+* (`ESRCH`) or holds only zombies (`EPERM` on macOS) needs nothing more (the gate runner's
+* `killGroup`; one shared copy is #332).
+*/
+function killGroup(pid, signal = "SIGKILL") {
+	if (pid === void 0) return false;
+	try {
+		process.kill(-pid, signal);
+		return true;
+	} catch (error) {
+		const code = error instanceof Error && "code" in error ? error.code : void 0;
+		if (code !== "ESRCH" && code !== "EPERM") throw error;
+		return false;
+	}
+}
+const SYSTEM_CLOCK = { after: (ms) => AbortSignal.timeout(ms) };
+/** Resolves true when `promise` settles first, false when `signal` aborts first. */
+function settlesBefore(promise, signal) {
+	return new Promise((resolve) => {
+		const onAbort = () => {
+			resolve(false);
+		};
+		if (signal.aborted) onAbort();
+		else signal.addEventListener("abort", onAbort, { once: true });
+		promise.then(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve(true);
+		});
+	});
+}
+/**
+* What one run started and must clean up whatever happens: the process groups running now, the
+* `stop` of every `ctx.start` process and the temp dirs made so far. A signal, the run's end and
+* the budget use it. `onGroup` hears of each group as it is spawned, before anything else runs, so
+* the run's process record names it even if the CLI is killed right after.
+*/
+var RunResources = class {
+	groups = /* @__PURE__ */ new Set();
+	tempDirs = [];
+	stoppers = /* @__PURE__ */ new Map();
+	#onGroup;
+	constructor(onGroup = () => void 0) {
+		this.#onGroup = onGroup;
+	}
+	/** Registers the group `pid` leads, spawned for `command`. */
+	addGroup(pid, command) {
+		this.groups.add(pid);
+		this.#onGroup(pid, command);
+	}
+	killAll() {
+		for (const pid of this.groups) killGroup(pid);
+	}
+	/** Stops every `ctx.start` process the graceful way (SIGTERM, then SIGKILL after the grace). */
+	async stopAll() {
+		await Promise.all([...this.stoppers.values()].map((stop) => stop()));
+	}
+	/** Removes the temp dirs; retries a directory a killed process was still writing into. */
+	removeTempDirs() {
+		for (const dir of this.tempDirs.splice(0)) rmSync(dir, {
+			recursive: true,
+			force: true,
+			maxRetries: 3
+		});
+	}
+};
+const FORWARDED = [
+	"SIGINT",
+	"SIGTERM",
+	"SIGHUP"
+];
+/**
+* Installs SIGINT, SIGTERM and SIGHUP handlers before the first spawn: a signal kills every
+* registered group (the `ctx.start` processes among them, without their grace), removes the temp
+* dirs and is raised again, so the CLI ends as it would have. A handler runs only from the event
+* loop, so never between a spawn and its group being registered. Returns the handlers' remover.
+*/
+function guardSignals(resources) {
+	function release() {
+		for (const signal of FORWARDED) process.removeListener(signal, handler);
+	}
+	function handler(signal) {
+		release();
+		try {
+			resources.killAll();
+			resources.removeTempDirs();
+		} finally {
+			process.kill(process.pid, signal);
+		}
+	}
+	for (const signal of FORWARDED) process.on(signal, handler);
+	return release;
+}
+/**
+* Spawns `command` as the leader of a new process group, registered in `resources` until it ends.
+* It ends when its pipes close after its exit; at the exit the rest of its group is killed (unless
+* `keepGroup()` says a graceful stop gives it time), so only a process that left the group can
+* hold the pipes open. At the `budget` the group is killed, and pipes still held after the exit
+* are closed from this side.
+*/
+function superviseGroup(command, args, options, scope) {
+	let child;
+	try {
+		child = spawn(command, args, {
+			...options,
+			detached: true
+		});
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		const exit = {
+			code: null,
+			signal: null
+		};
+		return {
+			child: null,
+			exited: Promise.resolve(exit),
+			ended: Promise.resolve({
+				...exit,
+				error: message
+			}),
+			hasExited: () => true
+		};
+	}
+	const { pid } = child;
+	if (pid !== void 0) scope.resources.addGroup(pid, command);
+	let exit = null;
+	let markExited = () => void 0;
+	const exited = new Promise((resolve) => {
+		markExited = resolve;
+	});
+	const ended = new Promise((resolve) => {
+		let error = null;
+		const closePipes = () => {
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+		};
+		const onBudget = () => {
+			killGroup(pid);
+			if (exit !== null) closePipes();
+		};
+		scope.budget.addEventListener("abort", onBudget, { once: true });
+		child.on("error", (spawnError) => error = spawnError.message);
+		child.on("exit", (code, signal) => {
+			exit = {
+				code,
+				signal
+			};
+			if (scope.keepGroup?.() !== true) killGroup(pid);
+			if (scope.budget.aborted) closePipes();
+			markExited(exit);
+		});
+		child.on("close", (code, signal) => {
+			scope.budget.removeEventListener("abort", onBudget);
+			if (pid !== void 0) scope.resources.groups.delete(pid);
+			exit ??= {
+				code,
+				signal
+			};
+			markExited(exit);
+			resolve({
+				...exit,
+				error
+			});
+		});
+	});
+	return {
+		child,
+		exited,
+		ended,
+		hasExited: () => exit !== null
+	};
+}
+// packages/cli/src/verify-skill/ps.ts
+/** `ps` prints start times in one fixed form: C locale, UTC. */
+const PS_ENV = {
+	PATH: process.env.PATH ?? "/usr/bin:/bin",
+	LC_ALL: "C",
+	TZ: "UTC"
+};
+/**
+* The process table from `ps`: every process, or those among `pids`. Null when `ps` cannot be run
+* or fails; `ps -p` exiting 1 with no output means none of `pids` exists.
+*/
+function processTable(pids) {
+	const select = pids === void 0 ? ["-A"] : ["-p", pids.join(",")];
+	const result = spawnSync("ps", [
+		...select,
+		"-o",
+		VERIFY_PS_COLUMNS
+	], {
+		encoding: "utf8",
+		env: PS_ENV
+	});
+	if (result.error !== void 0) return null;
+	const none = pids !== void 0 && result.status === 1 && result.stdout.trim() === "";
+	if (result.status !== 0 && !none) return null;
+	return parseVerifyProcessTable(result.stdout);
+}
+/**
+* The start time of process `pid` as `ps` tells it; null when the process is gone already.
+* Throws when `ps` cannot be run, so a caller never records a process it cannot identify later.
+*/
+function startTime(pid) {
+	const table = processTable([pid]);
+	if (table === null) throw new Error(`ps -p ${String(pid)} failed, so its start time is unknown`);
+	return table.get(pid)?.started ?? null;
+}
+// packages/cli/src/verify-skill/target.ts
+/** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
+const SKILLS_DIR = ".agents/skills";
+/** Adds `--skill <dir>` and `--root <dir>` to a `trellis verify` subcommand. */
+function targetOptions(command) {
+	return command.option("--skill <dir>", `the skill folder (default: the only ${SKILLS_DIR}/verify-*/ folder of the root)`).option("--root <dir>", "the app's repository root (default: the working directory)");
+}
+/** `dir` as the user typed it, without trailing slashes. */
+function shown(dir) {
+	return dir.replace(/\/+$/, "") || "/";
+}
+/** The real path of the root folder, or why it is none. */
+function realRoot(root) {
+	const dir = root ?? ".";
+	try {
+		const real = realpathSync(dir);
+		if (statSync(real).isDirectory()) return {
+			ok: true,
+			value: real
+		};
+		return {
+			ok: false,
+			refusal: `--root ${shown(dir)}: not a folder`
+		};
+	} catch {
+		return {
+			ok: false,
+			refusal: `--root ${shown(dir)}: no such folder`
+		};
+	}
+}
+/** The only `verify-*` folder (or symlink to one) in the root's skills folder, as the user sees it. */
+function defaultSkill(root, typedRoot) {
+	const where = typedRoot === void 0 ? SKILLS_DIR : `${shown(typedRoot)}/${SKILLS_DIR}`;
+	let names = [];
+	try {
+		names = readdirSync(join(root, SKILLS_DIR)).filter((name) => name.startsWith("verify-") && statSync(join(root, SKILLS_DIR, name)).isDirectory()).sort();
+	} catch {
+		names = [];
+	}
+	const [name] = names;
+	if (name === void 0) return {
+		ok: false,
+		refusal: `no verify skill in ${where}; pass --skill <dir>`
+	};
+	if (names.length > 1) return {
+		ok: false,
+		refusal: `several verify skills in ${where} (${names.join(", ")}); pass --skill <dir>`
+	};
+	return {
+		ok: true,
+		value: `${where}/${name}`
+	};
+}
+/**
+* The skill folder a `trellis verify` subcommand works on as the user named it (`--skill`, or the
+* root's only verify skill), and the real path of the root; nothing read yet.
+*/
+function locateSkill(options) {
+	const root = realRoot(options.root);
+	if (!root.ok) return root;
+	const found = options.skill === void 0 ? defaultSkill(root.value, options.root) : {
+		ok: true,
+		value: options.skill
+	};
+	if (!found.ok) return found;
+	return {
+		ok: true,
+		value: {
+			skillDir: found.value,
+			root: root.value
+		}
+	};
+}
+/**
+* The skill and app a `trellis verify` subcommand works on: the root, the skill (`locateSkill`),
+* read and linted with `loadVerifySkill`, the same function as `trellis verify lint`. A skill with
+* findings is refused, naming that command.
+*/
+function resolveTarget(options) {
+	const located = locateSkill(options);
+	if (!located.ok) return located;
+	const { skillDir, root } = located.value;
+	const loaded = loadVerifySkill(skillDir);
+	if (!loaded.ok) return {
+		ok: false,
+		refusal: loaded.refusal
+	};
+	const { lint } = loaded;
+	if (lint.findings.length > 0) {
+		const count = String(lint.findings.length);
+		return {
+			ok: false,
+			refusal: `${lint.name} has ${count} lint finding(s); see trellis verify lint ${shown(skillDir)}`
+		};
+	}
+	return {
+		ok: true,
+		value: {
+			skill: loaded.root,
+			root,
+			lint,
+			records: loaded.records
+		}
+	};
+}
+// packages/cli/src/verify-skill/cleanup.ts
+/** Whether `path` is owned by `uid` and writable by nobody else, so no other user wrote it. */
+function ownedAlone(path, uid) {
+	try {
+		const stat = lstatSync(path);
+		return stat.uid === uid && (stat.mode & 18) === 0;
+	} catch {
+		return false;
+	}
+}
+/** A regular file's text if `uid` owns it alone; null when missing, foreign or not a file. */
+function readText(path, uid) {
+	try {
+		return lstatSync(path).isFile() && ownedAlone(path, uid) ? readFileSync(path, "utf8") : null;
+	} catch {
+		return null;
+	}
+}
+/**
+* The `trellis-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
+* process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at;
+* a folder or file another user owns or may write is skipped, so no one can plant a record that
+* makes this user's cleanup stop this user's own processes (`/tmp` is shared on Linux).
+*/
+function leftoverCandidates(tempRoot, uid) {
+	return readdirSync(tempRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.startsWith("trellis-verify-")).filter(({ name }) => ownedAlone(join(tempRoot, name), uid)).map(({ name }) => ({
+		name,
+		marker: readText(join(tempRoot, name, VERIFY_OWNER_MARKER), uid),
+		record: readText(join(tempRoot, name, VERIFY_PROCESS_RECORD), uid)
+	}));
+}
+/**
+* Stops the recorded process groups and removes the temp dirs that earlier runs of `skill` left
+* behind (`verifyCleanupPlan`), or with `dryRun` only lists them; returns the report's lines,
+* sorted by folder, the summary last.
+*/
+function cleanupLeftovers(options) {
+	const { tempRoot, dryRun } = options;
+	const plan = verifyCleanupPlan(leftoverCandidates(tempRoot, options.uid ?? currentUid()), options.table, options.skill);
+	const lines = [];
+	let stopped = 0;
+	for (const { dir, pgid, command } of plan.stop) {
+		const group = `process group ${String(pgid)} (${command}) of ${dir}`;
+		if (dryRun) lines.push(`would stop ${group}`);
+		else if (killGroup(pgid)) {
+			stopped += 1;
+			lines.push(`stopped ${group}`);
+		}
+	}
+	for (const dir of plan.remove) {
+		if (!dryRun) rmSync(join(tempRoot, dir), {
+			recursive: true,
+			force: true,
+			maxRetries: 3
+		});
+		lines.push(`${dryRun ? "would remove" : "removed"} ${dir}`);
+	}
+	lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
+	return lines;
+}
+/** This process's user id; -1 where there is none (so nothing counts as owned). */
+function currentUid() {
+	return process.getuid?.() ?? -1;
+}
+/** The report's last line: what was (or with `dryRun` would be) stopped and removed. */
+function summaryLine(dryRun, groups, dirs) {
+	const [g, d] = [String(groups), String(dirs)];
+	return dryRun ? `verify cleanup --dry-run: would stop ${g} process group(s), would remove ${d} temp dir(s)` : `verify cleanup: stopped ${g} process group(s), removed ${d} temp dir(s)`;
+}
+/** `trellis verify cleanup`; returns the exit code. */
+function cleanup(options) {
+	const located = locateSkill(options);
+	const loaded = located.ok ? loadVerifySkill(located.value.skillDir) : located;
+	if (!loaded.ok) {
+		console.error(`verify cleanup: ${loaded.refusal}`);
+		return 1;
+	}
+	const table = processTable();
+	if (table === null) {
+		console.error("verify cleanup: ps could not list the processes, so nothing was touched");
+		return 1;
+	}
+	const dryRun = options.dryRun === true;
+	const tempRoot = tmpdir();
+	for (const line of cleanupLeftovers({
+		tempRoot,
+		skill: loaded.root,
+		table,
+		dryRun
+	})) console.log(line);
+	return 0;
+}
+/** `trellis verify cleanup [--dry-run]`: what killed runs of the skill left behind, and only that. */
+function cleanupCommand() {
+	return targetOptions(new Command("cleanup").description("stop the process groups and remove the temp dirs that killed runs of a verify skill left behind, only those whose owner process is gone").option("--dry-run", "list what would be stopped and removed; change nothing")).action((options) => {
+		process.exitCode = cleanup(options);
+	});
+}
+// packages/cli/src/verify-skill/scope.ts
+/** Records a failure in `step`, on one line and with the launched URL shown as `<url>`. */
+function record(state, step, message) {
+	const shown = verifyShowUrl(verifyOneLine(message), state.url);
+	state.failures.push({
+		step,
+		message: shown
+	});
+	return shown;
+}
+// packages/cli/src/verify-skill/start.ts
+/** Lines of output a start that failed shows, and a stop shows of what came after ready. */
+const TAIL_LINES = 20;
+/** Lines kept of the output until ready, the `output` `ctx.start` resolves with. */
+const MAX_READY_LINES = 1e3;
+const GRACE_MS = 5e3;
+/** The output of a started process line by line, both pipes; until ready, then a tail. */
+var Lines = class {
+	before = [];
+	after = [];
+	#partial = {
+		stdout: "",
+		stderr: ""
+	};
+	#ready = false;
+	#listener = null;
+	push(stream, text) {
+		const lines = (this.#partial[stream] + text).split("\n");
+		this.#partial[stream] = lines.pop() ?? "";
+		for (const line of lines) this.#add(line.replace(/\r$/, ""));
+	}
+	/** Ends the partial lines once the pipes are closed. */
+	flush() {
+		for (const stream of ["stdout", "stderr"]) {
+			const rest = this.#partial[stream];
+			this.#partial[stream] = "";
+			if (rest !== "") this.#add(rest);
+		}
+	}
+	listen(listener) {
+		this.#listener = listener;
+	}
+	markReady() {
+		this.#ready = true;
+	}
+	#add(line) {
+		const into = this.#ready ? this.after : this.before;
+		into.push(line);
+		if (into.length > (this.#ready ? TAIL_LINES : MAX_READY_LINES)) into.shift();
+		this.#listener?.(line);
+	}
+};
+/** How a process ended, as a transcript's last line. */
+function exitText(end) {
+	if (end.error !== null) return `not started: ${end.error}`;
+	return end.code === null ? `killed by ${String(end.signal)}` : `exit ${String(end.code)}`;
+}
+/** `ready` as a RegExp without the stateful `g` and `y` flags, or why it is none. */
+function readyPattern(ready) {
+	try {
+		return new RegExp(ready.source, ready.flags.replace(/[gy]/g, ""));
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+}
+/** Resolves once `signal` aborts. */
+function aborted(signal) {
+	return new Promise((done) => {
+		if (signal.aborted) done();
+		else signal.addEventListener("abort", () => {
+			done();
+		}, { once: true });
+	});
+}
+/**
+* Which processes of the group `pgid` still run, zombies aside (Linux counts an unreaped zombie
+* in `kill(-pgid, 0)`, macOS does not): its leader, and any other member. Without `ps`, the
+* signal-0 probe stands in for both.
+*/
+function liveMembers(pgid) {
+	if (pgid === void 0) return {
+		leader: false,
+		others: false
+	};
+	const table = processTable();
+	if (table === null) {
+		const probed = killGroup(pgid, 0);
+		return {
+			leader: probed,
+			others: probed
+		};
+	}
+	const live = [...table.values()].filter((entry) => entry.pgid === pgid && !entry.zombie);
+	return {
+		leader: live.some((entry) => entry.pid === pgid),
+		others: live.some((entry) => entry.pid !== pgid)
+	};
+}
+/** Whether anything of the group `pgid` still runs. */
+function groupRuns(pgid) {
+	const live = liveMembers(pgid);
+	return live.leader || live.others;
+}
+/**
+* SIGKILL to whatever of the group still runs once the grace is over; a group with nothing
+* running is not signalled. Returns what it ended: the leader, or only the rest of its group.
+*/
+async function killWhatIsLeft(group) {
+	const pid = group.child?.pid;
+	const left = liveMembers(pid);
+	if (!left.leader && !left.others || !killGroup(pid)) return null;
+	if ((await group.exited).signal === "SIGKILL") return "leader";
+	return left.others ? "group" : null;
+}
+/**
+* SIGTERM to the whole group (unless the budget killed it already), then the grace: it ends early
+* only when the group has ended (pipes closed) and no process of it runs any more. Whatever still
+* runs after the grace gets SIGKILL (`killWhatIsLeft`), also members that outlived a leader which
+* exited at SIGTERM. Returns what SIGKILL ended, and whether the stop was graceful.
+*/
+async function graceOver(scope, started) {
+	const { group } = started;
+	const grace = scope.clock.after(GRACE_MS);
+	if (!group.hasExited() && !scope.budget.aborted) killGroup(group.child?.pid, "SIGTERM");
+	if (await settlesBefore(group.ended, grace) && !groupRuns(group.child?.pid)) return {
+		killed: null,
+		graceful: true
+	};
+	await aborted(grace);
+	return {
+		killed: await killWhatIsLeft(group),
+		graceful: false
+	};
+}
+/**
+* Stops the group (`graceOver`), then waits for the pipes, closing them from this side when a
+* process outside the group still holds them after another grace.
+*/
+async function stopGroup(scope, started) {
+	const { group } = started;
+	started.hold.active = true;
+	const { killed, graceful } = await graceOver(scope, started);
+	await group.exited;
+	const closed = graceful || await settlesBefore(group.ended, scope.clock.after(GRACE_MS));
+	if (!closed) {
+		group.child?.stdout?.destroy();
+		group.child?.stderr?.destroy();
+	}
+	const end = await group.ended;
+	started.lines.flush();
+	return {
+		end,
+		killed,
+		held: !closed
+	};
+}
+/** The ending line of a stop block. */
+function stopText(result) {
+	const after = `still running ${String(5)} s after SIGTERM`;
+	const texts = {
+		leader: `${exitText(result.end)}: ${after}`,
+		group: `${exitText(result.end)}; the rest of its process group was ${after} and was killed`
+	};
+	const ended = result.killed === null ? exitText(result.end) : texts[result.killed];
+	if (!result.held) return ended;
+	return `${ended}; a process that left its process group still holds its output and runs on: trellis cannot stop it`;
+}
+/** Stops `started` once; a ready process gets a transcript block `## stop <command>`. */
+function stop(scope, started) {
+	started.stopping ??= stopGroup(scope, started).then((result) => {
+		if (started.ready) {
+			const output = started.lines.after.join("\n");
+			scope.output.block(`stop ${started.name}`, started.line, output, stopText(result));
+		}
+		return result;
+	});
+	return started.stopping;
+}
+/** Spawns the process in its own group with its output collected; registered at once. */
+function spawnStarted(scope, call, where) {
+	const hold = { active: false };
+	const group = superviseGroup(call.command, call.args, {
+		cwd: where.cwd,
+		env: {
+			...scope.env,
+			...call.env
+		},
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
+	}, {
+		...scope,
+		keepGroup: () => hold.active
+	});
+	const lines = new Lines();
+	group.child?.stdout?.setEncoding("utf8").on("data", (text) => {
+		lines.push("stdout", text);
+	});
+	group.child?.stderr?.setEncoding("utf8").on("data", (text) => {
+		lines.push("stderr", text);
+	});
+	const started = {
+		id: scope.resources.stoppers.size + 1,
+		name: verifyOneLine(call.command),
+		line: verifyCommandLine(call.command, call.args),
+		group,
+		lines,
+		timeoutSeconds: where.timeoutSeconds,
+		hold,
+		ready: false,
+		stopping: null
+	};
+	scope.resources.stoppers.set(started.id, () => stop(scope, started).then(() => void 0));
+	return started;
+}
+/**
+* Waits for the first of: a line matching `ready`, the end of the process (pipes closed), the
+* start's timeout on the run's clock, the run's budget. A process being stopped meanwhile ends
+* the wait as `stopped`.
+*/
+function waitReady(scope, started, ready, timeout) {
+	return new Promise((resolveOutcome) => {
+		const finish = (outcome) => {
+			started.lines.listen(null);
+			timeout.removeEventListener("abort", onTimeout);
+			scope.budget.removeEventListener("abort", onBudget);
+			resolveOutcome(outcome);
+		};
+		const onTimeout = () => {
+			finish({ kind: "timeout" });
+		};
+		const onBudget = () => {
+			finish({ kind: "budget" });
+		};
+		started.lines.listen((line) => {
+			const match = ready.exec(line);
+			if (match !== null) finish({
+				kind: "ready",
+				match
+			});
+		});
+		timeout.addEventListener("abort", onTimeout, { once: true });
+		scope.budget.addEventListener("abort", onBudget, { once: true });
+		started.group.ended.then(() => {
+			finish({ kind: started.stopping === null ? "exited" : "stopped" });
+		});
+		if (scope.budget.aborted) onBudget();
+		else if (timeout.aborted) onTimeout();
+	});
+}
+/**
+* The reply for a process that got ready: the match and output, and its transcript block, printed
+* before the run's next output so the URL `launch` resolves to shows as `<url>` there too.
+*/
+function readyReply(scope, started, match) {
+	started.ready = true;
+	started.lines.markReady();
+	const output = started.lines.before.join("\n");
+	scope.output.defer(() => {
+		scope.output.block(`start ${started.name}`, started.line, output, "ready");
+	});
+	return {
+		ok: true,
+		value: {
+			id: started.id,
+			match: [...match],
+			groups: match.groups ?? null,
+			output
+		}
+	};
+}
+/** Why a process that ended before it was ready failed, naming the command. */
+function endedMessage(name, end) {
+	if (end.error !== null) return `${name} could not be started: ${end.error}`;
+	if (end.code === null) return `${name} was killed by ${String(end.signal)} before it was ready`;
+	return `${name} exited ${String(end.code)} before it was ready`;
+}
+/** Why a start that did not get ready failed; `recorded` when the verdict learns it only here. */
+function notReadyReason(started, outcome, end) {
+	switch (outcome) {
+		case "exited": return {
+			reason: endedMessage(started.name, end),
+			recorded: true
+		};
+		case "timeout": {
+			const seconds = String(started.timeoutSeconds);
+			return {
+				reason: `${started.name} not ready after ${seconds} s`,
+				recorded: true
+			};
+		}
+		case "budget": return {
+			reason: "stopped: the run's time ran out",
+			recorded: false
+		};
+		case "stopped": return {
+			reason: "stopped before it was ready: the run ended",
+			recorded: false
+		};
+	}
+}
+/**
+* The reply for a process that did not get ready: stopped unless it ended by itself, its
+* transcript block with the last lines of its output, and a failure recorded unless the run's
+* budget or the run's end stopped it, which the verdict reports itself.
+*/
+async function failedReply(scope, step, started, outcome) {
+	const { end } = await stop(scope, started);
+	const output = started.lines.before.slice(-20).join("\n");
+	const { reason, recorded } = notReadyReason(started, outcome, end);
+	const ending = outcome === "exited" ? exitText(end) : `${reason}; ${exitText(end)}`;
+	scope.output.block(`start ${started.name}`, started.line, output, ending);
+	return {
+		ok: false,
+		message: recorded ? record(scope.state, step, reason) : reason
+	};
+}
+/**
+* The call's `ready` as a RegExp and its working folder, or why the call is refused: a `ready`
+* that does not compile, a `cwd` outside the app's root or not a folder there.
+*/
+function checked(root, call) {
+	const ready = readyPattern(call.ready);
+	if (typeof ready === "string") return `ctx.start: ready: ${ready}`;
+	const cwd = resolve(root, call.cwd ?? ".");
+	const inRoot = relative(root, cwd);
+	if (inRoot === ".." || inRoot.startsWith(`..${sep}`) || isAbsolute(inRoot)) return `ctx.start: cwd: ${String(call.cwd)} is outside the app's root`;
+	if (statSync(cwd, { throwIfNoEntry: false })?.isDirectory() !== true) return `ctx.start: cwd: ${String(call.cwd)} is no folder in the app's root`;
+	return {
+		ready,
+		cwd
+	};
+}
+/** `ctx.start`: spawns, waits for the ready line, and replies with the match or the failure. */
+async function startCall(scope, step, call) {
+	const valid = checked(scope.root, call);
+	if (typeof valid === "string") return {
+		ok: false,
+		message: record(scope.state, step, valid)
+	};
+	const timeoutSeconds = call.timeout ?? 60;
+	const timeout = scope.clock.after(timeoutSeconds * 1e3);
+	const started = spawnStarted(scope, call, {
+		cwd: valid.cwd,
+		timeoutSeconds
+	});
+	const outcome = await waitReady(scope, started, valid.ready, timeout);
+	if (outcome.kind === "ready") return readyReply(scope, started, outcome.match);
+	return failedReply(scope, step, started, outcome.kind);
+}
+/** `stop()` of a `ctx.start` result: stops that process; resolves once its group is gone. */
+async function stopCall(scope, step, id) {
+	const stopper = scope.resources.stoppers.get(id);
+	if (stopper === void 0) {
+		const message = `stop() of ctx.start: no process was started as ${String(id)}`;
+		return {
+			ok: false,
+			message: record(scope.state, step, message)
+		};
+	}
+	await stopper();
+	return {
+		ok: true,
+		value: null
+	};
+}
+// packages/cli/src/verify-skill/calls.ts
+/** A command printing more than this is stopped: no transcript could hold it. */
+const MAX_OUTPUT_CHARS = 67108864;
+/** Runs `command` in the app's root in its own process group, until it ends or the budget. */
+async function runCommand(scope, command, args) {
+	const { child, ended } = superviseGroup(command, args, {
+		cwd: scope.root,
+		env: scope.env,
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
+	}, scope);
+	let out = "";
+	const cap = { overflow: false };
+	const collect = (chunk) => {
+		if (cap.overflow) return;
+		out += chunk;
+		if (out.length <= MAX_OUTPUT_CHARS) return;
+		cap.overflow = true;
+		out = "";
+		killGroup(child?.pid);
+	};
+	child?.stdout?.setEncoding("utf8").on("data", collect);
+	child?.stderr?.setEncoding("utf8").on("data", collect);
+	const exit = await ended;
+	const error = cap.overflow ? `printed more than ${String(MAX_OUTPUT_CHARS / 1024 / 1024)} MiB` : exit.error;
+	return {
+		code: exit.code,
+		signal: exit.signal,
+		out,
+		error
+	};
+}
+/** How a command ended, as the transcript's last line. */
+function ending(result) {
+	if (result.error !== null) return `not run to its end: ${result.error}`;
+	if (result.code === null) return `killed by ${String(result.signal)}`;
+	return `exit ${String(result.code)}`;
+}
+/** `ctx.trellis` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
+async function commandCall(scope, step, call) {
+	const isTrellis = call.kind === "trellis";
+	const shown = isTrellis ? "trellis" : call.command;
+	if (isTrellis && call.args[0] === "drive" && call.args[1] === "web") scope.state.usedDriveWeb = true;
+	const line = verifyCommandLine(shown, call.args);
+	const expect = call.expect ?? {};
+	const label = verifyOneLine(expect.label ?? line);
+	const result = isTrellis ? await runCommand(scope, scope.cli.node, [scope.cli.script, ...call.args]) : await runCommand(scope, call.command, call.args);
+	scope.output.block(label, line, result.out, ending(result));
+	const problems = result.error === null ? verifyExpectProblems(result, expect) : [`${shown} did not run to its end: ${result.error}`];
+	if (problems.length > 0) return {
+		ok: false,
+		message: record(scope.state, step, `${label}: ${problems.join("; ")}`)
+	};
+	return {
+		ok: true,
+		value: {
+			code: result.code,
+			out: result.out
+		}
+	};
+}
+/**
+* Executes one forwarded `ctx` call and returns the reply. Every failure (a malformed call,
+* `ctx.fail`, a command whose `expect` does not hold, a process that does not get ready) is
+* recorded here, in the current step, before the skill hears of it: catching the error in the
+* skill does not undo it.
+*/
+async function answerCall(scope, raw) {
+	const step = scope.state.current ?? "doctor";
+	const parsed = parseVerifyCall(raw);
+	if (!parsed.ok) return {
+		ok: false,
+		message: record(scope.state, step, parsed.message)
+	};
+	const { call } = parsed;
+	switch (call.kind) {
+		case "fail": return {
+			ok: false,
+			message: record(scope.state, step, call.message)
+		};
+		case "tempDir": return {
+			ok: true,
+			value: scope.dirs.make()
+		};
+		case "trellis":
+		case "run": return commandCall(scope, step, call);
+		case "start": return startCall(scope, step, call);
+		case "stop": return stopCall(scope, step, call.id);
+	}
+}
+// packages/cli/src/verify-skill/output.ts
+/**
+* Marks every line a run prints that Trellis did not write itself: the skill's own output and the
+* output of the commands it runs. So no such line can pass for the runner's own lines, the verdict
+* above all, which always start at the line's first column.
+*/
+const FOREIGN_PREFIX = "| ";
+/** A line of foreign text as printed: prefixed, the launched URL shown as `<url>`, no controls. */
+function foreignLine(line, url) {
+	const visible = line.replace(/(?!\t)\p{Cc}/gu, "");
+	return `${FOREIGN_PREFIX}${verifyShowUrl(visible, url)}\n`;
+}
+/**
+* The report of one run, written to stdout only, so it keeps its order in any capture: foreign
+* text line by line (a partial line waits for its end), transcript blocks and the verdict. Writes
+* synchronously through `write`.
+*/
+var RunOutput = class {
+	#partial = {
+		stdout: "",
+		stderr: ""
+	};
+	#deferred = [];
+	#write;
+	#url;
+	constructor(write, url) {
+		this.#write = write;
+		this.#url = url;
+	}
+	/**
+	* Prints with `print` just before the next output, so it sees what is known by then: the block
+	* of a started process waits until `launch` has resolved, and the URL it printed shows as `<url>`.
+	*/
+	defer(print) {
+		this.#deferred.push(print);
+	}
+	#drain() {
+		for (const print of this.#deferred.splice(0)) print();
+	}
+	/** Text the skill's process wrote to `stream`, in pieces of any size. */
+	foreign(stream, text) {
+		this.#drain();
+		const lines = (this.#partial[stream] + text).split("\n");
+		this.#partial[stream] = lines.pop() ?? "";
+		for (const line of lines) this.#write(foreignLine(line, this.#url()));
+	}
+	/** Ends the partial lines, so the runner's next line starts a line of its own. */
+	flush() {
+		this.#drain();
+		for (const stream of ["stdout", "stderr"]) {
+			const rest = this.#partial[stream];
+			this.#partial[stream] = "";
+			if (rest !== "") this.#write(foreignLine(rest, this.#url()));
+		}
+	}
+	/** A line of the runner's own, after the partial foreign lines. */
+	line(text) {
+		this.flush();
+		this.#write(`${text}\n`);
+	}
+	/**
+	* A transcript block: `## <label>`, `$ <command>`, the output, and how the command ended. The
+	* label and command are one line each already (`verifyOneLine`, `verifyCommandLine`).
+	*/
+	block(label, command, output, ending) {
+		const url = this.#url();
+		this.line(`## ${verifyShowUrl(label, url)}`);
+		this.line(`$ ${verifyShowUrl(command, url)}`);
+		const lines = output.split("\n");
+		if (lines.at(-1) === "") lines.pop();
+		for (const text of lines) this.#write(foreignLine(text, url));
+		this.#write(`${ending}\n`);
+	}
+};
+// packages/cli/src/verify-skill/run-dirs.ts
+/**
+* The temp dirs of one run and its process record. Every dir gets the record (the skill, the
+* owner: this process with its start time) and then the owner marker; the first dir made for a
+* process group also lists every group the run started, rewritten as each one is spawned, so
+* `trellis verify cleanup` can stop them after the CLI was killed. All are removed at the run's end
+* (`RunResources.removeTempDirs`).
+*/
+var RunDirs = class {
+	#skill;
+	#resources;
+	#groups = [];
+	#owner = null;
+	#processDir = null;
+	/** The record could not be written once already; the run failed for it then. */
+	#unrecorded = false;
+	constructor(skill, resources) {
+		this.#skill = skill;
+		this.#resources = resources;
+	}
+	/**
+	* A new `trellis-verify-*` dir with the process record and the owner marker, both readable and
+	* writable by this user only, as `trellis verify cleanup` requires.
+	*/
+	make() {
+		const dir = mkdtempSync(join(tmpdir(), VERIFY_TEMP_PREFIX));
+		this.#resources.tempDirs.push(dir);
+		this.#write(dir, []);
+		writeFileSync(join(dir, VERIFY_OWNER_MARKER), String(process.pid), { mode: 384 });
+		return dir;
+	}
+	/**
+	* Records the group `pid` leads, spawned for `command`, with its leader's start time. Never
+	* throws: the first time the group cannot be recorded (no `ps`, no temp dir), returns why, for
+	* the run to fail with.
+	*/
+	addGroup(pid, command) {
+		try {
+			this.#groups.push({
+				pgid: pid,
+				started: startTime(pid),
+				command
+			});
+			this.#processDir ??= this.make();
+			this.#write(this.#processDir, this.#groups);
+			return null;
+		} catch (error) {
+			if (this.#unrecorded) return null;
+			this.#unrecorded = true;
+			return `the runner could not record ${command} for trellis verify cleanup after a killed run: ${error instanceof Error ? error.message : String(error)}`;
+		}
+	}
+	/** Writes the record into `dir` by a rename, so a reader never sees half of it. */
+	#write(dir, groups) {
+		this.#owner ??= {
+			pid: process.pid,
+			started: startTime(process.pid)
+		};
+		const file = join(dir, VERIFY_PROCESS_RECORD);
+		const text = verifyProcessRecord(this.#skill, this.#owner, groups);
+		writeFileSync(`${file}.next`, text, { mode: 384 });
+		renameSync(`${file}.next`, file);
+	}
+};
+// packages/cli/src/verify-skill/run.ts
+/**
+* Caller variables the skill's process and its commands keep: what a shell, Node, a package
+* manager, the locale and Playwright need. Everything else stays out, tokens above all
+* (`GH_TOKEN`, `GITHUB_TOKEN` and the other names the proof environment drops), the App's
+* `TRELLIS_*` and a hook's `GIT_*`; `TRELLIS_PLAYWRIGHT` (where `drive web` finds Playwright)
+* passes.
+*/
+const PASSED = /* @__PURE__ */ new Set([
+	"PATH",
+	"HOME",
+	"USER",
+	"LOGNAME",
+	"SHELL",
+	"TMPDIR",
+	"TZ",
+	"TERM",
+	"LANG",
+	"CI",
+	"PNPM_HOME",
+	"COREPACK_HOME",
+	"NODE_COMPILE_CACHE",
+	"PLAYWRIGHT_BROWSERS_PATH",
+	"TRELLIS_PLAYWRIGHT"
+]);
+/** The environment of a run: the passed variables of `env`, colour off. */
+function runEnvironment(env) {
+	const kept = Object.entries(env).filter(([key, value]) => value !== void 0 && (PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key)));
+	return {
+		...Object.fromEntries(kept),
+		NO_COLOR: "1",
+		FORCE_COLOR: "0"
+	};
+}
+/** Seconds the closing of the browser session may take after the run. */
+const CLOSE_SECONDS = 60;
+/**
+* A step's end as the child reports it: resolved, or failed with an error the runner records
+* unless it recorded it already (`ctx.fail`, a failed `expect`).
+*/
+function onEnd(state, end) {
+	if (end.error === null) state.resolved.push(end.step);
+	else if (!end.recorded) record(state, end.step, end.error);
+}
+/** Applies one message of the skill's process to the state; a call is answered asynchronously. */
+function onMessage(scope, raw, answer) {
+	const parsed = verifyChildMessageSchema.safeParse(raw);
+	const { state, output } = scope;
+	if (!parsed.success) {
+		record(state, state.current ?? "doctor", "the skill's process sent a message the runner does not know");
+		return;
+	}
+	const message = parsed.data;
+	switch (message.type) {
+		case "output":
+			output.foreign(message.stream, message.text);
+			return;
+		case "begin":
+			state.current = message.step;
+			return;
+		case "end":
+			onEnd(state, message);
+			return;
+		case "launched":
+			state.url = message.url;
+			return;
+		case "call":
+			answer(message.id, message.call);
+			return;
+		case "done": state.done = true;
+	}
+}
+/** Starts the skill's process (`trellis verify host`) and resolves once it ended. */
+async function runChild(scope, spec) {
+	const { child, ended } = superviseGroup(scope.cli.node, [
+		scope.cli.script,
+		"verify",
+		"host"
+	], {
+		cwd: spec.root,
+		env: scope.env,
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe",
+			"ipc"
+		]
+	}, scope);
+	if (child === null) return ended;
+	const pending = /* @__PURE__ */ new Set();
+	const answer = (id, call) => {
+		const replied = answerCall(scope, call).catch((error) => {
+			const reason = error instanceof Error ? error.message : String(error);
+			const step = scope.state.current ?? "doctor";
+			return {
+				ok: false,
+				message: record(scope.state, step, `the runner could not answer: ${reason}`)
+			};
+		}).then((reply) => {
+			const message = {
+				type: "reply",
+				id,
+				...reply
+			};
+			if (child.connected) child.send(message);
+		});
+		pending.add(replied);
+		replied.finally(() => pending.delete(replied));
+	};
+	child.stdout?.setEncoding("utf8").on("data", (text) => {
+		scope.output.foreign("stdout", text);
+	});
+	child.stderr?.setEncoding("utf8").on("data", (text) => {
+		scope.output.foreign("stderr", text);
+	});
+	child.on("message", (raw) => {
+		onMessage(scope, raw, answer);
+	});
+	child.send(spec);
+	const exit = await ended;
+	await scope.resources.stopAll();
+	scope.resources.killAll();
+	await Promise.all(pending);
+	return exit;
+}
+/**
+* Closes the browser session `<skill>-<feature>` once a run got to launch, so no browser outlives
+* it; a session that is not open is no error. A failed close fails the step `stop` when the run
+* drove the browser through `ctx.trellis`; otherwise (no Playwright for a skill that needs none)
+* its transcript shows why.
+*/
+async function closeSession$1(scope, session) {
+	const args = [
+		"drive",
+		"web",
+		"close",
+		"--session",
+		session
+	];
+	const result = await runCommand({
+		...scope,
+		budget: AbortSignal.timeout(CLOSE_SECONDS * 1e3)
+	}, scope.cli.node, [scope.cli.script, ...args]);
+	const line = verifyCommandLine("trellis", args);
+	const end = ending(result);
+	scope.output.block("close the browser session", line, result.out, end);
+	if ((result.error !== null || result.code !== 0) && scope.state.usedDriveWeb) record(scope.state, VERIFY_STOP_STEP, `close the browser session: ${line} ended with ${end}`);
+}
+/**
+* Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
+* of its own process group with the minimal environment, the budget and the run's cleanup: the
+* browser session closed and the temp dirs removed, also on failure and timeout. The verdict comes
+* from what this process observed (`verifyVerdict`), never from the skill's output.
+*/
+async function runVerify(target, options) {
+	const { feature } = options;
+	const session = feature === null ? null : `${target.lint.name}-${feature}`;
+	const state = {
+		steps: verifyRunSteps(feature),
+		resolved: [],
+		failures: [],
+		current: null,
+		done: false,
+		url: null,
+		usedDriveWeb: false
+	};
+	const resources = new RunResources((pid, command) => {
+		const problem = dirs.addGroup(pid, command);
+		if (problem !== null) record(state, state.current ?? "doctor", problem);
+	});
+	const dirs = new RunDirs(target.skill, resources);
+	const release = guardSignals(resources);
+	const budget = AbortSignal.timeout(options.timeoutSeconds * 1e3);
+	const output = new RunOutput((text) => process.stdout.write(text), () => state.url);
+	const env = runEnvironment(process.env);
+	const callScope = {
+		cli: options.cli,
+		root: target.root,
+		env,
+		dirs,
+		clock: SYSTEM_CLOCK,
+		state,
+		resources,
+		budget,
+		output
+	};
+	const drivers = target.lint.features.map(({ id }) => ({
+		id,
+		file: `drivers/${id}.mjs`
+	}));
+	const spec = {
+		type: "start",
+		skill: target.skill,
+		root: target.root,
+		feature,
+		session,
+		drivers
+	};
+	let exit;
+	let timedOutAfter;
+	try {
+		exit = await runChild(callScope, spec);
+		timedOutAfter = budget.aborted ? options.timeoutSeconds : null;
+		output.flush();
+		const launched = state.current !== null && state.current !== "doctor";
+		if (session !== null && launched) await closeSession$1(callScope, session);
+	} finally {
+		resources.killAll();
+		resources.removeTempDirs();
+		release();
+	}
+	const verdict = verifyVerdict({
+		...state,
+		exit,
+		timedOutAfter
+	});
+	return {
+		skill: target.lint.name,
+		feature,
+		session,
+		verdict
+	};
+}
+/** Prints the verdict as the run's last lines; returns the exit code. */
+function printVerdict(result, featureCount) {
+	const { skill, feature, verdict } = result;
+	if (verdict.pass) {
+		console.log(feature === null ? `verify doctor ok: ${skill} (${String(featureCount)} feature(s))` : `verify drive ${feature}: ok`);
+		return 0;
+	}
+	for (const { step, message } of verdict.failures) console.log(`✖ ${step}: ${message}`);
+	console.log(feature === null ? `verify doctor failed: ${skill}` : `verify drive ${feature}: failed`);
+	return 1;
+}
+// packages/cli/src/verify-skill/run-command.ts
+/** Seconds a whole run may take, launch included, before its processes are killed (#369). */
+const DEFAULT_TIMEOUT = "300";
+/** The target of `trellis verify <name>`, or null after printing the one-line refusal. */
+function target(name, options) {
+	const resolved = resolveTarget(options);
+	if (resolved.ok) return resolved.value;
+	console.error(`verify ${name}: ${resolved.refusal}`);
+	return null;
+}
+/** Adds `--timeout <seconds>` to `doctor` and `drive`. */
+function timeoutOption(command) {
+	return command.option("--timeout <seconds>", "seconds the whole run may take; then its processes are killed and it fails", DEFAULT_TIMEOUT);
+}
+/**
+* Runs doctor (`feature` null) or a drive of `feature` and prints the report; returns the exit
+* code. The run's processes and `ctx.trellis` start the CLI running now again.
+*/
+async function verifyRun(name, feature, options) {
+	const script = process.argv[1];
+	if (script === void 0) {
+		console.error(`verify ${name}: cannot tell the CLI's entry script, so cannot start the run`);
+		return 1;
+	}
+	if (!/^[1-9]\d{0,5}$/.test(options.timeout)) {
+		console.error(`verify ${name}: --timeout takes whole seconds above 0, got "${options.timeout}"`);
+		return 1;
+	}
+	const found = target(name, options);
+	if (found === null) return 1;
+	const ids = found.lint.features.map(({ id }) => id).sort();
+	if (feature !== null && !ids.includes(feature)) {
+		console.error(`verify ${name}: unknown feature "${feature}"; features: ${ids.join(", ")}`);
+		return 1;
+	}
+	const cli = {
+		node: process.execPath,
+		script
+	};
+	const request = recordRequest(found, feature, options);
+	const result = await runVerify(found, {
+		feature,
+		timeoutSeconds: Number(options.timeout),
+		cli
+	});
+	const verdict = request === null ? result.verdict : applyRecord(result.verdict, request);
+	return printVerdict({
+		...result,
+		verdict
+	}, ids.length);
+}
+/**
+* What `drive --record` writes from, or null without `--record`. The hashes are taken before the
+* run, so a record names the files as they were run; the date is the UTC day.
+*/
+function recordRequest(found, feature, options) {
+	if (feature === null || options.record !== true) return null;
+	const date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	const before = recordHashes(found.skill, feature);
+	return {
+		skill: found.skill,
+		feature,
+		before,
+		date,
+		version: package_default.version
+	};
+}
+// packages/cli/src/verify-skill/doctor.ts
+/** `trellis verify doctor`: lint, imports and exports, then the skill's read-only `doctor(ctx)`. */
+function doctorCommand() {
+	return timeoutOption(targetOptions(new Command("doctor").description("check that a verify skill can run here: verify lint, the exports of app.mjs and the drivers, then the skill's doctor(ctx)"))).action(async (options) => {
+		process.exitCode = await verifyRun("doctor", null, options);
+	});
+}
+// packages/cli/src/verify-skill/drive.ts
+/** `trellis verify drive <feature>`: doctor, launch, the feature's driver, stop; the CLI's verdict. */
+function driveCommand$1() {
+	return timeoutOption(targetOptions(new Command("drive").description("drive one feature of a verify skill: doctor, launch, its driver, stop; the last line is `verify drive <feature>: ok` or `verify drive <feature>: failed`").argument("<feature>", "the feature id: its map is features/<id>.md").option("--record", "after a pass write features/<id>.run.json and mark the map verified; after a failure remove the record and mark the map a draft"))).action(async (feature, options) => {
+		process.exitCode = await verifyRun("drive", feature, options);
+	});
+}
+// packages/cli/src/verify-skill/host.ts
+/** A failure the runner recorded already: `ctx.fail`, a failed `expect`, a malformed call. */
+var RecordedFailure = class extends Error {};
+/** The IPC channel to the runner: posts messages, forwards calls and waits for their replies. */
+var Channel = class {
+	#send;
+	#pending = /* @__PURE__ */ new Map();
+	#nextId = 1;
+	constructor(send) {
+		this.#send = send;
+	}
+	post(message, callback) {
+		this.#send(message, callback);
+	}
+	receive(reply) {
+		this.#pending.get(reply.id)?.(reply);
+		this.#pending.delete(reply.id);
+	}
+	/** Forwards `call`; resolves to the reply's value, or throws its message as recorded. */
+	async call(call) {
+		const id = this.#nextId++;
+		const reply = await new Promise((resolve) => {
+			this.#pending.set(id, resolve);
+			this.post({
+				type: "call",
+				id,
+				call
+			});
+		});
+		if (!reply.ok) throw new RecordedFailure(reply.message ?? "failed");
+		return reply.value;
+	}
+	/** Forwards `ctx.fail` without waiting: the record is posted before the step's end. */
+	fail(message) {
+		this.post({
+			type: "call",
+			id: this.#nextId++,
+			call: {
+				kind: "fail",
+				message
+			}
+		});
+		throw new RecordedFailure(message);
+	}
+};
+/**
+* `ctx.start(command, args, { cwd, env, ready, timeout })`: forwarded to the runner, which spawns
+* and owns the process; resolves to `{ match, output, stop }` once a line matched `ready`.
+* `stop()` is idempotent: every call shares the first one's promise.
+*/
+async function start(channel, command, args, options) {
+	const { cwd, env, ready, timeout } = typeof options === "object" && options !== null ? options : {};
+	const call = {
+		kind: "start",
+		command,
+		args,
+		cwd,
+		env,
+		ready: ready instanceof RegExp ? {
+			source: ready.source,
+			flags: ready.flags
+		} : ready,
+		timeout
+	};
+	const reply = await channel.call(call);
+	const match = Object.assign(reply.match.map((part) => part ?? void 0), { groups: reply.groups ?? void 0 });
+	let stopped = null;
+	const stop = () => stopped ??= channel.call({
+		kind: "stop",
+		id: reply.id
+	}).then(() => void 0);
+	return Object.freeze({
+		match,
+		output: reply.output,
+		stop
+	});
+}
+/** The `ctx` every skill function gets; its functions forward to the runner. */
+function makeCtx(spec, channel) {
+	return Object.freeze({
+		root: spec.root,
+		skill: spec.skill,
+		feature: spec.feature,
+		session: spec.session,
+		fail: (message) => channel.fail(String(message)),
+		tempDir: () => channel.call({ kind: "tempDir" }),
+		trellis: (args, expect) => channel.call({
+			kind: "trellis",
+			args,
+			expect
+		}),
+		run: (command, args, expect) => channel.call({
+			kind: "run",
+			command,
+			args,
+			expect
+		}),
+		start: (command, args, options) => start(channel, command, args, options)
+	});
+}
+/** The message of a thrown value, with the first place in the skill folder it came from. */
+function errorMessage(error, skill) {
+	if (!(error instanceof Error)) return String(error);
+	for (const frame of error.stack?.split("\n") ?? []) {
+		const match = /(?:file:\/\/)?(\/[^()]*?):(\d+):\d+\)?$/.exec(frame);
+		const file = match?.[1];
+		if (file?.startsWith(`${skill}/`)) return `${error.message} (${file.slice(skill.length + 1)}:${match?.[2] ?? ""})`;
+	}
+	return error.message;
+}
+/** Runs one step between its `begin` and `end` messages; the step's value, or `null` on failure. */
+async function step$1(channel, spec, name, run) {
+	channel.post({
+		type: "begin",
+		step: name
+	});
+	try {
+		const value = await run();
+		channel.post({
+			type: "end",
+			step: name,
+			error: null,
+			recorded: false
+		});
+		return { value };
+	} catch (error) {
+		const recorded = error instanceof RecordedFailure;
+		channel.post({
+			type: "end",
+			step: name,
+			error: errorMessage(error, spec.skill),
+			recorded
+		});
+		return null;
+	}
+}
+/** The module `file` of the skill, or null after recording why it cannot be imported. */
+async function importFile(spec, file, problems) {
+	try {
+		return await import(pathToFileURL(join(spec.skill, file)).href);
+	} catch (error) {
+		problems.push(`${file}: cannot be imported: ${errorMessage(error, spec.skill)}`);
+		return null;
+	}
+}
+/** The function `module[name]`, or null after recording that it is missing. */
+function exported(module, name, problem, problems) {
+	if (module === null) return null;
+	const value = module[name];
+	if (typeof value === "function") return value;
+	problems.push(problem);
+	return null;
+}
+/**
+* Imports `app.mjs` and every driver and checks their exports, recording each problem with its
+* fix, then calls `doctor(ctx)` if it exists: every precondition is reported in one run.
+*/
+async function doctorStep(spec, ctx, channel) {
+	const problems = [];
+	const app = await importFile(spec, "app.mjs", problems);
+	const need = (name, signature) => exported(app, name, `app.mjs: no exported function "${name}"; export ${signature}`, problems);
+	const doctor = need("doctor", "async function doctor(ctx), which only reads");
+	const launch = need("launch", "async function launch(ctx) that resolves to { url, stop }");
+	const drivers = /* @__PURE__ */ new Map();
+	for (const { id, file } of spec.drivers) {
+		const fix = `${file}: no default export function; export default async function drive(ctx, app)`;
+		const drive = exported(await importFile(spec, file, problems), "default", fix, problems);
+		if (drive !== null) drivers.set(id, drive);
+	}
+	for (const problem of problems) await channel.call({
+		kind: "fail",
+		message: problem
+	}).catch(() => void 0);
+	if (doctor !== null) await doctor(ctx);
+	if (problems.length > 0 || launch === null) throw new RecordedFailure(problems.join("; "));
+	return {
+		launch,
+		drivers
+	};
+}
+/** The `{ url, stop }` `launch` resolved to; throws naming what is missing. */
+function launched(value) {
+	const shape = "it must resolve to { url, stop }";
+	if (typeof value !== "object" || value === null) throw new Error(`launch() resolved to ${String(value)}; ${shape}`);
+	const { url, stop } = value;
+	if (typeof stop !== "function") throw new Error(`launch() resolved without a stop function; ${shape}`);
+	if (typeof url !== "string" || !/^https?:\/\/[^/\s]/.test(url)) throw new Error(`launch() resolved without an http(s) url; ${shape}`);
+	return {
+		url,
+		stop
+	};
+}
+/** `stop` of whatever `launch` resolved to, so a malformed result is still stopped. */
+function stopOf(value) {
+	const stop = typeof value === "object" && value !== null && "stop" in value ? value.stop : null;
+	return typeof stop === "function" ? stop : null;
+}
+/** Runs doctor, and for a drive launch, the driver and stop; true when a step failed. */
+async function runSteps(spec, channel) {
+	const ctx = makeCtx(spec, channel);
+	const loaded = await step$1(channel, spec, VERIFY_DOCTOR_STEP, () => doctorStep(spec, ctx, channel));
+	if (loaded === null || spec.feature === null) return loaded === null;
+	const { feature } = spec;
+	const started = { stop: null };
+	const app = await step$1(channel, spec, VERIFY_LAUNCH_STEP, async () => {
+		const value = await loaded.value.launch(ctx);
+		started.stop = stopOf(value);
+		const result = launched(value);
+		channel.post({
+			type: "launched",
+			url: result.url
+		});
+		return value;
+	});
+	const drive = loaded.value.drivers.get(feature);
+	let failed = app === null;
+	if (app !== null && drive !== void 0) {
+		const run = () => Promise.resolve(drive(ctx, app.value));
+		failed = await step$1(channel, spec, feature, run) === null;
+	}
+	const { stop } = started;
+	if (stop === null) return true;
+	return await step$1(channel, spec, "stop", () => Promise.resolve(stop())) === null || failed;
+}
+/** Sends what the skill writes to stdout and stderr through the channel, in order with the rest. */
+function forwardOutput(channel) {
+	for (const stream of ["stdout", "stderr"]) {
+		const write = (chunk, ...rest) => {
+			const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+			channel.post({
+				type: "output",
+				stream,
+				text
+			});
+			rest.find((arg) => typeof arg === "function")?.();
+			return true;
+		};
+		process[stream].write = write;
+	}
+}
+/**
+* `trellis verify host`: waits for the runner's `start`, runs the steps, reports `done` and exits
+* 1 when a step failed. Ends with the runner: a lost channel ends the process.
+*/
+async function runHost() {
+	const internalSend = Reflect.get(process, "_send");
+	if (process.send === void 0 || typeof internalSend !== "function") {
+		console.error("verify host: started only by trellis verify doctor|drive");
+		return 2;
+	}
+	const send = internalSend.bind(process);
+	const channel = new Channel((message, callback) => {
+		send(message, void 0, {}, callback);
+	});
+	const spec = await new Promise((resolve) => {
+		process.on("message", (message) => {
+			if (message.type === "start") resolve(message);
+			else channel.receive(message);
+		});
+	});
+	process.on("disconnect", () => process.exit(1));
+	Reflect.deleteProperty(process, "send");
+	Reflect.deleteProperty(process, "_send");
+	forwardOutput(channel);
+	const failed = await runSteps(spec, channel);
+	return new Promise((resolve) => {
+		channel.post({ type: "done" }, () => {
+			resolve(failed ? 1 : 0);
+		});
+	});
+}
+/**
+* `trellis verify host` (hidden). Exits as soon as the runner has the `done` message, so nothing
+* the skill left running keeps the process alive; the runner kills the rest of its group.
+*/
+function hostCommand() {
+	return new Command("host").description("the child process of trellis verify doctor|drive; not for direct use").action(async () => {
+		process.exit(await runHost());
+	});
+}
+// packages/cli/src/verify-skill/list.ts
+/**
+* `trellis verify list`: one line `<id>\t<status>` per feature map, sorted by id; a map marked
+* `verified` without a matching run record shows as `unrecorded`.
+*/
+function listCommand() {
+	return targetOptions(new Command("list").description("print each feature of a verify skill with the status of its map, one `<id>\\t<status>` line each")).action((options) => {
+		const found = target("list", options);
+		if (found === null) {
+			process.exitCode = 1;
+			return;
+		}
+		const features = [...found.lint.features].sort((a, b) => a.id < b.id ? -1 : 1);
+		const unrecorded = new Set(found.records.unrecorded);
+		for (const { id, status } of features) console.log(`${id}\t${unrecorded.has(id) ? "unrecorded" : String(status)}`);
 	});
 }
 // packages/cli/src/verify-skill/index.ts
-/** `trellis verify …`: checks a generated `verify-<app>` skill (V-1). */
+/** `trellis verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 function verifyCommand() {
-	return new Command("verify").description("check a generated verify-<app> skill").addCommand(lintCommand());
+	return new Command("verify").description("check and run a generated verify-<app> skill; the verdict is the CLI's").addCommand(cleanupCommand()).addCommand(doctorCommand()).addCommand(driveCommand$1()).addCommand(hostCommand(), { hidden: true }).addCommand(lintCommand()).addCommand(listCommand());
 }
 // packages/cli/src/verify/failure.ts
 /** A refusal of `trellis drive web`: printed as one line `drive web: <message>`, exit 1. */
@@ -19047,7 +22146,7 @@ function driveCommand() {
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
 function createProgram() {
 	const { version } = package_default;
-	return new Command("trellis").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand()).addCommand(verifyCommand());
+	return new Command("trellis").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand()).addCommand(skillsCommand()).addCommand(verifyCommand());
 }
 // packages/cli/src/bin.ts
 await createProgram().parseAsync();
