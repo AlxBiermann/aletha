@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 241,
-  "reviewer": "omp task Ticket241.Review241 (round 1, 7d5c520; round 2, c081c3b)",
-  "changedHash": "f58a910b12b0ba668decde40a19352d3ad3a2e39519795fb817068f1d0631b07",
+  "reviewer": "omp task Ticket241.Review241 (round 1, 7d5c520; round 2, c081c3b); omp task Ticket241.Review241b (round 3 after the merge of main, 3eed9ad)",
+  "changedHash": "c8abcbe4500195df5690851fe46b59e872e368e31627ad028124c0741fc16d43",
   "verdict": "approve",
   "findings": [
     {
@@ -31,6 +31,13 @@
       "file": "tools/ci/evidence-comment.mjs",
       "line": 18,
       "summary": "RETENTION_DAYS is exported but nothing imports it, and no test ties it to the upload step's `retention-days: 30`, so the comment's 'kept 30 days' can drift silently. Fix: in evidence-workflow.test.mjs, assert that the upload's `retention-days` equals String(RETENTION_DAYS).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/241/summary.md",
+      "line": 36,
+      "summary": "The ticket says to check that `workflow-lint` (zizmor) is green before `ship`, but zizmor last passed on 0f25bf0 before the merge, and neither Actions (down until 2026-12-01) nor the local stand-in check (which skips zizmor) has linted the merged `gate.yml`, yet the summary does not say so; fix: add this under 'Untested until merge' or 'Risks and deviations' and name the owner's option (run zizmor 1.32.0 locally with `--offline --no-config .github` before the bypass merge, or wait for the first December run).",
       "resolution": "fixed"
     }
   ]
