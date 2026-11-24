@@ -2,17 +2,10 @@
 // (docs/architecture/promote.md, "The one admitted import"): `trellis verify host`, which
 // `trellis verify doctor|drive` start, imports a verify skill's `app.mjs` and drivers from the tree
 // it runs in. The vendored CLI is the judge of this repository's gate, so no place here may invoke
-// it with `verify`. This test reads every way this repository reaches it and pins each subcommand
-// to an allow-list without `verify`:
-// - calls of `runBundle`/`bundleCheck` (`tools/lib/bundle.mjs`) in `tools/` and `.omp/`, with
-//   their argument read from string literals, an in-scope `const`, or a local helper's one
-//   `return`; anything else is unreadable and fails;
-// - every other use of those two names (an alias, a namespace import, a value) fails;
-// - the modules that name the bundle file or start Node are pinned, so a new direct spawn shows up;
-// - command lines in `.trellis/gate.json`, `package.json`, `.claude/settings.json`, `.githooks/`,
-//   `.github/workflows/` and `.omp/` that name `tools/vendor/trellis.mjs` or run `trellis verify`;
-// - `use` rows of `.trellis/gate.json`, which `gate run` runs by starting itself with the built-in's
-//   arguments (`BUILTINS` in `packages/core/src/gate-config.ts`, read as text), and every built-in.
+// it with `verify`. This test reads every way this repository reaches it and holds each subcommand
+// to an allow-list without `verify`. It parses no JavaScript: a call's subcommand is read only from
+// an array literal of plain elements written in the call, or from a call pinned verbatim below;
+// anything else is unreadable and fails.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -35,236 +28,99 @@ const ALLOWED = [
 ];
 const WHY =
   "`trellis verify` imports a skill's code (app.mjs, drivers) from the tree it runs in, so on a gate path judged-tree code would run inside the judge; promote admits that import only because no gate path runs `verify` (docs/architecture/promote.md)";
+const RUNNER = "tools/lib/bundle.mjs";
 const BUILTINS_SOURCE = "packages/core/src/gate-config.ts";
-const CLOSER = { "[": "]", "(": ")", "{": "}" };
-
-// A `/` after one of these (or at the start) opens a regular expression literal, else it divides.
-const REGEX_AFTER = /[(,=:[!&|?{};+\-*%<>~^]/;
-
-/** The index after the regular expression literal at `i`, or `i + 1` if none closes on its line. */
-function regexEnd(text, i) {
-  let inClass = false;
-  for (let j = i + 1; j < text.length && text[j] !== "\n"; j++) {
-    if (text[j] === "\\") j++;
-    else if (text[j] === "[") inClass = true;
-    else if (text[j] === "]") inClass = false;
-    else if (text[j] === "/" && !inClass) return j + 1;
-  }
-  return i + 1;
-}
+const UPDATE = "then update the pin in tools/lib/bundle-callers.test.mjs";
 
 /**
- * The index after the comment, string or regular expression literal that starts at `i` (`prev`:
- * the last code character before it), or `i` if none does.
+ * The calls whose argument is not an array literal, each pinned verbatim: `call` starts the call,
+ * every `text` stands in the module as written, and each word occurs exactly as often as given, so
+ * no new line can change the arguments without failing here. `subcommand` null: the runner's
+ * pass-through, whose callers are read instead.
  */
-function skip(text, i, prev) {
-  const char = text[i];
-  if (char === "/" && text[i + 1] === "/") {
-    const end = text.indexOf("\n", i);
-    return end === -1 ? text.length : end;
-  }
-  if (char === "/" && text[i + 1] === "*") {
-    const end = text.indexOf("*/", i + 2);
-    return end === -1 ? text.length : end + 2;
-  }
-  if (char === "/" && (prev === "" || REGEX_AFTER.test(prev))) return regexEnd(text, i);
-  if (!"\"'`".includes(char)) return i;
-  for (let j = i + 1; j < text.length; j++) {
-    if (text[j] === "\\") j++;
-    else if (text[j] === char) return j + 1;
-  }
-  return text.length;
-}
+const PINNED = [
+  {
+    file: "tools/gate/checks/ratchet.mjs",
+    call: "runBundle([...args, ",
+    subcommand: "ratchet check",
+    text: [
+      [
+        '  const args = ["ratchet", "check", "--eslint-json", json, "--baseline", BASELINE];',
+        "  const admit = configChanged(root) ? [ADMIT] : [];",
+        '  const ran = runBundle([...args, "--base", BASE_REF, ...admit], root, toolsRoot);',
+      ].join("\n"),
+    ],
+    words: {},
+  },
+  {
+    file: "tools/gate/launch.mjs",
+    call: "runBundle(bundleArgs(args, cwd), ",
+    subcommand: "gate run",
+    text: [
+      [
+        "export function bundleArgs(args, cwd) {",
+        "  const flags = [];",
+        "  for (let i = 0; i < args.length; i++) {",
+        "    const arg = args[i];",
+        '    if (arg === "--root" && i + 1 < args.length) flags.push(arg, absolute(args[++i], cwd));',
+        '    else if (arg.startsWith("--root=")) flags.push(`--root=${absolute(arg.slice(7), cwd)}`);',
+        '    else if (arg !== "--") flags.push(arg);',
+        "  }",
+        '  const given = flags.some((arg) => arg === "--budget" || arg.startsWith("--budget="));',
+        '  return ["gate", "run", ...(given ? [] : ["--budget", String(BUDGET_SECONDS)]), ...flags];',
+        "}",
+      ].join("\n"),
+    ],
+    words: { bundleArgs: 2 },
+  },
+  {
+    file: "tools/hooks/stop.mjs",
+    call: "runBundle(BUNDLE_ARGS, ",
+    subcommand: "hook stop",
+    text: [
+      'const BUNDLE_ARGS = ["hook", "stop", "--harness", "omp"];',
+      'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
+      "  const result = runBundle(BUNDLE_ARGS, root, root, options);",
+    ],
+    words: { BUNDLE_ARGS: 3 },
+  },
+  {
+    file: RUNNER,
+    call: "runBundle(args, root, toolsRoot)",
+    subcommand: null,
+    text: [
+      "export function runBundle(args, root = ROOT, toolsRoot = ROOT, options = {}) {",
+      "  return run(process.execPath, [bundle, ...args], {",
+      "export function bundleCheck(args, ok, root = ROOT, toolsRoot = ROOT) {",
+      "  const result = runBundle(args, root, toolsRoot);",
+    ],
+    words: { args: 5 },
+  },
+];
 
-/**
- * Calls `visit(i, char)` for every code character of `text` from `start` (comments, strings and
- * regular expression literals skipped) until it returns a value other than `undefined`; that value,
- * or `fallback`.
- */
-function walk(text, start, visit, fallback) {
-  let prev = "";
-  for (let i = start; i < text.length; i++) {
-    const next = skip(text, i, prev);
-    if (next !== i) {
-      i = next - 1;
-      prev = "a";
-      continue;
-    }
-    const result = visit(i, text[i]);
-    if (result !== undefined) return result;
-    if (!/\s/.test(text[i])) prev = text[i];
-  }
-  return fallback;
-}
+/** Each built-in's `args` line in `BUILTINS`, verbatim, with the subcommand it starts with. */
+const BUILTIN_ARGS = {
+  "trellis/map-lint": [
+    'args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],',
+    "map lint",
+  ],
+  "trellis/map-drift": ['args: (_check, base) => ["map", "drift", "--base", base],', "map drift"],
+  "trellis/corrections": [
+    'args: () => ["correct", "check", "--file", CORRECTIONS_PATH],',
+    "correct check",
+  ],
+  "trellis/skills": ['args: () => ["skills", "lint"],', "skills lint"],
+  "trellis/codeowners": [
+    'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
+    "gate codeowners",
+  ],
+};
+/** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
+const BUILTINS_WORDS = 6;
 
-/**
- * The first index from `start` at bracket depth 0 (string literals and line comments skipped) where
- * `stop` holds for the character, or where an unopened closer stands; `text.length` if none.
- */
-function scan(text, start, stop) {
-  let depth = 0;
-  const visit = (i, char) => {
-    if ("([{".includes(char)) depth++;
-    else if (")]}".includes(char)) {
-      if (depth === 0) return i;
-      depth--;
-    } else if (depth === 0 && stop(char)) return i;
-    return undefined;
-  };
-  return walk(text, start, visit, text.length);
-}
-
-/** The end of the expression at `start`: a top-level `,`, `;` or unopened closer. */
-const expressionEnd = (text, start) => scan(text, start, (char) => char === "," || char === ";");
-
-/** The index of the bracket that closes the one at `open`, or -1. */
-function closing(text, open) {
-  const end = scan(text, open + 1, () => false);
-  return text[end] === CLOSER[text[open]] ? end : -1;
-}
-
-/** The top-level elements of an array literal's inside. */
-function elements(inner) {
-  const parts = [];
-  for (let start = 0; start < inner.length;) {
-    const end = expressionEnd(inner, start);
-    parts.push(inner.slice(start, end).trim());
-    start = end + 1;
-  }
-  return parts;
-}
-
-const escape = (name) => name.replace(/\$/g, "\\$");
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
-const NONE = { expr: "", at: -1 };
-
-/** Whether `name` is declared (variable, destructuring, parameter, catch) anywhere in `text`. */
-function declares(text, name) {
-  const word = `(?<![\\w$.])${escape(name)}(?![\\w$])`;
-  return [
-    new RegExp(`\\b(?:const|let|var)\\b[^=;]*${word}`),
-    new RegExp(`\\bfunction\\b[^(]*\\([^)]*${word}[^)]*\\)`),
-    new RegExp(`\\(([^()]*${word}[^()]*)\\)\\s*=>`),
-    new RegExp(`${word}\\s*=>`),
-    new RegExp(`\\bcatch\\s*\\([^)]*${word}`),
-  ].some((pattern) => pattern.test(text));
-}
-
-/**
- * Whether the braces from `from` to `to` in `text` never close the block `from` stands in, counted
- * both over code only and over every character, so neither a brace in a string nor a misread
- * literal can extend the scope.
- */
-function inScope(text, from, to) {
-  let raw = 0;
-  for (const char of text.slice(from, to)) {
-    if (char === "{") raw++;
-    else if (char === "}" && --raw < 0) return false;
-  }
-  let depth = 0;
-  const visit = (i, char) => {
-    if (i >= to) return true;
-    if (char === "{") depth++;
-    else if (char === "}" && --depth < 0) return false;
-    return undefined;
-  };
-  return walk(text, from, visit, true);
-}
-
-/**
- * Whether `name` is assigned, other than by its `declarations`, or changed in place anywhere in
- * `text`, comments and strings included (`name = …`, `name[…] = …`, `name.push(…)` and the other
- * mutating array methods, `Object.assign(name, …)`).
- */
-function changed(text, name, declarations) {
-  const word = `(?<![\\w$.])${escape(name)}(?![\\w$])`;
-  const assigned = [...text.matchAll(new RegExp(`${word}\\s*=(?![=>])`, "g"))].length;
-  const mutators = "splice|push|unshift|pop|shift|reverse|sort|fill|copyWithin|length\\s*=";
-  return (
-    assigned > declarations ||
-    new RegExp(`${word}\\s*(?:\\.\\s*(?:${mutators})|\\[[^\\]]*\\]\\s*=(?!=))`).test(text) ||
-    new RegExp(`Object\\.assign\\(\\s*${word}`).test(text)
-  );
-}
-
-/** Whether the character at `index` is code: not inside a comment, string or regex literal. */
-const codeAt = (text, index) =>
-  walk(text, 0, (i) => (i === index ? true : i > index ? false : undefined), false);
-
-/**
- * The value of the `const name` that the code at `at` in the raw module `text` sees: the nearest
- * declaration of `name` in code before `at`, which must be `const name = …`, in scope at `at`, not
- * shadowed by another declaration between them (comments and strings included), and not assigned
- * or changed anywhere in the module; otherwise `NONE`.
- */
-function constBefore(text, name, at) {
-  const decl = new RegExp(
-    `(?<![\\w$.])(?:const|let|var)\\s+${escape(name)}(?![\\w$])(\\s*=\\s*)?`,
-    "g",
-  );
-  const every = [...text.matchAll(decl)];
-  const found = every.filter((m) => m.index < at && codeAt(text, m.index)).at(-1);
-  if (found === undefined || !found[0].startsWith("const") || found[1] === undefined) return NONE;
-  const start = found.index + found[0].length;
-  const end = expressionEnd(text, start);
-  if (!inScope(text, found.index, at) || declares(text.slice(end, at), name)) return NONE;
-  if (changed(text, name, every.filter((m) => m[1] !== undefined).length)) return NONE;
-  return { expr: text.slice(start, end).trim(), at: start };
-}
-
-/** `[open, close]`, the braces of the body of the module's one `function name(…)`, or null. */
-function bodyOf(text, name) {
-  const heads = [...text.matchAll(new RegExp(`\\bfunction\\s+${escape(name)}\\s*\\(`, "g"))];
-  if (heads.length !== 1) return null;
-  const params = heads[0].index + heads[0][0].length - 1;
-  const open = text.indexOf("{", closing(text, params));
-  const close = closing(text, open);
-  return open === -1 || close === -1 ? null : [open, close];
-}
-
-/** The expression of the one `return` of the module's one `function name(…)`, or `NONE`. */
-function helperReturn(text, name) {
-  const braces = bodyOf(text, name);
-  if (braces === null || changed(text, name, 0)) return NONE;
-  const [open, close] = braces;
-  const body = text.slice(open + 1, close);
-  const returns = [...body.matchAll(/\breturn\b\s*/g)];
-  if (returns.length !== 1) return NONE;
-  const start = returns[0].index + returns[0][0].length;
-  return { expr: body.slice(start, expressionEnd(body, start)).trim(), at: open + 1 + start };
-}
-
-/** The words of an array literal's elements, up to the first it cannot read. */
-function arrayWords(expr, text, at, depth) {
-  if (closing(expr, 0) !== expr.length - 1) return [];
-  const out = [];
-  for (const element of elements(expr.slice(1, -1))) {
-    const found = words(element, text, at, depth + 1);
-    if (found.length === 0) break;
-    out.push(...found);
-  }
-  return out;
-}
-
-/**
- * The leading words of the argument `expr` at `at` in `text`: string literals, spread arrays, an
- * in-scope `const`, or the array a local helper returns; `[]` for anything else.
- */
-function words(expr, text, at, depth = 0) {
-  if (depth > 5) return [];
-  const literal = /^(["'])([^"'`]*)\1$/.exec(expr);
-  if (literal) return [literal[2]];
-  if (expr.startsWith("...")) return words(expr.slice(3), text, at, depth + 1);
-  if (expr.startsWith("[")) return arrayWords(expr, text, at, depth);
-  const call = /^([A-Za-z_$][\w$]*)\(/.exec(expr);
-  if (call && closing(expr, call[0].length - 1) === expr.length - 1) {
-    const returned = helperReturn(text, call[1]);
-    return words(returned.expr, text, returned.at, depth + 1);
-  }
-  if (!/^[A-Za-z_$][\w$]*$/.test(expr)) return [];
-  const value = constBefore(text, expr, at);
-  return words(value.expr, text, value.at, depth + 1);
-}
+const wordCount = (text, word) =>
+  [...text.matchAll(new RegExp(`(?<![\\w$])${word.replace(/\$/g, "\\$")}(?![\\w$])`, "g"))].length;
 
 /** The subcommand in `args`: its first two words that are no flags, joined; "" if none. */
 const subcommandOf = (args) =>
@@ -273,20 +129,48 @@ const subcommandOf = (args) =>
     .filter((word) => !word.startsWith("-"))
     .join(" ");
 
+const CALL = /(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g;
+const STRING = `(?:"([^"\\n]*)"|'([^'\\n]*)')`;
+const ELEMENT = `(?:"[^"\\n]*"|'[^'\\n]*'|(?:\\.\\.\\.)?[A-Za-z_$][\\w$]*)`;
+// An array literal of plain elements (strings, names, spread names) that is the whole argument:
+// it starts with two strings, and `]` is followed by the next argument or the end of the call.
+const LITERAL = new RegExp(
+  `^\\s*\\[\\s*${STRING}\\s*,\\s*${STRING}(?:\\s*,\\s*${ELEMENT})*\\s*,?\\s*\\]\\s*[,)]`,
+);
+
 /**
- * Every `runBundle(…)` and `bundleCheck(…)` call in the module `text` of `file`, found in the raw
- * text so a misread comment or string cannot hide one; one outside code is unreadable.
+ * Every `runBundle(…)` and `bundleCheck(…)` call in the module `text` of `file`: its subcommand
+ * from a plain array literal or from its pin; "" when it has neither.
  */
-function jsSites(file, text) {
-  return [...text.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
-    const start = m.index + m[0].length;
+function jsSites(file, text, pins = PINNED) {
+  return [...text.matchAll(CALL)].flatMap((m) => {
     const line = lineAt(text, m.index);
-    if (!codeAt(text, m.index)) {
-      return { file, line, subcommand: "", expr: text.split("\n")[line - 1]?.trim() ?? "" };
+    const rest = text.slice(m.index + m[0].length);
+    const literal = LITERAL.exec(rest);
+    if (literal) {
+      const words = [literal[1] ?? literal[2], literal[3] ?? literal[4]];
+      return [{ file, line, subcommand: subcommandOf(words), expr: literal[0].trim() }];
     }
-    const expr = text.slice(start, expressionEnd(text, start)).trim();
-    return { file, line, subcommand: subcommandOf(words(expr, text, m.index)), expr };
+    const pin = pins.find((p) => p.file === file && text.startsWith(p.call, m.index));
+    if (pin?.subcommand === null) return [];
+    const expr = pin?.call ?? rest.split("\n")[0]?.trim() ?? "";
+    return [{ file, line, subcommand: pin?.subcommand ?? "", expr }];
   });
+}
+
+/** One message per pin of `file` whose text or word counts differ from the module `text`. */
+function pinProblems(file, text, pins = PINNED) {
+  return pins
+    .filter((pin) => pin.file === file)
+    .flatMap((pin) => {
+      const missing = pin.text.filter((part) => !text.includes(part));
+      const counts = Object.entries(pin.words).filter(([word, n]) => wordCount(text, word) !== n);
+      if (missing.length === 0 && counts.length === 0) return [];
+      const what = pin.subcommand === null ? "the runner's pass-through" : `\`${pin.subcommand}\``;
+      return [
+        `${file}: the pinned call ${pin.call}… changed (${[...missing.map((part) => `missing \`${part.split("\n")[0] ?? ""}\``), ...counts.map(([word]) => `${word} now occurs ${String(wordCount(text, word))} times`)].join("; ")}); check that it still runs ${what} and that nothing changes its arguments, ${UPDATE}`,
+      ];
+    });
 }
 
 /**
@@ -331,21 +215,36 @@ function textSites(file, text) {
 }
 
 /**
- * The built-ins in the source of `BUILTINS` (`"trellis/<name>": { args: (…) => [ … ] }`): each
- * name with the subcommand its arguments start with, "" where they cannot be read.
+ * The built-ins of the `BUILTINS` table in `source` with their pinned subcommands, and one
+ * message per built-in that is not pinned or whose `args` line differs from its pin, and for a
+ * changed use count of the table.
  */
-function builtins(source) {
+function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS) {
   const start = source.indexOf("const BUILTINS = {");
-  if (start === -1) return {};
-  const block = source.slice(start, closing(source, start + "const BUILTINS = ".length));
-  return Object.fromEntries(
-    [...block.matchAll(/^ {2}"(trellis\/[\w-]+)": \{/gm)].map((m) => {
-      const args = /^\s*args: \([^)]*\) =>\s*/.exec(block.slice(m.index + m[0].length));
-      const at = m.index + m[0].length + (args?.index ?? 0) + (args?.[0].length ?? 0);
-      const expr = args ? block.slice(at, expressionEnd(block, at)).trim() : "";
-      return [m[1], subcommandOf(words(expr, block, at))];
-    }),
+  const end = source.indexOf("\n} satisfies", start);
+  if (start === -1 || end === -1) {
+    return { known: {}, problems: [`${BUILTINS_SOURCE}: no \`const BUILTINS = {…} satisfies\``] };
+  }
+  const block = source.slice(start, end);
+  const keys = [...block.matchAll(/^ {2}"([^"]+)": \{/gm)];
+  const problems = keys.flatMap((m, i) => {
+    const entry = block.slice(m.index, keys[i + 1]?.index ?? block.length);
+    const lines = entry.split("\n").map((line) => line.trim());
+    const pin = pins[m[1]];
+    if (pin && lines.filter((line) => line.startsWith("args:")).join("\n") === pin[0]) return [];
+    return [
+      `${BUILTINS_SOURCE}: built-in ${m[1]} is new or its args changed; check that it never runs verify, ${UPDATE}`,
+    ];
+  });
+  if (wordCount(source, "BUILTINS") !== words) {
+    problems.push(
+      `${BUILTINS_SOURCE}: BUILTINS now occurs ${String(wordCount(source, "BUILTINS"))} times; check that nothing adds to or changes the table, ${UPDATE}`,
+    );
+  }
+  const known = Object.fromEntries(
+    keys.filter((m) => pins[m[1]]).map((m) => [m[1], pins[m[1]][1]]),
   );
+  return { known, problems };
 }
 
 /** One site per `use` row of the gate config text `config`, with its built-in's subcommand. */
@@ -369,7 +268,7 @@ function problems(sites) {
     }
     if (subcommand === "") {
       return [
-        `${where}: cannot tell which subcommand this call of the vendored CLI runs (\`${expr}\`); start its argument array with the subcommand as string literals`,
+        `${where}: cannot tell which subcommand this call of the vendored CLI runs (\`${expr}\`); pass an array literal that starts with the subcommand as strings, or pin the call verbatim in tools/lib/bundle-callers.test.mjs`,
       ];
     }
     if (ALLOWED.includes(subcommand)) return [];
@@ -406,56 +305,17 @@ const commandFiles = () => [
   ...filesUnder(".omp", /\.ts$/),
 ];
 
-const RUNNER = "tools/lib/bundle.mjs";
-
-/**
- * The calls in the runner module `bundle.mjs` itself, and how many of them are `bundleCheck`'s
- * pass-through `runBundle(args, …)` (its callers' arguments are read instead), which are left out.
- */
-function runnerSites(source) {
-  const braces = bodyOf(source, "bundleCheck");
-  const [first, last] = braces === null ? [0, 0] : braces.map((i) => lineAt(source, i));
-  const passing = (site) => site.expr === "args" && site.line > first && site.line < last;
-  const sites = jsSites(RUNNER, source);
-  return {
-    sites: sites.filter((site) => !passing(site)),
-    passThrough: sites.filter(passing).length,
-  };
-}
-
-const RUNNER_LINES = [
-  "return run(process.execPath, [bundle, ...args], {",
-  "const result = runBundle(args, root, toolsRoot);",
-];
-
-/**
- * One message per way the runner's own body could add to its callers' arguments: a pinned line
- * (the spawn, `bundleCheck`'s pass-through) that changed, or an assignment or change of `args`.
- */
-function runnerBody(source) {
-  const missing = RUNNER_LINES.filter((line) => !source.includes(line)).map(
-    (line) =>
-      `${RUNNER}: no longer holds \`${line}\`; check that it runs only the bundle with its callers' arguments, then update this test`,
-  );
-  const changes = changed(source, "args", 0)
-    ? [
-        `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
-      ]
-    : [];
-  return [...missing, ...changes];
-}
-
-function repoSites() {
-  const js = modules()
-    .filter((path) => path !== RUNNER)
-    .flatMap((path) => jsSites(path, read(path)));
-  const text = commandFiles().flatMap((path) => textSites(path, read(path)));
-  const use = useSites(
-    ".trellis/gate.json",
-    read(".trellis/gate.json"),
-    builtins(read(BUILTINS_SOURCE)),
-  );
-  return [...js, ...runnerSites(read(RUNNER)).sites, ...text, ...use];
+/** Every site of the repository, and every problem with the pins and the built-ins. */
+function repo() {
+  const table = builtins(read(BUILTINS_SOURCE));
+  const sites = [
+    ...modules().flatMap((path) => jsSites(path, read(path))),
+    ...commandFiles().flatMap((path) => textSites(path, read(path))),
+    ...useSites(".trellis/gate.json", read(".trellis/gate.json"), table.known),
+  ];
+  const pinned = [...new Set(PINNED.map((pin) => pin.file))];
+  const extra = [...pinned.flatMap((path) => pinProblems(path, read(path))), ...table.problems];
+  return { sites, extra };
 }
 
 // The ways a module here starts Node: the running binary, `fork`, or a "node" command.
@@ -464,7 +324,7 @@ const STARTS_NODE =
 
 describe("callers of the vendored CLI", () => {
   it("are exactly the gate's checks and launchers, each with an allowed subcommand", () => {
-    const sites = repoSites();
+    const { sites, extra } = repo();
     expect(
       sites
         .filter(({ expr }) => !expr.startsWith("use "))
@@ -477,9 +337,7 @@ describe("callers of the vendored CLI", () => {
       "tools/gate/launch.mjs: gate run",
       "tools/hooks/stop.mjs: hook stop",
     ]);
-    expect(problems(sites)).toEqual([]);
-    expect(runnerSites(read(RUNNER)).passThrough).toBe(1);
-    expect(runnerBody(read(RUNNER))).toEqual([]);
+    expect([...problems(sites), ...extra]).toEqual([]);
   });
 
   it("reach runBundle and bundleCheck only by name and by direct calls", () => {
@@ -507,9 +365,10 @@ describe("callers of the vendored CLI", () => {
     ]);
   });
 
-  it("every built-in a use row can name runs an allowed subcommand, never verify", () => {
-    const known = builtins(read(BUILTINS_SOURCE));
-    expect(Object.keys(known).length).toBeGreaterThan(0);
+  it("every built-in a use row can name is pinned and runs an allowed subcommand", () => {
+    const { known, problems: changed } = builtins(read(BUILTINS_SOURCE));
+    expect(Object.keys(known)).toEqual(Object.keys(BUILTIN_ARGS));
+    expect(changed).toEqual([]);
     const sites = Object.entries(known).map(([name, subcommand]) => ({
       file: BUILTINS_SOURCE,
       line: 0,
@@ -528,20 +387,86 @@ describe("problems", () => {
   const verifyMessage = (where, subcommand) =>
     `${where}: runs the vendored CLI with \`${subcommand}\`; ${WHY}`;
   const unreadable = (where, expr) =>
-    `${where}: cannot tell which subcommand this call of the vendored CLI runs (\`${expr}\`); start its argument array with the subcommand as string literals`;
+    `${where}: cannot tell which subcommand this call of the vendored CLI runs (\`${expr}\`); pass an array literal that starts with the subcommand as strings, or pin the call verbatim in tools/lib/bundle-callers.test.mjs`;
+  const sitesOf = (lines) => problems(jsSites("tools/x.mjs", lines.join("\n")));
 
-  it("refuses a check that calls verify, literally, through a const or through a helper", () => {
-    const text = [
-      'const ARGS = ["verify", "drive", "app"];',
-      'export const a = () => runBundle(["verify", "doctor"], root);',
-      "export const b = () => bundleCheck(ARGS, /ok/, root);",
-      'function args() {\n  return ["verify", "list"];\n}',
-      "export const c = () => runBundle(args(), root);",
-    ].join("\n");
-    expect(problems(jsSites("tools/gate/checks/x.mjs", text))).toEqual([
-      verifyMessage("tools/gate/checks/x.mjs:2", "verify doctor"),
-      verifyMessage("tools/gate/checks/x.mjs:3", "verify drive"),
-      verifyMessage("tools/gate/checks/x.mjs:7", "verify list"),
+  it("refuses a literal verify call, with either runner and any spacing", () => {
+    expect(
+      sitesOf([
+        'export const a = () => runBundle(["verify", "doctor"], root);',
+        "export const b = () => bundleCheck(['verify', 'drive', app], /ok/, root);",
+        'export const c = () => runBundle (\n  ["verify", "list", ...rest],\n  root,\n);',
+      ]),
+    ).toEqual([
+      verifyMessage("tools/x.mjs:1", "verify doctor"),
+      verifyMessage("tools/x.mjs:2", "verify drive"),
+      verifyMessage("tools/x.mjs:3", "verify list"),
+    ]);
+  });
+
+  it("refuses every argument that is not a plain array literal and not pinned", () => {
+    expect(
+      sitesOf([
+        "export const a = () => runBundle(ARGS, root);",
+        "export const b = () => runBundle(args(), root);",
+        'export const c = () => runBundle(["gate", "run"].map(() => "verify"));',
+        'export const d = () => runBundle(["gate", "run" /* ] */, x]);',
+        'export const e = () => runBundle(["gate", "run", f()]);',
+        'export const f = () => runBundle([`gate`, "run"]);',
+      ]),
+    ).toEqual([
+      unreadable("tools/x.mjs:1", "ARGS, root);"),
+      unreadable("tools/x.mjs:2", "args(), root);"),
+      unreadable("tools/x.mjs:3", '["gate", "run"].map(() => "verify"));'),
+      unreadable("tools/x.mjs:4", '["gate", "run" /* ] */, x]);'),
+      unreadable("tools/x.mjs:5", '["gate", "run", f()]);'),
+      unreadable("tools/x.mjs:6", '[`gate`, "run"]);'),
+    ]);
+  });
+
+  it("refuses a pinned call whose surroundings changed", () => {
+    const stop = read("tools/hooks/stop.mjs");
+    const mutated = `${stop}\nBUNDLE_ARGS.unshift("verify");\n`;
+    expect(pinProblems("tools/hooks/stop.mjs", mutated)).toEqual([
+      `tools/hooks/stop.mjs: the pinned call runBundle(BUNDLE_ARGS, … changed (BUNDLE_ARGS now occurs 4 times); check that it still runs \`hook stop\` and that nothing changes its arguments, ${UPDATE}`,
+    ]);
+    const ratchet = read("tools/gate/checks/ratchet.mjs").replace(
+      "  const admit = configChanged(root)",
+      '  args.unshift("verify");\n  const admit = configChanged(root)',
+    );
+    expect(pinProblems("tools/gate/checks/ratchet.mjs", ratchet)).toEqual([
+      expect.stringMatching(
+        /^tools\/gate\/checks\/ratchet\.mjs: the pinned call runBundle\(\[\.\.\.args, … changed \(missing ` {2}const args = \["ratchet", "check"/,
+      ),
+    ]);
+    const launch = read("tools/gate/launch.mjs").replace(
+      "  const flags = [];",
+      '  const flags = [];\n  if (cwd === "") return ["verify", "drive"];',
+    );
+    expect(pinProblems("tools/gate/launch.mjs", launch)).toEqual([
+      expect.stringMatching(
+        /^tools\/gate\/launch\.mjs: the pinned call runBundle\(bundleArgs\(args, cwd\), … changed \(missing `export function bundleArgs\(args, cwd\) \{`\)/,
+      ),
+    ]);
+  });
+
+  it("refuses a verify call in bundle.mjs itself and a runner that changes its arguments", () => {
+    const runner = read(RUNNER);
+    const appended = `${runner}\nexport const verifyAll = () => runBundle(["verify", "drive"]);\n`;
+    const line = appended.split("\n").length - 1;
+    expect(problems(jsSites(RUNNER, appended))).toEqual([
+      verifyMessage(`${RUNNER}:${String(line)}`, "verify drive"),
+    ]);
+    const changedArgs = runner.replace(
+      "  const result = runBundle(args, root, toolsRoot);",
+      '  args &&= ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
+    );
+    expect(pinProblems(RUNNER, changedArgs)).toEqual([
+      `${RUNNER}: the pinned call runBundle(args, root, toolsRoot)… changed (args now occurs 7 times); check that it still runs the runner's pass-through and that nothing changes its arguments, ${UPDATE}`,
+    ]);
+    const spawn = runner.replace("[bundle, ...args]", '[bundle, "verify", ...args]');
+    expect(pinProblems(RUNNER, spawn)).toEqual([
+      `${RUNNER}: the pinned call runBundle(args, root, toolsRoot)… changed (missing \`  return run(process.execPath, [bundle, ...args], {\`); check that it still runs the runner's pass-through and that nothing changes its arguments, ${UPDATE}`,
     ]);
   });
 
@@ -556,182 +481,38 @@ describe("problems", () => {
     ]);
   });
 
-  it("refuses a use row whose built-in runs verify, and one it does not know", () => {
-    const source = [
-      "const BUILTINS = {",
+  it("refuses a new or changed built-in, a new use of the table, and a use row it does not know", () => {
+    const source = read(BUILTINS_SOURCE);
+    const added = source.replace(
       '  "trellis/skills": {',
-      '    args: () => ["skills", "lint"],',
-      "  },",
-      '  "trellis/drive": {',
-      '    args: (check) => ["verify", "drive", check.dir],',
-      "  },",
-      "} satisfies Record<string, Builtin>;",
-    ].join("\n");
-    const known = builtins(source);
-    expect(known).toEqual({ "trellis/skills": "skills lint", "trellis/drive": "verify drive" });
-    const config = JSON.stringify(
-      {
-        checks: [
-          { id: "a", use: "trellis/skills" },
-          { id: "b", use: "trellis/drive" },
-          { id: "c", use: "trellis/x" },
-        ],
-      },
-      null,
-      2,
+      '  "trellis/drive": {\n    args: () => ["verify", "drive"],\n  },\n  "trellis/skills": {',
     );
-    const sites = useSites(".trellis/gate.json", config, known);
-    expect(problems(sites)).toEqual([
-      verifyMessage(".trellis/gate.json:9", "verify drive"),
-      unreadable(".trellis/gate.json:13", "use trellis/x"),
+    expect(builtins(added).problems).toEqual([
+      `${BUILTINS_SOURCE}: built-in trellis/drive is new or its args changed; check that it never runs verify, ${UPDATE}`,
+    ]);
+    const changedArgs = source.replace(
+      'args: () => ["skills", "lint"],',
+      'args: () => ["verify", "drive"],',
+    );
+    expect(builtins(changedArgs).problems).toEqual([
+      `${BUILTINS_SOURCE}: built-in trellis/skills is new or its args changed; check that it never runs verify, ${UPDATE}`,
+    ]);
+    const used = `${source}\nObject.assign(BUILTINS, {});\n`;
+    expect(builtins(used).problems).toEqual([
+      `${BUILTINS_SOURCE}: BUILTINS now occurs 7 times; check that nothing adds to or changes the table, ${UPDATE}`,
+    ]);
+    const config = JSON.stringify({ checks: [{ id: "c", use: "trellis/x" }] }, null, 2);
+    expect(problems(useSites(".trellis/gate.json", config, builtins(source).known))).toEqual([
+      unreadable(".trellis/gate.json:5", "use trellis/x"),
     ]);
   });
 
-  it("refuses a subcommand off the allow-list and a call it cannot read", () => {
-    const text =
-      'runBundle(["policy", "check"]);\nfunction f(args) {\n  return runBundle(args);\n}';
-    expect(problems(jsSites("tools/x.mjs", text))).toEqual([
+  it("refuses a subcommand off the allow-list", () => {
+    expect(sitesOf(['runBundle(["policy", "check"]);'])).toEqual([
       expect.stringMatching(
         /^tools\/x\.mjs:1: runs the vendored CLI with `policy check`, which is not on the allow-list \(correct check, /,
       ),
-      unreadable("tools/x.mjs:3", "args"),
     ]);
-  });
-
-  it("refuses arguments it could misread: a shadowed const, a parameter, a mapped array, a helper with two returns", () => {
-    const text = [
-      'const ARGS = ["verify", "doctor"];',
-      'function f() {\n  const ARGS = ["gate", "run"];\n  return ARGS;\n}',
-      "export const a = () => runBundle(ARGS);",
-      "export const b = (ARGS) => runBundle(ARGS);",
-      'export const c = () => runBundle(["gate", "run"].map(() => "verify"));',
-      'function g(x) {\n  if (x) return ["gate", "run"];\n  return ["verify", "drive"];\n}',
-      "export const d = () => runBundle(g(1));",
-    ].join("\n");
-    expect(problems(jsSites("tools/x.mjs", text))).toEqual([
-      unreadable("tools/x.mjs:6", "ARGS"),
-      unreadable("tools/x.mjs:7", "ARGS"),
-      unreadable("tools/x.mjs:8", '["gate", "run"].map(() => "verify")'),
-      unreadable("tools/x.mjs:13", "g(1)"),
-    ]);
-    const param = 'const ARGS = ["gate", "run"];\nexport const b = (ARGS) => runBundle(ARGS);';
-    expect(problems(jsSites("tools/x.mjs", param))).toEqual([unreadable("tools/x.mjs:2", "ARGS")]);
-  });
-
-  it("refuses what comments, strings, mutations and spacing would hide", () => {
-    const text = [
-      'const A = ["verify", "drive"]; // const A = ["gate", "run"];',
-      "export const a = () => runBundle(A);",
-      'const B = ["verify", "drive"]; /* const B = ["gate", "run"]; */',
-      "export const b = () => runBundle(B);",
-      'const C = ["verify", "drive"];',
-      'export function c() {\n  { const C = ["gate", "run"]; }\n  log("{");\n  return runBundle(C);\n}',
-      'const D = ["gate", "run"];',
-      'D.splice(0, 2, "verify", "drive");',
-      "export const d = () => runBundle(D);",
-      'function e() {\n  return ["gate", "run"];\n}',
-      'e = () => ["verify", "drive"];',
-      "export const f = () => runBundle(e());",
-      'export const g = () => runBundle (["verify", "drive"]);',
-    ].join("\n");
-    expect(problems(jsSites("tools/x.mjs", text))).toEqual([
-      unreadable("tools/x.mjs:2", "A"),
-      unreadable("tools/x.mjs:4", "B"),
-      unreadable("tools/x.mjs:9", "C"),
-      unreadable("tools/x.mjs:13", "D"),
-      unreadable("tools/x.mjs:18", "e()"),
-      verifyMessage("tools/x.mjs:19", "verify drive"),
-    ]);
-  });
-
-  it("refuses a change or a shadow that a misread regex would hide from the reader", () => {
-    const hidden = (lines) => problems(jsSites("tools/x.mjs", lines.join("\n")));
-    const regex = "  if (x) return /\\/*$/.test(x);";
-    expect(
-      hidden([
-        'const A = ["gate", "run"];',
-        "export function f(x) {",
-        regex,
-        '  A.unshift("verify"); /** x */',
-        "  return runBundle(A);",
-        "}",
-      ]),
-    ).toEqual([unreadable("tools/x.mjs:5", "A")]);
-    expect(
-      hidden([
-        'const A = ["gate", "run"];',
-        "export function f(x) {",
-        regex,
-        '  const A = ["verify", "drive"]; /** x */',
-        "  return runBundle(A);",
-        "}",
-      ]),
-    ).toEqual([unreadable("tools/x.mjs:5", "A")]);
-  });
-
-  it("finds a call that a misread regex or nested template would hide, and skips declarations in strings", () => {
-    const regex =
-      'function p(x) {\n  return /\\/*$/.test(x);\n}\nexport const a = () => runBundle(["verify", "drive"]);';
-    expect(problems(jsSites("tools/x.mjs", regex))).toEqual([
-      expect.stringMatching(/^tools\/x\.mjs:4: /),
-    ]);
-    const template = [
-      "const quote = (w) => `'${w.replaceAll(\"'\", `'\\\\''`)}'`;",
-      'export const b = () => bundleCheck(["verify", "doctor"], /ok/);',
-    ].join("\n");
-    expect(problems(jsSites("tools/x.mjs", template))).toEqual([
-      expect.stringMatching(/^tools\/x\.mjs:2: /),
-    ]);
-    const inString = [
-      'const A = ["verify", "drive"];',
-      "log(\"const A = ['gate', 'run'];\");",
-      "export const a = () => runBundle(A);",
-    ].join("\n");
-    expect(problems(jsSites("tools/x.mjs", inString))).toEqual([
-      expect.stringMatching(/^tools\/x\.mjs:3: /),
-    ]);
-  });
-
-  it("refuses a verify call in bundle.mjs itself, beside bundleCheck's pass-through", () => {
-    const source = `${read(RUNNER)}\nexport const verifyAll = () => runBundle(["verify", "drive"]);\n`;
-    const { sites, passThrough } = runnerSites(source);
-    expect(passThrough).toBe(1);
-    const line = source.split("\n").length - 1;
-    expect(problems(sites)).toEqual([verifyMessage(`${RUNNER}:${String(line)}`, "verify drive")]);
-  });
-
-  it("refuses a runner that changes its arguments or spawns anything but the bundle with them", () => {
-    const runner = read(RUNNER);
-    const prefixed = runner.replace(
-      "const result = runBundle(args, root, toolsRoot);",
-      'args = ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
-    );
-    expect(runnerBody(prefixed)).toEqual([
-      `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
-    ]);
-    const spawn = runner.replace("[bundle, ...args]", '[bundle, "verify", ...args]');
-    expect(runnerBody(spawn)).toEqual([
-      `${RUNNER}: no longer holds \`return run(process.execPath, [bundle, ...args], {\`; check that it runs only the bundle with its callers' arguments, then update this test`,
-    ]);
-    const hiddenChange = runner.replace(
-      "const result = runBundle(args, root, toolsRoot);",
-      'if (typeof ok === "string") return /\\/*$/.test(ok);\n  args = ["verify", ...args]; /** Runs it. */\n  const result = runBundle(args, root, toolsRoot);',
-    );
-    expect(runnerBody(hiddenChange)).toEqual([
-      `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
-    ]);
-  });
-
-  it("counts fork, argv0 and a node command string as starting Node", () => {
-    for (const code of [
-      'fork(join("tools", "vendor", "trellis" + ".mjs"), ["verify", "drive"]);',
-      'execSync("node " + bundle + " verify drive");',
-      "spawnSync(process.argv0, [bundle]);",
-      "spawnSync(process.argv[0], [bundle]);",
-    ]) {
-      expect(STARTS_NODE.test(code)).toBe(true);
-    }
-    expect(STARTS_NODE.test('import { join } from "node:path";')).toBe(false);
   });
 
   it("refuses an aliased, a namespace and a dynamic import of bundle.mjs, and the runner as a value", () => {
@@ -749,5 +530,17 @@ describe("problems", () => {
       "tools/x.mjs:2: imports bundle.mjs whole; import runBundle or bundleCheck by name",
       "tools/x.mjs:4: imports bundle.mjs whole; import runBundle or bundleCheck by name",
     ]);
+  });
+
+  it("counts fork, argv0 and a node command string as starting Node", () => {
+    for (const code of [
+      'fork(join("tools", "vendor", "trellis" + ".mjs"), ["verify", "drive"]);',
+      'execSync("node " + bundle + " verify drive");',
+      "spawnSync(process.argv0, [bundle]);",
+      "spawnSync(process.argv[0], [bundle]);",
+    ]) {
+      expect(STARTS_NODE.test(code)).toBe(true);
+    }
+    expect(STARTS_NODE.test('import { join } from "node:path";')).toBe(false);
   });
 });

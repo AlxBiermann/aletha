@@ -72,32 +72,37 @@
   `tools/promote.test.mjs` builds small repos with the real rolldown to check each of these cases,
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
-    reads the ways this repository reaches the vendored CLI. It covers every
-    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, found in the raw text, so a comment or
-    string the test misreads cannot hide a call; a call in a comment or string fails as
-    unreadable. This includes `tools/lib/bundle.mjs` itself, apart from `bundleCheck`'s one
-    pass-through. That pass-through and the runner's spawn line are pinned verbatim, and the
-    runner may not change `args`. A call's argument must be string literals, an in-scope `const`
-    that is not reassigned or changed through its own name, or the single `return` of a local
-    helper. These checks read the raw text, comments and strings included, so a part the test
-    misreads can only make the argument unreadable. An alias of the `const`, or a function the
-    `const` is passed to, is left to review.
-    It also covers every
-    command line in `.trellis/gate.json`, `package.json`, `.claude/settings.json`, `.githooks/`,
-    `.github/workflows/` and `.omp/` that names `tools/vendor/trellis.mjs` or runs
-    `trellis verify`, every `use` row of `.trellis/gate.json`, and every built-in of `BUILTINS`
-    in `packages/core/src/gate-config.ts`, which `gate run` runs by starting itself. Each
-    subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`, `map drift`,
-    `ratchet check`, `ratchet update`, and the built-ins `correct check`, `skills lint` and
-    `gate codeowners`. An argument the test cannot read fails. So does any use of the two runner
-    functions other than a named import and a direct call, and so does `verify`, with the reason
-    that judged-tree code would run inside the judge. The test pins the call sites, the modules
-    that name the bundle file, and the modules that start Node through `process.execPath`,
-    `process.argv0`, `fork` or a `node` command. A module that newly starts Node in one of these
-    forms changes the pinned list and gets looked at. A new spawn inside a module already on the
-    list, or in another form, is left to review, because the test cannot read what a spawn runs.
-    Inside the bundle,
-    `host.ts` runs only as the `verify host` action and does nothing when the bundle loads.
+    reads every way this repository reaches the vendored CLI, and it parses no JavaScript. In
+    `tools/` and `.omp/` it finds every `runBundle`/`bundleCheck` call in the raw text. A call's
+    subcommand is read only from an array literal of plain elements written in the call
+    (strings, names, spread names, starting with two strings), or from a call pinned verbatim in
+    the test. The pins cover `ratchet check` in `tools/gate/checks/ratchet.mjs`, `gate run` in
+    `tools/gate/launch.mjs` with its whole `bundleArgs` helper, `hook stop` in
+    `tools/hooks/stop.mjs`, and `bundleCheck`'s pass-through and the spawn line in
+    `tools/lib/bundle.mjs`. Each pin names its lines and how often each name occurs, so any
+    change around a pinned call fails until someone looks at it and updates the pin. Any other
+    argument is unreadable and fails.
+    - The test also covers every command line in `.trellis/gate.json`, `package.json`,
+      `.claude/settings.json`, `.githooks/`, `.github/workflows/` and `.omp/` that names
+      `tools/vendor/trellis.mjs` or runs `trellis verify`, and every `use` row of
+      `.trellis/gate.json`.
+    - `gate run` runs a `use` row by starting itself with that built-in's `args` from `BUILTINS`
+      in `packages/core/src/gate-config.ts`. Each built-in's `args` line, and how often
+      `BUILTINS` occurs, is pinned verbatim. A new or changed built-in therefore fails this
+      test, which is protected, so the change waits for a human.
+    - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`,
+      `map drift`, `ratchet check`, `ratchet update`, and the built-ins `correct check`,
+      `skills lint` and `gate codeowners`. `verify` fails with the reason that judged-tree code
+      would run inside the judge. So does any use of the two runner functions other than a named
+      import and a direct call.
+    - The test pins the modules that name the bundle file, and the modules that start Node
+      through `process.execPath`, `process.argv0`, `fork` or a `node` command. A module that newly
+      starts Node in one of these forms changes that list and gets looked at. A new spawn inside a
+      module already on the list, or in another form, is left to review, because the test cannot
+      read what a spawn runs.
+    - How `gate run` builds a built-in's command line is product code and is not read.
+    - Inside the bundle, `host.ts` runs only as the `verify host` action and does nothing when
+      the bundle loads.
   - The alternative, not taken here and still the owner's to choose, is to build the vendored
     bundle from a narrower entry without the `verify` commands. The guard would stay absolute and
     the judge would shrink. But "the promoted CLI" would then no longer be the whole product CLI,
