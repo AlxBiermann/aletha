@@ -10,8 +10,8 @@
       "expectOutput": "^promote: tools/vendor/eslint-plugin\\.mjs is up to date",
       "exitCode": 0,
       "transcript": ".trellis/evidence/378/P1.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^presets: node, react, electron, test$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/378/P2.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^block: Round 3 and the gate is still red: stop fixing\\. Hand over to a human[^\\n]*\\nallow$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/378/P3.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^ +overrides\\.0\\.until: ",
       "exitCode": 1,
       "transcript": ".trellis/evidence/378/P4.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^policy ok: \\.trellis/policy\\.json$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/378/P5.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "expectExit": 0,
       "exitCode": 0,
       "transcript": ".trellis/evidence/378/P6.txt",
-      "sourceHash": "fcdf50a39ce06e74f884ddcb812784e3c75266756d2a85b0ca94f3728f9fbb69",
-      "changeHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673"
+      "sourceHash": "006a71e55106ed3ad1e394b5e0ab9807ca140d3d3c09cdf6d77f249d4ab05f34",
+      "changeHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448"
     }
   ]
 }

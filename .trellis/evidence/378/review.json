@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 378,
   "reviewer": "omp task Ticket378.Review378",
-  "changedHash": "1be9a1c38c000c8d302c00b7fec49d6f5ddb4eafe4b6ac079a4019023b132673",
+  "changedHash": "f5fc0a78e5d86dc6309a90ed04d17ed496b531afb3416cb9077bb6257ad33448",
   "verdict": "approve",
   "findings": [
     {
