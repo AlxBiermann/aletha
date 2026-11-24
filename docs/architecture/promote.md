@@ -73,8 +73,10 @@
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
     reads the ways this repository reaches the vendored CLI. It covers every
-    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, whose argument must be string
-    literals, an in-scope `const`, or a local helper's single `return`. It also covers every
+    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, including `tools/lib/bundle.mjs`
+    itself apart from `bundleCheck`'s one pass-through, with comments ignored. A call's argument
+    must be string literals, an in-scope `const` that nothing reassigns or changes, or the single
+    `return` of a local helper. It also covers every
     command line in `.trellis/gate.json`, `package.json`, `.claude/settings.json`, `.githooks/`,
     `.github/workflows/` and `.omp/` that names `tools/vendor/trellis.mjs` or runs
     `trellis verify`, every `use` row of `.trellis/gate.json`, and every built-in of `BUILTINS`
@@ -84,8 +86,11 @@
     `gate codeowners`. An argument the test cannot read fails. So does any use of the two runner
     functions other than a named import and a direct call, and so does `verify`, with the reason
     that judged-tree code would run inside the judge. The test pins the call sites, the modules
-    that name the bundle file and the modules that start Node. A new direct spawn therefore shows
-    up as a new module, although the test cannot read what that module runs. Inside the bundle,
+    that name the bundle file, and the modules that start Node through `process.execPath`,
+    `process.argv0`, `fork` or a `node` command. A module that newly starts Node in one of these
+    forms changes the pinned list and gets looked at. A new spawn inside a module already on the
+    list, or in another form, is left to review, because the test cannot read what a spawn runs.
+    Inside the bundle,
     `host.ts` runs only as the `verify host` action and does nothing when the bundle loads.
   - The alternative, not taken here and still the owner's to choose, is to build the vendored
     bundle from a narrower entry without the `verify` commands. The guard would stay absolute and

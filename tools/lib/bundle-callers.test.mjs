@@ -38,13 +38,36 @@ const WHY =
 const BUILTINS_SOURCE = "packages/core/src/gate-config.ts";
 const CLOSER = { "[": "]", "(": ")", "{": "}" };
 
-/** The index after the string literal or line comment that starts at `i`, or `i` if none does. */
-function skip(text, i) {
+// A `/` after one of these (or at the start) opens a regular expression literal, else it divides.
+const REGEX_AFTER = /[(,=:[!&|?{};+\-*%<>~^]/;
+
+/** The index after the regular expression literal at `i`, or `i + 1` if none closes on its line. */
+function regexEnd(text, i) {
+  let inClass = false;
+  for (let j = i + 1; j < text.length && text[j] !== "\n"; j++) {
+    if (text[j] === "\\") j++;
+    else if (text[j] === "[") inClass = true;
+    else if (text[j] === "]") inClass = false;
+    else if (text[j] === "/" && !inClass) return j + 1;
+  }
+  return i + 1;
+}
+
+/**
+ * The index after the comment, string or regular expression literal that starts at `i` (`prev`:
+ * the last code character before it), or `i` if none does.
+ */
+function skip(text, i, prev) {
   const char = text[i];
   if (char === "/" && text[i + 1] === "/") {
     const end = text.indexOf("\n", i);
     return end === -1 ? text.length : end;
   }
+  if (char === "/" && text[i + 1] === "*") {
+    const end = text.indexOf("*/", i + 2);
+    return end === -1 ? text.length : end + 2;
+  }
+  if (char === "/" && (prev === "" || REGEX_AFTER.test(prev))) return regexEnd(text, i);
   if (!"\"'`".includes(char)) return i;
   for (let j = i + 1; j < text.length; j++) {
     if (text[j] === "\\") j++;
@@ -54,25 +77,60 @@ function skip(text, i) {
 }
 
 /**
+ * Calls `visit(i, char)` for every code character of `text` from `start` (comments, strings and
+ * regular expression literals skipped) until it returns a value other than `undefined`; that value,
+ * or `fallback`.
+ */
+function walk(text, start, visit, fallback) {
+  let prev = "";
+  for (let i = start; i < text.length; i++) {
+    const next = skip(text, i, prev);
+    if (next !== i) {
+      i = next - 1;
+      prev = "a";
+      continue;
+    }
+    const result = visit(i, text[i]);
+    if (result !== undefined) return result;
+    if (!/\s/.test(text[i])) prev = text[i];
+  }
+  return fallback;
+}
+
+/** `text` with every comment blanked (newlines kept), so indices and line numbers stay. */
+function codeOnly(text) {
+  let out = "";
+  let prev = "";
+  for (let i = 0; i < text.length;) {
+    const next = skip(text, i, prev);
+    if (next === i) {
+      if (!/\s/.test(text[i])) prev = text[i];
+      out += text[i++];
+      continue;
+    }
+    const part = text.slice(i, next);
+    out += text[i] === "/" && "/*".includes(text[i + 1]) ? part.replace(/[^\n]/g, " ") : part;
+    prev = "a";
+    i = next;
+  }
+  return out;
+}
+
+/**
  * The first index from `start` at bracket depth 0 (string literals and line comments skipped) where
  * `stop` holds for the character, or where an unopened closer stands; `text.length` if none.
  */
 function scan(text, start, stop) {
   let depth = 0;
-  for (let i = start; i < text.length; i++) {
-    const next = skip(text, i);
-    if (next !== i) {
-      i = next - 1;
-      continue;
-    }
-    const char = text[i];
+  const visit = (i, char) => {
     if ("([{".includes(char)) depth++;
     else if (")]}".includes(char)) {
       if (depth === 0) return i;
       depth--;
     } else if (depth === 0 && stop(char)) return i;
-  }
-  return text.length;
+    return undefined;
+  };
+  return walk(text, start, visit, text.length);
 }
 
 /** The end of the expression at `start`: a top-level `,`, `;` or unopened closer. */
@@ -114,11 +172,29 @@ function declares(text, name) {
 /** Whether the braces from `from` to `to` in `text` never close the block `from` stands in. */
 function inScope(text, from, to) {
   let depth = 0;
-  for (const char of text.slice(from, to)) {
+  const visit = (i, char) => {
+    if (i >= to) return true;
     if (char === "{") depth++;
     else if (char === "}" && --depth < 0) return false;
-  }
-  return true;
+    return undefined;
+  };
+  return walk(text, from, visit, true);
+}
+
+/**
+ * Whether `name` is assigned, other than by its declaration, or changed in place anywhere in
+ * `text` (`name = …`, `name[…] = …`, `name.push(…)` and the other mutating array methods,
+ * `Object.assign(name, …)`).
+ */
+function changed(text, name, declarations) {
+  const word = `(?<![\\w$.])${escape(name)}(?![\\w$])`;
+  const assigned = [...text.matchAll(new RegExp(`${word}\\s*=(?![=>])`, "g"))].length;
+  const mutators = "splice|push|unshift|pop|shift|reverse|sort|fill|copyWithin|length\\s*=";
+  return (
+    assigned > declarations ||
+    new RegExp(`${word}\\s*(?:\\.\\s*(?:${mutators})|\\[[^\\]]*\\]\\s*=(?!=))`).test(text) ||
+    new RegExp(`Object\\.assign\\(\\s*${word}`).test(text)
+  );
 }
 
 /**
@@ -131,22 +207,31 @@ function constBefore(text, name, at) {
     `(?<![\\w$.])(?:const|let|var)\\s+${escape(name)}(?![\\w$])(\\s*=\\s*)?`,
     "g",
   );
-  const found = [...text.slice(0, at).matchAll(decl)].at(-1);
+  const all = [...text.matchAll(decl)];
+  const found = all.filter((m) => m.index < at).at(-1);
   if (found === undefined || !found[0].startsWith("const") || found[1] === undefined) return NONE;
   const start = found.index + found[0].length;
   const end = expressionEnd(text, start);
   if (!inScope(text, found.index, at) || declares(text.slice(end, at), name)) return NONE;
+  if (changed(text, name, all.length)) return NONE;
   return { expr: text.slice(start, end).trim(), at: start };
+}
+
+/** `[open, close]`, the braces of the body of the module's one `function name(…)`, or null. */
+function bodyOf(text, name) {
+  const heads = [...text.matchAll(new RegExp(`\\bfunction\\s+${escape(name)}\\s*\\(`, "g"))];
+  if (heads.length !== 1) return null;
+  const params = heads[0].index + heads[0][0].length - 1;
+  const open = text.indexOf("{", closing(text, params));
+  const close = closing(text, open);
+  return open === -1 || close === -1 ? null : [open, close];
 }
 
 /** The expression of the one `return` of the module's one `function name(…)`, or `NONE`. */
 function helperReturn(text, name) {
-  const heads = [...text.matchAll(new RegExp(`\\bfunction\\s+${escape(name)}\\s*\\(`, "g"))];
-  if (heads.length !== 1) return NONE;
-  const params = heads[0].index + heads[0][0].length - 1;
-  const open = text.indexOf("{", closing(text, params));
-  const close = closing(text, open);
-  if (open === -1 || close === -1) return NONE;
+  const braces = bodyOf(text, name);
+  if (braces === null || changed(text, name, 0)) return NONE;
+  const [open, close] = braces;
   const body = text.slice(open + 1, close);
   const returns = [...body.matchAll(/\breturn\b\s*/g)];
   if (returns.length !== 1) return NONE;
@@ -193,33 +278,29 @@ const subcommandOf = (args) =>
     .filter((word) => !word.startsWith("-"))
     .join(" ");
 
-const isComment = (text, index) =>
-  /^\s*(?:\/\/|\*|\/\*)/.test(text.split("\n")[lineAt(text, index) - 1] ?? "");
-
-/** Every `runBundle(…)` and `bundleCheck(…)` call on a code line of the module `file`. */
-function jsSites(file, text) {
-  return [...text.matchAll(/(?<!function )\b(?:runBundle|bundleCheck)\(/g)]
-    .filter((m) => !isComment(text, m.index))
-    .map((m) => {
-      const start = m.index + m[0].length;
-      const expr = text.slice(start, expressionEnd(text, start)).trim();
-      const sub = subcommandOf(words(expr, text, m.index));
-      return { file, line: lineAt(text, m.index), subcommand: sub, expr };
-    });
+/** Every `runBundle(…)` and `bundleCheck(…)` call in the module `file`, comments left out. */
+function jsSites(file, source) {
+  const text = codeOnly(source);
+  return [...text.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
+    const start = m.index + m[0].length;
+    const expr = text.slice(start, expressionEnd(text, start)).trim();
+    const sub = subcommandOf(words(expr, text, m.index));
+    return { file, line: lineAt(text, m.index), subcommand: sub, expr };
+  });
 }
 
 /**
  * One message per use of `runBundle`/`bundleCheck` in the module `file` other than a named import
  * from `bundle.mjs` and a direct call, and per namespace or dynamic import of `bundle.mjs`.
  */
-function referenceProblems(file, text) {
+function referenceProblems(file, source) {
+  const text = codeOnly(source);
   const imports = [...text.matchAll(/\bimport\s*\{[^}]*\}\s*from\s*["'][^"']*["']/g)];
   const named = (index) =>
     imports.find(
       (m) => index > m.index && index < m.index + m[0].length && /bundle\.mjs["']$/.test(m[0]),
     );
   const found = [...text.matchAll(/\b(runBundle|bundleCheck)\b/g)]
-    .filter((m) => !isComment(text, m.index))
     .filter((m) => {
       const rest = text.slice(m.index + m[0].length);
       return named(m.index) ? !/^\s*[,}]/.test(rest) : !/^\s*\(/.test(rest);
@@ -254,7 +335,8 @@ function textSites(file, text) {
  * The built-ins in the source of `BUILTINS` (`"trellis/<name>": { args: (…) => [ … ] }`): each
  * name with the subcommand its arguments start with, "" where they cannot be read.
  */
-function builtins(source) {
+function builtins(text) {
+  const source = codeOnly(text);
   const start = source.indexOf("const BUILTINS = {");
   if (start === -1) return {};
   const block = source.slice(start, closing(source, start + "const BUILTINS = ".length));
@@ -326,9 +408,26 @@ const commandFiles = () => [
   ...filesUnder(".omp", /\.ts$/),
 ];
 
+const RUNNER = "tools/lib/bundle.mjs";
+
+/**
+ * The calls in the runner module `bundle.mjs` itself, and how many of them are `bundleCheck`'s
+ * pass-through `runBundle(args, …)` (its callers' arguments are read instead), which are left out.
+ */
+function runnerSites(source) {
+  const braces = bodyOf(codeOnly(source), "bundleCheck");
+  const [first, last] = braces === null ? [0, 0] : braces.map((i) => lineAt(source, i));
+  const passing = (site) => site.expr === "args" && site.line > first && site.line < last;
+  const sites = jsSites(RUNNER, source);
+  return {
+    sites: sites.filter((site) => !passing(site)),
+    passThrough: sites.filter(passing).length,
+  };
+}
+
 function repoSites() {
   const js = modules()
-    .filter((path) => path !== "tools/lib/bundle.mjs")
+    .filter((path) => path !== RUNNER)
     .flatMap((path) => jsSites(path, read(path)));
   const text = commandFiles().flatMap((path) => textSites(path, read(path)));
   const use = useSites(
@@ -336,11 +435,12 @@ function repoSites() {
     read(".trellis/gate.json"),
     builtins(read(BUILTINS_SOURCE)),
   );
-  return [...js, ...text, ...use];
+  return [...js, ...runnerSites(read(RUNNER)).sites, ...text, ...use];
 }
 
+// The ways a module here starts Node: the running binary, `fork`, or a "node" command.
 const STARTS_NODE =
-  /process\.execPath|\b(?:run|spawn|spawnSync|exec|execSync|execFile|execFileSync)\(\s*["'`]node["'`]/;
+  /process\.execPath|process\.argv0|process\.argv\[0\]|\bfork\s*\(|\b(?:run|spawn|spawnSync|exec|execSync|execFile|execFileSync)\s*\(\s*["'`]node\b(?!:)/;
 
 describe("callers of the vendored CLI", () => {
   it("are exactly the gate's checks and launchers, each with an allowed subcommand", () => {
@@ -358,6 +458,7 @@ describe("callers of the vendored CLI", () => {
       "tools/hooks/stop.mjs: hook stop",
     ]);
     expect(problems(sites)).toEqual([]);
+    expect(runnerSites(read(RUNNER)).passThrough).toBe(1);
   });
 
   it("reach runBundle and bundleCheck only by name and by direct calls", () => {
@@ -494,6 +595,52 @@ describe("problems", () => {
     ]);
     const param = 'const ARGS = ["gate", "run"];\nexport const b = (ARGS) => runBundle(ARGS);';
     expect(problems(jsSites("tools/x.mjs", param))).toEqual([unreadable("tools/x.mjs:2", "ARGS")]);
+  });
+
+  it("refuses what comments, strings, mutations and spacing would hide", () => {
+    const text = [
+      'const A = ["verify", "drive"]; // const A = ["gate", "run"];',
+      "export const a = () => runBundle(A);",
+      'const B = ["verify", "drive"]; /* const B = ["gate", "run"]; */',
+      "export const b = () => runBundle(B);",
+      'const C = ["verify", "drive"];',
+      'export function c() {\n  { const C = ["gate", "run"]; }\n  log("{");\n  return runBundle(C);\n}',
+      'const D = ["gate", "run"];',
+      'D.splice(0, 2, "verify", "drive");',
+      "export const d = () => runBundle(D);",
+      'function e() {\n  return ["gate", "run"];\n}',
+      'e = () => ["verify", "drive"];',
+      "export const f = () => runBundle(e());",
+      'export const g = () => runBundle (["verify", "drive"]);',
+    ].join("\n");
+    expect(problems(jsSites("tools/x.mjs", text))).toEqual([
+      verifyMessage("tools/x.mjs:2", "verify drive"),
+      verifyMessage("tools/x.mjs:4", "verify drive"),
+      unreadable("tools/x.mjs:9", "C"),
+      unreadable("tools/x.mjs:13", "D"),
+      unreadable("tools/x.mjs:18", "e()"),
+      verifyMessage("tools/x.mjs:19", "verify drive"),
+    ]);
+  });
+
+  it("refuses a verify call in bundle.mjs itself, beside bundleCheck's pass-through", () => {
+    const source = `${read(RUNNER)}\nexport const verifyAll = () => runBundle(["verify", "drive"]);\n`;
+    const { sites, passThrough } = runnerSites(source);
+    expect(passThrough).toBe(1);
+    const line = source.split("\n").length - 1;
+    expect(problems(sites)).toEqual([verifyMessage(`${RUNNER}:${String(line)}`, "verify drive")]);
+  });
+
+  it("counts fork, argv0 and a node command string as starting Node", () => {
+    for (const code of [
+      'fork(join("tools", "vendor", "trellis" + ".mjs"), ["verify", "drive"]);',
+      'execSync("node " + bundle + " verify drive");',
+      "spawnSync(process.argv0, [bundle]);",
+      "spawnSync(process.argv[0], [bundle]);",
+    ]) {
+      expect(STARTS_NODE.test(code)).toBe(true);
+    }
+    expect(STARTS_NODE.test('import { join } from "node:path";')).toBe(false);
   });
 
   it("refuses an aliased, a namespace and a dynamic import of bundle.mjs, and the runner as a value", () => {
