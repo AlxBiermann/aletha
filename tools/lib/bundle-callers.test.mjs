@@ -6,6 +6,7 @@
 // to an allow-list without `verify`. It parses no JavaScript: a call's subcommand is read only from
 // an array literal of plain elements written in the call, or from a call pinned verbatim below;
 // anything else is unreadable and fails.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -33,54 +34,41 @@ const BUILTINS_SOURCE = "packages/core/src/gate-config.ts";
 const UPDATE = "then update the pin in tools/lib/bundle-callers.test.mjs";
 
 /**
- * The calls whose argument is not an array literal, each pinned verbatim: `call` starts the call,
- * every `text` stands in the module as written, and each word occurs exactly as often as given, so
- * no new line can change the arguments without failing here. `subcommand` null: the runner's
- * pass-through, whose callers are read instead.
+ * The calls whose argument is not an array literal, each pinned: `call` starts the call, occurs
+ * once in the module and, with `within`, inside that function; each of `functions` (name → sha256
+ * of its text, from its `function` line to the first line that is just `}`) is defined once and
+ * unchanged; each of `lines` starts a line of the module; each of `words` occurs exactly as often
+ * as given. So nothing can change the arguments without failing here. `subcommand` null: the
+ * runner's pass-through, whose callers are read instead.
  */
 const PINNED = [
   {
     file: "tools/gate/checks/ratchet.mjs",
     call: "runBundle([...args, ",
     subcommand: "ratchet check",
-    text: [
-      [
-        '  const args = ["ratchet", "check", "--eslint-json", json, "--baseline", BASELINE];',
-        "  const admit = configChanged(root) ? [ADMIT] : [];",
-        '  const ran = runBundle([...args, "--base", BASE_REF, ...admit], root, toolsRoot);',
-      ].join("\n"),
-    ],
+    functions: { judge: "bb4f7d461ee151a79fbf18e5037f6703e54dfd19d2b6d9f611eb185306e41a4d" },
+    within: "judge",
+    lines: [],
     words: {},
   },
   {
     file: "tools/gate/launch.mjs",
     call: "runBundle(bundleArgs(args, cwd), ",
     subcommand: "gate run",
-    text: [
-      [
-        "export function bundleArgs(args, cwd) {",
-        "  const flags = [];",
-        "  for (let i = 0; i < args.length; i++) {",
-        "    const arg = args[i];",
-        '    if (arg === "--root" && i + 1 < args.length) flags.push(arg, absolute(args[++i], cwd));',
-        '    else if (arg.startsWith("--root=")) flags.push(`--root=${absolute(arg.slice(7), cwd)}`);',
-        '    else if (arg !== "--") flags.push(arg);',
-        "  }",
-        '  const given = flags.some((arg) => arg === "--budget" || arg.startsWith("--budget="));',
-        '  return ["gate", "run", ...(given ? [] : ["--budget", String(BUDGET_SECONDS)]), ...flags];',
-        "}",
-      ].join("\n"),
-    ],
+    functions: { bundleArgs: "46a19f91ceabb20295413db8dc4db76abeeb1eb34ed0e1125d6c105219c70dec" },
+    within: null,
+    lines: [],
     words: { bundleArgs: 2 },
   },
   {
     file: "tools/hooks/stop.mjs",
     call: "runBundle(BUNDLE_ARGS, ",
     subcommand: "hook stop",
-    text: [
+    functions: { launch: "28c9b6b9b8364a1b09f678ed66256e5782d104c07354ae10dd5d47bc266bab1b" },
+    within: "launch",
+    lines: [
       'const BUNDLE_ARGS = ["hook", "stop", "--harness", "omp"];',
       'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-      "  const result = runBundle(BUNDLE_ARGS, root, root, options);",
     ],
     words: { BUNDLE_ARGS: 3 },
   },
@@ -88,13 +76,13 @@ const PINNED = [
     file: RUNNER,
     call: "runBundle(args, root, toolsRoot)",
     subcommand: null,
-    text: [
-      "export function runBundle(args, root = ROOT, toolsRoot = ROOT, options = {}) {",
-      "  return run(process.execPath, [bundle, ...args], {",
-      "export function bundleCheck(args, ok, root = ROOT, toolsRoot = ROOT) {",
-      "  const result = runBundle(args, root, toolsRoot);",
-    ],
-    words: { args: 5 },
+    functions: {
+      runBundle: "0e823a80d04fee27fa5ce9c4b5b8a007eda3f5d80824687ca33f68af7b4c8e03",
+      bundleCheck: "64a83d915b06b6b949024756e9dc370746656d10d76a0dd2f78af828204f59f5",
+    },
+    within: "bundleCheck",
+    lines: [],
+    words: {},
   },
 ];
 
@@ -151,24 +139,62 @@ function jsSites(file, text, pins = PINNED) {
       const words = [literal[1] ?? literal[2], literal[3] ?? literal[4]];
       return [{ file, line, subcommand: subcommandOf(words), expr: literal[0].trim() }];
     }
-    const pin = pins.find((p) => p.file === file && text.startsWith(p.call, m.index));
+    const pin = pins.find(
+      (p) =>
+        p.file === file && text.startsWith(p.call, m.index) && pinChanges(p, text).length === 0,
+    );
     if (pin?.subcommand === null) return [];
     const expr = pin?.call ?? rest.split("\n")[0]?.trim() ?? "";
     return [{ file, line, subcommand: pin?.subcommand ?? "", expr }];
   });
 }
 
-/** One message per pin of `file` whose text or word counts differ from the module `text`. */
+/** `[start, end]` of the one `function name(` in `text` up to its first line that is just `}`. */
+function functionSpan(text, name) {
+  const heads = [...text.matchAll(new RegExp(`^(?:export )?function ${name}\\(`, "gm"))];
+  const end = heads.length === 1 ? text.indexOf("\n}\n", heads[0].index) : -1;
+  return end === -1 ? null : [heads[0].index, end + 2];
+}
+
+/** The sha256 of `functionSpan`'s text, or "missing" without one. */
+function functionHash(text, name) {
+  const span = functionSpan(text, name);
+  if (span === null) return "missing";
+  return createHash("sha256")
+    .update(text.slice(...span))
+    .digest("hex");
+}
+
+/** What differs between `pin` and the module `text`: the call, functions, lines, word counts. */
+function pinChanges(pin, text) {
+  const starts = (line) => text.startsWith(line) || text.includes(`\n${line}`);
+  const calls = text.split(pin.call).length - 1;
+  const span = pin.within === null ? null : functionSpan(text, pin.within);
+  const at = text.indexOf(pin.call);
+  const outside = span !== null && (at < span[0] || at > span[1]);
+  return [
+    ...(calls === 1 ? [] : [`the call occurs ${String(calls)} times`]),
+    ...(outside ? [`the call is outside ${String(pin.within)}`] : []),
+    ...Object.entries(pin.functions)
+      .filter(([name, hash]) => functionHash(text, name) !== hash)
+      .map(([name]) => `function ${name} is now ${functionHash(text, name)}`),
+    ...pin.lines.filter((line) => !starts(line)).map((line) => `no line starts \`${line}\``),
+    ...Object.entries(pin.words)
+      .filter(([word, n]) => wordCount(text, word) !== n)
+      .map(([word]) => `${word} now occurs ${String(wordCount(text, word))} times`),
+  ];
+}
+
+/** One message per pin of `file` that the module `text` no longer matches. */
 function pinProblems(file, text, pins = PINNED) {
   return pins
     .filter((pin) => pin.file === file)
     .flatMap((pin) => {
-      const missing = pin.text.filter((part) => !text.includes(part));
-      const counts = Object.entries(pin.words).filter(([word, n]) => wordCount(text, word) !== n);
-      if (missing.length === 0 && counts.length === 0) return [];
+      const changes = pinChanges(pin, text);
+      if (changes.length === 0) return [];
       const what = pin.subcommand === null ? "the runner's pass-through" : `\`${pin.subcommand}\``;
       return [
-        `${file}: the pinned call ${pin.call}… changed (${[...missing.map((part) => `missing \`${part.split("\n")[0] ?? ""}\``), ...counts.map(([word]) => `${word} now occurs ${String(wordCount(text, word))} times`)].join("; ")}); check that it still runs ${what} and that nothing changes its arguments, ${UPDATE}`,
+        `${file}: the pinned call ${pin.call}… changed (${changes.join("; ")}); check that it still runs ${what} and that nothing changes its arguments, ${UPDATE}`,
       ];
     });
 }
@@ -216,8 +242,9 @@ function textSites(file, text) {
 
 /**
  * The built-ins of the `BUILTINS` table in `source` with their pinned subcommands, and one
- * message per built-in that is not pinned or whose `args` line differs from its pin, and for a
- * changed use count of the table.
+ * message per built-in that is not pinned or whose `args` line differs from its pin, for an
+ * `args` outside those lines or a spread or computed key in the table, and for a changed use
+ * count of the table.
  */
 function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS) {
   const start = source.indexOf("const BUILTINS = {");
@@ -236,6 +263,12 @@ function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS) {
       `${BUILTINS_SOURCE}: built-in ${m[1]} is new or its args changed; check that it never runs verify, ${UPDATE}`,
     ];
   });
+  const shapes = /^\s*(?:\.\.\.|\[)/m.test(block) || wordCount(block, "args") !== keys.length;
+  if (shapes) {
+    problems.push(
+      `${BUILTINS_SOURCE}: BUILTINS has an args other than one plain \`args:\` line per built-in, a spread or a computed key; check that no built-in runs verify, ${UPDATE}`,
+    );
+  }
   if (wordCount(source, "BUILTINS") !== words) {
     problems.push(
       `${BUILTINS_SOURCE}: BUILTINS now occurs ${String(wordCount(source, "BUILTINS"))} times; check that nothing adds to or changes the table, ${UPDATE}`,
@@ -425,29 +458,38 @@ describe("problems", () => {
   });
 
   it("refuses a pinned call whose surroundings changed", () => {
+    const pinned = (file, text) => pinProblems(file, text).join("\n");
     const stop = read("tools/hooks/stop.mjs");
-    const mutated = `${stop}\nBUNDLE_ARGS.unshift("verify");\n`;
-    expect(pinProblems("tools/hooks/stop.mjs", mutated)).toEqual([
+    expect(pinned("tools/hooks/stop.mjs", `${stop}\nBUNDLE_ARGS.unshift("verify");\n`)).toBe(
       `tools/hooks/stop.mjs: the pinned call runBundle(BUNDLE_ARGS, … changed (BUNDLE_ARGS now occurs 4 times); check that it still runs \`hook stop\` and that nothing changes its arguments, ${UPDATE}`,
-    ]);
-    const ratchet = read("tools/gate/checks/ratchet.mjs").replace(
-      "  const admit = configChanged(root)",
-      '  args.unshift("verify");\n  const admit = configChanged(root)',
     );
-    expect(pinProblems("tools/gate/checks/ratchet.mjs", ratchet)).toEqual([
-      expect.stringMatching(
-        /^tools\/gate\/checks\/ratchet\.mjs: the pinned call runBundle\(\[\.\.\.args, … changed \(missing ` {2}const args = \["ratchet", "check"/,
+    const exported = stop.replace("const BUNDLE_ARGS = [", "export const BUNDLE_ARGS = [");
+    expect(pinned("tools/hooks/stop.mjs", exported)).toMatch(
+      /\(no line starts `const BUNDLE_ARGS = \["hook", "stop", "--harness", "omp"\];`\)/,
+    );
+    const ratchet = read("tools/gate/checks/ratchet.mjs");
+    const judge = (from, to) => pinned("tools/gate/checks/ratchet.mjs", ratchet.replace(from, to));
+    expect(
+      judge(
+        "  const admit = configChanged(root)",
+        '  args.unshift("verify");\n  const admit = configChanged(root)',
       ),
-    ]);
+    ).toMatch(/ \(function judge is now [0-9a-f]{64}\); /);
+    expect(
+      judge(
+        "function judge(json, root, toolsRoot) {\n  const args",
+        'function judge(json, root, toolsRoot, args = ["verify", "drive"]) {\n  // const args',
+      ),
+    ).toMatch(/ \(function judge is now [0-9a-f]{64}\); /);
+    const copy = `${ratchet}\nexport function other(root) {\n  const args = ["verify", "drive"];\n  return runBundle([...args, "--base"], root);\n}\n`;
+    expect(pinned("tools/gate/checks/ratchet.mjs", copy)).toMatch(/ \(the call occurs 2 times\); /);
     const launch = read("tools/gate/launch.mjs").replace(
       "  const flags = [];",
       '  const flags = [];\n  if (cwd === "") return ["verify", "drive"];',
     );
-    expect(pinProblems("tools/gate/launch.mjs", launch)).toEqual([
-      expect.stringMatching(
-        /^tools\/gate\/launch\.mjs: the pinned call runBundle\(bundleArgs\(args, cwd\), … changed \(missing `export function bundleArgs\(args, cwd\) \{`\)/,
-      ),
-    ]);
+    expect(pinned("tools/gate/launch.mjs", launch)).toMatch(
+      / \(function bundleArgs is now [0-9a-f]{64}\); /,
+    );
   });
 
   it("refuses a verify call in bundle.mjs itself and a runner that changes its arguments", () => {
@@ -457,17 +499,20 @@ describe("problems", () => {
     expect(problems(jsSites(RUNNER, appended))).toEqual([
       verifyMessage(`${RUNNER}:${String(line)}`, "verify drive"),
     ]);
-    const changedArgs = runner.replace(
-      "  const result = runBundle(args, root, toolsRoot);",
-      '  args &&= ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
+    const changed = (from, to) => pinProblems(RUNNER, runner.replace(from, to)).join("\n");
+    const spawnLine = "  const bundle = join(toolsRoot, BUNDLE);";
+    expect(changed(spawnLine, `${spawnLine}\n  arguments[0].unshift("verify", "drive");`)).toMatch(
+      / \(function runBundle is now [0-9a-f]{64}\); /,
     );
-    expect(pinProblems(RUNNER, changedArgs)).toEqual([
-      `${RUNNER}: the pinned call runBundle(args, root, toolsRoot)… changed (args now occurs 7 times); check that it still runs the runner's pass-through and that nothing changes its arguments, ${UPDATE}`,
-    ]);
-    const spawn = runner.replace("[bundle, ...args]", '[bundle, "verify", ...args]');
-    expect(pinProblems(RUNNER, spawn)).toEqual([
-      `${RUNNER}: the pinned call runBundle(args, root, toolsRoot)… changed (missing \`  return run(process.execPath, [bundle, ...args], {\`); check that it still runs the runner's pass-through and that nothing changes its arguments, ${UPDATE}`,
-    ]);
+    expect(changed("[bundle, ...args]", '[bundle, "verify", ...args]')).toMatch(
+      / \(function runBundle is now [0-9a-f]{64}\); /,
+    );
+    expect(
+      changed(
+        "  const result = runBundle(args, root, toolsRoot);",
+        '  args &&= ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
+      ),
+    ).toMatch(/ \(function bundleCheck is now [0-9a-f]{64}\); /);
   });
 
   it("refuses verify in a gate row, a workflow step and through the trellis bin", () => {
@@ -500,6 +545,13 @@ describe("problems", () => {
     const used = `${source}\nObject.assign(BUILTINS, {});\n`;
     expect(builtins(used).problems).toEqual([
       `${BUILTINS_SOURCE}: BUILTINS now occurs 7 times; check that nothing adds to or changes the table, ${UPDATE}`,
+    ]);
+    const spread = source.replace(
+      'args: () => ["skills", "lint"],',
+      'args: () => ["skills", "lint"],\n    ...{ args: () => ["verify", "drive"] },',
+    );
+    expect(builtins(spread).problems).toEqual([
+      `${BUILTINS_SOURCE}: BUILTINS has an args other than one plain \`args:\` line per built-in, a spread or a computed key; check that no built-in runs verify, ${UPDATE}`,
     ]);
     const config = JSON.stringify({ checks: [{ id: "c", use: "trellis/x" }] }, null, 2);
     expect(problems(useSites(".trellis/gate.json", config, builtins(source).known))).toEqual([
