@@ -103,15 +103,23 @@ const REQUIRED_FILES: readonly { path: string; missing: string }[] = [
 const README_LISTS =
   'lists the features; the folder is the list (keep the format and "Adding a feature")';
 
-/** Names a generated skill must not hold: protected in a repo Trellis guards (#14). */
-const FORBIDDEN_NAMES: readonly { matches: (name: string) => boolean; fix: string }[] = [
-  { matches: (name) => name === "scripts", fix: "helpers belong in app.mjs or a driver" },
-  { matches: (name) => name === "AGENTS.md", fix: "instructions belong in SKILL.md" },
+/**
+ * Names a generated skill must not hold, at any depth and in any case: the names this repo's
+ * policy protects wherever they are (`**` patterns of `protectedPaths`), and `package.json` (#14).
+ * In a repo Trellis guards, a skill holding one would send each PR that touches it to a human.
+ */
+const FORBIDDEN_NAMES: readonly { name: RegExp; fix: string }[] = [
+  { name: /^scripts$/i, fix: "helpers belong in app.mjs or a driver" },
+  { name: /^(agents|claude)\.md$/i, fix: "instructions belong in SKILL.md" },
   {
-    matches: (name) => name === "package.json",
+    name: /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\..*)$/i,
     fix: "the skill runs with the repo's own dependencies",
   },
-  { matches: (name) => /^tsconfig.*\.json$/.test(name), fix: "the skill is plain .mjs" },
+  {
+    name: /^(tsconfig.*\.json|eslint\.config\..*)$/i,
+    fix: "the skill is plain .mjs under the repo's own config",
+  },
+  { name: /^(\.gitattributes|codeowners)$/i, fix: "repo settings do not belong in a skill" },
 ];
 
 const MAP_PATH = /^features\/([^/]+)\.md$/;
@@ -176,15 +184,16 @@ function isOutside(entry: VerifySkillEntry): boolean {
   return entry.kind === "symlink" && entry.outside;
 }
 
-/** `not a regular file` for an entry that must be one; none for a file or an outside symlink. */
-function regularFile(entry: VerifySkillEntry, what: string): VerifySkillFinding[] {
+/** `must be a regular file` for an entry that must be one; none for a file or an outside symlink. */
+function regularFile(entry: VerifySkillEntry): VerifySkillFinding[] {
   if (entry.kind === "file" || isOutside(entry)) return [];
   const kind = {
     dir: "a folder",
     other: "a special file",
     symlink: "a symlink, which is not followed",
   }[entry.kind];
-  return [{ file: entry.path, line: null, message: `${what} is a regular file, not ${kind}` }];
+  const message = `must be a regular file, not ${kind}; put the file itself here`;
+  return [{ file: entry.path, line: null, message }];
 }
 
 function structureFindings(entries: readonly VerifySkillEntry[]): VerifySkillFinding[] {
@@ -201,7 +210,8 @@ function structureFindings(entries: readonly VerifySkillEntry[]): VerifySkillFin
   for (const folder of ["drivers", "features"]) {
     const entry = entries.find((e) => e.path === folder);
     if (entry !== undefined && entry.kind !== "dir" && !isOutside(entry)) {
-      findings.push({ file: `${folder}/`, line: null, message: "must be a folder" });
+      const message = "must be a folder, not a file or a symlink; replace it with a folder";
+      findings.push({ file: folder, line: null, message });
     }
   }
   return findings;
@@ -214,7 +224,7 @@ function requiredFindings(
   const findings = REQUIRED_FILES.flatMap(({ path, missing }) => {
     const entry = byPath.get(path);
     if (entry === undefined) return [{ file: path, line: null, message: missing }];
-    return regularFile(entry, path);
+    return regularFile(entry);
   });
   if (ids.length === 0) {
     findings.push({
@@ -255,7 +265,7 @@ function mapFindings(
       message: `feature id "${id}" must match ${VERIFY_FEATURE_ID.source}; rename the map and its driver`,
     });
   }
-  findings.push(...regularFile(entry, "a feature map"));
+  findings.push(...regularFile(entry));
   for (const { line, message } of text === undefined ? [] : lintFeatureMap(text)) {
     findings.push({ file: entry.path, line, message });
   }
@@ -296,7 +306,7 @@ function pairFindings(
             message: `no feature map features/${id}.md; add the map (format in features/README.md) or remove the driver`,
           },
         ];
-    return [...unpaired, ...regularFile(entry, "a driver")];
+    return [...unpaired, ...regularFile(entry)];
   });
   for (const id of ids.filter((map) => !drivers.has(map))) {
     findings.push({
@@ -328,7 +338,7 @@ function forbiddenFindings(entries: readonly VerifySkillEntry[]): VerifySkillFin
   for (const entry of entries) {
     if (reported.some((path) => entry.path.startsWith(`${path}/`))) continue;
     const name = entry.path.slice(entry.path.lastIndexOf("/") + 1);
-    const rule = FORBIDDEN_NAMES.find((forbidden) => forbidden.matches(name));
+    const rule = FORBIDDEN_NAMES.find((forbidden) => forbidden.name.test(name));
     if (rule === undefined) continue;
     reported.push(entry.path);
     findings.push({

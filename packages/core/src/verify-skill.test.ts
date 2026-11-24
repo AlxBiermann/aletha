@@ -161,7 +161,40 @@ describe("lintVerifySkill", () => {
     ]);
   });
 
-  it("refuses missing required files, a folder for app.mjs, and a skill without maps", () => {
+  it("refuses an empty description and one over 1024 characters", () => {
+    const empty = SKILL_MD.replace(/description: .*/, 'description: ""');
+    const long = SKILL_MD.replace("Use when", `${"x".repeat(1020)} Use when`);
+    expect(lines(withTexts({ "SKILL.md": empty }))).toEqual([
+      "SKILL.md:3 description: must say what the skill verifies and when to use it",
+      'SKILL.md:3 description: must say when to use the skill in a sentence starting "Use when"',
+    ]);
+    expect(lines(withTexts({ "SKILL.md": long }))).toEqual([
+      "SKILL.md:3 description: must be at most 1024 characters",
+    ]);
+  });
+
+  it("reads a folded description and a metadata map in the frontmatter", () => {
+    const text = SKILL_MD.replace(
+      /description: .*/,
+      [
+        "description: >",
+        "  Drive the web app end to end.",
+        "  Use when verifying a change to it.",
+        "metadata:",
+        "  author: someone",
+        "license: MIT",
+      ].join("\n"),
+    );
+    expect(lines(withTexts({ "SKILL.md": text }))).toEqual([]);
+    const listed = text.replace("  author: someone", "  - someone");
+    expect(lines(withTexts({ "SKILL.md": listed }))).toEqual([]);
+    const unsupported = text.replace("  author: someone", "  author: someone\n  odd line");
+    expect(lines(withTexts({ "SKILL.md": unsupported }))).toEqual([
+      "SKILL.md:8 unsupported frontmatter line: odd line",
+    ]);
+  });
+
+  it("refuses missing required files, files that are folders, and a skill without maps", () => {
     const input = withEntries((entries) =>
       entries
         .filter((e) => e.path !== "features/README.md" && !e.path.startsWith("drivers/"))
@@ -169,12 +202,48 @@ describe("lintVerifySkill", () => {
         .map((e) => (e.path === "app.mjs" ? { path: "app.mjs", kind: "dir" } : e)),
     );
     expect(lines(input)).toEqual([
-      "app.mjs: app.mjs is a regular file, not a folder",
+      "app.mjs: must be a regular file, not a folder; put the file itself here",
       "features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs",
       'features/README.md: missing; it holds the feature-map format and "Adding a feature", no list',
     ]);
     expect(lines(withEntries((e) => e.filter((x) => x.path !== "app.mjs")))).toEqual([
       "app.mjs: missing; it exports doctor(ctx) and launch(ctx)",
+    ]);
+    const skillFolder = withEntries((entries) =>
+      entries.map((e) => (e.path === "SKILL.md" ? { path: "SKILL.md", kind: "dir" } : e)),
+    );
+    const texts = Object.fromEntries(
+      Object.entries(skillFolder.texts).filter(([path]) => path !== "SKILL.md"),
+    );
+    expect(lines({ ...skillFolder, texts })).toEqual([
+      "SKILL.md: must be a regular file, not a folder; put the file itself here",
+    ]);
+  });
+
+  it("refuses features and drivers that are no folders", () => {
+    const input = withEntries((entries) => [
+      ...entries.filter((e) => !/^(drivers|features)(\/|$)/.test(e.path)),
+      ...files("drivers"),
+      { path: "features", kind: "symlink", target: "../maps", outside: false },
+    ]);
+    const folder = "must be a folder, not a file or a symlink; replace it with a folder";
+    expect(lines(input)).toEqual([
+      `drivers: ${folder}`,
+      `features: ${folder}`,
+      "features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs",
+      'features/README.md: missing; it holds the feature-map format and "Adding a feature", no list',
+    ]);
+  });
+
+  it("refuses a feature id that is not kebab-case", () => {
+    const input = withEntries((entries) => [
+      ...entries.filter((e) => !e.path.includes("login")),
+      ...files("features/Log_In.md", "drivers/Log_In.mjs"),
+    ]);
+    expect(lines({ ...input, texts: { ...input.texts, "features/Log_In.md": MAP } })).toEqual([
+      'features/Log_In.md: feature id "Log_In" must match ^[a-z0-9]+(-[a-z0-9]+)*$; rename the map and its driver',
+      "drivers/Log_In.mjs: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else",
+      "features/Log_In.md: no driver drivers/Log_In.mjs; add the driver or remove the map",
     ]);
   });
 
@@ -196,7 +265,7 @@ describe("lintVerifySkill", () => {
     ]);
     expect(lines(input)).toEqual([
       "drivers/extra.mjs: no feature map features/extra.md; add the map (format in features/README.md) or remove the driver",
-      "drivers/linked.mjs: a driver is a regular file, not a symlink, which is not followed",
+      "drivers/linked.mjs: must be a regular file, not a symlink, which is not followed; put the file itself here",
       "drivers/notes.txt: not a driver; drivers/ holds one <id>.mjs per feature map and nothing else",
       "features/login.md: no driver drivers/login.mjs; add the driver or remove the map",
     ]);
@@ -210,20 +279,25 @@ describe("lintVerifySkill", () => {
     ]);
   });
 
-  it("refuses protected names at any depth, a folder once with nothing below it", () => {
+  it("refuses protected names at any depth and in any case, a folder once", () => {
     const input = withEntries((entries) => [
       ...entries,
-      { path: "scripts", kind: "dir" },
-      ...files("scripts/package.json", "references/AGENTS.md", "package.json"),
-      ...files("tsconfig.base.json", "references/web.md"),
+      { path: "Scripts", kind: "dir" },
+      ...files("Scripts/package.json", "references/AGENTS.md", "package.json"),
+      ...files("tsconfig.base.json", "references/web.md", "references/CLAUDE.md", ".npmrc"),
+      ...files("CODEOWNERS"),
     ]);
     const rule =
       "not allowed in a generated skill (a protected name, so its PR would wait for a human)";
+    const dependencies = "the skill runs with the repo's own dependencies";
     expect(lines(input)).toEqual([
-      `package.json: ${rule}; the skill runs with the repo's own dependencies`,
+      `.npmrc: ${rule}; ${dependencies}`,
+      `CODEOWNERS: ${rule}; repo settings do not belong in a skill`,
+      `Scripts/: ${rule}; helpers belong in app.mjs or a driver`,
+      `package.json: ${rule}; ${dependencies}`,
       `references/AGENTS.md: ${rule}; instructions belong in SKILL.md`,
-      `scripts/: ${rule}; helpers belong in app.mjs or a driver`,
-      `tsconfig.base.json: ${rule}; the skill is plain .mjs`,
+      `references/CLAUDE.md: ${rule}; instructions belong in SKILL.md`,
+      `tsconfig.base.json: ${rule}; the skill is plain .mjs under the repo's own config`,
     ]);
   });
 

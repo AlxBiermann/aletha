@@ -23,20 +23,27 @@ export function readSkillDir(dir: string): SkillDir {
   let root: string;
   try {
     root = realpathSync(dir);
-  } catch {
-    return { ok: false, reason: "no such folder" };
+  } catch (error) {
+    if (isMissing(error)) return { ok: false, reason: "no such folder" };
+    throw error;
   }
   if (!statSync(root).isDirectory()) return { ok: false, reason: "not a folder" };
   try {
     lstatSync(join(root, VERIFY_SKILL_FILES.skill));
-  } catch {
-    return { ok: false, reason: "no SKILL.md, so it is no skill folder" };
+  } catch (error) {
+    if (isMissing(error)) return { ok: false, reason: "no SKILL.md, so it is no skill folder" };
+    throw error;
   }
   const entries = walk(root, "");
   const texts = Object.fromEntries(
     verifySkillTextFiles(entries).map((path) => [path, readFileSync(join(root, path), "utf8")]),
   );
   return { ok: true, root, input: { folder: basename(root), entries, texts } };
+}
+
+/** True for the error of a path that does not exist; anything else is an IO error to report. */
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /** The entries under `root/prefix`, sorted by name, folders followed by their contents. */

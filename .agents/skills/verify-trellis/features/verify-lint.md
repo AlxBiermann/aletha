@@ -2,8 +2,10 @@
 covers:
   - "packages/core/src/verify-skill*"
   - "packages/core/src/feature-map*"
+  - "packages/cli/src/verify-skill/index.ts"
   - "packages/cli/src/verify-skill/lint*"
   - "packages/cli/src/verify-skill/skill-dir*"
+  - "fixtures/verify-skill/verify-ok/**"
 last_verified: 2026-11-24
 status: verified
 ---
@@ -28,9 +30,11 @@ status: verified
   feature map with the findings and messages of `trellis map lint` (shared code in
   `packages/core/src/feature-map.ts`) and a kebab-case id, map and driver pairs (one regular
   `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
-  naming a map file: the folder is the list), and protected names anywhere (`scripts/`,
-  `AGENTS.md`, `package.json`, `tsconfig*.json`).
-- Other files in `features/` (a later run record) and other folders (`references/`) are allowed.
+  naming a map file: the folder is the list), and protected names anywhere and in any case
+  (`scripts/`, `AGENTS.md`, `CLAUDE.md`, `package.json`, lockfiles and pnpm config,
+  `tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `CODEOWNERS`).
+- Other files in `features/` (a later run record), other folders (`references/`) and dotfiles in
+  `drivers/` (`.DS_Store`, as `drive.mjs` skips them) are allowed.
 
 ## How to get to it (user POV)
 
@@ -56,9 +60,11 @@ with four problems asserts the whole output: grouped order, one line each, the c
   `app.mjs`, placeholders in indented code blocks) and does not pass; the rules are not bent to it.
 - Placeholder detection skips inline code and fenced code blocks, not four-space indented code:
   write command syntax such as `<feature>` in backticks or a fence.
-- The frontmatter parser is the feature map's YAML subset: `key: value` scalars and lists. A
-  multi-line `description` (`>` or `|`) is reported as an unsupported frontmatter line, and text
-  after ` #` in a plain scalar is read as a comment.
+- The frontmatter parser is the feature map's YAML subset: `key: value` scalars, lists, `>` and
+  `|` block scalars, and one level of nested `key: value` maps (such as `metadata`). Deeper
+  nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment.
+- The drive asserts exact line numbers in `fixtures/verify-skill/verify-ok/`, which the map
+  covers: a fixture edit means driving again and adjusting the driver's expected lines.
 - Symlinks are never followed: one that stays inside the folder is listed but is no regular file,
   so it cannot stand in for `app.mjs`, a map, or a driver. The skill folder itself may be reached
   through a symlink; the name checked is that of its real folder.

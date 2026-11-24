@@ -1,5 +1,5 @@
 import { lintVerifySkill } from "@trellis/core";
-import type { VerifySkillFinding, VerifySkillLint } from "@trellis/core";
+import type { VerifySkillLint } from "@trellis/core";
 import { Command } from "commander";
 import { readSkillDir } from "./skill-dir.ts";
 
@@ -27,12 +27,6 @@ export function loadVerifySkill(dir: string): LoadedVerifySkill {
   }
 }
 
-/** One finding as printed: `<dir>/<file>:<line> <message>`, or `<dir>/<file>: <message>`. */
-export function findingLine(dir: string, finding: VerifySkillFinding): string {
-  const at = finding.line === null ? ":" : `:${String(finding.line)}`;
-  return `${shown(dir)}/${finding.file}${at} ${finding.message}`;
-}
-
 function lintSkill(dir: string): number {
   const loaded = loadVerifySkill(dir);
   if (!loaded.ok) {
@@ -40,7 +34,10 @@ function lintSkill(dir: string): number {
     return 1;
   }
   const { name, features, findings } = loaded.lint;
-  for (const finding of findings) console.error(findingLine(dir, finding));
+  // One line per finding: `<dir>/<file>:<line> <message>`, or `<dir>/<file>: <message>`.
+  for (const { file, line, message } of findings) {
+    console.error(`${shown(dir)}/${file}${line === null ? ":" : `:${String(line)}`} ${message}`);
+  }
   if (findings.length > 0) {
     console.error(`verify lint: ${String(findings.length)} finding(s) in ${name}`);
     return 1;

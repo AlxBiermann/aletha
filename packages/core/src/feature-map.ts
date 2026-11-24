@@ -48,9 +48,8 @@ export interface MarkdownContract<T> {
   kind: string;
 }
 
-/** What `lintMarkdownContract` found: the parsed frontmatter (null on any frontmatter finding). */
-export interface MarkdownLint<T> {
-  data: T | null;
+/** What `lintMarkdownContract` found, with the frontmatter as parsed for checks of the caller. */
+export interface MarkdownLint {
   /** The frontmatter keys as parsed, before the schema; null when the block is missing. */
   fields: Readonly<Record<string, unknown>> | null;
   /** 1-based line of each frontmatter key. */
@@ -105,7 +104,119 @@ function parseScalar(raw: string): string {
   return value.replace(/\s+#.*$/, "");
 }
 
-/** Parses the frontmatter subset feature maps use: scalars, block lists, and flow lists. */
+const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
+const ITEM_LINE = /^\s*- +(.*)$/;
+const NESTED_KEY_LINE = /^\s+([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
+const BLOCK_SCALAR = /^([>|])[+-]?$/;
+
+function unsupported(index: number, line: string): FeatureMapFinding {
+  return {
+    line: index + 1,
+    key: FRONTMATTER_KEY,
+    message: `unsupported frontmatter line: ${line.trim()}`,
+  };
+}
+
+function isSkipped(line: string): boolean {
+  return line.trim() === "" || /^\s*#/.test(line);
+}
+
+/** A line below a key, with its 0-based index in the file. */
+interface BlockLine {
+  index: number;
+  line: string;
+}
+
+/** The lines below a key that belong to it: indented, `- ` item, blank, or comment lines. */
+function blockBelow(lines: readonly string[], start: number, close: number): BlockLine[] {
+  const block: BlockLine[] = [];
+  for (let index = start; index < close; index++) {
+    const line = lines[index] ?? "";
+    if (!/^(\s|- |#|$)/.test(line)) break;
+    block.push({ index, line });
+  }
+  return block;
+}
+
+/**
+ * The value of a key whose value is empty, from its block: a list of `- item` lines, or a map of
+ * indented `key: value` lines, as the first content line decides; null without content. Other
+ * lines are findings.
+ */
+function readBlock(fm: Frontmatter, key: string, block: readonly BlockLine[]): unknown {
+  const content = block.filter(({ line }) => !isSkipped(line));
+  if (content.length === 0) return null;
+  return ITEM_LINE.test(content[0]?.line ?? "") ? readList(fm, key, content) : readMap(fm, content);
+}
+
+/** The `- item` lines of `key`'s block as a list; other lines are findings. */
+function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): string[] {
+  const list: string[] = [];
+  for (const { index, line } of content) {
+    const item = ITEM_LINE.exec(line)?.[1];
+    if (item === undefined) {
+      fm.findings.push(unsupported(index, line));
+      continue;
+    }
+    list.push(parseScalar(item));
+    fm.itemLines.get(key)?.push(index + 1);
+  }
+  return list;
+}
+
+/** The indented `key: value` lines of a block as a map of scalars; other lines are findings. */
+function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const { index, line } of content) {
+    const entry = NESTED_KEY_LINE.exec(line);
+    if (entry === null) fm.findings.push(unsupported(index, line));
+    else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
+  }
+  return map;
+}
+
+/** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
+function readValue(
+  fm: Frontmatter,
+  key: string,
+  value: string,
+  block: readonly BlockLine[],
+): unknown {
+  const style = BLOCK_SCALAR.exec(value)?.[1];
+  if (style !== undefined) {
+    // A `>` block folds its indented lines into one, a `|` block keeps the line breaks.
+    const text = block.filter(({ line }) => /^(\s|$)/.test(line)).map(({ line }) => line.trim());
+    return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
+  }
+  if (value === "") return readBlock(fm, key, block);
+  for (const { index, line } of block) {
+    if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
+  }
+  if (value.startsWith("[") && value.endsWith("]")) {
+    const inner = value.slice(1, -1).trim();
+    return inner === "" ? [] : inner.split(",").map(parseScalar);
+  }
+  return parseScalar(value);
+}
+
+/** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */
+function frontmatterClose(lines: readonly string[]): number | FeatureMapFinding {
+  if (lines[0]?.trimEnd() !== "---") {
+    return {
+      line: 1,
+      key: FRONTMATTER_KEY,
+      message: "missing frontmatter: the file must start with a `---` line",
+    };
+  }
+  const close = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
+  if (close !== -1) return close;
+  return { line: 1, key: FRONTMATTER_KEY, message: "frontmatter is not closed by a `---` line" };
+}
+
+/**
+ * Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists,
+ * `>` and `|` block scalars, and one level of nested `key: value` maps.
+ */
 function parseFrontmatter(lines: readonly string[]): Frontmatter {
   const result: Frontmatter = {
     data: null,
@@ -114,63 +225,29 @@ function parseFrontmatter(lines: readonly string[]): Frontmatter {
     bodyStart: 0,
     findings: [],
   };
-  if (lines[0]?.trimEnd() !== "---") {
-    result.findings.push({
-      line: 1,
-      key: FRONTMATTER_KEY,
-      message: "missing frontmatter: the file must start with a `---` line",
-    });
-    return result;
-  }
-  const close = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
-  if (close === -1) {
-    result.findings.push({
-      line: 1,
-      key: FRONTMATTER_KEY,
-      message: "frontmatter is not closed by a `---` line",
-    });
+  const close = frontmatterClose(lines);
+  if (typeof close !== "number") {
+    result.findings.push(close);
     return result;
   }
   const data: Record<string, unknown> = {};
-  let listKey: string | null = null;
-  for (let i = 1; i < close; i++) {
+  for (let i = 1; i < close;) {
     const line = lines[i] ?? "";
-    if (line.trim() === "" || /^\s*#/.test(line)) continue;
-    const item = /^\s*- +(.*)$/.exec(line);
-    if (item && listKey !== null) {
-      const list = Array.isArray(data[listKey]) ? (data[listKey] as unknown[]) : [];
-      list.push(parseScalar(item[1] ?? ""));
-      data[listKey] = list;
-      result.itemLines.get(listKey)?.push(i + 1);
-      continue;
-    }
-    const entry = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(line);
-    if (!entry) {
-      result.findings.push({
-        line: i + 1,
-        key: FRONTMATTER_KEY,
-        message: `unsupported frontmatter line: ${line.trim()}`,
-      });
-      listKey = null;
+    const entry = KEY_LINE.exec(line);
+    if (entry === null) {
+      if (!isSkipped(line)) result.findings.push(unsupported(i, line));
+      i++;
       continue;
     }
     const key = entry[1] ?? "";
-    const value = (entry[2] ?? "").trim();
     if (key in data) {
       result.findings.push({ line: i + 1, key, message: `${key}: duplicate key` });
     }
     result.keyLines.set(key, i + 1);
     result.itemLines.set(key, []);
-    listKey = null;
-    if (value === "") {
-      data[key] = null;
-      listKey = key;
-    } else if (value.startsWith("[") && value.endsWith("]")) {
-      const inner = value.slice(1, -1).trim();
-      data[key] = inner === "" ? [] : inner.split(",").map(parseScalar);
-    } else {
-      data[key] = parseScalar(value);
-    }
+    const block = blockBelow(lines, i + 1, close);
+    data[key] = readValue(result, key, (entry[2] ?? "").trim(), block);
+    i += 1 + block.length;
   }
   result.data = data;
   result.bodyStart = close + 1;
@@ -244,14 +321,10 @@ export function lintFeatureMap(text: string): FeatureMapFinding[] {
  * schema, the required H2 sections (missing, unexpected, duplicate, out of order, empty), and
  * placeholders outside code (`TODO`, `TBD`, angle-bracket markers), each at its line.
  */
-export function lintMarkdownContract<T>(
-  text: string,
-  contract: MarkdownContract<T>,
-): MarkdownLint<T> {
+export function lintMarkdownContract<T>(text: string, contract: MarkdownContract<T>): MarkdownLint {
   const lines = splitLines(text);
   const fm = parseFrontmatter(lines);
-  const validated = validateFrontmatter(fm, contract.frontmatter);
-  const findings = [...fm.findings, ...validated.findings];
+  const findings = [...fm.findings, ...validateFrontmatter(fm, contract.frontmatter).findings];
 
   const sections: Section[] = [];
   let fence: string | null = null;
@@ -280,7 +353,6 @@ export function lintMarkdownContract<T>(
 
   findings.push(...checkSections(sections, lines.length, contract));
   return {
-    data: validated.data,
     fields: fm.data,
     keyLines: fm.keyLines,
     findings: findings.sort((a, b) => a.line - b.line),

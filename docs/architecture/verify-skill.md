@@ -24,9 +24,12 @@ A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 | `drivers/<id>.mjs`   | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
 
 No placeholder outside code in `SKILL.md` or a map (`TODO`, `TBD`, angle-bracket markers). Nothing
-named `scripts/`, `AGENTS.md`, `package.json` or `tsconfig*.json` anywhere in the folder: those are
-protected names in a repo Trellis guards, so a generated skill holding one would send every PR that
-touches it to a human. Other folders, such as `references/`, are free.
+in the folder, at any depth and in any case, carries a name this repo's policy protects wherever it
+is (`scripts/`, `AGENTS.md`, `CLAUDE.md`, lockfiles and pnpm config, `tsconfig*.json`,
+`eslint.config.*`, `.gitattributes`, `CODEOWNERS`) or `package.json`: in a repo Trellis guards, a
+generated skill holding one would send every PR that touches it to a human. Other folders, such as
+`references/`, are free. The frontmatter is read with the feature map's YAML subset: scalars,
+lists, `>` and `|` block scalars, and one level of nested maps.
 
 ## `trellis verify lint <skill-dir>`
 
