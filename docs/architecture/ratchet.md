@@ -51,8 +51,10 @@
     `no-flake-workarounds` report (the five `skipIf` calls have computed conditions) and five
     timers in three files, admitted into the baseline (`packages/cli/src/correct/propose.test.ts`
     2, `packages/cli/src/gate/run.test.ts` 2, `tools/identity/token-file.test.mjs` 1); #407
-    replaces the four in `packages/` with a wait on the condition. A new skip or timer in a test
-    file is red with the rule's message and its fix text under the count.
+    tracks replacing the four in `packages/` with a wait on the condition. A new skip or timer in
+    a test file is red with the rule's message and its fix text under the count. Test files are
+    judged under the same `noInlineConfig` as other files now, so an `eslint-disable` comment in
+    one is a message without a rule id there too, which the ratchet refuses.
   - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
     `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
     the judged tree (working tree included) differs from the one at its merge base with
