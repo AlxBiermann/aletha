@@ -56,7 +56,7 @@
       "complexity": 1
     },
     "tools/gate/run.mjs": {
-      "complexity": 2
+      "complexity": 1
     },
     "tools/hooks/command-guard.mjs": {
       "complexity": 6,

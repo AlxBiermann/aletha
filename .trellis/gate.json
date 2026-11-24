@@ -5,101 +5,101 @@
     {
       "id": "format",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only format",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row format --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "pnpm gate --fix"
     },
     {
       "id": "lint",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only lint",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row lint --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "follow the rule message; exceptions only via a ticket that changes eslint.config.js"
     },
     {
       "id": "typecheck",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only typecheck"
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row typecheck --root \"$TRELLIS_GATE_ROOT\""
     },
     {
       "id": "test",
       "phase": "exec",
-      "run": "node tools/gate/run.mjs --only test"
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row test --root \"$TRELLIS_GATE_ROOT\""
     },
     {
       "id": "boundaries",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only boundaries",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row boundaries --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "keep the dependency direction described in docs/architecture.md"
     },
     {
       "id": "repo-files",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only repo-files",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row repo-files --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "agent instructions live in AGENTS.md; delete CLAUDE.md. Of two paths that differ only by case, keep one. Delete or untrack node_modules paths"
     },
     {
       "id": "secrets",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only secrets",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row secrets --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "remove the secret (and revoke it if real); tests and proofs build secret-shaped strings at run time"
     },
     {
       "id": "actions-pinned",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only actions-pinned",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row actions-pinned --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "pin each action by commit SHA with its tag in a trailing comment; the SHA: gh api repos/<owner>/<repo>/commits/<tag> --jq .sha"
     },
     {
       "id": "codeowners",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only codeowners",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row codeowners --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main"
     },
     {
       "id": "skills",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only skills",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row skills --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "correct the SKILL.md frontmatter"
     },
     {
       "id": "agents-md",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only agents-md",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row agents-md --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "add the enforcer or delete the rule"
     },
     {
       "id": "corrections",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only corrections",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row corrections --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "line format: see the `correct` skill"
     },
     {
       "id": "feature-map",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only feature-map",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row feature-map --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md"
     },
     {
       "id": "map-drift",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only map-drift",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row map-drift --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change"
     },
     {
       "id": "ratchet",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only ratchet",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row ratchet --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "split the function or file (thresholds in eslint.config.ratchet.js); the baseline only shrinks: after fixing, lower it with `node tools/gate/checks/ratchet.mjs update` and commit it; a count above origin/main's that this branch did not raise, or no baseline in the tree: `git merge origin/main`; raising the baseline is an owner decision"
     },
     {
       "id": "evidence",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only evidence",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row evidence --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "node tools/evidence.mjs run <P-id> \"<claim>\" -- <command>, or node tools/evidence.mjs rerun; summary.md: write or fix it as the work-ticket skill says (\"Summary for the owner\")"
     },
     {
       "id": "review",
       "phase": "static",
-      "run": "node tools/gate/run.mjs --only review",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row review --root \"$TRELLIS_GATE_ROOT\"",
       "fix": "have a second agent review the diff and record review.json: follow the review-pr skill (.agents/skills/review-pr/SKILL.md)"
     }
   ],
