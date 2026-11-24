@@ -38,7 +38,11 @@ export async function verifyRun(
   options: RunOptions,
 ): Promise<number> {
   const script = process.argv[1];
-  if (!/^[1-9]\d{0,5}$/.test(options.timeout) || script === undefined) {
+  if (script === undefined) {
+    console.error(`verify ${name}: cannot tell the CLI's entry script, so cannot start the run`);
+    return 1;
+  }
+  if (!/^[1-9]\d{0,5}$/.test(options.timeout)) {
     console.error(
       `verify ${name}: --timeout takes whole seconds above 0, got "${options.timeout}"`,
     );

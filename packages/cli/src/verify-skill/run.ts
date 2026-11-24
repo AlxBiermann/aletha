@@ -41,7 +41,7 @@ const PASSED = new Set([
 ]);
 
 /** The environment of a run: the passed variables of `env`, colour off. */
-export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const kept = Object.entries(env).filter(
     ([key, value]) =>
       value !== undefined &&
@@ -126,10 +126,17 @@ async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
   if (child === null) return ended;
   const pending = new Set<Promise<void>>();
   const answer = (id: number, call: unknown): void => {
-    const replied = answerCall(scope, call).then((reply) => {
-      const message: HostReply = { type: "reply", id, ...reply };
-      if (child.connected) child.send(message);
-    });
+    const replied = answerCall(scope, call)
+      .catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        const step = scope.state.current ?? VERIFY_DOCTOR_STEP;
+        const message = record(scope.state, step, `the runner could not answer: ${reason}`);
+        return { ok: false, message };
+      })
+      .then((reply) => {
+        const message: HostReply = { type: "reply", id, ...reply };
+        if (child.connected) child.send(message);
+      });
     pending.add(replied);
     void replied.finally(() => pending.delete(replied));
   };
@@ -149,7 +156,12 @@ async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
   return exit;
 }
 
-/** Closes the browser session `ctx.trellis` used, so no browser outlives the run. */
+/**
+ * Closes the browser session `<skill>-<feature>` once a run got to launch, so no browser outlives
+ * it; a session that is not open is no error. A failed close fails the step `stop` when the run
+ * drove the browser through `ctx.trellis`; otherwise (no Playwright for a skill that needs none)
+ * its transcript shows why.
+ */
 async function closeSession(scope: CallScope, session: string): Promise<void> {
   const args = ["drive", "web", "close", "--session", session];
   const closing = { ...scope, budget: AbortSignal.timeout(CLOSE_SECONDS * 1000) };
@@ -157,7 +169,8 @@ async function closeSession(scope: CallScope, session: string): Promise<void> {
   const line = verifyCommandLine("trellis", args);
   const end = ending(result);
   scope.output.block("close the browser session", line, result.out, end);
-  if (result.error !== null || result.code !== 0) {
+  const failed = result.error !== null || result.code !== 0;
+  if (failed && scope.state.usedDriveWeb) {
     record(scope.state, VERIFY_STOP_STEP, `close the browser session: ${line} ended with ${end}`);
   }
 }
@@ -202,16 +215,18 @@ export async function runVerify(
     drivers,
   };
   let exit: GroupExit;
+  let timedOutAfter: number | null;
   try {
     exit = await runChild(callScope, spec);
+    timedOutAfter = budget.aborted ? options.timeoutSeconds : null;
     output.flush();
-    if (session !== null && state.usedDriveWeb) await closeSession(callScope, session);
+    const launched = state.current !== null && state.current !== VERIFY_DOCTOR_STEP;
+    if (session !== null && launched) await closeSession(callScope, session);
   } finally {
     resources.killAll();
     resources.removeTempDirs();
     release();
   }
-  const timedOutAfter = budget.aborted ? options.timeoutSeconds : null;
   const verdict = verifyVerdict({ ...state, exit, timedOutAfter });
   return { skill: target.lint.name, feature, session, verdict };
 }

@@ -12,7 +12,7 @@ export const VERIFY_DOCTOR_STEP = "doctor";
 export const VERIFY_LAUNCH_STEP = "launch";
 export const VERIFY_STOP_STEP = "stop";
 /** The step a run that ran out of its budget fails in. */
-export const VERIFY_TIMEOUT_STEP = "timeout";
+const VERIFY_TIMEOUT_STEP = "timeout";
 
 /** The steps of a run in order: `doctor` alone, or for a drive also `launch`, the feature, `stop`. */
 export function verifyRunSteps(feature: string | null): string[] {
@@ -21,7 +21,7 @@ export function verifyRunSteps(feature: string | null): string[] {
 }
 
 /** The `expect` of `ctx.trellis(args, expect)` and `ctx.run(command, args, expect)`. */
-export const verifyExpectSchema = z.strictObject({
+const verifyExpectSchema = z.strictObject({
   /** The transcript block's title; default the command line. */
   label: z.string().optional(),
   /** The exit code the command must end with; default 0. */
@@ -35,7 +35,7 @@ export const verifyExpectSchema = z.strictObject({
 export type VerifyExpect = z.infer<typeof verifyExpectSchema>;
 
 /** A `ctx` call the child forwards to the runner. */
-export const verifyCallSchema = z.discriminatedUnion("kind", [
+const verifyCallSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("trellis"),
     args: z.array(z.string()),

@@ -90,12 +90,14 @@ excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the o
 Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
 for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
 `stop`). After the child ended the CLI kills the rest of its group, closes the browser session
-`<skill>-<feature>` with `trellis drive web close` when the run called `drive web` through
-`ctx.trellis` (a failure there fails the step `stop`), and removes the temp dirs; the session's
-output directory stays as the evidence. `--timeout <seconds>` (default 300) bounds the whole run
-with an `AbortSignal.timeout`, no timer of its own: at the budget every group is killed and the run
-fails with `✖ timeout: no verdict after <s> s`. SIGINT, SIGTERM and SIGHUP kill the groups and
-remove the temp dirs before the signal is raised again.
+`<skill>-<feature>` with `trellis drive web close` once the run got to `launch` (a session that is
+not open is no error; a failed close fails the step `stop` when the run called `drive web` through
+`ctx.trellis`, and is only shown otherwise, so a skill without Playwright needs none), and removes
+the temp dirs; the session's output directory stays as the evidence. `--timeout <seconds>`
+(default 300) bounds the whole run with an `AbortSignal.timeout`, no timer of its own: at the
+budget every group is killed and the run fails with `✖ timeout: no verdict after <s> s`. SIGINT,
+SIGTERM and SIGHUP kill the groups and remove the temp dirs before the signal is raised again; the
+browser session is not closed then and ends with Playwright's idle timeout of 15 minutes.
 
 **The verdict.** The CLI records every failure when it happens: a `ctx.fail`, a failed `expect`, a
 malformed call, a step's error. A pass (`verifyVerdict` in `core/src/verify-skill-run.ts`) needs
@@ -110,8 +112,9 @@ stdout in order; its last line is `verify drive <feature>: ok` (exit 0) or, afte
 with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name>`.
 
 The child runs the skill's code in its own process, so this guards against output and mistakes,
-not against code that sets out to defeat the runner: it could forge its step reports, though no
-failure the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
+not against code that sets out to defeat the runner: `process.send` is deleted before the skill's
+code loads, but code digging into Node internals could forge its step reports, though no failure
+the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
 signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
 `correct/propose-run.ts`, whose shared module is #332.
 

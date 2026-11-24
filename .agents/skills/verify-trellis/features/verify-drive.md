@@ -28,7 +28,7 @@ status: verified
   `verify doctor ok: <name> (<n> feature(s))`, or `✖ doctor: <message>` lines and
   `verify doctor failed: <name>`, exit 1.
 - `trellis verify drive <feature>` runs doctor, `launch(ctx)`, the driver `drive(ctx, app)` and
-  `stop()`, then closes the browser session `<skill>-<feature>` when the run used `drive web` and
+  `stop()`, then closes the browser session `<skill>-<feature>` once the run got to `launch` and
   removes the run's temp dirs. The last line is `verify drive <feature>: ok` (exit 0) or, after
   one `✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1). A doctor
   failure never launches; an unknown feature is refused naming the known ones.
@@ -68,8 +68,10 @@ must be gone.
 - The session name is `<skill name>-<feature>` on every run, so two drives of the same feature at
   once share a browser session; the session's output directory `.trellis/.cache/drive/<session>/`
   in the app's git top level stays after the run as its evidence.
-- The session is closed only when the run called `ctx.trellis(["drive", "web", …])`; a skill that
-  drives the browser another way closes it itself.
+- A failed close of the session fails the step `stop` only when the run called
+  `ctx.trellis(["drive", "web", …])`; otherwise (a skill without Playwright) its transcript block
+  shows why. A run ended by SIGINT or SIGTERM leaves the session to Playwright's 15-minute idle
+  timeout.
 - `launch` may serve from the skill's own process (the fixture does): that process lives until
   the run's end, and its process group is killed after it exits. Processes that leave the group
   are not tracked until `ctx.start` (#369).

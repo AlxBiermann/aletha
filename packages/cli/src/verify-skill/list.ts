@@ -14,6 +14,7 @@ export function listCommand(): Command {
       process.exitCode = 1;
       return;
     }
-    for (const { id, status } of found.lint.features) console.log(`${id}\t${String(status)}`);
+    const features = [...found.lint.features].sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const { id, status } of features) console.log(`${id}\t${String(status)}`);
   });
 }

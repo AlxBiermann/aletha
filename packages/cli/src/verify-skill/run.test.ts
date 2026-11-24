@@ -152,6 +152,25 @@ describe("trellis verify drive: the verdict is the runner's", () => {
     expect(out).toMatch(/^✖ counter: ctx\.trellis: args: .+$/m);
     expect(code).toBe(1);
   });
+
+  it("keeps the IPC channel out of the skill's reach", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver("  console.log(`send: ${typeof process.send}`);"),
+    });
+    const { code, out } = drive(run);
+    expect(out).toContain("| send: undefined\n");
+    expect(lastLine(out)).toBe("verify drive counter: ok");
+    expect(code).toBe(0);
+  });
+
+  it("fails a call the runner cannot answer instead of crashing, and still closes the run", () => {
+    const run = setup({ "drivers/counter.mjs": driver("  await ctx.tempDir();") });
+    const { code, out } = drive(run, [], { TMPDIR: join(run.parent, "missing") });
+    expect(out).toMatch(/^✖ counter: the runner could not answer: ENOENT/m);
+    expect(out).toContain("## close the browser session\n");
+    expect(lastLine(out)).toBe("verify drive counter: failed");
+    expect(code).toBe(1);
+  });
 });
 
 describe("trellis verify drive: the run's process", () => {
@@ -200,9 +219,9 @@ describe("trellis verify drive: the run's process", () => {
         ].join("\n"),
       ),
     });
-    const { code, out } = drive(run, ["--timeout", "2"]);
+    const { code, out } = drive(run, ["--timeout", "5"]);
     expect(out.trimEnd().split("\n").slice(-2)).toEqual([
-      "✖ timeout: no verdict after 2 s",
+      "✖ timeout: no verdict after 5 s",
       "verify drive counter: failed",
     ]);
     const dir = readFileSync(join(run.root, "temp-dir.txt"), "utf8");
@@ -222,7 +241,7 @@ describe("trellis verify drive: the run's process", () => {
     const { code, out } = drive(run);
     expect(out).toContain("| stopped\n");
     expect(out.trimEnd().split("\n").slice(-2)).toEqual([
-      "✖ launch: launch() resolved without a url string; it must resolve to { url, stop }",
+      "✖ launch: launch() resolved without an http(s) url; it must resolve to { url, stop }",
       "verify drive counter: failed",
     ]);
     expect(code).toBe(1);

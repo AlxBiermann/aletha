@@ -5,7 +5,7 @@ import { verifyShowUrl } from "@trellis/core";
  * output of the commands it runs. So no such line can pass for the runner's own lines, the verdict
  * above all, which always start at the line's first column.
  */
-export const FOREIGN_PREFIX = "| ";
+const FOREIGN_PREFIX = "| ";
 
 /** A line of foreign text as printed: prefixed, the launched URL shown as `<url>`, no controls. */
 function foreignLine(line: string, url: string | null): string {

@@ -46,9 +46,9 @@ export interface CallScope {
 }
 
 /** The prefix of every temp dir of a run; `drive.mjs cleanup` and #369 find them by it. */
-export const TEMP_PREFIX = "trellis-verify-";
+const TEMP_PREFIX = "trellis-verify-";
 /** File in each temp dir holding the PID of the process that owns it (as in `drive.mjs`). */
-export const OWNER_MARKER = ".trellis-verify-pid";
+const OWNER_MARKER = ".trellis-verify-pid";
 /** A command printing more than this is stopped: no transcript could hold it. */
 const MAX_OUTPUT_CHARS = 64 * 1024 * 1024;
 

@@ -192,8 +192,8 @@ function launched(value: unknown): { url: string; stop: () => unknown } {
   const { url, stop } = value as { url?: unknown; stop?: unknown };
   if (typeof stop !== "function")
     throw new Error(`launch() resolved without a stop function; ${shape}`);
-  if (typeof url !== "string" || url === "") {
-    throw new Error(`launch() resolved without a url string; ${shape}`);
+  if (typeof url !== "string" || !/^https?:\/\/[^/\s]/.test(url)) {
+    throw new Error(`launch() resolved without an http(s) url; ${shape}`);
   }
   return { url, stop: stop as () => unknown };
 }
@@ -267,6 +267,9 @@ async function runHost(): Promise<number> {
     });
   });
   process.on("disconnect", () => process.exit(1));
+  // Only the bound `send` above reports steps: the skill's code, imported next, finds no
+  // `process.send` to forge them with. `process.channel` stays; Node delivers replies through it.
+  Reflect.deleteProperty(process, "send");
   forwardOutput(channel);
   const failed = await runSteps(spec, channel);
   return new Promise<number>((resolve) => {

@@ -51,7 +51,7 @@ function step({ label, args, cwd = ROOT, exit, includes = [], last }) {
 
 /** No Playwright session of the run is left. */
 function noSessionLeft() {
-  const list = spawnSync(PLAYWRIGHT, ["cli", "list"], { encoding: "utf8", env: ENV });
+  const list = spawnSync(PLAYWRIGHT, ["cli", "list", "--all"], { encoding: "utf8", env: ENV });
   const out = `${list.stdout}${list.stderr}`;
   if (list.status !== 0 || !/### Browsers|\(no browsers\)/.test(out)) {
     throw new DriveFailure(`playwright cli list failed: exit ${list.status}`);
