@@ -205,3 +205,5 @@ record).
   `collect` cannot do this, since it never queues a `source` twice.
 - Proofs never touch this repo's own `.trellis/corrections.jsonl`; tests use `--file` in temp
   directories or temp repos, the driver the default path inside its temp copies.
+- Tests of a killed check wait on the process through a FIFO, not a timer; see the
+  `correct-propose` feature's gotcha (#407).
