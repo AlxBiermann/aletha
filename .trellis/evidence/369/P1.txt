@@ -1,0 +1,28 @@
+## start node
+$ node serve.mjs
+| listening on <url>
+ready
+## open the app
+$ trellis drive web open <url> --session verify-ok-counter
+| opened: <url> (session verify-ok-counter)
+exit 0
+## the counter starts at 0
+$ trellis drive web snapshot --session verify-ok-counter
+| - 'button "Count: 0" [ref=e2]'
+exit 0
+## click the counter
+$ trellis drive web click #count --session verify-ok-counter
+| ok: click #count
+exit 0
+## one click counts to 1
+$ trellis drive web snapshot --session verify-ok-counter
+| - 'button "Count: 1" [active] [ref=e3]'
+exit 0
+## stop node
+$ node serve.mjs
+killed by SIGTERM
+## close the browser session
+$ trellis drive web close --session verify-ok-counter
+| closed: session verify-ok-counter
+exit 0
+verify drive counter: ok
