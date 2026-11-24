@@ -73,7 +73,5 @@
       "max-depth": 1
     }
   },
-  "cleared": [
-    "max-params"
-  ]
+  "cleared": ["max-params"]
 }

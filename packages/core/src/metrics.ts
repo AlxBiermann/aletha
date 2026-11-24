@@ -147,7 +147,7 @@ export interface BundleFiles {
 }
 
 /** A ticket's bundle in a commit's tree: its issue `N` and the root (`EVIDENCE_ROOTS`) it sits under. */
-export interface BundleAt {
+interface BundleAt {
   readonly issue: number;
   readonly root: string;
 }

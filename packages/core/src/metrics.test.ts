@@ -204,31 +204,41 @@ describe("former evidence root", () => {
     });
     const commits = [
       commit(0, "root"),
-      commit(1, "feat: a (#1)", "", [path(FORMER, 1), path(FORMER, 2)]),
+      commit(1, "feat: a (#1)", "", [path(FORMER, 1), path(FORMER, 2), path(FORMER, 3)]),
       moved(2, "chore: move the root (#2)", 1),
-      moved(3, "chore: move and change (#3)", 2),
+      moved(3, "chore: move and change the record (#3)", 2),
+      moved(4, "chore: move and add a file (#4)", 3),
     ];
+    const three = bundle(3);
     const trees: Record<string, BundleFiles> = {
       [`${sha(1)}:${FORMER}1/`]: bundle(1, [{}], FORMER),
       [`${sha(1)}:${FORMER}2/`]: bundle(2, [{}], FORMER),
+      [`${sha(1)}:${FORMER}3/`]: bundle(3, [{}], FORMER),
       [`${sha(2)}:${FORMER}2/`]: bundle(2, [{}], FORMER),
       [`${sha(2)}:${EVIDENCE_ROOT}1/`]: bundle(1),
-      [`${sha(3)}:${EVIDENCE_ROOT}1/`]: bundle(1),
       [`${sha(3)}:${EVIDENCE_ROOT}2/`]: bundle(2, [{ claim: "it works, reworded" }]),
+      [`${sha(3)}:${FORMER}3/`]: bundle(3, [{}], FORMER),
+      // The same `evidence.json`, and the folder gained a review record.
+      [`${sha(4)}:${EVIDENCE_ROOT}3/`]: {
+        ...three,
+        entries: [...three.entries, { name: "review.json", isFile: true }],
+      },
     };
     const read = (at: string, dir: string) => trees[`${at}:${dir}`] ?? null;
     const columns = (roots: readonly string[]) =>
       changeRows(commits, read, roots).map((r) => [r.pr, r.evidence, r.evidenceIssues]);
     expect(columns(BOTH)).toEqual([
-      [1, "yes", [1, 2]],
+      [1, "yes", [1, 2, 3]],
       [2, "no", []],
       [3, "yes", [2]],
+      [4, "yes", [3]],
     ]);
-    // Only the current root: the change that added the bundles loses them to the move.
+    // Only the current root: the change that added the bundles loses them to the moves.
     expect(columns([EVIDENCE_ROOT])).toEqual([
       [1, "no", []],
       [2, "yes", [1]],
       [3, "yes", [2]],
+      [4, "yes", [3]],
     ]);
   });
 });
