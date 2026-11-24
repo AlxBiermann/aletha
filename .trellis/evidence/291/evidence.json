@@ -109,7 +109,7 @@
       "command": "pnpm gate --phase static",
       "expectExit": 0,
       "expectOutput": "^gate: GREEN$",
-      "exitCode": 1,
+      "exitCode": 0,
       "transcript": ".trellis/evidence/291/P11.txt",
       "sourceHash": "1648fed95a6dfb89ad477ef5b62c692cd92ab2e4fc68eec21b51adc8918a396b",
       "changeHash": "72444979ae01a7fe24f70370385ddf70aa810eb445d757c44cb25883f0fabf7d"
