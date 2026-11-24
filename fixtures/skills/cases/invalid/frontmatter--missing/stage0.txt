@@ -1,0 +1,1 @@
+no-frontmatter/SKILL.md: must start with a `---` frontmatter line

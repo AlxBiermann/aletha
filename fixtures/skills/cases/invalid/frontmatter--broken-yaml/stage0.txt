@@ -1,0 +1,1 @@
+broken-yaml/SKILL.md: line 3: expected `key: value`, got "this line is no key and value"

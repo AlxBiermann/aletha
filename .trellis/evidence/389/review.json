@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 389,
+  "reviewer": "omp task subagent Ticket389.Review389 (rounds at aec0a58, 7c8d47f, 49b331e)",
+  "changedHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 133,
+      "summary": "`existsSync` follows links, so when `.agents/skills` is a link that does not resolve, the default run prints `skills ok: no .agents/skills directory` and exits 0. That contradicts the feature map's 'a link that does not resolve is reported' and fails open once #398 swaps the gate row; check with `lstatSync(target, { throwIfNoEntry: false })` and refuse a dangling link.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 120,
+      "summary": "An existing but empty skills directory passes with `skills ok: 0 skill(s)`, a check that did nothing (checklist 7; Stage 0 does the same). Refuse 0 skills, or record the parity decision in the feature map's Gotchas and in #398.",
+      "resolution": "wontfix: parity with Stage 0's `0 skills ok` (an empty folder is a valid repository state; refusing it would make the #398 swap stricter than the row it replaces); recorded in the feature map's Gotchas and in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 68,
+      "summary": "A `SKILL.md` that is a directory passes `existsSync`, then `readFileSync` throws an uncaught EISDIR with a stack trace. Check `statSync(realFile).isFile()` and report a finding instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 60,
+      "summary": "A `SKILL.md` link that does not resolve is reported as `missing SKILL.md` rather than as a link that does not resolve. Use `lstat` there so the message names the link, as `linkFindings` does for folders.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/skills/cases/README.md",
+      "line": 28,
+      "summary": "The Differences list and the cases cover only folded (`>`) descriptions. The product also accepts a multi-line literal (`|`) description that Stage 0 refuses; add a case such as `valid/description-literal` with its `stage0.txt` and a README line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/skill.ts",
+      "line": 99,
+      "summary": "The product now accepts block-scalar descriptions but still says `frontmatter needs a single-line description`. Keep it while Stage 0 parity is pinned, but note it for #427/#398 to reword.",
+      "resolution": "ticket:#427"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/skill.ts",
+      "line": 72,
+      "summary": "`bodyLineCount` works out the closing `---` again instead of taking the parser's `bodyStart`, so it can drift if the parser's closing rule changes. Already planned: #427's `readFrontmatter` export should return the body start.",
+      "resolution": "ticket:#427"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/skill.ts",
+      "line": 57,
+      "summary": "Placeholder findings are dropped by matching the message prefix `placeholder \"`, which ties this module to the wording in `feature-map.ts` (it fails closed today). With #427, filter on a structured kind instead.",
+      "resolution": "ticket:#427"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 15,
+      "summary": "`SKILLS_DIR = \".agents/skills\"` is now defined a third time (also `packages/cli/src/map/files.ts:4` and `packages/cli/src/verify-skill/target.ts:8`), and `repositoryRoot` nearly repeats `metrics/git.ts`'s `repoRoot`. Define the constant once, for example in core next to `SKILL_FILE`.",
+      "resolution": "wontfix: cli modules reach each other only through their index; moving the constant into core would change `map/` and `verify-skill/` (#369 in flight) for one string"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/skill.ts",
+      "line": 15,
+      "summary": "`SKILL_NAME`, `SKILL_NAME_MAX`, `SKILL_DESCRIPTION_MAX`, `SKILL_USE_WHEN`, `SKILL_BODY_MAX_LINES` and `SkillInput` are exported through `export *` with no importer outside the module (checklist 14). Keep them private until #427 imports them, or mention them in #427.",
+      "resolution": "ticket:#427"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/skills-lint.mjs",
+      "line": 76,
+      "summary": "`driveCases` checks `expected.txt` lines by substring (`includes`), so an extra finding or a wrong path prefix would still pass. Use `expectExact` with the expected lines plus the summary line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 147,
+      "summary": "`lstatSync(target, { throwIfNoEntry: false })` still throws ENOTDIR, so `trellis skills lint README.md/x` now crashes with an uncaught stack trace, where aec0a58's `existsSync` refused it with `cannot read …: no such folder`. Catch ENOTDIR (for example an `lstatOrNull` helper that returns null on ENOENT and ENOTDIR) and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 147,
+      "summary": "The dangling-link fix only covers `.agents/skills` itself: when `.agents` is a link that does not resolve, the default run still passes with `skills ok: no .agents/skills directory` and exit 0. Before passing because the default directory is missing, also `lstat` `root/.agents` and refuse a dangling link there (or check each part of the path), and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/skills/lint.ts",
+      "line": 179,
+      "summary": "When `.agents` is a regular file, or a link that resolves to a file, `danglingLink` stops at the ENOTDIR, so the default run still passes with `skills ok: no .agents/skills directory` and exit 0 (reproduced). This matches Stage 0's existsSync. Either refuse a non-folder on the path to the default directory, as for a dangling link, or note this pass in the feature map's Gotchas next to the empty-directory note.",
+      "resolution": "wontfix: parity with Stage 0 (`existsSync` is false there too): a file named `.agents` holds no skills directory, so there is nothing to lint, unlike a dangling link that hides one"
+    }
+  ]
+}

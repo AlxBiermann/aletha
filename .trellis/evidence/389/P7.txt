@@ -1,0 +1,2 @@
+.agents/skills/outside: symlink to ../../.. points out of the repository; put the skill itself here
+skills lint: 1 finding(s) in 5 skill(s)

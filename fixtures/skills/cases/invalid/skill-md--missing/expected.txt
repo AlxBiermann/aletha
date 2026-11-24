@@ -1,0 +1,1 @@
+no-skill-file: missing SKILL.md
