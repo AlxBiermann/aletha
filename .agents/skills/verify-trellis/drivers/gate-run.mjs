@@ -230,6 +230,33 @@ function nodeCheck(id, script, fix) {
   return { id, run: `node -e ${JSON.stringify(script)}`, ...(fix ? { fix } : {}) };
 }
 
+/** A status line's seconds, as `--durations` appends them: `✔ id (1.2 s)`. */
+const SECONDS = / \((\d+\.\d) s\)$/;
+
+/**
+ * `args` once more with `--durations`: the same exit code, every status line (the lines before the
+ * first blank one) ends with its seconds, those of the `zero` ids (skipped or not run) with
+ * `(0.0 s)`, and without the seconds the output is `plain`, the report without the flag.
+ */
+function expectDurations({ label, args, cwd, exit, plain, zero = [] }) {
+  const timed = [...args, "--durations"];
+  const { code, out } = trellis(timed, cwd);
+  console.log(`## ${label}\n$ trellis ${timed.join(" ")}   (cwd: temp copy)\n${out}exit ${code}`);
+  const problems = code === exit ? [] : [`expected exit ${exit}, got ${code}`];
+  for (const line of out.slice(0, out.indexOf("\n\n")).split("\n")) {
+    const seconds = SECONDS.exec(line)?.[1];
+    if (seconds === undefined) problems.push(`no seconds on "${line}"`);
+    else if (zero.includes(line.split(" ")[1]) && seconds !== "0.0") {
+      problems.push(`expected (0.0 s) on "${line}"`);
+    }
+  }
+  if (out.replace(new RegExp(SECONDS.source, "gm"), "") !== plain) {
+    problems.push("without the seconds the output differs from the report without --durations");
+  }
+  if (problems.length > 0) throw new DriveFailure(`${label}: ${problems.join("; ")}`);
+  console.log("ok\n");
+}
+
 /** `slow.json`: `slow` waits 30 s in a 1-second budget, so `after` never starts. */
 const SLOW_REPORT = [
   "✖ slow",
@@ -285,6 +312,14 @@ function driveChanged() {
       cwd: dir,
       exit: 1,
       out: CHANGED_REPORT,
+    });
+    expectDurations({
+      label: "--durations with --changed: a skipped check shows (0.0 s)",
+      args,
+      cwd: dir,
+      exit: 1,
+      plain: CHANGED_REPORT,
+      zero: ["code"],
     });
     expectExact({
       label: "--changed with a base that does not resolve is refused, not run in full",
@@ -464,6 +499,13 @@ function driveRoot() {
       exit: 0,
       out: "✔ judged-tree\n\ngate: GREEN\n",
     });
+    expectDurations({
+      label: "--durations with --root, --phase and --only",
+      args: [...args, "--root", "root-tree", "--phase", "exec", "--only", "judged-tree"],
+      cwd: dir,
+      exit: 0,
+      plain: "✔ judged-tree\n\ngate: GREEN\n",
+    });
     expectExact({
       label: "the judged tree's own .trellis/gate.json is never read",
       args: ["gate", "run", "--root", "root-tree"],
@@ -500,6 +542,20 @@ export default function drive() {
       cwd: dir,
       exit: 1,
       out: RED_REPORT,
+    });
+    expectDurations({
+      label: "--durations: each check's line ends with its seconds; the rest is unchanged",
+      args: ["gate", "run", "--config", "green.json"],
+      cwd: dir,
+      exit: 0,
+      plain: "✔ always-green\n\ngate: GREEN\n",
+    });
+    expectDurations({
+      label: "--durations on a red gate: same exit code, details and last line",
+      args: ["gate", "run", "--config", "red.json"],
+      cwd: dir,
+      exit: 1,
+      plain: RED_REPORT,
     });
     expectRun({
       label: "an invalid config is refused with its key path",
@@ -560,6 +616,14 @@ export default function drive() {
       cwd: dir,
       exit: 1,
       out: SLOW_REPORT,
+    });
+    expectDurations({
+      label: "--durations on a timed-out check and one not run, which shows (0.0 s)",
+      args: ["gate", "run", "--config", "slow.json"],
+      cwd: dir,
+      exit: 1,
+      plain: SLOW_REPORT,
+      zero: ["after"],
     });
     driveBuiltinSchema(dir);
     drivePhases(dir);

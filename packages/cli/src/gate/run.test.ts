@@ -169,6 +169,17 @@ describe("trellis gate run", () => {
     });
   });
 
+  it("durations: --durations ends each check's line with its seconds and changes nothing else", () => {
+    const plain = gateRun(["--config", "fixtures/gate/red.json"]);
+    const timed = gateRun(["--config", "fixtures/gate/red.json", "--durations"]);
+    expect(timed.code).toBe(1);
+    expect(timed.stderr).toBe("");
+    expect(timed.stdout).toMatch(/^✔ always-green \(\d+\.\d s\)\n✖ always-red \(\d+\.\d s\)\n\n/);
+    // Without the seconds the report is the one without the flag, last line included.
+    expect(timed.stdout.replace(/ \(\d+\.\d s\)$/gm, "")).toBe(plain.stdout);
+    expect(timed.stdout).toMatch(/\ngate: RED \(always-red\)\n$/);
+  });
+
   it("refuses an invalid config on stderr, naming each key path", () => {
     const result = gateRun(["--config", "fixtures/gate/invalid.json"]);
     expect(result.code).toBe(1);
@@ -965,7 +976,12 @@ interface Stage0Check {
 }
 type Phase = "static" | "exec";
 const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")).href)) as {
-  runGate: (options: { checks: Stage0Check[]; root: string }) => { report: string; green: boolean };
+  runGate: (options: {
+    checks: Stage0Check[];
+    root: string;
+    durations?: boolean;
+    clock?: () => number;
+  }) => { report: string; green: boolean };
   CHECKS: (Stage0Check & { phase: Phase })[];
   selectChecks: (options: { only: string[] | null; phase: Phase }) => {
     checks?: Stage0Check[];
@@ -973,6 +989,16 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")
   };
   parseArgs: (argv: string[], cwd?: string) => { error?: string; root?: string };
 };
+
+/** A clock that returns `readings` (milliseconds) one per call and fails when read once more. */
+function clockOf(...readings: number[]): () => number {
+  let next = 0;
+  return () => {
+    const reading = readings[next++];
+    if (reading === undefined) throw new Error(`clock read ${String(next)} times`);
+    return reading;
+  };
+}
 
 const numbered = (count: number) =>
   Array.from({ length: count }, (_, i) => `line ${String(i + 1)}`).join("\n");
@@ -1085,6 +1111,83 @@ describe("report parity with Stage 0 (tools/gate/run.mjs)", () => {
       }),
     );
     expect(result.report).toMatch(/^✔ green\n– skipped \(no changed files\)\n✖ slow\n✖ unrun\n/);
+  });
+
+  it("durations: renders passing, skipped, red, timed-out and unrun checks like Stage 0's --durations, with a fixed clock", async () => {
+    const repo = makeRepo("durations-budget", { "a.md": "a\n" });
+    const file = config("durations-budget", [
+      { id: "green", run: "exit 0" },
+      { id: "skipped", files: ["nothing/**"], run: "exit 1" },
+      { id: "red", run: "printf 'red output\\n'; exit 1", fix: "fix red" },
+      { id: "slow", run: "sleep 30" },
+      { id: "unrun", run: "exit 0" },
+    ]);
+    // Read as each check starts and ends; never for a skipped or an unrun check, which show 0.0 s.
+    const clock = clockOf(1000, 13340, 20000, 21000, 30000, 33049);
+    const options = {
+      cwd: repo,
+      env: ENV,
+      changed: true,
+      budgetSeconds: 3,
+      durations: true,
+      clock,
+    };
+    const result = await runGate(file, options);
+    const fail = (output: string) => () => ({ status: "fail" as const, output });
+    // Stage 0 reads its clock around every check; the same seconds per check.
+    const stage0Clock = clockOf(0, 12340, 0, 0, 20000, 21000, 30000, 33049, 0, 0);
+    expect(result).toEqual(
+      stage0.runGate({
+        root: repo,
+        durations: true,
+        clock: stage0Clock,
+        checks: [
+          { id: "green", fix: null, run: () => ({ status: "pass" }) },
+          {
+            id: "skipped",
+            fix: null,
+            run: () => ({ status: "skip", reason: "no changed files" }),
+          },
+          { id: "red", fix: "fix red", run: fail("red output") },
+          {
+            id: "slow",
+            fix: BUDGET_FIX.slice("fix: ".length),
+            run: fail("timed out after the gate's budget of 3 s"),
+          },
+          { id: "unrun", fix: null, run: fail("not run: the gate's budget of 3 s was spent") },
+        ],
+      }),
+    );
+    expect(result.report).toMatch(
+      /^✔ green \(12\.3 s\)\n– skipped \(no changed files\) \(0\.0 s\)\n✖ red \(1\.0 s\)\n✖ slow \(3\.0 s\)\n✖ unrun \(0\.0 s\)\n\n✖ red\n/,
+    );
+    expect(result.report).toMatch(/\n\ngate: RED \(red, slow, unrun\)$/);
+  });
+
+  it("durations: keeps the selection of --root, --phase, --only and --changed", async () => {
+    const repo = makeRepo("durations-root", { "a.md": "a\n" });
+    writeFileSync(join(repo, "a.md"), "changed\n");
+    const file = config("durations-root", [
+      // `a.md` exists only in the judged tree, not in the caller's directory.
+      { id: "tree", phase: "static", files: ["a.md"], run: "test -f a.md" },
+      { id: "unchanged", phase: "static", files: ["nothing/**"], run: "exit 1" },
+      { id: "exec", phase: "exec", run: "exit 1" },
+      { id: "unlisted", phase: "static", run: "exit 1" },
+    ]);
+    const result = await runGate(file, {
+      cwd: SCRATCH,
+      root: repo,
+      env: ENV,
+      phase: "static",
+      only: ["tree", "unchanged", "exec"],
+      changed: true,
+      durations: true,
+      clock: clockOf(500, 800),
+    });
+    expect(result).toEqual({
+      report: "✔ tree (0.3 s)\n– unchanged (no changed files) (0.0 s)\n\ngate: GREEN",
+      green: true,
+    });
   });
 
   it("selects a phase like Stage 0, with and without --only, and refuses in its words", async () => {
