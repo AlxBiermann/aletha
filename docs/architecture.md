@@ -16,6 +16,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [module-map.md](architecture/module-map.md): Module map, PRD module to code; dependency-cruiser presets.
 - [packages.md](architecture/packages.md): Packages and dependency rules.
 - [repo-contracts.md](architecture/repo-contracts.md): Repo contracts (the table of contract files and schemas), Review records, Evidence artifacts, Merging the correction queue.
+- [verify-skill.md](architecture/verify-skill.md): Verify skill (V-1): the contract of a generated `verify-<app>` skill, `trellis verify lint`, what the later V-1 tickets build on.
 - [correction-loop.md](architecture/correction-loop.md): Correction loop: signal, `unclassified` entry, class, proposal; Occurrences, Proposal file, Proving the check.
 - [correction-github.md](architecture/correction-github.md): GitHub review signals (`trellis correct fetch`), Collecting the snapshot (`collect --github`).
 - [ticket-tracker.md](architecture/ticket-tracker.md): Ticket tracker: adapters, labels, Ticket `## Scope`, Migration, API cost.

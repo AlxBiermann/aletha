@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/SKILL.md:39 placeholder "<command>"
+verify lint: 1 finding(s) in verify-ok

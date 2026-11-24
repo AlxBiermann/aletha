@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/drivers/extra.mjs: no feature map features/extra.md; add the map (format in features/README.md) or remove the driver
+verify lint: 1 finding(s) in verify-ok
