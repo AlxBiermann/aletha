@@ -23,10 +23,15 @@ status: verified
   lowercase hex characters, written by `tools/evidence.mjs`) is accepted and kept as read; the
   product neither writes nor compares it (#192).
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
-  the command with bash at the repo root, stderr interleaved, in the proof environment (no GitHub
-  tokens, `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1`), writes the transcript,
-  replaces or adds the run, and records `exitCode` and `sourceHash`. Exit 0 exactly when the exit
-  code is the expected one and the output regex (if any) matches the ANSI-stripped output.
+  the command with bash at the repo root, stderr interleaved, in the proof environment, the same
+  as Stage 0's: the parent's without `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and
+  `GITHUB_ENTERPRISE_TOKEN` (exact, case-sensitive names), with
+  `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` whatever the parent sets (a path that
+  cannot hold a file, so a proof cannot mint an App token, not even from the default config under
+  `HOME`), `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`; `rerun` uses the
+  same environment. It writes the transcript, replaces or adds the run, and records `exitCode` and
+  `sourceHash`. Exit 0 exactly when the exit code is the expected one and the output regex (if
+  any) matches the ANSI-stripped output.
 - `evidence rerun` runs every stored command again and rewrites exit codes, transcripts and source
   hashes; exit 1 when a run no longer passes.
 - `evidence rerun --check` writes nothing; exit 1 when a run no longer passes or its `sourceHash`

@@ -76,6 +76,52 @@ describe("parseGateConfig", () => {
   });
 });
 
+describe("parseGateConfig: autofix", () => {
+  const fixable = { id: "format", run: "prettier --check .", autofix: "prettier --write ." };
+
+  it("autofix: accepts it on a run check, next to fix, files, changed and phase, and keeps it", () => {
+    const input = {
+      schema: 1,
+      checks: [
+        {
+          ...fixable,
+          fix: "pnpm gate --fix",
+          files: ["**"],
+          changed: "x {files}",
+          phase: "static",
+        },
+        test,
+      ],
+    };
+    const parsed = parseGateConfig(input);
+    expect(parsed).toEqual(input);
+    expect(parsed.checks[0]).toHaveProperty("autofix", "prettier --write .");
+  });
+
+  it("autofix: refuses blank text, a NUL byte and a non-string at its key path", () => {
+    expect(issuesOf({ schema: 1, checks: [lint, { ...fixable, autofix: " \n" }] })).toEqual([
+      "checks.1.autofix: must not be blank",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...fixable, autofix: "true\0rm -rf" }] })).toEqual([
+      "checks.0.autofix: must not contain a NUL byte",
+    ]);
+    expect(issuesOf({ schema: 1, checks: [{ ...fixable, autofix: ["prettier"] }] })[0]).toMatch(
+      /^checks\.0\.autofix: /,
+    );
+  });
+
+  it("autofix: refuses it on a built-in check (use)", () => {
+    const check = { id: "feature-map", use: "trellis/map-lint", autofix: "true" };
+    expect(issuesOf({ schema: 1, checks: [check] })).toEqual([
+      "checks.0.autofix: not allowed with use; only a run check has an autofix command",
+    ]);
+  });
+
+  it("autofix: plans the check's run, never its autofix", () => {
+    expect(planCheck(fixable)).toEqual({ command: "prettier --check ." });
+  });
+});
+
 describe("parseGateConfig: files, changed and budgetSeconds", () => {
   const docs = {
     id: "docs",

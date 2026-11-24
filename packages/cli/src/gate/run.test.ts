@@ -965,6 +965,184 @@ describe("budget", () => {
   });
 });
 
+describe("--fix", () => {
+  const dir = join(SCRATCH, "fix");
+  mkdirSync(dir);
+
+  /** A new directory under the describe's own. */
+  const fresh = (name: string) => {
+    const sub = join(dir, name);
+    mkdirSync(sub);
+    return sub;
+  };
+
+  /** Check `id` is green once `<id>.fixed` exists; its autofix logs `id` to `order.txt`, then creates it. */
+  const fixable = (id: string, extra: object = {}) => ({
+    id,
+    run: `test -f ${id}.fixed`,
+    autofix: `echo ${id} >> order.txt && touch ${id}.fixed`,
+    ...extra,
+  });
+
+  const REFUSAL = "gate: --fix writes the tree it judges; run it without --root";
+
+  it("--fix: runs every autofix in file order before the first check, in the cwd with the checks' environment; the report shows none of it", async () => {
+    const cwd = fresh("order");
+    const file = config("fix-order", [
+      fixable("a", { autofix: "echo a >> order.txt && touch a.fixed; echo noisy; exit 3" }),
+      { id: "before", run: "test -f b.fixed" },
+      fixable("b"),
+      {
+        id: "env",
+        run: "exit 0",
+        autofix: 'echo "$TRELLIS_GATE_ROOT $TRELLIS_GATE_JUDGE $NO_COLOR" > env.txt',
+      },
+    ]);
+    expect(await runGate(file, { cwd, env: ENV, fix: true })).toEqual({
+      report: "✔ a\n✔ before\n✔ b\n✔ env\n\ngate: GREEN",
+      green: true,
+      fixes: 3,
+    });
+    expect(readFileSync(join(cwd, "order.txt"), "utf8")).toBe("a\nb\n");
+    expect(readFileSync(join(cwd, "env.txt"), "utf8")).toBe(`${cwd} ${cwd} 1\n`);
+  });
+
+  it("--fix: runs only the autofix of the checks --only and --phase select", async () => {
+    const checks = [fixable("a"), fixable("b", { phase: "static" }), fixable("c")];
+    const file = config("fix-select", checks);
+    const only = fresh("only");
+    const named = await runGate(file, { cwd: only, env: ENV, fix: true, only: ["c", "b"] });
+    expect(named.report).toBe("✔ b\n✔ c\n\ngate: GREEN");
+    expect(readFileSync(join(only, "order.txt"), "utf8")).toBe("b\nc\n");
+    const phase = fresh("phase");
+    const exec = await runGate(file, { cwd: phase, env: ENV, fix: true, phase: "exec" });
+    expect(exec.report).toBe("✔ a\n✔ c\n\ngate: GREEN");
+    expect(readFileSync(join(phase, "order.txt"), "utf8")).toBe("a\nc\n");
+  });
+
+  it("--fix: an autofix that fails or cannot run is ignored; its check decides, as without --fix", async () => {
+    const file = config("fix-failing", [
+      { id: "broken", run: "test -f never", fix: "repair it", autofix: "echo oops; exit 9" },
+      { id: "missing", run: "exit 0", autofix: "no-such-command-anywhere" },
+    ]);
+    const cwd = fresh("failing");
+    const fixed = await runGate(file, { cwd, env: ENV, fix: true });
+    expect(fixed).toEqual({
+      report: "✖ broken\n✔ missing\n\n✖ broken\n(no output)\nfix: repair it\n\ngate: RED (broken)",
+      green: false,
+      fixes: 2,
+    });
+    const { report, green } = fixed;
+    expect({ report, green }).toEqual(await runGate(file, { cwd, env: ENV }));
+  });
+
+  it("--fix: without it no autofix runs and the report is byte for byte the one without autofix, also with --durations", async () => {
+    const red = { id: "red", run: "test -f red.fixed", fix: "trellis gate run --fix" };
+    const zero = { id: "zero", run: "exit 0" };
+    const plain = config("fix-plain", [red, zero]);
+    const unused = config("fix-unused", [
+      { ...red, autofix: "touch red.fixed" },
+      { ...zero, autofix: "touch zero.fixed" },
+    ]);
+    const cwd = fresh("without");
+    for (const durations of [false, true]) {
+      const run = (file: string) =>
+        runGate(file, { cwd, env: ENV, durations, clock: clockOf(0, 1500, 2000, 2250) });
+      const expected = await run(plain);
+      expect(expected.green).toBe(false);
+      expect(await run(unused)).toEqual(expected);
+    }
+    expect(existsSync(join(cwd, "red.fixed")) || existsSync(join(cwd, "zero.fixed"))).toBe(false);
+    const cli = gateRun(["--config", unused], cwd);
+    expect(cli).toEqual(gateRun(["--config", plain], cwd));
+    expect(cli.stdout).toBe(
+      "✖ red\n✔ zero\n\n✖ red\n(no output)\nfix: trellis gate run --fix\n\ngate: RED (red)\n",
+    );
+  });
+
+  it("--fix: refused with --root before anything runs, also when the root is no directory", async () => {
+    const cwd = fresh("root");
+    const file = config("fix-root", [fixable("a")]);
+    expect(await refusalOf(file, { cwd, root: ".", fix: true })).toBe(REFUSAL);
+    expect(await refusalOf(file, { cwd, root: "missing", fix: true })).toBe(REFUSAL);
+    expect(gateRun(["--config", file, "--fix", "--root", "."], cwd)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: `${REFUSAL}\n`,
+    });
+    expect(existsSync(join(cwd, "order.txt"))).toBe(false);
+    expect(gateRun(["--config", file, "--fix"], cwd)).toEqual({
+      code: 0,
+      stdout: "✔ a\n\ngate: GREEN\n",
+      stderr: "",
+    });
+  });
+
+  it("--fix: with no autofix among the selected checks, says so on stderr; the report is unchanged", async () => {
+    const cwd = fresh("none");
+    const file = config("fix-none", [fixable("a"), { id: "plain", run: "exit 0" }]);
+    expect(await runGate(file, { cwd, env: ENV, fix: true, only: ["plain"] })).toEqual({
+      report: "✔ plain\n\ngate: GREEN",
+      green: true,
+      fixes: 0,
+    });
+    expect(gateRun(["--config", file, "--fix", "--only", "plain"], cwd)).toEqual({
+      code: 0,
+      stdout: "✔ plain\n\ngate: GREEN\n",
+      stderr: "gate: --fix: no selected check has an autofix command; nothing was repaired\n",
+    });
+    expect(existsSync(join(cwd, "order.txt"))).toBe(false);
+  });
+
+  it("--fix: a hanging autofix is killed with its process group when the budget ends; no check runs", async () => {
+    const cwd = fresh("hang");
+    const file = config("fix-hang", [
+      { id: "first", run: "exit 0" },
+      { id: "hangs", run: "exit 0", autofix: "echo started; sleep 300 & echo $! > fix.pid; wait" },
+      fixable("later"),
+    ]);
+    const started = performance.now();
+    const run = await runGate(file, { cwd, env: ENV, fix: true, budgetSeconds: 2 });
+    expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
+    const { report, green, fixes } = run;
+    expect(green).toBe(false);
+    expect(fixes).toBe(1); // the fix of `later` never starts
+    expect(report).toBe(
+      [
+        "✖ first",
+        "✖ hangs",
+        "✖ later",
+        "",
+        "✖ first",
+        "not run: the gate's budget of 2 s was spent",
+        "",
+        "✖ hangs",
+        "not run: its autofix timed out after the gate's budget of 2 s",
+        'fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)',
+        "",
+        "✖ later",
+        "not run: the gate's budget of 2 s was spent",
+        "",
+        "gate: RED (first, hangs, later)",
+      ].join("\n"),
+    );
+    expect(existsSync(join(cwd, "order.txt"))).toBe(false);
+    await gone(Number(readFileSync(join(cwd, "fix.pid"), "utf8")));
+  });
+
+  it("--fix: with --changed, a check --changed skips still gets its autofix", async () => {
+    const repo = makeRepo("fix-changed", { "README.md": "# x\n" });
+    const file = config("fix-changed", [fixable("docs", { files: ["*.md"], run: "exit 0" })]);
+    const run = await runGate(file, { cwd: repo, env: ENV, fix: true, changed: true });
+    expect(run).toEqual({
+      report: "– docs (no changed files)\n\ngate: GREEN",
+      green: true,
+      fixes: 1,
+    });
+    expect(existsSync(join(repo, "docs.fixed"))).toBe(true);
+  });
+});
+
 // Stage 0 imported by URL, as agent-paths-cases.test.ts does: tools/ is untyped ESM outside the
 // TypeScript project (and never imports packages/), so a static import cannot be typed.
 type Stage0Result =

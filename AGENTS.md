@@ -30,7 +30,7 @@ standalone clone with `--container --clone <dir>` (tier isolated);
 
 Proceed without asking. Stop with `node tools/ticket.mjs block <N> "<question>"` only for: deleting
 data or history, publishing packages, changing repo settings or secrets, or a conflict between ticket
-and PRD that changes scope.
+and PRD that changes scope; and when the stop hook's third red round tells you to hand over.
 
 ## Commands
 
@@ -69,7 +69,7 @@ skills, not here.
 | No high or critical advisory in the dependencies                                                                                                                             | `ci:audit`                                                                                                 |
 | Reference fixtures build and start on a clean runner                                                                                                                         | `ci:fixtures`                                                                                              |
 | `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal                                                                                                | `gate:lint`                                                                                                |
-| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop` `.trellis/gate.json` `tools/vendor/trellis.mjs`                                                |
+| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate until the stop hook's third red round tells it to hand over with `ticket.mjs block`         | `hook:stop` `.trellis/gate.json` `tools/vendor/trellis.mjs`                                                |
 | No push on a red gate; no direct push to main                                                                                                                                | `.githooks/pre-push` `ci:gate`                                                                             |
 | No force-push, `--no-verify`, or manual `gh pr merge`                                                                                                                        | `hook:command-guard`                                                                                       |
 | No `gh auth` login, logout, switch, setup-git, token, refresh; no setting `GH_CONFIG_DIR` or tokens                                                                          | `hook:command-guard` `tools/identity/bin/gh`                                                               |

@@ -24,6 +24,10 @@ const BUDGET_FIX =
 const BUILTIN_BUDGET_FIX =
   'raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full';
 
+/** The same for a check whose `autofix` ran out of the budget under `--fix`. */
+const AUTOFIX_BUDGET_FIX =
+  'make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)';
+
 /** What a check needs to run: where, with which environment, and until when. */
 interface ExecContext {
   readonly cwd: string;
@@ -37,6 +41,15 @@ interface ExecContext {
 export function notRun(id: string, budgetSeconds: number): CheckResult {
   const reason = `not run: the gate's budget of ${String(budgetSeconds)} s was spent`;
   return { id, status: "fail", output: "", reason };
+}
+
+/**
+ * A check after its own `autofix` ran out of the gate's budget (`gate run --fix`): red, never
+ * started, the reason naming the fix that was killed.
+ */
+export function fixTimedOut(id: string, budgetSeconds: number): CheckResult {
+  const reason = `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`;
+  return { id, status: "fail", output: "", reason, fix: AUTOFIX_BUDGET_FIX };
 }
 
 /**

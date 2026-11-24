@@ -5,6 +5,8 @@ import {
   occurrencesText,
   parseCorrectionProposal,
   proposalQueueVerdict,
+  squashCloseProblem,
+  squashMergeOf,
 } from "./index.ts";
 import type { Correction, CorrectionProposal } from "./index.ts";
 
@@ -179,5 +181,84 @@ describe("proposalQueueVerdict", () => {
   it("writes one occurrence in the singular and zero without a list", () => {
     expect(occurrencesText([])).toBe("0 occurrences");
     expect(occurrencesText([{ key: "#1", label: "#1" }])).toBe("1 occurrence (#1)");
+  });
+});
+
+const withPull = (pullRequest: unknown) => ({
+  ...valid,
+  failsAt: { ...valid.failsAt, pullRequest },
+});
+
+describe("failsAt.pullRequest", () => {
+  it("accepts a pull request number with the bundle that carries its commits", () => {
+    const proposal = withPull({ number: 7, bundle: "fixtures/pr-7.bundle" });
+    expect(parseCorrectionProposal(proposal)).toEqual(proposal);
+    expect(parseCorrectionProposal(valid).failsAt.pullRequest).toBeUndefined();
+  });
+
+  it("refuses a number that is not a positive whole number, naming the key path", () => {
+    const message =
+      "failsAt.pullRequest.number: must be a positive whole number: the pull request's number";
+    for (const number of [0, -1, 1.5, "7", null, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(issuesOf(withPull({ number, bundle: "pr.bundle" }))).toEqual([message]);
+    }
+  });
+
+  it("refuses a blank or missing bundle, an unknown key, and a bare number", () => {
+    const blank = "failsAt.pullRequest.bundle: must be a non-blank string";
+    expect(issuesOf(withPull({ number: 7, bundle: " " }))).toEqual([blank]);
+    expect(issuesOf(withPull({ number: 7 }))).toEqual([blank]);
+    expect(issuesOf(withPull({ number: 7, bundle: "b", ref: "x" }))).toEqual([
+      'failsAt.pullRequest: Unrecognized key: "ref"',
+    ]);
+    expect(issuesOf(withPull(7))).toEqual([
+      "failsAt.pullRequest: Invalid input: expected object, received number",
+    ]);
+  });
+});
+
+describe("squashMergeOf", () => {
+  const history = [
+    { sha: "c3", subject: "feat: three (#12)" },
+    { sha: "c2", subject: "feat: two (#7)" },
+    { sha: "c1", subject: "feat: one (#7) and more" },
+    { sha: "c0", subject: "feat: zero (#7)" },
+  ];
+
+  it("finds the newest commit whose subject ends with ( #n ), as a squash merge writes it", () => {
+    expect(squashMergeOf(7, history)).toBe("c2");
+    expect(squashMergeOf(12, history)).toBe("c3");
+  });
+
+  it("finds nothing for another number, a number's prefix, or a number inside the subject", () => {
+    expect(squashMergeOf(1, history)).toBeNull();
+    expect(squashMergeOf(2, history)).toBeNull();
+    expect(squashMergeOf(7, [{ sha: "c1", subject: "feat: one (#7) and more" }])).toBeNull();
+  });
+});
+
+describe("squashCloseProblem", () => {
+  const merge = { number: 7, merge: "c2", message: "feat: two (#7)\n\nCloses #5\n\nmore\n" };
+  const record = (ticket: number) =>
+    `https://github.com/acme/widgets/blob/${SHA}/.trellis/evidence/${String(ticket)}/review.json#finding-1`;
+
+  it("ties a review record finding to the squash merge that closes its ticket", () => {
+    expect(squashCloseProblem(merge, record(5))).toBeNull();
+    expect(
+      squashCloseProblem(merge, `${SHA}:.trellis/evidence/5/review.json#finding-2`),
+    ).toBeNull();
+  });
+
+  it("refuses a squash merge that closes another ticket than the review record's", () => {
+    const problem =
+      'failsAt.pullRequest.number: c2, the squash merge of #7, does not close #6, the ticket of failsAt.source (no line "Closes #6")';
+    expect(squashCloseProblem(merge, record(6))).toBe(problem);
+    expect(squashCloseProblem({ ...merge, message: "Closes #56" }, record(5))).toBe(
+      problem.replaceAll("#6", "#5"),
+    );
+  });
+
+  it("asks nothing of a source that is no review record", () => {
+    expect(squashCloseProblem(merge, `${PR}/3`)).toBeNull();
   });
 });
