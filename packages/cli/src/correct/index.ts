@@ -1,5 +1,6 @@
 import { CORRECTION_SNAPSHOT_PATH, DEFAULT_API_URL, PROPOSALS_DIR } from "@trellis/core";
 import { Command } from "commander";
+import { runCorrectCheck } from "./check.ts";
 import { runCorrect } from "./correct.ts";
 import type { AddOptions, CollectOptions } from "./correct.ts";
 import { runCorrectFetch } from "./fetch.ts";
@@ -13,7 +14,7 @@ const SINCE_HELP =
 const GITHUB_HELP = `snapshot of \`trellis correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 
 /**
- * `trellis correct add|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
+ * `trellis correct add|check|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
  * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
  */
 export function correctCommand(): Command {
@@ -33,6 +34,7 @@ export function correctCommand(): Command {
     .action((options: AddOptions) => {
       process.exitCode = runCorrect("add", options);
     });
+  correct.addCommand(checkCommand());
   correct
     .command("collect")
     .description(
@@ -74,6 +76,18 @@ export function correctCommand(): Command {
       process.exitCode = await runCorrectFetch(options);
     });
   return correct;
+}
+
+/** `trellis correct check [--file <path>]`: the gate's queue rules as one command; never writes. */
+function checkCommand(): Command {
+  return new Command("check")
+    .description(
+      "validate the queue with the rules and messages of the gate check corrections: one `<file>:<line>: <problem>` line per problem and exit 1, or `corrections ok: <n> line(s)`; a missing queue is red; writes nothing",
+    )
+    .option("--file <path>", FILE_HELP)
+    .action((options: { file?: string }) => {
+      process.exitCode = runCorrectCheck(options);
+    });
 }
 
 /**

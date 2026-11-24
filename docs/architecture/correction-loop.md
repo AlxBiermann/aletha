@@ -36,6 +36,16 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
    ticket.
 
+**Checking the queue.** `trellis correct check [--file <path>]` (#388) is the product twin of
+Stage 0's `gate:corrections`: the parser of `core/src/correction.ts` with Stage 0's output, one
+`<file>:<line>: "<key>" <message>` line per problem in file order and exit 1, else
+`corrections ok: <n> line(s)` and exit 0. A missing queue is red with Stage 0's
+`<file> is missing; create it empty`, an empty one green with `0 line(s)`; it never writes.
+`fixtures/corrections/cases.json` holds every refusal Stage 0 has, the missing file included, and
+`cli/src/correct/check.test.ts` requires the same verdict and the same lines from both on every
+case. The gate runs Stage 0 until the built-in `trellis/corrections` (#390) wraps the command and
+the `corrections` row of `.trellis/gate.json` moves to it (#397).
+
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
 lists either, however many entries they have; `correct add` accepts both. Entries `collect` wrote

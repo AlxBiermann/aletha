@@ -39,7 +39,7 @@ import type { GithubSignals, OriginRepo } from "./github.ts";
 const BRANCH = "main";
 
 /** A refusal: its lines go to stderr and the command exits 1. */
-class CorrectFailure extends Error {
+export class CorrectFailure extends Error {
   readonly lines: readonly string[];
 
   constructor(lines: readonly string[]) {
@@ -84,7 +84,7 @@ interface Queue {
   readonly path: string;
 }
 
-function queueAt(file: string | undefined, root?: string): Queue {
+export function queueAt(file: string | undefined, root?: string): Queue {
   if (file !== undefined) return { shown: file, path: resolve(file) };
   const repo = root ?? repoRoot("run it in one, or pass --file <path>");
   return { shown: CORRECTIONS_PATH, path: join(repo, CORRECTIONS_PATH) };

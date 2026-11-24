@@ -1,5 +1,5 @@
-// Driver of features/correct.md: `trellis correct add|collect|report`. Contract: ../SKILL.md.
-import { mkdirSync, readFileSync } from "node:fs";
+// Driver of features/correct.md: `trellis correct add|check|collect|report`. Contract: ../SKILL.md.
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -192,6 +192,12 @@ function driveGithubSnapshot(github) {
   });
 }
 
+/** `correct check` in `dir` exits `exit` and prints exactly `lines`, each on its own line. */
+function expectCheck(label, dir, exit, ...lines) {
+  const out = lines.map((line) => `${line}\n`).join("");
+  expectExact({ label, args: ["correct", "check"], cwd: dir, exit, out });
+}
+
 export default function drive() {
   withFixtures(
     [
@@ -217,6 +223,12 @@ export default function drive() {
         exit: 0,
         out: "missing-evidence 2\n",
       });
+      expectCheck(
+        "check accepts the queue and counts its lines",
+        queue,
+        0,
+        "corrections ok: 5 line(s)",
+      );
       expectRun({
         label: "add appends a second flaky-test entry with today's date",
         args: [
@@ -266,6 +278,9 @@ export default function drive() {
         exit: 0,
         out: `missing-evidence 2\n${TRIAGE_LINE(3)}`,
       });
+      const missing = ".trellis/corrections.jsonl is missing; create it empty";
+      expectCheck("check refuses a missing queue in Stage 0's words", repo, 1, missing);
+      if (existsSync(join(repo, ".trellis"))) throw new DriveFailure("check created the queue");
 
       // Fixed identity and dates give the same SHAs on every drive.
       commitAt(repo, "base", "2020-01-01T10:00:00Z", {});
@@ -289,6 +304,7 @@ export default function drive() {
         ].join("\n"),
       });
       expectStage0AcceptsQueue(repo, ".trellis/corrections.jsonl");
+      expectCheck("check accepts the collected queue", repo, 0, "corrections ok: 2 line(s)");
       expectQueuedNotes(repo, ".trellis/corrections.jsonl", [
         `unclassified workaround comment: ${tag} comment added in src/app.js:2: the API drops the first call`,
         `unclassified revert: Revert "feat: cache"`,
@@ -360,8 +376,14 @@ export default function drive() {
         exit: 1,
         out: named,
       });
+      expectCheck(
+        "check names the line and key in Stage 0's words",
+        invalid,
+        1,
+        '.trellis/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)',
+      );
       if (readFileSync(join(invalid, ".trellis/corrections.jsonl"), "utf8") !== invalidQueue) {
-        throw new DriveFailure("add changed the invalid queue");
+        throw new DriveFailure("add or check changed the invalid queue");
       }
       console.log("## the invalid queue is unchanged\nok\n");
 

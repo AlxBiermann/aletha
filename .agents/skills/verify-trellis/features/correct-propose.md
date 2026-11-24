@@ -4,7 +4,7 @@ covers:
   - "packages/core/src/correction.ts"
   - "packages/cli/src/correct/propose*"
   - "packages/cli/src/correct/index.ts"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -155,7 +155,8 @@ line.
 - A shell's own "not found" text differs (dash on Linux, bash on macOS); the driver's exit-127
   case sends it to `/dev/null` to keep the output exact on both.
 - `packages/cli/src/correct/index.ts` registers every `correct` subcommand: a change to another
-  one's options (as #298's `collect --github`) drifts this map; drive `correct-propose` again. The
+  one's options (as #298's `collect --github`, or the `check` subcommand #388 added) drifts this
+  map; drive `correct-propose` again. The
   entries `collect --github` queues link to a pull request (`…/pull/<n>`, `…#pullrequestreview-…`,
   `…#discussion_r…`), so on github.com all GitHub signals of one pull request are one occurrence;
   links of a GitHub Enterprise Server snapshot are each an occurrence of their own.
