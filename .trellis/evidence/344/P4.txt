@@ -1,0 +1,6 @@
+$ node tools/gate/run.mjs --only codeowners
+✔ codeowners
+
+gate: GREEN
+9:/.agents/skills/*/references/**
+41:/.agents/skills/review-pr/references/** @AlxBiermann

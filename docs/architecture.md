@@ -1089,7 +1089,14 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
     anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
-    holds the repo policy to it, so the shared cases pin this repo's verdicts too.
+    holds the repo policy to it, so the shared cases pin this repo's verdicts too. Since #344
+    `protectedPaths` also names `.agents/skills/review-pr/references/**`, the reviewer's checklist:
+    it lies inside `.agents/skills/*/references/**`, and a protected name inside `agentPaths`
+    wins, so it needs the owner while every other skill's `references/**` stays an agent path.
+    CODEOWNERS renders the owned line after the unowned `/.agents/skills/*/references/**`, so
+    GitHub's last-match rule gives the same answer. A case variant (`.agents/skills/Review-pr/…`)
+    needs a human under the policy (protected patterns ignore case) but is unowned in CODEOWNERS
+    (case sensitive): the class #141 tracks.
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
     one driver per feature of the `verify-trellis` skill, which the protected runner
     `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:
@@ -1584,10 +1591,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   writes a `## Summary` marked as generated instead.
 - **Independent review.** On a ticket branch that changes a file outside `.trellis/evidence/` not
   ending in `.md`, the check `review` requires `.trellis/evidence/<N>/review.json`: a second agent
-  (skill `review-pr`) reviewed the diff with `references/checklist.md`, and the author recorded its
+  (skill `review-pr`) reviewed the diff with `references/checklist.md` (protected since #344, so a
+  PR cannot change the rules of its own review without the owner; a branch that changes the
+  checklist and needs a review is reviewed with `origin/main`'s copy), and the author recorded its
   verdict and findings and resolved every `blocker` and `major` one (`fixed`, `ticket:#<n>` or
-  `wontfix: <reason>`). `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`), the value a
-  proof run records as `changeHash`: only the branch's own changed files (sha256 over
+  `wontfix: <reason>`).
+  `changedHash` is `branchHash` (`tools/lib/source-hash.mjs`), the value a proof run records as
+  `changeHash`: only the branch's own changed files (sha256 over
   `path\0blob-oid\n`, `deleted` for removed files), so a later edit to them, or a merge of `main`
   that changed one of them, makes the review and the proofs stale, while a merge of `main` that
   touched other files does not. `tools/review.mjs` is the one implementation of the record
@@ -2601,11 +2611,13 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
   instruct every later agent session and the lockfile that decides what the gate's tools are need a
   human merge: `AGENTS.md`, `.agents/skills/*/SKILL.md`, every `**/scripts/**` folder (skill
   helpers, package scripts), and `pnpm-lock.yaml`, so every dependency change. Skill references and
-  feature maps stay unprotected. Workspace `packages/*/package.json` files stay unprotected until
-  the separate agent identity (#29): with `--frozen-lockfile` a dependency change in them also
-  changes the protected lockfile, and CI no longer runs their scripts (#45). Since #216 every
-  `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `.pnpmfile.*` at any depth is protected, and so is
-  each reference fixture's `fixtures/reference/*/package.json`: a fixture is its own pnpm
+  feature maps stay unprotected: they instruct, they do not judge. The one exception is the
+  reviewer's checklist, `.agents/skills/review-pr/references/**` (#344): the review that judges a
+  PR applies it, so a PR must not rewrite it alone. Workspace `packages/*/package.json` files stay
+  unprotected until the separate agent identity (#29): with `--frozen-lockfile` a dependency change
+  in them also changes the protected lockfile, and CI no longer runs their scripts (#45). Since #216
+  every `pnpm-lock.yaml`, `pnpm-workspace.yaml` and `.pnpmfile.*` at any depth is protected, and
+  so is each reference fixture's `fixtures/reference/*/package.json`: a fixture is its own pnpm
   workspace, and the `fixtures` job (#161) installs it and runs its `smoke` script. The fixture's
   source, `vite.config.*` and `smoke.mjs` stay agent paths: that job runs them as PR code with a
   read-only token and no secret.
