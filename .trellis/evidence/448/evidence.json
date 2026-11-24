@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 448,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "metrics: a bundle counts under a listed root only (rejecting: root missing, unlisted dir), passes under its own root, counts once under two roots, a move-only commit does not list it",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics.test.ts -t \"former evidence root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P1.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    },
+    {
+      "id": "P2",
+      "claim": "parseEvidenceBundle with a root accepts its transcripts and refuses another root's naming the expected path; without a root a former root's transcripts are refused; EVIDENCE_ROOTS starts with EVIDENCE_ROOT",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/evidence.test.ts -t \"former evidence root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P2.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    },
+    {
+      "id": "P3",
+      "claim": "temp git repo: with both roots every merge keeps its own bundle and the move commit lists none; with only the current root the merges before the move read no and the move claims them",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/changes.test.ts -t \"former evidence root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P3.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    },
+    {
+      "id": "P4",
+      "claim": "temp git repo: a move queues nothing, findings stay with their adding commits, a quoted tag under a former root is skipped, before-then-after and a rewritten queue add nothing new; with only the current root the move takes the findings and the tag is queued",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/correct.test.ts packages/core/src/correction-collect.test.ts -t \"former evidence root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P4.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    },
+    {
+      "id": "P5",
+      "claim": "a review-finding source under a former root and under the current root is one occurrence and one queue source (two with only the current root); review record paths under listed roots only; squashCloseProblem asks Closes #N for a former root's finding",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/correction.test.ts packages/core/src/review.test.ts packages/core/src/correction-proposal.test.ts -t \"former evidence root\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P5.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    },
+    {
+      "id": "P6",
+      "claim": "this repository's real history reads the same with the change as with main's promoted CLI, commit by commit, with at least the 152 merges with evidence of 1168740",
+      "command": "a=$(node tools/vendor/trellis.mjs metrics changes --ref HEAD --format csv | cut -d, -f2,5,6,7); b=$(node packages/cli/src/bin.ts metrics changes --ref HEAD --format csv | cut -d, -f2,5,6,7); [ -n \"$b\" ] && [ \"$a\" = \"$b\" ] && n=$(printf '%s\\n' \"$b\" | awk -F, 'NR > 1 && $2 == \"yes\"' | wc -l | tr -d ' ') && echo \"same evidence columns; $n changes with evidence\" && [ \"$n\" -ge 152 ]",
+      "expectExit": 0,
+      "expectOutput": "^same evidence columns; 1[5-9][0-9] changes with evidence$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/448/P6.txt",
+      "sourceHash": "7d0dfe85f29fcc5dc2e21a41fb77bf0c14d5cfff36fcd995f453b29841c1711b",
+      "changeHash": "35679da85c22dc3fba627fc7ef149d3bb2bcdc7c4ca8a441886ddf6cd34a1d26"
+    }
+  ]
+}
