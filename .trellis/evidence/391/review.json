@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 391,
+  "reviewer": "omp task Ticket391.Review391",
+  "changedHash": "75cf8aedb71d434e9816e508390894973b395032da2e36981b16e8103e30a7cd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/391/summary.md",
+      "line": 20,
+      "summary": "The claim that `gate run`, `hook stop`, `map lint`, `map drift` and `ratchet` run code that \"differs only in\" the named files leaves out `packages/cli/src/program.ts` and `packages/cli/src/verify-skill/index.ts`. Every command, the gate ones included, runs `createProgram()`, which now also builds the `skills` and `verify doctor/drive/host/list/cleanup` command objects. This changes no behaviour, but the claim should name it (\"builds the new commands without running them\") so it is complete.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/391/summary.md",
+      "line": 9,
+      "summary": "\"Every reader of that file goes through the bundle\" is too broad. `tools/gate/gate-json.test.mjs` also reads `.trellis/gate.json`, and its `ROW_KEYS` (`id, phase, run, fix, autofix`) pins every row to the Stage 0 `run` form, so #396–#398 must change that protected test too. Say \"every runner of that file\" instead.",
+      "resolution": "fixed"
+    }
+  ]
+}
