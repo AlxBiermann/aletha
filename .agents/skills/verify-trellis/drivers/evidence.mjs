@@ -40,26 +40,31 @@ process.stdout.write(JSON.stringify({ errors, runs, hash: sourceHash(dir), chang
 `;
 
 /**
- * Throws unless every run's `changeHash` is Stage 0's change key now and, with `wholeTree`, its
- * `sourceHash` Stage 0's `sourceHash` (which any merge of `main` changes).
+ * Throws unless every run's `changeHash` is Stage 0's change key now (with `current: false`: is
+ * not, so Stage 0 judges the run stale too) and, with `wholeTree`, its `sourceHash` Stage 0's
+ * `sourceHash` (which any merge of `main` changes).
  */
-function expectStage0Keys(read, wholeTree) {
+function expectStage0Keys(read, { wholeTree, current }) {
   const keys = [["changeHash", read.change, "tools/lib/change-key.mjs"]];
   if (wholeTree) keys.unshift(["sourceHash", read.hash, "tools/lib/source-hash.mjs"]);
+  const relation = current ? "=" : "≠";
   for (const [key, value, module] of keys) {
-    const differing = read.runs.filter((r) => r[key] !== value).map((r) => r.id);
-    if (differing.length > 0) throw new DriveFailure(`${key} differs from ${module}: ${differing}`);
-    console.log(`${module}: ${value} = ${key} of every run`);
+    const wrong = read.runs.filter((r) => (r[key] === value) !== current).map((r) => r.id);
+    if (wrong.length > 0) {
+      throw new DriveFailure(`${key} of ${wrong} is not ${relation} ${module}'s ${value}`);
+    }
+    console.log(`${module}: ${value} ${relation} ${key} of every run`);
   }
 }
 
 /**
  * Asserts that the Stage 0 reader (`tools/lib/evidence-bundle.mjs`) accepts the bundle the CLI
  * wrote for `issue` in `dir` and that every run's keys are Stage 0's (`expectStage0Keys`; after a
- * merge of `main`, `wholeTree: false` compares only `changeHash`).
+ * merge of `main`, `wholeTree: false` compares only `changeHash`, and `current: false` expects
+ * Stage 0's change key to differ from it).
  * Returns what Stage 0 read: `{ errors, runs: [{ id, sourceHash, changeHash, artifacts }], … }`.
  */
-function expectStage0Accepts(dir, issue, { wholeTree = true } = {}) {
+function expectStage0Accepts(dir, issue, { wholeTree = true, current = true } = {}) {
   console.log(`## Stage 0 reads the bundle the CLI wrote`);
   const modules = [
     "tools/lib/evidence-bundle.mjs",
@@ -82,7 +87,7 @@ function expectStage0Accepts(dir, issue, { wholeTree = true } = {}) {
     throw new DriveFailure(`Stage 0 rejects the bundle: ${read.errors.join("; ") || "missing"}`);
   }
   console.log(`tools/lib/evidence-bundle.mjs: ${read.runs.length} run(s) valid`);
-  expectStage0Keys(read, wholeTree);
+  expectStage0Keys(read, { wholeTree, current });
   console.log("ok\n");
   return read;
 }
@@ -243,6 +248,7 @@ function driveEvidenceMerges(repo, branch) {
       "3 run(s) stale",
     ],
   });
+  expectStage0Accepts(repo, 1, { wholeTree: false, current: false });
 }
 
 /**

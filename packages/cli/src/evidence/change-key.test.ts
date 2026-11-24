@@ -142,6 +142,8 @@ interface Case {
   readonly then: () => void;
   /** Whether the recorded key is still current afterwards. */
   readonly current: boolean;
+  /** Stage 0's trial-merge verdict (`mergeKeepsKey`) where it differs from `current`. */
+  readonly trialMerge?: boolean;
 }
 
 const DOC = "doc.md";
@@ -367,17 +369,67 @@ const CASES: readonly Case[] = [
     },
     current: false,
   },
+  {
+    name: "a submodule gitlink added (no checkout); main edits another file",
+    files: { "other.txt": "other\n" },
+    branch: () => {
+      mkdirSync(join(root, "sub"));
+      gitOk(
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${gitOk("rev-parse", "HEAD").trim()},sub`,
+      );
+    },
+    then: () => {
+      mergeMain(() => {
+        write("other.txt", "other, edited on main\n");
+      });
+    },
+    current: true,
+    // Stage 0's trial merge keys the gitlink by the merged tree (`160000`), its working-tree key
+    // by what is on disk (a directory, so no entry): it predicts stale where both keys stay equal.
+    trialMerge: false,
+  },
+  {
+    name: "250 added files, more than one git batch; main edits another file",
+    files: { "other.txt": "other\n" },
+    branch: () => {
+      mkdirSync(join(root, "many"));
+      for (let i = 0; i < 250; i++) write(`many/f${String(i)}.txt`, `file ${String(i)}\n`);
+    },
+    then: () => {
+      mergeMain(() => {
+        write("other.txt", "other, edited on main\n");
+      });
+    },
+    current: true,
+  },
+  {
+    name: "a regular file turned into a symlink; main edits another file",
+    files: { "a.txt": text(lines(5)), "target.txt": "t\n", "other.txt": "other\n" },
+    branch: () => {
+      rmSync(join(root, "a.txt"));
+      symlinkSync("target.txt", join(root, "a.txt"));
+    },
+    then: () => {
+      mergeMain(() => {
+        write("other.txt", "other, edited on main\n");
+      });
+    },
+    current: true,
+  },
 ];
 
 describe("changeHash equals Stage 0's change key", () => {
-  it.each(CASES)("$name", ({ files, branch, then, current }) => {
+  it.each(CASES)("$name", ({ files, branch, then, current, trialMerge = current }) => {
     repo(files);
     commit("branch", branch);
     recorded = bothKeys();
     then();
     const now = bothKeys();
     expect(staleReason(recorded, now) === null, "current by the product").toBe(current);
-    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(current);
+    if (predicted !== null) expect(predicted, "Stage 0's trial merge").toBe(trialMerge);
   });
 
   it("is the sha256 of nothing on a branch that changes nothing, and keys a subdirectory's file", () => {

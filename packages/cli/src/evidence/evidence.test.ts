@@ -386,22 +386,28 @@ describe("trellis evidence rerun", () => {
     expect(out).toContain("stale: P1, the branch's own change differs");
   });
 
-  it("refuses run and rerun --check without origin/main, naming the fetch", () => {
+  it("refuses run, rerun and rerun --check without origin/main before any proof runs", () => {
     const repo = tempRepo();
-    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    evidence(repo, ["run", "P1", "claim", "--", "touch src/p1-ran"]);
+    rmSync(join(repo, "src/p1-ran"));
     const before = readFileSync(join(repo, BUNDLE), "utf8");
+    const transcript = readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8");
     git(repo, "update-ref", "-d", "refs/remotes/origin/main");
     for (const args of [
-      ["run", "P2", "claim", "--", "true"],
+      ["run", "P2", "claim", "--", "touch src/p2-ran"],
+      ["rerun"],
       ["rerun", "--check"],
     ]) {
       const { code, out } = evidence(repo, args);
       expect(code, args.join(" ")).toBe(1);
       expect(out, args.join(" ")).toMatch(
-        /: changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/,
+        /^evidence (run|rerun): changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/,
       );
     }
+    expect(existsSync(join(repo, "src/p1-ran"))).toBe(false);
+    expect(existsSync(join(repo, "src/p2-ran"))).toBe(false);
     expect(readFileSync(join(repo, BUNDLE), "utf8")).toBe(before);
+    expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe(transcript);
   });
 
   it("--check writes nothing and fails on a run that no longer passes", () => {

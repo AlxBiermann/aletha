@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT_LINES, EVIDENCE_ROOT, changeKey, fileHunks } from "@trellis/core";
+import { CONTEXT_LINES, DEFAULT_BASE, EVIDENCE_ROOT, changeKey, fileHunks } from "@trellis/core";
 import type { ChangeSide, ChangedFile } from "@trellis/core";
 import { EvidenceFailure } from "./repo.ts";
 
@@ -11,9 +11,6 @@ import { EvidenceFailure } from "./repo.ts";
 // their sides at the merge base and in the working tree, their blobs and diffs. Every git call and
 // option mirrors Stage 0's `tools/lib/change-key.mjs` and `tools/lib/git.mjs` (`changedFiles`), so
 // both compute the same key on the same checkout (`change-key.test.ts` pins it).
-
-/** The ref a ticket branch forks from and merges: its merge base with HEAD is the key's base. */
-const BASE_REF = "refs/remotes/origin/main";
 
 /**
  * Global git options of every call that reads sides, blobs and diffs: no lock, literal paths, no
@@ -86,14 +83,18 @@ function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-/** The merge base of HEAD with origin/main; a missing ref names the fetch that brings it. */
-function mergeBase(root: string): string {
+/**
+ * The merge base of HEAD with origin/main (`DEFAULT_BASE`), the change key's base; a missing ref
+ * is an `EvidenceFailure` naming the fetch that brings it. `run` and `rerun` call it before any
+ * proof runs, so they refuse first.
+ */
+export function mergeBase(root: string): string {
   try {
-    return git(root, ["merge-base", BASE_REF, "HEAD"], { pinned: false }).trim();
+    return git(root, ["merge-base", DEFAULT_BASE, "HEAD"], { pinned: false }).trim();
   } catch (error) {
     if (!(error instanceof EvidenceFailure)) throw error;
     throw new EvidenceFailure(
-      `changeHash is keyed to the branch's change against its merge base with ${BASE_REF}, which cannot be found: ${error.message}; fetch it: git fetch origin main`,
+      `changeHash is keyed to the branch's change against its merge base with ${DEFAULT_BASE}, which cannot be found: ${error.message}; fetch it: git fetch origin main`,
     );
   }
 }

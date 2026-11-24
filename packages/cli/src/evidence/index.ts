@@ -15,7 +15,7 @@ import { registerArtifacts } from "./artifacts.ts";
 import { removePage, writePage } from "./page.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
-import { branchChangeKey } from "./change-key.ts";
+import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
@@ -71,6 +71,7 @@ function runEvidence(argv: readonly string[]): number {
   const { id, claim, command, expectExit, expectOutput } = parseRunArgs(argv);
   const { issue, root } = ticketRepo();
   const runs = readBundle(root, issue)?.runs ?? [];
+  mergeBase(root); // refuses without origin/main before the proof runs
   const { exitCode, output } = executeProof(root, command);
   const entry: EvidenceRun = {
     id,
@@ -125,6 +126,7 @@ function rerunEvidence(check: boolean): number {
     return 0;
   }
   const stored = loadRuns(root, issue);
+  mergeBase(root); // refuses without origin/main before any proof runs
   if (check) return checkEvidence(root, stored);
   let failed = 0;
   const runs = stored.map((r) => {

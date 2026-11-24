@@ -15,7 +15,7 @@ export interface ChangeSide {
 }
 
 /** sha256 of `text` (UTF-8) as 64 lowercase hex characters; injected so `core` needs no builtins. */
-export type Sha256 = (text: string) => string;
+type Sha256 = (text: string) => string;
 
 /** What `fileHunks` asks git: a blob's text (UTF-8) and a blob-to-blob diff with pinned options. */
 export interface BlobReader {

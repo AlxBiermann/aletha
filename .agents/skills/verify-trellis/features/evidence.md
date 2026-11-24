@@ -96,7 +96,7 @@ status: verified
   an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
   the bundle folder, missing transcript), and no `refs/remotes/origin/main` for `run`, `rerun` and
   `rerun --check` (the change key needs the merge base; git's message and
-  `fetch it: git fetch origin main`; `run` writes nothing).
+  `fetch it: git fetch origin main`; refused before any proof runs, nothing written).
 
 ## How to get to it (user POV)
 
@@ -172,8 +172,11 @@ refused naming P3 and the path, and the page is gone.
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,
   edits of `main` within and beyond 3 lines, moved hunk, rename, delete, binary, invalid UTF-8,
-  mode change, symlink, untracked and uncommitted files, a hand-resolved conflict, nothing
-  changed); a change to either side's key gets its case there.
+  mode change, symlink, a file turned into a symlink, a submodule gitlink, 250 files, untracked
+  and uncommitted files, a hand-resolved conflict, nothing changed); a change to either side's key
+  gets its case there. Stage 0's own trial merge (`mergeKeepsKey`) predicts stale for a branch
+  that adds a gitlink although both keys stay equal: it reads the gitlink from the merged tree,
+  the key from disk.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
   criteria `ticket.mjs start` froze), `summary.md` (the agent's summary for the owner that
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows
