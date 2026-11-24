@@ -188,8 +188,7 @@ refused naming P3 and the path, and the page is gone.
   the record folder each writes (a file counts as written when its bytes or its mtime changed),
   and the bytes of `evidence.json` and of every transcript whose proof prints the same on each
   run; `rewrite.test.ts` pins the rule against Stage 0's `rewriteReason` imported by URL. A change
-  to either side's rule gets its case
-  there.
+  to either side's rule gets its case there.
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,
