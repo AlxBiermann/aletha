@@ -142,7 +142,7 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/367/P13.txt",
-      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "sourceHash": "102dff41d80cb59965032f0a0fde2ca2a17bf218ecada86769cded47ab55e5c5",
       "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
     }
   ]
