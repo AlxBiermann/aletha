@@ -73,10 +73,14 @@
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
     reads the ways this repository reaches the vendored CLI. It covers every
-    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, including `tools/lib/bundle.mjs`
-    itself apart from `bundleCheck`'s one pass-through, with comments ignored. A call's argument
-    must be string literals, an in-scope `const` that nothing reassigns or changes, or the single
-    `return` of a local helper. It also covers every
+    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, found in the raw text, so a comment or
+    string the test misreads cannot hide a call; a call in a comment or string fails as
+    unreadable. This includes `tools/lib/bundle.mjs` itself, apart from `bundleCheck`'s one
+    pass-through. That pass-through and the runner's spawn line are pinned verbatim, and the
+    runner may not change `args`. A call's argument must be string literals, an in-scope `const`
+    that is not reassigned or changed through its own name, or the single `return` of a local
+    helper. An alias of the `const`, or a function the `const` is passed to, is left to review.
+    It also covers every
     command line in `.trellis/gate.json`, `package.json`, `.claude/settings.json`, `.githooks/`,
     `.github/workflows/` and `.omp/` that names `tools/vendor/trellis.mjs` or runs
     `trellis verify`, every `use` row of `.trellis/gate.json`, and every built-in of `BUILTINS`

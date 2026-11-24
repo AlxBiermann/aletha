@@ -197,9 +197,13 @@ function changed(text, name, declarations) {
   );
 }
 
+/** Whether the character at `index` is code: not inside a comment, string or regex literal. */
+const codeAt = (text, index) =>
+  walk(text, 0, (i) => (i === index ? true : i > index ? false : undefined), false);
+
 /**
- * The value of the `const name` that the code at `at` sees: the nearest declaration of `name`
- * before `at`, which must be `const name = …`, in scope at `at`, and not shadowed by another
+ * The value of the `const name` that the code at `at` sees: the nearest declaration of `name` in
+ * code before `at`, which must be `const name = …`, in scope at `at`, and not shadowed by another
  * declaration between them; otherwise `NONE`.
  */
 function constBefore(text, name, at) {
@@ -207,7 +211,7 @@ function constBefore(text, name, at) {
     `(?<![\\w$.])(?:const|let|var)\\s+${escape(name)}(?![\\w$])(\\s*=\\s*)?`,
     "g",
   );
-  const all = [...text.matchAll(decl)];
+  const all = [...text.matchAll(decl)].filter((m) => codeAt(text, m.index));
   const found = all.filter((m) => m.index < at).at(-1);
   if (found === undefined || !found[0].startsWith("const") || found[1] === undefined) return NONE;
   const start = found.index + found[0].length;
@@ -278,14 +282,21 @@ const subcommandOf = (args) =>
     .filter((word) => !word.startsWith("-"))
     .join(" ");
 
-/** Every `runBundle(…)` and `bundleCheck(…)` call in the module `file`, comments left out. */
+/**
+ * Every `runBundle(…)` and `bundleCheck(…)` call in the module `file`, found in its raw text so a
+ * misread comment or string cannot hide one; one in a comment or string is unreadable.
+ */
 function jsSites(file, source) {
   const text = codeOnly(source);
-  return [...text.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
+  return [...source.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
     const start = m.index + m[0].length;
+    const line = lineAt(source, m.index);
+    if (!codeAt(source, m.index)) {
+      const expr = source.split("\n")[line - 1]?.trim() ?? "";
+      return { file, line, subcommand: "", expr };
+    }
     const expr = text.slice(start, expressionEnd(text, start)).trim();
-    const sub = subcommandOf(words(expr, text, m.index));
-    return { file, line: lineAt(text, m.index), subcommand: sub, expr };
+    return { file, line, subcommand: subcommandOf(words(expr, text, m.index)), expr };
   });
 }
 
@@ -293,8 +304,7 @@ function jsSites(file, source) {
  * One message per use of `runBundle`/`bundleCheck` in the module `file` other than a named import
  * from `bundle.mjs` and a direct call, and per namespace or dynamic import of `bundle.mjs`.
  */
-function referenceProblems(file, source) {
-  const text = codeOnly(source);
+function referenceProblems(file, text) {
   const imports = [...text.matchAll(/\bimport\s*\{[^}]*\}\s*from\s*["'][^"']*["']/g)];
   const named = (index) =>
     imports.find(
@@ -425,6 +435,28 @@ function runnerSites(source) {
   };
 }
 
+const RUNNER_LINES = [
+  "return run(process.execPath, [bundle, ...args], {",
+  "const result = runBundle(args, root, toolsRoot);",
+];
+
+/**
+ * One message per way the runner's own body could add to its callers' arguments: a pinned line
+ * (the spawn, `bundleCheck`'s pass-through) that changed, or an assignment or change of `args`.
+ */
+function runnerBody(source) {
+  const missing = RUNNER_LINES.filter((line) => !source.includes(line)).map(
+    (line) =>
+      `${RUNNER}: no longer holds \`${line}\`; check that it runs only the bundle with its callers' arguments, then update this test`,
+  );
+  const changes = changed(codeOnly(source), "args", 0)
+    ? [
+        `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
+      ]
+    : [];
+  return [...missing, ...changes];
+}
+
 function repoSites() {
   const js = modules()
     .filter((path) => path !== RUNNER)
@@ -459,6 +491,7 @@ describe("callers of the vendored CLI", () => {
     ]);
     expect(problems(sites)).toEqual([]);
     expect(runnerSites(read(RUNNER)).passThrough).toBe(1);
+    expect(runnerBody(read(RUNNER))).toEqual([]);
   });
 
   it("reach runBundle and bundleCheck only by name and by direct calls", () => {
@@ -623,12 +656,50 @@ describe("problems", () => {
     ]);
   });
 
+  it("finds a call that a misread regex or nested template would hide, and skips declarations in strings", () => {
+    const regex =
+      'function p(x) {\n  return /\\/*$/.test(x);\n}\nexport const a = () => runBundle(["verify", "drive"]);';
+    expect(problems(jsSites("tools/x.mjs", regex))).toEqual([
+      expect.stringMatching(/^tools\/x\.mjs:4: /),
+    ]);
+    const template = [
+      "const quote = (w) => `'${w.replaceAll(\"'\", `'\\\\''`)}'`;",
+      'export const b = () => bundleCheck(["verify", "doctor"], /ok/);',
+    ].join("\n");
+    expect(problems(jsSites("tools/x.mjs", template))).toEqual([
+      expect.stringMatching(/^tools\/x\.mjs:2: /),
+    ]);
+    const inString = [
+      'const A = ["verify", "drive"];',
+      "log(\"const A = ['gate', 'run'];\");",
+      "export const a = () => runBundle(A);",
+    ].join("\n");
+    expect(problems(jsSites("tools/x.mjs", inString))).toEqual([
+      expect.stringMatching(/^tools\/x\.mjs:3: /),
+    ]);
+  });
+
   it("refuses a verify call in bundle.mjs itself, beside bundleCheck's pass-through", () => {
     const source = `${read(RUNNER)}\nexport const verifyAll = () => runBundle(["verify", "drive"]);\n`;
     const { sites, passThrough } = runnerSites(source);
     expect(passThrough).toBe(1);
     const line = source.split("\n").length - 1;
     expect(problems(sites)).toEqual([verifyMessage(`${RUNNER}:${String(line)}`, "verify drive")]);
+  });
+
+  it("refuses a runner that changes its arguments or spawns anything but the bundle with them", () => {
+    const runner = read(RUNNER);
+    const prefixed = runner.replace(
+      "const result = runBundle(args, root, toolsRoot);",
+      'args = ["verify", ...args];\n  const result = runBundle(args, root, toolsRoot);',
+    );
+    expect(runnerBody(prefixed)).toEqual([
+      `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
+    ]);
+    const spawn = runner.replace("[bundle, ...args]", '[bundle, "verify", ...args]');
+    expect(runnerBody(spawn)).toEqual([
+      `${RUNNER}: no longer holds \`return run(process.execPath, [bundle, ...args], {\`; check that it runs only the bundle with its callers' arguments, then update this test`,
+    ]);
   });
 
   it("counts fork, argv0 and a node command string as starting Node", () => {
