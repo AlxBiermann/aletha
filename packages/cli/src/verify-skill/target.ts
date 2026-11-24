@@ -77,11 +77,12 @@ function defaultSkill(root: string, typedRoot: string | undefined): Resolved<str
 }
 
 /**
- * The skill and app a `trellis verify` subcommand works on: the root, the skill (`--skill` or the
- * root's only verify skill), read and linted with `loadVerifySkill`, the same function as
- * `trellis verify lint`. A skill with findings is refused, naming that command.
+ * The skill folder a `trellis verify` subcommand works on as the user named it (`--skill`, or the
+ * root's only verify skill), and the real path of the root; nothing read yet.
  */
-export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
+export function locateSkill(
+  options: TargetOptions,
+): Resolved<{ readonly skillDir: string; readonly root: string }> {
   const root = realRoot(options.root);
   if (!root.ok) return root;
   const found: Resolved<string> =
@@ -89,7 +90,18 @@ export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
       ? defaultSkill(root.value, options.root)
       : { ok: true, value: options.skill };
   if (!found.ok) return found;
-  const skillDir = found.value;
+  return { ok: true, value: { skillDir: found.value, root: root.value } };
+}
+
+/**
+ * The skill and app a `trellis verify` subcommand works on: the root, the skill (`locateSkill`),
+ * read and linted with `loadVerifySkill`, the same function as `trellis verify lint`. A skill with
+ * findings is refused, naming that command.
+ */
+export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
+  const located = locateSkill(options);
+  if (!located.ok) return located;
+  const { skillDir, root } = located.value;
   const loaded = loadVerifySkill(skillDir);
   if (!loaded.ok) return { ok: false, refusal: loaded.refusal };
   const { lint } = loaded;
@@ -100,5 +112,5 @@ export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
       refusal: `${lint.name} has ${count} lint finding(s); see trellis verify lint ${shown(skillDir)}`,
     };
   }
-  return { ok: true, value: { skill: loaded.root, root: root.value, lint } };
+  return { ok: true, value: { skill: loaded.root, root, lint } };
 }

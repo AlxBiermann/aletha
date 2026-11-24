@@ -7,12 +7,14 @@ import {
   verifyVerdict,
 } from "@trellis/core";
 import type { VerifyChildMessage, VerifyVerdict } from "@trellis/core";
-import { answerCall, ending, record, runCommand } from "./calls.ts";
-import type { CallScope, RunState, TrellisCli } from "./calls.ts";
+import { answerCall, ending, runCommand } from "./calls.ts";
 import type { HostReply, HostSpec } from "./host.ts";
 import { RunOutput } from "./output.ts";
-import { RunResources, guardSignals, superviseGroup } from "./process.ts";
+import { RunResources, SYSTEM_CLOCK, guardSignals, superviseGroup } from "./process.ts";
 import type { GroupExit } from "./process.ts";
+import { RunDirs } from "./run-dirs.ts";
+import { record } from "./scope.ts";
+import type { CallScope, RunState, TrellisCli } from "./scope.ts";
 import type { VerifyTarget } from "./target.ts";
 
 /**
@@ -151,6 +153,7 @@ async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
   });
   child.send(spec);
   const exit = await ended;
+  await scope.resources.stopAll();
   scope.resources.killAll();
   await Promise.all(pending);
   return exit;
@@ -196,14 +199,19 @@ export async function runVerify(
     url: null,
     usedDriveWeb: false,
   };
-  const resources = new RunResources();
+  const resources = new RunResources((pid, command) => {
+    const problem = dirs.addGroup(pid, command);
+    if (problem !== null) record(state, state.current ?? VERIFY_DOCTOR_STEP, problem);
+  });
+  const dirs = new RunDirs(target.skill, resources);
   const release = guardSignals(resources);
   const budget = AbortSignal.timeout(options.timeoutSeconds * 1000);
   const output = new RunOutput(
     (text) => process.stdout.write(text),
     () => state.url,
   );
-  const scope = { cli: options.cli, root: target.root, env: runEnvironment(process.env) };
+  const env = runEnvironment(process.env);
+  const scope = { cli: options.cli, root: target.root, env, dirs, clock: SYSTEM_CLOCK };
   const callScope: CallScope = { ...scope, state, resources, budget, output };
   const drivers = target.lint.features.map(({ id }) => ({ id, file: `drivers/${id}.mjs` }));
   const spec: HostSpec = {

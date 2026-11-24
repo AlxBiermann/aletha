@@ -76,6 +76,43 @@ class Channel {
   }
 }
 
+/** What the runner replies to a `start` call once the process printed its ready line. */
+interface StartedReply {
+  readonly id: number;
+  readonly match: readonly (string | null)[];
+  readonly groups: Readonly<Record<string, string | null>> | null;
+  readonly output: string;
+}
+
+/**
+ * `ctx.start(command, args, { cwd, env, ready, timeout })`: forwarded to the runner, which spawns
+ * and owns the process; resolves to `{ match, output, stop }` once a line matched `ready`.
+ * `stop()` is idempotent: every call shares the first one's promise.
+ */
+async function start(
+  channel: Channel,
+  command: unknown,
+  args: unknown,
+  options: unknown,
+): Promise<object> {
+  const given = (typeof options === "object" && options !== null ? options : {}) as Record<
+    string,
+    unknown
+  >;
+  const { cwd, env, ready, timeout } = given;
+  const pattern = ready instanceof RegExp ? { source: ready.source, flags: ready.flags } : ready;
+  const call = { kind: "start", command, args, cwd, env, ready: pattern, timeout };
+  const reply = (await channel.call(call)) as StartedReply;
+  const match = Object.assign(
+    reply.match.map((part) => part ?? undefined),
+    { groups: reply.groups ?? undefined },
+  );
+  let stopped: Promise<undefined> | null = null;
+  const stop = (): Promise<undefined> =>
+    (stopped ??= channel.call({ kind: "stop", id: reply.id }).then(() => undefined));
+  return Object.freeze({ match, output: reply.output, stop });
+}
+
 /** The `ctx` every skill function gets; its functions forward to the runner. */
 function makeCtx(spec: HostSpec, channel: Channel): object {
   return Object.freeze({
@@ -88,6 +125,8 @@ function makeCtx(spec: HostSpec, channel: Channel): object {
     trellis: (args: unknown, expect?: unknown) => channel.call({ kind: "trellis", args, expect }),
     run: (command: unknown, args: unknown, expect?: unknown) =>
       channel.call({ kind: "run", command, args, expect }),
+    start: (command: unknown, args: unknown, options?: unknown) =>
+      start(channel, command, args, options),
   });
 }
 

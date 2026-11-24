@@ -75,7 +75,8 @@ end; it forwards every `ctx` call to the CLI process, which executes it. The con
 sees:
 
 - `app.mjs`: `doctor(ctx)` (reads only; fails with `ctx.fail("<what is missing>; <fix>")`) and
-  `launch(ctx)`, resolving to `{ url, stop }`; `stop()` stops only what `launch` started.
+  `launch(ctx)`, resolving to `{ url, stop }`; `stop()` stops only what `launch` started. A server
+  is started with `ctx.start`, so the runner owns it; `stop` is then the `stop` `ctx.start` gave.
 - `drivers/<id>.mjs`: `export default async function drive(ctx, app)`, `app` being what `launch`
   resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
   `expect`.
@@ -85,7 +86,8 @@ sees:
   runs the runner) and `run(command, args, expect)`. Both run in the app's root in a process group
   of their own and resolve to `{ code, out }`; `expect` is `{ label?, exit? (0), includes?,
 excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the output, `exit <n>`)
-  with the launched URL shown as `<url>`.
+  with the launched URL shown as `<url>`. `start(command, args, { cwd, env, ready, timeout })`
+  starts a process that outlives the call (below).
 
 Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
 for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
@@ -114,17 +116,77 @@ with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name
 The child runs the skill's code in its own process, so this guards against output and mistakes,
 not against code that sets out to defeat the runner: `process.send` and `process._send` are
 deleted before the skill's code loads, but code digging into Node internals could forge its step
-reports, though no failure the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
-signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
-`correct/propose-run.ts`, whose shared module is #332.
+reports, though no failure the CLI recorded can be taken back. The group runner (`process.ts`:
+group kill, budget, signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
+`correct/propose-run.ts`, whose shared module is #332; #369 added the graceful stop and the clock.
+
+## Processes a run starts: `ctx.start` and `trellis verify cleanup`
+
+An app's server (`vite preview`, `next start`, Electron) must not outlive the run, also when the
+run fails or is killed, and nothing may be killed by name or by PID alone (pstack's Cleanup rule:
+kill what you started). So the runner owns every process the skill starts
+(`cli/src/verify-skill/start.ts`):
+
+- **Start.** `ctx.start` is forwarded like every call; the CLI process spawns the command in the
+  app's root (`cwd` relative to it, `env` added to the run's environment) as the leader of a new
+  process group and registers the group in `RunResources` (`process.ts`) before anything else
+  runs, so the budget, the signal handlers and the run's end reach it from its first moment.
+- **Ready.** The runner waits for the first line of the combined output that matches the RegExp
+  `ready` (sent as `source` and `flags`; `g` and `y` dropped), never for a guessed time. The call
+  resolves to `{ match, output, stop }`; the transcript block `## start <command>`,
+  `$ <command line>`, the output until then and `ready` is printed before the run's next output,
+  so the URL `launch` resolves to shows as `<url>` there too. The process ending first fails the
+  call with `<command> exited <n> before it was ready` (or `was killed by <signal>`,
+  `could not be started: <reason>`); no ready line within `timeout` seconds (default 60) with
+  `<command> not ready after <n> s`. Both are recorded in the current step and their block shows
+  the last 20 lines. A wait the budget or the run's end cuts short records nothing: the verdict
+  names the timeout or the step that did not finish.
+- **Stop.** `stop()` (idempotent) and the run's end, before the browser session is closed and the
+  verdict printed, send SIGTERM to the group, then SIGKILL once the leader still runs after
+  `VERIFY_STOP_GRACE_SECONDS` (5); at the leader's exit the rest of its group is killed. The block
+  `## stop <command>` shows the last 20 lines since ready and how it ended (`killed by SIGTERM`,
+  `killed by SIGKILL: still running 5 s after SIGTERM`). The budget kills at once, and so do
+  SIGINT, SIGTERM and SIGHUP to the CLI. Every wait runs on a `Clock` (`after(ms)` is an
+  `AbortSignal`; `AbortSignal.timeout` in the CLI), so tests abort the grace themselves instead of
+  waiting for it.
+- **Out of reach.** A process that starts a session or group of its own (a daemonizing server) is
+  in no group the runner knows. Neither the run nor `verify cleanup` can stop it without killing
+  by PID or name, which is ruled out; when it still holds the started process's output after a
+  second grace, the stop block ends with
+  `a process that left its process group still holds its output and runs on: trellis cannot stop it`.
+  A skill starts servers in the foreground.
+
+**The process record.** Every `trellis-verify-*` temp dir of a run holds the owner marker
+`.trellis-verify-pid` (the CLI's PID, as `drive.mjs` writes it) and
+`.trellis-verify-processes.json` (`verifyProcessRecord`, `core/src/verify-skill-run-processes.ts`):
+the skill's real path, the owner's PID and start time, and in the run's first dir every process
+group the run spawned (the skill's host, each `ctx.trellis`, `ctx.run` and `ctx.start` process)
+with its leader's start time, rewritten by a rename as each one starts. Start times come from
+`ps -o pid=,pgid=,stat=,lstart=` with `LC_ALL=C` and `TZ=UTC`. A record that cannot be written
+fails the run once, naming why. The run removes its dirs when it ends; only a CLI killed with
+SIGKILL (or a crash of the machine) leaves them.
+
+**`trellis verify cleanup [--skill] [--root] [--dry-run]`** reads the folders directly in the OS
+temp dir whose name starts with `trellis-verify-` (a symlink is no folder there, so nothing outside
+is looked at) and the process table, and decides with the pure `verifyCleanupPlan`: a folder
+without the marker, without a valid record, of another skill, or whose marker does not name the
+record's owner is never touched; one whose owner runs (same PID and start time) stays. Of the
+rest, each recorded group is stopped (SIGKILL to the group) only while its leader is the recorded
+process (same PID, group id and start time), and the folder is removed. A group whose leader is
+gone is left alone even if other processes still carry its id: the id alone does not prove it is
+the run's. The report lists `stopped process group <pgid> (<command>) of <dir>` and
+`removed <dir>`, sorted by folder, and ends with
+`verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`, exit 0; `--dry-run`
+prints `would stop …`, `would remove …` and changes nothing. A skill that no longer passes
+`verify lint` can still be cleaned up; a failing `ps` refuses with exit 1 and touches nothing.
+Dirs of a run with another `TMPDIR` are found only with that `TMPDIR`.
 
 ## What the later tickets build on
 
 - `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `trellis verify`
   command that needs a valid skill; `resolveTarget` adds the default skill and the refusal.
-- #369 (`ctx.start`, `verify cleanup`): a started process registers its group in `RunResources`
-  (`process.ts`), which the budget, the signal handlers and the run's end kill; the temp dirs carry
-  the owner marker; `--timeout` and its failure line exist already.
+- `ctx.start` and `verify cleanup` (#369): `RunResources.stoppers` holds every started process's
+  stop; `RunDirs` (`run-dirs.ts`) makes the run's temp dirs with marker and process record.
 - #370 (run records): `runVerify` (`run.ts`) returns the run's `VerifyRunResult` (skill, feature,
   session, verdict) before `printVerdict` prints it; a `--record` writes from a passing one. The
   run record and the rule that `status: verified` needs it go into `core/src/verify-skill.ts` and

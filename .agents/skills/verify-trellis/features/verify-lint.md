@@ -70,4 +70,6 @@ with four problems asserts the whole output: grouped order, one line each, the c
   through a symlink; the name checked is that of its real folder.
 - `app.mjs` and the drivers are only checked to exist; `trellis verify doctor` checks their
   exports (feature `verify-drive`), which shares `loadVerifySkill` and reads each map's `status`
-  from the lint's features.
+  from the lint's features. The fixture's `app.mjs` starts the app's server with `ctx.start` (no
+  rule of the lint), and its `SKILL.md` keeps its line count, which the drive's expected lines
+  depend on.

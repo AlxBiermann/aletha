@@ -10,13 +10,13 @@ The app is one static page with a `Count: 0` button. This skill keeps the contra
 
 ## Launch
 
-`app.mjs` exports `launch(ctx)`: it serves the page from `ctx.root` on 127.0.0.1 and resolves to
-the URL and a `stop()` that stops only what it started.
+`app.mjs` exports `launch(ctx)`: it starts the app's server `serve.mjs` with `ctx.start`, waits
+for the line naming its URL and resolves to the URL and the `stop()` of that process.
 
 ## Doctor
 
 Run `trellis verify doctor`. It imports `app.mjs` and every driver and calls `doctor(ctx)`, which
-only reads: it checks that the page exists and names the fix for anything missing.
+only reads: it checks that the page and its server exist and names the fix for anything missing.
 
 ## Drive
 
@@ -29,8 +29,8 @@ Capture a drive as a proof with `trellis evidence run P1 "the counter counts" --
 
 ## Cleanup
 
-The runner removes its temp folders and closes the browser session when a drive ends; run
-`trellis verify cleanup` after a killed run.
+The runner stops the server, removes its temp folders and closes the browser session when a drive
+ends, however it ends; run `trellis verify cleanup` after a run that was killed.
 
 ## Helpers
 

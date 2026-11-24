@@ -1,0 +1,47 @@
+import { verifyOneLine, verifyShowUrl } from "@trellis/core";
+import type { VerifyRunFailure } from "@trellis/core";
+import type { RunOutput } from "./output.ts";
+import type { Clock, RunResources } from "./process.ts";
+import type { RunDirs } from "./run-dirs.ts";
+
+/** The CLI that runs the runner: `node` with its entry script, also for `ctx.trellis`. */
+export interface TrellisCli {
+  readonly node: string;
+  readonly script: string;
+}
+
+/** What the runner observed so far; the verdict is computed from it alone. */
+export interface RunState {
+  readonly steps: readonly string[];
+  readonly resolved: string[];
+  readonly failures: VerifyRunFailure[];
+  current: string | null;
+  done: boolean;
+  /** The URL `launch` resolved to, shown as `<url>`. */
+  url: string | null;
+  /** A `ctx.trellis` call ran `drive web`: the session is closed at the end. */
+  usedDriveWeb: boolean;
+}
+
+/**
+ * Everything a call needs: where and how commands run, what to record into, where to print, the
+ * run's temp dirs and process record, and the clock its waits run on.
+ */
+export interface CallScope {
+  readonly cli: TrellisCli;
+  readonly root: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly state: RunState;
+  readonly resources: RunResources;
+  readonly budget: AbortSignal;
+  readonly output: RunOutput;
+  readonly dirs: RunDirs;
+  readonly clock: Clock;
+}
+
+/** Records a failure in `step`, on one line and with the launched URL shown as `<url>`. */
+export function record(state: RunState, step: string, message: string): string {
+  const shown = verifyShowUrl(verifyOneLine(message), state.url);
+  state.failures.push({ step, message: shown });
+  return shown;
+}

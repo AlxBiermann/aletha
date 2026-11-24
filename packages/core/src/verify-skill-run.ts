@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export * from "./verify-skill-run-processes.ts";
+
 /**
  * The run contract between `trellis verify doctor|drive` (the runner, in the CLI's own process)
  * and the child process that imports a skill's `app.mjs` and drivers. The child reports which step
@@ -13,6 +15,10 @@ export const VERIFY_LAUNCH_STEP = "launch";
 export const VERIFY_STOP_STEP = "stop";
 /** The step a run that ran out of its budget fails in. */
 const VERIFY_TIMEOUT_STEP = "timeout";
+/** Seconds `ctx.start` waits for its ready line unless the call names a `timeout`. */
+export const VERIFY_START_TIMEOUT_SECONDS = 60;
+/** Seconds a started process group gets between SIGTERM and SIGKILL when it is stopped. */
+export const VERIFY_STOP_GRACE_SECONDS = 5;
 
 /** The steps of a run in order: `doctor` alone, or for a drive also `launch`, the feature, `stop`. */
 export function verifyRunSteps(feature: string | null): string[] {
@@ -49,6 +55,23 @@ const verifyCallSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("fail"), message: z.string() }),
   z.strictObject({ kind: z.literal("tempDir") }),
+  z.strictObject({
+    kind: z.literal("start"),
+    command: z.string().min(1),
+    args: z.array(z.string()),
+    /** Relative to the app's root; default the root. */
+    cwd: z.string().optional(),
+    /** Added to the run's environment. */
+    env: z.record(z.string(), z.string()).optional(),
+    /** The RegExp a line of the output must match, as its `source` and `flags`. */
+    ready: z.strictObject(
+      { source: z.string(), flags: z.string() },
+      { error: "must be a RegExp, matched against each line of the output" },
+    ),
+    /** Seconds to wait for the ready line; default `VERIFY_START_TIMEOUT_SECONDS`. */
+    timeout: z.number().positive().max(86400).optional(),
+  }),
+  z.strictObject({ kind: z.literal("stop"), id: z.number().int() }),
 ]);
 
 export type VerifyCall = z.infer<typeof verifyCallSchema>;
@@ -82,6 +105,8 @@ const CALL_NAMES: Readonly<Record<string, string>> = {
   run: "ctx.run",
   fail: "ctx.fail",
   tempDir: "ctx.tempDir",
+  start: "ctx.start",
+  stop: "stop() of ctx.start",
 };
 
 /** A forwarded call, or the one-line reason it is malformed, naming the `ctx` function. */

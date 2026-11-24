@@ -1,10 +1,12 @@
-// Driver of features/verify-drive.md: `trellis verify doctor|list|drive <feature>` running the
-// fixture skill `verify-ok` against the fixture app with a real headless Chromium. Contract:
+// Driver of features/verify-drive.md: `trellis verify doctor|list|drive <feature>|cleanup` running
+// the fixture skills `verify-ok` and `verify-slow` against the fixture app with a real headless
+// Chromium, and a run killed with SIGKILL whose server `trellis verify cleanup` stops. Contract:
 // ../SKILL.md.
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BIN,
   DriveFailure,
   ENV,
   FIXTURES,
@@ -16,10 +18,13 @@ import {
 
 export const fixtures = [
   "verify-skill/app/index.html",
+  "verify-skill/app/serve.mjs",
   "verify-skill/app-broken/index.html",
+  "verify-skill/app-broken/serve.mjs",
   "verify-skill/verify-ok/app.mjs",
   "verify-skill/verify-ok/drivers/counter.mjs",
   "verify-skill/verify-ok/features/counter.md",
+  "verify-skill/verify-slow/app.mjs",
 ];
 
 const SKILL = "fixtures/verify-skill/verify-ok";
@@ -89,7 +94,12 @@ function drivePassAndFail() {
     label: "a feature drives to a pass through a real browser",
     args: ["verify", "drive", "counter", "--skill", SKILL, "--root", APP],
     exit: 0,
-    includes: ["## one click counts to 1", 'button "Count: 1"', "## close the browser session"],
+    includes: [
+      "## start node\n$ node serve.mjs\n| listening on <url>\nready\n",
+      "## one click counts to 1",
+      'button "Count: 1"',
+      "## stop node\n$ node serve.mjs\nkilled by SIGTERM\n## close the browser session",
+    ],
     last: "verify drive counter: ok",
   });
   noSessionLeft();
@@ -106,6 +116,7 @@ function drivePassAndFail() {
     ],
     exit: 1,
     includes: [
+      "## stop node\n$ node serve.mjs\nkilled by SIGTERM\n",
       '✖ counter: one click counts to 1: expected output to contain "button \\"Count: 1\\""',
     ],
     last: "verify drive counter: failed",
@@ -187,8 +198,141 @@ function driveRefusals() {
     throw new DriveFailure("launch ran after a failed doctor");
 }
 
-export default function drive() {
+function driveLaunchTimeouts() {
+  const slow = ["verify", "drive", "counter", "--skill", "fixtures/verify-skill/verify-slow"];
+  step({
+    label: "a server that never prints its ready line fails the launch at the start's timeout",
+    args: [...slow, "--root", APP],
+    exit: 1,
+    includes: [
+      "## start node\n$ node serve.mjs\n",
+      "\nnode not ready after 3 s; killed by SIGTERM\n",
+    ],
+    last: "verify drive counter: failed",
+  });
+  step({
+    label: "the run's own --timeout ends the run first and kills the server",
+    args: [...slow, "--root", APP, "--timeout", "2"],
+    exit: 1,
+    includes: [
+      "\nstopped: the run's time ran out; killed by SIGKILL\n",
+      "✖ timeout: no verdict after 2 s\n",
+    ],
+    last: "verify drive counter: failed",
+  });
+}
+
+/** A driver that prints `driving` and never settles, so the run is up until it is killed. */
+const WAITING = [
+  "export default async function drive() {",
+  "  console.log('driving');",
+  "  await new Promise(() => {});",
+  "}",
+  "",
+].join("\n");
+
+/** The process groups `ps` lists with a process that is no zombie. */
+function liveGroups() {
+  const ps = spawnSync("ps", ["-A", "-o", "pgid=,stat="], { encoding: "utf8" });
+  if (ps.status !== 0) throw new DriveFailure(`ps -A failed: exit ${ps.status}`);
+  const rows = ps.stdout.split("\n").map((line) => line.trim().split(/\s+/));
+  return new Set(rows.filter(([, stat]) => stat && !stat.startsWith("Z")).map(([g]) => Number(g)));
+}
+
+/** Starts `verify drive` in `cwd` and kills it with SIGKILL once its driver printed `driving`. */
+async function killedOnceUp(cwd, env) {
+  const args = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
+  const runner = spawn(process.execPath, [BIN, ...args], {
+    cwd,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const closed = new Promise((done) => runner.on("close", done));
+  let out = "";
+  const up = new Promise((done) => {
+    runner.stdout.setEncoding("utf8").on("data", (text) => {
+      out += text;
+      if (out.includes("| driving\n")) done();
+    });
+  });
+  await Promise.race([up, closed]);
+  if (!out.includes("| driving\n"))
+    throw new DriveFailure(`the drive ended before its driver ran:\n${out}`);
+  runner.kill("SIGKILL");
+  await closed;
+  console.log(`## a drive killed with SIGKILL once its app is up\n$ trellis ${args.join(" ")}`);
+  process.stdout.write(out);
+  console.log("killed by SIGKILL\n");
+}
+
+/** `trellis verify cleanup <args>` with `env`; prints it with PIDs and temp dir names masked. */
+function cleanupStep(label, cwd, env, args, expected) {
+  const all = ["verify", "cleanup", "--skill", "verify-ok", "--root", "app", ...args];
+  const result = spawnSync(process.execPath, [BIN, ...all], { cwd, env, encoding: "utf8" });
+  const out = (result.stdout + result.stderr)
+    .replace(/process group \d+/g, "process group N")
+    .replace(/trellis-verify-\w+/g, "trellis-verify-XXXXXX");
+  console.log(`## ${label}\n$ trellis ${all.join(" ")}`);
+  process.stdout.write(out);
+  console.log(`exit ${result.status}`);
+  for (const line of expected) {
+    if (!out.split("\n").includes(line))
+      throw new DriveFailure(`${label}: no line ${JSON.stringify(line)}`);
+  }
+  if (result.status !== 0) throw new DriveFailure(`${label}: exit ${result.status}`);
+  console.log("ok\n");
+}
+
+/**
+ * A run killed with SIGKILL strands the server it started; `verify cleanup --dry-run` lists it and
+ * changes nothing, `verify cleanup` stops its group and removes the run's dir, and `ps` lists no
+ * process of that group afterwards.
+ */
+async function driveKilledRun() {
+  const dir = copy("app", { "drivers/counter.mjs": WAITING });
+  const temp = makeTempDir();
+  const env = { ...ENV, TMPDIR: temp };
+  await killedOnceUp(dir, env);
+  const [run] = readdirSync(temp).filter((name) => name.startsWith("trellis-verify-"));
+  const record = JSON.parse(
+    readFileSync(join(temp, run, ".trellis-verify-processes.json"), "utf8"),
+  );
+  const app = record.groups.find(({ command }) => command === "node");
+  if (app === undefined || !liveGroups().has(app.pgid)) {
+    throw new DriveFailure("the killed run's server is not running, so the case proves nothing");
+  }
+  console.log("ps: the server's process group outlived the killed run\n");
+  cleanupStep(
+    "a dry run lists the leftovers and changes nothing",
+    dir,
+    env,
+    ["--dry-run"],
+    [
+      "would stop process group N (node) of trellis-verify-XXXXXX",
+      "would remove trellis-verify-XXXXXX",
+    ],
+  );
+  if (!liveGroups().has(app.pgid) || !existsSync(join(temp, run))) {
+    throw new DriveFailure("the dry run stopped or removed something");
+  }
+  cleanupStep(
+    "cleanup stops the stranded server and removes the run's dir",
+    dir,
+    env,
+    [],
+    ["stopped process group N (node) of trellis-verify-XXXXXX", "removed trellis-verify-XXXXXX"],
+  );
+  if (liveGroups().has(app.pgid))
+    throw new DriveFailure("ps still lists the server's process group");
+  if (existsSync(join(temp, run)))
+    throw new DriveFailure("the killed run's temp dir is still there");
+  console.log("ps: no process of the server's group is left; the run's temp dir is gone\n");
+}
+
+export default async function drive() {
   driveRefusals();
   drivePassAndFail();
   driveForgedVerdict();
+  driveLaunchTimeouts();
+  await driveKilledRun();
 }

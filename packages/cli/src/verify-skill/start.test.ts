@@ -1,0 +1,471 @@
+import { spawn, spawnSync } from "node:child_process";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:net";
+import type { Server } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { VerifyCall } from "@trellis/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { answerCall } from "./calls.ts";
+import { RunOutput } from "./output.ts";
+import { RunResources } from "./process.ts";
+import type { Clock } from "./process.ts";
+import { RunDirs } from "./run-dirs.ts";
+import type { CallScope, RunState } from "./scope.ts";
+import { startCall, stopCall } from "./start.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const FIXTURES = join(REPO_ROOT, "fixtures/verify-skill");
+/** The stand-in server; its modes are described in the file. */
+const PROCESS = join(FIXTURES, "processes/app-process.mjs");
+const READY = { source: String.raw`^listening on (http:\/\/127\.0\.0\.1:(\d+)\/)$`, flags: "" };
+
+type StartCall = Extract<VerifyCall, { kind: "start" }>;
+
+/** What `ctx.start` resolves with in the runner's reply. */
+interface Started {
+  id: number;
+  match: string[];
+  output: string;
+}
+
+/** The clock of a test: every wait the runner asks for is a signal only the test aborts. */
+class TestClock implements Clock {
+  readonly waits: { ms: number; controller: AbortController }[] = [];
+  readonly #asked: (() => void)[] = [];
+
+  after(ms: number): AbortSignal {
+    const controller = new AbortController();
+    this.waits.push({ ms, controller });
+    for (const notify of this.#asked.splice(0)) notify();
+    return controller.signal;
+  }
+
+  /** The runner's wait number `n` (from 0), once it asked for it. */
+  async wait(n: number): Promise<{ ms: number; controller: AbortController }> {
+    for (;;) {
+      const wait = this.waits[n];
+      if (wait !== undefined) return wait;
+      await new Promise<void>((asked) => this.#asked.push(asked));
+    }
+  }
+}
+
+/** One runner's call scope with a test clock, a budget the test aborts and the printed report. */
+interface Harness {
+  readonly scope: CallScope;
+  readonly resources: RunResources;
+  readonly clock: TestClock;
+  readonly budget: AbortController;
+  readonly printed: string[];
+}
+
+const harnesses: Harness[] = [];
+/** Processes a test started outside any group the runner knows; the test stops them itself. */
+const strays: number[] = [];
+const temps: string[] = [];
+const servers: Server[] = [];
+
+afterEach(() => {
+  for (const { resources } of harnesses.splice(0)) {
+    resources.killAll();
+    resources.removeTempDirs();
+  }
+  for (const pid of strays.splice(0)) {
+    if (running(pid)) process.kill(pid, "SIGKILL");
+  }
+  for (const server of servers.splice(0)) server.close();
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function harness(): Harness {
+  const clock = new TestClock();
+  const budget = new AbortController();
+  const printed: string[] = [];
+  const resources = new RunResources((pid, command) => {
+    dirs.addGroup(pid, command);
+  });
+  const dirs = new RunDirs("/skill/under/test", resources);
+  const state: RunState = {
+    steps: ["doctor", "launch", "counter", "stop"],
+    resolved: [],
+    failures: [],
+    current: "launch",
+    done: false,
+    url: null,
+    usedDriveWeb: false,
+  };
+  const output = new RunOutput(
+    (text) => printed.push(text),
+    () => null,
+  );
+  const scope: CallScope = {
+    cli: { node: process.execPath, script: BIN },
+    root: REPO_ROOT,
+    env: process.env,
+    state,
+    resources,
+    budget: budget.signal,
+    output,
+    dirs,
+    clock,
+  };
+  const made = { scope, resources, clock, budget, printed };
+  harnesses.push(made);
+  return made;
+}
+
+/** A `ctx.start` call of the stand-in server in `mode`. */
+function call(args: string[], extra: Partial<StartCall> = {}): StartCall {
+  return { kind: "start", command: "node", args: [PROCESS, ...args], ready: READY, ...extra };
+}
+
+/** Whether `pid` is a running process: listed by `ps` and no zombie. */
+function running(pid: number): boolean {
+  const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  const state = stat.stdout.trim();
+  return state !== "" && !state.startsWith("Z");
+}
+
+/** Whether nothing listens on `port` of 127.0.0.1: this test can listen there itself. */
+function portFree(port: number): Promise<boolean> {
+  const server = createServer();
+  return new Promise<boolean>((done) => {
+    server.once("error", () => {
+      done(false);
+    });
+    server.listen(port, "127.0.0.1", () =>
+      server.close(() => {
+        done(true);
+      }),
+    );
+  });
+}
+
+/** The number a line `<prefix> <n>` of `text` names. */
+function numberAfter(text: string, prefix: string): number {
+  const match = new RegExp(`^(?:\\| )?${prefix} (\\d+)`, "m").exec(text);
+  if (match?.[1] === undefined) throw new Error(`no line "${prefix} <n>" in:\n${text}`);
+  return Number(match[1]);
+}
+
+/** Starts the stand-in in `mode` until ready; its reply, PID and port. */
+async function started(h: Harness, args: string[]) {
+  const reply = await startCall(h.scope, "launch", call(args));
+  if (!reply.ok) throw new Error(`not started: ${String(reply.message)}`);
+  const value = reply.value as Started;
+  return { ...value, pid: numberAfter(value.output, "pid"), port: Number(value.match[2]) };
+}
+
+describe("ctx.start: waits for the ready line and stops the whole group", () => {
+  it("resolves on the ready line, its group registered and recorded before the call returns", async () => {
+    const h = harness();
+    const replying = startCall(h.scope, "launch", call(["serve"]));
+    const [pid] = [...h.resources.groups];
+    if (pid === undefined) throw new Error("no group registered");
+    const [dir = ""] = h.resources.tempDirs;
+    const record = JSON.parse(
+      readFileSync(join(dir, ".trellis-verify-processes.json"), "utf8"),
+    ) as {
+      groups: { pgid: number; started: string | null; command: string }[];
+    };
+    expect(record).toMatchObject({
+      schema: 1,
+      skill: "/skill/under/test",
+      owner: { pid: process.pid },
+      groups: [{ pgid: pid, command: "node" }],
+    });
+    expect(record.groups[0]?.started).toMatch(/ \d{4}$/);
+    expect(readFileSync(join(dir, ".trellis-verify-pid"), "utf8")).toBe(String(process.pid));
+
+    const reply = await replying;
+    const value = reply.value as Started;
+    const port = Number(value.match[2]);
+    expect(value.match[1]).toBe(`http://127.0.0.1:${String(port)}/`);
+    const url = `http://127.0.0.1:${String(port)}/`;
+    expect(value.output).toBe(`pid ${String(pid)}\nport ${String(port)}\nlistening on ${url}`);
+    expect(await stopCall(h.scope, "launch", value.id)).toEqual({ ok: true, value: null });
+    expect(running(pid)).toBe(false);
+    expect(await portFree(port)).toBe(true);
+    expect(h.printed.join("")).toBe(
+      [
+        "## start node",
+        `$ node ${PROCESS} serve`,
+        `| pid ${String(pid)}`,
+        `| port ${String(port)}`,
+        `| listening on ${url}`,
+        "ready",
+        "## stop node",
+        `$ node ${PROCESS} serve`,
+        "killed by SIGTERM",
+        "",
+      ].join("\n"),
+    );
+    expect(h.clock.waits.map(({ ms }) => ms)).toEqual([60_000, 5_000, 5_000]);
+    expect(h.scope.state.failures).toEqual([]);
+  });
+
+  it("fails a process that exits before it is ready, naming the exit code, with its last 20 lines", async () => {
+    const h = harness();
+    const reply = await startCall(h.scope, "launch", call(["exit", "3"]));
+    expect(reply).toEqual({ ok: false, message: "node exited 3 before it was ready" });
+    expect(h.scope.state.failures).toEqual([
+      { step: "launch", message: "node exited 3 before it was ready" },
+    ]);
+    const tail = Array.from({ length: 20 }, (_, index) => `| line ${String(index + 6)}\n`);
+    expect(h.printed.join("")).toBe(
+      `## start node\n$ node ${PROCESS} exit 3\n${tail.join("")}exit 3\n`,
+    );
+  });
+
+  it("fails a process not ready within its timeout on the run's clock and stops it", async () => {
+    const h = harness();
+    const replying = startCall(h.scope, "launch", call(["never"], { timeout: 7 }));
+    const [pid = 0] = [...h.resources.groups];
+    const timeout = await h.clock.wait(0);
+    expect(timeout.ms).toBe(7_000);
+    timeout.controller.abort();
+    expect(await replying).toEqual({ ok: false, message: "node not ready after 7 s" });
+    expect(h.scope.state.failures).toEqual([
+      { step: "launch", message: "node not ready after 7 s" },
+    ]);
+    expect(running(pid)).toBe(false);
+    expect(h.printed.join("")).toMatch(/\nnode not ready after 7 s; killed by SIGTERM\n$/);
+  });
+
+  it("sends SIGKILL to a process that ignores SIGTERM once the grace is over", async () => {
+    const h = harness();
+    const reports = createServer();
+    servers.push(reports);
+    const reported = new Promise<string>((done) => {
+      reports.on("connection", (socket) => socket.setEncoding("utf8").on("data", done));
+    });
+    await new Promise<void>((listening) => reports.listen(0, "127.0.0.1", listening));
+    const address = reports.address();
+    const reportPort = typeof address === "object" && address !== null ? String(address.port) : "";
+    const app = await started(h, ["serve", "--ignore-term", reportPort]);
+
+    const stopping = stopCall(h.scope, "launch", app.id);
+    expect(await reported).toBe("SIGTERM ignored\n");
+    const grace = await h.clock.wait(1);
+    expect(grace.ms).toBe(5_000);
+    expect(running(app.pid)).toBe(true);
+    grace.controller.abort();
+    expect(await stopping).toEqual({ ok: true, value: null });
+    expect(running(app.pid)).toBe(false);
+    expect(await portFree(app.port)).toBe(true);
+    expect(h.printed.join("")).toMatch(
+      /## stop node\n\$ node \S+ serve --ignore-term \d+\n\| SIGTERM ignored\nkilled by SIGKILL: still running 5 s after SIGTERM\n$/,
+    );
+  });
+
+  it("stops a grandchild in the same process group with it", async () => {
+    const h = harness();
+    const app = await started(h, ["group"]);
+    const child = numberAfter(app.output, "child");
+    const childPort = Number(/^child \d+ (\d+)$/m.exec(app.output)?.[1]);
+    expect(running(child)).toBe(true);
+    await stopCall(h.scope, "launch", app.id);
+    expect([running(app.pid), running(child)]).toEqual([false, false]);
+    expect([await portFree(app.port), await portFree(childPort)]).toEqual([true, true]);
+  });
+
+  it("cannot reach a process that left the group for a session of its own, says so, and still ends", async () => {
+    const h = harness();
+    const app = await started(h, ["group", "--detached"]);
+    const child = numberAfter(app.output, "child");
+    strays.push(child);
+    const stopping = stopCall(h.scope, "launch", app.id);
+    // The leader ended at SIGTERM (wait 1); the pipes stay open while the child holds stderr.
+    const pipes = await h.clock.wait(2);
+    expect(pipes.ms).toBe(5_000);
+    pipes.controller.abort();
+    expect(await stopping).toEqual({ ok: true, value: null });
+    expect(running(app.pid)).toBe(false);
+    expect(running(child)).toBe(true);
+    expect(h.printed.join("")).toMatch(
+      /\nkilled by SIGTERM; a process that left its process group still holds its output and runs on: trellis cannot stop it\n$/,
+    );
+  });
+
+  it("stops once however often stop() is called", async () => {
+    const h = harness();
+    const app = await started(h, ["serve"]);
+    const replies = await Promise.all([
+      stopCall(h.scope, "launch", app.id),
+      stopCall(h.scope, "launch", app.id),
+      h.resources.stopAll(),
+    ]);
+    expect(replies.slice(0, 2)).toEqual([
+      { ok: true, value: null },
+      { ok: true, value: null },
+    ]);
+    expect(h.printed.join("").match(/^## stop node$/gm)).toHaveLength(1);
+    expect(running(app.pid)).toBe(false);
+  });
+
+  it("kills a process still waiting when the run's budget runs out, leaving the failure to the verdict", async () => {
+    const h = harness();
+    const replying = startCall(h.scope, "launch", call(["never"]));
+    const [pid = 0] = [...h.resources.groups];
+    h.budget.abort();
+    expect(await replying).toEqual({ ok: false, message: "stopped: the run's time ran out" });
+    expect(h.scope.state.failures).toEqual([]);
+    expect(running(pid)).toBe(false);
+    expect(h.printed.join("")).toMatch(/\nstopped: the run's time ran out; killed by SIGKILL\n$/);
+  });
+
+  it("stops a process still waiting when the run ends, without a failure of its own", async () => {
+    const h = harness();
+    const replying = startCall(h.scope, "launch", call(["never"]));
+    const [pid = 0] = [...h.resources.groups];
+    await h.resources.stopAll();
+    expect(await replying).toEqual({
+      ok: false,
+      message: "stopped before it was ready: the run ended",
+    });
+    expect(h.scope.state.failures).toEqual([]);
+    expect(running(pid)).toBe(false);
+  });
+
+  it("refuses a ready that is no RegExp or does not compile, a missing command and an unknown stop", async () => {
+    const h = harness();
+    const start = { kind: "start", command: "node", args: [] };
+    const notRegExp = await answerCall(h.scope, { ...start, ready: "listening" });
+    const broken = await answerCall(h.scope, { ...start, ready: { source: "(", flags: "" } });
+    const missing = await startCall(
+      h.scope,
+      "launch",
+      call([], { command: "trellis-no-such-cmd" }),
+    );
+    const unknown = await stopCall(h.scope, "launch", 9);
+    expect([notRegExp.message, missing.message, unknown.message]).toEqual([
+      "ctx.start: ready: must be a RegExp, matched against each line of the output",
+      "trellis-no-such-cmd could not be started: spawn trellis-no-such-cmd ENOENT",
+      "stop() of ctx.start: no process was started as 9",
+    ]);
+    expect(broken.message).toMatch(/^ctx\.start: ready: Invalid regular expression/);
+    expect(h.scope.state.failures.map(({ step }) => step)).toEqual([
+      "launch",
+      "launch",
+      "launch",
+      "launch",
+    ]);
+  });
+});
+
+/** A drive's parts in a temp folder: the fixture skill with `driver`, its app, and a TMPDIR. */
+function driveSetup(driver: string) {
+  const parent = mkdtempSync(join(tmpdir(), "trellis-start-test-"));
+  temps.push(parent);
+  cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
+  cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
+  const app = [
+    "export function doctor() {}",
+    "export async function launch(ctx) {",
+    `  const app = await ctx.start("node", [${JSON.stringify(PROCESS)}, "serve"], {`,
+    String.raw`    ready: /^listening on (http:\/\/127\.0\.0\.1:\d+\/)$/,`,
+    "  });",
+    "  return { url: app.match[1], stop: app.stop };",
+    "}",
+    "",
+  ].join("\n");
+  writeFileSync(join(parent, "verify-ok/app.mjs"), app);
+  writeFileSync(
+    join(parent, "verify-ok/drivers/counter.mjs"),
+    `export default async function drive(ctx) {\n${driver}\n}\n`,
+  );
+  const temp = join(parent, "tmp");
+  mkdirSync(temp);
+  return { parent, temp };
+}
+
+const DRIVE = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
+
+/** The started server's PID and port from a drive's report, then whether both are gone. */
+async function serverGone(out: string): Promise<{ running: boolean; portFree: boolean }> {
+  const pid = numberAfter(out, "pid");
+  const port = numberAfter(out, "port");
+  return { running: running(pid), portFree: await portFree(port) };
+}
+
+describe("every way a drive ends stops what ctx.start started", () => {
+  it.each([
+    { end: "a pass", driver: "", extra: [], verdict: "verify drive counter: ok" },
+    {
+      end: "a failed expectation",
+      driver: "  ctx.fail('the counter is wrong');",
+      extra: [],
+      verdict: "✖ counter: the counter is wrong",
+    },
+    {
+      end: "a throwing driver",
+      driver: "  throw new Error('boom');",
+      extra: [],
+      verdict: "✖ counter: boom (drivers/counter.mjs:2)",
+    },
+    {
+      end: "a driver calling process.exit",
+      driver: "  process.exit(0);",
+      extra: [],
+      verdict: "✖ counter: the skill's process ended (exit 0) before counter finished",
+    },
+    {
+      end: "the run's timeout",
+      driver: "  await new Promise(() => {});",
+      extra: ["--timeout", "3"],
+      verdict: "✖ timeout: no verdict after 3 s",
+    },
+  ])("$end", async ({ driver, extra, verdict }) => {
+    const { parent, temp } = driveSetup(driver);
+    const result = spawnSync(process.execPath, [BIN, ...DRIVE, ...extra], {
+      cwd: parent,
+      encoding: "utf8",
+      env: { ...process.env, TMPDIR: temp },
+    });
+    const out = result.stdout + result.stderr;
+    expect(out).toContain(verdict);
+    expect(out.indexOf("## stop node\n")).toBeGreaterThan(-1);
+    expect(out.indexOf("## stop node\n")).toBeLessThan(out.lastIndexOf("verify drive counter:"));
+    expect(await serverGone(out)).toEqual({ running: false, portFree: true });
+    expect(readdirSync(temp)).toEqual([]);
+  });
+
+  it.each(["SIGINT", "SIGTERM"] as const)("%s to the CLI", async (signal) => {
+    const { parent, temp } = driveSetup(
+      "  console.log('driving');\n  await new Promise(() => {});",
+    );
+    const cli = spawn(process.execPath, [BIN, ...DRIVE], {
+      cwd: parent,
+      env: { ...process.env, TMPDIR: temp },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    const closed = new Promise<NodeJS.Signals | null>((done) => {
+      cli.on("close", (_code, ended) => {
+        done(ended);
+      });
+    });
+    const driving = new Promise<void>((done) => {
+      cli.stdout.setEncoding("utf8").on("data", (text: string) => {
+        out += text;
+        if (out.includes("| driving\n")) done();
+      });
+    });
+    await Promise.race([driving, closed]);
+    cli.kill(signal);
+    expect(await closed).toBe(signal);
+    expect(out).toContain("| driving\n");
+    expect(await serverGone(out)).toEqual({ running: false, portFree: true });
+    expect(readdirSync(temp)).toEqual([]);
+  });
+});
