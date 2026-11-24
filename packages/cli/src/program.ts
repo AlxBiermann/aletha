@@ -10,6 +10,7 @@ import { mapCommand } from "./map/index.ts";
 import { metricsCommand } from "./metrics/index.ts";
 import { policyCommand } from "./policy/index.ts";
 import { ratchetCommand } from "./ratchet/index.ts";
+import { verifyCommand } from "./verify-skill/index.ts";
 import { driveCommand } from "./verify/index.ts";
 
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
@@ -27,5 +28,6 @@ export function createProgram(): Command {
     .addCommand(mapCommand())
     .addCommand(metricsCommand())
     .addCommand(policyCommand())
-    .addCommand(ratchetCommand());
+    .addCommand(ratchetCommand())
+    .addCommand(verifyCommand());
 }

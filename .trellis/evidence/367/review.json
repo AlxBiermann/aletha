@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 367,
+  "reviewer": "omp task Ticket367.Review367",
+  "changedHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 107,
+      "summary": "FORBIDDEN_NAMES copies four of the `protectedPaths` patterns from the policy by hand (checklist 13): it misses `CLAUDE.md`, `.npmrc`, `.gitattributes`, `eslint.config.*`, `.pnpmfile.*` and `pnpm-lock.yaml`, and it misses case variants (`Scripts/` passes in a with-copy run, although `policy-paths.ts` matches protected paths ignoring case). It also calls a nested `package.json` protected, which this repo's root-only `package.json` pattern does not. Fix: check the entries with `humanMergeFiles` against the repo's policy, or drop the rule, which the ticket's contract does not ask for (its protected-name sentence is about this PR's fixture folder).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill.test.ts",
+      "line": null,
+      "summary": "Some constraints have no rejecting test (checklist 8): a non-kebab-case feature id (verify-skill.ts:251, a rule the ticket names), `features`/`drivers` that are not folders (line 204), a description over 1024 characters or empty, and a `SKILL.md` that is a folder. The rules work in with-copy runs; add one rejecting case for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/index.ts",
+      "line": 256,
+      "summary": "`export * from \"./verify-skill.ts\"` is the only wildcard re-export in a file of named exports (a second convention), and it publishes exports nothing imports (`VERIFY_SKILL_NAME`, `VERIFY_FEATURE_ID`, `VERIFY_SKILL_SECTIONS`, `verifySkillFrontmatterSchema`, `VerifySkillFrontmatter`, `VerifySkillFeature`). Fix: list only the names the CLI imports.",
+      "resolution": "wontfix: the ticket asks for one export line and #292 makes one `export *` per module the convention of this file; the constants are the contract #351 and #368 build on"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 152,
+      "summary": "The YAML-subset frontmatter parser rejects valid `SKILL.md` frontmatter such as a `metadata:` map (`unsupported frontmatter line`). For a folded `description: >` that contains `Use when` it also reports the misleading `must say when to use the skill ... \"Use when\"`. Fix: accept these forms for `SKILL.md`, or report one message that names single-line scalars as the fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 187,
+      "summary": "The message `app.mjs is a regular file, not a folder` states the reverse of the problem and repeats the file name; change it to `must be a regular file, not <kind>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 204,
+      "summary": "When `features` or `drivers` is a file, it is still reported with a trailing slash (`features/: must be a folder`) and the message names no fix; report the bare path and say to replace the file with a folder.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 269,
+      "summary": "`drivers/` lets dotfiles (and dot-folders with any content) through, although the ticket says nothing else may be in `drivers/`; this deviation is not in the summary's risks, so either refuse them or list the deviation in `summary.md`.",
+      "resolution": "wontfix: consistent with drive.mjs, which skips dotfiles (macOS .DS_Store); the deviation is now stated in summary.md and the feature map"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/lint.ts",
+      "line": 31,
+      "summary": "`findingLine` is exported but has no importer (checklist 14); make it module-private.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 53,
+      "summary": "`MarkdownLint.data` has no reader (`verify-skill.ts` reads `fields` and `keyLines`); drop it, or use it for the name check.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/skill-dir.ts",
+      "line": 27,
+      "summary": "Every `realpathSync` error (EACCES, ENOTDIR, ELOOP) is reported as `no such folder`; report the error's code or message instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/verify-lint.md",
+      "line": 3,
+      "summary": "`covers` leaves out `packages/cli/src/verify-skill/index.ts` (which registers `lint`) and `fixtures/verify-skill/**` (whose line numbers the drive asserts exactly), so changes to either do not drift the map; add them, or say why not in Gotchas.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 168,
+      "summary": "`readMap` matches every indented `key: value` line with `NESTED_KEY_LINE`, whatever its indent, so a deeper nested map (`metadata:` / `  a:` / `    b: c`) gives no finding and is flattened to `{a: \"\", b: \"c\"}`. That contradicts verify-lint.md, map-lint.md and verify-skill.md, which say deeper nesting is refused as an unsupported frontmatter line. Fix: require every line of the block to have the indent of its first content line, report any other line as unsupported, and add that rejecting case to feature-map.test.ts and verify-skill.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/feature-map.ts",
+      "line": 188,
+      "summary": "In a `>` or `|` block scalar, `blockBelow` also takes in column-0 `- ` and `#` lines, and `readValue` then drops them without a finding. For example, `description: >` / `  x. Use when y.` / `- stray`, or `status: >` / `  draft` / `- junk` in a feature map, lints clean. The validator should fail closed on input it does not recognise (checklist 7). Fix: report every non-blank block line that is not indented as `unsupported frontmatter line`, and add a rejecting test.",
+      "resolution": "fixed"
+    }
+  ]
+}
