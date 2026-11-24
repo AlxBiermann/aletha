@@ -153,12 +153,14 @@ describe("trellis verify drive: the verdict is the runner's", () => {
     expect(code).toBe(1);
   });
 
-  it("keeps the IPC channel out of the skill's reach", () => {
+  it("hides process.send and process._send from the skill", () => {
     const run = setup({
-      "drivers/counter.mjs": driver("  console.log(`send: ${typeof process.send}`);"),
+      "drivers/counter.mjs": driver(
+        "  console.log(`send: ${typeof process.send}, _send: ${typeof process._send}`);",
+      ),
     });
     const { code, out } = drive(run);
-    expect(out).toContain("| send: undefined\n");
+    expect(out).toContain("| send: undefined, _send: undefined\n");
     expect(lastLine(out)).toBe("verify drive counter: ok");
     expect(code).toBe(0);
   });

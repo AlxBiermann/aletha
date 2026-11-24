@@ -112,9 +112,9 @@ stdout in order; its last line is `verify drive <feature>: ok` (exit 0) or, afte
 with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name>`.
 
 The child runs the skill's code in its own process, so this guards against output and mistakes,
-not against code that sets out to defeat the runner: `process.send` is deleted before the skill's
-code loads, but code digging into Node internals could forge its step reports, though no failure
-the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
+not against code that sets out to defeat the runner: `process.send` and `process._send` are
+deleted before the skill's code loads, but code digging into Node internals could forge its step
+reports, though no failure the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
 signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
 `correct/propose-run.ts`, whose shared module is #332.
 

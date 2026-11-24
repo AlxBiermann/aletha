@@ -50,7 +50,7 @@ export async function verifyRun(
   }
   const found = target(name, options);
   if (found === null) return 1;
-  const ids = found.lint.features.map(({ id }) => id);
+  const ids = found.lint.features.map(({ id }) => id).sort();
   if (feature !== null && !ids.includes(feature)) {
     console.error(`verify ${name}: unknown feature "${feature}"; features: ${ids.join(", ")}`);
     return 1;

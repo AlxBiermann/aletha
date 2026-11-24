@@ -247,18 +247,28 @@ function forwardOutput(channel: Channel): void {
   }
 }
 
+/** Node's internal IPC writer behind `process.send` (`lib/internal/child_process.js`). */
+type InternalSend = (
+  message: unknown,
+  handle: undefined,
+  options: object,
+  callback?: () => void,
+) => boolean;
+
 /**
  * `trellis verify host`: waits for the runner's `start`, runs the steps, reports `done` and exits
  * 1 when a step failed. Ends with the runner: a lost channel ends the process.
  */
 async function runHost(): Promise<number> {
-  const send = process.send?.bind(process);
-  if (send === undefined) {
+  const internalSend: unknown = Reflect.get(process, "_send");
+  if (process.send === undefined || typeof internalSend !== "function") {
     console.error("verify host: started only by trellis verify doctor|drive");
     return 2;
   }
+  // `process.send` calls `this._send` when called, so the channel keeps Node's `_send` itself.
+  const send = (internalSend as InternalSend).bind(process);
   const channel = new Channel((message, callback) => {
-    send(message, undefined, undefined, callback);
+    send(message, undefined, {}, callback);
   });
   const spec = await new Promise<HostSpec>((resolve) => {
     process.on("message", (message: HostSpec | HostReply) => {
@@ -267,9 +277,10 @@ async function runHost(): Promise<number> {
     });
   });
   process.on("disconnect", () => process.exit(1));
-  // Only the bound `send` above reports steps: the skill's code, imported next, finds no
-  // `process.send` to forge them with. `process.channel` stays; Node delivers replies through it.
+  // Only the bound `_send` above reports steps: the skill's code, imported next, finds neither
+  // `process.send` nor `process._send`. `process.channel` stays; Node delivers replies through it.
   Reflect.deleteProperty(process, "send");
+  Reflect.deleteProperty(process, "_send");
   forwardOutput(channel);
   const failed = await runSteps(spec, channel);
   return new Promise<number>((resolve) => {
