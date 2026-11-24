@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "issue": 399,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rewrite rule gives Stage 0's reason in every case where Stage 0 writes the change key, and both reruns print the same lines on the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"rewrite reason\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/399/P1.txt",
+      "sourceHash": "7eff1200e3e2eb1b1d72221742ef3e02b5a1e5a624177bc3e20ad027f26573ff",
+      "changeHash": "fc6eb794993cc35dd47deb23143923ce6022eff51dcc1c7bf112f8ba49a3de5a"
+    },
+    {
+      "id": "P2",
+      "claim": "A rerun of an unchanged run writes nothing, although its output differs on every run",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"date\" -- date && git add -A && git commit -qm proof && sleep 1 && node packages/cli/src/bin.ts evidence rerun && echo \"changed: $(git status --porcelain -- .trellis/evidence | wc -l | tr -d \" \")\"'",
+      "expectExit": 0,
+      "expectOutput": "^changed: 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/399/P2.txt",
+      "sourceHash": "7eff1200e3e2eb1b1d72221742ef3e02b5a1e5a624177bc3e20ad027f26573ff",
+      "changeHash": "fc6eb794993cc35dd47deb23143923ce6022eff51dcc1c7bf112f8ba49a3de5a"
+    },
+    {
+      "id": "P3",
+      "claim": "--refresh and --check exclude each other",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && node packages/cli/src/bin.ts evidence rerun --check --refresh'",
+      "expectExit": 1,
+      "expectOutput": "--refresh rewrites transcripts and --check writes nothing; pass one",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/399/P3.txt",
+      "sourceHash": "7eff1200e3e2eb1b1d72221742ef3e02b5a1e5a624177bc3e20ad027f26573ff",
+      "changeHash": "fc6eb794993cc35dd47deb23143923ce6022eff51dcc1c7bf112f8ba49a3de5a"
+    },
+    {
+      "id": "P4",
+      "claim": "The evidence feature drives green",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/399/P4.txt",
+      "sourceHash": "7eff1200e3e2eb1b1d72221742ef3e02b5a1e5a624177bc3e20ad027f26573ff",
+      "changeHash": "fc6eb794993cc35dd47deb23143923ce6022eff51dcc1c7bf112f8ba49a3de5a"
+    }
+  ]
+}
