@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 382,
+  "hash": "49a5fe2722f353036f423a13ffa181f98c9a01586f10004edebcfedb8ff34bb9",
+  "criteria": "- [ ] **P1** A green check carries its seconds: `node packages/cli/src/bin.ts gate run --config fixtures/gate/green.json --durations` exits 0 and its output matches `^✔ always-green \\([0-9]+\\.[0-9] s\\)\\n\\ngate: GREEN$`.\n- [ ] **P2** A red check carries its seconds and still exits 1: `node packages/cli/src/bin.ts gate run --config fixtures/gate/red.json --durations` exits 1 (`--expect-exit 1`) and its output matches `^✖ always-red \\([0-9]+\\.[0-9] s\\)$`.\n- [ ] **P3** The report matches Stage 0's `runGate({ durations: true })` byte for byte for passing, skipped, red, timed-out and unrun checks, with a fixed clock: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t \"durations\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** The driver covers the flag: `node .agents/skills/verify-trellis/scripts/drive.mjs gate-run` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
