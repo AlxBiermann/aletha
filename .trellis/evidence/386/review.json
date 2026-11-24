@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 386,
+  "reviewer": "omp task Ticket386.Review386",
+  "changedHash": "a9484eac8637429e0862696134d144b120e2e9abdf280382c588c822b75fb329",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 134,
+      "summary": "`packages/cli/src/bin.ts` is tracked as executable (100755, `#!/usr/bin/env node`, Node 24 strips the types), so `./packages/cli/src/bin.ts gate run` and `packages/cli/src/bin.ts gate run --only test` run the product gate and its test check on this checkout but `proofRefusal` accepts them because `CLI_BIN` only matches a name ending in `trellis`; treat a direct `CLI_SCRIPT` path as the bin in `binGateArgs`, add both to PRODUCT_REFUSED and list the form in gate-exec-time.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 172,
+      "summary": "`pnpm exec node tools/gate/launch.mjs`, `pnpm exec node tools/vendor/trellis.mjs gate run`, `pnpm node tools/gate/launch.mjs` and `npx node tools/gate/launch.mjs` run the whole gate but are accepted, because `pnpmGateArgs` and `gateArgs` hand only a `trellis` bin through `pnpm exec`/`npx` and not `node <script>`; send the launched words back through `nodeGateArgs` when they start with `node`, and add refusing cases.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 204,
+      "summary": "`--config` and `--root` count as 'elsewhere' whatever their value, so `node tools/vendor/trellis.mjs gate run --config .trellis/gate.json` and `node tools/gate/launch.mjs --root=.` run this checkout's full suite and are accepted; set `elsewhere` only when the value does not resolve to `.trellis/gate.json` or the checkout root (the ticket allows any value, so at least say this in Risks).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "tools/ticket/commands/ship-evidence.mjs",
+      "line": 64,
+      "summary": "`gateVerdict` takes the red ids from the last `gate: ` line anywhere in stdout, so when the launcher reports no verdict (a crash or signal after a nested `gate: RED (evidence)` line, followed by other output) the catch-up's `mergedHereRefusal`/`recheckDecision` say 'fix evidence' instead of naming the broken run; read ids only when that line is the last non-empty line of stdout (the launcher's guarantee), else return `[\"gate\"]`, and add a test for that case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/ship-evidence.mjs",
+      "line": 84,
+      "summary": "`runGate` adds 'the run ended without a `gate: ` verdict line' only when no `gate: ` line exists, so a run whose last `gate: ` line is neither GREEN nor RED (or comes from a nested report) is refused as a plain 'gate is red'; base the note on 'neither GREEN nor RED' rather than `line === null`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/386/summary.md",
+      "line": 26,
+      "summary": "'Untested until merge' says `gate-exec` re-runs 'the five proofs', but the ticket has six criteria (P1–P6) and P6 (`pnpm gate --phase static`) is not yet in evidence.json; capture P6 and say six.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.test.mjs",
+      "line": 236,
+      "summary": "P4's filter `-t \"product gate|local checks\"` does not select the updated `storedRunRefusals` test, which is the one covering the summary's claim that `gate:evidence` and `rerun` refuse the new forms; add `|stored bundle` to P4's filter or rename the test so the proof covers that claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/ship-evidence.mjs",
+      "line": 58,
+      "summary": "`VERDICT` accepts an empty id list, so a last line `gate: RED ()` gives `failed: [\"\"]` and the catch-up's message reads ' red'; use `RED \\(([^)]+)\\)` to match the launcher's `RED` regex, which needs at least one character, so that line falls back to `[\"gate\"]`.",
+      "resolution": "wontfix: the launcher already turns a last line `gate: RED ()` into exit 1 with its own cause on stderr, which ship prints, and the run stays red; only the id list in one message would differ."
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/proof-command.mjs",
+      "line": 219,
+      "summary": "`plainPath` compares the text only, so `--root=../386` (the checkout's own directory) and `--config \"$PWD/.trellis/gate.json\"` still count as elsewhere and are accepted although they run this checkout's suite; to close this, resolve the values against the working directory before comparing, or say in gate-exec-time.md that only relative spellings are matched.",
+      "resolution": "wontfix: the rule is pure and does not know the checkout's path; gate-exec-time.md already says a `--root` naming another tree than `.` is not refused, and such a spelling is a deliberate bypass the reviewer sees in the stored command."
+    }
+  ]
+}

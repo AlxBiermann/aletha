@@ -1,0 +1,4 @@
+evidence run: refused, nothing captured: `node tools/vendor/trellis.mjs gate run` runs the test suite on this checkout, and the exec gate already runs it once (`gate-exec` in CI, the pre-push hook in `ship`): no proof runs it again.
+capture instead: `pnpm gate --phase static` (every static check)
+  or specific tests by path: `pnpm exec vitest run --config vitest.config.ts <path> -t "<name>"` with `--expect-output 'Tests +[1-9][0-9]* passed'`
+A frozen criterion that names `node tools/vendor/trellis.mjs gate run` is captured with the replacement: no criteria change (`coverage` compares proof ids and the frozen criteria text, not commands); say so in summary.md under "Risks and deviations".
