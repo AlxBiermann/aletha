@@ -1,0 +1,4 @@
+$ node tools/gate/launch.mjs --only corrections --durations
+✔ corrections (0.2 s)
+
+gate: GREEN

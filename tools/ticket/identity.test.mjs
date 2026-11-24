@@ -691,7 +691,7 @@ describe("git env", () => {
     mkdirSync(join(dir, "tools", "gate"), { recursive: true });
     cpSync(join(REPO_ROOT, ".githooks", "pre-push"), join(dir, "pre-push"));
     writeFileSync(
-      join(dir, "tools", "gate", "run.mjs"),
+      join(dir, "tools", "gate", "launch.mjs"),
       'console.log(JSON.stringify(Object.keys(process.env).filter((k) => k.startsWith("GIT_CONFIG"))));\n',
     );
     const env = appGitEnv({ env: { PATH: process.env.PATH, HOME: dir }, token: TOKEN });
