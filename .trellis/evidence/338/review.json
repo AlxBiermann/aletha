@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 338,
+  "reviewer": "omp task Ticket338.Review338 (round 1, 09ec2c4), Ticket338.Rereview338 (round 2, 0d41a30)",
+  "changedHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-git.ts",
+      "line": 44,
+      "summary": "bareGit drops every GIT_* variable, including the test's GIT_CONFIG_GLOBAL=/dev/null and GIT_CONFIG_NOSYSTEM=1, so in propose-pull.test.ts (and in production) git in the temporary repository (bundle verify/unbundle, merge-base, archive, where core.autocrlf or filter drivers apply) reads the developer's global and system config; have bareGit set GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null (or have the test point HOME/XDG_CONFIG_HOME at a temp dir).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose.ts",
+      "line": 215,
+      "summary": "citeAndProve now installs the signal handlers around the synchronous bundle read, but with --no-run (or a refusal thrown during that read) `finally` removes them before the event loop runs, so a SIGTERM received during the git spawnSync calls is swallowed and propose exits 0/1 instead of ending by the signal (reproduced with the same pattern); yield to the event loop once (e.g. await setImmediate) before release(), or re-raise a signal recorded during the synchronous phase.",
+      "resolution": "ticket:#417"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/correct/propose-pull.ts",
+      "line": 203,
+      "summary": "The fix: line tells the user to run `git fetch origin <ref>:<ref>` in a temporary bare repository, which has no `origin` remote, so the command fails as written (the summary's Rebuild step at .trellis/evidence/338/summary.md:23 has the same mistake); name the URL as references/proposals.md does (`git fetch https://github.com/<owner>/<repo>.git <ref>:<ref>`).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/correct/references/proposals.md",
+      "line": 38,
+      "summary": "The bundle recipe's `<a commit of main>` cannot be found as described: `git merge-base` of the branch commit and main fails in the working repo (it lacks the branch commit) and in $t (it has no main), and the squash merge's parent is missing from $t whenever main moved after the branch's last sync, so `bundle create` fails with a bad revision; fetch main into $t as well and bundle `refs/pull/<n>/head ^main` (the prerequisites are then the boundary commits on main).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-git.ts",
+      "line": 50,
+      "summary": "FORMAT_HINT, moved here and reused by the new pull request refusal, still points at `docs/architecture.md, \"Correction loop\"`, which since #406 is only an index entry; point it at docs/architecture/correction-loop.md as proposals.md now does, and update the expected strings.",
+      "resolution": "wontfix: the pointer is shared with the existing refusals, whose expected strings this ticket keeps unchanged (a proposal without pullRequest behaves exactly as before), and the index entry still leads to the section file"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-pull.test.ts",
+      "line": 32,
+      "summary": "The test ENV inherits LANG/LC_* while the cases at lines 275-283 match English git stderr (`does not look like a`, `lacks these prerequisite commits`), so a localized git on a developer machine fails them; set LC_ALL=C in ENV.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/correct/propose-paths.ts",
+      "line": 5,
+      "summary": "pathShapeProblem accepts control characters, so a bundle path containing a newline (legal in git) splits the printed `compare:` lines the owner relies on (shellWord keeps it inside quotes, but the output then shows extra lines that look like compare lines); refuse control characters in bundle and check.files paths.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/correction-proposal.ts",
+      "line": 222,
+      "summary": "reviewRecordTicket (and MAX_BUNDLE_BYTES in packages/cli/src/correct/propose-paths.ts:83) are exported with no importer outside their module (checklist 14), while the test hard-codes 1048577; drop the exports or import them in the tests.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/338/summary.md",
+      "line": 23,
+      "summary": "The rebuild note says the recipe gives the same prerequisite 4eec6e1 \"and size\", but I rebuilt it offline with the same `refs/pull/100/head ^base` and got the same head 93bc2ba and the same prerequisite at 49,221 bytes, not 49,146 (git packs objects differently from run to run); keep the claim to the same head and prerequisite and drop the size.",
+      "resolution": "fixed"
+    }
+  ]
+}

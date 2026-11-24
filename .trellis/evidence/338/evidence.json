@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 338,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "propose proves the walk-through class at PR #100's branch commit 59ccd5a from the fixture bundle, offline, in a --no-local clone that lacks the commit; the clone's count-objects and for-each-ref are unchanged and it still lacks the commit",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; cli=\"$PWD/packages/cli/src/bin.ts\"; fx=fixtures/corrections/walkthrough; c=59ccd5a83702fdf0e5259c0489c7e755094f5fb0; head=$(git rev-parse HEAD); { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat \"$fx/triaged.jsonl\"; } > \"$d/queue.jsonl\"; git clone -q --no-local --no-checkout . \"$d/repo\"; cd \"$d/repo\"; git checkout -q --detach \"$head\"; if git cat-file -e \"$c\" 2>/dev/null; then exit 3; fi; before=$(git count-objects -v; git for-each-ref); node \"$cli\" correct propose \"$fx/detector-misses-equivalent-form.json\" --file \"$d/queue.jsonl\"; after=$(git count-objects -v; git for-each-ref); test \"$before\" = \"$after\"; if git cat-file -e \"$c\" 2>/dev/null; then exit 4; fi",
+      "expectExit": 0,
+      "expectOutput": "^fails at 59ccd5a83702fdf0e5259c0489c7e755094f5fb0: exit 1\\npasses on the working tree: exit 0\\ncorrect propose: detector-misses-equivalent-form: valid$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P1.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P2",
+      "claim": "a bundle without the cited pull request's ref is refused with the key path (the walk-through proposal cited as PR #87 with pr-100.bundle)",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; fx=fixtures/corrections/walkthrough; { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat \"$fx/triaged.jsonl\"; } > \"$d/queue.jsonl\"; sed 's/\"number\": 100/\"number\": 87/' \"$fx/detector-misses-equivalent-form.json\" > \"$d/pr-87.json\"; node packages/cli/src/bin.ts correct propose \"$d/pr-87.json\" --file \"$d/queue.jsonl\"",
+      "expectExit": 1,
+      "expectOutput": "^  failsAt\\.pullRequest\\.bundle: fixtures/corrections/walkthrough/pr-100\\.bundle has no refs/pull/87/head",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/338/P2.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P3",
+      "claim": "the pull request cases: accepted branch commit with repo objects/refs unchanged; refusals for bundle paths (absolute, outside, .git, symlink, missing, ignored, over 1 MiB, control character), no bundle, missing prerequisites, no refs/pull/7/head, commit outside the ref, ancestor of HEAD, no shared history, no (#7) squash, squash closing another issue; pullRequest.number 0, -1, 1.5, \"7\"; ancestor proposals unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct/propose.test.ts packages/cli/src/correct/propose-pull.test.ts packages/core/src/correction-proposal.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P3.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P4",
+      "claim": "the fixture bundle's head is PR #100's head on GitHub (93bc2ba, as gh api pulls/100 head.sha reports)",
+      "command": "git bundle list-heads fixtures/corrections/walkthrough/pr-100.bundle",
+      "expectExit": 0,
+      "expectOutput": "^93bc2baaa07fc4166d9493522bc95e0f35556241 refs/pull/100/head$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P4.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P5",
+      "claim": "propose names the squash merge de8b0b4 it found and prints the two lines the owner compares",
+      "command": "set -e; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; fx=fixtures/corrections/walkthrough; { git show 7db02c9a91313159386df2155f3368f7605a561e:.trellis/corrections.jsonl; cat \"$fx/triaged.jsonl\"; } > \"$d/queue.jsonl\"; node packages/cli/src/bin.ts correct propose \"$fx/detector-misses-equivalent-form.json\" --file \"$d/queue.jsonl\" --no-run",
+      "expectExit": 0,
+      "expectOutput": "merged as de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc, from fixtures/corrections/walkthrough/pr-100\\.bundle \\(head 93bc2baaa07fc4166d9493522bc95e0f35556241\\)\\ncompare: git bundle list-heads fixtures/corrections/walkthrough/pr-100\\.bundle refs/pull/100/head\\ncompare: git ls-remote origin refs/pull/100/head\\ncheck not run",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P5.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P6",
+      "claim": "the correct-propose driver passes, including the accepted pull request commit and the bundle without refs/pull/6/head",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct-propose",
+      "expectExit": 0,
+      "expectOutput": "^drive correct-propose: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P6.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/338/P7.txt",
+      "sourceHash": "71f05986d9ee8f709c562b4a352a527b5109cfff483d62bbd634ee72f453b879",
+      "changeHash": "494d9366d94ed6d9692698a86b9b81a5fe816521c788e2293850cfc758f2617c"
+    }
+  ]
+}

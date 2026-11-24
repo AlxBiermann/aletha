@@ -172,6 +172,46 @@ function repoCases({ base, side, head }) {
   ];
 }
 
+/**
+ * A commit of pull request 3 the repository lacks, read from `bundles/pr-3.bundle`: accepted with
+ * the two lines the owner compares; the same bundle for pull request 6 is refused.
+ */
+function pullRequestCases({ head, pr, prHead }) {
+  const cited = (number) =>
+    proposal(pr, {
+      failsAt: { commit: pr, source: `${PR}/3`, pullRequest: { number, bundle: PR_BUNDLE } },
+    });
+  const six = "refs/pull/6/head";
+  return [
+    [
+      "pull-request-commit.json",
+      cited(3),
+      0,
+      [
+        `correct propose: missing-evidence: 2 occurrences (${EVIDENCE_LABELS.join(", ")}); cites ${pr}, a commit of pull request #3 merged as ${head}, from ${PR_BUNDLE} (head ${prHead})`,
+        `compare: git bundle list-heads ${PR_BUNDLE} ${PR_REF}`,
+        `compare: git ls-remote origin ${PR_REF}`,
+        `fails at ${pr}: exit 1`,
+        "passes on the working tree: exit 0",
+        "correct propose: missing-evidence: valid",
+        "",
+      ].join("\n"),
+    ],
+    [
+      "pull-request-ref-missing.json",
+      cited(6),
+      1,
+      [
+        "correct propose: .trellis/proposals/pull-request-ref-missing.json: missing-evidence refused; check not run",
+        `  failsAt.pullRequest.bundle: ${PR_BUNDLE} has no ${six} (it holds ${PR_REF})`,
+        "  failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#6), as the pull request's squash merge would",
+        `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${six}:${six}, then git bundle create ${PR_BUNDLE} ${six} ^base); the rules are in docs/architecture.md, "Correction loop"`,
+        "",
+      ].join("\n"),
+    ],
+  ];
+}
+
 const PASS_FIX =
   "fix: the check must pass on what this branch ships: correct the check, or remove the mistake it still finds from the working tree";
 const SETUP_FIX =
@@ -242,13 +282,17 @@ function runCases({ base }) {
   ];
 }
 
-/** What must not change: status, every ref, HEAD, the worktrees, the queue's bytes. */
+/**
+ * What must not change: status, every ref, HEAD, the worktrees, the object store (a bundle is
+ * never read into it), the queue's bytes.
+ */
 function snapshot(dir) {
   return JSON.stringify([
     gitAt(["status", "--porcelain", "--ignored", "--untracked-files=all"], dir, "2026-11-04"),
     gitAt(["for-each-ref", "--format=%(refname) %(objectname)"], dir, "2026-11-04"),
     gitAt(["rev-parse", "HEAD"], dir, "2026-11-04"),
     gitAt(["worktree", "list", "--porcelain"], dir, "2026-11-04"),
+    gitAt(["count-objects", "-v"], dir, "2026-11-04"),
     readFileSync(join(dir, QUEUE), "utf8"),
   ]);
 }
@@ -361,17 +405,45 @@ function buildHistory(dir) {
   rmSync(join(dir, "checks"), { recursive: true });
   initRepo(dir, [OWNER_MARKER]);
   const base = commitAt(dir, "base: the failing commit", "2026-11-01T10:00:00Z", {});
+  const pull = pullRequestBranch(dir);
   gitAt(["switch", "-q", "-c", "side"], dir, "2026-11-02T10:00:00Z");
   const side = commitAt(dir, "side: not on main", "2026-11-02T10:00:00Z", { "side.txt": "x\n" });
   gitAt(["switch", "-q", "main"], dir, "2026-11-02T10:00:00Z");
   mkdirSync(join(dir, ".trellis/evidence/1"), { recursive: true });
-  const head = commitAt(dir, "head", "2026-11-03T10:00:00Z", {
-    "app.js": "export {};\n",
-    ".trellis/evidence/1/evidence.json": "{}\n",
-  });
+  const head = commitAt(
+    dir,
+    "head: the squash merge of pull request 3 (#3)",
+    "2026-11-03T10:00:00Z",
+    {
+      "app.js": "export {};\n",
+      ".trellis/evidence/1/evidence.json": "{}\n",
+    },
+  );
   mkdirSync(join(dir, "checks"));
   writeFileSync(join(dir, CHECK), check);
-  return { base, side, head };
+  mkdirSync(join(dir, "bundles"));
+  const date = "2026-11-03T12:00:00Z";
+  gitAt(["bundle", "create", "-q", join(dir, PR_BUNDLE), `main..${PR_REF}`], pull.clone, date);
+  return { base, side, head, pr: pull.pr, prHead: pull.prHead };
+}
+
+const PR_REF = "refs/pull/3/head";
+const PR_BUNDLE = "bundles/pr-3.bundle";
+
+/**
+ * Pull request 3 in a clone made at `base`, as GitHub keeps it after its branch is deleted: `pr`
+ * (no `.trellis/evidence` yet, so the check fails there) and `prHead` under `refs/pull/3/head`.
+ * The repository never gets their objects; only the bundle made from the clone carries them.
+ */
+function pullRequestBranch(dir) {
+  const date = "2026-11-01T12:00:00Z";
+  const clone = join(makeTempDir(), "clone");
+  gitAt(["clone", "-q", dir, clone], dir, date);
+  gitAt(["switch", "-q", "-c", "feature"], clone, date);
+  const pr = commitAt(clone, "pr: the commit the review saw", date, { "pr.txt": "x\n" });
+  const prHead = commitAt(clone, "pr: the review fix", date, { "pr.txt": "y\n" });
+  gitAt(["update-ref", PR_REF, prHead], clone, date);
+  return { clone, pr, prHead };
 }
 
 export default async function drive() {
@@ -379,7 +451,12 @@ export default async function drive() {
   const copies = join(makeTempDir(), "tmp");
   mkdirSync(copies);
   const shas = buildHistory(dir);
-  const cases = [...queueCases(shas), ...repoCases(shas), ...runCases(shas)];
+  const cases = [
+    ...queueCases(shas),
+    ...repoCases(shas),
+    ...pullRequestCases(shas),
+    ...runCases(shas),
+  ];
   // All proposal files exist before the snapshot, untracked, where the convention puts them.
   mkdirSync(join(dir, ".trellis/proposals"));
   for (const [name, content] of cases) {
