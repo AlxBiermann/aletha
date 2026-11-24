@@ -48,6 +48,9 @@ export class CorrectFailure extends Error {
   }
 }
 
+/** The refusal outside a git repository (git ran and found none). */
+export class NotInRepository extends CorrectFailure {}
+
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
 function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
   const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -60,7 +63,7 @@ function git(args: readonly string[], cwd: string, allowFailure = false): string
 /** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
 function repoRoot(hint: string): string {
   const root = git(["rev-parse", "--show-toplevel"], process.cwd(), true);
-  if (root === null) throw new CorrectFailure([`correct: not inside a git repository; ${hint}`]);
+  if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
   return root.trim();
 }
 
@@ -78,7 +81,7 @@ function repoRelative(root: string, path: string): string | null {
 }
 
 /** The queue to work on: `--file` relative to the cwd, else the queue at the repo root. */
-interface Queue {
+export interface Queue {
   /** As the user names it in messages. */
   readonly shown: string;
   readonly path: string;

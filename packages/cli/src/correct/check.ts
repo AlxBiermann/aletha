@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { CorrectionError, parseCorrectionQueue } from "@trellis/core";
-import { CorrectFailure, queueAt } from "./correct.ts";
+import { CorrectFailure, NotInRepository, queueAt } from "./correct.ts";
+import type { Queue } from "./correct.ts";
 
 /** The verdict of `correct check` on one queue file: its result line, or its problem lines. */
 export type QueueVerdict =
@@ -44,20 +45,32 @@ export function checkQueueFile(path: string, shown: string): QueueVerdict {
 }
 
 /**
+ * The queue `check` reads: `--file`, else the one at the git repository root, else (outside a git
+ * repository: a judged tree need not be one, and Stage 0 needs no git either) the one in the
+ * working directory. A git that cannot run is still a refusal.
+ */
+function checkedQueue(file: string | undefined): Queue {
+  try {
+    return queueAt(file);
+  } catch (error) {
+    if (!(error instanceof NotInRepository)) throw error;
+    return queueAt(undefined, process.cwd());
+  }
+}
+
+/**
  * `trellis correct check [--file <path>]`: prints the result line and returns 0, or prints each
- * problem to stderr and returns 1. Never writes. Without `--file` the queue is the one at the git
- * repository root; outside a git repository (a judged tree need not be one, Stage 0 needs no git
- * either) the one in the working directory.
+ * problem to stderr and returns 1. Never writes.
  */
 export function runCorrectCheck({ file }: { readonly file?: string | undefined }): number {
-  let queue;
+  let verdict: QueueVerdict;
   try {
-    queue = queueAt(file);
+    const queue = checkedQueue(file);
+    verdict = checkQueueFile(queue.path, queue.shown);
   } catch (error) {
     if (!(error instanceof CorrectFailure)) throw error;
-    queue = queueAt(undefined, process.cwd());
+    verdict = { ok: false, problems: error.lines };
   }
-  const verdict = checkQueueFile(queue.path, queue.shown);
   if (verdict.ok) {
     console.log(verdict.line);
     return 0;

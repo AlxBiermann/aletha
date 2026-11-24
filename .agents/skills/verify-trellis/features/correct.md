@@ -27,12 +27,12 @@ status: verified
   `<file>:<line>: "<key>" <message>` line per problem (`<file>:<line>: <message>` for a problem of
   the whole line) on stderr, in file order, and exit 1; else `corrections ok: <n> line(s)` on
   stdout (`0 line(s)` for an empty file) and exit 0. Without `--file` its queue is the one at the
-  git repository root and, outside a git repository, the one in the working directory (a judged
-  tree need not be a repository; Stage 0 needs no git either). Unlike the other commands it
-  refuses a missing queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot
-  read as a file (a directory) is `correct check: cannot read <file>: <reason>`. Every refusal
-  Stage 0 has
-  is a case of `fixtures/corrections/cases.json` (the absent queue is its `missing` case);
+  git repository root and, where git finds no repository, the one in the working directory (a
+  judged tree need not be a repository; Stage 0 needs no git either); a git that cannot run is
+  `correct: cannot run git: <reason>`, exit 1. Unlike the other commands it refuses a missing
+  queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot read as a file (a
+  directory) is `correct check: cannot read <file>: <reason>`. Every refusal Stage 0 has is a case
+  of `fixtures/corrections/cases.json` (the absent queue is its `missing` case);
   `packages/cli/src/correct/check.test.ts` runs every case through Stage 0's `check` and the
   command and requires the same verdict and the same lines.
 - `correct add --class <c> --source <s> --note <n>` appends one entry with today's local date and
@@ -137,15 +137,16 @@ exactly `missing-evidence 2` and `check` prints `corrections ok: 5 line(s)`; `ad
 `flaky-test` line with today's date that Stage 0's `lintCorrections` accepts, after which
 `report` prints both classes; on the triage queue `report` prints exactly `missing-evidence 2`
 and `triage: 3 entries are unclassified; …`. In the repo copy, before any queue exists, `check`
-exits 1 with `.trellis/corrections.jsonl is missing; create it empty` and creates nothing (in the
-triage copy, which is no git repo and has its queue elsewhere, the same line); then
-it commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
+exits 1 with `.trellis/corrections.jsonl is missing; create it empty` and creates nothing; the
+triage copy, no git repo, gives the same line, and with its queue copied to
+`.trellis/corrections.jsonl` there `check` prints `corrections ok: 8 line(s)`. In the repo copy
+it then commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
 trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
 `collect --since 2026-01-01` adds exactly those two entries as `unclassified` (Stage 0 accepts
 them, `check` prints `corrections ok: 2 line(s)`; their notes start `workaround comment: ` and
-`revert: `), `report` prints only the triage
-line for two, a second run adds none, `--since 2026-11-02` leaves the comment commit out, a GitHub
-`origin` turns both sources into URLs, and `--since 2026-02-30` exits 1. In the invalid copy
+`revert: `), `report` prints only the triage line for two, a second run adds none,
+`--since 2026-11-02` leaves the comment commit out, a GitHub `origin` turns both sources into
+URLs, and `--since 2026-02-30` exits 1. In the invalid copy
 `report` and `add` exit 1 naming `.trellis/corrections.jsonl:2: class:`, `check` exits 1 with
 exactly `.trellis/corrections.jsonl:2: "class" must be kebab-case (a-z, 0-9, -)`, and the queue
 stays byte-identical. In the reviews copy it commits, in one commit, the #173 record, a record of #9

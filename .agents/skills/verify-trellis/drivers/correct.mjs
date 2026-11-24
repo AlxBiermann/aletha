@@ -1,5 +1,5 @@
 // Driver of features/correct.md: `trellis correct add|check|collect|report`. Contract: ../SKILL.md.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -223,12 +223,7 @@ export default function drive() {
         exit: 0,
         out: "missing-evidence 2\n",
       });
-      expectCheck(
-        "check accepts the queue and counts its lines",
-        queue,
-        0,
-        "corrections ok: 5 line(s)",
-      );
+      expectCheck("check accepts the queue", queue, 0, "corrections ok: 5 line(s)");
       expectRun({
         label: "add appends a second flaky-test entry with today's date",
         args: [
@@ -280,14 +275,15 @@ export default function drive() {
       });
       const missing = ".trellis/corrections.jsonl is missing; create it empty";
       expectCheck("check refuses a missing queue in Stage 0's words", repo, 1, missing);
-      // The triage copy is no git repo: check reads `.trellis/corrections.jsonl` there, absent.
-      expectCheck(
-        "outside a git repo check reads the working directory's queue",
-        triage,
-        1,
-        missing,
-      );
-      if (existsSync(join(repo, ".trellis"))) throw new DriveFailure("check created the queue");
+      // The triage copy is no git repo: check reads `.trellis/corrections.jsonl` there.
+      const outside = "outside a git repo check reads the working directory's queue";
+      expectCheck(`${outside}: none yet`, triage, 1, missing);
+      for (const dir of [repo, triage]) {
+        if (existsSync(join(dir, ".trellis"))) throw new DriveFailure("check created the queue");
+      }
+      mkdirSync(join(triage, ".trellis"));
+      copyFileSync(join(triage, "corrections.jsonl"), join(triage, ".trellis/corrections.jsonl"));
+      expectCheck(`${outside}: all 8 lines`, triage, 0, "corrections ok: 8 line(s)");
 
       // Fixed identity and dates give the same SHAs on every drive.
       commitAt(repo, "base", "2020-01-01T10:00:00Z", {});

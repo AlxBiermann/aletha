@@ -149,9 +149,12 @@ const REFUSALS: readonly RegExp[] = [
 
 describe("correct check: every refusal is a shared case", () => {
   it("correct check: Stage 0 has exactly these refusals", () => {
-    // One `errors.push(` per line refusal, plus the missing file: a new refusal needs a case.
-    const pushes = readFileSync(STAGE0, "utf8").match(/errors\.push\(/g) ?? [];
-    expect(pushes.length + 1).toBe(REFUSALS.length);
+    // Stage 0 refuses a line with `errors.push(`, a whole file with a `status: "fail"` return of
+    // `check` (one of which returns the line errors): a new refusal of either kind needs a case.
+    const source = readFileSync(STAGE0, "utf8");
+    const lineRefusals = source.match(/errors\.push\(/g)?.length ?? 0;
+    const fails = source.match(/status: "fail"/g)?.length ?? 0;
+    expect(lineRefusals + fails - 1).toBe(REFUSALS.length);
   });
 
   it("correct check: the cases make Stage 0 print each refusal, and nothing else", () => {
@@ -257,7 +260,9 @@ describe("correct check: the command", () => {
     expect(readFileSync(join(dir, QUEUE), "utf8")).toBe(content);
     expect(statSync(join(dir, QUEUE)).mtimeMs).toBe(before);
   });
+});
 
+describe("correct check: which queue the command reads", () => {
   it("correct check refuses a missing queue in Stage 0's words and does not create it", () => {
     const dir = repoWithQueue(null);
     const stderr = cases.missing.output.map((output) => `${output}\n`).join("");
@@ -292,5 +297,17 @@ describe("correct check: the command", () => {
     const result = check(dir);
     expect(result.code).toBe(1);
     expect(result.stderr).toMatch(/^correct check: cannot read \.trellis\/corrections\.jsonl: /);
+  });
+
+  it("correct check refuses when git cannot run, instead of reading the working directory", () => {
+    const dir = repoWithQueue(`${line()}\n`);
+    const result = spawnSync(process.execPath, [BIN, "correct", "check"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...ENV, PATH: dir },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/^correct: cannot run git: /);
   });
 });
