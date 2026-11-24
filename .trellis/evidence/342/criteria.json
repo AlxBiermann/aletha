@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 342,
+  "hash": "1f9b7f314ce4ae297ac7b45a8fce33aab3dad984953bfa53b48909e052ea71ea",
+  "criteria": "- [ ] **P1** The rule rejects every skip, retry and sleep form and accepts the waits on a condition, JS and TS: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-flake-workarounds.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** The preset is pinned, composes with `node`, `react` and `electron`, and passes the message contract: `NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** The preset rejects a skipped test, with the fix in its message: `pnpm exec eslint --config fixtures/eslint-plugin/test-preset.config.mjs fixtures/eslint-plugin/test/workarounds.ts` exits 1 (`--expect-exit 1`) and its output matches `switches a test off\\. Fix: .*trellis/no-flake-workarounds`.\n- [ ] **P4** The preset passes a file with a platform `skipIf` and a wait on a condition, and the file is really linted: `pnpm exec eslint --max-warnings 0 --config fixtures/eslint-plugin/test-preset.config.mjs fixtures/eslint-plugin/test/clean.ts` exits 0 (an ignored file would be a warning and exit 1).\n- [ ] **P5** The driver asserts every fixture report: `node .agents/skills/verify-trellis/scripts/drive.mjs eslint-test-preset` exits 0 and its output matches `drive eslint-test-preset: ok`.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

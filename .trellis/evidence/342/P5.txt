@@ -1,0 +1,16 @@
+## the preset reports each skip, retry and sleep in workarounds.ts, each with its fix
+$ eslint --config fixtures/eslint-plugin/test-preset.config.mjs --format json fixtures/eslint-plugin/test/workarounds.ts
+4:1 trellis/no-flake-workarounds skipped describe.skip
+10:33 trellis/no-flake-workarounds retried retry
+14:27 trellis/no-flake-workarounds retried retries
+17:9 trellis/no-flake-workarounds slept page.waitForTimeout
+18:34 trellis/no-imperative-timers imperativeTimer setTimeout
+22:1 trellis/no-flake-workarounds skipped xit
+exit 1
+
+## the preset passes clean.ts (a platform skipIf, expect.poll, vi.waitFor, retry: 0, queue.skip)
+$ eslint --config fixtures/eslint-plugin/test-preset.config.mjs --format json fixtures/eslint-plugin/test/clean.ts
+
+exit 0
+
+drive eslint-test-preset: ok
