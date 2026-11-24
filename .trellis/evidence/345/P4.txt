@@ -1,0 +1,2 @@
+- [Addy Osmani: How the Claude Code team thinks about verification, claude.dev, 16.11.2026](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/)
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`, `test`), `cli/src/ratchet`, depcruise presets                                                            | G-1, G-2 (thresholds and the `node` preset from the judge's plugin bundle in `eslint.config.ratchet.js` via `gate:ratchet`), G-5 (preset `test`) | G-3, G-4            |
