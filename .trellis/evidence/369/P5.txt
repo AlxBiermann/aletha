@@ -1,0 +1,1 @@
+verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)

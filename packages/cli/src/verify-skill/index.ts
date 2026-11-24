@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { cleanupCommand } from "./cleanup.ts";
 import { doctorCommand } from "./doctor.ts";
 import { driveCommand } from "./drive.ts";
 import { hostCommand } from "./host.ts";
@@ -9,6 +10,7 @@ import { listCommand } from "./list.ts";
 export function verifyCommand(): Command {
   return new Command("verify")
     .description("check and run a generated verify-<app> skill; the verdict is the CLI's")
+    .addCommand(cleanupCommand())
     .addCommand(doctorCommand())
     .addCommand(driveCommand())
     .addCommand(hostCommand(), { hidden: true })

@@ -1,0 +1,10 @@
+## start node
+$ node serve.mjs
+| listening on http://127.0.0.1:60727/
+stopped: the run's time ran out; killed by SIGKILL
+## close the browser session
+$ trellis drive web close --session verify-slow-counter
+| closed: session verify-slow-counter was not open
+exit 0
+✖ timeout: no verdict after 2 s
+verify drive counter: failed

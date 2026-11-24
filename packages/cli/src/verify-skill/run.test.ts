@@ -133,12 +133,12 @@ describe("trellis verify drive: the verdict is the runner's", () => {
     const run = setup({
       "drivers/counter.mjs": driver("  throw new TypeError('no button');"),
       "app.mjs": readFileSync(join(FIXTURES, "verify-ok/app.mjs"), "utf8").replace(
-        "server.closeAllConnections();",
-        "server.closeAllConnections(); console.log('stopped');",
+        "stop: server.stop };",
+        "stop: () => { console.log('stopped'); return server.stop(); } };",
       ),
     });
     const { code, out } = drive(run);
-    expect(out).toContain("| stopped\n");
+    expect(out).toContain("| stopped\n## stop node\n");
     expect(out.trimEnd().split("\n").slice(-2)).toEqual([
       "✖ counter: no button (drivers/counter.mjs:3)",
       "verify drive counter: failed",

@@ -2,13 +2,17 @@
 covers:
   - "packages/cli/src/verify-skill/index.ts"
   - "packages/cli/src/verify-skill/calls*"
+  - "packages/cli/src/verify-skill/cleanup*"
   - "packages/cli/src/verify-skill/doctor*"
   - "packages/cli/src/verify-skill/drive*"
   - "packages/cli/src/verify-skill/host*"
   - "packages/cli/src/verify-skill/list*"
   - "packages/cli/src/verify-skill/output*"
   - "packages/cli/src/verify-skill/process*"
+  - "packages/cli/src/verify-skill/ps*"
   - "packages/cli/src/verify-skill/run*"
+  - "packages/cli/src/verify-skill/scope*"
+  - "packages/cli/src/verify-skill/start*"
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
@@ -42,13 +46,29 @@ status: verified
   its commands print is passed through behind `| `; the runner's own lines start at column 0.
 - The skill's code runs in a child process of its own process group with a minimal environment
   (no tokens); whatever it leaves running in that group is killed when it ends.
+- `ctx.start(command, args, { cwd, env, ready, timeout })` starts an app process in a process
+  group of its own, recorded before the call returns, and resolves to `{ match, output, stop }`
+  once a line of its output matches the RegExp `ready`. Its transcript blocks are
+  `## start <command>` (output until ready, `ready`) and `## stop <command>` (how it ended). It
+  fails with `✖ <step>: <command> exited <n> before it was ready` or
+  `✖ <step>: <command> not ready after <n> s` (default 60), each block showing the last 20 lines.
+  `stop()` and the end of every run (pass, failure, thrown error, `process.exit`) send SIGTERM to
+  the group and SIGKILL to whatever of it still runs 5 s later; the run's `--timeout` and SIGINT,
+  SIGTERM and SIGHUP to the CLI kill the group at once.
+- `trellis verify cleanup [--dry-run]` stops the recorded process groups and removes the
+  `trellis-verify-*` dirs of runs of the skill whose owner process is gone (a CLI killed with
+  SIGKILL), one line per group and dir, sorted, then
+  `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`; `--dry-run` prints
+  `would stop …`/`would remove …` and changes nothing.
 
 ## How to get to it (user POV)
 
 In a repo with one generated skill: `trellis verify list`, `trellis verify doctor`,
-`trellis verify drive <feature>`. During development: `node packages/cli/src/bin.ts verify drive
-counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app` drives the
-fixture app in a headless Chromium and prints the transcript of each `drive web` call.
+`trellis verify drive <feature>`, and `trellis verify cleanup` after a run that was killed. During
+development,
+`node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app`
+starts the fixture app's server, drives it in a headless Chromium and prints the transcript of
+each `drive web` call.
 
 ## Driving it with the CLI harness
 
@@ -58,10 +78,15 @@ root without a skill, an `app.mjs` without `launch`, and a doctor failure that s
 before `launch` (a copy whose `launch` would write a marker file). It drives `counter` through a
 real browser to a pass (`button "Count: 1"` in the transcript, the ok line last) and against the
 broken page to a failure in the step `counter`, checking after each that `playwright cli list`
-shows no `verify-ok-counter` session. A copy whose driver makes a `ctx.tempDir()`, catches the
-failed expectation and prints `verify drive counter: ok` itself must still end with
-`verify drive counter: failed`, its line shown as `| verify drive counter: ok`, and the temp dir
-must be gone.
+shows no `verify-ok-counter` session and that the server's `## stop node` block shows it killed by
+SIGTERM. A copy whose driver makes a `ctx.tempDir()`, catches the failed expectation and prints
+`verify drive counter: ok` itself must still end with `verify drive counter: failed`, its line
+shown as `| verify drive counter: ok`, and the temp dir must be gone. `verify-slow` must fail with
+`node not ready after 3 s` and, with `--timeout 2`, with `✖ timeout: no verdict after 2 s`. Last
+a killed run: a copy whose driver waits forever is driven with `TMPDIR` set to a scratch dir and
+killed with SIGKILL once it printed `| driving`; `ps` must list the server's group,
+`cleanup --dry-run` must list it and leave it running, `cleanup` must stop it and remove the
+run's dir, and `ps` must then list no process of that group.
 
 ## Gotchas
 
@@ -72,7 +97,20 @@ must be gone.
   `ctx.trellis(["drive", "web", …])`; otherwise (a skill without Playwright) its transcript block
   shows why. A run ended by SIGINT or SIGTERM leaves the session to Playwright's 15-minute idle
   timeout.
-- `launch` may serve from the skill's own process (the fixture does): that process lives until
-  the run's end, and its process group is killed after it exits. Processes that leave the group
-  are not tracked until `ctx.start` (#369).
+- A process that starts a session of its own (a daemon) leaves its group: neither a group kill nor
+  `verify cleanup` reaches it, because both only signal recorded groups and never kill by PID or
+  name. If it keeps the started process's output open, the stop block says so after a second
+  grace of 5 s; start servers in the foreground.
+- `verify cleanup` reaches a group only while its leader is the recorded process (PID, group and
+  a start time from `ps` within 2 s); a group whose leader exited is left alone, and so are dirs
+  without the process record (`drive.mjs`'s, earlier runners'), of other skills, and dirs or
+  files another user owns or others may write.
+- A ready line counts once its newline arrived: a server that prints its URL without one never
+  gets ready.
+- What "stopped" means differs by who reaps the process. When the run ends by itself, the CLI
+  waits for the exit, so the PID is gone (`kill(pid, 0)` fails with `ESRCH`) and the port free.
+  After a signal to the CLI, or after `verify cleanup`, the killed server's parent is gone or is
+  another process, so a zombie entry can stay until the system reaps it; the tests then assert
+  that it holds nothing any more: a connection it held is closed by the kernel and its port is
+  free.
 - `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.

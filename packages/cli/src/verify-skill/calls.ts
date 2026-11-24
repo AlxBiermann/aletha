@@ -1,63 +1,19 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   VERIFY_DOCTOR_STEP,
   parseVerifyCall,
   verifyCommandLine,
   verifyExpectProblems,
   verifyOneLine,
-  verifyShowUrl,
 } from "@trellis/core";
-import type { VerifyCall, VerifyRunFailure } from "@trellis/core";
+import type { VerifyCall } from "@trellis/core";
 import type { HostReply } from "./host.ts";
-import type { RunOutput } from "./output.ts";
 import { killGroup, superviseGroup } from "./process.ts";
-import type { RunResources } from "./process.ts";
+import { record } from "./scope.ts";
+import type { CallScope } from "./scope.ts";
+import { startCall, stopCall } from "./start.ts";
 
-/** The CLI that runs the runner: `node` with its entry script, also for `ctx.trellis`. */
-export interface TrellisCli {
-  readonly node: string;
-  readonly script: string;
-}
-
-/** What the runner observed so far; the verdict is computed from it alone. */
-export interface RunState {
-  readonly steps: readonly string[];
-  readonly resolved: string[];
-  readonly failures: VerifyRunFailure[];
-  current: string | null;
-  done: boolean;
-  /** The URL `launch` resolved to, shown as `<url>`. */
-  url: string | null;
-  /** A `ctx.trellis` call ran `drive web`: the session is closed at the end. */
-  usedDriveWeb: boolean;
-}
-
-/** Everything a call needs: where and how commands run, what to record into, where to print. */
-export interface CallScope {
-  readonly cli: TrellisCli;
-  readonly root: string;
-  readonly env: NodeJS.ProcessEnv;
-  readonly state: RunState;
-  readonly resources: RunResources;
-  readonly budget: AbortSignal;
-  readonly output: RunOutput;
-}
-
-/** The prefix of every temp dir of a run; `drive.mjs cleanup` and #369 find them by it. */
-const TEMP_PREFIX = "trellis-verify-";
-/** File in each temp dir holding the PID of the process that owns it (as in `drive.mjs`). */
-const OWNER_MARKER = ".trellis-verify-pid";
 /** A command printing more than this is stopped: no transcript could hold it. */
 const MAX_OUTPUT_CHARS = 64 * 1024 * 1024;
-
-/** Records a failure in `step`, on one line and with the launched URL shown as `<url>`. */
-export function record(state: RunState, step: string, message: string): string {
-  const shown = verifyShowUrl(verifyOneLine(message), state.url);
-  state.failures.push({ step, message: shown });
-  return shown;
-}
 
 /** A command's result: exit code, signal, output in arrival order, and why it did not run. */
 interface CommandResult {
@@ -133,18 +89,11 @@ async function commandCall(
   return { ok: true, value: { code: result.code, out: result.out } };
 }
 
-/** Creates a `trellis-verify-*` temp dir with an owner marker; removed when the run ends. */
-function tempDir(scope: CallScope): string {
-  const dir = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
-  scope.resources.tempDirs.push(dir);
-  writeFileSync(join(dir, OWNER_MARKER), String(process.pid));
-  return dir;
-}
-
 /**
  * Executes one forwarded `ctx` call and returns the reply. Every failure (a malformed call,
- * `ctx.fail`, a command whose `expect` does not hold) is recorded here, in the current step,
- * before the skill hears of it: catching the error in the skill does not undo it.
+ * `ctx.fail`, a command whose `expect` does not hold, a process that does not get ready) is
+ * recorded here, in the current step, before the skill hears of it: catching the error in the
+ * skill does not undo it.
  */
 export async function answerCall(
   scope: CallScope,
@@ -158,9 +107,13 @@ export async function answerCall(
     case "fail":
       return { ok: false, message: record(scope.state, step, call.message) };
     case "tempDir":
-      return { ok: true, value: tempDir(scope) };
+      return { ok: true, value: scope.dirs.make() };
     case "trellis":
     case "run":
       return commandCall(scope, step, call);
+    case "start":
+      return startCall(scope, step, call);
+    case "stop":
+      return stopCall(scope, step, call.id);
   }
 }

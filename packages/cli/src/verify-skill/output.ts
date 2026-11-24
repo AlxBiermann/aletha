@@ -20,6 +20,7 @@ function foreignLine(line: string, url: string | null): string {
  */
 export class RunOutput {
   readonly #partial = { stdout: "", stderr: "" };
+  readonly #deferred: (() => void)[] = [];
   readonly #write: (text: string) => void;
   readonly #url: () => string | null;
 
@@ -28,8 +29,21 @@ export class RunOutput {
     this.#url = url;
   }
 
+  /**
+   * Prints with `print` just before the next output, so it sees what is known by then: the block
+   * of a started process waits until `launch` has resolved, and the URL it printed shows as `<url>`.
+   */
+  defer(print: () => void): void {
+    this.#deferred.push(print);
+  }
+
+  #drain(): void {
+    for (const print of this.#deferred.splice(0)) print();
+  }
+
   /** Text the skill's process wrote to `stream`, in pieces of any size. */
   foreign(stream: "stdout" | "stderr", text: string): void {
+    this.#drain();
     const lines = (this.#partial[stream] + text).split("\n");
     this.#partial[stream] = lines.pop() ?? "";
     for (const line of lines) this.#write(foreignLine(line, this.#url()));
@@ -37,6 +51,7 @@ export class RunOutput {
 
   /** Ends the partial lines, so the runner's next line starts a line of its own. */
   flush(): void {
+    this.#drain();
     for (const stream of ["stdout", "stderr"] as const) {
       const rest = this.#partial[stream];
       this.#partial[stream] = "";

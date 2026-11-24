@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "issue": 369,
+  "reviewer": "omp task Ticket369.Review369 (rounds 1-2), omp task Ticket369.Review369r3 (rounds 3-5)",
+  "changedHash": "592ec39d3b50172382d6daab8b57cfe6651c7b9eefaafe3063df2c698fbaf090",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/verify-skill-run-processes.ts",
+      "line": 100,
+      "summary": "Process identity rests on an exact match of `ps` `lstart` strings. On Linux, `lstart` is derived from `/proc/stat` btime plus the process's start ticks, and btime is known to drift or step with NTP adjustments and clock steps (prometheus/client_golang#289 shows btime moving by seconds). So the start time read at run time and the one read at cleanup can differ by a second or more, with two consequences: (1) `ownerRuns` counts a still-running owner as gone, and `trellis verify cleanup` deletes the temp dirs and process record of a live run, against the ticket's 'dirs of a running run stay'; (2) `leaderRuns` never matches a stranded server, so cleanup cannot stop it. Fix: on Linux, compare the stable start ticks from `/proc/<pid>/stat` field 22 (or compare start times with a documented tolerance), and add a parser test for the Linux form. The summary already lists Linux as unchecked; this is a design defect, not just untested timing.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/cleanup.ts",
+      "line": 31,
+      "summary": "`leftoverCandidates` and `verifyCleanupPlan` trust any `trellis-verify-*` folder whose marker and record parse, whoever owns it. On Linux, `tmpdir()` is usually the shared `/tmp`, so another local user can plant a folder whose record names the victim's skill path and the pgid plus `lstart` of any of the victim's process-group leaders (all visible through `ps`). The victim's next `trellis verify cleanup` then sends SIGKILL to that group (security: cross-user process kill). Fix: skip folders and files whose `lstat().uid` is not `process.getuid()` (and folders writable by group or others), and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/cleanup.test.ts",
+      "line": 34,
+      "summary": "In the killed-run test, the stranded server and host are not stopped if any assertion between `cli.kill(\"SIGKILL\")` and the `cleanup` call fails: `afterEach` kills only the dead CLI and deletes the TMPDIR, which also deletes the record that `cleanup` would need. A `node serve.mjs` started on this branch at 18:49:59 (pid 76530, parent 1, cwd in a deleted `trellis-cleanup-test-*/app`) is still running on this machine. Fix: in `afterEach`, run `cleanupLeftovers` on the test's TMPDIR, or SIGKILL the pgid parsed from the output, before removing the dir.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/verify-drive.mjs",
+      "line": 291,
+      "summary": "`driveKilledRun` has the same leak: a `DriveFailure` thrown after the runner is SIGKILLed and before the `cleanup` step leaves the server running, and drive.mjs then removes the scratch TMPDIR that holds the record, so neither `trellis verify cleanup` nor anything else can reach it. Fix: in a `finally`, SIGKILL `-app.pgid` while its leader still matches the record.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/verify-drive.md",
+      "line": 55,
+      "summary": "The map says the run's timeout sends SIGTERM and then SIGKILL after 5 s. The code kills at once on the budget (`superviseGroup` `onBudget`), and the driver's own P4 step expects `stopped: the run's time ran out; killed by SIGKILL`. Fix: drop 'timeout' from that list and say the budget kills at once, as `docs/architecture/verify-skill.md` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/369/summary.md",
+      "line": 8,
+      "summary": "The summary says the run's `--timeout` sends SIGTERM and SIGKILL after 5 seconds, but the budget kills the group at once (P4.txt shows `killed by SIGKILL`). Fix: correct the bullet. Line 24 also says 'the ticket asked for readiness on a port or a line', but the ticket names only a RegExp on a line; reword it so it does not suggest a scope cut.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/process.ts",
+      "line": 175,
+      "summary": "When the leader exits after SIGTERM, the `exit` handler sends SIGKILL to the rest of the group right away. Group members (for example `vite` under `pnpm`, or Electron helpers) therefore lose the 5 s grace that the ticket gives to the whole group. Fix: in `stopGroup`, keep the group on the same grace (SIGKILL only once the grace is over, or once `ended` settles), or state this deviation in the ticket, map and summary.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run-dirs.ts",
+      "line": 49,
+      "summary": "When `ps` is missing or fails (for example a slim Linux container without procps), `startTime` returns null and the run records `started: null` for the owner and every group without saying so. `cleanup` can then never stop those groups, and it treats any live process holding the owner's PID as the owner. Fix: report this the same way as a record that cannot be written (fail the run once with the reason), or at least warn.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 163,
+      "summary": "`cwd` is resolved with `resolve(root, call.cwd)`, so an absolute path or `..` escapes `ctx.root`, although the ticket and docs say it is relative to the root. A missing cwd also surfaces as the misleading `node could not be started: spawn node ENOENT`. Fix: refuse a cwd outside the root and name a cwd that does not exist.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 40,
+      "summary": "`ready` is matched only against complete lines, so a server that prints its ready text without a trailing newline never matches until it exits, and the start then times out. Fix: also test the partial line, or document that the ready line must end with a newline.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/cleanup.ts",
+      "line": 42,
+      "summary": "`CleanupOptions`, and `VerifyCleanupPlan` in core, are exported but nothing imports them (checklist 14), and the fail-closed paths (`ps` failing exits 1; a missing or unreadable temp root) have no test. Fix: drop the exports or use them, and add one rejecting test for the `ps`-failure refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-skill/app-broken/serve.mjs",
+      "line": 1,
+      "summary": "This is a byte-for-byte copy of `fixtures/verify-skill/app/serve.mjs`, kept only so `doctor` finds `serve.mjs` in the broken root. Fix: drop the copy if the broken case can reuse one server, or name the duplication in the fixture's comment.",
+      "resolution": "wontfix: the drivers copy app-broken on its own into temp dirs, so a shared server file outside it would break those copies; its first comment line names the duplication"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 130,
+      "summary": "Regression from the group-grace fix. A group member that ignores (or is slow to act on) SIGTERM and does not hold the runner's pipes now survives stop(). `keepGroup` stops the kill at the leader's exit, `settlesBefore(group.ended, grace)` returns true as soon as the leader's pipes close, so `killGroup` never runs. `close` then drops the pgid from `resources.groups`, so the run's `killAll` misses it too, and `verify cleanup` skips it because the leader is gone. Repro (with-copy, real clock): leader `node leader.cjs` spawns a member with stdio ['ignore','pipe','ignore'] that does `process.on('SIGTERM',()=>{})`; stopCall printed `killed by SIGTERM`, finished in 158 ms, and `ps` still listed the member (same pgid) after stop(). The new test passes only because its child inherits the runner's stderr. Fix: do not treat the stop as graceful until the group is empty (for example probe `process.kill(-pid, 0)` and get ESRCH, or SIGKILL `-pid` once the grace is over whenever the leader exited during the hold), and add a test whose member holds no runner pipe.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 124,
+      "summary": "The ratchet config (`eslint --config eslint.config.ratchet.js`) now fails on two complexity errors not in `.trellis/baseline.json`: `stopGroup` has complexity 13 (start.ts:124) and `cleanupLeftovers` has 12 (cleanup.ts:71), against a limit of 10. So P8 `pnpm gate --phase static` fails. Fix: split both functions, for example move the killed/closed decision and the report-line building into helpers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 146,
+      "summary": "The docs and map (verify-drive.md:55) now say stop() sends 'SIGKILL to whatever of it still runs once the grace is over… a leader that exits at SIGTERM first does not cut its group's grace short'. With the regression above, that does not hold for members that do not hold the pipes. Align the text once the code is fixed.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 131,
+      "summary": "`stopGroup` now sends SIGKILL to `-pid` after the grace even when the leader was reaped and its group is already empty (the detached-holder case), and `superviseGroup`'s `onBudget` now kills after the exit too. This drops the old invariant 'never signal a leader whose exit was seen'; the pgid is only safe while members remain. Fix: send SIGKILL only when the group still exists, e.g. after a `kill(-pid, 0)` probe right before, or only while `hold` saw members.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 149,
+      "summary": "On Linux, kill(-pgid, 0) succeeds while an exited group member is an unreaped zombie (it stays in the group until reaped, unlike macOS's EPERM), so a grandchild that died at SIGTERM and is not yet reaped by init makes `members` true: graceOver then waits the whole grace on an already-ended group (5 s per stop in real runs; the grandchild test at start.test.ts:278 never aborts that wait on its TestClock and hangs to the 60 s timeout on the ubuntu CI gate). Where the zombie is never reaped (a container with a non-reaping PID 1), line 153 also 'delivers' SIGKILL to zombies and the stop block falsely says the rest of the group was still running and was killed. Fix: decide 'a member is left' with a check that excludes zombies (e.g. `processTable()`, whose columns already include pgid and stat, counting non-Z entries with that pgid), and correct the killGroup doc in process.ts:6-8 ('so the group has a process' is false on Linux).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/start.test.ts",
+      "line": 326,
+      "summary": "The member-ignoring-SIGTERM tests now accept a stop text without '; the rest of its process group was still running 5 s after SIGTERM and was killed', so no test pins the `group` report any more and a regression that drops it would pass. The race exists only because `killed` uses `leaderGone = group.hasExited()` sampled before the kill (start.ts:152,156). Fix: derive it after the kill (`exit.signal === \"SIGKILL\" ? \"leader\" : \"group\"`), and have the test give the leader `--hold` and await that close before aborting the grace, so the leader has deterministically died of SIGTERM and the full text can be asserted.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/verify-skill/start.ts",
+      "line": 160,
+      "summary": "`pnpm exec eslint --no-cache --config eslint.config.ratchet.js packages/cli/src/verify-skill/start.ts` reports `Async function 'graceOver' has a complexity of 12. Maximum allowed is 10`; start.ts has no entry in .trellis/baseline.json, so the ratchet check fails and P8 (`pnpm gate --phase static`) cannot pass. Fix: move the tail (live check, SIGKILL, await exited, classify leader/group) into a helper such as `killWhatIsLeft(group, pid)`, or turn the SIGTERM guard and the live tests into small predicates, so graceOver is at most 10.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill-run-processes.ts",
+      "line": 61,
+      "summary": "The parser now treats stat E and X as not running (`zombie: /^[ZEX]/`), but no test covers that: parseVerifyProcessTable's test only has Z+ and Ss. This flag also decides cleanup's ownerRuns and leaderRuns and the new liveMembers. Fix: add `E` and `X` rows (zombie: true) plus a running non-Z state such as `R+` or `S` (zombie: false) to the parse test in verify-skill-run-processes.test.ts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/369/summary.md",
+      "line": 26,
+      "summary": "The cost note says a run calls `ps` once per process group it starts. Each stop now also lists the whole process table with `ps -A` (synchronously) once, or twice when the grace runs out. Fix: add that to the sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

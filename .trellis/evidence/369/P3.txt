@@ -1,0 +1,10 @@
+## start node
+$ node serve.mjs
+| listening on http://127.0.0.1:60725/
+node not ready after 3 s; killed by SIGTERM
+## close the browser session
+$ trellis drive web close --session verify-slow-counter
+| closed: session verify-slow-counter was not open
+exit 0
+✖ launch: node not ready after 3 s
+verify drive counter: failed
