@@ -384,8 +384,10 @@ describe("trellis correct propose", () => {
  * opened it for writing has closed it, which a process does at its end, killed or not. A check
  * that opens it (`exec 3>x.fifo`) before it starts a process hands that process the write end,
  * so the read ends with the process: no event of this process tree announces that otherwise.
- * Call it before the check runs: a check's open of the FIFO waits for this reader. The test's
- * timeout bounds the wait.
+ * Call it before the check runs: a check's open of the FIFO waits for this reader. `readFile`
+ * hands its blocking open to libuv's threadpool at once, so the reader is there even while the
+ * test's own thread waits in `spawnSync` (the `--timeout` test). The test's timeout bounds the
+ * wait.
  */
 function fifo(path: string): Promise<string> {
   const made = spawnSync("mkfifo", [path], { encoding: "utf8" });

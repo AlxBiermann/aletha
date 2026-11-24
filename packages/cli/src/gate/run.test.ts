@@ -16,7 +16,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { GateRefusal, runGate } from "./index.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -115,17 +115,23 @@ afterAll(() => {
   }
 });
 
-/** FIFOs made by `fifo`; a reader still waiting for a writer when the file ends is released. */
+/** FIFOs made by `fifo`; a reader still waiting for a writer after its test is released. */
 const fifos: string[] = [];
-afterAll(() => {
-  for (const path of fifos) {
+afterEach(() => {
+  for (const path of fifos.splice(0)) {
     try {
       closeSync(openSync(path, constants.O_WRONLY | constants.O_NONBLOCK));
     } catch {
-      // no reader waiting (ENXIO) or the directory is gone
+      // no reader waiting (ENXIO)
     }
   }
 });
+
+/** SIGKILLs the process whose PID a check wrote to `file`, if it wrote one. */
+function killFrom(file: string): void {
+  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  if (/^\d+\n$/.test(text)) process.kill(Number(text), "SIGKILL");
+}
 
 /**
  * Makes a FIFO at `path` and reads it: resolves with what was written once every process that
@@ -867,7 +873,7 @@ describe("budget", () => {
       });
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
-      process.kill(Number(readFileSync(join(dir, "escaped.pid"), "utf8")), "SIGKILL");
+      killFrom(join(dir, "escaped.pid"));
     }
   });
 
@@ -906,7 +912,7 @@ describe("budget", () => {
       ]);
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
-      process.kill(Number(readFileSync(join(dir, "held.pid"), "utf8")), "SIGKILL");
+      killFrom(join(dir, "held.pid"));
     }
   });
 
