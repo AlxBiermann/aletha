@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 105,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "startRefusal has a rejecting case for every refusal of start and accepts the startable states",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/start-decision.test.mjs -t \"startRefusal\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/105/P1.txt",
+      "sourceHash": "80dfaee8c35431ed2cfdfb807bb941d59f304e4c002b797d0bef69d04170ace9",
+      "changeHash": "f356a8fba4bb01b4743b555d7f45b90f6e19804ba3b49044a90fb25700ede824"
+    },
+    {
+      "id": "P2",
+      "claim": "pickNext decides main-red, priority order, blockers, overlaps and the groom suggestion",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts tools/ticket/next-decision.test.mjs -t \"pickNext\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/105/P2.txt",
+      "sourceHash": "80dfaee8c35431ed2cfdfb807bb941d59f304e4c002b797d0bef69d04170ace9",
+      "changeHash": "f356a8fba4bb01b4743b555d7f45b90f6e19804ba3b49044a90fb25700ede824"
+    },
+    {
+      "id": "P3",
+      "claim": "tools/ticket.mjs is a thin entry, no new module over 400 lines, old test file gone, ratchet entry removed",
+      "command": "test \"$(wc -l < tools/ticket.mjs)\" -le 80 && ! grep -q '^export' tools/ticket.mjs && test ! -e tools/ticket.test.mjs && ! grep -q '\"tools/ticket.mjs\"' .trellis/baseline.json && for f in tools/ticket/*.mjs tools/ticket/commands/*.mjs; do case \"$f\" in *.test.mjs|tools/ticket/body.mjs|tools/ticket/github.mjs|tools/ticket/keep-current.mjs|tools/ticket/keep-current-run.mjs|tools/ticket/summary.mjs) continue;; esac; test \"$(wc -l < \"$f\")\" -le 400 || { echo \"over 400 lines: $f\"; exit 1; }; done && echo \"layout ok: tools/ticket.mjs $(wc -l < tools/ticket.mjs | tr -d ' ') lines\"",
+      "expectExit": 0,
+      "expectOutput": "^layout ok: tools/ticket.mjs [0-9]+ lines$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/105/P3.txt",
+      "sourceHash": "80dfaee8c35431ed2cfdfb807bb941d59f304e4c002b797d0bef69d04170ace9",
+      "changeHash": "f356a8fba4bb01b4743b555d7f45b90f6e19804ba3b49044a90fb25700ede824"
+    },
+    {
+      "id": "P4",
+      "claim": "usage and refusal output for invalid arguments of every subcommand is byte-identical to 3fc06df",
+      "command": "git archive 3fc06dfea34f9fb63864fab74d4bfec51fc96a64 tools .trellis/policy.json | node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '\nset -u\nmkdir before && tar -x -C before || exit 2\ngit switch -q -c probe-branch || exit 2\nexport TRELLIS_APP_CONFIG=/nonexistent/agent-app.json\ncases=(\n  \"\"\n  \"help\"\n  \"--help\"\n  \"nope\"\n  \"lint\"\n  \"lint abc\"\n  \"lint 1 2\"\n  \"lint --x 1\"\n  \"new\"\n  \"new a.md b.md\"\n  \"new missing.md\"\n  \"new /dev/null\"\n  \"new x.md --status\"\n  \"new x.md --bogus y\"\n  \"new tools/fixtures/ticket-bad-related.md --status Ready\"\n  \"next extra\"\n  \"next --x 1\"\n  \"start\"\n  \"start abc\"\n  \"start 1 2\"\n  \"start --x 1\"\n  \"start 1 --allow-overlap\"\n  \"start 1 --allow-overlap \\\"  \\\"\"\n  \"start 1 --worktree extra\"\n  \"coverage extra\"\n  \"coverage --root\"\n  \"coverage --root /nonexistent-trellis-probe\"\n  \"coverage\"\n  \"ship extra\"\n  \"ship --nope x\"\n  \"ship --criteria-changed\"\n  \"ship --criteria-changed \\\"  \\\"\"\n  \"ship\"\n  \"block\"\n  \"block 1\"\n  \"block x question\"\n  \"block 1 \\\"   \\\"\"\n  \"block 1 q extra\"\n  \"keep-current --bogus\"\n  \"keep-current abc\"\n  \"migrate-labels extra\"\n  \"migrate-labels --from\"\n  \"migrate-labels --bogus\"\n)\ntranscript() {\n  for c in \"${cases[@]}\"; do\n    printf \"== ticket.mjs %s\\n\" \"$c\"\n    (cd \"$1\" && eval \"node tools/ticket.mjs $c\" 2>&1)\n    printf \"exit %d\\n\" \"$?\"\n  done\n}\ntranscript before > before.txt\ntranscript . > after.txt\ncat after.txt\nif diff -u before.txt after.txt; then\n  echo \"identical: ${#cases[@]} cases\"\nelse\n  echo \"outputs differ\"\n  exit 1\nfi\n'",
+      "expectExit": 0,
+      "expectOutput": "^identical: [0-9]+ cases$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/105/P4.txt",
+      "sourceHash": "80dfaee8c35431ed2cfdfb807bb941d59f304e4c002b797d0bef69d04170ace9",
+      "changeHash": "f356a8fba4bb01b4743b555d7f45b90f6e19804ba3b49044a90fb25700ede824"
+    },
+    {
+      "id": "P5",
+      "claim": "every test name of tools/ticket.test.mjs and tools/ticket/ at 3fc06df exists on the branch",
+      "command": "git archive 3fc06dfea34f9fb63864fab74d4bfec51fc96a64 tools | node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- '\nset -u\nnames() { node -e \"const l = JSON.parse(require(\\\"node:fs\\\").readFileSync(process.argv[1], \\\"utf8\\\")); console.log([...new Set(l.map((t) => t.name))].sort().join(\\\"\\\\n\\\"))\" \"$1\"; }\nNO_COLOR=1 pnpm exec vitest list --config vitest.config.ts --json=after.json tools/ticket/ > /dev/null 2>&1 || { echo \"vitest list failed on the branch\"; exit 2; }\nrm -rf tools && tar -x || exit 2\nNO_COLOR=1 pnpm exec vitest list --config vitest.config.ts --json=before.json tools/ticket.test.mjs tools/ticket/ > /dev/null 2>&1 || { echo \"vitest list failed on 3fc06df\"; exit 2; }\nnames before.json > before.txt\nnames after.json > after.txt\nmissing=$(comm -23 before.txt after.txt)\necho \"3fc06df: $(wc -l < before.txt | tr -d \" \") test names; branch: $(wc -l < after.txt | tr -d \" \") test names\"\necho \"added on the branch:\"\ncomm -13 before.txt after.txt\nif [ -n \"$missing\" ]; then\n  echo \"missing on the branch:\"\n  echo \"$missing\"\n  exit 1\nfi\necho \"missing on the branch: 0\"\n'",
+      "expectExit": 0,
+      "expectOutput": "^missing on the branch: 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/105/P5.txt",
+      "sourceHash": "80dfaee8c35431ed2cfdfb807bb941d59f304e4c002b797d0bef69d04170ace9",
+      "changeHash": "f356a8fba4bb01b4743b555d7f45b90f6e19804ba3b49044a90fb25700ede824"
+    }
+  ]
+}
