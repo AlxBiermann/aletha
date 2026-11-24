@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 79,
+  "hash": "1a0336e87b2191dac8edd8f7d2dce4970644045bcb61b279f9b1483457396340",
+  "criteria": "- [ ] **P1** Both test files read every case: `pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts -t \"evidence cases\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A case that one validator accepts and the other rejects fails the suite: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'mkdir -p fixtures/evidence/cases/valid/unknown-key && cp .trellis/evidence/245/* fixtures/evidence/cases/valid/unknown-key/ && node -e \"const f = process.argv[1]; const fs = require(\\\"fs\\\"); const b = JSON.parse(fs.readFileSync(f, \\\"utf8\\\")); b.extra = 1; fs.writeFileSync(f, JSON.stringify(b))\" fixtures/evidence/cases/valid/unknown-key/evidence.json && pnpm exec vitest run --config vitest.config.ts tools/lib/evidence-bundle.test.mjs packages/cli/src/evidence/bundle-cases.test.ts -t \"evidence cases\"'` exits 1 (`--expect-exit 1`).\n- [ ] **P3** Every record of this repo parses with both readers: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/bundle-cases.test.ts -t \"this repository\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
