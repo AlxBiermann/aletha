@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 378,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bundles are the build of this branch's sources",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/eslint-plugin\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/378/P1.txt",
+      "sourceHash": "e3f2af80bd049404002c0864f2e2c50d59222c532fb1ed91477a763b1f8010de",
+      "changeHash": "9a4ba0230e4863e7efff188f5a92e08942e2e938158540160e67bf995e53732a"
+    },
+    {
+      "id": "P2",
+      "claim": "The plugin bundle carries the test preset with the sources' messages",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs eslint-plugin-bundle",
+      "expectExit": 0,
+      "expectOutput": "^presets: node, react, electron, test$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/378/P2.txt",
+      "sourceHash": "e3f2af80bd049404002c0864f2e2c50d59222c532fb1ed91477a763b1f8010de",
+      "changeHash": "9a4ba0230e4863e7efff188f5a92e08942e2e938158540160e67bf995e53732a"
+    },
+    {
+      "id": "P3",
+      "claim": "This repo's stop hook gives a red ticket branch the hand-over round at round 3 and lets the fourth stop go",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".checks = [{\\\"id\\\":\\\"probe\\\",\\\"phase\\\":\\\"static\\\",\\\"run\\\":\\\"false\\\"}]\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && for a in false true true true; do echo \"{\\\"stop_hook_active\\\":$a,\\\"session_id\\\":\\\"p\\\"}\" | node tools/hooks/stop.mjs --harness omp | jq -r \"if .block then \\\"block: \\\" + (.reason | split(\\\"\\n\\\") | last) else \\\"allow\\\" end\"; done'",
+      "expectExit": 0,
+      "expectOutput": "^block: Round 3 and the gate is still red: stop fixing\\. Hand over to a human[^\\n]*\\nallow$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/378/P3.txt",
+      "sourceHash": "e3f2af80bd049404002c0864f2e2c50d59222c532fb1ed91477a763b1f8010de",
+      "changeHash": "9a4ba0230e4863e7efff188f5a92e08942e2e938158540160e67bf995e53732a"
+    },
+    {
+      "id": "P4",
+      "claim": "The promoted CLI refuses a policy override without an end date",
+      "command": "node tools/vendor/trellis.mjs policy check fixtures/policy/cases/invalid/overrides.0.until--missing.json",
+      "expectExit": 1,
+      "expectOutput": "^ +overrides\\.0\\.until: ",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/378/P4.txt",
+      "sourceHash": "e3f2af80bd049404002c0864f2e2c50d59222c532fb1ed91477a763b1f8010de",
+      "changeHash": "9a4ba0230e4863e7efff188f5a92e08942e2e938158540160e67bf995e53732a"
+    },
+    {
+      "id": "P5",
+      "claim": "This repo's policy still passes the promoted CLI",
+      "command": "node tools/vendor/trellis.mjs policy check",
+      "expectExit": 0,
+      "expectOutput": "^policy ok: \\.trellis/policy\\.json$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/378/P5.txt",
+      "sourceHash": "e3f2af80bd049404002c0864f2e2c50d59222c532fb1ed91477a763b1f8010de",
+      "changeHash": "9a4ba0230e4863e7efff188f5a92e08942e2e938158540160e67bf995e53732a"
+    }
+  ]
+}
