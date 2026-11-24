@@ -68,4 +68,6 @@ with four problems asserts the whole output: grouped order, one line each, the c
 - Symlinks are never followed: one that stays inside the folder is listed but is no regular file,
   so it cannot stand in for `app.mjs`, a map, or a driver. The skill folder itself may be reached
   through a symlink; the name checked is that of its real folder.
-- `app.mjs` and the drivers are only checked to exist; their exports are the runner's to check.
+- `app.mjs` and the drivers are only checked to exist; `trellis verify doctor` checks their
+  exports (feature `verify-drive`), which shares `loadVerifySkill` and reads each map's `status`
+  from the lint's features.

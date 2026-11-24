@@ -1,0 +1,235 @@
+import {
+  VERIFY_DOCTOR_STEP,
+  VERIFY_STOP_STEP,
+  verifyChildMessageSchema,
+  verifyCommandLine,
+  verifyRunSteps,
+  verifyVerdict,
+} from "@trellis/core";
+import type { VerifyChildMessage, VerifyVerdict } from "@trellis/core";
+import { answerCall, ending, record, runCommand } from "./calls.ts";
+import type { CallScope, RunState, TrellisCli } from "./calls.ts";
+import type { HostReply, HostSpec } from "./host.ts";
+import { RunOutput } from "./output.ts";
+import { RunResources, guardSignals, superviseGroup } from "./process.ts";
+import type { GroupExit } from "./process.ts";
+import type { VerifyTarget } from "./target.ts";
+
+/**
+ * Caller variables the skill's process and its commands keep: what a shell, Node, a package
+ * manager, the locale and Playwright need. Everything else stays out, tokens above all
+ * (`GH_TOKEN`, `GITHUB_TOKEN` and the other names the proof environment drops), the App's
+ * `TRELLIS_*` and a hook's `GIT_*`; `TRELLIS_PLAYWRIGHT` (where `drive web` finds Playwright)
+ * passes.
+ */
+const PASSED = new Set([
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TMPDIR",
+  "TZ",
+  "TERM",
+  "LANG",
+  "CI",
+  "PNPM_HOME",
+  "COREPACK_HOME",
+  "NODE_COMPILE_CACHE",
+  "PLAYWRIGHT_BROWSERS_PATH",
+  "TRELLIS_PLAYWRIGHT",
+]);
+
+/** The environment of a run: the passed variables of `env`, colour off. */
+export function runEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const kept = Object.entries(env).filter(
+    ([key, value]) =>
+      value !== undefined &&
+      (PASSED.has(key) || key.startsWith("LC_") || /^XDG_[A-Z]+_HOME$/.test(key)),
+  );
+  return { ...Object.fromEntries(kept), NO_COLOR: "1", FORCE_COLOR: "0" };
+}
+
+/** A run to start: the skill and app, the feature (null: doctor only), the budget, the CLI. */
+export interface VerifyRunOptions {
+  readonly feature: string | null;
+  readonly timeoutSeconds: number;
+  readonly cli: TrellisCli;
+}
+
+/**
+ * The result of one run, built in one place (`runVerify`) and printed by `printVerdict`; a later
+ * `--record` (#370) writes its run record from a passing one.
+ */
+export interface VerifyRunResult {
+  readonly skill: string;
+  readonly feature: string | null;
+  readonly session: string | null;
+  readonly verdict: VerifyVerdict;
+}
+
+/** Seconds the closing of the browser session may take after the run. */
+const CLOSE_SECONDS = 60;
+
+/**
+ * A step's end as the child reports it: resolved, or failed with an error the runner records
+ * unless it recorded it already (`ctx.fail`, a failed `expect`).
+ */
+function onEnd(state: RunState, end: Extract<VerifyChildMessage, { type: "end" }>): void {
+  if (end.error === null) state.resolved.push(end.step);
+  else if (!end.recorded) record(state, end.step, end.error);
+}
+
+/** Applies one message of the skill's process to the state; a call is answered asynchronously. */
+function onMessage(
+  scope: CallScope,
+  raw: unknown,
+  answer: (id: number, call: unknown) => void,
+): void {
+  const parsed = verifyChildMessageSchema.safeParse(raw);
+  const { state, output } = scope;
+  if (!parsed.success) {
+    const step = state.current ?? VERIFY_DOCTOR_STEP;
+    record(state, step, "the skill's process sent a message the runner does not know");
+    return;
+  }
+  const message: VerifyChildMessage = parsed.data;
+  switch (message.type) {
+    case "output":
+      output.foreign(message.stream, message.text);
+      return;
+    case "begin":
+      state.current = message.step;
+      return;
+    case "end":
+      onEnd(state, message);
+      return;
+    case "launched":
+      state.url = message.url;
+      return;
+    case "call":
+      answer(message.id, message.call);
+      return;
+    case "done":
+      state.done = true;
+  }
+}
+
+/** Starts the skill's process (`trellis verify host`) and resolves once it ended. */
+async function runChild(scope: CallScope, spec: HostSpec): Promise<GroupExit> {
+  const { child, ended } = superviseGroup(
+    scope.cli.node,
+    [scope.cli.script, "verify", "host"],
+    { cwd: spec.root, env: scope.env, stdio: ["ignore", "pipe", "pipe", "ipc"] },
+    scope,
+  );
+  if (child === null) return ended;
+  const pending = new Set<Promise<void>>();
+  const answer = (id: number, call: unknown): void => {
+    const replied = answerCall(scope, call).then((reply) => {
+      const message: HostReply = { type: "reply", id, ...reply };
+      if (child.connected) child.send(message);
+    });
+    pending.add(replied);
+    void replied.finally(() => pending.delete(replied));
+  };
+  child.stdout?.setEncoding("utf8").on("data", (text: string) => {
+    scope.output.foreign("stdout", text);
+  });
+  child.stderr?.setEncoding("utf8").on("data", (text: string) => {
+    scope.output.foreign("stderr", text);
+  });
+  child.on("message", (raw: unknown) => {
+    onMessage(scope, raw, answer);
+  });
+  child.send(spec);
+  const exit = await ended;
+  scope.resources.killAll();
+  await Promise.all(pending);
+  return exit;
+}
+
+/** Closes the browser session `ctx.trellis` used, so no browser outlives the run. */
+async function closeSession(scope: CallScope, session: string): Promise<void> {
+  const args = ["drive", "web", "close", "--session", session];
+  const closing = { ...scope, budget: AbortSignal.timeout(CLOSE_SECONDS * 1000) };
+  const result = await runCommand(closing, scope.cli.node, [scope.cli.script, ...args]);
+  const line = verifyCommandLine("trellis", args);
+  const end = ending(result);
+  scope.output.block("close the browser session", line, result.out, end);
+  if (result.error !== null || result.code !== 0) {
+    record(scope.state, VERIFY_STOP_STEP, `close the browser session: ${line} ended with ${end}`);
+  }
+}
+
+/**
+ * Runs the skill's doctor, and for a feature also launch, the driver and stop, in a child process
+ * of its own process group with the minimal environment, the budget and the run's cleanup: the
+ * browser session closed and the temp dirs removed, also on failure and timeout. The verdict comes
+ * from what this process observed (`verifyVerdict`), never from the skill's output.
+ */
+export async function runVerify(
+  target: VerifyTarget,
+  options: VerifyRunOptions,
+): Promise<VerifyRunResult> {
+  const { feature } = options;
+  const session = feature === null ? null : `${target.lint.name}-${feature}`;
+  const state: RunState = {
+    steps: verifyRunSteps(feature),
+    resolved: [],
+    failures: [],
+    current: null,
+    done: false,
+    url: null,
+    usedDriveWeb: false,
+  };
+  const resources = new RunResources();
+  const release = guardSignals(resources);
+  const budget = AbortSignal.timeout(options.timeoutSeconds * 1000);
+  const output = new RunOutput(
+    (text) => process.stdout.write(text),
+    () => state.url,
+  );
+  const scope = { cli: options.cli, root: target.root, env: runEnvironment(process.env) };
+  const callScope: CallScope = { ...scope, state, resources, budget, output };
+  const drivers = target.lint.features.map(({ id }) => ({ id, file: `drivers/${id}.mjs` }));
+  const spec: HostSpec = {
+    type: "start",
+    skill: target.skill,
+    root: target.root,
+    feature,
+    session,
+    drivers,
+  };
+  let exit: GroupExit;
+  try {
+    exit = await runChild(callScope, spec);
+    output.flush();
+    if (session !== null && state.usedDriveWeb) await closeSession(callScope, session);
+  } finally {
+    resources.killAll();
+    resources.removeTempDirs();
+    release();
+  }
+  const timedOutAfter = budget.aborted ? options.timeoutSeconds : null;
+  const verdict = verifyVerdict({ ...state, exit, timedOutAfter });
+  return { skill: target.lint.name, feature, session, verdict };
+}
+
+/** Prints the verdict as the run's last lines; returns the exit code. */
+export function printVerdict(result: VerifyRunResult, featureCount: number): number {
+  const { skill, feature, verdict } = result;
+  if (verdict.pass) {
+    console.log(
+      feature === null
+        ? `verify doctor ok: ${skill} (${String(featureCount)} feature(s))`
+        : `verify drive ${feature}: ok`,
+    );
+    return 0;
+  }
+  for (const { step, message } of verdict.failures) console.log(`✖ ${step}: ${message}`);
+  console.log(
+    feature === null ? `verify doctor failed: ${skill}` : `verify drive ${feature}: failed`,
+  );
+  return 1;
+}

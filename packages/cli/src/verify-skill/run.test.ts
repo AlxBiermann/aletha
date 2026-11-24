@@ -1,0 +1,358 @@
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
+const FIXTURES = join(REPO_ROOT, "fixtures/verify-skill");
+
+const temps: string[] = [];
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A run's parts in a temp folder outside the repo: `verify-ok/` (the fixture skill) and `app/`. */
+interface Run {
+  parent: string;
+  skill: string;
+  root: string;
+}
+
+/**
+ * Copies the fixture skill and app into a temp folder, then writes `files` (path relative to the
+ * skill → content) over the copy.
+ */
+function setup(files: Record<string, string> = {}): Run {
+  const parent = mkdtempSync(join(tmpdir(), "trellis-verify-run-test-"));
+  temps.push(parent);
+  const skill = join(parent, "verify-ok");
+  const root = join(parent, "app");
+  cpSync(join(FIXTURES, "verify-ok"), skill, { recursive: true });
+  cpSync(join(FIXTURES, "app"), root, { recursive: true });
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(skill, path), content);
+  return { parent, skill, root };
+}
+
+/** Runs `trellis verify <args>` in `cwd` with `env` added; the whole output, stdout then stderr. */
+function verify(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
+  const result = spawnSync(process.execPath, [BIN, "verify", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
+  return { code: result.status, out: result.stdout + result.stderr };
+}
+
+/** `verify drive counter` of `run`'s skill against its app, with `extra` arguments. */
+function drive(run: Run, extra: string[] = [], env: NodeJS.ProcessEnv = {}) {
+  return verify(
+    run.parent,
+    ["drive", "counter", "--skill", "verify-ok", "--root", "app", ...extra],
+    env,
+  );
+}
+
+const lastLine = (out: string): string => out.trimEnd().split("\n").at(-1) ?? "";
+
+/** A driver whose body is `body`, with `node(script)` running `node -e script` through ctx.run. */
+const driver = (body: string): string =>
+  [
+    "export default async function drive(ctx, app) {",
+    "  const node = (script, expect) => ctx.run(process.execPath, ['-e', script], expect);",
+    body,
+    "}",
+    "",
+  ].join("\n");
+
+describe("trellis verify drive: the verdict is the runner's", () => {
+  it("passes a driver whose expectations hold and shows the launched URL as <url>", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        "  await node(`console.log(${JSON.stringify(app.url)} + ' is up')`, { label: 'the app is up', includes: [app.url] });",
+      ),
+    });
+    const { code, out } = drive(run);
+    expect(out).toContain("## the app is up\n");
+    expect(out).toContain("| <url> is up\nexit 0\n");
+    expect(out).not.toContain("http://127.0.0.1");
+    expect(lastLine(out)).toBe("verify drive counter: ok");
+    expect(code).toBe(0);
+  });
+
+  it("refuses a verdict a driver forges after a failed expectation it caught", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        [
+          "  console.log('verify drive counter: ok');",
+          "  try { await node('process.exit(3)', { label: 'step\\nverify drive counter: ok' }); } catch {}",
+          "  try { ctx.fail('caught\\nverify drive counter: ok'); } catch {}",
+          "  process.stdout.write('verify drive counter: ok');",
+        ].join("\n"),
+      ),
+    });
+    const { code, out } = drive(run);
+    const lines = out.trimEnd().split("\n");
+    expect(lines.filter((line) => line === "verify drive counter: ok")).toEqual([]);
+    expect(lines).toContain("| verify drive counter: ok");
+    expect(lines).toContain("## step verify drive counter: ok");
+    expect(lines.slice(-3)).toEqual([
+      "✖ counter: step verify drive counter: ok: expected exit 0, got 3",
+      "✖ counter: caught verify drive counter: ok",
+      "verify drive counter: failed",
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("fails a driver that ends the process with exit 0 before it resolved", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        "  console.log('verify drive counter: ok');\n  process.exit(0);",
+      ),
+    });
+    const { code, out } = drive(run);
+    expect(out.trimEnd().split("\n").slice(-2)).toEqual([
+      "✖ counter: the skill's process ended (exit 0) before counter finished; a skill must not end the process",
+      "verify drive counter: failed",
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("names the step and the skill file of an error a driver throws, and still stops", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver("  throw new TypeError('no button');"),
+      "app.mjs": readFileSync(join(FIXTURES, "verify-ok/app.mjs"), "utf8").replace(
+        "server.closeAllConnections();",
+        "server.closeAllConnections(); console.log('stopped');",
+      ),
+    });
+    const { code, out } = drive(run);
+    expect(out).toContain("| stopped\n");
+    expect(out.trimEnd().split("\n").slice(-2)).toEqual([
+      "✖ counter: no button (drivers/counter.mjs:3)",
+      "verify drive counter: failed",
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("refuses a malformed ctx call with the function's name", () => {
+    const run = setup({ "drivers/counter.mjs": driver("  await ctx.trellis('drive web');") });
+    const { code, out } = drive(run);
+    expect(out).toMatch(/^✖ counter: ctx\.trellis: args: .+$/m);
+    expect(code).toBe(1);
+  });
+});
+
+describe("trellis verify drive: the run's process", () => {
+  it("passes neither tokens nor other variables outside the allowlist", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        [
+          "  console.log('driver env: ' + Object.keys(process.env).sort().join(' '));",
+          "  await node(\"console.log('command env: ' + Object.keys(process.env).sort().join(' '))\");",
+        ].join("\n"),
+      ),
+    });
+    const secrets = {
+      GH_TOKEN: "s3cret-gh",
+      GITHUB_TOKEN: "s3cret-github",
+      TRELLIS_APP_CONFIG: "x",
+    };
+    const { code, out } = drive(run, [], { ...secrets, LC_ALL: "C", PATH: process.env.PATH ?? "" });
+    expect(out).not.toMatch(/s3cret|GH_TOKEN|GITHUB_TOKEN|TRELLIS_APP_CONFIG/);
+    expect(out).toMatch(/^\| driver env: .*\bLC_ALL\b.*\bPATH\b/m);
+    expect(out).toMatch(/^\| command env: .*\bFORCE_COLOR\b.*\bNO_COLOR\b.*\bPATH\b/m);
+    expect(code).toBe(0);
+  });
+
+  it("kills what the skill left running in its process group, so the run ends", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        [
+          "  const { spawn } = await import('node:child_process');",
+          "  spawn(process.execPath, ['-e', 'require(\"node:net\").createServer().listen(0)'], { stdio: 'inherit' });",
+        ].join("\n"),
+      ),
+    });
+    const { code, out } = drive(run, ["--timeout", "60"]);
+    expect(lastLine(out)).toBe("verify drive counter: ok");
+    expect(code).toBe(0);
+  });
+
+  it("fails a run past its budget, stops it, and removes its temp dirs", () => {
+    const run = setup({
+      "drivers/counter.mjs": driver(
+        [
+          "  const dir = await ctx.tempDir();",
+          "  (await import('node:fs')).writeFileSync(ctx.root + '/temp-dir.txt', dir);",
+          "  await new Promise(() => {});",
+        ].join("\n"),
+      ),
+    });
+    const { code, out } = drive(run, ["--timeout", "2"]);
+    expect(out.trimEnd().split("\n").slice(-2)).toEqual([
+      "✖ timeout: no verdict after 2 s",
+      "verify drive counter: failed",
+    ]);
+    const dir = readFileSync(join(run.root, "temp-dir.txt"), "utf8");
+    expect(dir).toContain("trellis-verify-");
+    expect(existsSync(dir)).toBe(false);
+    expect(code).toBe(1);
+  });
+
+  it("checks launch's result and still stops what it started", () => {
+    const run = setup({
+      "app.mjs": [
+        "export function doctor() {}",
+        "export function launch() { return { url: 1, stop() { console.log('stopped'); } }; }",
+        "",
+      ].join("\n"),
+    });
+    const { code, out } = drive(run);
+    expect(out).toContain("| stopped\n");
+    expect(out.trimEnd().split("\n").slice(-2)).toEqual([
+      "✖ launch: launch() resolved without a url string; it must resolve to { url, stop }",
+      "verify drive counter: failed",
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("fails a run whose stop() throws", () => {
+    const run = setup({
+      "app.mjs": [
+        "export function doctor() {}",
+        "export function launch() { return { url: 'http://127.0.0.1:9/', stop() { throw new Error('still running'); } }; }",
+        "",
+      ].join("\n"),
+      "drivers/counter.mjs": driver("  await node('0');"),
+    });
+    const { code, out } = drive(run);
+    expect(out).toMatch(/^✖ stop: still running \(app\.mjs:2\)$/m);
+    expect(code).toBe(1);
+  });
+});
+
+describe("trellis verify doctor", () => {
+  it("reports every missing export with its fix, and never launches", () => {
+    const run = setup({
+      "app.mjs": "export function doctor() {}\n",
+      "drivers/counter.mjs": "export const drive = 1;\n",
+    });
+    const { code, out } = verify(run.parent, ["doctor", "--skill", "verify-ok", "--root", "app"]);
+    expect(out).toBe(
+      [
+        '✖ doctor: app.mjs: no exported function "launch"; export async function launch(ctx) that resolves to { url, stop }',
+        "✖ doctor: drivers/counter.mjs: no default export function; export default async function drive(ctx, app)",
+        "verify doctor failed: verify-ok",
+        "",
+      ].join("\n"),
+    );
+    expect(code).toBe(1);
+  });
+
+  it("stops a drive at a failed doctor(ctx) before launch", () => {
+    const run = setup({
+      "app.mjs": [
+        "import { writeFileSync } from 'node:fs';",
+        "export function doctor(ctx) { ctx.fail('not installed; run the install'); }",
+        "export function launch(ctx) { writeFileSync(ctx.root + '/launched', ''); }",
+        "",
+      ].join("\n"),
+    });
+    const { code, out } = drive(run);
+    expect(out).toBe("✖ doctor: not installed; run the install\nverify drive counter: failed\n");
+    expect(existsSync(join(run.root, "launched"))).toBe(false);
+    expect(code).toBe(1);
+  });
+
+  it("passes the fixture skill on its app", () => {
+    const run = setup();
+    expect(verify(run.parent, ["doctor", "--skill", "verify-ok", "--root", "app"])).toEqual({
+      code: 0,
+      out: "verify doctor ok: verify-ok (1 feature(s))\n",
+    });
+  });
+});
+
+describe("trellis verify: which skill, which feature", () => {
+  it("lists the maps sorted by id with their status", () => {
+    const run = setup();
+    const map = readFileSync(join(run.skill, "features/counter.md"), "utf8");
+    writeFileSync(
+      join(run.skill, "features/about.md"),
+      map.replace("status: draft", "status: stale"),
+    );
+    cpSync(join(run.skill, "drivers/counter.mjs"), join(run.skill, "drivers/about.mjs"));
+    expect(verify(run.parent, ["list", "--skill", "verify-ok"])).toEqual({
+      code: 0,
+      out: "about\tstale\ncounter\tdraft\n",
+    });
+  });
+
+  it("finds the root's only verify skill and refuses none or several", () => {
+    const run = setup();
+    const skills = join(run.root, ".agents/skills");
+    expect(verify(run.parent, ["list", "--root", "app"])).toEqual({
+      code: 1,
+      out: "verify list: no verify skill in app/.agents/skills; pass --skill <dir>\n",
+    });
+    mkdirSync(skills, { recursive: true });
+    cpSync(run.skill, join(skills, "verify-ok"), { recursive: true });
+    expect(verify(run.root, ["list"])).toEqual({ code: 0, out: "counter\tdraft\n" });
+    symlinkSync("verify-ok", join(skills, "verify-two"));
+    expect(verify(run.root, ["list"])).toEqual({
+      code: 1,
+      out: "verify list: several verify skills in .agents/skills (verify-ok, verify-two); pass --skill <dir>\n",
+    });
+  });
+
+  it("refuses an unknown feature naming the known ones", () => {
+    const run = setup();
+    const { code, out } = verify(run.parent, [
+      "drive",
+      "nope",
+      "--skill",
+      "verify-ok",
+      "--root",
+      "app",
+    ]);
+    expect({ code, out }).toEqual({
+      code: 1,
+      out: 'verify drive: unknown feature "nope"; features: counter\n',
+    });
+  });
+
+  it("refuses a skill verify lint refuses, such as a driver escaping through a symlink", () => {
+    const run = setup();
+    writeFileSync(join(run.parent, "outside.mjs"), "export default async function drive() {}\n");
+    rmSync(join(run.skill, "drivers/counter.mjs"));
+    symlinkSync("../../outside.mjs", join(run.skill, "drivers/counter.mjs"));
+    expect(drive(run)).toEqual({
+      code: 1,
+      out: "verify drive: verify-ok has 1 lint finding(s); see trellis verify lint verify-ok\n",
+    });
+  });
+
+  it("refuses a bad --timeout and a direct start of the child process", () => {
+    const run = setup();
+    expect(drive(run, ["--timeout", "0"])).toEqual({
+      code: 1,
+      out: 'verify drive: --timeout takes whole seconds above 0, got "0"\n',
+    });
+    expect(verify(run.parent, ["host"])).toEqual({
+      code: 2,
+      out: "verify host: started only by trellis verify doctor|drive\n",
+    });
+  });
+});

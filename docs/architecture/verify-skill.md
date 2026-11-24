@@ -18,7 +18,7 @@ A skill folder, in a user's repo `.agents/skills/verify-<app>/`, holds:
 | Path                 | Rule                                                                                                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SKILL.md`           | Frontmatter `name` equal to the folder name, matching `^verify-[a-z0-9]+(-[a-z0-9]+)*$`; `description` of 1 to 1024 characters containing `Use when`. Body H2s exactly `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`, in order, none empty. |
-| `app.mjs`            | A regular file exporting `doctor(ctx)` and `launch(ctx)` (the exports are the runner's to check, #368).                                                                                                                                                     |
+| `app.mjs`            | A regular file exporting `doctor(ctx)` and `launch(ctx)` (`trellis verify doctor` checks the exports).                                                                                                                                                      |
 | `features/README.md` | The feature-map format and "Adding a feature"; no list of the features (no table line, no line naming a map file): the folder is the list (#294, #351).                                                                                                     |
 | `features/<id>.md`   | At least one; `<id>` kebab-case; each valid by the feature-map rules of `trellis map lint`. Other files in `features/` are allowed (the run record of #370).                                                                                                |
 | `drivers/<id>.mjs`   | Exactly one regular file per map, nothing else in `drivers/` (dotfiles aside).                                                                                                                                                                              |
@@ -40,7 +40,7 @@ the folder is a finding; one inside is listed but is no regular file, so it cann
 required file, a map or a driver. The folder itself may be reached through a symlink; its real
 folder's name is the name checked. Core (`lintVerifySkill`) gets the entries and the texts of
 `SKILL.md`, `features/README.md` and the maps (`verifySkillTextFiles` names them) and returns the
-findings and the features (`id`, `map`, `driver`).
+findings and the features (`id`, `map`, `driver`, and the map's `status`).
 
 Report order, each group sorted by file and line, one line per finding naming the rule and its fix:
 structure (symlinks out, `features` and `drivers` not folders), required files, `SKILL.md`
@@ -50,14 +50,82 @@ share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` ta
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
 
+## `trellis verify doctor|list|drive <feature>`: the runner
+
+The CLI runs a skill; a generated skill has no runner of its own and never prints its own verdict.
+Each command takes `--skill <dir>` (default: the only `<root>/.agents/skills/verify-*/` folder;
+none or several are refused naming `--skill`) and `--root <dir>` (the app's repository, default
+the working directory), both explicit paths, so a skill outside the current repository runs too.
+`resolveTarget` (`cli/src/verify-skill/target.ts`) loads the skill with `loadVerifySkill`, the
+function `verify lint` uses, and refuses a skill with findings (a symlink out of the folder among
+them) naming `trellis verify lint <dir>`. `list` prints `<id>\t<status>` per map, sorted by id;
+the status comes with the lint's features.
+
+`doctor` and `drive` start the CLI itself again (`process.execPath` with `process.argv[1]`, so it
+works from sources and from the bundle) as the hidden `trellis verify host`: a child process that
+leads its own process group, runs with a minimal environment and gets the run (skill and root as
+real paths, the feature, the session, the drivers) as its first IPC message. Variables that pass:
+`PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `LC_*`, `CI`,
+`XDG_*_HOME`, `PNPM_HOME`, `COREPACK_HOME`, `NODE_COMPILE_CACHE`, `PLAYWRIGHT_BROWSERS_PATH`,
+`TRELLIS_PLAYWRIGHT`, plus `NO_COLOR=1` and `FORCE_COLOR=0`; no token (`GH_TOKEN`, `GITHUB_TOKEN`
+and the enterprise names the proof environment drops) and no other `TRELLIS_*` or `GIT_*`.
+
+The child imports `app.mjs` and every driver and runs the steps, reporting each step's begin and
+end; it forwards every `ctx` call to the CLI process, which executes it. The contract the skill
+sees:
+
+- `app.mjs`: `doctor(ctx)` (reads only; fails with `ctx.fail("<what is missing>; <fix>")`) and
+  `launch(ctx)`, resolving to `{ url, stop }`; `stop()` stops only what `launch` started.
+- `drivers/<id>.mjs`: `export default async function drive(ctx, app)`, `app` being what `launch`
+  resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
+  `expect`.
+- `ctx`: `root`, `skill`, `feature`, `session` (`<skill name>-<feature>`, stable across runs),
+  `fail(message)` (throws), `tempDir()` (a promise of a `trellis-verify-*` dir with the owner
+  marker `.trellis-verify-pid`, removed at the run's end), `trellis(args, expect)` (the CLI that
+  runs the runner) and `run(command, args, expect)`. Both run in the app's root in a process group
+  of their own and resolve to `{ code, out }`; `expect` is `{ label?, exit? (0), includes?,
+excludes? }`. Each prints a transcript block (`## <label>`, `$ <command>`, the output, `exit <n>`)
+  with the launched URL shown as `<url>`.
+
+Steps: `doctor` (exports first, each missing one reported with its fix, then `doctor(ctx)`), and
+for a drive `launch`, the feature id and `stop` (whenever `launch` resolved to something with a
+`stop`). After the child ended the CLI kills the rest of its group, closes the browser session
+`<skill>-<feature>` with `trellis drive web close` when the run called `drive web` through
+`ctx.trellis` (a failure there fails the step `stop`), and removes the temp dirs; the session's
+output directory stays as the evidence. `--timeout <seconds>` (default 300) bounds the whole run
+with an `AbortSignal.timeout`, no timer of its own: at the budget every group is killed and the run
+fails with `✖ timeout: no verdict after <s> s`. SIGINT, SIGTERM and SIGHUP kill the groups and
+remove the temp dirs before the signal is raised again.
+
+**The verdict.** The CLI records every failure when it happens: a `ctx.fail`, a failed `expect`, a
+malformed call, a step's error. A pass (`verifyVerdict` in `core/src/verify-skill-run.ts`) needs
+no recorded failure, every step reported resolved, the child's end-of-run message and its exit
+code 0, and no timeout; anything missing is a failure naming its step. So a driver that catches a
+failed `expect`, prints `verify drive <feature>: ok` and exits 0 still fails. Everything the skill
+and its commands print passes through as lines prefixed `| `, a partial line ended before the
+runner's next line, controls removed, and every text of the skill the runner prints itself (a
+label, a message) is put on one line: only the runner writes at column 0. The report goes to
+stdout in order; its last line is `verify drive <feature>: ok` (exit 0) or, after one
+`✖ <step>: <message>` line per failure, `verify drive <feature>: failed` (exit 1); `doctor` ends
+with `verify doctor ok: <name> (<n> feature(s))` or `verify doctor failed: <name>`.
+
+The child runs the skill's code in its own process, so this guards against output and mistakes,
+not against code that sets out to defeat the runner: it could forge its step reports, though no
+failure the CLI recorded can be taken back. The group runner (`process.ts`: group kill, budget,
+signal handlers) is the third copy of the mechanism of `gate/run-exec.ts` and
+`correct/propose-run.ts`, whose shared module is #332.
+
 ## What the later tickets build on
 
 - `loadVerifySkill(dir)` in `cli/src/verify-skill/lint.ts` is the entry for every `trellis verify`
-  command that needs a valid skill: the skill's real `root` and the lint (`name`, `features`,
-  `findings`), or a one-line refusal. `trellis verify doctor|list|drive` (#368) refuse a skill with
-  findings and take the features from it.
-- The run record and the rule that `status: verified` needs it (#370) go into
-  `core/src/verify-skill.ts` and this lint; the record files in `features/` are already allowed.
+  command that needs a valid skill; `resolveTarget` adds the default skill and the refusal.
+- #369 (`ctx.start`, `verify cleanup`): a started process registers its group in `RunResources`
+  (`process.ts`), which the budget, the signal handlers and the run's end kill; the temp dirs carry
+  the owner marker; `--timeout` and its failure line exist already.
+- #370 (run records): `runVerify` (`run.ts`) returns the run's `VerifyRunResult` (skill, feature,
+  session, verdict) before `printVerdict` prints it; a `--record` writes from a passing one. The
+  run record and the rule that `status: verified` needs it go into `core/src/verify-skill.ts` and
+  this lint; the record files in `features/` are already allowed.
 - Each subcommand is its own `Command` in its own file of the module, added in
   `cli/src/verify-skill/index.ts`, so `program.ts` keeps one line for `verify`.
 

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { exactSection, lintFeatureMap, lintMarkdownContract } from "./feature-map.ts";
 import type { MarkdownContract } from "./feature-map.ts";
 
+export * from "./verify-skill-run.ts";
+
 /** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */
 export const VERIFY_SKILL_NAME = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -66,11 +68,20 @@ export interface VerifySkillFinding {
   message: string;
 }
 
-/** A feature of the skill: its id, its map, and its driver (null when the driver is missing). */
+/** A map's `status`: a recorded passing run makes `verified` (#370); new maps are `draft`. */
+const featureStatusSchema = z.enum(["verified", "draft", "stale"]);
+
+export type VerifyFeatureStatus = z.infer<typeof featureStatusSchema>;
+
+/**
+ * A feature of the skill: its id, its map, its driver (null when the driver is missing), and the
+ * map's `status` (null when the frontmatter does not hold a valid one, which is a finding).
+ */
 export interface VerifySkillFeature {
   id: string;
   map: string;
   driver: string | null;
+  status: VerifyFeatureStatus | null;
 }
 
 /** The lint's verdict: no finding means the skill keeps the contract. */
@@ -87,6 +98,22 @@ const SKILL_MD: MarkdownContract<VerifySkillFrontmatter> = {
   sections: VERIFY_SKILL_SECTIONS.map(exactSection),
   kind: "a verify skill's SKILL.md",
 };
+
+/** Only the frontmatter of a map, parsed by the map lint's reader; the map's findings come apart. */
+const MAP_FIELDS: MarkdownContract<unknown> = {
+  frontmatter: z.unknown(),
+  sections: [],
+  kind: "a feature map",
+};
+
+/** The `status` of a map's frontmatter, or null when it holds no valid one. */
+function mapStatus(text: string | undefined): VerifyFeatureStatus | null {
+  if (text === undefined) return null;
+  const parsed = featureStatusSchema.safeParse(
+    lintMarkdownContract(text, MAP_FIELDS).fields?.status,
+  );
+  return parsed.success ? parsed.data : null;
+}
 
 const REQUIRED_FILES: readonly { path: string; missing: string }[] = [
   {
@@ -167,6 +194,7 @@ export function lintVerifySkill(input: VerifySkillInput): VerifySkillLint {
     id,
     map: `features/${id}.md`,
     driver: drivers.has(id) ? `drivers/${id}.mjs` : null,
+    status: mapStatus(input.texts[`features/${id}.md`]),
   }));
   return { name: input.folder, features, findings: groups.flatMap(sortFindings) };
 }
