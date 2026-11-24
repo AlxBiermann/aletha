@@ -1,14 +1,18 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
+  closeSync,
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -111,35 +115,41 @@ afterAll(() => {
   }
 });
 
-/**
- * Resolves once no process `pid` exists (or only its zombie, in a container whose PID 1 does not
- * reap orphans). No limit of its own: vitest's `testTimeout` (`vitest.config.ts`) fails a test
- * whose process stays, so a process waited on must outlive that (`sleep 300`). It polls: an orphan
- * is reaped on its own schedule, and no event signals that to this process.
- */
-async function gone(pid: number): Promise<void> {
-  awaited.add(pid);
-  for (;;) {
+/** FIFOs made by `fifo`; a reader still waiting for a writer when the file ends is released. */
+const fifos: string[] = [];
+afterAll(() => {
+  for (const path of fifos) {
     try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ESRCH") break;
-      throw error;
+      closeSync(openSync(path, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch {
+      // no reader waiting (ENXIO) or the directory is gone
     }
-    const stat = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
-    if (stat.stdout.trim().startsWith("Z")) break;
-    await new Promise((done) => setTimeout(done, 100));
   }
-  awaited.delete(pid);
+});
+
+/**
+ * Makes a FIFO at `path` and reads it: resolves with what was written once every process that
+ * opened it for writing has closed it, which a process does at its end, killed or not. Call it
+ * before the check runs: a check's open of the FIFO waits for this reader. No limit of its own:
+ * vitest's `testTimeout` (`vitest.config.ts`) fails a test whose writer stays, so a process waited
+ * on must outlive that (`sleep 300`).
+ */
+function fifo(path: string): Promise<string> {
+  const made = spawnSync("mkfifo", [path], { encoding: "utf8" });
+  if (made.status !== 0) throw new Error(`mkfifo ${path}: ${made.stderr}`);
+  fifos.push(path);
+  return readFile(path, "utf8");
 }
 
-/** The PID a check writes to `file`, once it is there. Polls: the check writes on its own schedule. */
-async function pidFrom(file: string): Promise<number> {
-  for (;;) {
-    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-    if (/^\d+\n$/.test(text)) return Number(text);
-    await new Promise((done) => setTimeout(done, 50));
-  }
+/**
+ * Resolves once process `pid` has ended: `held` is the `fifo` whose write end the check opened
+ * before it started the process (`exec 3>x.fifo`), so the process holds it until it ends. The
+ * kernel closes it as the process exits; no event of this process tree announces that otherwise.
+ */
+async function gone(pid: number, held: Promise<string>): Promise<void> {
+  awaited.add(pid);
+  await held;
+  awaited.delete(pid);
 }
 
 describe("trellis gate run", () => {
@@ -743,8 +753,9 @@ describe("budget", () => {
     `const c = require('node:child_process').spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }); require('node:fs').writeFileSync('${pidFile}', String(c.pid) + '\\n'); c.unref()`;
 
   it("budget: a check still running at the end is killed with its process group; the rest is not run", async () => {
+    const held = fifo(join(dir, "child.fifo"));
     const file = config("budget-slow", [
-      { id: "slow", run: "echo started; sleep 300 & echo $! > child.pid; wait" },
+      { id: "slow", run: "exec 3>child.fifo; echo started; sleep 300 & echo $! > child.pid; wait" },
       { id: "skippable", files: ["*.nothing"], run: "exit 0" },
       { id: "after", run: "exit 0", fix: "never shown" },
     ]);
@@ -772,12 +783,13 @@ describe("budget", () => {
         "gate: RED (slow, skippable, after)",
       ].join("\n"),
     );
-    await gone(Number(readFileSync(join(dir, "child.pid"), "utf8")));
+    await gone(Number(readFileSync(join(dir, "child.pid"), "utf8")), held);
   });
 
   it("budget: what a finished check leaves running in its process group is killed", async () => {
+    const held = fifo(join(dir, "leftover.fifo"));
     const file = config("budget-leftover", [
-      { id: "leaves", run: "sleep 300 & echo $! > leftover.pid" },
+      { id: "leaves", run: "exec 3>leftover.fifo; sleep 300 & echo $! > leftover.pid" },
       { id: "next", run: "exit 0" },
     ]);
     const started = performance.now();
@@ -786,7 +798,7 @@ describe("budget", () => {
       green: true,
     });
     expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
-    await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")));
+    await gone(Number(readFileSync(join(dir, "leftover.pid"), "utf8")), held);
   });
 
   it("budget: --budget overrides budgetSeconds, both ways", () => {
@@ -855,7 +867,7 @@ describe("budget", () => {
       });
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
-      process.kill(await pidFrom(join(dir, "escaped.pid")), "SIGKILL");
+      process.kill(Number(readFileSync(join(dir, "escaped.pid"), "utf8")), "SIGKILL");
     }
   });
 
@@ -864,14 +876,14 @@ describe("budget", () => {
     // shell's whole output (3,492 bytes, under the 4 KiB of the smallest pipe Linux hands out) is
     // then still unread in the pipe when the gate sees the exit, and the escaped `sleep` keeps the
     // pipes from closing, so the result is taken at the exit and must still hold every line.
-    const shellPid = join(dir, "holds.pid");
+    const shellPid = fifo(join(dir, "holds.pid"));
     const go = join(dir, "holds.go");
     const run = `node -e ${JSON.stringify(escapeTo("held.pid"))}; echo $$ > holds.pid; while [ ! -e holds.go ]; do sleep 0.01; done; seq 1 900; exit 3`;
     const file = config("budget-escape-output", [{ id: "holds", run }]);
     const started = performance.now();
     try {
       const gate = runGate(file, { cwd: dir, env: ENV, budgetSeconds: 20 });
-      const shell = String(await pidFrom(shellPid));
+      const shell = (await shellPid).trim();
       writeFileSync(go, "");
       const lock = new Int32Array(new SharedArrayBuffer(4));
       const until = performance.now() + 30_000;
@@ -894,14 +906,15 @@ describe("budget", () => {
       ]);
       expect(performance.now() - started).toBeLessThan(15_000); // not the 30 s sleep, nor 20 s
     } finally {
-      process.kill(await pidFrom(join(dir, "held.pid")), "SIGKILL");
+      process.kill(Number(readFileSync(join(dir, "held.pid"), "utf8")), "SIGKILL");
     }
   });
 
   it("budget: a gate ended by SIGTERM kills the running check's group first", async () => {
-    const pidFile = join(dir, "signal.pid");
+    const pidFile = fifo(join(dir, "signal.pid"));
+    const held = fifo(join(dir, "signal.fifo"));
     const file = config("budget-signal", [
-      { id: "waits", run: "sleep 300 & echo $! > signal.pid; wait" },
+      { id: "waits", run: "exec 3>signal.fifo; sleep 300 & echo $! > signal.pid; wait" },
     ]);
     const gate = spawn(process.execPath, [BIN, "gate", "run", "--config", file], {
       cwd: dir,
@@ -913,24 +926,28 @@ describe("budget", () => {
         done(signal);
       });
     });
-    const pid = await pidFrom(pidFile);
+    const pid = Number(await pidFile);
     gate.kill("SIGTERM");
     expect(await exited).toBe("SIGTERM");
-    await gone(pid);
+    await gone(pid, held);
   });
 
   it("budget: a SIGTERM raised while the check is being spawned still kills its group", async () => {
     // The gate's `spawn` raises SIGTERM the moment the check's shell exists, before `executeCheck`
     // continues: the narrowest window a signal from outside can hit (#215). The patched `spawn`
     // must be in place before the gate's modules load, hence the dynamic import. `exec sleep 300`
-    // makes the group leader's PID the sleep's.
+    // makes the group leader's PID the sleep's. The shell gets the FIFO's write end as its fd 3 at
+    // spawn, before any signal can reach it, so the sleep holds it until it ends.
+    const held = fifo(join(dir, "spawned.fifo"));
     const driver = [
       'import childProcess from "node:child_process";',
-      'import { writeFileSync } from "node:fs";',
+      'import { closeSync, openSync, writeFileSync } from "node:fs";',
       'import { syncBuiltinESMExports } from "node:module";',
       "const spawn = childProcess.spawn;",
-      "childProcess.spawn = (...args) => {",
-      "  const child = spawn(...args);",
+      'const holder = openSync(process.argv[3], "w");',
+      "childProcess.spawn = (command, args, options) => {",
+      "  const child = spawn(command, args, { ...options, stdio: [...options.stdio, holder] });",
+      "  closeSync(holder);",
       '  writeFileSync("spawned.pid", `${child.pid}\\n`);',
       '  process.kill(process.pid, "SIGTERM");',
       "  return child;",
@@ -941,7 +958,8 @@ describe("budget", () => {
     ].join("\n");
     const file = config("budget-spawn-signal", [{ id: "waits", run: "exec sleep 300" }]);
     const entry = pathToFileURL(join(import.meta.dirname, "index.ts")).href;
-    const gate = spawn(process.execPath, ["--input-type=module", "-e", driver, entry, file], {
+    const args = ["--input-type=module", "-e", driver, entry, file, join(dir, "spawned.fifo")];
+    const gate = spawn(process.execPath, args, {
       cwd: dir,
       env: ENV,
       stdio: "ignore",
@@ -952,7 +970,7 @@ describe("budget", () => {
       });
     });
     expect(await exited).toBe("SIGTERM");
-    await gone(await pidFrom(join(dir, "spawned.pid")));
+    await gone(Number(readFileSync(join(dir, "spawned.pid"), "utf8")), held);
   });
 
   it("budget: a check whose spawn throws leaves no signal handler behind", async () => {
@@ -1096,9 +1114,11 @@ describe("--fix", () => {
 
   it("--fix: a hanging autofix is killed with its process group when the budget ends; no check runs", async () => {
     const cwd = fresh("hang");
+    const held = fifo(join(cwd, "fix.fifo"));
+    const autofix = "exec 3>fix.fifo; echo started; sleep 300 & echo $! > fix.pid; wait";
     const file = config("fix-hang", [
       { id: "first", run: "exit 0" },
-      { id: "hangs", run: "exit 0", autofix: "echo started; sleep 300 & echo $! > fix.pid; wait" },
+      { id: "hangs", run: "exit 0", autofix },
       fixable("later"),
     ]);
     const started = performance.now();
@@ -1127,7 +1147,7 @@ describe("--fix", () => {
       ].join("\n"),
     );
     expect(existsSync(join(cwd, "order.txt"))).toBe(false);
-    await gone(Number(readFileSync(join(cwd, "fix.pid"), "utf8")));
+    await gone(Number(readFileSync(join(cwd, "fix.pid"), "utf8")), held);
   });
 
   it("--fix: with --changed, a check --changed skips still gets its autofix", async () => {
