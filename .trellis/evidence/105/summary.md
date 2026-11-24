@@ -21,8 +21,8 @@ none
 - The ticket's week-old idea to read blocker states from tracker items (fewer `gh issue view` calls) changes GitHub calls, so it moved to #421.
 - `startRefusal` now builds the tracker's "add it by hand" command text before it knows whether `start` refuses; both trackers build it from the policy without a call.
 - Git does not follow `tools/ticket.test.mjs` into `tools/ticket/commands/scenarios.test.mjs` with its default rename threshold (a third of the file stayed there); `git log --follow -M30% -- tools/ticket/commands/scenarios.test.mjs` does.
-- `docs/architecture/gate-exec-time.md` still names `tools/ticket.test.mjs` in a measurement note; it is outside this ticket's Scope.
-- P6 is the static gate (`pnpm gate --phase static`); the test suite runs in the exec gate, not in a proof.
+- `docs/architecture/gate-exec-time.md` still names `tools/ticket.test.mjs` in a measurement note; it is outside this ticket's Scope and filed as #426.
+- P6 proves the whole static gate (`pnpm gate --phase static`), captured last, after the review; the test suite runs in the exec gate, not in a proof.
 
 ## Untested until merge
 

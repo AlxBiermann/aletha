@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 105,
+  "reviewer": "omp task Ticket105.Review105",
+  "changedHash": "10391be4ca25c223ffc34db13da91e844cb19ac551ec0d0fcf553dbac3b42d58",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".trellis/evidence/105/evidence.json",
+      "line": null,
+      "summary": "Proof P6 (pnpm gate --phase static) has no run in the bundle, so coverage exits 1 and ship will refuse; capture it with node tools/evidence.mjs run P6.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/105/summary.md",
+      "line": 25,
+      "summary": "The P6 bullet reads as if P6 were covered although no P6 run exists; capture P6 or say it is still open.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/start-decision.mjs",
+      "line": 9,
+      "summary": "PICK_ANOTHER is exported but nothing imports it; drop the export.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/start-decision.mjs",
+      "line": 99,
+      "summary": "The private rule openBlockers shares its name with github.mjs's openBlockers that start.mjs imports; rename it, e.g. blockedByOpen.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/next-decision.mjs",
+      "line": 15,
+      "summary": "priorityOrder is exported with no importer (already so at 3fc06df); drop the export.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ticket/commands/start.mjs",
+      "line": 207,
+      "summary": "startStatusDecision runs twice (inside startRefusal and again for decision); pure, so correct but redundant.",
+      "resolution": "wontfix: pure and cheap; keeps startRefusal the single judge of refusals while cmdStart still needs setStatus and disarm"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-exec-time.md",
+      "line": 78,
+      "summary": "The doc still names the removed tools/ticket.test.mjs; file a follow-up ticket.",
+      "resolution": "ticket:#426"
+    }
+  ]
+}
