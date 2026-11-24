@@ -3,7 +3,7 @@
 // read of #190 is (`readJson`), and one still unread never fails `ship` or `start`: the cancel then
 // runs blind, as before #264. The clock, the sleeps and the output come in through `ops`
 // (`{ sleep(ms), now(), say(line) }`), so tests drive this with a stub `gh` and a fake clock.
-import { readJson } from "./checks.mjs";
+import { readJson, viewRead } from "./checks.mjs";
 import { Refusal, gh, ghJson, tail } from "./github.mjs";
 import { autoMergeCancelLine } from "./plan.mjs";
 
@@ -12,27 +12,27 @@ export const DISARM_READ_MS = 30_000;
 
 /** The `read` of `readJson` for the auto-merge request of PR `pr` (`readFailureDecision`). */
 function requestRead({ command, pr }, ops) {
-  return {
-    command,
-    what: "gh pr view failed",
-    subject: `the auto-merge request of PR #${pr}`,
-    again: `reading PR #${pr} again`,
-    deadline: ops.now() + DISARM_READ_MS,
-    limitMs: DISARM_READ_MS,
-    pr,
-    armed: false,
-  };
+  const subject = `the auto-merge request of PR #${pr}`;
+  const deadline = ops.now() + DISARM_READ_MS;
+  return { ...viewRead({ pr, armed: false, subject, deadline, limitMs: DISARM_READ_MS }), command };
 }
 
-/** `autoMergeRequest` of PR `c.pr` as `{ request }` (null: none), or `{ error }` once unread. */
+/**
+ * `autoMergeRequest` of PR `c.pr` as `{ request }` (null: none), or `{ error }` once unread or when
+ * gh printed no such field (an object, or null).
+ */
 function readRequest(c, ops) {
   const args = ["pr", "view", String(c.pr), "-R", c.repo, "--json", "autoMergeRequest"];
+  let view;
   try {
-    return { request: readJson(args, requestRead(c, ops), ops).autoMergeRequest ?? null };
+    view = readJson(args, requestRead(c, ops), ops);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     return { error: error.message };
   }
+  const request = view?.autoMergeRequest;
+  if (request === null || typeof request === "object") return { request };
+  return { error: `gh ${args.join(" ")} printed no autoMergeRequest` };
 }
 
 /**

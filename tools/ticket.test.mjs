@@ -584,6 +584,10 @@ describe("cancelled auto-merge line", () => {
     expect(line(CANCEL_REASONS.start, { command: "start", outcome })).toBe(
       `start: could not tell whether auto-merge was armed on PR #225: could not read it; cancelled it in case it was: work resumes on it; if it was, ${again}`,
     );
+    const multiline = { state: "unknown", error: "gh pr view printed no JSON:\n<html>" };
+    expect(line(CANCEL_REASONS.reship, { outcome: multiline })).toMatch(
+      /^ship: could not tell whether auto-merge was armed on PR #225: gh pr view printed no JSON:; cancelled it in case it was: [^\n]*$/,
+    );
   });
 });
 

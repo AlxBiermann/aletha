@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelAutoMerge, disarmAutoMerge } from "./disarm.mjs";
+import { DISARM_READ_MS, cancelAutoMerge, disarmAutoMerge } from "./disarm.mjs";
 import { Refusal } from "./github.mjs";
 import { CANCEL_REASONS } from "./plan.mjs";
 
@@ -146,7 +146,7 @@ describe("cancelAutoMerge", () => {
     const outcome = cancelAutoMerge(shipCancel(), ops);
     expect(stub().calls).toEqual([VIEW, VIEW, VIEW, DISABLE]);
     expect(stub().request).toBeNull();
-    expect(record.clock).toBe(30_000);
+    expect(record.clock).toBe(DISARM_READ_MS);
     const cause = `could not read the auto-merge request of PR #12 within 30 s: gh pr view failed (${OFFLINE})`;
     expect(outcome).toEqual({ state: "unknown", error: cause });
     expect(record.said).toEqual([
@@ -156,23 +156,42 @@ describe("cancelAutoMerge", () => {
     ]);
   });
 
-  it("reads that fail, then a blind cancel that fails on a PR without a request: as before #264, no line", () => {
+  it("reads that fail, then a blind cancel that fails on a PR without a request: as before #264, no cancel line", () => {
     github({ request: null, viewErrors: 3, disableFails: true });
     const { ops, record } = opsOf();
     expect(cancelAutoMerge(shipCancel(), ops)).toEqual({ state: "none" });
     expect(stub().calls).toEqual([VIEW, VIEW, VIEW, DISABLE, VIEW]);
-    expect(record.said).toHaveLength(2);
+    expect(record.said).toEqual([
+      `ship: gh pr view failed (${OFFLINE}); reading PR #12 again`,
+      `ship: gh pr view failed (${OFFLINE}); reading PR #12 again`,
+    ]);
   });
+
+  it("gh prints no autoMergeRequest field: cancelled blind and said so, without a retry", () => {
+    github({ request: undefined });
+    const { ops, record } = opsOf();
+    const error = `gh ${VIEW} printed no autoMergeRequest`;
+    expect(cancelAutoMerge(shipCancel(), ops)).toEqual({ state: "unknown", error });
+    expect(stub().calls).toEqual([VIEW, DISABLE]);
+    expect(record.said).toEqual([
+      `ship: could not tell whether auto-merge was armed on PR #12: ${error}; cancelled it in case it was: every ship cancels it before re-checking the change, and arms it again only on a PR that may merge automatically; if it was, @AlxBiermann enables it again after approving the new head`,
+    ]);
+  });
+
+  /** The refusal `cancelAutoMerge(shipCancel(), ops)` throws (fails the test when it returns). */
+  function refusalOf(ops) {
+    try {
+      cancelAutoMerge(shipCancel(), ops);
+    } catch (thrown) {
+      return thrown;
+    }
+    throw new Error("expected a refusal");
+  }
 
   it("a cancel that fails while the request is still there refuses, naming the PR", () => {
     github({ request: armedBy(OWNER), disableFails: true });
     const { ops, record } = opsOf();
-    let error;
-    try {
-      cancelAutoMerge(shipCancel(), ops);
-    } catch (thrown) {
-      error = thrown;
-    }
+    const error = refusalOf(ops);
     expect(error).toBeInstanceOf(Refusal);
     expect(error.message).toMatch(/^could not disable auto-merge on PR #12:\nGraphQL: /);
     expect(error.next).toBe(
@@ -180,6 +199,16 @@ describe("cancelAutoMerge", () => {
     );
     expect(stub().calls).toEqual([VIEW, DISABLE, VIEW]);
     expect(record.said).toEqual([]);
+  });
+
+  it("reads that fail, then a blind cancel that fails while the request is still there: refuses as before #264", () => {
+    github({ request: armedBy(OWNER), viewErrors: 3, disableFails: true });
+    const { ops, record } = opsOf();
+    const error = refusalOf(ops);
+    expect(error).toBeInstanceOf(Refusal);
+    expect(error.message).toMatch(/^could not disable auto-merge on PR #12:\nGraphQL: /);
+    expect(stub().calls).toEqual([VIEW, VIEW, VIEW, DISABLE, VIEW]);
+    expect(record.said).toHaveLength(2);
   });
 });
 

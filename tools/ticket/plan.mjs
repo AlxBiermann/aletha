@@ -173,7 +173,8 @@ export function autoMergeCancelLine({ command, pr, outcome, reason, codeOwner })
   }
   if (outcome.state !== "unknown") return null;
   const owner = typeof codeOwner === "string" ? `@${codeOwner}` : "whoever had enabled it";
-  return `${command}: could not tell whether auto-merge was armed on PR #${pr}: ${outcome.error}; cancelled it in case it was: ${reason}; if it was, ${owner} enables it again after approving the new head`;
+  const error = String(outcome.error).split("\n")[0];
+  return `${command}: could not tell whether auto-merge was armed on PR #${pr}: ${error}; cancelled it in case it was: ${reason}; if it was, ${owner} enables it again after approving the new head`;
 }
 
 /**
