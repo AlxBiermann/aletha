@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 384,
+  "hash": "0862177eaacd1adec86b3dbd32492e2cc34f7404109cc92e62e51c4ade3437ef",
+  "criteria": "- [ ] **P1** The bundle is the build of `main`'s source: `pnpm promote --check` exits 0 and its output matches `^promote: tools/vendor/trellis\\.mjs is up to date`.\n- [ ] **P2** The bundle prints durations: `node tools/vendor/trellis.mjs gate run --config fixtures/gate/green.json --durations` exits 0 and its output matches `^✔ always-green \\([0-9]+\\.[0-9] s\\)$`.\n- [ ] **P3** The bundle knows `--fix`: `node tools/vendor/trellis.mjs gate run --config fixtures/gate/fix.json --fix --root fixtures/gate/root-tree` exits 1 (`--expect-exit 1`) and its output matches `--fix writes the tree it judges`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
