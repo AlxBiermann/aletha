@@ -1,0 +1,13 @@
+3fc06df: 390 test names; branch: 400 test names
+added on the branch:
+pickNext > a trusted main-red issue comes first, and the queue is never read
+pickNext > names the ticket to groom when nothing Ready can start: by priority, without needs-human or open blockers
+pickNext > refuses when nothing is Ready and nothing can be groomed
+pickNext > refuses with the overlap refusal when every candidate overlaps work in flight
+pickNext > skips a Ready ticket with an open blocker
+pickNext > takes Ready tickets by priority before number, unset priority last
+startRefusal > accepts ${name}
+startRefusal > ends the check at the first field not read yet
+startRefusal > refuses ${name} with its next step
+startRefusal > refuses with the first reason in start's order
+missing on the branch: 0

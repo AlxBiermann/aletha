@@ -11,10 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { finishMerged, othersInProgress, readyQueue } from "../../ticket.mjs";
 import { renderIdentitySection } from "../body.mjs";
+import { finishMerged } from "../commands/ship-merge.mjs";
 import { Refusal, useActor } from "../github.mjs";
 import { identityLines } from "../identity.mjs";
+import { readyQueue } from "../next-decision.mjs";
+import { othersInProgress } from "../start-decision.mjs";
 import { afterFailedClose } from "./github-labels.mjs";
 import { trackerFor } from "./index.mjs";
 import { exportRows, migrateLabels, planMigration, renderPlan, summaryLine } from "./migrate.mjs";
