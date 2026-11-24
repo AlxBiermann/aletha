@@ -47,7 +47,6 @@ import { KEEP_CURRENT_USAGE } from "./ticket/keep-current.mjs";
 import { keepCurrentCommand } from "./ticket/keep-current-run.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
-import { migrateLabels } from "./ticket/tracker/migrate.mjs";
 import {
   PLAYBOOKS,
   lintTicketBody,
@@ -77,6 +76,7 @@ import {
 import { cmdLint, lintIssue } from "./ticket/commands/lint.mjs";
 import { cmdNew } from "./ticket/commands/new.mjs";
 import { cmdBlock } from "./ticket/commands/block.mjs";
+import { cmdMigrateLabels } from "./ticket/commands/migrate-labels.mjs";
 import {
   OVERLAP_COMMENT,
   judgeKnowsSummary,
@@ -1355,19 +1355,6 @@ function cmdShip(args, ctx) {
   if (settleShip(s) === "human") return;
   // (10) ticket Done; back on an up-to-date main, or the worktree removed
   finishMerged({ ...s, issueUrl: s.issue.url, prUrl: s.pr.url });
-}
-
-function cmdMigrateLabels(args, ctx) {
-  const apply = args.includes("--apply");
-  const { positional, flags } = parseArgs(
-    args.filter((arg) => arg !== "--apply"),
-    ["from"],
-  );
-  if (positional.length) {
-    throw new UsageError("migrate-labels takes only --from <board-export.json> and --apply");
-  }
-  const from = flags.from === undefined ? undefined : resolve(process.cwd(), flags.from);
-  migrateLabels({ policy: ctx.policy, from, apply, say });
 }
 
 function readPolicy() {
