@@ -30,3 +30,14 @@
   stay as without the flag, and without it the report is byte for byte Stage 0's. The runner
   reads a monotonic clock as a check starts and ends, never a timer; `runGate` takes the clock as
   an option so tests pin the seconds. The stop hook does not pass the flag.
+- **Repairs before the checks.** `trellis gate run --fix` keeps Stage 0's `pnpm gate --fix` when
+  `pnpm gate` moves to the product (#247). What a repair runs is data, not runner code: a `run`
+  check may carry `autofix`, a shell command validated like `run` (not blank, no NUL byte; refused
+  on a built-in). With `--fix` the runner first runs the `autofix` of each selected check in file
+  order, through the executor that runs the checks (own process group, the checks' environment),
+  ignoring exit code and output as Stage 0 does: a fix that fails shows as the red check after it.
+  The budget starts with the first fix, so a hanging fix is killed and the gate ends red with
+  every check unrun, its own naming the fix. Without `--fix` no fix runs and the report is byte
+  for byte the same. `--fix` with `--root` is refused before anything runs: a judge never writes
+  the tree it judges, so no judging job can repair what it judges. The stop hook never passes the
+  flag. This repo's rows get their `autofix` commands where `pnpm gate` switches (#385).
