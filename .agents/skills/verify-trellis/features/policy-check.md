@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-20
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -24,6 +24,11 @@ status: verified
   `tracker.adapter`; a non-object `tracker` names `tracker`. `board.owner` and `board.number` are
   checked when present and required only with `"github-project"`, naming the missing key
   (`board.owner: required with tracker.adapter "github-project"`).
+- The optional `overrides` key (#356) is a list of dated overrides of a rule, each with `rule`,
+  `grantedBy`, `grantedAt` and `until` (real `YYYY-MM-DD` dates), `reason` and `see`, all
+  required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
+  whose `until` is not after `grantedAt` (`must be after grantedAt`) or more than 14 days after it
+  (`must be at most 14 days after grantedAt`). A passed `until` is no error.
 - Valid policy: prints `policy ok: .trellis/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .trellis/policy.json`, then one indented line per problem
   starting with the dotted key path (for example `protectedPaths: …`), and exits 1.

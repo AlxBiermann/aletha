@@ -114,6 +114,36 @@ function trackerModel(policy) {
   }
 }
 
+/** PRD "Override": an override expires after 14 days at the latest. */
+const MAX_OVERRIDE_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+/** One dated override of a rule: what, who, when, until when, why, and where it is written. */
+const OVERRIDE_ENTRY = {
+  rule: nonEmptyString,
+  grantedBy: nonEmptyString,
+  grantedAt: isoDate,
+  until: isoDate,
+  reason: nonEmptyString,
+  see: nonEmptyString,
+};
+
+/** The optional `overrides` (#356): an array of entries, each ending 1 to 14 days after it began. */
+function overridesModel(policy) {
+  if (!Object.hasOwn(policy, "overrides")) return;
+  const { overrides } = policy;
+  if (!Array.isArray(overrides)) fail("overrides", `must be an array, got ${typeOf(overrides)}`);
+  overrides.forEach((entry, i) => {
+    const path = `overrides.${i}`;
+    checkShape(entry, OVERRIDE_ENTRY, path);
+    const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS;
+    if (days <= 0) fail(`${path}.until`, "must be after grantedAt");
+    if (days > MAX_OVERRIDE_DAYS) {
+      fail(`${path}.until`, `must be at most ${MAX_OVERRIDE_DAYS} days after grantedAt`);
+    }
+  });
+}
+
 /** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
 const SHAPE = {
   schema: oneOf(1),
@@ -159,6 +189,7 @@ export function validatePolicy(policy) {
   codeOwnerModel(policy);
   identityModel(policy);
   trackerModel(policy);
+  overridesModel(policy);
   return policy;
 }
 

@@ -5,7 +5,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-24
 status: verified
 ---
 

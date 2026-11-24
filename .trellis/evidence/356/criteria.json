@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 356,
+  "hash": "1d3703eda88da901ef9ca89788a508568698f6f21ed24d642150adfe2b2e119b",
+  "criteria": "- [ ] **P1** The policy with the override entry is valid for both readers: `node packages/cli/src/bin.ts policy check` exits 0 and `node tools/gate/run.mjs --phase static --only repo-files,codeowners` exits 0.\n- [ ] **P2** The entry names who, when, until when and why: `grep -c -E '\"(grantedBy|grantedAt|until|reason)\"' .trellis/policy.json` prints at least 7 (the three of `autoMerge.override` plus the four of the new entry) and exits 0.\n- [ ] **P3** An override entry without an end date is refused with its key path by both readers: `pnpm exec vitest run --config vitest.config.ts packages/core/src/policy.test.ts packages/cli/src/policy/policy-cases.test.ts tools/lib/policy.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed` (the shared case `fixtures/policy/cases/invalid/overrides.0.until--missing.json` runs in the last two).\n- [ ] **P4** `docs/architecture.md` describes the procedure and what it leaves uncovered: `grep -c -F 'until 2026-12-01' docs/architecture.md` prints at least 1 and exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.\n- [ ] **P6** The CLI refuses an entry without an end date and names the key: `node packages/cli/src/bin.ts policy check fixtures/policy/cases/invalid/overrides.0.until--missing.json` exits 1 and its output names `overrides.0.until`.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

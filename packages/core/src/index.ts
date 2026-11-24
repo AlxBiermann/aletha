@@ -142,7 +142,6 @@ export {
   isGatePhase,
   parseGateConfig,
   planCheck,
-  stopNext,
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export {
@@ -242,12 +241,16 @@ export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-p
 export type { ProtectedFile } from "./policy-paths.ts";
 export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
 export {
-  STOP_BLOCK_CAP,
+  DEFAULT_STOP_ROUNDS,
+  MAX_STOP_ROUNDS,
   STOP_STATE_PATH,
   blockedMarkerPath,
   guardStop,
   normalizeReport,
   parseStopState,
+  stopHandoff,
+  stopNext,
+  stopRounds,
 } from "./stop-guard.ts";
 export type { StopDecision, StopGate, StopInput, StopState } from "./stop-guard.ts";
 export {

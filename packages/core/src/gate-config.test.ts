@@ -9,7 +9,9 @@ import {
   isGatePhase,
   parseGateConfig,
   planCheck,
+  stopHandoff,
   stopNext,
+  stopRounds,
 } from "./index.ts";
 
 const lint = { id: "lint", run: "pnpm lint", fix: "pnpm lint --fix" };
@@ -125,7 +127,7 @@ describe("parseGateConfig: files, changed and budgetSeconds", () => {
   });
 });
 
-describe("parseGateConfig and stopNext: stop", () => {
+describe("parseGateConfig, stopNext, stopRounds and stopHandoff: stop", () => {
   const withStop = (stop: unknown) => ({ schema: 1, checks: [lint], stop });
   const next = 'Ship it. Blocked: `ticket block {issue} "<question>"` (#{issue}).';
 
@@ -159,10 +161,57 @@ describe("parseGateConfig and stopNext: stop", () => {
     );
   });
 
-  it("refuses an unknown key under stop and a stop that is not an object", () => {
+  it("refuses an unknown key under stop and a stop that is not an object; every key is optional", () => {
     expect(issuesOf(withStop({ next, then: "x" }))[0]).toMatch(/^stop: .*"then"/);
-    expect(issuesOf(withStop({}))[0]).toMatch(/^stop\.next: /);
     expect(issuesOf(withStop("ship"))[0]).toMatch(/^stop: .*object/);
+    expect(parseGateConfig(withStop({})).stop).toEqual({});
+  });
+
+  it("accepts stop.rounds from 1 to 8 and reads 3 without it", () => {
+    for (const rounds of [1, 3, 8]) {
+      expect(stopRounds(parseGateConfig(withStop({ rounds })))).toBe(rounds);
+    }
+    expect(stopRounds(parseGateConfig(withStop({ next })))).toBe(3);
+    expect(stopRounds(parseGateConfig({ schema: 1, checks: [lint] }))).toBe(3);
+  });
+
+  it("refuses a stop.rounds of 0, 9, 1.5 or a string, naming stop.rounds", () => {
+    for (const rounds of [0, 9, 1.5]) {
+      expect(issuesOf(withStop({ rounds }))).toEqual([
+        "stop.rounds: must be a whole number from 1 to 8",
+      ]);
+    }
+    expect(issuesOf(withStop({ rounds: "3" }))).toHaveLength(1);
+    expect(issuesOf(withStop({ rounds: "3" }))[0]).toMatch(/^stop\.rounds: .*number/);
+  });
+
+  it("refuses a blank, multi-line or NUL stop.handoff, naming stop.handoff", () => {
+    expect(issuesOf(withStop({ handoff: " " }))).toEqual(["stop.handoff: must not be blank"]);
+    expect(issuesOf(withStop({ handoff: "stop\nhand over" }))).toEqual([
+      "stop.handoff: must be one line",
+    ]);
+    expect(issuesOf(withStop({ handoff: "a\0b" }))).toEqual([
+      "stop.handoff: must not contain a NUL byte",
+    ]);
+    expect(issuesOf(withStop({ handoff: 3 }))[0]).toMatch(/^stop\.handoff: .*string/);
+  });
+
+  it("refuses a placeholder in stop.handoff other than {issue} and {rounds}", () => {
+    expect(issuesOf(withStop({ handoff: "park {branch} after {rounds}" }))).toEqual([
+      "stop.handoff: unknown placeholder {branch}; only {issue} and {rounds} are replaced",
+    ]);
+    // {rounds} is the hand-over's alone: in stop.next it stays refused.
+    expect(issuesOf(withStop({ next: "round {rounds}" }))).toEqual([
+      "stop.next: unknown placeholder {rounds}; only {issue} is replaced",
+    ]);
+  });
+
+  it("stopHandoff replaces every {issue} and {rounds} literally and is undefined without it", () => {
+    const handoff = "$& $' `x` $(y) {issue}/{rounds} {issue} {rounds}";
+    const config = parseGateConfig(withStop({ handoff, rounds: 5 }));
+    expect(stopHandoff(config, 42, 3)).toBe("$& $' `x` $(y) 42/3 42 3");
+    expect(stopHandoff(parseGateConfig(withStop({ next })), 42, 3)).toBeUndefined();
+    expect(stopNext(config, 42)).toBeUndefined();
   });
 
   it("stopNext replaces every {issue} literally and is undefined without stop", () => {
