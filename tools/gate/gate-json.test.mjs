@@ -15,11 +15,12 @@ const BUDGET_SECONDS = 150;
 const STOP_NEXT =
   'Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} "<question>"`.';
 /**
- * This repo's hand-over step (#379): the reason of the stop hook's last red round ends with it.
- * `stop.rounds` stays unset, so the product's 3 rounds apply (PRD H-1).
+ * This repo's hand-over step (#379): the reason of the stop hook's last red round ends with it,
+ * so every hand-over ends in a decision the owner can answer. `stop.rounds` stays unset, so the
+ * product's 3 rounds apply (PRD H-1).
  */
 const STOP_HANDOFF =
-  'Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} "<what each round tried; what is still red>"`.';
+  'Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} "<what each round tried; what is still red; what you need decided>"`.';
 /** `stop` exactly, keys in this order and no others. */
 const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];

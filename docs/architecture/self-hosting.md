@@ -8,21 +8,23 @@
   behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gave the
   whole gate, `stop.next` is that hook's next step with `{issue}`, and `stop.handoff` (#379) is
   the hand-over step that ends the last red round's reason: stop fixing and run
-  `node tools/ticket.mjs block {issue} "<what each round tried; what is still red>"`, the command
-  that comments on the issue, labels it `needs-human`, sets it back to Backlog and writes the
-  marker that lets the session stop. `stop.rounds` stays unset, so the product's 3 rounds apply
-  (PRD H-1). A red row's report shows Stage 0's own report as its output, then the row's `fix:`
-  line, which the 40-line cap cannot hide. One visible difference: a check Stage 0 skips
-  (`typecheck` without packages, `evidence` off a ticket branch) exits 0, so the product lists it
-  as `✔`; the verdict is the same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a
-  check without its row, a row without its check, another order, phase, command or fix is red, and
-  so is a budget or next step other than Stage 0's stop hook's (pinned in the test as they were
-  before #246), and a `stop` other than exactly `{ next, handoff }` in that order with both pinned
-  texts (a missing or changed hand-over, or a `stop.rounds` of its own), so a gate run over the
-  file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check brings
-  its row in the same PR. The test cannot load the product's schema (`tools/` never imports
-  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a refused file
-  is a red gate. The vendored bundle reads it since #287. The order:
+  `node tools/ticket.mjs block {issue} "<what each round tried; what is still red; what you need decided>"`,
+  the command that comments on the issue under "Blocked: needs a human decision", labels it
+  `needs-human`, sets it back to Backlog and writes the marker that lets the session stop; so
+  every hand-over ends in a decision the owner can answer. `stop.rounds` stays unset, so the
+  product's 3 rounds apply (PRD H-1). A red row's report shows Stage 0's own report as its output,
+  then the row's `fix:` line, which the 40-line cap cannot hide. One visible difference: a check
+  Stage 0 skips (`typecheck` without packages, `evidence` off a ticket branch) exits 0, so the
+  product lists it as `✔`; the verdict is the same. `tools/gate/gate-json.test.mjs` holds the
+  file to `CHECKS`: a check without its row, a row without its check, another order, phase,
+  command or fix is red, and so is a budget or next step other than Stage 0's stop hook's (pinned
+  in the test as they were before #246), and a `stop` other than exactly `{ next, handoff }` in
+  that order with both pinned texts (a missing or changed hand-over, or a `stop.rounds` of its
+  own), so a gate run over the file cannot lose a check `pnpm gate` has or run it in the other
+  phase; a new Stage 0 check brings its row in the same PR. The test cannot load the product's
+  schema (`tools/` never imports `packages/`); the parity proofs of #245 show the source CLI
+  accepts the file, and a refused file is a red gate. The vendored bundle reads it since #287.
+  The order:
   1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
      entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
      it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
