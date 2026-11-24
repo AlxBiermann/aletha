@@ -17,6 +17,8 @@ export const fixtures = [
   "verify-skill/verify-ok/features/README.md",
   "verify-skill/verify-ok/features/counter.md",
   "verify-skill/verify-ok/drivers/counter.mjs",
+  "verify-skill/app/index.html",
+  "verify-skill/app/serve.mjs",
 ];
 
 const SKILL = "verify-skill/verify-ok";
@@ -153,7 +155,7 @@ export default function drive() {
     args: ["verify", "lint", "verify-ok/"],
     cwd: skillCopy(() => {}),
     exit: 0,
-    out: "verify lint ok: verify-ok (1 feature(s))\n",
+    out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
   });
   expectExact({
     label: "a path that is no folder is refused with one line",
@@ -194,5 +196,123 @@ export default function drive() {
       "verify lint: 4 finding(s) in verify-ok",
       "",
     ].join("\n"),
+  });
+  driveRecords();
+}
+
+/** A driver without a browser whose one expectation holds, so a record needs no Playwright. */
+const PASSING_DRIVER = [
+  "export default async function drive(ctx) {",
+  "  await ctx.run(process.execPath, ['-e', 'process.exit(0)'], { label: 'the app is up' });",
+  "}",
+  "",
+].join("\n");
+
+const RECORD = "features/counter.run.json";
+
+/** The finding of a verified map whose record does not back it, for `reason`. */
+const unbacked = (reason) =>
+  `verify-ok/features/counter.md:5 status verified without a recorded passing run of these files (${reason}); run trellis verify drive counter --record`;
+
+/**
+ * A temp dir holding `app/` and `verify-ok/` with the browserless driver, recorded once by a
+ * passing `trellis verify drive counter --record`; each case copies its skill folder.
+ */
+function recordedSkill() {
+  const parent = skillCopy((s) => writeFileSync(join(s, "drivers/counter.mjs"), PASSING_DRIVER));
+  cpSync(join(FIXTURES, "verify-skill/app"), join(parent, "app"), { recursive: true });
+  expectRun({
+    label: "records: a passing drive with --record writes the record and marks the map verified",
+    args: ["verify", "drive", "counter", "--record", "--skill", "verify-ok", "--root", "app"],
+    cwd: parent,
+    exit: 0,
+    includes: ["recorded features/counter.run.json: features/counter.md is verified"],
+  });
+  return join(parent, "verify-ok");
+}
+
+/** A temp dir holding a copy of the recorded skill as `verify-ok/`, after `change(skillDir)`. */
+function recordedCopy(recorded, change) {
+  const parent = makeTempDir();
+  cpSync(recorded, join(parent, "verify-ok"), { recursive: true });
+  change(join(parent, "verify-ok"));
+  return parent;
+}
+
+/** Rewrites the record in `skill` with `change` merged over it. */
+function editRecord(skill, change) {
+  const record = JSON.parse(readFileSync(join(skill, RECORD), "utf8"));
+  writeFileSync(join(skill, RECORD), JSON.stringify({ ...record, ...change }));
+}
+
+/** The run-record cases on a recorded copy: one refusal each, with the file, reason and fix. */
+const RECORD_CASES = [
+  [
+    "records: a driver changed after the run",
+    (s) => appendFileSync(join(s, "drivers/counter.mjs"), "// changed\n"),
+    unbacked("changed since the recorded run: drivers/counter.mjs"),
+  ],
+  [
+    "records: a record for another feature",
+    (s) => editRecord(s, { feature: "other" }),
+    unbacked('the record is for feature "other"'),
+  ],
+  [
+    "records: a record with a failing verdict",
+    (s) => editRecord(s, { verdict: "failed" }),
+    unbacked(
+      `${RECORD} is not a valid record: verdict: must be "ok": only a passing run is recorded`,
+    ),
+  ],
+  [
+    "records: a record that is no JSON",
+    (s) => writeFileSync(join(s, RECORD), "{"),
+    unbacked(`${RECORD} is not valid JSON`),
+  ],
+  [
+    "records: a record without its map",
+    (s) => cpSync(join(s, RECORD), join(s, "features/gone.run.json")),
+    "verify-ok/features/gone.run.json: a run record without its feature map features/gone.md; remove the record or restore the map",
+  ],
+];
+
+function driveRecords() {
+  expectExact({
+    label: "records: a draft is refused where a verified skill is required",
+    args: ["verify", "lint", "verify-ok", "--require-verified"],
+    cwd: skillCopy(() => {}),
+    exit: 1,
+    out: "verify lint: verify-ok is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: counter)\n",
+  });
+  refuses(
+    "records: a hand-set status verified without a record",
+    (s) => replace(join(s, "features/counter.md"), "status: draft", "status: verified"),
+    [unbacked(`no record ${RECORD}`)],
+  );
+  const recorded = recordedSkill();
+  expectExact({
+    label: "records: the recorded skill is verified",
+    args: ["verify", "lint", "verify-ok", "--require-verified"],
+    cwd: recordedCopy(recorded, () => {}),
+    exit: 0,
+    out: "verify lint ok: verify-ok (1 feature(s), 1 verified)\n",
+  });
+  for (const [label, change, finding] of RECORD_CASES) {
+    expectExact({
+      label,
+      args: ["verify", "lint", "verify-ok"],
+      cwd: recordedCopy(recorded, change),
+      exit: 1,
+      out: `${finding}\nverify lint: 1 finding(s) in verify-ok\n`,
+    });
+  }
+  expectExact({
+    label: "records: a record next to a draft map is ignored",
+    args: ["verify", "lint", "verify-ok"],
+    cwd: recordedCopy(recorded, (s) =>
+      replace(join(s, "features/counter.md"), "status: verified", "status: draft"),
+    ),
+    exit: 0,
+    out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
   });
 }

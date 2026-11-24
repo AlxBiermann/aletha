@@ -32,7 +32,7 @@ describe("trellis verify lint", () => {
   it("accepts the fixture skill", () => {
     expect(trellis(REPO_ROOT, "verify", "lint", "fixtures/verify-skill/verify-ok/")).toEqual({
       code: 0,
-      out: "verify lint ok: verify-ok (1 feature(s))\n",
+      out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
     });
   });
 
@@ -77,15 +77,16 @@ describe("trellis verify lint", () => {
     symlinkSync("verify-ok", join(parent, "linked"));
     expect(trellis(parent, "verify", "lint", "linked")).toEqual({
       code: 0,
-      out: "verify lint ok: verify-ok (1 feature(s))\n",
+      out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
     });
   });
 
-  it("gives the next commands the skill's real root and its features", () => {
+  it("gives the next commands the skill's real root, its features and its records' lint", () => {
     const loaded = loadVerifySkill(FIXTURE);
     expect(loaded.ok && loaded.root).toBe(FIXTURE);
     expect(loaded.ok && loaded.lint.features).toEqual([
       { id: "counter", map: "features/counter.md", driver: "drivers/counter.mjs", status: "draft" },
     ]);
+    expect(loaded.ok && loaded.records).toEqual({ verified: [], unrecorded: [], findings: [] });
   });
 });

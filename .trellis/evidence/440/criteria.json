@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 440,
+  "hash": "ab27abb40f0d5c854aea6c174d8bfd7a6f27b1add10375ea487fb27253054227",
+  "criteria": "- [ ] **P1** The guard's tests pass by path, with the admitted import accepted and the second import in the host's section, the expression moved to another module's section and an unrelated `import(x)` each refused with today's message: `pnpm exec vitest run --config vitest.config.ts tools/promote.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `pnpm promote --check` no longer refuses the sources for the host's import: `node tools/promote.mjs --check` exits 1 (`--expect-exit 1`, the committed bundle is stale) and its output matches `^promote: tools/vendor/trellis\\.mjs differs from a fresh build`, a line `promote` prints only when every build succeeded.\n- [ ] **P3** No gate path invokes the vendored CLI with `verify`: `pnpm exec vitest run --config vitest.config.ts tools/lib/bundle-callers.test.mjs` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

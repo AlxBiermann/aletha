@@ -1,0 +1,5 @@
+promote: tools/vendor/trellis.mjs differs from a fresh build of packages/cli/src/bin.ts (rolldown 1.2.19)
+  committed: 713304 bytes, sha256 497975a0d763ea0763862ae9d451b459aea4fb170c6898ddca759a47434fc8e4
+  fresh:     808733 bytes, sha256 629500ed1d0fbc843cb230238bc634edb07c8df3b8b062c8be35ae75f9d2b2e9
+  fix: run `pnpm promote` and commit the bundle in a promote PR
+promote: tools/vendor/eslint-plugin.mjs is up to date (44723 bytes, sha256 46b181e068553647aac42d3ef83622232e83daaeb52afc46488ae3c4ec0b43a5; rolldown 1.2.19)
