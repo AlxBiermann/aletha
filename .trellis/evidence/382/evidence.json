@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 382,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A green check carries its seconds",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/green.json --durations",
+      "expectExit": 0,
+      "expectOutput": "^✔ always-green \\([0-9]+\\.[0-9] s\\)\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/382/P1.txt",
+      "sourceHash": "6ddebc585c5e30639f816c882eb6cdbbf41dee0450dc85f934f89a9a26849f9c",
+      "changeHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433"
+    },
+    {
+      "id": "P2",
+      "claim": "A red check carries its seconds and still exits 1",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/red.json --durations",
+      "expectExit": 1,
+      "expectOutput": "^✖ always-red \\([0-9]+\\.[0-9] s\\)$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/382/P2.txt",
+      "sourceHash": "6ddebc585c5e30639f816c882eb6cdbbf41dee0450dc85f934f89a9a26849f9c",
+      "changeHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433"
+    },
+    {
+      "id": "P3",
+      "claim": "The report matches Stage 0's runGate({ durations: true }) byte for byte with a fixed clock",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/gate/run.test.ts -t durations",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/382/P3.txt",
+      "sourceHash": "6ddebc585c5e30639f816c882eb6cdbbf41dee0450dc85f934f89a9a26849f9c",
+      "changeHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433"
+    },
+    {
+      "id": "P4",
+      "claim": "The driver covers --durations",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/382/P4.txt",
+      "sourceHash": "6ddebc585c5e30639f816c882eb6cdbbf41dee0450dc85f934f89a9a26849f9c",
+      "changeHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/382/P5.txt",
+      "sourceHash": "6ddebc585c5e30639f816c882eb6cdbbf41dee0450dc85f934f89a9a26849f9c",
+      "changeHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433"
+    }
+  ]
+}

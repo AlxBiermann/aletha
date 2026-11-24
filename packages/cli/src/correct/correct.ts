@@ -39,7 +39,7 @@ import type { GithubSignals, OriginRepo } from "./github.ts";
 const BRANCH = "main";
 
 /** A refusal: its lines go to stderr and the command exits 1. */
-class CorrectFailure extends Error {
+export class CorrectFailure extends Error {
   readonly lines: readonly string[];
 
   constructor(lines: readonly string[]) {
@@ -47,6 +47,9 @@ class CorrectFailure extends Error {
     this.lines = lines;
   }
 }
+
+/** The refusal outside a git repository (git ran and found none). */
+export class NotInRepository extends CorrectFailure {}
 
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
 function git(args: readonly string[], cwd: string, allowFailure = false): string | null {
@@ -60,7 +63,7 @@ function git(args: readonly string[], cwd: string, allowFailure = false): string
 /** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
 function repoRoot(hint: string): string {
   const root = git(["rev-parse", "--show-toplevel"], process.cwd(), true);
-  if (root === null) throw new CorrectFailure([`correct: not inside a git repository; ${hint}`]);
+  if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
   return root.trim();
 }
 
@@ -78,13 +81,13 @@ function repoRelative(root: string, path: string): string | null {
 }
 
 /** The queue to work on: `--file` relative to the cwd, else the queue at the repo root. */
-interface Queue {
+export interface Queue {
   /** As the user names it in messages. */
   readonly shown: string;
   readonly path: string;
 }
 
-function queueAt(file: string | undefined, root?: string): Queue {
+export function queueAt(file: string | undefined, root?: string): Queue {
   if (file !== undefined) return { shown: file, path: resolve(file) };
   const repo = root ?? repoRoot("run it in one, or pass --file <path>");
   return { shown: CORRECTIONS_PATH, path: join(repo, CORRECTIONS_PATH) };

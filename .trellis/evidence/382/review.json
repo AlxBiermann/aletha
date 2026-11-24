@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 382,
+  "reviewer": "omp task Ticket382.Review382",
+  "changedHash": "035fe342eb7f93fc9dde301e1108bf066040ccc34b063f56df9a65ffe018e433",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/382/evidence.json",
+      "line": null,
+      "summary": "evidence.json records only P1–P4 and there is no P5.txt, yet the summary says P5 is captured as `pnpm gate --phase static`; capture P5 with `node tools/evidence.mjs run P5 \"...\" -- pnpm gate --phase static` before ship.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/gate-run.mjs",
+      "line": 253,
+      "summary": "expectDurations removes ` (n.n s)` from every line before comparing with the report without the flag, so seconds wrongly added to a detail line or the `gate:` line would still pass; remove them only from the status lines (before the first blank line) and compare the rest unchanged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/382/summary.md",
+      "line": 11,
+      "summary": "The 'New tests' bullet reads as if the --root/--phase/--only/--changed test is also compared byte for byte with Stage 0, but it compares with a fixed expected report; reword to say only the five-check test is compared with Stage 0.",
+      "resolution": "fixed"
+    }
+  ]
+}

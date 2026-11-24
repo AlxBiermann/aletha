@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 388,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "This repo's queue is valid: correct check exits 0 and counts its lines",
+      "command": "node packages/cli/src/bin.ts correct check",
+      "expectExit": 0,
+      "expectOutput": "^corrections ok: [1-9][0-9]* line\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/388/P1.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    },
+    {
+      "id": "P2",
+      "claim": "A bad date is refused in Stage 0's words, naming the line",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"{\\\"date\\\":\\\"2026-13-01\\\",\\\"class\\\":\\\"x\\\",\\\"source\\\":\\\"s\\\",\\\"note\\\":\\\"n\\\",\\\"rule\\\":null}\\n\" >> .trellis/corrections.jsonl && node packages/cli/src/bin.ts correct check'",
+      "expectExit": 1,
+      "expectOutput": "^\\.trellis/corrections\\.jsonl:[0-9]+: \"date\" must be a YYYY-MM-DD date$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/388/P2.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    },
+    {
+      "id": "P3",
+      "claim": "A missing queue is refused in Stage 0's words",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'rm .trellis/corrections.jsonl && node packages/cli/src/bin.ts correct check'",
+      "expectExit": 1,
+      "expectOutput": "\\.trellis/corrections\\.jsonl is missing; create it empty",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/388/P3.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    },
+    {
+      "id": "P4",
+      "claim": "Every shared case gets the same verdict and lines from correct check as from Stage 0's check",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/correct -t 'correct check'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/388/P4.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    },
+    {
+      "id": "P5",
+      "claim": "The correct feature is driven, with its check cases",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs correct",
+      "expectExit": 0,
+      "expectOutput": "^\\.trellis/corrections\\.jsonl:2: \"class\" must be kebab-case \\(a-z, 0-9, -\\)\\nexit 1\\nok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/388/P5.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/388/P6.txt",
+      "sourceHash": "4b00a11733523d720c4ef8873ecde21eac820e20ae351a131eac7574fd08d677",
+      "changeHash": "0abb1cde9c5f5edb487cf1d627dd326b493e2f15a51612303cc8a61adb96a051"
+    }
+  ]
+}

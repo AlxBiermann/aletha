@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/app.mjs: missing; it exports doctor(ctx) and launch(ctx)
+verify lint: 1 finding(s) in verify-ok

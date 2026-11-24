@@ -1,0 +1,27 @@
+# Feature map
+
+One file per feature: what a user does with it, which files implement it, and how the skill drives
+it. The file name without `.md` is the feature id and the name of its driver `../drivers/<id>.mjs`.
+This folder is the list of features; no file lists them by hand. `trellis verify list` prints them
+with their status.
+
+## File format
+
+Frontmatter:
+
+- `covers`: non-empty list of repo-relative globs of the files that implement the feature.
+- `last_verified`: ISO date (`YYYY-MM-DD`) of the last passing drive.
+- `status`: `verified`, `draft` or `stale`. Only a recorded passing drive sets `verified`.
+
+Body: exactly these H2 sections, in this order, none empty:
+
+1. `Sub-features`: the behaviors the feature has, one bullet each.
+2. `How to get to it (user POV)`: where a user finds it and what they see.
+3. `Driving it with trellis verify`: what the driver does and what it asserts.
+4. `Gotchas`: what surprised the last person who drove it.
+
+No placeholders: no `TODO`, no `TBD`, no angle-bracket markers, no empty sections.
+
+## Adding a feature
+
+Add the map `features/<id>.md` and its driver `drivers/<id>.mjs`; there is no shared line to edit.
