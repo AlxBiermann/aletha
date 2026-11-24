@@ -9042,6 +9042,7 @@ const PROPOSAL_LEVELS = [
 ];
 const SHA_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const NON_BLANK = "must be a non-blank string";
+const PULL_NUMBER = "must be a positive whole number: the pull request's number";
 const nonBlank$2 = string({ error: NON_BLANK }).refine((value) => value.trim() !== "", NON_BLANK);
 /**
 * A shell command stored as text: it is never run while validating (`propose` runs no check yet),
@@ -9067,7 +9068,11 @@ const proposalSchema = strictObject({
 	sources: uniqueList(nonBlank$2, "the source").min(1, "must name at least one queue entry source"),
 	failsAt: strictObject({
 		commit: string({ error: "must be a full commit SHA" }).regex(SHA_PATTERN, "must be a full commit SHA: 40 or 64 lowercase hex digits"),
-		source: nonBlank$2
+		source: nonBlank$2,
+		pullRequest: strictObject({
+			number: number({ error: PULL_NUMBER }).int(PULL_NUMBER).positive(PULL_NUMBER).max(Number.MAX_SAFE_INTEGER, PULL_NUMBER),
+			bundle: nonBlank$2
+		}).optional()
 	}),
 	check: strictObject({
 		command: commandText,
@@ -9145,6 +9150,36 @@ function proposalQueueVerdict(proposal, entries) {
 		occurrences,
 		problems
 	};
+}
+/**
+* The newest commit of `history` that merged pull request `number`: its subject ends with
+* ` (#<number>)`, as GitHub's squash merge writes it. Null when there is none.
+*/
+function squashMergeOf(number, history) {
+	const suffix = ` (#${String(number)})`;
+	return history.find(({ subject }) => subject.trimEnd().endsWith(suffix))?.sha ?? null;
+}
+const REVIEW_RECORD_FINDING = /(?:^[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?:|\/blob\/[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?\/)\.trellis\/evidence\/(\d+)\/review\.json#finding-\d+$/;
+/**
+* The ticket whose review record a source names (`<blob URL>/.trellis/evidence/<N>/review.json#finding-<i>`
+* or `<sha>:.trellis/evidence/<N>/review.json#finding-<i>`, as `collect` writes them), or null.
+*/
+function reviewRecordTicket(source) {
+	const ticket = REVIEW_RECORD_FINDING.exec(source)?.[1];
+	return ticket === void 0 ? null : Number(ticket);
+}
+/**
+* Why the squash merge `merge` of pull request `number`, with the full commit message `message`,
+* does not tie it to `failsAt.source`, or null: a source that is a review record finding of ticket
+* `<N>` needs the line `Closes #<N>` in the message (as `ticket.mjs ship` writes the PR body);
+* any other source needs nothing.
+*/
+function squashCloseProblem(pullRequest, source) {
+	const ticket = reviewRecordTicket(source);
+	if (ticket === null) return null;
+	const closes = `Closes #${String(ticket)}`;
+	if (pullRequest.message.split("\n").some((line) => line.trim() === closes)) return null;
+	return `failsAt.pullRequest.number: ${pullRequest.merge}, the squash merge of #${String(pullRequest.number)}, does not close #${String(ticket)}, the ticket of failsAt.source (no line "${closes}")`;
 }
 // packages/core/src/evidence.ts
 /** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
@@ -11135,26 +11170,27 @@ const frontmatterSchema = object({
 		"stale"
 	])
 });
-/** The four H2 sections every feature-map file has, in this order. */
-const REQUIRED_SECTIONS = [
-	{
-		label: "Sub-features",
-		matches: (t) => t === "Sub-features"
-	},
-	{
-		label: "How to get to it (user POV)",
-		matches: (t) => t === "How to get to it (user POV)"
-	},
-	{
-		label: "Driving it with …",
-		matches: (t) => /^Driving it with \S/.test(t)
-	},
-	{
-		label: "Gotchas",
-		matches: (t) => t === "Gotchas"
-	}
-];
-const SECTION_ORDER = REQUIRED_SECTIONS.map((s) => `"## ${s.label}"`).join(", ");
+/** A section whose title is exactly `label`. */
+function exactSection(label) {
+	return {
+		label,
+		matches: (title) => title === label
+	};
+}
+/** The frontmatter and the four H2 sections every feature-map file has, in this order. */
+const FEATURE_MAP = {
+	frontmatter: frontmatterSchema,
+	sections: [
+		exactSection("Sub-features"),
+		exactSection("How to get to it (user POV)"),
+		{
+			label: "Driving it with …",
+			matches: (t) => /^Driving it with \S/.test(t)
+		},
+		exactSection("Gotchas")
+	],
+	kind: "a feature map"
+};
 const FRONTMATTER_KEY = "frontmatter";
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const H2 = /^## +(.*?)\s*$/;
@@ -11170,7 +11206,112 @@ function parseScalar(raw) {
 	if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
 	return value.replace(/\s+#.*$/, "");
 }
-/** Parses the frontmatter subset feature maps use: scalars, block lists, and flow lists. */
+const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
+const ITEM_LINE = /^\s*- +(.*)$/;
+const BLOCK_SCALAR = /^([>|])[+-]?$/;
+function unsupported(index, line) {
+	return {
+		line: index + 1,
+		key: FRONTMATTER_KEY,
+		message: `unsupported frontmatter line: ${line.trim()}`
+	};
+}
+function isSkipped(line) {
+	return line.trim() === "" || /^\s*#/.test(line);
+}
+/** The lines below a key that belong to it: indented, `- ` item, blank, or comment lines. */
+function blockBelow(lines, start, close) {
+	const block = [];
+	for (let index = start; index < close; index++) {
+		const line = lines[index] ?? "";
+		if (!/^(\s|- |#|$)/.test(line)) break;
+		block.push({
+			index,
+			line
+		});
+	}
+	return block;
+}
+/**
+* The value of a key whose value is empty, from its block: a list of `- item` lines, or a map of
+* indented `key: value` lines, as the first content line decides; null without content. Other
+* lines are findings.
+*/
+function readBlock(fm, key, block) {
+	const content = block.filter(({ line }) => !isSkipped(line));
+	if (content.length === 0) return null;
+	return ITEM_LINE.test(content[0]?.line ?? "") ? readList(fm, key, content) : readMap(fm, content);
+}
+/** The `- item` lines of `key`'s block as a list; other lines are findings. */
+function readList(fm, key, content) {
+	const list = [];
+	for (const { index, line } of content) {
+		const item = ITEM_LINE.exec(line)?.[1];
+		if (item === void 0) {
+			fm.findings.push(unsupported(index, line));
+			continue;
+		}
+		list.push(parseScalar(item));
+		fm.itemLines.get(key)?.push(index + 1);
+	}
+	return list;
+}
+/**
+* The indented `key: value` lines of a block as a map of scalars, all at the indent of the first;
+* other lines, deeper nesting among them, are findings.
+*/
+function readMap(fm, content) {
+	const indent = /^\s*/.exec(content[0]?.line ?? "")?.[0] ?? "";
+	const keyLine = new RegExp(`^${indent}([A-Za-z_][\\w-]*):(?:\\s+(.*))?$`);
+	const map = {};
+	for (const { index, line } of content) {
+		const entry = keyLine.exec(line);
+		if (entry === null) fm.findings.push(unsupported(index, line));
+		else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
+	}
+	return map;
+}
+/**
+* A `>` (folded) or `|` (literal) block scalar from its indented lines; a line below it that is
+* neither indented, blank nor a comment is a finding.
+*/
+function readBlockScalar(fm, style, block) {
+	const text = [];
+	for (const { index, line } of block) if (/^(\s|$)/.test(line)) text.push(line.trim());
+	else if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
+	return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
+}
+/** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
+function readValue(fm, key, value, block) {
+	const style = BLOCK_SCALAR.exec(value)?.[1];
+	if (style !== void 0) return readBlockScalar(fm, style, block);
+	if (value === "") return readBlock(fm, key, block);
+	for (const { index, line } of block) if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
+	if (value.startsWith("[") && value.endsWith("]")) {
+		const inner = value.slice(1, -1).trim();
+		return inner === "" ? [] : inner.split(",").map(parseScalar);
+	}
+	return parseScalar(value);
+}
+/** The index of the closing `---` line, or the finding that the frontmatter is missing or open. */
+function frontmatterClose(lines) {
+	if (lines[0]?.trimEnd() !== "---") return {
+		line: 1,
+		key: FRONTMATTER_KEY,
+		message: "missing frontmatter: the file must start with a `---` line"
+	};
+	const close = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
+	if (close !== -1) return close;
+	return {
+		line: 1,
+		key: FRONTMATTER_KEY,
+		message: "frontmatter is not closed by a `---` line"
+	};
+}
+/**
+* Parses the frontmatter subset feature maps and skills use: scalars, block lists, flow lists,
+* `>` and `|` block scalars, and one level of nested `key: value` maps.
+*/
 function parseFrontmatter(lines) {
 	const result = {
 		data: null,
@@ -11179,48 +11320,21 @@ function parseFrontmatter(lines) {
 		bodyStart: 0,
 		findings: []
 	};
-	if (lines[0]?.trimEnd() !== "---") {
-		result.findings.push({
-			line: 1,
-			key: FRONTMATTER_KEY,
-			message: "missing frontmatter: the file must start with a `---` line"
-		});
-		return result;
-	}
-	const close = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
-	if (close === -1) {
-		result.findings.push({
-			line: 1,
-			key: FRONTMATTER_KEY,
-			message: "frontmatter is not closed by a `---` line"
-		});
+	const close = frontmatterClose(lines);
+	if (typeof close !== "number") {
+		result.findings.push(close);
 		return result;
 	}
 	const data = {};
-	let listKey = null;
-	for (let i = 1; i < close; i++) {
+	for (let i = 1; i < close;) {
 		const line = lines[i] ?? "";
-		if (line.trim() === "" || /^\s*#/.test(line)) continue;
-		const item = /^\s*- +(.*)$/.exec(line);
-		if (item && listKey !== null) {
-			const list = Array.isArray(data[listKey]) ? data[listKey] : [];
-			list.push(parseScalar(item[1] ?? ""));
-			data[listKey] = list;
-			result.itemLines.get(listKey)?.push(i + 1);
-			continue;
-		}
-		const entry = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(line);
-		if (!entry) {
-			result.findings.push({
-				line: i + 1,
-				key: FRONTMATTER_KEY,
-				message: `unsupported frontmatter line: ${line.trim()}`
-			});
-			listKey = null;
+		const entry = KEY_LINE.exec(line);
+		if (entry === null) {
+			if (!isSkipped(line)) result.findings.push(unsupported(i, line));
+			i++;
 			continue;
 		}
 		const key = entry[1] ?? "";
-		const value = (entry[2] ?? "").trim();
 		if (key in data) result.findings.push({
 			line: i + 1,
 			key,
@@ -11228,14 +11342,9 @@ function parseFrontmatter(lines) {
 		});
 		result.keyLines.set(key, i + 1);
 		result.itemLines.set(key, []);
-		listKey = null;
-		if (value === "") {
-			data[key] = null;
-			listKey = key;
-		} else if (value.startsWith("[") && value.endsWith("]")) {
-			const inner = value.slice(1, -1).trim();
-			data[key] = inner === "" ? [] : inner.split(",").map(parseScalar);
-		} else data[key] = parseScalar(value);
+		const block = blockBelow(lines, i + 1, close);
+		data[key] = readValue(result, key, (entry[2] ?? "").trim(), block);
+		i += 1 + block.length;
 	}
 	result.data = data;
 	result.bodyStart = close + 1;
@@ -11304,9 +11413,17 @@ function findFeatureMapDrift(maps, changed, matches) {
 }
 /** Validates one feature-map file given its text; returns its findings sorted by line. */
 function lintFeatureMap(text) {
+	return lintMarkdownContract(text, FEATURE_MAP).findings;
+}
+/**
+* Lints a Markdown file with frontmatter against `contract`: the frontmatter subset parser and
+* schema, the required H2 sections (missing, unexpected, duplicate, out of order, empty), and
+* placeholders outside code (`TODO`, `TBD`, angle-bracket markers), each at its line.
+*/
+function lintMarkdownContract(text, contract) {
 	const lines = splitLines(text);
 	const fm = parseFrontmatter(lines);
-	const findings = [...fm.findings, ...validateFrontmatter(fm, frontmatterSchema).findings];
+	const findings = [...fm.findings, ...validateFrontmatter(fm, contract.frontmatter).findings];
 	const sections = [];
 	let fence = null;
 	for (let i = 0; i < lines.length; i++) {
@@ -11332,36 +11449,45 @@ function lintFeatureMap(text) {
 			continue;
 		}
 		if (inBody && line.trim() !== "") markContent(sections);
-		const current = sections.at(-1);
-		for (const match of line.replace(INLINE_CODE, "").matchAll(PLACEHOLDER$1)) {
-			const message = `placeholder "${match[0]}"`;
-			findings.push(!inBody ? {
-				line: i + 1,
-				key: FRONTMATTER_KEY,
-				message
-			} : {
-				line: i + 1,
-				section: current?.title ?? "(before the first section)",
-				message
-			});
-		}
+		findings.push(...placeholders(line, i + 1, inBody ? sections : null));
 	}
-	findings.push(...checkSections(sections, lines.length));
-	return findings.sort((a, b) => a.line - b.line);
+	findings.push(...checkSections(sections, lines.length, contract));
+	return {
+		fields: fm.data,
+		keyLines: fm.keyLines,
+		findings: findings.sort((a, b) => a.line - b.line)
+	};
+}
+/** Placeholders in one line outside inline code; `sections` is null in the frontmatter. */
+function placeholders(line, lineNumber, sections) {
+	return [...line.replace(INLINE_CODE, "").matchAll(PLACEHOLDER$1)].map((match) => {
+		const message = `placeholder "${match[0]}"`;
+		return sections === null ? {
+			line: lineNumber,
+			key: FRONTMATTER_KEY,
+			message
+		} : {
+			line: lineNumber,
+			section: sections.at(-1)?.title ?? "(before the first section)",
+			message
+		};
+	});
 }
 function markContent(sections) {
 	const current = sections.at(-1);
 	if (current) current.hasContent = true;
 }
-function checkSections(sections, lastLine) {
+function checkSections(sections, lastLine, contract) {
+	const required = contract.sections;
+	const order = required.map((s) => `"## ${s.label}"`).join(", ");
 	const findings = [];
-	const matched = REQUIRED_SECTIONS.map(() => []);
+	const matched = required.map(() => []);
 	for (const section of sections) {
-		const index = REQUIRED_SECTIONS.findIndex((r) => r.matches(section.title));
+		const index = required.findIndex((r) => r.matches(section.title));
 		if (index === -1) findings.push({
 			line: section.line,
 			section: section.title,
-			message: `unexpected section "## ${section.title}"; a feature map has exactly ${SECTION_ORDER}`
+			message: `unexpected section "## ${section.title}"; ${contract.kind} has exactly ${order}`
 		});
 		else matched[index]?.push(section);
 		if (!section.hasContent) findings.push({
@@ -11370,7 +11496,7 @@ function checkSections(sections, lastLine) {
 			message: `empty section "## ${section.title}"`
 		});
 	}
-	REQUIRED_SECTIONS.forEach((required, index) => {
+	required.forEach((requiredSection, index) => {
 		const found = matched[index] ?? [];
 		for (const duplicate of found.slice(1)) findings.push({
 			line: duplicate.line,
@@ -11381,8 +11507,8 @@ function checkSections(sections, lastLine) {
 		const next = matched.slice(index + 1).find((m) => m.length > 0)?.[0];
 		findings.push({
 			line: next?.line ?? Math.max(lastLine, 1),
-			section: required.label,
-			message: `missing section "## ${required.label}"`
+			section: requiredSection.label,
+			message: `missing section "## ${requiredSection.label}"`
 		});
 	});
 	const firsts = matched.flatMap((m) => m.slice(0, 1));
@@ -11391,7 +11517,7 @@ function checkSections(sections, lastLine) {
 		if (previous && section.line < previous.line) findings.push({
 			line: section.line,
 			section: section.title,
-			message: `section "## ${section.title}" is out of order; expected ${SECTION_ORDER}`
+			message: `section "## ${section.title}" is out of order; expected ${order}`
 		});
 	});
 	return findings;
@@ -11675,6 +11801,7 @@ function useIssues(check, use) {
 		if (check[key] === void 0) continue;
 		issues.push([key, "not allowed with use; a built-in check runs in full under --changed"]);
 	}
+	if (check.autofix !== void 0) issues.push(["autofix", "not allowed with use; only a run check has an autofix command"]);
 	return issues;
 }
 /** `[key, message]` for each cross-key problem of `check`: exactly one of run and use, options. */
@@ -11687,7 +11814,7 @@ function checkIssues(check) {
 }
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed) {
-	const { run, use, files, changed, dir, base, phase, ...common } = parsed;
+	const { run, use, autofix, files, changed, dir, base, phase, ...common } = parsed;
 	if (use !== void 0 && isBuiltin(use)) return {
 		...common,
 		use,
@@ -11697,6 +11824,7 @@ function toCheck(parsed) {
 	return {
 		...common,
 		run: run ?? "",
+		autofix,
 		files,
 		changed,
 		phase
@@ -11709,6 +11837,7 @@ const checkSchema = strictObject({
 	run: text.optional(),
 	use: string().optional(),
 	fix: text.optional(),
+	autofix: text.optional(),
 	files: array(glob).min(1, "must list at least one glob").optional(),
 	changed: text.refine((command) => command.includes(FILES_PLACEHOLDER), { message: `must contain the placeholder ${FILES_PLACEHOLDER}` }).optional(),
 	dir: option.optional(),
@@ -12815,6 +12944,275 @@ function parsePolicy(input) {
 	if (result.success) return result.data;
 	throw new PolicyError(result.error.issues.map((issue) => `${issue.path.length === 0 ? "(root)" : issue.path.map(String).join(".")}: ${issue.message}`));
 }
+// packages/core/src/verify-skill.ts
+/** A verify skill's folder name and its `SKILL.md` `name`: `verify-` and a kebab-case app name. */
+const VERIFY_SKILL_NAME = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
+/** A feature id: the stem of its map `features/<id>.md` and of its driver `drivers/<id>.mjs`. */
+const VERIFY_FEATURE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** The H2 sections of a verify skill's `SKILL.md`, exactly these, in this order, none empty. */
+const VERIFY_SKILL_SECTIONS = [
+	"Launch",
+	"Doctor",
+	"Drive",
+	"Evidence",
+	"Cleanup",
+	"Helpers"
+];
+/** The files every verify skill holds, as paths relative to the skill folder. */
+const VERIFY_SKILL_FILES = {
+	skill: "SKILL.md",
+	app: "app.mjs",
+	readme: "features/README.md"
+};
+const SKILL_MD = {
+	frontmatter: object({
+		name: string().regex(VERIFY_SKILL_NAME, `must match ${VERIFY_SKILL_NAME.source}: verify- and the app name`),
+		description: string().min(1, "must say what the skill verifies and when to use it").max(1024, "must be at most 1024 characters").refine((text) => text.includes("Use when"), { message: "must say when to use the skill in a sentence starting \"Use when\"" })
+	}),
+	sections: VERIFY_SKILL_SECTIONS.map(exactSection),
+	kind: "a verify skill's SKILL.md"
+};
+const REQUIRED_FILES = [
+	{
+		path: VERIFY_SKILL_FILES.skill,
+		missing: "missing; it holds the frontmatter and the sections Launch to Helpers"
+	},
+	{
+		path: VERIFY_SKILL_FILES.app,
+		missing: "missing; it exports doctor(ctx) and launch(ctx)"
+	},
+	{
+		path: VERIFY_SKILL_FILES.readme,
+		missing: "missing; it holds the feature-map format and \"Adding a feature\", no list"
+	}
+];
+const README_LISTS = "lists the features; the folder is the list (keep the format and \"Adding a feature\")";
+/**
+* Names a generated skill must not hold, at any depth and in any case: the names this repo's
+* policy protects wherever they are (`**` patterns of `protectedPaths`), and `package.json` (#14).
+* In a repo Trellis guards, a skill holding one would send each PR that touches it to a human.
+*/
+const FORBIDDEN_NAMES = [
+	{
+		name: /^scripts$/i,
+		fix: "helpers belong in app.mjs or a driver"
+	},
+	{
+		name: /^(agents|claude)\.md$/i,
+		fix: "instructions belong in SKILL.md"
+	},
+	{
+		name: /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.pnpmfile\..*)$/i,
+		fix: "the skill runs with the repo's own dependencies"
+	},
+	{
+		name: /^(tsconfig.*\.json|eslint\.config\..*)$/i,
+		fix: "the skill is plain .mjs under the repo's own config"
+	},
+	{
+		name: /^(\.gitattributes|codeowners)$/i,
+		fix: "repo settings do not belong in a skill"
+	}
+];
+const MAP_PATH = /^features\/([^/]+)\.md$/;
+const DRIVER_PATH = /^drivers\/([^/]+)$/;
+/** The feature id of a map path `features/<id>.md` (not `README.md`), or null. */
+function mapId(path) {
+	const id = MAP_PATH.exec(path)?.[1];
+	return id === void 0 || path === VERIFY_SKILL_FILES.readme ? null : id;
+}
+/** The paths whose text `lintVerifySkill` reads: SKILL.md, the README and every map, if files. */
+function verifySkillTextFiles(entries) {
+	return entries.filter((entry) => entry.kind === "file").map((entry) => entry.path).filter((path) => path === "SKILL.md" || MAP_PATH.test(path)).sort();
+}
+/**
+* Checks a verify skill folder against the contract of `docs/architecture/verify-skill.md`, without
+* running any of its code. Findings come grouped in report order, each group sorted by file and
+* line, so the same folder always gives the same output.
+*/
+function lintVerifySkill(input) {
+	const entries = [...input.entries].sort((a, b) => compare(a.path, b.path));
+	const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+	const maps = entries.flatMap((entry) => {
+		const id = mapId(entry.path);
+		return id === null ? [] : [{
+			id,
+			entry
+		}];
+	});
+	const drivers = new Set(driverEntries(entries).flatMap((entry) => driverId(entry.path) ?? []));
+	const ids = maps.map((map) => map.id);
+	const groups = [
+		structureFindings(entries),
+		requiredFindings(byPath, ids),
+		skillMdFindings(input.texts[VERIFY_SKILL_FILES.skill], input.folder),
+		maps.flatMap(({ id, entry }) => mapFindings(id, entry, input.texts[entry.path])),
+		pairFindings(entries, ids, drivers),
+		readmeFindings(input.texts[VERIFY_SKILL_FILES.readme], ids),
+		forbiddenFindings(entries)
+	];
+	const features = ids.map((id) => ({
+		id,
+		map: `features/${id}.md`,
+		driver: drivers.has(id) ? `drivers/${id}.mjs` : null
+	}));
+	return {
+		name: input.folder,
+		features,
+		findings: groups.flatMap(sortFindings)
+	};
+}
+function compare(a, b) {
+	if (a === b) return 0;
+	return a < b ? -1 : 1;
+}
+function sortFindings(findings) {
+	return findings.sort((a, b) => compare(a.file, b.file) || (a.line ?? 0) - (b.line ?? 0));
+}
+function isOutside(entry) {
+	return entry.kind === "symlink" && entry.outside;
+}
+/** `must be a regular file` for an entry that must be one; none for a file or an outside symlink. */
+function regularFile(entry) {
+	if (entry.kind === "file" || isOutside(entry)) return [];
+	const message = `must be a regular file, not ${{
+		dir: "a folder",
+		other: "a special file",
+		symlink: "a symlink, which is not followed"
+	}[entry.kind]}; put the file itself here`;
+	return [{
+		file: entry.path,
+		line: null,
+		message
+	}];
+}
+function structureFindings(entries) {
+	const findings = [];
+	for (const entry of entries) if (entry.kind === "symlink" && entry.outside) findings.push({
+		file: entry.path,
+		line: null,
+		message: `symlink to ${entry.target} points out of the skill folder and is not followed; put the file itself here`
+	});
+	for (const folder of ["drivers", "features"]) {
+		const entry = entries.find((e) => e.path === folder);
+		if (entry !== void 0 && entry.kind !== "dir" && !isOutside(entry)) findings.push({
+			file: folder,
+			line: null,
+			message: "must be a folder, not a file or a symlink; replace it with a folder"
+		});
+	}
+	return findings;
+}
+function requiredFindings(byPath, ids) {
+	const findings = REQUIRED_FILES.flatMap(({ path, missing }) => {
+		const entry = byPath.get(path);
+		if (entry === void 0) return [{
+			file: path,
+			line: null,
+			message: missing
+		}];
+		return regularFile(entry);
+	});
+	if (ids.length === 0) findings.push({
+		file: "features/",
+		line: null,
+		message: "no feature map; add features/<id>.md and its driver drivers/<id>.mjs"
+	});
+	return findings;
+}
+function skillMdFindings(text, folder) {
+	if (text === void 0) return [];
+	const file = VERIFY_SKILL_FILES.skill;
+	const lint = lintMarkdownContract(text, SKILL_MD);
+	const findings = lint.findings.map(({ line, message }) => ({
+		file,
+		line,
+		message
+	}));
+	const name = lint.fields?.name;
+	if (typeof name === "string" && name !== folder) findings.push({
+		file,
+		line: lint.keyLines.get("name") ?? 1,
+		message: `name "${name}" must equal the folder name "${folder}"; rename one of them`
+	});
+	return findings;
+}
+function mapFindings(id, entry, text) {
+	const findings = [];
+	if (!VERIFY_FEATURE_ID.test(id)) findings.push({
+		file: entry.path,
+		line: null,
+		message: `feature id "${id}" must match ${VERIFY_FEATURE_ID.source}; rename the map and its driver`
+	});
+	findings.push(...regularFile(entry));
+	for (const { line, message } of text === void 0 ? [] : lintFeatureMap(text)) findings.push({
+		file: entry.path,
+		line,
+		message
+	});
+	return findings;
+}
+/** The entries directly in `drivers/`, dotfiles skipped. */
+function driverEntries(entries) {
+	return entries.filter((entry) => {
+		const name = DRIVER_PATH.exec(entry.path)?.[1];
+		return name !== void 0 && !name.startsWith(".");
+	});
+}
+/** The feature id of a driver path `drivers/<id>.mjs`, or null. */
+function driverId(path) {
+	const stem = /^drivers\/(.+)\.mjs$/.exec(path)?.[1];
+	return stem !== void 0 && VERIFY_FEATURE_ID.test(stem) ? stem : null;
+}
+function pairFindings(entries, ids, drivers) {
+	const findings = driverEntries(entries).flatMap((entry) => {
+		const id = driverId(entry.path);
+		if (id === null) return [{
+			file: entry.path,
+			line: null,
+			message: "not a driver; drivers/ holds one <id>.mjs per feature map and nothing else"
+		}];
+		return [...ids.includes(id) ? [] : [{
+			file: entry.path,
+			line: null,
+			message: `no feature map features/${id}.md; add the map (format in features/README.md) or remove the driver`
+		}], ...regularFile(entry)];
+	});
+	for (const id of ids.filter((map) => !drivers.has(map))) findings.push({
+		file: `features/${id}.md`,
+		line: null,
+		message: `no driver drivers/${id}.mjs; add the driver or remove the map`
+	});
+	return findings;
+}
+function readmeFindings(text, ids) {
+	if (text === void 0) return [];
+	const names = ids.filter((id) => VERIFY_FEATURE_ID.test(id)).map((id) => new RegExp(`(?<![\\w.-])${id}\\.md(?![\\w-])`));
+	return text.split(/\r?\n/).flatMap((line, index) => {
+		return /^\s*\|/.test(line) || names.some((name) => name.test(line)) ? [{
+			file: VERIFY_SKILL_FILES.readme,
+			line: index + 1,
+			message: README_LISTS
+		}] : [];
+	});
+}
+function forbiddenFindings(entries) {
+	const findings = [];
+	const reported = [];
+	for (const entry of entries) {
+		if (reported.some((path) => entry.path.startsWith(`${path}/`))) continue;
+		const name = entry.path.slice(entry.path.lastIndexOf("/") + 1);
+		const rule = FORBIDDEN_NAMES.find((forbidden) => forbidden.name.test(name));
+		if (rule === void 0) continue;
+		reported.push(entry.path);
+		findings.push({
+			file: entry.kind === "dir" ? `${entry.path}/` : entry.path,
+			line: null,
+			message: `not allowed in a generated skill (a protected name, so its PR would wait for a human); ${rule.fix}`
+		});
+	}
+	return findings;
+}
 // packages/cli/src/policy/index.ts
 const DEFAULT_POLICY_PATH = ".trellis/policy.json";
 /**
@@ -12943,6 +13341,8 @@ var CorrectFailure = class extends Error {
 		this.lines = lines;
 	}
 };
+/** The refusal outside a git repository (git ran and found none). */
+var NotInRepository = class extends CorrectFailure {};
 /** Runs git in `cwd`; returns stdout, or `null` on a non-zero exit when `allowFailure` is set. */
 function git$7(args, cwd, allowFailure = false) {
 	const result = spawnSync("git", args, {
@@ -12958,7 +13358,7 @@ function git$7(args, cwd, allowFailure = false) {
 /** Root of the git repository of the working directory; `hint` ends the refusal outside one. */
 function repoRoot$3(hint) {
 	const root = git$7(["rev-parse", "--show-toplevel"], process.cwd(), true);
-	if (root === null) throw new CorrectFailure([`correct: not inside a git repository; ${hint}`]);
+	if (root === null) throw new NotInRepository([`correct: not inside a git repository; ${hint}`]);
 	return root.trim();
 }
 /** `path` relative to the repository `root` with `/` separators, or `null` when outside it. */
@@ -13226,6 +13626,83 @@ function runCorrect(...action) {
 		for (const line of error.lines) console.error(line);
 		return 1;
 	}
+}
+// packages/cli/src/correct/check.ts
+/** One problem in Stage 0's words: `<shown>:<line>: "<key>" <message>`, no key for a whole line. */
+function stage0Problem(shown, { line, key, message }) {
+	const where = `${shown}:${String(line)}`;
+	return key === null ? `${where}: ${message}` : `${where}: "${key}" ${message}`;
+}
+/**
+* Judges the queue file at `path`, named `shown` in every line, with the rules and messages of the
+* Stage 0 check `gate:corrections` (`tools/gate/checks/corrections.mjs`): green with
+* `corrections ok: <n> line(s)` (an empty file is `0`), else one problem per line and key in file
+* order. A missing file is red with Stage 0's `<shown> is missing; create it empty`. Only reads.
+*/
+function checkQueueFile(path, shown) {
+	let text;
+	try {
+		text = readFileSync(path, "utf8");
+	} catch (error) {
+		const code = error.code;
+		if (code === "ENOENT" || code === "ENOTDIR") return {
+			ok: false,
+			problems: [`${shown} is missing; create it empty`]
+		};
+		return {
+			ok: false,
+			problems: [`correct check: cannot read ${shown}: ${error instanceof Error ? error.message : String(error)}`]
+		};
+	}
+	try {
+		const entries = parseCorrectionQueue(text);
+		return {
+			ok: true,
+			line: `corrections ok: ${String(entries.length)} line(s)`
+		};
+	} catch (error) {
+		if (!(error instanceof CorrectionError)) throw error;
+		return {
+			ok: false,
+			problems: error.issues.map((issue) => stage0Problem(shown, issue))
+		};
+	}
+}
+/**
+* The queue `check` reads: `--file`, else the one at the git repository root, else (outside a git
+* repository: a judged tree need not be one, and Stage 0 needs no git either) the one in the
+* working directory. A git that cannot run is still a refusal.
+*/
+function checkedQueue(file) {
+	try {
+		return queueAt(file);
+	} catch (error) {
+		if (!(error instanceof NotInRepository)) throw error;
+		return queueAt(void 0, process.cwd());
+	}
+}
+/**
+* `trellis correct check [--file <path>]`: prints the result line and returns 0, or prints each
+* problem to stderr and returns 1. Never writes.
+*/
+function runCorrectCheck({ file }) {
+	let verdict;
+	try {
+		const queue = checkedQueue(file);
+		verdict = checkQueueFile(queue.path, queue.shown);
+	} catch (error) {
+		if (!(error instanceof CorrectFailure)) throw error;
+		verdict = {
+			ok: false,
+			problems: error.lines
+		};
+	}
+	if (verdict.ok) {
+		console.log(verdict.line);
+		return 0;
+	}
+	for (const problem of verdict.problems) console.error(problem);
+	return 1;
 }
 // packages/cli/src/github/client.ts
 /** Same-origin redirects of a GET followed in a row before the command gives up. */
@@ -13670,9 +14147,10 @@ var ProposeRefusal = class extends Error {
 /** `git ls-files` of a large tree prints more than `spawnSync`'s default of 1 MiB. */
 const GIT_MAX_BUFFER = 268435456;
 /** Runs a git command in `cwd` that writes nothing to the repository; the caller judges the exit. */
-function git$6(args, cwd) {
+function git$6(args, cwd, env = process.env) {
 	const result = spawnSync("git", args, {
 		cwd,
+		env,
 		encoding: "utf8",
 		maxBuffer: GIT_MAX_BUFFER
 	});
@@ -13683,6 +14161,25 @@ function git$6(args, cwd) {
 		stderr: result.stderr
 	};
 }
+/**
+* Git in the bare repository `gitDir`, without the caller's `GIT_*` variables (a hook's `GIT_DIR`
+* or `GIT_OBJECT_DIRECTORY` would point it at the working repository) and without the user's and
+* the system's git config (no `core.autocrlf`, filter driver or other setting of theirs applies).
+*/
+function bareGit(gitDir) {
+	const env = {
+		...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+		GIT_CONFIG_GLOBAL: "/dev/null",
+		GIT_CONFIG_NOSYSTEM: "1"
+	};
+	return (args) => git$6([
+		"--git-dir",
+		gitDir,
+		...args
+	], gitDir, env);
+}
+/** Where a refusal points for the proposal format and the checks. */
+const FORMAT_HINT = "docs/architecture.md, \"Correction loop\"";
 function errorText$1(error) {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -13748,17 +14245,19 @@ function mustRun(what, command, args, cwd) {
 /**
 * Writes the files of `commit` into the new directory `dest`, read from git's object store with
 * `git archive` (attributes such as `export-ignore` apply) into a tar file next to it, which is
-* removed again. The repository is only read: no worktree, checkout or index change.
+* removed again. `read` runs git in the repository holding the commit: the working repository,
+* or the temporary one a pull request's bundle was read into. That repository is only read: no
+* worktree, checkout or index change.
 */
-function extractCommit(root, commit, copyRoot, dest) {
+function extractCommit(read, commit, copyRoot, dest) {
 	const tar = join(copyRoot, "commit.tar");
-	const archive = git$6([
+	const archive = read([
 		"archive",
 		"--format=tar",
 		"-o",
 		tar,
 		commit
-	], root);
+	]);
 	if (archive.status !== 0) throw new ProposeRefusal([`correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`]);
 	mkdirSync(dest);
 	mustRun(`extract the files of ${commit}`, "tar", [
@@ -13804,6 +14303,83 @@ function overlayCheckFiles(root, copy, files) {
 		rmSync(to, { force: true });
 		copyFileSync(join(root, path), to);
 	}
+}
+// packages/cli/src/correct/propose-paths.ts
+/** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
+function pathShapeProblem(path) {
+	if (isAbsolute(path) || posix.isAbsolute(path)) return "is absolute; name it relative to the repository root";
+	const normal = posix.normalize(path);
+	if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
+	if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) return "is inside a .git directory, not the working tree";
+	return null;
+}
+const NOT_A_FILE = "is not a regular file in the working tree";
+/**
+* Why the normalized repo-relative `path` is not a regular file inside the repository, reached
+* by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
+* the case as on disk.
+*/
+function fileProblem(root, path) {
+	const full = join(root, path);
+	let real;
+	try {
+		if (!lstatSync(full).isFile()) return NOT_A_FILE;
+		real = realpathSync.native(full);
+	} catch {
+		return NOT_A_FILE;
+	}
+	const realRoot = realpathSync.native(root);
+	const rel = relative(realRoot, real);
+	if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
+	if (real !== join(realRoot, path)) return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
+	return null;
+}
+/**
+* `fileProblem` of the normalized `path`, or, given the files git would commit (`committable`),
+* that git ignores it: the pull request would not ship it.
+*/
+function shippedFileProblem(root, path, committable) {
+	const problem = fileProblem(root, path);
+	if (problem !== null) return problem;
+	if (committable?.has(path) === false) return "is ignored by git; the pull request would not ship it";
+	return null;
+}
+/**
+* One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
+* given the files git would commit (`committable`), one git ignores: the PR would not ship it.
+*/
+function checkFileProblems(root, files, committable) {
+	const first = /* @__PURE__ */ new Map();
+	return files.flatMap((path, index) => {
+		const at = `check.files.${String(index)}: ${path}`;
+		const shape = pathShapeProblem(path);
+		if (shape !== null) return [`${at} ${shape}`];
+		const normal = posix.normalize(path);
+		const earlier = first.get(normal);
+		if (earlier !== void 0) return [`${at} names the file of check.files.${String(earlier)}`];
+		first.set(normal, index);
+		const problem = shippedFileProblem(root, normal, committable);
+		return problem === null ? [] : [`${at} ${problem}`];
+	});
+}
+/** The largest bundle a proposal may carry: the commits of one pull request, not a repository. */
+const MAX_BUNDLE_BYTES = 1048576;
+/**
+* The problem of the bundle path `bundle` (`failsAt.pullRequest.bundle`), by the rules of
+* `check.files`, a control character (it would break the `compare:` lines `propose` prints), and
+* a size above `MAX_BUNDLE_BYTES`; empty when there is none.
+*/
+function bundleFileProblems(root, bundle, committable) {
+	if (Array.from({ length: bundle.length }, (_, index) => bundle.charCodeAt(index)).some((code) => code < 32 || code === 127)) return [`failsAt.pullRequest.bundle: ${JSON.stringify(bundle)} holds a control character; give the bundle a plain name`];
+	const at = `failsAt.pullRequest.bundle: ${bundle}`;
+	const shape = pathShapeProblem(bundle);
+	if (shape !== null) return [`${at} ${shape}`];
+	const normal = posix.normalize(bundle);
+	const problem = shippedFileProblem(root, normal, committable);
+	if (problem !== null) return [`${at} ${problem}`];
+	const { size } = statSync(join(root, normal));
+	if (size <= MAX_BUNDLE_BYTES) return [];
+	return [`${at} is ${String(size)} bytes, more than ${String(MAX_BUNDLE_BYTES)} (1 MiB); bundle only the pull request's commits`];
 }
 // packages/cli/src/correct/propose-run.ts
 /**
@@ -14111,7 +14687,7 @@ function makeCopies(proof, guard) {
 	});
 	const failsAt = side("fails-at", `at ${commit}`, true);
 	const workingTree = side("working-tree", "on the working tree", false);
-	extractCommit(root, commit, copyRoot, failsAt.dir);
+	extractCommit(proof.gitDir === null ? (args) => git$6(args, root) : bareGit(proof.gitDir), commit, copyRoot, failsAt.dir);
 	const placement = placementProblems(failsAt.dir, proposal.check.files);
 	if (placement.length > 0) throw new ProposeRefusal([
 		`correct propose: ${file}: ${proposal.class} refused; check not run`,
@@ -14169,29 +14745,222 @@ async function proveSide(proof, side, runner) {
 /**
 * Runs the check of a validated proposal: it must exit non-zero in a copy of the cited commit
 * (check files overlaid) and 0 in a copy of the working tree. Both copies live in one temp
-* directory that is removed on every way out; the signal handlers are in place before it exists.
+* directory in `guard`'s keeping: the caller installed the signal handlers before and removes
+* `guard.dirs` on every way out.
 */
-async function proveCheck(proof) {
+async function proveCheck(proof, guard) {
 	for (const name of TRANSCRIPT_NAMES) if (proof.transcripts !== null) rmSync(join(proof.transcripts, name), { force: true });
-	const { guard, release } = guardSignals();
 	const limits = {
 		timeoutSeconds: proof.timeout,
 		env: checkEnvironment(process.env, proof.root)
 	};
-	try {
-		for (const side of makeCopies(proof, guard)) await proveSide(proof, side, {
-			guard,
-			limits
-		});
-	} finally {
-		removeDirs(guard.dirs);
-		release();
-	}
+	for (const side of makeCopies(proof, guard)) await proveSide(proof, side, {
+		guard,
+		limits
+	});
 	console.log(`correct propose: ${proof.proposal.class}: valid`);
 }
+// packages/cli/src/correct/propose-pull.ts
+/** `stdout` of `git <args>` trimmed; a failure refuses, naming the command and git's message. */
+function mustGit(read, args) {
+	const result = read(args);
+	if (result.status === 0) return result.stdout.trim();
+	throw new ProposeRefusal([`correct propose: \`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`]);
+}
+/** Whether `ancestor` is `descendant` or one of its ancestors; refuses when git cannot tell. */
+function isAncestor(read, ancestor, descendant) {
+	const result = read([
+		"merge-base",
+		"--is-ancestor",
+		ancestor,
+		descendant
+	]);
+	if (result.status === 0 || result.status === 1) return result.status === 0;
+	throw new ProposeRefusal([`correct propose: \`git merge-base --is-ancestor ${ancestor} ${descendant}\` failed: ${result.stderr.trim()}`]);
+}
+/**
+* A new bare repository in a temp directory in `guard`'s keeping, of the object format of the
+* repository at `root`, that reads that repository's objects through `objects/info/alternates`
+* and writes its own: what it receives never reaches the repository. No template, so no hooks.
+*/
+function borrowingRepository(root, guard) {
+	const repo = (args) => git$6(args, root);
+	const objects = mustGit(repo, [
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-path",
+		"objects"
+	]);
+	const format = mustGit(repo, ["rev-parse", "--show-object-format"]);
+	const gitDir = join(makeCopyRoot(guard), "pull-request.git");
+	mkdirSync(gitDir);
+	mustGit(bareGit(gitDir), [
+		"init",
+		"--quiet",
+		"--bare",
+		"--template=",
+		`--object-format=${format}`
+	]);
+	writeFileSync(join(gitDir, "objects", "info", "alternates"), `${objects}\n`);
+	return gitDir;
+}
+/** git's message on stderr in one line: no `error: ` prefixes, `full` shown as `shown`. */
+function gitMessage(stderr, full, shown) {
+	return stderr.replaceAll(full, shown).split("\n").map((line) => line.replace(/^(?:error|fatal): /, "").trim()).filter((line) => line !== "").join(" ");
+}
+/**
+* Reads the bundle `shown` (repo-relative; `full` is its absolute path) into the temporary
+* repository with plumbing only: `git bundle verify` (its prerequisites must be commits of the
+* repository) and `git bundle unbundle`, which writes its objects and prints its refs, setting
+* none. Returns the refs by name, or the problem.
+*/
+function readBundle$1(read, full, shown) {
+	const at = `failsAt.pullRequest.bundle: ${shown}`;
+	const verify = read([
+		"bundle",
+		"verify",
+		full
+	]);
+	if (verify.status !== 0) return `${at} does not verify: ${gitMessage(verify.stderr, full, shown)}`;
+	const unbundle = read([
+		"bundle",
+		"unbundle",
+		full
+	]);
+	if (unbundle.status !== 0) return `${at} cannot be read: ${gitMessage(unbundle.stderr, full, shown)}`;
+	const refs = /* @__PURE__ */ new Map();
+	for (const line of unbundle.stdout.split("\n")) {
+		const [sha = "", name] = line.trim().split(" ");
+		if (name !== void 0) refs.set(name, sha);
+	}
+	return refs;
+}
+/**
+* Why `commit` cannot be cited as a commit of the pull request, read in the temporary repository:
+* it is not the bundle's ref or one of its ancestors, it is an ancestor of `HEAD` (cite it without
+* `pullRequest`), or it shares no history with `HEAD`.
+*/
+function commitProblem(read, commit, tips) {
+	const at = `failsAt.commit: ${commit}`;
+	const peeled = read([
+		"rev-parse",
+		"--verify",
+		"--quiet",
+		`${commit}^{commit}`
+	]);
+	if (peeled.status !== 0 || peeled.stdout.trim() !== commit || !isAncestor(read, commit, tips.prHead)) return `${at} is not ${tips.ref} of the bundle or one of its ancestors`;
+	if (isAncestor(read, commit, tips.head)) return `${at} is an ancestor of HEAD; cite it without failsAt.pullRequest`;
+	const base = read([
+		"merge-base",
+		commit,
+		tips.head
+	]);
+	if (base.status === 0) return null;
+	if (base.status === 1) return `${at} shares no history with HEAD`;
+	throw new ProposeRefusal([`correct propose: \`git merge-base ${commit} HEAD\` failed: ${base.stderr.trim()}`]);
+}
+/**
+* The squash merge of the pull request on `HEAD`'s first-parent history and its problems: none
+* there, or one that does not close the ticket of a review record `failsAt.source`.
+*/
+function squashMerge(root, input) {
+	const repo = (args) => git$6(args, root);
+	const history = mustGit(repo, [
+		"log",
+		"--first-parent",
+		"--format=%H%x00%s",
+		"HEAD"
+	]).split("\n").map((line) => {
+		const [sha = "", subject = ""] = line.split("\0");
+		return {
+			sha,
+			subject
+		};
+	});
+	const { number } = input.pullRequest;
+	const sha = squashMergeOf(number, history);
+	if (sha === null) return {
+		sha: "",
+		problems: [`failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#${String(number)}), as the pull request's squash merge would`]
+	};
+	const problem = squashCloseProblem({
+		number,
+		merge: sha,
+		message: mustGit(repo, [
+			"log",
+			"-1",
+			"--format=%B",
+			sha
+		])
+	}, input.proposal.failsAt.source);
+	return {
+		sha,
+		problems: problem === null ? [] : [problem]
+	};
+}
+/** `path` as one shell word: as it is when it needs no quoting, else in single quotes. */
+function shellWord(path) {
+	return /^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
+}
+/** The problems of the bundle and the cited commit in it, and the bundle's head of the ref. */
+function bundleProblems(read, input, head) {
+	const shown = posix.normalize(input.pullRequest.bundle);
+	const ref = `refs/pull/${String(input.pullRequest.number)}/head`;
+	const refs = readBundle$1(read, join(input.root, shown), shown);
+	if (typeof refs === "string") return {
+		prHead: "",
+		problems: [refs]
+	};
+	const prHead = refs.get(ref);
+	if (prHead === void 0) return {
+		prHead: "",
+		problems: [`failsAt.pullRequest.bundle: ${shown} has no ${ref} (it holds ${refs.size === 0 ? "no ref" : [...refs.keys()].join(", ")})`]
+	};
+	const problem = commitProblem(read, input.proposal.failsAt.commit, {
+		head,
+		ref,
+		prHead
+	});
+	return {
+		prHead,
+		problems: problem === null ? [] : [problem]
+	};
+}
+/**
+* Checks a pull request citation offline: the bundle verifies and holds `refs/pull/<n>/head`, the
+* cited commit is that head or an ancestor of it, not an ancestor of `HEAD` but sharing history
+* with it, and `HEAD`'s first-parent history holds the squash merge of `<n>` (closing the ticket
+* of a review record `failsAt.source`). The bundle is read into a temporary bare repository in
+* `guard`'s keeping, never into the repository. Refuses with every problem and a `fix:` line.
+*/
+function citePullRequest(input, guard) {
+	const { root, file, proposal, pullRequest } = input;
+	const head = mustGit((args) => git$6(args, root), [
+		"rev-parse",
+		"--verify",
+		"HEAD^{commit}"
+	]);
+	const squash = squashMerge(root, input);
+	const gitDir = borrowingRepository(root, guard);
+	const bundle = bundleProblems(bareGit(gitDir), input, head);
+	const problems = [...bundle.problems, ...squash.problems];
+	const ref = `refs/pull/${String(pullRequest.number)}/head`;
+	const shown = shellWord(posix.normalize(pullRequest.bundle));
+	if (problems.length > 0) throw new ProposeRefusal([
+		`correct propose: ${file}: ${proposal.class} refused; check not run`,
+		...problems.map((problem) => `  ${problem}`),
+		`fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${shown} ${ref} ^base); the rules are in ${FORMAT_HINT}`
+	]);
+	return {
+		gitDir,
+		lines: [
+			`a commit of pull request #${String(pullRequest.number)} merged as ${squash.sha}, from ${shown} (head ${bundle.prHead})`,
+			`compare: git bundle list-heads ${shown} ${ref}`,
+			`compare: git ls-remote origin ${ref}`
+		]
+	};
+}
 // packages/cli/src/correct/propose.ts
-/** Where a refusal points for the proposal format and the checks. */
-const FORMAT_HINT = "docs/architecture.md, \"Correction loop\"";
 /** Reads and validates the proposal file `file` (relative to the working directory). */
 function readProposal(file) {
 	let text;
@@ -14283,55 +15052,6 @@ function commitProblems(root, sha) {
 	if (ancestor.status === 1) return [`${at}: ${sha} is not a strict ancestor of HEAD`];
 	throw new ProposeRefusal([`correct propose: \`git merge-base --is-ancestor ${sha} HEAD\` failed: ${ancestor.stderr.trim()}`]);
 }
-/** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
-function pathShapeProblem(path) {
-	if (isAbsolute(path) || posix.isAbsolute(path)) return "is absolute; name it relative to the repository root";
-	const normal = posix.normalize(path);
-	if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
-	if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) return "is inside a .git directory, not the working tree";
-	return null;
-}
-const NOT_A_FILE = "is not a regular file in the working tree";
-/**
-* Why the normalized repo-relative `path` is not a regular file inside the repository, reached
-* by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
-* the case as on disk.
-*/
-function fileProblem(root, path) {
-	const full = join(root, path);
-	let real;
-	try {
-		if (!lstatSync(full).isFile()) return NOT_A_FILE;
-		real = realpathSync.native(full);
-	} catch {
-		return NOT_A_FILE;
-	}
-	const realRoot = realpathSync.native(root);
-	const rel = relative(realRoot, real);
-	if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
-	if (real !== join(realRoot, path)) return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
-	return null;
-}
-/**
-* One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
-* given the files git would commit (`committable`), one git ignores: the PR would not ship it.
-*/
-function checkFileProblems(root, files, committable) {
-	const first = /* @__PURE__ */ new Map();
-	return files.flatMap((path, index) => {
-		const at = `check.files.${String(index)}: ${path}`;
-		const shape = pathShapeProblem(path);
-		if (shape !== null) return [`${at} ${shape}`];
-		const normal = posix.normalize(path);
-		const earlier = first.get(normal);
-		if (earlier !== void 0) return [`${at} names the file of check.files.${String(earlier)}`];
-		first.set(normal, index);
-		const problem = fileProblem(root, normal);
-		if (problem !== null) return [`${at} ${problem}`];
-		if (committable?.has(normal) === false) return [`${at} is ignored by git; the pull request would not ship it`];
-		return [];
-	});
-}
 /** The longest `--timeout`: a day. */
 const MAX_TIMEOUT = 86400;
 /** `--timeout` as a number of seconds; refuses anything but a whole number from 1 to a day. */
@@ -14367,9 +15087,10 @@ async function propose(file, options) {
 	const root = repoRoot$2();
 	const verdict = proposalQueueVerdict(proposal, readQueue(options.file, root));
 	const committable = options.run === false ? null : committableFiles(root);
+	const { pullRequest } = proposal.failsAt;
 	const problems = [
 		...verdict.problems,
-		...commitProblems(root, proposal.failsAt.commit),
+		...pullRequest === void 0 ? commitProblems(root, proposal.failsAt.commit) : bundleFileProblems(root, pullRequest.bundle, committable),
 		...checkFileProblems(root, proposal.check.files, committable)
 	];
 	if (problems.length > 0) throw new ProposeRefusal([
@@ -14378,19 +15099,55 @@ async function propose(file, options) {
 		`fix: correct the proposal or the queue; the rules are in ${FORMAT_HINT}`
 	]);
 	const transcripts = committable === null ? null : transcriptsDir(options.transcripts);
-	console.log(`correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; cites ${proposal.failsAt.commit}, an ancestor of HEAD`);
-	if (committable === null) {
-		console.log("check not run (--no-run)");
-		return;
-	}
-	await proveCheck({
+	const cites = `correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; cites ${proposal.failsAt.commit}`;
+	await citeAndProve({
 		root,
 		file,
 		proposal,
 		committable,
 		timeout,
 		transcripts
-	});
+	}, cites);
+}
+/**
+* Prints what the proposal cites (`cites`, then where the commit is), reading a pull request's
+* bundle into a temporary repository first, then proves the check unless `--no-run`. The signal
+* handlers are in place before the first temp directory exists; every way out removes them all.
+* An ancestor of `HEAD` under `--no-run` needs no temp directory, so no handlers either.
+*/
+async function citeAndProve(validated, cites) {
+	const { root, file, proposal, committable } = validated;
+	const { pullRequest } = proposal.failsAt;
+	if (pullRequest === void 0 && committable === null) {
+		console.log(`${cites}, an ancestor of HEAD\ncheck not run (--no-run)`);
+		return;
+	}
+	const { guard, release } = guardSignals();
+	try {
+		const citation = pullRequest === void 0 ? {
+			gitDir: null,
+			lines: ["an ancestor of HEAD"]
+		} : citePullRequest({
+			root,
+			file,
+			proposal,
+			pullRequest
+		}, guard);
+		const [where = "", ...compare] = citation.lines;
+		console.log([`${cites}, ${where}`, ...compare].join("\n"));
+		if (committable === null) {
+			console.log("check not run (--no-run)");
+			return;
+		}
+		await proveCheck({
+			...validated,
+			committable,
+			gitDir: citation.gitDir
+		}, guard);
+	} finally {
+		removeDirs(guard.dirs);
+		release();
+	}
 }
 /**
 * `trellis correct propose <file> [--file <queue>] [--timeout <s>] [--transcripts <dir>]
@@ -14412,7 +15169,7 @@ const FILE_HELP = "queue file (default: .trellis/corrections.jsonl at the git re
 const SINCE_HELP = "YYYY-MM-DD; commits with this committer date or later, GitHub signals with this UTC date or later";
 const GITHUB_HELP = `snapshot of \`trellis correct fetch\` (it writes ${CORRECTION_SNAPSHOT_PATH} by default); agent PRs are those on the policy's branchPrefix`;
 /**
-* `trellis correct add|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
+* `trellis correct add|check|collect|report|propose [--file <path>]` and `trellis correct fetch [--repo
 * <owner/name>] --since <date> [--out <file>] [--api-url <url>]`.
 */
 function correctCommand() {
@@ -14420,6 +15177,7 @@ function correctCommand() {
 	correct.command("add").description("append one entry with today's date and rule null").requiredOption("--class <class>", "kebab-case class of the mistake, unclassified, or dismissed").requiredOption("--source <source>", "PR, issue, or commit URL").requiredOption("--note <note>", "one sentence").option("--file <path>", FILE_HELP).action((options) => {
 		process.exitCode = runCorrect("add", options);
 	});
+	correct.addCommand(checkCommand());
 	correct.command("collect").description("queue revert commits, added workaround comments, and the blocker and major findings of added review records on main since a date as unclassified; with --github also closed agent PRs, human change requests and human review-thread starts of a correct fetch snapshot; skips known sources").requiredOption("--since <date>", SINCE_HELP).option("--github <file>", GITHUB_HELP).option("--file <path>", FILE_HELP).action((options) => {
 		process.exitCode = runCorrect("collect", options);
 	});
@@ -14431,6 +15189,12 @@ function correctCommand() {
 		process.exitCode = await runCorrectFetch(options);
 	});
 	return correct;
+}
+/** `trellis correct check [--file <path>]`: the gate's queue rules as one command; never writes. */
+function checkCommand() {
+	return new Command("check").description("validate the queue with the rules and messages of the gate check corrections: one `<file>:<line>: <problem>` line per problem and exit 1, or `corrections ok: <n> line(s)`; a missing queue is red; writes nothing").option("--file <path>", "queue file (default: .trellis/corrections.jsonl at the git repository root, outside one in the working directory)").action((options) => {
+		process.exitCode = runCorrectCheck(options);
+	});
 }
 /**
 * `trellis correct propose <file> [--file <queue>] [--timeout <seconds>] [--transcripts <dir>]
@@ -14802,13 +15566,24 @@ const TOKEN_VARS = [
 	"GH_ENTERPRISE_TOKEN",
 	"GITHUB_ENTERPRISE_TOKEN"
 ];
+/** The variable naming the GitHub App's config file, read by `tools/identity/app-token.mjs`. */
+const APP_CONFIG_ENV = "TRELLIS_APP_CONFIG";
 /**
-* The exact environment of a proof command: `parentEnv` without credentials, with colour off and
-* `CI=1`, so a proof prints the same locally and in CI. Same as `proofEnv` of `tools/evidence.mjs`.
+* The App config of every proof command: a path below `/dev/null`, which can never hold a file.
+* Dropping the variable is not enough: `tools/identity/app-token.mjs` would fall back to the
+* default config under `HOME` and mint an installation token.
+*/
+const NO_APP_CONFIG = "/dev/null/trellis-agent-app.json";
+/**
+* The exact environment of a proof command: `parentEnv` without the GitHub token variables (exact,
+* case-sensitive names) and with an App config that cannot exist, with colour off and `CI=1`, so a
+* proof prints the same locally and in CI and reaches neither a token nor the App. Pure; same as
+* `proofEnv` of `tools/evidence.mjs`.
 */
 function proofEnv(parentEnv) {
 	return {
 		...Object.fromEntries(Object.entries(parentEnv).filter(([name]) => !TOKEN_VARS.includes(name))),
+		[APP_CONFIG_ENV]: NO_APP_CONFIG,
 		NO_COLOR: "1",
 		FORCE_COLOR: "0",
 		CI: "1",
@@ -15237,6 +16012,8 @@ const MAX_OUTPUT_CHARS = 268435456;
 const BUDGET_FIX = "make the check faster, narrow it with \"files\" and \"changed\", or raise \"budgetSeconds\" (or pass --budget <s>)";
 /** The same for a built-in check, which takes no `files` or `changed` and always runs in full. */
 const BUILTIN_BUDGET_FIX = "raise \"budgetSeconds\" (or pass --budget <s>); a built-in check always runs in full";
+/** The same for a check whose `autofix` ran out of the budget under `--fix`. */
+const AUTOFIX_BUDGET_FIX = "make the autofix faster or raise \"budgetSeconds\" (or pass --budget <s>)";
 /** A check after the budget ended: red, never started. */
 function notRun(id, budgetSeconds) {
 	return {
@@ -15244,6 +16021,19 @@ function notRun(id, budgetSeconds) {
 		status: "fail",
 		output: "",
 		reason: `not run: the gate's budget of ${String(budgetSeconds)} s was spent`
+	};
+}
+/**
+* A check after its own `autofix` ran out of the gate's budget (`gate run --fix`): red, never
+* started, the reason naming the fix that was killed.
+*/
+function fixTimedOut(id, budgetSeconds) {
+	return {
+		id,
+		status: "fail",
+		output: "",
+		reason: `not run: its autofix timed out after the gate's budget of ${String(budgetSeconds)} s`,
+		fix: AUTOFIX_BUDGET_FIX
 	};
 }
 /**
@@ -15284,7 +16074,7 @@ function exitResult(check, output, code) {
 	};
 }
 /** The result of a check that ended with `code` or `signal` after printing `output`. */
-function resultOf(check, output, ending, budgetSeconds) {
+function resultOf$1(check, output, ending, budgetSeconds) {
 	const { id, fix } = check;
 	if (ending.spawnError !== void 0) return {
 		id,
@@ -15429,7 +16219,7 @@ function executeCheck(check, command, context) {
 			child.stdout?.destroy();
 			child.stderr?.destroy();
 			resolve({
-				result: resultOf(check, output, {
+				result: resultOf$1(check, output, {
 					...ending,
 					code,
 					signal
@@ -15466,18 +16256,21 @@ function failLines({ output, reason, fix }) {
 	const lines = reason === void 0 ? outputExcerpt(output) : [...output.trim() === "" ? [] : outputExcerpt(output), reason];
 	return fix === void 0 ? lines : [...lines, `fix: ${fix}`];
 }
-function statusLine(result) {
-	if (result.status === "pass") return `✔ ${result.id}`;
-	if (result.status === "skip") return `– ${result.id} (${result.reason})`;
-	return `✖ ${result.id}`;
+/** The check's report line; with `durations`, followed by its seconds: `✔ test (12.3 s)`. */
+function statusLine(result, durations) {
+	let line = `✖ ${result.id}`;
+	if (result.status === "pass") line = `✔ ${result.id}`;
+	else if (result.status === "skip") line = `– ${result.id} (${result.reason})`;
+	return durations ? `${line} (${result.seconds.toFixed(1)} s)` : line;
 }
 /**
 * The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔`, `✖`, or
-* `– id (reason)` for a skip), then each red check's output and `fix:` line, then `gate: GREEN`
-* or `gate: RED (<ids>)`, naming the red checks only.
+* `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)` as Stage 0's
+* `--durations` prints it, then each red check's output and `fix:` line, then `gate: GREEN` or
+* `gate: RED (<ids>)`, naming the red checks only.
 */
-function renderReport(results) {
-	const lines = results.map(statusLine);
+function renderReport(results, durations = false) {
+	const lines = results.map((result) => statusLine(result, durations));
 	const red = results.filter((result) => result.status === "fail");
 	for (const result of red) lines.push("", `✖ ${result.id}`, ...failLines(result));
 	const ids = red.map(({ id }) => id).join(", ");
@@ -15557,35 +16350,76 @@ function cliOf(checks, entry) {
 	if (builtin === void 0) return [];
 	throw new GateRefusal(`gate: check ${builtin.id} runs the trellis CLI, but no entry script is known; pass cliEntry`);
 }
+/** Refuses `--fix` together with `--root`: a judge never writes the tree it judges. */
+function refuseFixWithRoot(options) {
+	if (options.fix !== true || options.root === void 0) return;
+	throw new GateRefusal("gate: --fix writes the tree it judges; run it without --root");
+}
 /**
-* Runs the checks one after another within `budgetSeconds`, which starts with the first check.
-* Once a check times out or the budget is spent, every later check is red as not run.
+* Runs the `autofix` of each of `checks` that has one, in file order, until the budget ends; exit
+* codes and output are ignored. A fix still running at the deadline is killed with its process
+* group, and no later fix starts.
 */
-async function runChecks(checks, plan, context) {
-	const deadline = performance.now() + context.budgetSeconds * 1e3;
+async function runFixes(checks, context) {
+	let ran = 0;
+	for (const check of checks) {
+		const autofix = "use" in check ? void 0 : check.autofix;
+		if (autofix === void 0) continue;
+		if (performance.now() >= context.deadline) break;
+		ran += 1;
+		if ((await executeCheck({ id: check.id }, autofix, context)).timedOut) return {
+			ran,
+			hung: check.id
+		};
+	}
+	return { ran };
+}
+/** The run's result: the report and verdict of `results`, and with `fix` the fixes started. */
+function resultOf(results, durations, fixes) {
+	return {
+		report: renderReport(results, durations),
+		green: results.every((result) => result.status !== "fail"),
+		...fixes === void 0 ? {} : { fixes: fixes.ran }
+	};
+}
+/**
+* Runs the checks one after another until the budget's `deadline`. Once a check times out or the
+* budget is spent, every later check is red as not run; after the autofix of `hungFix` timed out,
+* every check is, that one naming its fix. Each result carries the seconds `clock` measured from
+* the check's start to its end; 0 for a skipped check and one not run, which never start.
+*/
+async function runChecks(checks, plan, context, hungFix) {
+	const { deadline, budgetSeconds } = context;
 	const results = [];
-	let spent = false;
+	let spent = hungFix !== void 0;
 	for (const check of checks) {
 		spent ||= performance.now() >= deadline;
 		const planned = planCheck(check, plan);
-		if (spent) results.push(notRun(check.id, context.budgetSeconds));
-		else if ("skip" in planned) results.push({
+		if (spent) {
+			const unrun = check.id === hungFix ? fixTimedOut : notRun;
+			results.push({
+				...unrun(check.id, budgetSeconds),
+				seconds: 0
+			});
+		} else if ("skip" in planned) results.push({
 			id: check.id,
 			status: "skip",
-			reason: planned.skip
+			reason: planned.skip,
+			seconds: 0
 		});
 		else {
 			const { command, fix = check.fix, expect } = planned;
+			const started = context.clock();
 			const run = await executeCheck({
 				id: check.id,
 				fix,
 				expect
-			}, command, {
-				...context,
-				deadline
-			});
+			}, command, context);
 			spent = run.timedOut;
-			results.push(run.result);
+			results.push({
+				...run.result,
+				seconds: (context.clock() - started) / 1e3
+			});
 		}
 	}
 	return results;
@@ -15593,36 +16427,42 @@ async function runChecks(checks, plan, context) {
 /**
 * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
 * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
-* default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. Rejects with a
-* `GateRefusal`, before running anything, when `root` is not a directory, the config is missing
-* or invalid, `options.only` names no known check, `options.phase` selects no check, the budget
-* is not a positive whole number, `base` comes without `changed`, the changed files of a
-* `changed` run cannot be listed, or a selected built-in check has no CLI entry script to run.
+* default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. With `fix`,
+* the selected checks' `autofix` commands run first (`runFixes`), within the same budget. Rejects
+* with a `GateRefusal`, before running anything, when `fix` comes with `root`, `root` is not a
+* directory, the config is missing or invalid, `options.only` names no known check,
+* `options.phase` selects no check, the budget is not a positive whole number, `base` comes
+* without `changed`, the changed files of a `changed` run cannot be listed, or a selected
+* built-in check has no CLI entry script to run.
 */
 async function runGate(configPath = GATE_CONFIG_PATH, options = {}) {
+	refuseFixWithRoot(options);
 	const judge = resolve(options.cwd ?? process.cwd());
 	const tree = judgedTree(options.root, judge);
 	const env = options.env ?? process.env;
 	const config = readGateConfig(configPath, judge);
 	const checks = selectChecks(config.checks, options.only, options.phase);
 	const budgetSeconds = budgetOf(config, options.budgetSeconds);
-	const results = await runChecks(checks, {
+	const plan = {
 		changedFiles: changedFilesOf(options, tree, env),
 		cli: cliOf(checks, options.cliEntry ?? process.argv[1]),
 		base: options.base
-	}, {
-		cwd: tree,
-		env: {
-			...env,
-			TRELLIS_GATE_ROOT: tree,
-			TRELLIS_GATE_JUDGE: judge
-		},
-		budgetSeconds
-	});
-	return {
-		report: renderReport(results),
-		green: results.every((result) => result.status !== "fail")
 	};
+	const checkEnv = {
+		...env,
+		TRELLIS_GATE_ROOT: tree,
+		TRELLIS_GATE_JUDGE: judge
+	};
+	const clock = options.clock ?? (() => performance.now());
+	const context = {
+		cwd: tree,
+		env: checkEnv,
+		budgetSeconds,
+		deadline: performance.now() + budgetSeconds * 1e3,
+		clock
+	};
+	const fixes = options.fix === true ? await runFixes(checks, context) : void 0;
+	return resultOf(await runChecks(checks, plan, context, fixes?.hung), options.durations === true, fixes);
 }
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
 function budgetFlag(budget) {
@@ -15635,22 +16475,34 @@ function phaseFlag(phase) {
 	if (isGatePhase(phase)) return phase;
 	throw new GateRefusal(`unknown phase "${phase}"; valid: ${GATE_PHASES.join(", ")}`);
 }
+/** The switches among the flags as `runGate` options, each only when given. */
+function switchesOf({ changed, durations, fix }) {
+	return {
+		...changed === void 0 ? {} : { changed: true },
+		...durations === void 0 ? {} : { durations: true },
+		...fix === void 0 ? {} : { fix: true }
+	};
+}
 /** The `runGate` options of the command line flags. */
-function optionsOf({ root, only, phase, changed, base, budget }) {
+function optionsOf(flags) {
+	const { root, only, phase, base, budget } = flags;
 	const ids = only?.split(",").map((id) => id.trim()).filter((id) => id !== "");
 	return {
 		...root === void 0 ? {} : { root },
 		...ids === void 0 ? {} : { only: ids },
 		...phase === void 0 ? {} : { phase: phaseFlag(phase) },
-		...changed === void 0 ? {} : { changed: true },
 		...base === void 0 ? {} : { base },
-		...budget === void 0 ? {} : { budgetSeconds: budgetFlag(budget) }
+		...budget === void 0 ? {} : { budgetSeconds: budgetFlag(budget) },
+		...switchesOf(flags)
 	};
 }
+/** On stderr when `--fix` found no `autofix` among the selected checks; the report stays as is. */
+const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing was repaired";
 /** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
 async function runCommand(flags) {
 	try {
-		const { report, green } = await runGate(flags.config, optionsOf(flags));
+		const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
+		if (fixes === 0) console.error(NO_FIXES);
 		console.log(report);
 		return green ? 0 : 1;
 	} catch (error) {
@@ -15661,10 +16513,10 @@ async function runCommand(flags) {
 }
 /**
 * Adds `trellis gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
-* [--changed [--base <ref>]] [--budget <s>]`.
+* [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix]`.
 */
 function addRunCommand(gate) {
-	gate.command("run").description("run the checks of the gate config in file order; exit 1 when one is red").option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH).option("--root <dir>", "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it").option("--only <ids>", "comma-separated ids of the checks to run").option("--phase <phase>", `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`).option("--changed", "run checks with files on the changed files only; skip those with none").option("--base <ref>", `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`).option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)").action(async (flags) => {
+	gate.command("run").description("run the checks of the gate config in file order; exit 1 when one is red").option("--config <path>", "gate config, read from the working directory", GATE_CONFIG_PATH).option("--root <dir>", "judge the tree at <dir>: checks, --changed and built-ins run there; the config never comes from it").option("--only <ids>", "comma-separated ids of the checks to run").option("--phase <phase>", `run only the checks of one phase: ${GATE_PHASES.join(" or ")} (a check without phase is exec)`).option("--changed", "run checks with files on the changed files only; skip those with none").option("--base <ref>", `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`).option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)").option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)").option("--fix", "first run each selected check's autofix command in this tree, within the budget; refused with --root").action(async (flags) => {
 		process.exitCode = await runCommand(flags);
 	});
 }
@@ -17341,6 +18193,134 @@ function ratchetCommand() {
 	});
 	return ratchet;
 }
+// packages/cli/src/verify-skill/skill-dir.ts
+/**
+* Reads the skill folder `dir` without following any symlink inside it: every entry with its kind,
+* a symlink with its target and whether it points out of the folder, and the texts the lint needs.
+* `dir` itself may be reached through a symlink; `root` is its real path. Throws on an IO error.
+*/
+function readSkillDir(dir) {
+	let root;
+	try {
+		root = realpathSync(dir);
+	} catch (error) {
+		if (isMissing(error)) return {
+			ok: false,
+			reason: "no such folder"
+		};
+		throw error;
+	}
+	if (!statSync(root).isDirectory()) return {
+		ok: false,
+		reason: "not a folder"
+	};
+	try {
+		lstatSync(join(root, VERIFY_SKILL_FILES.skill));
+	} catch (error) {
+		if (isMissing(error)) return {
+			ok: false,
+			reason: "no SKILL.md, so it is no skill folder"
+		};
+		throw error;
+	}
+	const entries = walk(root, "");
+	const texts = Object.fromEntries(verifySkillTextFiles(entries).map((path) => [path, readFileSync(join(root, path), "utf8")]));
+	return {
+		ok: true,
+		root,
+		input: {
+			folder: basename(root),
+			entries,
+			texts
+		}
+	};
+}
+/** True for the error of a path that does not exist; anything else is an IO error to report. */
+function isMissing(error) {
+	return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+/** The entries under `root/prefix`, sorted by name, folders followed by their contents. */
+function walk(root, prefix) {
+	return readdirSync(join(root, prefix), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1).flatMap((dirent) => {
+		const path = prefix === "" ? dirent.name : `${prefix}/${dirent.name}`;
+		if (dirent.isSymbolicLink()) return [symlink(root, path)];
+		if (dirent.isDirectory()) return [{
+			path,
+			kind: "dir"
+		}, ...walk(root, path)];
+		return [{
+			path,
+			kind: dirent.isFile() ? "file" : "other"
+		}];
+	});
+}
+/** A symlink entry: its raw target, and whether that resolves out of `root` (read, not followed). */
+function symlink(root, path) {
+	const absolute = join(root, path);
+	const target = readlinkSync(absolute);
+	const fromRoot = relative(root, resolve(dirname(absolute), target));
+	return {
+		path,
+		kind: "symlink",
+		target,
+		outside: fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
+	};
+}
+// packages/cli/src/verify-skill/lint.ts
+/** `dir` as the user typed it, without trailing slashes: the prefix of every finding. */
+function shown(dir) {
+	return dir.replace(/\/+$/, "") || "/";
+}
+/**
+* Reads the skill folder `dir` and checks it against the verify-skill contract without running any
+* of its code; the entry point for every `trellis verify` command that needs a valid skill.
+*/
+function loadVerifySkill(dir) {
+	try {
+		const read = readSkillDir(dir);
+		if (!read.ok) return {
+			ok: false,
+			refusal: `cannot read ${shown(dir)}: ${read.reason}`
+		};
+		return {
+			ok: true,
+			root: read.root,
+			lint: lintVerifySkill(read.input)
+		};
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		return {
+			ok: false,
+			refusal: `cannot read ${shown(dir)}: ${reason}`
+		};
+	}
+}
+function lintSkill(dir) {
+	const loaded = loadVerifySkill(dir);
+	if (!loaded.ok) {
+		console.error(`verify lint: ${loaded.refusal}`);
+		return 1;
+	}
+	const { name, features, findings } = loaded.lint;
+	for (const { file, line, message } of findings) console.error(`${shown(dir)}/${file}${line === null ? ":" : `:${String(line)}`} ${message}`);
+	if (findings.length > 0) {
+		console.error(`verify lint: ${String(findings.length)} finding(s) in ${name}`);
+		return 1;
+	}
+	console.log(`verify lint ok: ${name} (${String(features.length)} feature(s))`);
+	return 0;
+}
+/** `trellis verify lint <skill-dir>`. */
+function lintCommand() {
+	return new Command("lint").description("check a verify-<app> skill folder against its contract without running it").argument("<skill-dir>", "the skill folder, for example .agents/skills/verify-web").action((dir) => {
+		process.exitCode = lintSkill(dir);
+	});
+}
+// packages/cli/src/verify-skill/index.ts
+/** `trellis verify …`: checks a generated `verify-<app>` skill (V-1). */
+function verifyCommand() {
+	return new Command("verify").description("check a generated verify-<app> skill").addCommand(lintCommand());
+}
 // packages/cli/src/verify/failure.ts
 /** A refusal of `trellis drive web`: printed as one line `drive web: <message>`, exit 1. */
 var DriveWebError = class extends Error {};
@@ -18067,7 +19047,7 @@ function driveCommand() {
 /** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
 function createProgram() {
 	const { version } = package_default;
-	return new Command("trellis").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand());
+	return new Command("trellis").description("Trust layer between coding harness and merge button").version(version).enablePositionalOptions().addCommand(correctCommand()).addCommand(driveCommand()).addCommand(evidenceCommand()).addCommand(gateCommand()).addCommand(hookCommand()).addCommand(mapCommand()).addCommand(metricsCommand()).addCommand(policyCommand()).addCommand(ratchetCommand()).addCommand(verifyCommand());
 }
 // packages/cli/src/bin.ts
 await createProgram().parseAsync();
