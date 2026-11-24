@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "issue": 357,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "workflow test: per-event eligibility of every gate.yml job, no required job skipped on pull requests, required names unchanged, mutations caught",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/workflows.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/357/P1.txt",
+      "sourceHash": "696bc4878d309df8fdba2b662eb711e00f4cf1d25c3692ad829da52c4d544e7e",
+      "changeHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe"
+    },
+    {
+      "id": "P2",
+      "claim": "audit.yml has exactly one cron schedule (the test asserts it is daily and the triggers and paths)",
+      "command": "grep -c -E '^ +- cron:' .github/workflows/audit.yml",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/357/P2.txt",
+      "sourceHash": "696bc4878d309df8fdba2b662eb711e00f4cf1d25c3692ad829da52c4d544e7e",
+      "changeHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe"
+    },
+    {
+      "id": "P3",
+      "claim": "workflows pinned and repo files clean",
+      "command": "node tools/gate/run.mjs --phase static --only actions-pinned,repo-files",
+      "expectExit": 0,
+      "expectOutput": "^✔ actions-pinned",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/357/P3.txt",
+      "sourceHash": "696bc4878d309df8fdba2b662eb711e00f4cf1d25c3692ad829da52c4d544e7e",
+      "changeHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe"
+    },
+    {
+      "id": "P4",
+      "claim": "the ruleset still requires exactly gate, gate-exec and workflow-lint",
+      "command": "grep -c -E '\"context\": \"(gate|gate-exec|workflow-lint)\"' .github/ruleset-main.json",
+      "expectExit": 0,
+      "expectOutput": "^3$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/357/P4.txt",
+      "sourceHash": "696bc4878d309df8fdba2b662eb711e00f4cf1d25c3692ad829da52c4d544e7e",
+      "changeHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe"
+    },
+    {
+      "id": "P5",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/357/P5.txt",
+      "sourceHash": "696bc4878d309df8fdba2b662eb711e00f4cf1d25c3692ad829da52c4d544e7e",
+      "changeHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 357,
+  "reviewer": "omp task Ticket357.Review357",
+  "changedHash": "3d11ca00d8e7778ef1dd32de49c01c8e7216aa135ca188d1348827a394f501fe",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": ".github/workflows/gate.yml",
+      "line": 131,
+      "summary": "Skipping gate-exec on push means nothing on main saves the setup-node `cache: pnpm` entry any more, and setup-node restores only the exact lockfile-hash key, so after the next lockfile change every new PR's first gate-exec run installs cold and saves its own copy, a minutes and cache-storage cost that summary.md and docs/architecture.md never mention; fix by refreshing main's cache when the lockfile changes (a push-to-main job filtered on pnpm-lock.yaml that installs with `cache: pnpm`, or a documented owner step `gh workflow run gate --ref main` after every lockfile merge, also listed under After merge) and stating the cost.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "tools/ci/workflows.test.mjs",
+      "line": 79,
+      "summary": "requiredProblems simulates one synthetic PR context (githubContext in workflow-sim.mjs:22 has no event.action, draft, actor and head_ref 'topic-7'), so a required-job `if` such as `github.event.action != 'edited'`, `!startsWith(github.head_ref, 'agent/')`, `github.event.pull_request.draft == false` or an actor check passes the test (verified in memory) although it skips the job, which then reports success, on real agent PRs or edited events; fix by asserting each required job's `if` is absent or exactly `github.event_name != 'push'`, or by simulating every `types` action × draft × agent/-branch × bot-actor PR context, with a rejecting mutation case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 730,
+      "summary": "'At that day's 84 successful PR runs and 42 pushes that is 382' does not add up: 382 = 287 push minutes + 95 audit minutes from all 95 PR runs that ran audit, not the 84 successful ones (84 × 1 + 42 × 6.8 ≈ 370); state the run counts the figure uses here and in summary.md line 14.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/workflow-expr.mjs",
+      "line": 11,
+      "summary": "tokenize and parseExpression (workflow-expr.mjs:11,33) and jobOrder and condition (workflow-sim.mjs:56,82) are exported but have no importer (checklist 14); make them module-private or test them directly (for example a rejecting test for jobOrder's needs cycle).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/audit.yml",
+      "line": 99,
+      "summary": "The main-red issue-filing script (label, colour, body template) is copied from gate.yml, so the two copies can drift; note the copy in both files or extract it, for example as a reusable workflow.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/audit.yml",
+      "line": 107,
+      "summary": "The audit main-red issue's P1 `pnpm audit --audit-level high` depends on the network and the live advisory database, against the 'proofs without network' rule (docs 'Proofs and the network') and checklist item 11; the same proof was already in the old template, so word it as an owner check, or as a proof that re-runs offline.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/ci/workflow-yaml.mjs",
+      "line": 1,
+      "summary": "A second way to read workflows next to the line-based helpers in tools/ci/metrics-workflow.test.mjs; say in one of them which one new workflow tests should use, or move the metrics test onto parseWorkflowYaml in a follow-up.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/audit.yml",
+      "line": 108,
+      "summary": "The main-red issue's P1 (a grep on pnpm-lock.yaml finds none of the vulnerable versions) cannot pass when the advisory does not apply and the documented fix is an `auditConfig.ignoreGhsas` entry in pnpm-workspace.yaml, and it names no command or expected output; accept either outcome (the version is gone from the lockfile, or the GHSA id is listed in pnpm-workspace.yaml's ignoreGhsas with a reason) and give the grep and its expected output.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".github/workflows/audit.yml",
+      "line": 108,
+      "summary": "With no match, `grep -c '<package>@<vulnerable version>' pnpm-lock.yaml` prints 0 and exits 1, so the upgrade case needs expected exit 1 when captured, and `grep -c '<GHSA id>' pnpm-workspace.yaml` prints 2 when the reason comment repeats the id; say 'prints 0 and exits 1', and use a count of at least 1 or a `grep -q` that exits 0 for the ignore case.",
+      "resolution": "wontfix: the body is a template that the agent working a main-red issue tightens into its concrete commands before start, where capturing (expect-exit, count) is decided; neither wording can pass a wrong fix"
+    }
+  ]
+}
