@@ -110,11 +110,21 @@ describe("parseGateConfig: autofix", () => {
     );
   });
 
-  it("autofix: refuses it on a built-in check (use)", () => {
-    const check = { id: "feature-map", use: "trellis/map-lint", autofix: "true" };
-    expect(issuesOf({ schema: 1, checks: [check] })).toEqual([
-      "checks.0.autofix: not allowed with use; only a run check has an autofix command",
-    ]);
+  it("autofix: refuses it on every built-in check (use)", () => {
+    const uses = [
+      "trellis/map-lint",
+      "trellis/map-drift",
+      "trellis/corrections",
+      "trellis/skills",
+      "trellis/codeowners",
+    ];
+    const checks = uses.map((use, index) => ({ id: `b${String(index)}`, use, autofix: "true" }));
+    expect(issuesOf({ schema: 1, checks })).toEqual(
+      uses.map(
+        (_use, index) =>
+          `checks.${String(index)}.autofix: not allowed with use; only a run check has an autofix command`,
+      ),
+    );
   });
 
   it("autofix: plans the check's run, never its autofix", () => {
@@ -368,7 +378,7 @@ describe("parseGateConfig: built-in checks (use)", () => {
 
   it("refuses an unknown use, listing the known built-ins", () => {
     expect(issuesOf(config({ id: "x", use: "trellis/nope" }))).toEqual([
-      'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/map-drift, trellis/map-lint',
+      'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/codeowners, trellis/corrections, trellis/map-drift, trellis/map-lint, trellis/skills',
     ]);
     expect(issuesOf(config({ id: "x", use: "toString" }))[0]).toMatch(/^checks\.0\.use: unknown/);
   });
@@ -463,6 +473,78 @@ describe("planCheck: built-in checks", () => {
   it("needs the running CLI's command line", () => {
     expect(() => planCheck(mapLint)).toThrow(
       "planCheck: built-in check feature-map needs context.cli",
+    );
+  });
+});
+
+describe("planCheck: built-ins corrections, skills and codeowners", () => {
+  const checks = parseGateConfig({
+    schema: 1,
+    checks: [
+      { id: "corrections", use: "trellis/corrections" },
+      { id: "skills", use: "trellis/skills" },
+      { id: "codeowners", use: "trellis/codeowners" },
+      {
+        id: "owned",
+        use: "trellis/codeowners",
+        fix: "node tools/gate/checks/codeowners.mjs --write",
+      },
+    ],
+  }).checks;
+  const cli = ["/usr/bin/node", "/judge/tools/vendor/trellis.mjs"];
+  const prefix = "'/usr/bin/node' '/judge/tools/vendor/trellis.mjs'";
+  const plans = checks.map((check) => {
+    const plan = planCheck(check, { cli, changedFiles: [] });
+    if (!("expect" in plan)) throw new Error("no result line");
+    return { ...plan, expect: plan.expect };
+  });
+  const [corrections, skills, codeowners, owned] = plans;
+  if (!corrections || !skills || !codeowners || !owned) throw new Error("fixture checks missing");
+
+  it("each runs its command with the running CLI, in full under --changed", () => {
+    expect(plans.map(({ command }) => command)).toEqual([
+      `${prefix} 'correct' 'check' '--file' '.trellis/corrections.jsonl'`,
+      `${prefix} 'skills' 'lint'`,
+      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
+      `${prefix} 'gate' 'codeowners' '--check' '.github/CODEOWNERS'`,
+    ]);
+  });
+
+  it("each fixes with Stage 0's text, codeowners with the product's command, unless its own", () => {
+    expect(plans.map(({ fix }) => fix)).toEqual([
+      "line format: see the `correct` skill",
+      "correct the SKILL.md frontmatter",
+      "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
+      "node tools/gate/checks/codeowners.mjs --write",
+    ]);
+  });
+
+  it("each is green only with its result line, and names it when missing", () => {
+    expect(corrections.expect.line.test("x\ncorrections ok: 0 line(s)\n")).toBe(true);
+    expect(corrections.expect.line.test("corrections ok: some line(s)")).toBe(false);
+    expect(skills.expect.line.test("skills ok: 5 skill(s)")).toBe(true);
+    expect(skills.expect.line.test("skills lint: 1 finding(s) in 5 skill(s)")).toBe(false);
+    expect(codeowners.expect.line.test("codeowners ok: .github/CODEOWNERS\n")).toBe(true);
+    expect(codeowners.expect.line.test("codeowners ok: CODEOWNERS")).toBe(false);
+    expect(plans.map(({ expect: { missing } }) => missing)).toEqual([
+      "trellis correct check exited 0 without its result line (^corrections ok: [0-9]+ line\\(s\\)$)",
+      "trellis skills lint exited 0 without its result line (^skills ok: )",
+      "trellis gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
+      "trellis gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)",
+    ]);
+  });
+
+  it("omits the command's own count and fix lines, nothing else", () => {
+    expect(corrections.expect.omit).toBeUndefined();
+    expect(skills.expect.omit?.test("skills lint: 2 finding(s) in 5 skill(s)")).toBe(true);
+    expect(skills.expect.omit?.test("skills lint: cannot read .agents/skills: not a folder")).toBe(
+      false,
+    );
+    const fixLine =
+      "  fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS";
+    expect(codeowners.expect.omit?.test(fixLine)).toBe(true);
+    expect(codeowners.expect.omit?.test('  found:    "  fix: trellis gate codeowners x"')).toBe(
+      false,
     );
   });
 });

@@ -74,12 +74,25 @@ interface Ending {
 }
 
 /**
+ * The output a red built-in shows: without the lines its `omit` matches (the command's own count
+ * or fix line, which the report's `✖`, `fix:` and `gate:` lines say), so each is said once.
+ */
+function shownOutput(output: string, expect: ResultLine | undefined): string {
+  const omit = expect?.omit;
+  if (omit === undefined) return output;
+  return output
+    .split("\n")
+    .filter((line) => !omit.test(line.replace(/\r$/, "")))
+    .join("\n");
+}
+
+/**
  * The result of a check that exited with `code`: green on 0, except a built-in whose output lacks
  * its result line, which is red with the reason naming the line (Stage 0's `bundleCheck`).
  */
 function exitResult(check: ExecCheck, output: string, code: number): CheckResult {
   const { id, fix, expect } = check;
-  if (code !== 0) return { id, status: "fail", output, fix };
+  if (code !== 0) return { id, status: "fail", output: shownOutput(output, expect), fix };
   if (expect === undefined || expect.line.test(output)) return { id, status: "pass" };
   return { id, status: "fail", output, reason: expect.missing, fix };
 }

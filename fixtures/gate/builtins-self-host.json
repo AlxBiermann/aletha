@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "corrections", "use": "trellis/corrections" },
+    { "id": "skills", "use": "trellis/skills" },
+    { "id": "codeowners", "use": "trellis/codeowners" }
+  ]
+}

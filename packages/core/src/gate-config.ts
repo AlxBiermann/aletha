@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CORRECTIONS_PATH } from "./correction.ts";
 import { matchingFiles } from "./policy-paths.ts";
 import { stopConfigSchema } from "./stop-guard.ts";
 
@@ -87,11 +88,20 @@ interface Builtin {
   readonly resultLine: RegExp;
   /** The fix of Stage 0's check for the same command, used when the check has none. */
   readonly fix: string;
+  /**
+   * Lines the command prints for a reader of it alone (its own count or fix line) that a red
+   * report leaves out: the report's `✖`, `fix:` and `gate:` lines say the same.
+   */
+  readonly omit?: RegExp;
 }
 
 /**
  * The built-in checks by `use` name: the commands, result lines and fix texts of Stage 0's
- * `feature-map` and `map-drift` checks (`tools/gate/run.mjs`, `tools/gate/checks/feature-map.mjs`).
+ * `feature-map`, `map-drift`, `corrections` and `skills` checks (`tools/gate/run.mjs`,
+ * `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
+ * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
+ * rather than the one at the git root around it, and `gate codeowners` reads that tree's
+ * `CODEOWNERS` and `.trellis/policy.json`, as Stage 0's `codeowners` check does.
  */
 const BUILTINS = {
   "trellis/map-lint": {
@@ -103,6 +113,23 @@ const BUILTINS = {
     args: (_check, base) => ["map", "drift", "--base", base],
     resultLine: /^map drift ok: [1-9]\d* map file\(s\), /m,
     fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
+  },
+  "trellis/corrections": {
+    args: () => ["correct", "check", "--file", CORRECTIONS_PATH],
+    resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
+    fix: "line format: see the `correct` skill",
+  },
+  "trellis/skills": {
+    args: () => ["skills", "lint"],
+    resultLine: /^skills ok: /m,
+    fix: "correct the SKILL.md frontmatter",
+    omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/,
+  },
+  "trellis/codeowners": {
+    args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],
+    resultLine: /^codeowners ok: \.github\/CODEOWNERS$/m,
+    fix: "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
+    omit: /^ {2}fix: trellis gate codeowners /,
   },
 } satisfies Record<string, Builtin>;
 
@@ -269,10 +296,14 @@ export function parseGateConfig(input: unknown): GateConfig {
   );
 }
 
-/** A built-in's result line, and the reason a run that exited 0 without it is red. */
+/**
+ * A built-in's result line, the reason a run that exited 0 without it is red, and the lines of
+ * its own output a red report leaves out (the command's count or fix line).
+ */
 export interface ResultLine {
   readonly line: RegExp;
   readonly missing: string;
+  readonly omit?: RegExp | undefined;
 }
 
 /**
@@ -319,7 +350,7 @@ function planBuiltin(check: BuiltinCheck, { cli, base }: PlanContext): CheckPlan
   return {
     command: [...cli, ...args].map(shellQuote).join(" "),
     fix: check.fix ?? builtin.fix,
-    expect: { line: builtin.resultLine, missing },
+    expect: { line: builtin.resultLine, missing, omit: builtin.omit },
   };
 }
 
