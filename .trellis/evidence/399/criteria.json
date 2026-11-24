@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 399,
+  "hash": "896613233669c632fcdacfdc7a269f9d4f03ba2bb222c922248d93f095e6876c",
+  "criteria": "- [ ] **P1** The rewrite rule gives Stage 0's reason in every case where Stage 0 writes the change key, and both `rerun`s print the same lines on the shared cases (`rewriteReason` imported by URL): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"rewrite reason\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A rerun of an unchanged run writes nothing, although its output differs on every run: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"date\" -- date && git add -A && git commit -qm proof && sleep 1 && node packages/cli/src/bin.ts evidence rerun && echo \"changed: $(git status --porcelain -- .trellis/evidence | wc -l | tr -d \" \")\"'` exits 0 and its output matches `^changed: 0$`.\n- [ ] **P3** `--refresh` and `--check` exclude each other: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && node packages/cli/src/bin.ts evidence rerun --check --refresh'` exits 1 (`--expect-exit 1`) and its output matches `--refresh rewrites transcripts and --check writes nothing; pass one`.\n- [ ] **P4** `node .agents/skills/verify-trellis/scripts/drive.mjs evidence` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
