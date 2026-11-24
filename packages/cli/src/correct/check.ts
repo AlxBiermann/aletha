@@ -45,7 +45,9 @@ export function checkQueueFile(path: string, shown: string): QueueVerdict {
 
 /**
  * `trellis correct check [--file <path>]`: prints the result line and returns 0, or prints each
- * problem to stderr and returns 1. Never writes.
+ * problem to stderr and returns 1. Never writes. Without `--file` the queue is the one at the git
+ * repository root; outside a git repository (a judged tree need not be one, Stage 0 needs no git
+ * either) the one in the working directory.
  */
 export function runCorrectCheck({ file }: { readonly file?: string | undefined }): number {
   let queue;
@@ -53,8 +55,7 @@ export function runCorrectCheck({ file }: { readonly file?: string | undefined }
     queue = queueAt(file);
   } catch (error) {
     if (!(error instanceof CorrectFailure)) throw error;
-    for (const line of error.lines) console.error(line);
-    return 1;
+    queue = queueAt(undefined, process.cwd());
   }
   const verdict = checkQueueFile(queue.path, queue.shown);
   if (verdict.ok) {

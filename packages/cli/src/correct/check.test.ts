@@ -275,12 +275,15 @@ describe("correct check: the command", () => {
     });
   });
 
-  it("correct check refuses outside a git repository without --file", () => {
-    expect(check(tempDir())).toEqual({
+  it("correct check reads the working directory's queue outside a git repository", () => {
+    const dir = tempDir();
+    expect(check(dir)).toEqual({
       code: 1,
       stdout: "",
-      stderr: "correct: not inside a git repository; run it in one, or pass --file <path>\n",
+      stderr: `${QUEUE} is missing; create it empty\n`,
     });
+    writeQueue(dir, `${line()}\n`);
+    expect(check(dir)).toEqual({ code: 0, stdout: "corrections ok: 1 line(s)\n", stderr: "" });
   });
 
   it("correct check refuses a queue it cannot read as a file", () => {

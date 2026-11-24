@@ -26,9 +26,12 @@ status: verified
 - `correct check` is that validation as a check, in Stage 0's words, and never writes: one
   `<file>:<line>: "<key>" <message>` line per problem (`<file>:<line>: <message>` for a problem of
   the whole line) on stderr, in file order, and exit 1; else `corrections ok: <n> line(s)` on
-  stdout (`0 line(s)` for an empty file) and exit 0. Unlike the other commands it refuses a
-  missing queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot read as a
-  file (a directory) is `correct check: cannot read <file>: <reason>`. Every refusal Stage 0 has
+  stdout (`0 line(s)` for an empty file) and exit 0. Without `--file` its queue is the one at the
+  git repository root and, outside a git repository, the one in the working directory (a judged
+  tree need not be a repository; Stage 0 needs no git either). Unlike the other commands it
+  refuses a missing queue with Stage 0's `<file> is missing; create it empty`; a queue it cannot
+  read as a file (a directory) is `correct check: cannot read <file>: <reason>`. Every refusal
+  Stage 0 has
   is a case of `fixtures/corrections/cases.json` (the absent queue is its `missing` case);
   `packages/cli/src/correct/check.test.ts` runs every case through Stage 0's `check` and the
   command and requires the same verdict and the same lines.
@@ -134,7 +137,8 @@ exactly `missing-evidence 2` and `check` prints `corrections ok: 5 line(s)`; `ad
 `flaky-test` line with today's date that Stage 0's `lintCorrections` accepts, after which
 `report` prints both classes; on the triage queue `report` prints exactly `missing-evidence 2`
 and `triage: 3 entries are unclassified; …`. In the repo copy, before any queue exists, `check`
-exits 1 with `.trellis/corrections.jsonl is missing; create it empty` and creates nothing; then
+exits 1 with `.trellis/corrections.jsonl is missing; create it empty` and creates nothing (in the
+triage copy, which is no git repo and has its queue elsewhere, the same line); then
 it commits, with fixed dates and identity (so fixed SHAs), a base, a commit adding a tagged
 trailing comment on line 2 of `src/app.js`, and a change plus its `git revert`; then
 `collect --since 2026-01-01` adds exactly those two entries as `unclassified` (Stage 0 accepts

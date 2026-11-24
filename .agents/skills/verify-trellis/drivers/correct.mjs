@@ -280,6 +280,13 @@ export default function drive() {
       });
       const missing = ".trellis/corrections.jsonl is missing; create it empty";
       expectCheck("check refuses a missing queue in Stage 0's words", repo, 1, missing);
+      // The triage copy is no git repo: check reads `.trellis/corrections.jsonl` there, absent.
+      expectCheck(
+        "outside a git repo check reads the working directory's queue",
+        triage,
+        1,
+        missing,
+      );
       if (existsSync(join(repo, ".trellis"))) throw new DriveFailure("check created the queue");
 
       // Fixed identity and dates give the same SHAs on every drive.

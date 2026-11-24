@@ -84,7 +84,10 @@ function checkCommand(): Command {
     .description(
       "validate the queue with the rules and messages of the gate check corrections: one `<file>:<line>: <problem>` line per problem and exit 1, or `corrections ok: <n> line(s)`; a missing queue is red; writes nothing",
     )
-    .option("--file <path>", FILE_HELP)
+    .option(
+      "--file <path>",
+      "queue file (default: .trellis/corrections.jsonl at the git repository root, outside one in the working directory)",
+    )
     .action((options: { file?: string }) => {
       process.exitCode = runCorrectCheck(options);
     });
