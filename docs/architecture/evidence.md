@@ -1,4 +1,4 @@
-# Evidence in CI
+# Evidence in CI and frozen proof criteria
 
 - **CI fails closed.** A CI step that runs a check also asserts the check's result line, so a
   check that exits 0 without doing anything (an old Node without `import.meta.main`, a stubbed

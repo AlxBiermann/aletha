@@ -61,7 +61,7 @@
     `feature-map`, `map-drift`) and never executes `drive.mjs` or a driver; drivers run only in
     proof commands, locally under `evidence.mjs` (tokens stripped) and in `gate-exec`'s
     `evidence.mjs rerun --check` (no token, read-only contents), which decides nothing about
-    protection ("Still exposed"). There a driver can run any code, print `drive <f>: ok` or assert
+    protection ([Still exposed](base-judges-pr.md)). There a driver can run any code, print `drive <f>: ok` or assert
     less than its claim, as a test can; the reviewer checks its cases against the feature map. The
     runner owns what proofs match on: name and file checks before import, the contract check, the
     `ok` line only after `drive()` resolved, the exit code, and the removal of temp dirs.

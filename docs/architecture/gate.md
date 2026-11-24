@@ -1,4 +1,4 @@
-# Gate: Stage 0 and phases
+# Gate: Stage 0, phases, config paths and rule-table enforcers
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,

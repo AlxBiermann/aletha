@@ -40,8 +40,8 @@ Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_fla
 `ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
 exist only there); `tokens` has no data source (#256). They stay empty, and the text output ends
 with a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
-`ci_flaky_runs` ("Flake rate" below), `started_at`, `opened_at`, `lead_time_hours` ("Lead time"
-below) and `ci_minutes` ("CI minutes" below); the text then ends with
+`ci_flaky_runs` ([Flake rate](metrics-flake-rate.md)), `started_at`, `opened_at`, `lead_time_hours` ([Lead time](metrics-lead-time.md))
+and `ci_minutes` ([CI minutes](metrics-ci-minutes.md)); the text then ends with
 `not measured: tokens (no data source; see #256)`. Without it the output is as without a
 snapshot.
 
@@ -93,9 +93,9 @@ CSV contract of the summary; columns are never renamed, reordered or removed, on
     date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
 
 The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
-`ci_flaky_runs`, `flake_rate`; "Flake rate" below), lead time (`lead_time_n`,
-`lead_time_p50_hours`, `lead_time_p90_hours`; "Lead time" below) and CI minutes (`ci_minutes`,
-`ci_minutes_per_change`; "CI minutes" below), each filled with `--github`; `tokens_per_change`
+`ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)), lead time (`lead_time_n`,
+`lead_time_p50_hours`, `lead_time_p90_hours`; [Lead time](metrics-lead-time.md)) and CI minutes (`ci_minutes`,
+`ci_minutes_per_change`; [CI minutes](metrics-ci-minutes.md)), each filled with `--github`; `tokens_per_change`
 has no data source (#256). A ticket that fills a group sets its columns in `summaryRows`, its
 decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:` line
 (`SNAPSHOT_LINES` for a group a snapshot fills).
