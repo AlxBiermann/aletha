@@ -14,9 +14,10 @@ file, so an exception is always a change you merge.
 
 - New gate check `dead-code` (`tools/gate/checks/dead-code*.mjs`): parses every module of
   `packages/` and `tools/` with `ts.createSourceFile` (syntax only, nothing of the tree runs),
-  builds the import graph, and reports unused files, files only tests reach, unused exports,
-  exports only tests use, and modules with CommonJS exports it cannot judge. Type-only exports
-  count like values; a use inside the export's own declaration or in a comment does not count.
+  follows uses from each module's top-level code through declarations and imports, and reports
+  unused files, files only tests reach, unused exports, exports only tests use, and CommonJS
+  modules it cannot judge. Type-only exports count like values; recursion, cycles of dead code
+  and comments keep nothing alive.
 - Entry data `tools/gate/checks/dead-code.json`: analysed globs, skipped `tools/vendor/**`, and 36
   entries, each with a kind and a reason; a glob that matches no file is red. No inline ignore
   exists.
@@ -39,11 +40,15 @@ none
 
 - The ticket first named knip; it was replaced before `start` (in the ticket): knip 6.48.0 resolves
   to 62 packages, 44 of them per-platform native bindings, and loads tool configs through `jiti`.
-- Lenient by design: a name the module references outside the export's own declaration counts as
-  a use, without scope analysis, so a local variable of the same name in another function can hide
-  a dead export; the check never reports a live one.
-- An export only used by its own module is not reported (about 60 today, mostly types in function
-  signatures): the check is about dead code, not about `export` keywords.
+- Lenient where names repeat: a name referenced inside a declaration counts as a use of the
+  top-level declaration of that name, without scope analysis, so a local variable of the same
+  name can keep a dead export alive.
+- JSDoc is never read: an export that a `.mjs` file names only in a JSDoc type
+  (`@param {import("./x.mjs").Foo}`) is reported as unused. The ticket's "a type annotation keeps
+  it" holds for TypeScript types only; `tools/` is not type-checked, so its JSDoc types are
+  comments, and a comment must not keep code alive. None exists today.
+- An export used only by its own live code is not reported (about 60 today, mostly types in
+  function signatures): the check is about dead code, not about `export` keywords.
 - An export read only through a string (a generated script) needs a `public` entry, as the stub
   `gh` has.
 - Scope grew by `tools/gate/gate-json.test.mjs`: its rejecting case used `dead-code` as the name

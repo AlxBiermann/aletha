@@ -3,10 +3,13 @@
 //
 // Two sides: `prod` (every file but tests and test helpers) and `test` (`test` and `support`
 // entries). A file is live when an entry of its side reaches it through imports; a production
-// file only tests reach is dead. An export is live when its module uses it, a production file
-// imports it (through any chain of `export … from`), or, in a test-side file, any file imports
-// it. The exports of a `public` entry are read from outside the import graph (a package's API, a
-// module a generated script imports by URL) and are not judged.
+// file only tests reach is dead. Code is live per owner (a top-level declaration, see
+// dead-code-parse.mjs): the top-level statements of every reached file run, and so does whatever
+// live code references, within the module and through imports and re-exports. A cycle of
+// declarations nothing live reaches stays dead. An export is live when production code uses it,
+// or, in a test-side file, any code does; the exports of a `public` entry are read from outside
+// the import graph (a package's API, a module a generated script imports by URL), so they are
+// live and not judged.
 import { posix } from "node:path";
 import { firstMatch } from "../../lib/glob.mjs";
 
@@ -14,6 +17,7 @@ import { firstMatch } from "../../lib/glob.mjs";
 export const KINDS = ["public", "script", "test", "support", "importer"];
 const TEST_KINDS = ["test", "support"];
 const ROOT_KINDS = { prod: ["public", "script", "importer"], test: TEST_KINDS };
+const ROOT = "#root";
 
 const matches = (file, glob) => firstMatch(file, [glob], { caseSensitive: true }) !== null;
 
@@ -40,88 +44,94 @@ function resolverOf(facts, packages) {
   };
 }
 
-function specsOf(fileFacts) {
-  return [
-    ...fileFacts.imports.map((record) => record.spec),
-    ...fileFacts.reexports.map((reexport) => reexport.spec),
-    ...fileFacts.stars,
-  ];
-}
-
-/** The files reachable from `roots` through imports and re-exports. */
-function reachable(roots, facts, resolve) {
+/** Breadth-first closure of `roots` under `next(item)`. */
+function closure(roots, next) {
   const seen = new Set(roots);
   const queue = [...roots];
   while (queue.length > 0) {
-    const file = queue.pop();
-    const targets = specsOf(facts.get(file)).map((spec) => resolve(file, spec));
-    for (const target of targets.filter((t) => t !== null && !seen.has(t))) {
-      seen.add(target);
-      queue.push(target);
+    for (const item of next(queue.pop())) {
+      if (seen.has(item)) continue;
+      seen.add(item);
+      queue.push(item);
     }
   }
   return seen;
 }
 
-/** Marks uses per side: `uses[side]` maps a file to the export names that side reads. */
-function useMarker(facts, resolve) {
-  const uses = { prod: new Map(), test: new Map() };
-  const seen = new Set();
-  const mark = (file, name, side) => {
-    const key = `${side}\0${file}\0${name}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    uses[side].set(file, (uses[side].get(file) ?? new Set()).add(name));
-    const fileFacts = facts.get(file);
-    for (const reexport of fileFacts.reexports.filter((r) => r.as === name)) {
-      const target = resolve(file, reexport.spec);
-      if (target !== null) mark(target, reexport.from, side);
-    }
-    if (fileFacts.exports.has(name)) return;
-    for (const target of fileFacts.stars.map((spec) => resolve(file, spec))) {
-      if (target !== null) mark(target, name, side);
-    }
+const nodeKey = (file, local) => `${file}\0${local}`;
+
+/** The use graph over owners: `node(file, local)`, `allNodes(file)` and `edges(node)`. */
+function useGraph(facts, resolve) {
+  const node = (file, local) => nodeKey(file, facts.get(file).declarations.get(local) ?? local);
+  const viaStars = (file, step) =>
+    facts.get(file).stars.flatMap((spec) => {
+      const target = resolve(file, spec);
+      return target === null ? [] : step(target);
+    });
+  const exportNodes = (file, name, seen = new Set()) => {
+    if (seen.has(file)) return [];
+    seen.add(file);
+    const entry = facts.get(file).exports.get(name);
+    if (entry) return [node(file, entry.local)];
+    return viaStars(file, (target) => exportNodes(target, name, seen));
   };
-  const markAll = (file, side, visited = new Set()) => {
-    if (visited.has(file)) return;
-    visited.add(file);
-    for (const name of facts.get(file).exports.keys()) mark(file, name, side);
-    for (const target of facts.get(file).stars.map((spec) => resolve(file, spec))) {
-      if (target !== null) markAll(target, side, visited);
-    }
+  const allNodes = (file, seen = new Set()) => {
+    if (seen.has(file)) return [];
+    seen.add(file);
+    const own = [...facts.get(file).exports.values()].map((entry) => node(file, entry.local));
+    return [...own, ...viaStars(file, (target) => allNodes(target, seen))];
   };
-  return { uses, mark, markAll };
+  const into = (file, spec, name) => {
+    const target = resolve(file, spec);
+    if (target === null) return [];
+    return name === null || name === "*" ? allNodes(target) : exportNodes(target, name);
+  };
+  return { node, allNodes, edges: (key) => edgesOf(key, { facts, node, into }) };
 }
 
-/** Every use in the tree, per side. */
-function usesOf(facts, entries, resolve) {
-  const { uses, mark, markAll } = useMarker(facts, resolve);
-  const markImport = (file, record, side) => {
-    const target = resolve(file, record.spec);
-    if (target === null) return;
-    if (record.all) markAll(target, side);
-    else for (const name of record.names) mark(target, name, side);
-  };
-  for (const [file, fileFacts] of facts) {
-    const side = sideOf(file, entries);
-    if (kindOf(file, entries) === "public") markAll(file, "prod");
-    for (const record of fileFacts.imports) markImport(file, record, side);
+/** What owner, import binding or re-export `key` uses. */
+function edgesOf(key, { facts, node, into }) {
+  const [file, local] = key.split("\0");
+  const fileFacts = facts.get(file);
+  if (local.startsWith("#re:")) {
+    const reexport = fileFacts.reexports.find((r) => r.as === local.slice(4));
+    return into(file, reexport.spec, reexport.from);
   }
-  return uses;
+  if (local.startsWith("#*"))
+    return into(file, fileFacts.namespaceExports.get(local.slice(2)), null);
+  const binding = fileFacts.bindings.get(local);
+  if (binding) return into(file, binding.spec, binding.name);
+  const owner = fileFacts.owners.get(local);
+  return owner ? ownerEdges(file, owner, { fileFacts, node, into }) : [];
+}
+
+function ownerEdges(file, owner, { fileFacts, node, into }) {
+  const known = (name) => fileFacts.declarations.has(name) || fileFacts.bindings.has(name);
+  const member = ({ local, name }) => {
+    const binding = fileFacts.bindings.get(local);
+    if (binding?.name === "*") return into(file, binding.spec, name);
+    return known(local) ? [node(file, local)] : [];
+  };
+  return [
+    ...[...owner.refs].filter(known).map((name) => node(file, name)),
+    ...owner.members.flatMap(member),
+    ...owner.dynamics.flatMap((loaded) => into(file, loaded.spec, loaded.name)),
+  ];
 }
 
 /** The finding for export `name` of `file`, or null when it is live. */
-function exportFinding({ file, name, entry, side }, uses) {
-  const usedBy = (by) => uses[by].get(file)?.has(name) === true;
-  if (usedBy("prod") || (side === "test" && usedBy("test"))) return null;
+function exportFinding({ file, name, entry, side }, context) {
+  const key = context.graph.node(file, entry.local);
+  const live = (by) => context.live[by].has(key);
+  if (live("prod") || (side === "test" && live("test"))) return null;
   const at = `${file}:${String(entry.line)}: export ${name}`;
-  return usedBy("test")
+  return live("test")
     ? `${at} is used only by tests: delete it with its tests, or use it`
     : `${at} is unused: delete it, or use it`;
 }
 
 function fileFindings(file, context) {
-  const { facts, entries, reach, uses } = context;
+  const { facts, entries, reach } = context;
   const side = sideOf(file, entries);
   if (!reach.prod.has(file) && !reach.test.has(file)) {
     return [`${file}: unused file, no entry point reaches it: delete it, or import it`];
@@ -133,12 +143,12 @@ function fileFindings(file, context) {
   const fileFacts = facts.get(file);
   const commonJs = fileFacts.commonJs
     ? [
-        `${file}: assigns module.exports or exports.x, which dead-code cannot judge: write it as an ES module`,
+        `${file}: is CommonJS (.cjs, .cts or module.exports), which dead-code cannot judge: write it as an ES module`,
       ]
     : [];
-  const exports = [...fileFacts.exports]
-    .filter(([, entry]) => !entry.usedLocally)
-    .map(([name, entry]) => exportFinding({ file, name, entry, side }, uses));
+  const exports = [...fileFacts.exports].map(([name, entry]) =>
+    exportFinding({ file, name, entry, side }, context),
+  );
   return [...commonJs, ...exports.filter((finding) => finding !== null)];
 }
 
@@ -158,19 +168,35 @@ function dataFindings(data, files, dataFile) {
   return [...stale, ...misplaced];
 }
 
+/** Reached files and live code per side. */
+function liveness(facts, entries, resolve) {
+  const rootsOf = (kinds) => [...facts.keys()].filter((f) => kinds.includes(kindOf(f, entries)));
+  const loads = (file) =>
+    facts
+      .get(file)
+      .specs.map((spec) => resolve(file, spec))
+      .filter((target) => target !== null);
+  const reach = {
+    prod: closure(rootsOf(ROOT_KINDS.prod), loads),
+    test: closure(rootsOf(ROOT_KINDS.test), loads),
+  };
+  const graph = useGraph(facts, resolve);
+  const publicExports = rootsOf(["public"]).flatMap((file) => graph.allNodes(file));
+  const runs = (side) => [...reach[side]].map((file) => nodeKey(file, ROOT));
+  const live = {
+    prod: closure([...runs("prod"), ...publicExports], graph.edges),
+    test: closure(runs("test"), graph.edges),
+  };
+  return { reach, graph, live };
+}
+
 /**
  * The findings, sorted: `facts` maps every analysed and importer file to its module facts,
  * `packages` a package name to its entry file, `files` lists every code file git lists.
  */
 export function deadCodeFindings({ facts, data, packages, files }, dataFile) {
   const entries = data.entries;
-  const resolve = resolverOf(facts, packages);
-  const rootsOf = (kinds) => [...facts.keys()].filter((f) => kinds.includes(kindOf(f, entries)));
-  const reach = {
-    prod: reachable(rootsOf(ROOT_KINDS.prod), facts, resolve),
-    test: reachable(rootsOf(ROOT_KINDS.test), facts, resolve),
-  };
-  const context = { facts, entries, reach, uses: usesOf(facts, entries, resolve) };
+  const context = { facts, entries, ...liveness(facts, entries, resolverOf(facts, packages)) };
   const judged = [...facts.keys()].filter((file) => isAnalysed(file, data)).sort();
   return [
     ...dataFindings(data, files, dataFile),

@@ -1,18 +1,27 @@
 // What the `dead-code` check (dead-code.mjs) reads from one module, by syntax only: the caller
 // passes the TypeScript module (`ts`) and the file's text, `ts.createSourceFile` parses it, and
-// nothing of the file runs. Comments, JSDoc included, are never read: a comment cannot keep an
-// export alive. Pure.
+// nothing of the file runs. Comments, JSDoc included, are never read: a comment cannot keep code
+// alive. Pure.
 //
-// The facts of a module:
-// - `exports`: name → `{ line, usedLocally }`; `usedLocally` when the module references the
-//   export's binding outside the binding's own top-level declaration (a recursive call or a
-//   self-referencing type does not count; a re-export or an anonymous default has no binding).
-// - `imports`: `{ spec, names, all }` per import; `all` when every export of `spec` may be read
-//   (`import("…")`, `require("…")`, `export * as`, a namespace used other than as `ns.x`).
-// - `reexports`: `{ spec, from, as }` per name of `export { from as as } from spec`.
-// - `stars`: the specifiers of `export * from`.
-// - `commonJs`: whether the module assigns `module.exports` or `exports.x`, exports this parser
-//   does not track.
+// A module is a set of owners: each top-level declaration (one per binding name; the declarators
+// of one destructuring share one), `#default` for an anonymous `export default`, and `#root` for
+// every other top-level statement, which runs when the module is loaded. Each owner records what
+// its code references, so dead-code-graph.mjs can follow uses from declaration to declaration
+// across modules and find code that only dead code uses. The facts:
+// - `exports`: name → `{ line, local }`; `local` names an owner or an import binding, `#re:<name>`
+//   for `export { … } from`, `#*<name>` for `export * as <name> from`.
+// - `declarations`: binding name → its owner.
+// - `owners`: owner → `{ refs, members, dynamics }`: the names it references, `x.y` reads
+//   (`{ local, name }`), and `import("…")`/`require("…")`/import types (`{ spec, name }`, `name`
+//   null for every export).
+// - `bindings`: import binding → `{ spec, name }` (`default`, the imported name, or `*`).
+// - `reexports` (`{ spec, from, as }`), `namespaceExports` (name → spec), `stars` (specs).
+// - `specs`: every specifier the module loads, for file reachability.
+// - `commonJs`: the module is CommonJS by its extension (`.cjs`, `.cts`) or reads `module.exports`;
+//   CommonJS exports are not tracked.
+
+const ROOT = "#root";
+const DEFAULT = "#default";
 
 function lineOf(sourceFile, node) {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
@@ -30,32 +39,18 @@ function bindingNames(ts, name) {
     .flatMap((element) => bindingNames(ts, element.name));
 }
 
-/**
- * The span of each top-level binding's own declaration: the statement (with its leading comments),
- * or, in a statement declaring several variables, that variable's declarator.
- */
-function declarationSpans(ts, statement, spans) {
-  if (ts.isVariableStatement(statement)) {
-    const { declarations } = statement.declarationList;
-    for (const declaration of declarations) {
-      const node = declarations.length === 1 ? statement : declaration;
-      for (const name of bindingNames(ts, declaration.name)) spans.set(name, [node.pos, node.end]);
-    }
-  } else if (statement.name && ts.isIdentifier(statement.name)) {
-    spans.set(statement.name.text, [statement.pos, statement.end]);
-  }
-}
-
-function importFacts(ts, statement, facts, namespaces) {
-  const record = { spec: statement.moduleSpecifier.text, names: [], all: false };
+function importFacts(ts, statement, facts) {
+  const spec = statement.moduleSpecifier.text;
+  facts.specs.push(spec);
   const clause = statement.importClause;
-  if (clause?.name) record.names.push("default");
+  if (clause?.name) facts.bindings.set(clause.name.text, { spec, name: "default" });
   const bindings = clause?.namedBindings;
-  if (bindings && ts.isNamedImports(bindings)) {
-    record.names.push(...bindings.elements.map((s) => (s.propertyName ?? s.name).text));
+  if (bindings && ts.isNamespaceImport(bindings)) {
+    facts.bindings.set(bindings.name.text, { spec, name: "*" });
   }
-  if (bindings && ts.isNamespaceImport(bindings)) namespaces.set(bindings.name.text, record);
-  facts.imports.push(record);
+  for (const s of bindings && ts.isNamedImports(bindings) ? bindings.elements : []) {
+    facts.bindings.set(s.name.text, { spec, name: (s.propertyName ?? s.name).text });
+  }
 }
 
 /** `export { a, b as c }` (`spec` null) or `export { a, b as c } from spec`. */
@@ -63,54 +58,72 @@ function exportListFacts(clause, spec, facts, sourceFile) {
   for (const specifier of clause.elements) {
     const as = specifier.name.text;
     const from = (specifier.propertyName ?? specifier.name).text;
-    const line = lineOf(sourceFile, specifier);
     if (spec !== null) facts.reexports.push({ spec, from, as });
-    facts.exports.set(as, { line, local: spec === null ? from : null });
+    const local = spec === null ? from : `#re:${as}`;
+    facts.exports.set(as, { line: lineOf(sourceFile, specifier), local });
   }
 }
 
 function exportDeclarationFacts(ts, statement, facts, sourceFile) {
   const spec = statement.moduleSpecifier?.text ?? null;
+  if (spec !== null) facts.specs.push(spec);
   const clause = statement.exportClause;
   if (!clause) {
     // `export * from spec`: the only export declaration without a clause.
     facts.stars.push(spec);
   } else if (ts.isNamespaceExport(clause)) {
-    // `export * as ns from spec`.
-    facts.exports.set(clause.name.text, { line: lineOf(sourceFile, statement), local: null });
-    facts.imports.push({ spec, names: [], all: true });
+    const name = clause.name.text;
+    facts.namespaceExports.set(name, spec);
+    facts.exports.set(name, { line: lineOf(sourceFile, statement), local: `#*${name}` });
   } else {
     exportListFacts(clause, spec, facts, sourceFile);
   }
 }
 
-function exportedDeclarationFacts(ts, statement, facts, sourceFile) {
+/** The owner of each part of a top-level statement: `[[node, owner, names]]`. */
+function ownedParts(ts, statement) {
   if (ts.isVariableStatement(statement)) {
-    for (const declaration of statement.declarationList.declarations) {
-      const line = lineOf(sourceFile, declaration);
-      for (const name of bindingNames(ts, declaration.name)) {
-        facts.exports.set(name, { line, local: name });
-      }
-    }
-    return;
+    return statement.declarationList.declarations.map((declaration) => {
+      const names = bindingNames(ts, declaration.name);
+      return [declaration, names[0], names];
+    });
   }
-  const local = statement.name && ts.isIdentifier(statement.name) ? statement.name.text : null;
-  const name = hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? "default" : local;
-  if (name !== null) facts.exports.set(name, { line: lineOf(sourceFile, statement), local });
+  if (ts.isExportAssignment(statement)) return [[statement, DEFAULT, []]];
+  const named = statement.name && ts.isIdentifier(statement.name);
+  if (named) return [[statement, statement.name.text, [statement.name.text]]];
+  const anonymousDefault = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+  return [[statement, anonymousDefault ? DEFAULT : ROOT, []]];
 }
 
-function statementFacts(ts, statement, facts, context) {
-  const { sourceFile, namespaces, spans } = context;
-  declarationSpans(ts, statement, spans);
-  if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-    importFacts(ts, statement, facts, namespaces);
-  } else if (ts.isExportDeclaration(statement)) {
-    exportDeclarationFacts(ts, statement, facts, sourceFile);
-  } else if (ts.isExportAssignment(statement)) {
-    facts.exports.set("default", { line: lineOf(sourceFile, statement), local: null });
-  } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
-    exportedDeclarationFacts(ts, statement, facts, sourceFile);
+/** Declarations, exported declarations and the owner of each part of `statement`. */
+function declarationFacts(ts, statement, facts, sourceFile) {
+  const exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
+  const isDefault = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+  const parts = ownedParts(ts, statement);
+  for (const [node, owner, names] of parts) {
+    for (const name of names) facts.declarations.set(name, owner);
+    if (exported && !isDefault) {
+      for (const name of names)
+        facts.exports.set(name, { line: lineOf(sourceFile, node), local: name });
+    }
   }
+  if (isDefault || ts.isExportAssignment(statement)) {
+    facts.exports.set("default", { line: lineOf(sourceFile, statement), local: parts[0][1] });
+  }
+  return parts;
+}
+
+/** The first pass: imports, exports, declarations; returns the parts to visit with their owner. */
+function statementFacts(ts, statement, facts, sourceFile) {
+  if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+    importFacts(ts, statement, facts);
+    return [];
+  }
+  if (ts.isExportDeclaration(statement)) {
+    exportDeclarationFacts(ts, statement, facts, sourceFile);
+    return [];
+  }
+  return declarationFacts(ts, statement, facts, sourceFile);
 }
 
 /** Whether identifier `node` names something rather than referencing it. */
@@ -121,16 +134,21 @@ function isNameOnly(ts, node) {
   return ts.isQualifiedName(parent) && parent.right === node;
 }
 
-/** A use of namespace import `record` at identifier `node`: `ns.x` reads `x`, anything else all. */
-function namespaceUse(ts, node, record) {
+/** The property `x.y` or `X.Y` reads of identifier `node`, or null. */
+function memberName(ts, node) {
   const parent = node.parent;
-  if (ts.isPropertyAccessExpression(parent) && parent.expression === node) {
-    record.names.push(parent.name.text);
-  } else if (ts.isQualifiedName(parent) && parent.left === node) {
-    record.names.push(parent.right.text);
-  } else {
-    record.all = true;
-  }
+  if (ts.isPropertyAccessExpression(parent) && parent.expression === node) return parent.name.text;
+  if (ts.isQualifiedName(parent) && parent.left === node) return parent.right.text;
+  return null;
+}
+
+/** `import("./x").T` and `typeof import("./x")` in a type. */
+function typeImport(ts, node) {
+  const argument = node.argument;
+  if (!ts.isLiteralTypeNode(argument) || !ts.isStringLiteral(argument.literal)) return null;
+  let qualifier = node.qualifier;
+  while (qualifier && ts.isQualifiedName(qualifier)) qualifier = qualifier.left;
+  return { spec: argument.literal.text, name: qualifier ? qualifier.text : null };
 }
 
 /** `import("…")` and `require("…")` with a string literal: every export may be read. */
@@ -140,50 +158,34 @@ function callImport(ts, node) {
   const callee = node.expression;
   const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
   const isRequire = ts.isIdentifier(callee) && callee.text === "require";
-  return isImport || isRequire ? { spec: first.text, names: [], all: true } : null;
+  return isImport || isRequire ? { spec: first.text, name: null } : null;
 }
 
-/** `import("./x").T` and `typeof import("./x")` in a type. */
-function typeImport(ts, node) {
-  const argument = node.argument;
-  if (!ts.isLiteralTypeNode(argument) || !ts.isStringLiteral(argument.literal)) return null;
-  let qualifier = node.qualifier;
-  while (qualifier && ts.isQualifiedName(qualifier)) qualifier = qualifier.left;
-  const names = qualifier ? [qualifier.text] : [];
-  return { spec: argument.literal.text, names, all: names.length === 0 };
+/** What `node` loads by specifier, or null. */
+function dynamicImport(ts, node) {
+  if (ts.isImportTypeNode(node)) return typeImport(ts, node);
+  return ts.isCallExpression(node) ? callImport(ts, node) : null;
 }
 
-/** `module.exports = …`, `module.exports.x = …` or `exports.x = …`. */
-function isCommonJsExport(ts, node) {
-  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
-    return false;
-  }
-  const text = ts.isPropertyAccessExpression(node.left) ? node.left.getText() : "";
-  return /^(?:module\.exports|exports\.[\w$]+|module\.exports\.[\w$]+)$/.test(text);
-}
-
-function identifierFacts(ts, node, refs, namespaces) {
+function identifierFacts(ts, node, owner, facts) {
   if (isNameOnly(ts, node)) return;
-  const positions = refs.get(node.text);
-  if (positions) positions.push(node.end);
-  else refs.set(node.text, [node.end]);
-  const record = namespaces.get(node.text);
-  if (record) namespaceUse(ts, node, record);
+  const member = memberName(ts, node);
+  if (node.text === "module" && member === "exports") facts.commonJs = true;
+  if (member === null) owner.refs.add(node.text);
+  else owner.members.push({ local: node.text, name: member });
 }
 
-function nodeFacts(ts, node, facts, context) {
-  if (ts.isIdentifier(node)) identifierFacts(ts, node, context.refs, context.namespaces);
-  if (isCommonJsExport(ts, node)) facts.commonJs = true;
-  const found = ts.isCallExpression(node)
-    ? callImport(ts, node)
-    : ts.isImportTypeNode(node) && typeImport(ts, node);
-  if (found) facts.imports.push(found);
-}
-
-/** Whether `local` is referenced outside its own declaration span. */
-function usedOutside(local, { refs, spans }) {
-  const [start, end] = spans.get(local) ?? [-1, -1];
-  return (refs.get(local) ?? []).some((at) => at <= start || at > end);
+function visitOwned(ts, root, owner, facts) {
+  const visit = (node) => {
+    if (ts.isIdentifier(node)) identifierFacts(ts, node, owner, facts);
+    const loaded = dynamicImport(ts, node);
+    if (loaded) {
+      owner.dynamics.push(loaded);
+      facts.specs.push(loaded.spec);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
 }
 
 /** The script kind of `file` by its extension: `.ts`, `.mts`, `.cts`, `.tsx`, `.jsx`, else JS. */
@@ -193,20 +195,37 @@ function scriptKind(ts, file) {
   return file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.JS;
 }
 
+function emptyFacts() {
+  return {
+    exports: new Map(),
+    declarations: new Map(),
+    owners: new Map(),
+    bindings: new Map(),
+    reexports: [],
+    namespaceExports: new Map(),
+    stars: [],
+    specs: [],
+    commonJs: false,
+  };
+}
+
 /** The facts of module `file` (repo-relative) with source `text`; see the header. */
 export function moduleFacts(ts, file, text) {
-  const kind = scriptKind(ts, file);
-  const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const facts = { exports: new Map(), imports: [], reexports: [], stars: [], commonJs: false };
-  const context = { sourceFile, namespaces: new Map(), spans: new Map(), refs: new Map() };
-  for (const statement of sourceFile.statements) statementFacts(ts, statement, facts, context);
-  const visit = (node) => {
-    nodeFacts(ts, node, facts, context);
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  for (const [name, { line, local }] of facts.exports) {
-    facts.exports.set(name, { line, usedLocally: local !== null && usedOutside(local, context) });
+  const sourceFile = ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind(ts, file),
+  );
+  const facts = emptyFacts();
+  facts.commonJs = /\.c[jt]s$/.test(file);
+  const parts = sourceFile.statements.flatMap((s) => statementFacts(ts, s, facts, sourceFile));
+  facts.owners.set(ROOT, { refs: new Set(), members: [], dynamics: [] });
+  for (const [node, name] of parts) {
+    if (!facts.owners.has(name))
+      facts.owners.set(name, { refs: new Set(), members: [], dynamics: [] });
+    visitOwned(ts, node, facts.owners.get(name), facts);
   }
   return facts;
 }

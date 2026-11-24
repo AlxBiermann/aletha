@@ -154,9 +154,9 @@ describe("dead-code: exports", () => {
 
   it("reads import(), require() and import types as uses", () => {
     const tree = {
-      "tools/run.mjs": 'await import("./lib/d.mjs");\nrequire("./lib/r.cjs");\n',
+      "tools/run.mjs": 'await import("./lib/d.mjs");\nrequire("./lib/r.mjs");\n',
       "tools/lib/d.mjs": "export const d = 1;\n",
-      "tools/lib/r.cjs": "const r = 1;\nconsole.log(r);\n",
+      "tools/lib/r.mjs": "export const r = 1;\n",
       "packages/cli/src/bin.ts": 'let x: import("./t.ts").T | undefined;\nconsole.log(x);\n',
       "packages/cli/src/t.ts": "export type T = string;\nexport type U = number;\n",
     };
@@ -184,18 +184,41 @@ describe("dead-code: exports", () => {
     ]);
   });
 
-  it("counts a use by a sibling declarator of the same statement", () => {
-    const tree = { "tools/run.mjs": "export const a = 1,\n  b = a;\n" };
-    expect(findings(tree)).toEqual(["tools/run.mjs:2: export b is unused: delete it, or use it"]);
+  it("follows uses from declaration to declaration, from the module's top-level code", () => {
+    const tree = { "tools/run.mjs": "export const a = 1,\n  b = a;\nconsole.log(b);\n" };
+    expect(findings(tree)).toEqual([]);
+    expect(findings({ "tools/run.mjs": "export const a = 1,\n  b = a;\n" })).toEqual([
+      "tools/run.mjs:1: export a is unused: delete it, or use it",
+      "tools/run.mjs:2: export b is unused: delete it, or use it",
+    ]);
   });
 
-  it("rejects a module with CommonJS exports, which it cannot judge", () => {
+  it("rejects exports that only a cycle of dead code uses, within a module and across modules", () => {
     const tree = {
-      "tools/run.mjs": 'require("./lib/c.cjs");\n',
-      "tools/lib/c.cjs": "module.exports = { a: 1 };\nexports.b = 2;\n",
+      "tools/run.mjs": 'import "./lib/cycle.mjs";\nimport "./lib/other.mjs";\n',
+      "tools/lib/cycle.mjs":
+        'import { deadD } from "./other.mjs";\nexport function deadA() {\n  return keepA;\n}\nfunction keepA() {\n  return deadA;\n}\nexport const deadB = () => deadC;\nexport const deadC = () => deadB;\nexport const deadE = () => deadD;\n',
+      "tools/lib/other.mjs":
+        'import { deadE } from "./cycle.mjs";\nexport const deadD = () => deadE;\n',
     };
     expect(findings(tree)).toEqual([
-      "tools/lib/c.cjs: assigns module.exports or exports.x, which dead-code cannot judge: write it as an ES module",
+      "tools/lib/cycle.mjs:2: export deadA is unused: delete it, or use it",
+      "tools/lib/cycle.mjs:8: export deadB is unused: delete it, or use it",
+      "tools/lib/cycle.mjs:9: export deadC is unused: delete it, or use it",
+      "tools/lib/cycle.mjs:10: export deadE is unused: delete it, or use it",
+      "tools/lib/other.mjs:2: export deadD is unused: delete it, or use it",
+    ]);
+  });
+
+  it("rejects a CommonJS module, which it cannot judge: by extension or by module.exports", () => {
+    const tree = {
+      "tools/run.mjs": 'require("./lib/c.cjs");\nrequire("./lib/m.js");\n',
+      "tools/lib/c.cjs": 'exports["deadE"] = 2;\n',
+      "tools/lib/m.js": "Object.assign(module.exports, { a: 1 });\n",
+    };
+    expect(findings(tree)).toEqual([
+      "tools/lib/c.cjs: is CommonJS (.cjs, .cts or module.exports), which dead-code cannot judge: write it as an ES module",
+      "tools/lib/m.js: is CommonJS (.cjs, .cts or module.exports), which dead-code cannot judge: write it as an ES module",
     ]);
   });
 

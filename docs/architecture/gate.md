@@ -11,15 +11,17 @@
   tree's `node_modules` (`ts.createSourceFile`: syntax only, no program, nothing of the tree runs,
   so phase `static`) and builds the import graph itself. knip was not taken: 6.48.0 resolves to 62
   packages (44 of them per-platform native bindings of `oxc-parser` and `oxc-resolver`) and loads
-  tool configs through `jiti`; dependency-cruiser sees files but not imported names. A named,
-  default or type-only import marks its name; `ns.x` of a namespace import marks `x`, any other
-  use of `ns` all; `import()`, `require()` and `export * as` mark all; `export … from` and
-  `export *` pass a use on. An export its own module references outside the export's own
-  declaration is live (recursion and self-referencing types do not count); comments, JSDoc
-  included, are never read, so no comment keeps an export alive. One only test files import is
-  dead ("used only by tests"), and so is a production file only tests reach. Type-only exports
-  count like values. A module that assigns `module.exports` or `exports.x` is red: those exports
-  are not tracked. What runs on its own is data, once, with a reason each:
+  tool configs through `jiti`; dependency-cruiser sees files but not imported names. Liveness is
+  followed per top-level declaration: the top-level statements of every reached file run, and
+  whatever live code references is live, within its module and through imports (`ns.x` of a
+  namespace import reads `x`, any other use of `ns` all; `import()`, `require()` and
+  `export * as` read all; `export … from` and `export *` pass a use on). So recursion,
+  self-referencing types and cycles of dead declarations, within a module or across modules, keep
+  nothing alive; comments, JSDoc included, are never read. An export production code does not
+  reach is dead; one only tests reach is "used only by tests", and a production file only tests
+  reach is dead too. Type-only exports count like values. A CommonJS module (`.cjs`, `.cts`, or
+  one that reads `module.exports`) is red: its exports are not tracked. What runs on its own is
+  data, once, with a reason each:
   `tools/gate/checks/dead-code.json` (protected) lists the analysed globs, the skipped ones
   (`tools/vendor/**`), and the entries by kind: `public` (exports read from outside the graph and
   not judged: each package's `src/index.ts`, #292; the tracker tests' stub `gh`), `script` (the
