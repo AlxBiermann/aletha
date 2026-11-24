@@ -83,12 +83,12 @@
     workflows as GitHub does (`tools/ci/workflow-sim.mjs`, `workflow-expr.mjs`,
     `workflow-yaml.mjs`; no YAML dependency, the `actions-pinned` grammar keeps the files simple):
 
-    | `gate.yml` run          | `gate` | `gate-exec` | `workflow-lint` | `main-red`             |
-    | ----------------------- | ------ | ----------- | --------------- | ---------------------- |
-    | pull request            | runs   | runs        | runs            | never                  |
-    | push to `main`          | runs   | skipped     | skipped         | when `gate` fails      |
-    | dispatch on `main`      | runs   | runs        | runs            | when any of them fails |
-    | dispatch on another ref | runs   | runs        | runs            | never                  |
+    | `gate.yml` run          | `gate` | `gate-exec` | `evidence-link`              | `workflow-lint` | `main-red`             |
+    | ----------------------- | ------ | ----------- | ---------------------------- | --------------- | ---------------------- |
+    | pull request            | runs   | runs        | runs (this repository's PRs) | runs            | never                  |
+    | push to `main`          | runs   | skipped     | skipped                      | skipped         | when `gate` fails      |
+    | dispatch on `main`      | runs   | runs        | skipped                      | runs            | when any of them fails |
+    | dispatch on another ref | runs   | runs        | skipped                      | runs            | never                  |
 
     A push to `main` runs only the static `gate`: the ruleset requires a branch that is up to date
     with `main` and merges by squash, so the merge commit's tree is the PR head's, which
@@ -106,6 +106,29 @@
     `gate-exec` checks out the branch by name (`github.ref`), so `rerun --check` re-runs the proofs
     of a ticket branch and re-runs nothing on any other. Pushes and dispatched runs are
     separate concurrency groups (`gate-<event>-<ref>`), so a merge does not cancel the owner's run.
+    **`evidence-link` (#241)** comments the evidence page `gate-exec` uploaded
+    ([Evidence page in CI](evidence.md)). It needs `gate-exec`, runs unless the run was cancelled
+    (so a head whose `gate-exec` failed also updates the comment), only on `pull_request` from
+    this repository (`head.repo.full_name == github.repository`: a fork PR gets no comment; a
+    dispatch has no pull request, so its `if:` reads none), and is not a required check: a failed
+    comment blocks no merge, and `main-red` does not need it. It is the only job of a
+    pull-request run with a write permission (`pull-requests: write`, beside `contents: read`;
+    `main-red`'s `issues: write` runs on `main` only) and runs no PR code: like `gate`, it checks
+    out the default branch's tip, sparse (`/tools/ci/` and `/.nvmrc`), into `base/`, and never
+    the PR head. What it gets is data: `page-url` comes out of `gate-exec`, which ran PR code, so
+    `tools/ci/evidence-comment.mjs` (Node builtins only) refuses any URL other than
+    `https://github.com/<repo>/actions/runs/<this run id>/artifacts/<digits>` and any head SHA (from
+    the event payload) other than 40 hex digits, and builds the comment from the run id, the
+    artifact id and the head SHA only; values reach `run:` only through `env`, and nothing from
+    the page or the artifact is read or executed. `pull_request` and not `workflow_run` or
+    `pull_request_target`: the job reads the upload's output directly, in the same run, with no
+    artifact lookup. What it does not stop: on `pull_request` the job's definition comes from the
+    PR's merge commit, so a same-repository PR that edits `gate.yml` runs its own version with this
+    token before anyone merges it. Whoever can push such a branch already has write access here
+    (and could add any workflow); a fork PR's token is read-only and the job is skipped for it.
+    While `evidence-comment.mjs` is not on the default branch (the runs of #241's own PR) the job
+    prints a notice and exits 0. `tools/ci/workflows.test.mjs` holds its row of the table and
+    fails on a copy that comments on forks, on a dispatch, or not after a failed `gate-exec`.
     Measured on 2026-11-23 (138 `gate.yml` runs, each job's duration rounded up to whole minutes
     as GitHub bills it): a successful push run took 8.3 billed minutes on average (`gate-exec`
     4.8, `gate` 1.5, `audit` 1, `workflow-lint` 1) and now takes `gate`'s 1.5; a pull-request run

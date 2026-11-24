@@ -85,6 +85,43 @@
   without ANSI codes. The bundle layout and its validation live only in
   `tools/lib/evidence-bundle.mjs`; the evidence tool, the gate check and `ticket.mjs coverage` all
   read bundles through it. `GITHUB_HEAD_REF` names the branch only when `GITHUB_ACTIONS=true`.
+- **Evidence page in CI (#241, V-5).** After the evidence re-run, whose proofs wrote their media
+  again at the registered paths, `gate-exec`'s step `Evidence page` runs
+  `node packages/cli/src/bin.ts evidence page` (#240) wherever the job runs (pull requests and
+  dispatched runs, never a push to `main`) and fails closed: it passes on exactly three outcomes,
+  exit 0 with `page: <path>` under `.trellis/.cache/evidence/<N>/`, exit 0 with `page: none (…)`
+  (no proof registered media, the common case), and the not-on-a-ticket-branch refusal (a PR from
+  another branch, or a dispatch on `main`, which the re-run passes the same way). Any other output
+  fails `gate-exec`, so the caps of the two earlier slices hold through the product command's own
+  refusal: 25 MiB per registered file (`trellis evidence artifacts`, #239, checked again at build
+  time) and 50 MiB of embedded files per page (#240), counted before base64. Only when a path was
+  printed, `actions/upload-artifact` (v7, pinned) uploads that one HTML file unzipped
+  (`archive: false`, so the artifact is named after the file), kept 30 days, with
+  `include-hidden-files` (the path lies under `.trellis/.cache/`) and `overwrite` (a re-run
+  attempt replaces its first attempt's page); a failed upload turns `gate-exec` red. A dispatched
+  run of a ticket branch keeps the page in that run's artifacts. The job's output `page-url` is
+  the upload's `artifact-url`, empty without a page. The job keeps `contents: read` and no token
+  reaches a `run:` step: the upload authenticates with the runner's runtime token
+  (`ACTIONS_RUNTIME_TOKEN`), which the runner gives to actions only, and an upload from a private
+  repository needs no other permission
+  ([actions/upload-artifact#197](https://github.com/actions/upload-artifact/issues/197#issuecomment-3154708082)).
+  **Still exposed:** a proof process left running after the re-run could read that token from the
+  upload action's process and add or overwrite artifacts and cache entries of this run. That is
+  the exposure `setup-node`'s cache save after the proofs already has, and the page is PR-produced
+  evidence anyway, trusted by nobody. **The PR comment.** On a pull request of this repository the
+  job `evidence-link` (permissions and trust in [Which event runs which job](security-checks.md))
+  keeps one comment of `github-actions[bot]` that starts with the marker
+  `<!-- trellis:evidence-page -->` and links the artifact with the head's short SHA and the
+  retention; it is found by marker and author and updated in place on every run, created only
+  when there is a page, so a PR without media never gets one; with no page an existing comment
+  is edited to say that `gate-exec` uploaded none for that head. A comment, not the PR body:
+  `gate.yml` runs on `edited`, so a body edit would restart `gate` and `gate-exec`, whose new
+  artifact would need another edit. **Clicks:** GitHub serves an unzipped artifact itself
+  ([changelog 2026-02-26](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts)),
+  so the comment's link should open the page and the browser's player plays the video (two
+  clicks); not yet measured: no PR with media has run since #241, and no Actions run before
+  2026-12-01 ([Actions out of minutes](actions-out-of-minutes.md)). The owner records the count
+  here on the first one.
 - **Frozen proof criteria.** The agent that must meet the criteria may not change them silently.
   `ticket.mjs start` writes `.trellis/evidence/<N>/criteria.json` (`schema`, `issue`, `criteria`:
   the `## Proof criteria` section with LF endings, trailing spaces trimmed and boxes unticked;

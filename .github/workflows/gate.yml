@@ -123,7 +123,8 @@ jobs:
         run: node "$JUDGE/tools/ticket.mjs" coverage --root pr
 
   # Advisory until the owner makes it required. Runs the PR's tests and proof commands, which can
-  # print anything: it guards against honest mistakes, not a deliberate PR. No step gets a token.
+  # print anything: it guards against honest mistakes, not a deliberate PR. No `run:` step gets a
+  # token; the upload action authenticates with the runner's runtime token.
   gate-exec:
     # Pull requests and dispatched runs, never a push to main: the merged tree is the PR head this
     # job tested (docs/architecture.md, "Gate architecture"). A job skipped by its `if` reports
@@ -135,6 +136,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    # Read by `evidence-link`; empty when nothing was uploaded.
+    outputs:
+      page-url: ${{ steps.upload.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,6 +177,110 @@ jobs:
       # tools/evidence.mjs also strips tokens from the proof environment.
       - name: Re-run evidence
         run: node tools/evidence.mjs rerun --check
+      # The page of the media the proofs above wrote again (`trellis evidence page`, PR code like
+      # every step here; nothing trusts the page). Wherever the job runs: on a dispatched run of a
+      # ticket branch the page lands in that run's artifacts (no pull request, so no comment). Fail
+      # closed: exactly three outcomes pass, a page, no registered media, or a branch that is not a
+      # ticket branch (passed like the re-run above). A refusal, such as a file over 25 MiB or a
+      # page over 50 MiB, fails the step.
+      - name: Evidence page
+        id: page
+        shell: bash
+        run: |
+          code=0
+          node packages/cli/src/bin.ts evidence page > "$RUNNER_TEMP/page.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/page.txt"
+          last=$(tail -n 1 "$RUNNER_TEMP/page.txt")
+          page='^page: (\.trellis/\.cache/evidence/[0-9]+/(evidence-[0-9]+\.html))$'
+          if [ "$code" -eq 0 ] && [[ "$last" =~ $page ]]; then
+            echo "path=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+            echo "name=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -eq 0 ] && [[ "$last" == "page: none ("*")" ]]; then
+            echo "no registered media: nothing to upload"
+          elif [ "$code" -eq 1 ] && [[ "$last" == "evidence page: not on a ticket branch ("* ]]; then
+            echo "not a ticket branch: nothing to upload"
+          else
+            echo "::error::evidence page exited $code with the last line '$last'; expected 'page: <path>' under .trellis/.cache/evidence/, 'page: none (…)' or the not-on-a-ticket-branch refusal"
+            exit 1
+          fi
+      # One file, unzipped, so GitHub can serve the HTML itself. The action authenticates with the
+      # runner's runtime token, which run steps do not get; the job's `contents: read` suffices.
+      # Hidden files: the page lies under .trellis/.cache/. `overwrite` with the file's name (the
+      # artifact's name when `archive` is false): a re-run attempt replaces the first attempt's page.
+      - name: Upload the evidence page
+        id: upload
+        if: steps.page.outputs.path != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.page.outputs.name }}
+          path: ${{ steps.page.outputs.path }}
+          archive: false
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
+          if-no-files-found: error
+
+  # Links the uploaded page from the PR in one comment of github-actions[bot], found by its marker
+  # and updated in place; with no page it only edits an existing comment and creates none. The only
+  # job of a pull-request run that may comment. Pull requests of this repository only: never on a
+  # push, and a dispatched run has no pull request to comment on. It runs no PR code: it checks out
+  # the default branch's tools/ci/ and nothing else, and evidence-comment.mjs builds the comment
+  # from the run id, the artifact id it parses out of gate-exec's output and the head SHA, refusing
+  # any other URL. A fork PR gets no comment. Not a required check: a failed comment blocks no merge.
+  evidence-link:
+    needs: gate-exec
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out tools/ci/ of the default branch
+      pull-requests: write # create or edit the one evidence comment
+    steps:
+      - name: Check out the comment script into base/
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/ci/
+            /.nvmrc
+      # The Node of the repo (the script uses Node 24's import.meta.main); no cache.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: base/.nvmrc
+      # Bootstrap: until evidence-comment.mjs is on the default branch (only the runs of the PR that
+      # adds it), the job only says so.
+      - name: Comment the evidence page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_URL: ${{ needs.gate-exec.outputs.page-url }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          script=base/tools/ci/evidence-comment.mjs
+          if [ ! -f "$script" ]; then
+            echo "::notice::$script is not on the default branch yet: no evidence comment (bootstrap)"
+            exit 0
+          fi
+          node "$script" body > "$RUNNER_TEMP/comment.md"
+          # Fail closed: a script that exited 0 without printing the body comments nothing.
+          if [ "$(head -n 1 "$RUNNER_TEMP/comment.md")" != "<!-- trellis:evidence-page -->" ]; then
+            echo "::error::$script body exited 0 without the marker line"
+            exit 1
+          fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/comments" > "$RUNNER_TEMP/comments.json"
+          id=$(node "$script" find < "$RUNNER_TEMP/comments.json")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+            echo "updated the evidence comment $id"
+          elif [ -n "$PAGE_URL" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+            echo "created the evidence comment"
+          else
+            echo "no evidence page and no evidence comment: nothing to do"
+          fi
 
   # Workflow lint. zizmor reads the PR head's .github/ as data: offline (no API lookups, so no
   # token), with no config file (a PR could add one), honouring only inline `zizmor: ignore[…]`
