@@ -58,14 +58,16 @@ function duration(ms) {
  * What `ship` does when a read in one of its wait loops failed without an answer (#190): a failed
  * call says nothing about the PR or its checks, so before `read.deadline` it is repeated after
  * `RETRY_PAUSE_MS`, printing `line`; after it `ship` refuses with `keepArmed`, leaving the PR as
- * it is. `read`: `{ what, subject, again, deadline, limitMs, pr, armed }` (`what`: the failed
- * call; `subject`: what could not be read; `again`: what happens next; `armed`: this `ship` armed
- * auto-merge on PR `pr`); `error`: the call's `errorLine`; `now`: the clock. Returns
+ * it is. `read`: `{ what, subject, again, deadline, limitMs, pr, armed, command? }` (`what`: the
+ * failed call; `subject`: what could not be read; `again`: what happens next; `armed`: this `ship`
+ * armed auto-merge on PR `pr`; `command`: the command the retry line starts with, `ship` by
+ * default); `error`: the call's `errorLine`; `now`: the clock. Returns
  * `{ action: "retry", line }` or `{ action: "refuse", cause, next, keepArmed: true }`.
  */
 export function readFailureDecision({ read, error, now }) {
   if (now < read.deadline) {
-    return { action: "retry", line: `ship: ${read.what} (${error}); ${read.again}` };
+    const line = `${read.command ?? "ship"}: ${read.what} (${error}); ${read.again}`;
+    return { action: "retry", line };
   }
   const stays = read.armed
     ? `auto-merge on PR #${String(read.pr)} stays armed and the ticket In review`
