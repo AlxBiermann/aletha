@@ -73,17 +73,18 @@ key cannot tell a pull request from the issue it fixes or from its merge commit:
 `core/src/correction-proposal.ts`, strict at every level, errors name the key path): `class`
 (kebab-case, not a reserved class), `level` (`architecture`, `type`, `lint`, `ci`, `test`; no
 `doc`, since prose cannot fail at a commit and a class only prose can address stays in the
-queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, and `source`,
-the occurrence it belongs to), `check` (`command`, `files` the check needs on top of the old
-commit, `setup` or null) and `rule` (what the entries' `rule` becomes once the check ships).
-`trellis correct propose <file> [--file <queue>]` refuses, naming every problem: a source that is
-not the `source` of an entry of the class; an entry of the class with a `rule` other than null or
-the proposal's; fewer than two distinct occurrences among the sources; `failsAt.source` outside
-the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
-an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
-segment (any case), is reached through a symlink or in another case than on disk, repeats an
-earlier path, is not a regular file in the working tree, or is ignored by git (the PR would not
-ship it). `--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
+queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, `source`, the
+occurrence it belongs to, and optionally `pullRequest`, below), `check` (`command`, `files` the
+check needs on top of the old commit, `setup` or null) and `rule` (what the entries' `rule`
+becomes once the check ships). `trellis correct propose <file> [--file <queue>]` refuses, naming
+every problem: a source that is not the `source` of an entry of the class; an entry of the class
+with a `rule` other than null or the proposal's; fewer than two distinct occurrences among the
+sources; `failsAt.source` outside the sources; without `pullRequest`, `failsAt.commit` not a
+commit here (an annotated tag included), `HEAD` itself, or not an ancestor of `HEAD`; a
+`check.files` path that is absolute, leaves the repository, has a `.git` segment (any case), is
+reached through a symlink or in another case than on disk, repeats an earlier path, is not a
+regular file in the working tree, or is ignored by git (the PR would not ship it).
+`--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
 `agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner: that
 merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in yet;
 `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167 and
@@ -91,10 +92,39 @@ merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is
 (`misfiled-flake.json`, refused at `5cae8c7`, where the mistake was a late signal handler, #215)
 and the static refusals.
 
+**A pull request commit** (#338). Most review findings are fixed on the ticket's branch before its
+squash merge, so no commit of `main` ever held the mistake, and "an ancestor of `HEAD`" would leave
+such a class unprovable. It cites the branch commit the review saw instead:
+`"pullRequest": { "number": <n>, "bundle": "<path>" }` says the commit belongs to pull request
+`<n>` (a positive whole number) and that its objects come from the git bundle at `<path>`, made in
+a temporary bare repository from `refs/pull/<n>/head` (GitHub keeps it after the branch is
+deleted) as `refs/pull/<n>/head ^main` (only the pull request's own commits) and committed next to the proposal, since
+CI's `gate-exec` has no token to fetch it. The bundle path follows the rules of `check.files` and
+the file is at most 1 MiB. `propose` reads it with plumbing into a temporary bare repository
+beside the copies (`init --template=`, so no hooks; this repository's objects borrowed read-only
+through `objects/info/alternates`; no inherited `GIT_*`, no user or system git config): `git bundle verify` (its prerequisites
+must be commits here), then `git bundle unbundle`. Nothing is fetched into the repository's object
+store or refs, nothing from the bundle runs, and the temporary repository goes with the copies;
+`--no-run` reads and checks the bundle too.
+Refused, each with its key path and a `fix:` line: a bundle that does not verify or holds no
+`refs/pull/<n>/head`; a `failsAt.commit` that is not that head or one of its ancestors, is an
+ancestor of `HEAD` (cite it without `pullRequest`), or shares no history with `HEAD`; no commit on
+`HEAD`'s first-parent history whose subject ends with ` (#<n>)`, as a squash merge's does; and,
+when `failsAt.source` is a review record finding of ticket `<N>`, a newest such commit without
+the line `Closes #<N>`. None of this proves that the bundle's commits were ever on GitHub: the
+bundle is the proposer's content, and a fabricated commit passes every offline check. So an
+accepted proposal names the squash merge and the bundle's head and prints two lines,
+`compare: git bundle list-heads <bundle> refs/pull/<n>/head` and
+`compare: git ls-remote origin refs/pull/<n>/head`: the owner runs both before merging the
+proposal, and they must print the same commit. The walk-through's
+`fixtures/corrections/walkthrough/detector-misses-equivalent-form.json` cites `59ccd5a` of PR
+#100 from `pr-100.bundle` next to it.
+
 **Proving the check** (#301; `cli/src/correct/propose-*.ts`). A valid file's check runs twice, in
 copies under one `trellis-propose-*` temp directory, never in the repository: no worktree,
 checkout, stash or index change, so the working tree, the index and `.git` stay as they were.
-`fails-at/` holds the files of `failsAt.commit` from `git archive` (its `export-ignore` and
+`fails-at/` holds the files of `failsAt.commit` from `git archive` (for a pull request commit, run
+in the temporary repository its bundle was read into; its `export-ignore` and
 `export-subst` attributes apply) with exactly the `check.files` copied over them from the working
 tree, since the check did not exist then; a check file whose place there is a directory or lies
 under a symlink or file refuses before anything runs. `working-tree/` holds what

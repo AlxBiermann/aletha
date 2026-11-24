@@ -7,8 +7,12 @@
     "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1"
   ],
   "failsAt": {
-    "commit": "de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc",
-    "source": "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1"
+    "commit": "59ccd5a83702fdf0e5259c0489c7e755094f5fb0",
+    "source": "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1",
+    "pullRequest": {
+      "number": 100,
+      "bundle": "fixtures/corrections/walkthrough/pr-100.bundle"
+    }
   },
   "check": {
     "command": "node --input-type=module -e 'import { workflowProblems } from \"./tools/gate/checks/actions-pinned.mjs\"; const p = workflowProblems(\".github/workflows/x.yml\", \"jobs:\\n  a:\\n    runs-on: x\\n    steps:\\n      - { uses: actions/checkout@v7 }\\n\"); process.exit(p.length > 0 ? 0 : 1);'",
