@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 379,
+  "reviewer": "omp task subagent Ticket379.Review379 (round 1), Ticket379.Rereview379 (round 2)",
+  "changedHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/379/evidence.json",
+      "line": null,
+      "summary": "Proof P8 (`pnpm gate --phase static`) has no run or P8.txt in the bundle, even though earlier tickets (#301–#303) captured that same gate proof. At this commit `ship`'s coverage check stops with `no evidence for P8 of #379`, so capture it with `node tools/evidence.mjs run P8 … -- pnpm gate --phase static` before shipping.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/gate.json",
+      "line": 108,
+      "summary": "The hand-over argument `<what each round tried; what is still red>` is only a status report, yet `ticket.mjs block` posts it under \"**Blocked: needs a human decision.** … Answer here\", while `stop.next` asks for `<question>` and work-ticket asks for `<question, options, your recommendation>`. The human gets nothing to answer, so add the decision needed (e.g. `\"<what each round tried; what is still red; what you need decided>\"`), which is an owner call because the ticket fixed the exact text.",
+      "resolution": "wontfix: the ticket fixes the exact text and the owner judges the wording in this PR; summary.md names the gap and offers the alternative text"
+    },
+    {
+      "severity": "minor",
+      "file": "AGENTS.md",
+      "line": 31,
+      "summary": "\"Stop with `node tools/ticket.mjs block` … only for: deleting data…, publishing packages, repo settings or secrets, or a ticket/PRD conflict\" now contradicts the stop hook's round-3 instruction to run `ticket.mjs block`. An agent following AGENTS.md could skip the hand-over and simply be released at stop 4, so add \"or the stop hook's hand-over round\" to that list (outside this ticket's Scope, so it needs a scope note or a follow-up ticket).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/gate.json",
+      "line": 108,
+      "summary": "The command wraps free text in double quotes and asks for exactly what agents tend to write in backticks (check ids, commands). In the agent's shell those backticks run as commands and the text is lost from the comment; you could add \"no backticks\" or use a heredoc form, though this keeps the existing `stop.next`/AGENTS.md convention.",
+      "resolution": "wontfix: keeps the `stop.next` and AGENTS.md convention and the ticket's exact text"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/gate-json.test.mjs",
+      "line": 248,
+      "summary": "`STOP` is documented as \"keys in this order and no others\" and is enforced through `JSON.stringify`, but no rejecting case covers `{ handoff, next }` in the other order. Add that config to the new loop so the order constraint has its own red case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 12,
+      "summary": "The sentence on what `ticket.mjs block` does (comments, labels `needs-human`, writes the marker) leaves out that it also sets the ticket back to Backlog, which the ticket and summary.md both say. Add it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/self-hosting.md",
+      "line": 23,
+      "summary": "The edit leaves ragged short lines (\"load the product's schema (`tools/` never\" on line 23, \"stop through. Before, a repeated report was let through\" on line 45). Rewrap the paragraph.",
+      "resolution": "fixed"
+    }
+  ]
+}

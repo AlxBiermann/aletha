@@ -10,8 +10,8 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/379/P1.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^block: Round 3 and the gate is still red: stop fixing and run [^\\n]*node tools/ticket\\.mjs block 999 [^\\n]*\\nallow$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/379/P2.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^block: Round 3 and the gate is still red: stop fixing and run [^\\n]*node tools/ticket\\.mjs block 999 [^\\n]*\\nallow$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/379/P3.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "stop\\.handoff: unknown placeholder \\{round\\}",
       "exitCode": 1,
       "transcript": ".trellis/evidence/379/P4.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/379/P5.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +1 failed",
       "exitCode": 1,
       "transcript": ".trellis/evidence/379/P6.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     },
     {
       "id": "P7",
@@ -76,8 +76,19 @@
       "expectOutput": "ticket\\.mjs block",
       "exitCode": 0,
       "transcript": ".trellis/evidence/379/P7.txt",
-      "sourceHash": "38b4eaaee3b9df504cfb0139d5ed985fc6adc95b8dbae189595946fa3f086762",
-      "changeHash": "f595a7a96c874f57d60d1180aa5ff40575110ccf692712f75e7124e5f3af54c8"
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P8.txt",
+      "sourceHash": "a84012c6d7afa2f7e683f30e27c31dc72c6ef888633240b3957012308c0bdee9",
+      "changeHash": "92a3d163704997360892f965d200022f2d9c476e326d6795496818e0e873bf27"
     }
   ]
 }
