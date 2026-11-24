@@ -585,7 +585,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
      both harnesses hold. The omp extension sends
      `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
      omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
-     end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an
+     end to a loop next to the product's loop guard (feature map `hook-stop`). Since the promote of
+     #378 the bundle's loop guard (#361) gives a red ticket branch `stop.rounds` blocks in a row
+     (unset here: 3): the first two end with `stop.next`, the third is the hand-over round, which
+     ends with `stop.handoff` (unset here until #379: the product's default, "Round 3 and the
+     gate is still red: stop fixing. Hand over to a human: …"), and the stop after it goes
+     through, whether the report repeats or changes. Before, a repeated report was let through
+     silently at the third stop and a changing one was blocked up to 8 times. The hooks are an
      advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
      (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
      run the working tree's `packages/` source.
@@ -771,8 +777,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     plain `.mjs`, which ESLint 10 loads as a flat-config plugin on Node 24 without type stripping;
     the feature map `eslint-plugin-bundle` drives it and compares its exports and its messages with
     the sources' on every fixture of every preset the sources' `configs` name
-    (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/` and `electron/`, each with that
-    preset's config; a preset without fixtures fails the drive). `eslint.config.ratchet.js` loads it
+    (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/`, `electron/` and `test/`, each
+    with that preset's config; a preset without fixtures fails the drive). `eslint.config.ratchet.js` loads it
     through `TRELLIS_ESLINT_PLUGIN` (#171, above) and applies only the `node` preset's rules;
     `eslint.config.js` (`lint`) does not load the plugin.
 - **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
