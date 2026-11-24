@@ -104,6 +104,7 @@
     }
   ],
   "stop": {
-    "next": "Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \"<question>\"`."
+    "next": "Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \"<question>\"`.",
+    "handoff": "Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} \"<what each round tried; what is still red; what you need decided>\"`."
   }
 }

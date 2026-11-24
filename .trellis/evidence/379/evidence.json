@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 379,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The product accepts this repo's gate config with a hand-over step that names ticket.mjs block {issue}",
+      "command": "node tools/vendor/trellis.mjs gate run --only format && jq -e '.stop.handoff | test(\"ticket\\\\.mjs block \\\\{issue\\\\}\")' .trellis/gate.json",
+      "expectExit": 0,
+      "expectOutput": "^true$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P1.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P2",
+      "claim": "Claude Code's hook command hands over with the block command at round 3 and lets the fourth stop go",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".checks = [{\\\"id\\\":\\\"probe\\\",\\\"phase\\\":\\\"static\\\",\\\"run\\\":\\\"false\\\"}]\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && for a in false true true true; do echo \"{\\\"stop_hook_active\\\":$a,\\\"session_id\\\":\\\"p\\\"}\" | CLAUDE_PROJECT_DIR=\"$(pwd)\" sh -c \"$(jq -r \".hooks.Stop[0].hooks[0].command\" .claude/settings.json)\" > out.json; if [ -s out.json ]; then jq -r \"\\\"block: \\\" + (.reason | split(\\\"\\n\\\") | last)\" out.json; else echo allow; fi; done'",
+      "expectExit": 0,
+      "expectOutput": "^block: Round 3 and the gate is still red: stop fixing and run [^\\n]*node tools/ticket\\.mjs block 999 [^\\n]*\\nallow$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P2.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P3",
+      "claim": "The omp launcher gives the same sequence",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'jq \".checks = [{\\\"id\\\":\\\"probe\\\",\\\"phase\\\":\\\"static\\\",\\\"run\\\":\\\"false\\\"}]\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && for a in false true true true; do echo \"{\\\"stop_hook_active\\\":$a,\\\"session_id\\\":\\\"p\\\"}\" | node tools/hooks/stop.mjs --harness omp | jq -r \"if .block then \\\"block: \\\" + (.reason | split(\\\"\\n\\\") | last) else \\\"allow\\\" end\"; done'",
+      "expectExit": 0,
+      "expectOutput": "^block: Round 3 and the gate is still red: stop fixing and run [^\\n]*node tools/ticket\\.mjs block 999 [^\\n]*\\nallow$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P3.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P4",
+      "claim": "The product refuses a hand-over step with an unknown placeholder in this repo's config",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'jq \".stop.handoff = \\\"Round {round} and the gate is still red\\\"\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && node tools/vendor/trellis.mjs gate run --only format'",
+      "expectExit": 1,
+      "expectOutput": "stop\\.handoff: unknown placeholder \\{round\\}",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/379/P4.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P5",
+      "claim": "The drift test holds the config to both stop texts",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P5.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P6",
+      "claim": "The drift test refuses the config without the hand-over step",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'jq \"del(.stop.handoff)\" .trellis/gate.json > g.json && mv g.json .trellis/gate.json && pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs'",
+      "expectExit": 1,
+      "expectOutput": "Tests +1 failed",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/379/P6.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P7",
+      "claim": "The rule table names the hand-over",
+      "command": "grep -F 'hand over' AGENTS.md | grep -F 'hook:stop'",
+      "expectExit": 0,
+      "expectOutput": "ticket\\.mjs block",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P7.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/379/P8.txt",
+      "sourceHash": "ebc842cf5f93bce34b1b37193d6c01e29d8a5e99e965346043ce720b8d8d5861",
+      "changeHash": "1476aac393e8d1b856e8d14e3c7d110e5cc495f5f2651e6a65714f31be3efd66"
+    }
+  ]
+}
