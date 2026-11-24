@@ -1,0 +1,1 @@
+no-name/SKILL.md: frontmatter needs `name` (equal to the folder name "no-name")

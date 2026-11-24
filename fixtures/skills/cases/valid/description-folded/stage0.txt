@@ -1,0 +1,2 @@
+folded/SKILL.md: `description` must be a single-line value, not a block scalar
+folded/SKILL.md: `description` must say when to use the skill ("Use when …")

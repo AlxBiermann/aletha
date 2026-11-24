@@ -1,0 +1,1 @@
+no-description/SKILL.md: frontmatter needs a single-line `description` (1-1024 characters)
