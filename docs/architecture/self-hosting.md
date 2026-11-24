@@ -29,9 +29,12 @@
   `evidence` off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the
   same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a
   row without its check, another order, phase, command (the old `--only` form, `tools/` relative
-  to the working directory, the judge's runner without `--root`) or fix is red, and so is a
-  budget or next step other than Stage 0's stop hook's (pinned in the test as they were before
-  #246), and a `stop` other than exactly `{ next, handoff }` in that order with both pinned texts
+  to the working directory, the judge's runner without `--root`) or fix is red, as is an
+  `autofix` other than the commands Stage 0's `runGate` runs under `--fix` (Prettier `--write` on
+  `format`, ESLint `--fix` on `lint`, measured by running `runGate` on a tree whose tools log
+  their arguments) or one on any other row (#385), and so is a budget or next step other than
+  Stage 0's stop hook's (pinned in the test as they were before #246), and a `stop` other than
+  exactly `{ next, handoff }` in that order with both pinned texts
   (a missing or changed hand-over, or a `stop.rounds` of its own), so a gate run over the file
   cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check brings
   its row in the same PR. The test cannot load the product's schema (`tools/` never imports
@@ -62,8 +65,14 @@
      the working tree, as Stage 0's did; what they load of it (launcher, bundle, config, the
      Stage 0 scripts the rows name) is protected, and they never run the working tree's
      `packages/` source.
-  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
-     and config come from `base/` (`--phase static --root ../pr`); the rows already run judge
-     code (#381), so `TRELLIS_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.
+  2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). Done in #385 for `pnpm gate`
+     (so also `gate-exec`'s `pnpm gate --phase exec --durations`) and `.githooks/pre-push`: both
+     run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
+     `--budget 1200` and fails closed ([One command](one-command.md)); the `format` and `lint`
+     rows carry Stage 0's `--fix` commands as `autofix`, so `pnpm gate --fix` keeps working.
+     `ship`'s own gate runs and the proof-command rule follow in #386. The judging job still runs
+     Stage 0 with the same checks until #387; then bundle and config come from `base/`
+     (`--phase static --root ../pr`); the rows already run judge code (#381), so
+     `TRELLIS_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.
   3. Row by row, Stage 0 checks are replaced by product checks or standalone repo scripts, each
      swap owner-merged (#248, #249); `tools/gate/run.mjs` goes when no row names it.

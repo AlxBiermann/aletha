@@ -1,15 +1,43 @@
 # One command and the CI jobs
 
-- **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
-  phases. It runs that way in `.githooks/pre-push` and locally. The Claude Code and omp stop hooks
-  run the same checks of both phases through the product (#246): `tools/hooks/stop.mjs` launches
-  `node tools/vendor/trellis.mjs hook stop`, which runs `gate run --changed` over
-  `.trellis/gate.json` (no row sets `files`, so every row runs; each row is
-  `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$TRELLIS_GATE_ROOT"`, which
-  without `--root` is the checkout's own runner on the checkout; [Self-hosting](self-hosting.md))
-  one check after another within the config's
-  `budgetSeconds` of 150; a spent budget shows the checks that ran, the one that timed out and
-  the ones not run. CI splits it into two jobs of `.github/workflows/gate.yml`:
+- **One command.** `pnpm gate` (`node tools/gate/launch.mjs`, #385) without flags runs every check
+  of both phases. It runs that way in `.githooks/pre-push` and locally, and as
+  `pnpm gate --phase exec --durations` in `gate-exec`. The launcher keeps no gate logic: it runs
+  `node tools/vendor/trellis.mjs gate run <flags>` of its own checkout, with that checkout's top
+  level as working directory, so bundle, `.trellis/gate.json` and the Stage 0 scripts the rows
+  call all come from the judge; `--root <dir>` is resolved against the caller's directory and
+  passed on absolute (`node base/tools/gate/launch.mjs --phase static --root pr` judges `pr/` with
+  `base/`'s bundle, config and rows). It passes `--budget 1200` unless the caller gives
+  `--budget`: the config's `budgetSeconds` of 150 is the stop hook's limit, under which
+  `gate-exec`'s `test` check alone (120 to 356 s on the runner) would time out; 1200 s is
+  `gate-exec`'s `timeout-minutes: 20`, and it covers `--fix`'s repairs too. It fails closed as
+  the stop hook's launcher does: exit 0 only when the bundle exits 0 and its last line is
+  `gate: GREEN`; a red report (`gate: RED (<ids>)`, exit 1) and a refused flag or config (the
+  bundle's message on stderr, exit 1) pass through unchanged; a missing bundle, a crash, another
+  exit code or an exit 0 without that line exits 1 with the cause and
+  `restore it with git checkout origin/main -- tools/vendor/trellis.mjs`. `--help` runs no gate
+  and passes through. What the switch from Stage 0 changed for a caller: a check Stage 0 skips
+  (`evidence` and `review` off a ticket branch, `evidence` inside an evidence run, `review`
+  without a changed file) shows as `✔ <id>`, with the same verdict; `--fix` runs the `autofix`
+  of the selected rows only (`format`: Prettier `--write`, `lint`: ESLint `--fix`, Stage 0's
+  commands, held to `runGate` by `tools/gate/gate-json.test.mjs`) where Stage 0 ran both fixers
+  whatever `--only` selected, says so on stderr when the selection has none, and is refused with
+  `--root` (a judge never writes the tree it judges); an unknown flag, a value flag without its
+  value and a `--root` that is no directory are refused in the product's words
+  (`error: unknown option …`, `gate: --root … is not a directory`) instead of Stage 0's; `--row`
+  is Stage 0's row flag and not the launcher's; `--budget`, `--changed`, `--base` and `--config`
+  are the product's flags. Unknown ids, an empty selection, `--phase` that selects nothing, every
+  report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
+  0's. The Claude Code and omp stop hooks run the same checks of both phases through the
+  product (#246):
+  `tools/hooks/stop.mjs` launches `node tools/vendor/trellis.mjs hook stop`, which runs
+  `gate run --changed` over `.trellis/gate.json` (no row sets `files`, so every row runs; each row
+  is `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$TRELLIS_GATE_ROOT"`,
+  which without `--root` is the checkout's own runner on the checkout;
+  [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
+  of 150; a spent budget shows the checks that ran, the one that timed out and the ones not run.
+  The judging job `gate` still runs Stage 0 (`node base/tools/gate/run.mjs`) with the same checks
+  until #387. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
     default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
