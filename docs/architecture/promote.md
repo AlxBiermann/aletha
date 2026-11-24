@@ -72,13 +72,20 @@
   `tools/promote.test.mjs` builds small repos with the real rolldown to check each of these cases,
   including a forged module comment.
   - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
-    finds every place this repository invokes the vendored CLI: every `runBundle`/`bundleCheck`
-    call in `tools/` and `.omp/`, and every command line in `.trellis/gate.json`, `package.json`,
-    `.claude/settings.json`, `.githooks/`, `.github/workflows/` and `.omp/` that names
-    `tools/vendor/trellis.mjs` or runs `trellis verify`. Each subcommand must be on an allow-list:
-    `gate run`, `hook stop`, `map lint`, `map drift`, `ratchet check` and `ratchet update`. The
-    test pins which call sites exist and which modules name the bundle file, and it fails on
-    `verify` with the reason: judged-tree code would run inside the judge. Inside the bundle,
+    reads the ways this repository reaches the vendored CLI. It covers every
+    `runBundle`/`bundleCheck` call in `tools/` and `.omp/`, whose argument must be string
+    literals, an in-scope `const`, or a local helper's single `return`. It also covers every
+    command line in `.trellis/gate.json`, `package.json`, `.claude/settings.json`, `.githooks/`,
+    `.github/workflows/` and `.omp/` that names `tools/vendor/trellis.mjs` or runs
+    `trellis verify`, every `use` row of `.trellis/gate.json`, and every built-in of `BUILTINS`
+    in `packages/core/src/gate-config.ts`, which `gate run` runs by starting itself. Each
+    subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`, `map drift`,
+    `ratchet check`, `ratchet update`, and the built-ins `correct check`, `skills lint` and
+    `gate codeowners`. An argument the test cannot read fails. So does any use of the two runner
+    functions other than a named import and a direct call, and so does `verify`, with the reason
+    that judged-tree code would run inside the judge. The test pins the call sites, the modules
+    that name the bundle file and the modules that start Node. A new direct spawn therefore shows
+    up as a new module, although the test cannot read what that module runs. Inside the bundle,
     `host.ts` runs only as the `verify host` action and does nothing when the bundle loads.
   - The alternative, not taken here and still the owner's to choose, is to build the vendored
     bundle from a narrower entry without the `verify` commands. The guard would stay absolute and
