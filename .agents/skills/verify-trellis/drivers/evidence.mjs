@@ -113,6 +113,16 @@ function branchPrefixOf(dir, source) {
 
 const evidenceTranscript = (id) => `→ .trellis/evidence/1/${id}.txt`;
 
+/** The lines of the three runs `driveEvidenceCapture` records, each with `(<note>)` after it. */
+const runLines = (note) =>
+  [
+    `✔ P1 exit 0 ${evidenceTranscript("P1")}`,
+    `✔ P2 exit 1 ${evidenceTranscript("P2")}`,
+    `✔ P3 exit 0, output matches /^hello$/ ${evidenceTranscript("P3")}`,
+  ].map((line) => `${line} (${note})`);
+
+const CHANGE_DIFFERS = "transcript rewritten: the branch's change differs";
+
 /** On a ticket branch of issue 1: captures runs, then checks, summarizes and reads them back. */
 function driveEvidenceCapture(repo) {
   expectRun({
@@ -174,11 +184,11 @@ function driveEvidenceStale(repo) {
     includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
   });
   expectRun({
-    label: "rerun captures again on the current sources",
+    label: "rerun captures again on the current sources, naming the reason",
     args: ["evidence", "rerun"],
     cwd: repo,
     exit: 0,
-    includes: ["✔ P1", "✔ P2", "✔ P3"],
+    includes: runLines(CHANGE_DIFFERS),
   });
   expectRun({
     label: "rerun --check passes again",
@@ -211,8 +221,9 @@ function mainEditsNote(repo, branch, at) {
 
 /**
  * The change key across merges of `main`: the branch edits line 15 of `src/notes.txt`; a merge of
- * `main` that edits line 2 (12 unchanged lines away) keeps every run current, and Stage 0 computes
- * the same key; one that edits line 12 (two unchanged lines between) makes every run stale.
+ * `main` that edits line 2 (12 unchanged lines away) keeps every run current, Stage 0 computes
+ * the same key and `rerun` keeps every run; one that edits line 12 (two unchanged lines between)
+ * makes every run stale.
  */
 function driveEvidenceMerges(repo, branch) {
   replaceNote(repo, 15, "branch's note 15");
@@ -222,7 +233,7 @@ function driveEvidenceMerges(repo, branch) {
     args: ["evidence", "rerun"],
     cwd: repo,
     exit: 0,
-    includes: ["✔ P1", "✔ P2", "✔ P3"],
+    includes: runLines(CHANGE_DIFFERS),
   });
   git(["add", "-A"], repo);
   git(["commit", "-qm", "chore(evidence): the runs, as ship commits them"], repo);
@@ -235,6 +246,7 @@ function driveEvidenceMerges(repo, branch) {
     includes: ["✔ P1", "✔ P2", "✔ P3"],
   });
   expectStage0Accepts(repo, 1, { wholeTree: false });
+  expectRerunKeeps(repo);
   mainEditsNote(repo, branch, 12);
   expectRun({
     label: "rerun --check reports every run stale after a merge of main next to the branch's hunk",
@@ -249,6 +261,59 @@ function driveEvidenceMerges(repo, branch) {
     ],
   });
   expectStage0Accepts(repo, 1, { wholeTree: false, current: false });
+}
+
+/**
+ * After a merge of `main` far from the branch's hunk: `rerun` keeps every run byte-identical, so
+ * the committed evidence has nothing to commit.
+ */
+function expectRerunKeeps(repo) {
+  expectRun({
+    label: "rerun keeps every run after a merge of main far from the branch's hunk",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: runLines("transcript kept"),
+  });
+  const status = spawnSync("git", ["status", "--porcelain", "--", ".trellis/evidence"], {
+    cwd: repo,
+    encoding: "utf8",
+    env: ENV,
+  });
+  if (status.status !== 0 || status.stdout !== "") {
+    throw new DriveFailure(`rerun wrote the evidence it kept:\n${status.stdout}${status.stderr}`);
+  }
+  console.log("$ git status --porcelain -- .trellis/evidence\n(empty)\nok\n");
+}
+
+/**
+ * After the merge of `main` next to the branch's hunk: `rerun` rewrites every run and names the
+ * reason, `rerun --refresh` rewrites every run again, and `--check` with `--refresh` is refused.
+ */
+function driveEvidenceRewrites(repo) {
+  expectRun({
+    label: "rerun rewrites every run after a merge of main next to the branch's hunk",
+    args: ["evidence", "rerun"],
+    cwd: repo,
+    exit: 0,
+    includes: runLines(CHANGE_DIFFERS),
+  });
+  expectRun({
+    label: "rerun --refresh rewrites every run, also the current ones",
+    args: ["evidence", "rerun", "--refresh"],
+    cwd: repo,
+    exit: 0,
+    includes: runLines("transcript rewritten: --refresh"),
+  });
+  expectRun({
+    label: "rerun --check --refresh is refused",
+    args: ["evidence", "rerun", "--check", "--refresh"],
+    cwd: repo,
+    exit: 1,
+    includes: [
+      "evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one",
+    ],
+  });
 }
 
 /**
@@ -564,6 +629,7 @@ export default function drive() {
     driveEvidenceCapture(repo);
     driveEvidenceStale(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);
+    driveEvidenceRewrites(repo);
     initGitRepo(offBranch);
     driveEvidenceRefusals(offBranch, prefix, ownPrefix);
     driveEvidenceArtifacts(media, prefix);

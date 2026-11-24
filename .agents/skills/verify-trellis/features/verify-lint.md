@@ -24,9 +24,11 @@ status: verified
 - Findings come in this order, each group sorted by file and line: structure (a symlink pointing
   out of the folder is refused and not followed; `features` and `drivers` are folders), required
   files (`SKILL.md`, `app.mjs`, `features/README.md` as regular files, at least one feature map),
-  `SKILL.md` (frontmatter `name` equal to the folder and matching `verify-<app>`, `description`
-  of 1 to 1024 characters with `Use when`, the H2 sections `Launch`, `Doctor`, `Drive`,
-  `Evidence`, `Cleanup`, `Helpers` exactly and in order, none empty, no placeholder), every
+  `SKILL.md` (frontmatter `name` and `description` by the rules of `trellis skills lint`, in its
+  words and at the key's line: `name` lowercase kebab-case, at most 64 characters, equal to the
+  folder; `description` of 1 to 1024 characters that says `Use when`; plus `name` matching
+  `verify-<app>`; the H2 sections `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, `Helpers`
+  exactly and in order, none empty, no placeholder), every
   feature map with the findings and messages of `trellis map lint` (shared code in
   `packages/core/src/feature-map.ts`) and a kebab-case id, map and driver pairs (one regular
   `drivers/<id>.mjs` per map, nothing else in `drivers/`), the README rule (no table line, no line
@@ -65,6 +67,10 @@ with four problems asserts the whole output: grouped order, one line each, the c
   nesting is an unsupported frontmatter line, and text after ` #` in a plain scalar is a comment.
 - The drive asserts exact line numbers in `fixtures/verify-skill/verify-ok/`, which the map
   covers: a fixture edit means driving again and adjusting the driver's expected lines.
+- The `name` and `description` messages come from `packages/core/src/skill.ts`
+  (`skillFrontmatterRules`), shared with `trellis skills lint` and pinned to Stage 0's
+  `gate:skills` by `fixtures/skills/cases/`: change their words there, then drive `skills-lint`
+  and this feature.
 - Symlinks are never followed: one that stays inside the folder is listed but is no regular file,
   so it cannot stand in for `app.mjs`, a map, or a driver. The skill folder itself may be reached
   through a symlink; the name checked is that of its real folder.

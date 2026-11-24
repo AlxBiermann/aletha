@@ -39,9 +39,19 @@ status: verified
   same environment. It writes the transcript, replaces or adds the run, and records `exitCode`,
   `sourceHash` and `changeHash` (both computed after the command ran). Exit 0 exactly when the
   exit code is the expected one and the output regex (if any) matches the ANSI-stripped output.
-- `evidence rerun` runs every stored command again and rewrites exit codes, transcripts, source
-  hashes and change keys of every run; exit 1 when a run no longer passes. (Rewriting only on a
-  reason, and `--refresh`, is #399.)
+- `evidence rerun [--refresh]` runs every stored command again and rewrites a run (transcript,
+  `exitCode`, `sourceHash`, `changeHash`) only for a reason, by Stage 0's rule (`rewriteReason`
+  in `packages/cli/src/evidence/rewrite.ts`, pure): `--refresh`, `no changeHash`,
+  `the branch's change differs` (its `changeHash` is not the change key now; a run holding the
+  content key of #155 counts here, where Stage 0 says `recorded with the other key`),
+  `exit code <old> → <new>`, `output matches /<regex>/ now` or `output no longer matches /<regex>/`
+  (the `--expect-output` verdict of the fresh output against that of the stored transcript), in
+  that order. Each run's line ends in `(transcript kept)` or `(transcript rewritten: <reason>)`. A
+  kept run, transcript included, is not touched (bytes and mtime), and `evidence.json` is written
+  only when a run was rewritten, so a rerun on an unchanged branch leaves a clean tree although a
+  proof's output differs on every run. Exit 1 when a run no longer passes, kept or rewritten.
+  `--refresh` with `--check` is refused before any proof runs:
+  `evidence rerun: --refresh rewrites transcripts and --check writes nothing; pass one`.
 - `evidence rerun --check` writes nothing; exit 1 when a run no longer passes or is stale, one
   line per stale run, judged before any proof runs: `stale: <id>, recorded without changeHash`,
   or `stale: <id>, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)`.
@@ -121,11 +131,15 @@ assertion that fails and then passes under the same id; checks that the Stage 0 
 `tools/lib/source-hash.mjs` and every `changeHash` Stage 0's change key (`changeKey` of
 `tools/lib/change-key.mjs`); asserts `rerun --check` and `summary`; commits a change to
 `src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun` makes it
-current again (Stage 0 computes the same keys). Then the branch edits line 15 of `src/notes.txt`,
-`rerun` captures it and the evidence is committed; `main` edits line 2 (12 unchanged lines away)
-and the branch merges it: `rerun --check` stays green and Stage 0's change key is still every
-run's `changeHash`; `main` edits line 12 (two unchanged lines between) and the branch merges it:
-`rerun --check` reports every run stale, naming the branch's own change. In the second copy, `run`
+current again, each line naming `the branch's change differs` (Stage 0 computes the same keys).
+Then the branch edits line 15 of `src/notes.txt`, `rerun` captures it and the evidence is
+committed; `main` edits line 2 (12 unchanged lines away) and the branch merges it:
+`rerun --check` stays green, Stage 0's change key is still every run's `changeHash`, and `rerun`
+keeps every run (`(transcript kept)`, `git status --porcelain -- .trellis/evidence` empty);
+`main` edits line 12 (two unchanged lines between) and the branch merges it: `rerun --check`
+reports every run stale, naming the branch's own change, `rerun` rewrites every run naming
+`the branch's change differs`, `rerun --refresh` rewrites them again naming `--refresh`, and
+`rerun --check --refresh` is refused. In the second copy, `run`
 is refused naming `bot/<N>-…` on `feature` (where
 `rerun --check` exits 0 with nothing to re-run) and on a branch with this repo's prefix
 (`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused. The
@@ -168,6 +182,13 @@ refused naming P3 and the path, and the page is gone.
   fixture policy may drop `board.owner` and `board.number` unless it names `github-project`.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
+- That both `rerun`s keep and rewrite the same runs is pinned by the cases in
+  `packages/cli/src/evidence/rerun-cases.test.ts`: each builds a git history and a record, runs
+  Stage 0 in one copy and the product in another, and compares lines, exit codes, which files of
+  the record folder each writes (a file counts as written when its bytes or its mtime changed),
+  and the bytes of `evidence.json` and of every transcript whose proof prints the same on each
+  run; `rewrite.test.ts` pins the rule against Stage 0's `rewriteReason` imported by URL. A change
+  to either side's rule gets its case there.
 - A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
   are refused. That both writers compute the same `changeHash` is pinned by the cases in
   `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,
