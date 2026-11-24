@@ -3,7 +3,7 @@ covers:
   - "packages/core/src/gate-config*"
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -137,6 +137,14 @@ status: verified
   reason line if any (never cut by the cap; alone when the check printed nothing), and
   `fix: <text>` when there is one; then a blank line and `gate: GREEN` (exit 0, also when every
   check was skipped) or `gate: RED (<ids>)` naming the red checks (exit 1).
+- `--durations` (Stage 0's flag, which `gate-exec` passes, #204) ends each check's line with its
+  seconds, one decimal, as Stage 0 prints them: `✔ id (12.3 s)`, `✖ id (1.0 s)`,
+  `– id (no changed files) (0.0 s)`. The seconds run from a check's start to its end, by a
+  monotonic clock read (`performance.now()`, replaceable through `runGate`'s `clock`), never a
+  timer; a timed-out check shows the time until it was killed, a skipped check and one not run
+  (they never start) `(0.0 s)`. The detail blocks, `fix:` lines, the last line and the exit code
+  are the same as without the flag; without it the report is byte for byte the one above. It
+  combines with every other flag; `trellis hook stop` does not pass it.
 - A check that cannot start (for example in a working directory that no longer exists) is red with
   `cannot run: <error>`; one killed by a signal is red with `killed by <signal>`; one printing more
   than 256 MiB is stopped (its group killed) and red with `stopped: printed more than 256 MiB`.
@@ -151,7 +159,7 @@ status: verified
   level, a base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
-  module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry })`
+  module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, clock })`
   returns a promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
@@ -161,10 +169,11 @@ status: verified
 
 Write `.trellis/gate.json` with the repo's checks, then run `trellis gate run` from the repo root
 (`trellis gate run --only lint,test` for a subset, `trellis gate run --changed` for the files
-changed since `origin/main`, `--budget 600` for more time). To judge another checkout with this
-one's config, run from this one: `trellis gate run --phase static --root ../pr`. During
-development the command is `node packages/cli/src/bin.ts gate run`. A user sees one line per
-check and `gate: GREEN`, or the output and fix of each red check and `gate: RED (<ids>)`.
+changed since `origin/main`, `--budget 600` for more time, `--durations` for each check's
+seconds). To judge another checkout with this one's config, run from this one:
+`trellis gate run --phase static --root ../pr`. During development the command is
+`node packages/cli/src/bin.ts gate run`. A user sees one line per check and `gate: GREEN`, or the
+output and fix of each red check and `gate: RED (<ids>)`.
 
 ## Driving it with the CLI harness
 
@@ -213,7 +222,10 @@ once `root-tree` is a git repo with a changed `judged-tree.txt`, `changed` print
 while the caller's directory is no repo. Last, `fixtures/feature-map/repo` copied to `maps-tree/`
 (a git repo): `builtins.json --root maps-tree` green; after a committed change to
 `src/greet/index.js`, `drift.json --root maps-tree` red naming `greet.md`; after a `TODO` in the
-map, `builtins.json --root maps-tree` red naming it.
+map, `builtins.json --root maps-tree` red naming it. `--durations` is driven next to the green,
+the red and the `slow.json` reports, `--changed` and `--root root-tree --phase exec --only judged-tree`:
+the same exit code, every status line ending with ` (<n.n> s)`, `(0.0 s)` for the skipped `code`
+and the unrun `after`, and without the seconds exactly the report without the flag.
 
 ## Gotchas
 
@@ -249,6 +261,11 @@ map, `builtins.json --root maps-tree` red naming it.
 - Without `--only`, a phase that selects nothing is refused in the product's own words
   (`--phase exec selects no check (…)`); Stage 0 refuses that case too, with its `--only` text and
   an empty list, which its fixed registry never reaches.
+- `--durations` parity: the test file runs Stage 0's `runGate({ durations: true, clock })` and the
+  product's with clocks giving each check the same seconds (Stage 0 reads its clock around every
+  check, the product only around a check it starts) and compares the reports byte for byte for a
+  passing, a skipped, a red, a timed-out and an unrun check. Real seconds are not deterministic,
+  so the driver asserts their form and that stripping them gives the report without the flag.
 - Commands are shell text: a `node -e` script in a fixture is wrapped in double quotes, so it must
   not contain `$`, `"` or a backtick. Fixture commands use `node -e` so they behave the same on
   macOS and Linux.

@@ -16,6 +16,9 @@ export type CheckResult =
 
 type FailResult = Extract<CheckResult, { status: "fail" }>;
 
+/** A check's result with its wall time in seconds (0 for a check that never started). */
+export type TimedResult = CheckResult & { readonly seconds: number };
+
 const MAX_OUTPUT_LINES = 40;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 
@@ -45,20 +48,25 @@ function failLines({ output, reason, fix }: FailResult): string[] {
   return fix === undefined ? lines : [...lines, `fix: ${fix}`];
 }
 
-function statusLine(result: CheckResult): string {
-  if (result.status === "pass") return `✔ ${result.id}`;
-  if (result.status === "skip") return `– ${result.id} (${result.reason})`;
-  return `✖ ${result.id}`;
+/** The check's report line; with `durations`, followed by its seconds: `✔ test (12.3 s)`. */
+function statusLine(result: TimedResult, durations: boolean): string {
+  let line = `✖ ${result.id}`;
+  if (result.status === "pass") line = `✔ ${result.id}`;
+  else if (result.status === "skip") line = `– ${result.id} (${result.reason})`;
+  return durations ? `${line} (${result.seconds.toFixed(1)} s)` : line;
 }
 
 /**
  * The gate report in Stage 0's layout (`tools/gate/run.mjs`): one line per check (`✔`, `✖`, or
- * `– id (reason)` for a skip), then each red check's output and `fix:` line, then `gate: GREEN`
- * or `gate: RED (<ids>)`, naming the red checks only.
+ * `– id (reason)` for a skip), with `durations` each followed by ` (<seconds> s)` as Stage 0's
+ * `--durations` prints it, then each red check's output and `fix:` line, then `gate: GREEN` or
+ * `gate: RED (<ids>)`, naming the red checks only.
  */
-export function renderReport(results: readonly CheckResult[]): string {
-  const lines = results.map(statusLine);
-  const red = results.filter((result): result is FailResult => result.status === "fail");
+export function renderReport(results: readonly TimedResult[], durations = false): string {
+  const lines = results.map((result) => statusLine(result, durations));
+  const red = results.filter(
+    (result): result is TimedResult & FailResult => result.status === "fail",
+  );
   for (const result of red) lines.push("", `✖ ${result.id}`, ...failLines(result));
   const ids = red.map(({ id }) => id).join(", ");
   lines.push("", red.length === 0 ? "gate: GREEN" : `gate: RED (${ids})`);

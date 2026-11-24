@@ -15,7 +15,7 @@ import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfig } from "./run-config.ts";
 import { executeCheck, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
-import type { CheckResult } from "./run-report.ts";
+import type { TimedResult } from "./run-report.ts";
 
 export interface GateRunOptions {
   /**
@@ -56,6 +56,18 @@ export interface GateRunOptions {
    * Default: the running entry script, `process.argv[1]`.
    */
   readonly cliEntry?: string;
+  /**
+   * Each check's status line ends with its seconds, ` (12.3 s)`, as Stage 0's `--durations`
+   * prints it (`--durations`); a skipped check and one not run show `(0.0 s)`. Default: off, the
+   * report byte for byte Stage 0's without the flag.
+   */
+  readonly durations?: boolean;
+  /**
+   * The monotonic clock, in milliseconds, a check's seconds are measured with, read as the check
+   * starts and as it ends; replaceable for tests. The budget's deadline does not use it.
+   * Default: `performance.now`.
+   */
+  readonly clock?: () => number;
 }
 
 /** True when `path` is a directory; false when it is missing, something else, or unreadable. */
@@ -157,30 +169,33 @@ function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonl
 
 /**
  * Runs the checks one after another within `budgetSeconds`, which starts with the first check.
- * Once a check times out or the budget is spent, every later check is red as not run.
+ * Once a check times out or the budget is spent, every later check is red as not run. Each result
+ * carries the seconds `clock` measured from the check's start to its end; 0 for a skipped check
+ * and one not run, which never start.
  */
 async function runChecks(
   checks: readonly GateCheck[],
   plan: PlanContext,
-  context: { cwd: string; env: NodeJS.ProcessEnv; budgetSeconds: number },
-): Promise<CheckResult[]> {
+  context: { cwd: string; env: NodeJS.ProcessEnv; budgetSeconds: number; clock: () => number },
+): Promise<TimedResult[]> {
   const deadline = performance.now() + context.budgetSeconds * 1000;
-  const results: CheckResult[] = [];
+  const results: TimedResult[] = [];
   let spent = false;
   for (const check of checks) {
     spent ||= performance.now() >= deadline;
     const planned = planCheck(check, plan);
-    if (spent) results.push(notRun(check.id, context.budgetSeconds));
+    if (spent) results.push({ ...notRun(check.id, context.budgetSeconds), seconds: 0 });
     else if ("skip" in planned)
-      results.push({ id: check.id, status: "skip", reason: planned.skip });
+      results.push({ id: check.id, status: "skip", reason: planned.skip, seconds: 0 });
     else {
       const { command, fix = check.fix, expect } = planned;
+      const started = context.clock();
       const run = await executeCheck({ id: check.id, fix, expect }, command, {
         ...context,
         deadline,
       });
       spent = run.timedOut;
-      results.push(run.result);
+      results.push({ ...run.result, seconds: (context.clock() - started) / 1000 });
     }
   }
   return results;
@@ -210,9 +225,11 @@ export async function runGate(
   const plan = { changedFiles, cli, base: options.base };
   // Set over any inherited value: a check must not trust a TRELLIS_GATE_* the caller passed on.
   const checkEnv = { ...env, TRELLIS_GATE_ROOT: tree, TRELLIS_GATE_JUDGE: judge };
-  const results = await runChecks(checks, plan, { cwd: tree, env: checkEnv, budgetSeconds });
+  const clock = options.clock ?? (() => performance.now());
+  const context = { cwd: tree, env: checkEnv, budgetSeconds, clock };
+  const results = await runChecks(checks, plan, context);
   return {
-    report: renderReport(results),
+    report: renderReport(results, options.durations === true),
     green: results.every((result) => result.status !== "fail"),
   };
 }
@@ -225,6 +242,7 @@ interface RunFlags {
   readonly changed?: true | undefined;
   readonly base?: string | undefined;
   readonly budget?: string | undefined;
+  readonly durations?: true | undefined;
 }
 
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
@@ -241,7 +259,8 @@ function phaseFlag(phase: string): GatePhase {
 }
 
 /** The `runGate` options of the command line flags. */
-function optionsOf({ root, only, phase, changed, base, budget }: RunFlags): GateRunOptions {
+function optionsOf(flags: RunFlags): GateRunOptions {
+  const { root, only, phase, changed, base, budget, durations } = flags;
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
@@ -254,6 +273,7 @@ function optionsOf({ root, only, phase, changed, base, budget }: RunFlags): Gate
     ...(changed === undefined ? {} : { changed: true }),
     ...(base === undefined ? {} : { base }),
     ...(budget === undefined ? {} : { budgetSeconds: budgetFlag(budget) }),
+    ...(durations === undefined ? {} : { durations: true }),
   };
 }
 
@@ -272,7 +292,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 
 /**
  * Adds `trellis gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
- * [--changed [--base <ref>]] [--budget <s>]`.
+ * [--changed [--base <ref>]] [--budget <s>] [--durations]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -294,6 +314,7 @@ export function addRunCommand(gate: Command): void {
       `the ref --changed measures from, also for trellis/map-drift checks (default: ${DEFAULT_BASE})`,
     )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
+    .option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)")
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);
     });
