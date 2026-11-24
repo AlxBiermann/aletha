@@ -6,7 +6,7 @@ import { checksState } from "./wait.mjs";
 /** Commits `start` lists when it resumes a branch. */
 const RESUME_COMMITS = 20;
 /** The next step of a refusal that leaves the ticket alone. */
-export const PICK_ANOTHER = "pick another ticket: node tools/ticket.mjs next";
+const PICK_ANOTHER = "pick another ticket: node tools/ticket.mjs next";
 
 /**
  * What `start` prints when it checks out an existing ticket branch: the branch, how many commits
@@ -96,7 +96,7 @@ function mainIsRed({ red }) {
   };
 }
 
-function openBlockers({ issue, blockers }) {
+function blockedByOpen({ issue, blockers }) {
   if (blockers.length === 0) return null;
   return {
     cause: `#${issue.number} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
@@ -120,7 +120,7 @@ const RULES = [
   ["pr", statusRefusal],
   ["others", wipLimit],
   ["red", mainIsRed],
-  ["blockers", openBlockers],
+  ["blockers", blockedByOpen],
   ["dirty", dirtyTree],
 ];
 

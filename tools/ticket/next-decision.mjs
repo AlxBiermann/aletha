@@ -12,7 +12,7 @@ const NOTHING_TO_GROOM = {
 };
 
 /** `next`'s order: by the tracker's Priority rank (unset last), then by issue number. */
-export function priorityOrder(tracker) {
+function priorityOrder(tracker) {
   return (a, b) =>
     tracker.rank("Priority", a.priority) - tracker.rank("Priority", b.priority) ||
     a.number - b.number;
