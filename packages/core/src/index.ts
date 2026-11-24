@@ -46,10 +46,14 @@ export {
   occurrencesText,
   parseCorrectionProposal,
   proposalQueueVerdict,
+  squashCloseProblem,
+  squashMergeOf,
 } from "./correction-proposal.ts";
 export type {
   CorrectionProposal,
+  HistorySubject,
   ProposalIssue,
+  ProposalPullRequest,
   ProposalQueueVerdict,
 } from "./correction-proposal.ts";
 export {

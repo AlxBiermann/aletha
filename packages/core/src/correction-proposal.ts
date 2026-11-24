@@ -23,6 +23,7 @@ export const PROPOSAL_LEVELS = ["architecture", "type", "lint", "ci", "test"] as
 
 const SHA_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const NON_BLANK = "must be a non-blank string";
+const PULL_NUMBER = "must be a positive whole number: the pull request's number";
 
 const nonBlank = z.string({ error: NON_BLANK }).refine((value) => value.trim() !== "", NON_BLANK);
 
@@ -63,6 +64,16 @@ const proposalSchema = z.strictObject({
       .string({ error: "must be a full commit SHA" })
       .regex(SHA_PATTERN, "must be a full commit SHA: 40 or 64 lowercase hex digits"),
     source: nonBlank,
+    pullRequest: z
+      .strictObject({
+        number: z
+          .number({ error: PULL_NUMBER })
+          .int(PULL_NUMBER)
+          .positive(PULL_NUMBER)
+          .max(Number.MAX_SAFE_INTEGER, PULL_NUMBER),
+        bundle: nonBlank,
+      })
+      .optional(),
   }),
   check: z.strictObject({
     command: commandText,
@@ -74,6 +85,12 @@ const proposalSchema = z.strictObject({
 
 /** A class proposal, `.trellis/proposals/<class>.json`, schema 1. */
 export type CorrectionProposal = z.infer<typeof proposalSchema>;
+
+/**
+ * `failsAt.pullRequest`: the cited commit is one of pull request `number`, whose objects come
+ * from the git bundle at the repo-relative path `bundle`, not an ancestor of `HEAD`.
+ */
+export type ProposalPullRequest = NonNullable<CorrectionProposal["failsAt"]["pullRequest"]>;
 
 /** One schema problem: `key` is the dotted key path (`check.files.0`), `(root)` for the file. */
 export interface ProposalIssue {
@@ -178,4 +195,48 @@ export function proposalQueueVerdict(
     problems.push(`failsAt.source: ${proposal.failsAt.source} is not one of sources`);
   }
   return { occurrences, problems };
+}
+
+/** A commit of `HEAD`'s first-parent history, newest first: its SHA and its subject line. */
+export interface HistorySubject {
+  readonly sha: string;
+  readonly subject: string;
+}
+
+/**
+ * The newest commit of `history` that merged pull request `number`: its subject ends with
+ * ` (#<number>)`, as GitHub's squash merge writes it. Null when there is none.
+ */
+export function squashMergeOf(number: number, history: readonly HistorySubject[]): string | null {
+  const suffix = ` (#${String(number)})`;
+  return history.find(({ subject }) => subject.trimEnd().endsWith(suffix))?.sha ?? null;
+}
+
+const REVIEW_RECORD_FINDING =
+  /(?:^[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?:|\/blob\/[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?\/)\.trellis\/evidence\/(\d+)\/review\.json#finding-\d+$/;
+
+/**
+ * The ticket whose review record a source names (`<blob URL>/.trellis/evidence/<N>/review.json#finding-<i>`
+ * or `<sha>:.trellis/evidence/<N>/review.json#finding-<i>`, as `collect` writes them), or null.
+ */
+export function reviewRecordTicket(source: string): number | null {
+  const ticket = REVIEW_RECORD_FINDING.exec(source)?.[1];
+  return ticket === undefined ? null : Number(ticket);
+}
+
+/**
+ * Why the squash merge `merge` of pull request `number`, with the full commit message `message`,
+ * does not tie it to `failsAt.source`, or null: a source that is a review record finding of ticket
+ * `<N>` needs the line `Closes #<N>` in the message (as `ticket.mjs ship` writes the PR body);
+ * any other source needs nothing.
+ */
+export function squashCloseProblem(
+  pullRequest: { readonly number: number; readonly merge: string; readonly message: string },
+  source: string,
+): string | null {
+  const ticket = reviewRecordTicket(source);
+  if (ticket === null) return null;
+  const closes = `Closes #${String(ticket)}`;
+  if (pullRequest.message.split("\n").some((line) => line.trim() === closes)) return null;
+  return `failsAt.pullRequest.number: ${pullRequest.merge}, the squash merge of #${String(pullRequest.number)}, does not close #${String(ticket)}, the ticket of failsAt.source (no line "${closes}")`;
 }
