@@ -97,25 +97,6 @@ function walk(text, start, visit, fallback) {
   return fallback;
 }
 
-/** `text` with every comment blanked (newlines kept), so indices and line numbers stay. */
-function codeOnly(text) {
-  let out = "";
-  let prev = "";
-  for (let i = 0; i < text.length;) {
-    const next = skip(text, i, prev);
-    if (next === i) {
-      if (!/\s/.test(text[i])) prev = text[i];
-      out += text[i++];
-      continue;
-    }
-    const part = text.slice(i, next);
-    out += text[i] === "/" && "/*".includes(text[i + 1]) ? part.replace(/[^\n]/g, " ") : part;
-    prev = "a";
-    i = next;
-  }
-  return out;
-}
-
 /**
  * The first index from `start` at bracket depth 0 (string literals and line comments skipped) where
  * `stop` holds for the character, or where an unopened closer stands; `text.length` if none.
@@ -169,8 +150,17 @@ function declares(text, name) {
   ].some((pattern) => pattern.test(text));
 }
 
-/** Whether the braces from `from` to `to` in `text` never close the block `from` stands in. */
+/**
+ * Whether the braces from `from` to `to` in `text` never close the block `from` stands in, counted
+ * both over code only and over every character, so neither a brace in a string nor a misread
+ * literal can extend the scope.
+ */
 function inScope(text, from, to) {
+  let raw = 0;
+  for (const char of text.slice(from, to)) {
+    if (char === "{") raw++;
+    else if (char === "}" && --raw < 0) return false;
+  }
   let depth = 0;
   const visit = (i, char) => {
     if (i >= to) return true;
@@ -182,9 +172,9 @@ function inScope(text, from, to) {
 }
 
 /**
- * Whether `name` is assigned, other than by its declaration, or changed in place anywhere in
- * `text` (`name = …`, `name[…] = …`, `name.push(…)` and the other mutating array methods,
- * `Object.assign(name, …)`).
+ * Whether `name` is assigned, other than by its `declarations`, or changed in place anywhere in
+ * `text`, comments and strings included (`name = …`, `name[…] = …`, `name.push(…)` and the other
+ * mutating array methods, `Object.assign(name, …)`).
  */
 function changed(text, name, declarations) {
   const word = `(?<![\\w$.])${escape(name)}(?![\\w$])`;
@@ -202,22 +192,23 @@ const codeAt = (text, index) =>
   walk(text, 0, (i) => (i === index ? true : i > index ? false : undefined), false);
 
 /**
- * The value of the `const name` that the code at `at` sees: the nearest declaration of `name` in
- * code before `at`, which must be `const name = …`, in scope at `at`, and not shadowed by another
- * declaration between them; otherwise `NONE`.
+ * The value of the `const name` that the code at `at` in the raw module `text` sees: the nearest
+ * declaration of `name` in code before `at`, which must be `const name = …`, in scope at `at`, not
+ * shadowed by another declaration between them (comments and strings included), and not assigned
+ * or changed anywhere in the module; otherwise `NONE`.
  */
 function constBefore(text, name, at) {
   const decl = new RegExp(
     `(?<![\\w$.])(?:const|let|var)\\s+${escape(name)}(?![\\w$])(\\s*=\\s*)?`,
     "g",
   );
-  const all = [...text.matchAll(decl)].filter((m) => codeAt(text, m.index));
-  const found = all.filter((m) => m.index < at).at(-1);
+  const every = [...text.matchAll(decl)];
+  const found = every.filter((m) => m.index < at && codeAt(text, m.index)).at(-1);
   if (found === undefined || !found[0].startsWith("const") || found[1] === undefined) return NONE;
   const start = found.index + found[0].length;
   const end = expressionEnd(text, start);
   if (!inScope(text, found.index, at) || declares(text.slice(end, at), name)) return NONE;
-  if (changed(text, name, all.length)) return NONE;
+  if (changed(text, name, every.filter((m) => m[1] !== undefined).length)) return NONE;
   return { expr: text.slice(start, end).trim(), at: start };
 }
 
@@ -283,17 +274,15 @@ const subcommandOf = (args) =>
     .join(" ");
 
 /**
- * Every `runBundle(…)` and `bundleCheck(…)` call in the module `file`, found in its raw text so a
- * misread comment or string cannot hide one; one in a comment or string is unreadable.
+ * Every `runBundle(…)` and `bundleCheck(…)` call in the module `text` of `file`, found in the raw
+ * text so a misread comment or string cannot hide one; one outside code is unreadable.
  */
-function jsSites(file, source) {
-  const text = codeOnly(source);
-  return [...source.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
+function jsSites(file, text) {
+  return [...text.matchAll(/(?<!function\s+)\b(?:runBundle|bundleCheck)\s*\(/g)].map((m) => {
     const start = m.index + m[0].length;
-    const line = lineAt(source, m.index);
-    if (!codeAt(source, m.index)) {
-      const expr = source.split("\n")[line - 1]?.trim() ?? "";
-      return { file, line, subcommand: "", expr };
+    const line = lineAt(text, m.index);
+    if (!codeAt(text, m.index)) {
+      return { file, line, subcommand: "", expr: text.split("\n")[line - 1]?.trim() ?? "" };
     }
     const expr = text.slice(start, expressionEnd(text, start)).trim();
     return { file, line, subcommand: subcommandOf(words(expr, text, m.index)), expr };
@@ -345,8 +334,7 @@ function textSites(file, text) {
  * The built-ins in the source of `BUILTINS` (`"trellis/<name>": { args: (…) => [ … ] }`): each
  * name with the subcommand its arguments start with, "" where they cannot be read.
  */
-function builtins(text) {
-  const source = codeOnly(text);
+function builtins(source) {
   const start = source.indexOf("const BUILTINS = {");
   if (start === -1) return {};
   const block = source.slice(start, closing(source, start + "const BUILTINS = ".length));
@@ -425,7 +413,7 @@ const RUNNER = "tools/lib/bundle.mjs";
  * pass-through `runBundle(args, …)` (its callers' arguments are read instead), which are left out.
  */
 function runnerSites(source) {
-  const braces = bodyOf(codeOnly(source), "bundleCheck");
+  const braces = bodyOf(source, "bundleCheck");
   const [first, last] = braces === null ? [0, 0] : braces.map((i) => lineAt(source, i));
   const passing = (site) => site.expr === "args" && site.line > first && site.line < last;
   const sites = jsSites(RUNNER, source);
@@ -449,7 +437,7 @@ function runnerBody(source) {
     (line) =>
       `${RUNNER}: no longer holds \`${line}\`; check that it runs only the bundle with its callers' arguments, then update this test`,
   );
-  const changes = changed(codeOnly(source), "args", 0)
+  const changes = changed(source, "args", 0)
     ? [
         `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
       ]
@@ -647,13 +635,38 @@ describe("problems", () => {
       'export const g = () => runBundle (["verify", "drive"]);',
     ].join("\n");
     expect(problems(jsSites("tools/x.mjs", text))).toEqual([
-      verifyMessage("tools/x.mjs:2", "verify drive"),
-      verifyMessage("tools/x.mjs:4", "verify drive"),
+      unreadable("tools/x.mjs:2", "A"),
+      unreadable("tools/x.mjs:4", "B"),
       unreadable("tools/x.mjs:9", "C"),
       unreadable("tools/x.mjs:13", "D"),
       unreadable("tools/x.mjs:18", "e()"),
       verifyMessage("tools/x.mjs:19", "verify drive"),
     ]);
+  });
+
+  it("refuses a change or a shadow that a misread regex would hide from the reader", () => {
+    const hidden = (lines) => problems(jsSites("tools/x.mjs", lines.join("\n")));
+    const regex = "  if (x) return /\\/*$/.test(x);";
+    expect(
+      hidden([
+        'const A = ["gate", "run"];',
+        "export function f(x) {",
+        regex,
+        '  A.unshift("verify"); /** x */',
+        "  return runBundle(A);",
+        "}",
+      ]),
+    ).toEqual([unreadable("tools/x.mjs:5", "A")]);
+    expect(
+      hidden([
+        'const A = ["gate", "run"];',
+        "export function f(x) {",
+        regex,
+        '  const A = ["verify", "drive"]; /** x */',
+        "  return runBundle(A);",
+        "}",
+      ]),
+    ).toEqual([unreadable("tools/x.mjs:5", "A")]);
   });
 
   it("finds a call that a misread regex or nested template would hide, and skips declarations in strings", () => {
@@ -699,6 +712,13 @@ describe("problems", () => {
     const spawn = runner.replace("[bundle, ...args]", '[bundle, "verify", ...args]');
     expect(runnerBody(spawn)).toEqual([
       `${RUNNER}: no longer holds \`return run(process.execPath, [bundle, ...args], {\`; check that it runs only the bundle with its callers' arguments, then update this test`,
+    ]);
+    const hiddenChange = runner.replace(
+      "const result = runBundle(args, root, toolsRoot);",
+      'if (typeof ok === "string") return /\\/*$/.test(ok);\n  args = ["verify", ...args]; /** Runs it. */\n  const result = runBundle(args, root, toolsRoot);',
+    );
+    expect(runnerBody(hiddenChange)).toEqual([
+      `${RUNNER}: assigns or changes \`args\`; the runner passes its callers' arguments on unchanged`,
     ]);
   });
 
