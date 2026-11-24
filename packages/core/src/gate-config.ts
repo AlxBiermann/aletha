@@ -50,6 +50,8 @@ export interface RunCheck {
   readonly id: string;
   readonly run: string;
   readonly fix?: string | undefined;
+  /** The shell command `trellis gate run --fix` runs before the checks to repair what this one reports. */
+  readonly autofix?: string | undefined;
   readonly files?: readonly string[] | undefined;
   readonly changed?: string | undefined;
   /** Absent means `exec`; read it through `checkPhase`. */
@@ -119,6 +121,7 @@ interface ParsedCheck {
   run?: string | undefined;
   use?: string | undefined;
   fix?: string | undefined;
+  autofix?: string | undefined;
   files?: string[] | undefined;
   changed?: string | undefined;
   dir?: string | undefined;
@@ -152,6 +155,9 @@ function useIssues(check: ParsedCheck, use: string): [string, string][] {
     if (check[key] === undefined) continue;
     issues.push([key, "not allowed with use; a built-in check runs in full under --changed"]);
   }
+  if (check.autofix !== undefined) {
+    issues.push(["autofix", "not allowed with use; only a run check has an autofix command"]);
+  }
   return issues;
 }
 
@@ -169,10 +175,10 @@ function checkIssues(check: ParsedCheck): [string, string][] {
 
 /** A valid parsed check as a `RunCheck` or a `BuiltinCheck`. */
 function toCheck(parsed: ParsedCheck): GateCheck {
-  const { run, use, files, changed, dir, base, phase, ...common } = parsed;
+  const { run, use, autofix, files, changed, dir, base, phase, ...common } = parsed;
   if (use !== undefined && isBuiltin(use)) return { ...common, use, dir, base };
   // `run` is set here: checkIssues refused a check with neither, and zod skips this on issues.
-  return { ...common, run: run ?? "", files, changed, phase };
+  return { ...common, run: run ?? "", autofix, files, changed, phase };
 }
 
 /** A built-in check's option: an argument of the CLI command, so never one that reads as a flag. */
@@ -185,6 +191,8 @@ const checkSchema = z
     // A built-in check of the running CLI instead of `run` (`BUILTINS`).
     use: z.string().optional(),
     fix: text.optional(),
+    // The shell command `gate run --fix` runs before the checks to repair what this one reports.
+    autofix: text.optional(),
     // Repo-relative globs of the files the check applies to; `--changed` skips it when none changed.
     files: z.array(glob).min(1, "must list at least one glob").optional(),
     // What `--changed` runs instead of `run` when files match; `{files}` receives them.

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 383,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A fix runs before its check: with --fix the marker check's autofix writes fixed.txt and the gate is green",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts gate run --config fixtures/gate/fix.json --fix'",
+      "expectExit": 0,
+      "expectOutput": "^✔ marker\\n\\ngate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/383/P1.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P2",
+      "claim": "Without --fix nothing is repaired: the marker check stays red",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts gate run --config fixtures/gate/fix.json'",
+      "expectExit": 1,
+      "expectOutput": "^gate: RED \\(marker\\)$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/383/P2.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P3",
+      "claim": "A judge never fixes the judged tree: --fix with --root is refused before anything runs",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/fix.json --fix --root fixtures/gate/root-tree",
+      "expectExit": 1,
+      "expectOutput": "^gate: --fix writes the tree it judges; run it without --root$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/383/P3.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P4",
+      "claim": "autofix on a built-in check is refused at its key path",
+      "command": "node packages/cli/src/bin.ts gate run --config fixtures/gate/autofix-use.json",
+      "expectExit": 1,
+      "expectOutput": "^  checks\\.0\\.autofix: not allowed with use",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/383/P4.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P5",
+      "claim": "Schema and runner tests for autofix and --fix pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-config.test.ts packages/cli/src/gate/run.test.ts -t 'autofix|--fix'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/383/P5.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P6",
+      "claim": "The gate-run feature drives end to end, including --fix",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs gate-run",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/383/P6.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/383/P7.txt",
+      "sourceHash": "d6a3b88b5af360f361f9b3ab2c9bfc909f2159f7cca2bf1936b2e7ce2ee519af",
+      "changeHash": "719fd0c66f2b1ccd1534e9a3eae9c0ed60e51f68122446595f8b35f672ac5d75"
+    }
+  ]
+}

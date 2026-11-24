@@ -14,13 +14,16 @@ status: verified
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `trellis hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
-  each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `files`, `changed`,
-  `dir`, `base` and `stop` optional. At least one check, unique ids, no
-  unknown keys, `run`, `fix` and `changed` not blank and without a NUL byte; `files` at least one
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
+  each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `autofix`, `files`,
+  `changed`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
+  unknown keys, `run`, `fix`, `autofix` and `changed` not blank and without a NUL byte
+  (`checks.<i>.autofix: must not be blank`, `checks.<i>.autofix: must not contain a NUL byte`);
+  `files` at least one
   glob with only `*`, `?` and `**` (`{`, `}`, `[`, `]`, `!` refused); `changed` must contain
   `{files}` and needs `files`; `budgetSeconds` a whole number ≥ 1 (default 120). The schema and
-  the pure planning (`planCheck`) are in `packages/core/src/gate-config.ts`.
+  the pure planning (`planCheck`, which never plans an `autofix`) are in
+  `packages/core/src/gate-config.ts`.
 - `stop` is for `trellis hook stop` (feature map `hook-stop`), which ends the reason of a blocked
   stop with `stop.next`, gives a red session `stop.rounds` blocks in a row and ends the last one,
   the hand-over round, with `stop.handoff`; `gate run` validates it and otherwise ignores it.
@@ -46,7 +49,8 @@ status: verified
   Options: `dir` (only with `trellis/map-lint`, the `[dir]` of `trellis map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `trellis/map-drift`, the `--base`
   of `trellis map drift`), each refused elsewhere (`only with use <name>`), not blank and not
-  starting with `-`. `files` and `changed` are refused with `use`; `fix` is allowed.
+  starting with `-`. `files` and `changed` are refused with `use`; `fix` is allowed. `autofix` is
+  refused with `use` (`checks.<i>.autofix: not allowed with use; only a run check has an autofix command`).
 - A built-in runs `map lint [<dir>]` or `map drift --base <base>` with the running CLI:
   `process.execPath` and the entry script (`process.argv[1]`, or `runGate`'s `cliEntry`), every
   word single-quoted, never a `trellis` on `PATH`. It goes through the same executor as a `run`
@@ -145,10 +149,29 @@ status: verified
   (they never start) `(0.0 s)`. The detail blocks, `fix:` lines, the last line and the exit code
   are the same as without the flag; without it the report is byte for byte the one above. It
   combines with every other flag; `trellis hook stop` does not pass it.
+- `--fix` (Stage 0's `pnpm gate --fix`): before the first check, the `autofix` command of every
+  selected check that has one (selected by `--only` and `--phase`; also one `--changed` then
+  skips) runs in file order through the same executor as a check (`/bin/sh -c` in the working
+  directory, its own process group, the checks' environment with `NO_COLOR`, `FORCE_COLOR`,
+  `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE`). Its exit code and output are ignored: a fix that
+  fails or cannot start shows as the red check after it, as in Stage 0. Then the checks run as
+  without `--fix`, and the report, the last line and the exit code come from them alone. The
+  budget starts with the first fix, so a fix's time counts: one still running when the budget
+  ends is killed with its group, no check runs, its check is red with
+  `not run: its autofix timed out after the gate's budget of <n> s` and
+  `fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)`, and every other
+  check with `not run: the gate's budget of <n> s was spent`. Without `--fix` no `autofix` runs
+  and the report is byte for byte the one of the same config without `autofix` keys. `--fix` with
+  `--root` is refused before anything runs (also before `--root` is checked):
+  `gate: --fix writes the tree it judges; run it without --root`, since a judge never writes the
+  tree it judges. When no selected check has an `autofix` (a config without any, or
+  `--only test --fix`), the run says so on stderr,
+  `gate: --fix: no selected check has an autofix command; nothing was repaired`, and the report
+  on stdout and the exit code stay as without `--fix`. `trellis hook stop` never passes it.
 - A check that cannot start (for example in a working directory that no longer exists) is red with
   `cannot run: <error>`; one killed by a signal is red with `killed by <signal>`; one printing more
   than 256 MiB is stopped (its group killed) and red with `stopped: printed more than 256 MiB`.
-- Refusals on stderr, exit 1, nothing run: a `--root` that is not a directory (above); no config
+- Refusals on stderr, exit 1, nothing run: `--fix` with `--root` (above); a `--root` that is not a directory (above); no config
   file (`gate: no config at <path>; create it or pass --config`); an unreadable, non-JSON or
   invalid file (`gate config invalid: <path>`, then one indented line per problem,
   `<key.path>: <message>` for schema issues, a duplicate id naming both indexes); an `--only` list
@@ -159,8 +182,9 @@ status: verified
   level, a base that does not resolve to a commit (`gate: base <ref> does not resolve to a commit; run git fetch or pass --base <ref>`),
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
-  module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, clock })`
-  returns a promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal
+  module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
+  returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
+  commands it started) and rejects with `GateRefusal` carrying the refusal
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
   `configPath` resolved against `judge` or throws that `GateRefusal`.
@@ -170,7 +194,8 @@ status: verified
 Write `.trellis/gate.json` with the repo's checks, then run `trellis gate run` from the repo root
 (`trellis gate run --only lint,test` for a subset, `trellis gate run --changed` for the files
 changed since `origin/main`, `--budget 600` for more time, `--durations` for each check's
-seconds). To judge another checkout with this one's config, run from this one:
+seconds, `--fix` to run the checks' `autofix` commands first). To judge another checkout with this
+one's config, run from this one:
 `trellis gate run --phase static --root ../pr`. During development the command is
 `node packages/cli/src/bin.ts gate run`. A user sees one line per check and `gate: GREEN`, or the
 output and fix of each red check and `gate: RED (<ids>)`.
@@ -225,7 +250,16 @@ while the caller's directory is no repo. Last, `fixtures/feature-map/repo` copie
 map, `builtins.json --root maps-tree` red naming it. `--durations` is driven next to the green,
 the red and the `slow.json` reports, `--changed` and `--root root-tree --phase exec --only judged-tree`:
 the same exit code, every status line ending with ` (<n.n> s)`, `(0.0 s)` for the skipped `code`
-and the unrun `after`, and without the seconds exactly the report without the flag.
+and the unrun `after`, and without the seconds exactly the report without the flag. Last, `--fix`
+in a fourth copy of
+`fixtures/gate/` (`fix.json`: `marker` runs `test -f fixed.txt`, its `autofix` writes that file,
+its `fix` is `trellis gate run --fix`; `autofix-use.json`: `autofix` on `trellis/map-lint`):
+without `--fix` `marker` red and no `fixed.txt`; `--fix --root .` refused with no `fixed.txt`;
+`--fix` green with `fixed.txt` written; `autofix-use.json` refused at `checks.0.autofix`; and
+`hang.json`, written into the copy (`budgetSeconds: 1`, an `autofix` of `sleep 30`), with `--fix`
+red as `not run: its autofix timed out after the gate's budget of 1 s` with the autofix's fix.
+`green.json` with `--fix`, which has no `autofix`, stays green and adds the stderr line
+`gate: --fix: no selected check has an autofix command; nothing was repaired`.
 
 ## Gotchas
 
@@ -246,8 +280,19 @@ and the unrun `after`, and without the seconds exactly the report without the fl
 - `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` are absolute but not resolved through symlinks
   (`path.resolve`): on macOS a check's `pwd -P` under `/var/…` prints `/private/var/…`.
   `trellis hook stop` passes no root, so its checks see the work tree in both.
-- The budget starts with the first check; reading the config and listing the changed files are not
-  counted. Checks run one after another, never in parallel.
+- The budget starts with the first check, or with `--fix` with the first fix; reading the config
+  and listing the changed files are not counted. Checks and fixes run one after another, never in
+  parallel.
+- `--fix` with `--changed`: the changed files are listed before the fixes run, so a file a fix
+  creates is not among them; every selected check's `autofix` runs in full (it has no `{files}`).
+  The `run.test.ts` cases for `--fix` prove the order, the environment, the selection, an ignored
+  failing fix, the byte-identical report without `--fix` (also with `--durations` and a fixed
+  clock), the refusal with `--root`, and that a hanging fix's background child is gone afterwards.
+- This repo's `.trellis/gate.json` carries no `autofix` yet: its `format` and `lint` rows get
+  theirs (Stage 0's `prettier --write .` and `eslint . --fix`) where `pnpm gate` switches to the
+  product (#385, tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allows only the
+  row keys in its `ROW_KEYS` (`id`, `phase`, `run`, `fix`): that ticket adds `autofix` there with
+  the rows.
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
   skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`

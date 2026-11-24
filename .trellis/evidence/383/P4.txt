@@ -1,0 +1,2 @@
+gate config invalid: fixtures/gate/autofix-use.json
+  checks.0.autofix: not allowed with use; only a run check has an autofix command
