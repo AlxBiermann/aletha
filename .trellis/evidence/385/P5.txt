@@ -1,0 +1,7 @@
+✖ corrections
+
+✖ corrections
+.trellis/corrections.jsonl:22: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)
+fix: line format: see the `correct` skill
+
+gate: RED (corrections)

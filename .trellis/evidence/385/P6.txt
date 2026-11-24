@@ -1,0 +1,5 @@
+$ node tools/gate/launch.mjs --fix --only format
+✔ format
+
+gate: GREEN
+export const x = 1;

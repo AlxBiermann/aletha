@@ -1,0 +1,1 @@
+    "gate": "node tools/gate/launch.mjs",
