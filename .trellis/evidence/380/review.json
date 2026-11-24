@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 380,
+  "reviewer": "omp task Ticket380.Review380 (round 1, 57bc703), Ticket380.ReReview380 (round 2, 6164cc3)",
+  "changedHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/380/summary.md",
+      "line": 7,
+      "summary": "Test files are now linted under the global `noInlineConfig`, so any real `eslint-disable` comment in a test file now turns the ratchet red, even one aimed at `lint`'s rules (I checked this in a copy: 'no rule id … has no effect because you have noInlineConfig'), but neither summary.md's Changes nor the `test` preset bullet in docs/architecture/ratchet.md says so; add one clause to each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture.md",
+      "line": 30,
+      "summary": "The index entry for ratchet.md still lists its sections as 'thresholds, Limits, The `node` preset, Admitting a new rule' and leaves out the new 'The `test` preset'; add it.",
+      "resolution": "wontfix: the index changes only when a section file is added or renamed (#291), and ratchet.md is neither; noted in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/ratchet.md",
+      "line": 113,
+      "summary": "The 'In this repo' paragraph describes `eslint.config.ratchet.js` as only the thresholds plus the `node` preset; add that test files get only the `test` preset.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/ratchet.test.mjs",
+      "line": 144,
+      "summary": "The test is still named \"skips exactly vitest's test files\", and the header comment of tools/gate/checks/ratchet.mjs (lines 1-2) names only the `node` preset. Test files are now judged by the `test` preset and only exempt from thresholds, so rename the test, update the comment and add a case where a test-file timer or skip is red; this is under the protected `tools/`, so do it as a follow-up ticket, not in this PR.",
+      "resolution": "ticket:#408"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/ratchet.md",
+      "line": 54,
+      "summary": "'#407 replaces the four in `packages/`' presents a ticket still in Backlog, which the owner may decline, as already done; write '#407 tracks replacing the four …'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/380/summary.md",
+      "line": 23,
+      "summary": "The new Risks bullet says the header comment of `tools/gate/checks/ratchet.mjs` still says test files are skipped, but that comment only names the thresholds and the `node` preset (as #408 correctly puts it); reword to say the comment names only the thresholds and the `node` preset, and keep 'still says skips' for the test name only.",
+      "resolution": "fixed"
+    }
+  ]
+}
