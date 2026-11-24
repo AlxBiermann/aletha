@@ -192,6 +192,18 @@ describe("lintVerifySkill", () => {
     expect(lines(withTexts({ "SKILL.md": unsupported }))).toEqual([
       "SKILL.md:8 unsupported frontmatter line: odd line",
     ]);
+    const deeper = text.replace("  author: someone", "  author:\n    name: someone");
+    expect(lines(withTexts({ "SKILL.md": deeper }))).toEqual([
+      "SKILL.md:8 unsupported frontmatter line: name: someone",
+    ]);
+    const stray = text.replace("change to it.", "change to it.\n- stray");
+    expect(lines(withTexts({ "SKILL.md": stray }))).toEqual([
+      "SKILL.md:6 unsupported frontmatter line: - stray",
+    ]);
+    const map = MAP.replace("status: draft", "status: >\n  draft\n- junk");
+    expect(lintFeatureMap(map)).toEqual([
+      { line: 7, key: "frontmatter", message: "unsupported frontmatter line: - junk" },
+    ]);
   });
 
   it("refuses missing required files, files that are folders, and a skill without maps", () => {

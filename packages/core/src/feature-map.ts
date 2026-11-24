@@ -106,7 +106,6 @@ function parseScalar(raw: string): string {
 
 const KEY_LINE = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
 const ITEM_LINE = /^\s*- +(.*)$/;
-const NESTED_KEY_LINE = /^\s+([A-Za-z_][\w-]*):(?:\s+(.*))?$/;
 const BLOCK_SCALAR = /^([>|])[+-]?$/;
 
 function unsupported(index: number, line: string): FeatureMapFinding {
@@ -164,15 +163,34 @@ function readList(fm: Frontmatter, key: string, content: readonly BlockLine[]): 
   return list;
 }
 
-/** The indented `key: value` lines of a block as a map of scalars; other lines are findings. */
+/**
+ * The indented `key: value` lines of a block as a map of scalars, all at the indent of the first;
+ * other lines, deeper nesting among them, are findings.
+ */
 function readMap(fm: Frontmatter, content: readonly BlockLine[]): Record<string, string> {
+  // Whitespace only, so it is safe inside the pattern; a deeper or shallower line does not match.
+  const indent = /^\s*/.exec(content[0]?.line ?? "")?.[0] ?? "";
+  const keyLine = new RegExp(`^${indent}([A-Za-z_][\\w-]*):(?:\\s+(.*))?$`);
   const map: Record<string, string> = {};
   for (const { index, line } of content) {
-    const entry = NESTED_KEY_LINE.exec(line);
+    const entry = keyLine.exec(line);
     if (entry === null) fm.findings.push(unsupported(index, line));
     else map[entry[1] ?? ""] = parseScalar(entry[2] ?? "");
   }
   return map;
+}
+
+/**
+ * A `>` (folded) or `|` (literal) block scalar from its indented lines; a line below it that is
+ * neither indented, blank nor a comment is a finding.
+ */
+function readBlockScalar(fm: Frontmatter, style: string, block: readonly BlockLine[]): string {
+  const text: string[] = [];
+  for (const { index, line } of block) {
+    if (/^(\s|$)/.test(line)) text.push(line.trim());
+    else if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
+  }
+  return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
 }
 
 /** Reads the value of `key`: `value` as written on its line, `block` the lines below it. */
@@ -183,11 +201,7 @@ function readValue(
   block: readonly BlockLine[],
 ): unknown {
   const style = BLOCK_SCALAR.exec(value)?.[1];
-  if (style !== undefined) {
-    // A `>` block folds its indented lines into one, a `|` block keeps the line breaks.
-    const text = block.filter(({ line }) => /^(\s|$)/.test(line)).map(({ line }) => line.trim());
-    return style === ">" ? text.filter((line) => line !== "").join(" ") : text.join("\n").trim();
-  }
+  if (style !== undefined) return readBlockScalar(fm, style, block);
   if (value === "") return readBlock(fm, key, block);
   for (const { index, line } of block) {
     if (!isSkipped(line)) fm.findings.push(unsupported(index, line));
