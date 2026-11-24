@@ -190,23 +190,48 @@ function refuseFixWithRoot(options: GateRunOptions): void {
   throw new GateRefusal("gate: --fix writes the tree it judges; run it without --root");
 }
 
+/** What `runFixes` did: how many fixes it started, and the check whose fix timed out, if one did. */
+interface FixRun {
+  readonly ran: number;
+  readonly hung?: string;
+}
+
 /**
  * Runs the `autofix` of each of `checks` that has one, in file order, until the budget ends; exit
  * codes and output are ignored. A fix still running at the deadline is killed with its process
- * group. Returns the id of the check whose fix timed out, if one did.
+ * group, and no later fix starts.
  */
-async function runFixes(
-  checks: readonly GateCheck[],
-  context: RunContext,
-): Promise<string | undefined> {
+async function runFixes(checks: readonly GateCheck[], context: RunContext): Promise<FixRun> {
+  let ran = 0;
   for (const check of checks) {
     const autofix = "use" in check ? undefined : check.autofix;
     if (autofix === undefined) continue;
-    if (performance.now() >= context.deadline) return undefined;
+    if (performance.now() >= context.deadline) break;
+    ran += 1;
     const run = await executeCheck({ id: check.id }, autofix, context);
-    if (run.timedOut) return check.id;
+    if (run.timedOut) return { ran, hung: check.id };
   }
-  return undefined;
+  return { ran };
+}
+
+/** The result of `runGate`; `fixes`, only with `fix`, counts the `autofix` commands started. */
+export interface GateRunResult {
+  readonly report: string;
+  readonly green: boolean;
+  readonly fixes?: number;
+}
+
+/** The run's result: the report and verdict of `results`, and with `fix` the fixes started. */
+function resultOf(
+  results: readonly TimedResult[],
+  durations: boolean,
+  fixes: FixRun | undefined,
+): GateRunResult {
+  return {
+    report: renderReport(results, durations),
+    green: results.every((result) => result.status !== "fail"),
+    ...(fixes === undefined ? {} : { fixes: fixes.ran }),
+  };
 }
 
 /**
@@ -257,7 +282,7 @@ async function runChecks(
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
   options: GateRunOptions = {},
-): Promise<{ report: string; green: boolean }> {
+): Promise<GateRunResult> {
   refuseFixWithRoot(options);
   const judge = resolve(options.cwd ?? process.cwd());
   const tree = judgedTree(options.root, judge);
@@ -274,12 +299,9 @@ export async function runGate(
   // The budget starts here: with the first fix under `fix`, else with the first check.
   const deadline = performance.now() + budgetSeconds * 1000;
   const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
-  const hungFix = options.fix === true ? await runFixes(checks, context) : undefined;
-  const results = await runChecks(checks, plan, context, hungFix);
-  return {
-    report: renderReport(results, options.durations === true),
-    green: results.every((result) => result.status !== "fail"),
-  };
+  const fixes = options.fix === true ? await runFixes(checks, context) : undefined;
+  const results = await runChecks(checks, plan, context, fixes?.hung);
+  return resultOf(results, options.durations === true, fixes);
 }
 
 interface RunFlags {
@@ -334,10 +356,14 @@ function optionsOf(flags: RunFlags): GateRunOptions {
   };
 }
 
+/** On stderr when `--fix` found no `autofix` among the selected checks; the report stays as is. */
+const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing was repaired";
+
 /** `trellis gate run`: prints the report (or the refusal on stderr); returns the exit code. */
 async function runCommand(flags: RunFlags): Promise<number> {
   try {
-    const { report, green } = await runGate(flags.config, optionsOf(flags));
+    const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
+    if (fixes === 0) console.error(NO_FIXES);
     console.log(report);
     return green ? 0 : 1;
   } catch (error) {

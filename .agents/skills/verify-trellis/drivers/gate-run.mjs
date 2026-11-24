@@ -76,6 +76,13 @@ function driveFix() {
     });
     expectFixed(dir, true);
     expectExact({
+      label: "--fix with no autofix among the checks says so on stderr; the report is unchanged",
+      args: ["gate", "run", "--config", "green.json", "--fix"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ always-green\n\ngate: GREEN\ngate: --fix: no selected check has an autofix command; nothing was repaired\n",
+    });
+    expectExact({
       label: "autofix on a built-in check is refused at its key path",
       args: ["gate", "run", "--config", "autofix-use.json"],
       cwd: dir,

@@ -164,7 +164,10 @@ status: verified
   and the report is byte for byte the one of the same config without `autofix` keys. `--fix` with
   `--root` is refused before anything runs (also before `--root` is checked):
   `gate: --fix writes the tree it judges; run it without --root`, since a judge never writes the
-  tree it judges. `trellis hook stop` never passes it.
+  tree it judges. When no selected check has an `autofix` (a config without any, or
+  `--only test --fix`), the run says so on stderr,
+  `gate: --fix: no selected check has an autofix command; nothing was repaired`, and the report
+  on stdout and the exit code stay as without `--fix`. `trellis hook stop` never passes it.
 - A check that cannot start (for example in a working directory that no longer exists) is red with
   `cannot run: <error>`; one killed by a signal is red with `killed by <signal>`; one printing more
   than 256 MiB is stopped (its group killed) and red with `stopped: printed more than 256 MiB`.
@@ -180,7 +183,8 @@ status: verified
   no merge base, or a failing git listing.
 - `packages/cli/src/gate/index.ts` exports the runner and the config reader for the `hook`
   module: `runGate(configPath, { cwd, root, only, phase, env, changed, base, budgetSeconds, cliEntry, durations, fix, clock })`
-  returns a promise of `{ report, green }` and rejects with `GateRefusal` carrying the refusal
+  returns a promise of `{ report, green }` (with `fix` also `fixes`, the number of `autofix`
+  commands it started) and rejects with `GateRefusal` carrying the refusal
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
   `configPath` resolved against `judge` or throws that `GateRefusal`.
@@ -254,6 +258,8 @@ without `--fix` `marker` red and no `fixed.txt`; `--fix --root .` refused with n
 `--fix` green with `fixed.txt` written; `autofix-use.json` refused at `checks.0.autofix`; and
 `hang.json`, written into the copy (`budgetSeconds: 1`, an `autofix` of `sleep 30`), with `--fix`
 red as `not run: its autofix timed out after the gate's budget of 1 s` with the autofix's fix.
+`green.json` with `--fix`, which has no `autofix`, stays green and adds the stderr line
+`gate: --fix: no selected check has an autofix command; nothing was repaired`.
 
 ## Gotchas
 
@@ -284,7 +290,9 @@ red as `not run: its autofix timed out after the gate's budget of 1 s` with the 
   clock), the refusal with `--root`, and that a hanging fix's background child is gone afterwards.
 - This repo's `.trellis/gate.json` carries no `autofix` yet: its `format` and `lint` rows get
   theirs (Stage 0's `prettier --write .` and `eslint . --fix`) where `pnpm gate` switches to the
-  product (#385, tracker #247).
+  product (#385, tracker #247). The drift guard `tools/gate/gate-json.test.mjs` allows only the
+  row keys in its `ROW_KEYS` (`id`, `phase`, `run`, `fix`): that ticket adds `autofix` there with
+  the rows.
 - Stage 0 has no `--changed`, budget or unrun checks. The parity test in `run.test.ts` compares a
   skipped check with a Stage 0 `skip` result and a timed-out and an unrun check with Stage 0
   `fail` results whose output is the reason line. For phases it turns Stage 0's own `CHECKS`

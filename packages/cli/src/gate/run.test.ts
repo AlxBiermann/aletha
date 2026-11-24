@@ -1001,6 +1001,7 @@ describe("--fix", () => {
     expect(await runGate(file, { cwd, env: ENV, fix: true })).toEqual({
       report: "✔ a\n✔ before\n✔ b\n✔ env\n\ngate: GREEN",
       green: true,
+      fixes: 3,
     });
     expect(readFileSync(join(cwd, "order.txt"), "utf8")).toBe("a\nb\n");
     expect(readFileSync(join(cwd, "env.txt"), "utf8")).toBe(`${cwd} ${cwd} 1\n`);
@@ -1029,8 +1030,10 @@ describe("--fix", () => {
     expect(fixed).toEqual({
       report: "✖ broken\n✔ missing\n\n✖ broken\n(no output)\nfix: repair it\n\ngate: RED (broken)",
       green: false,
+      fixes: 2,
     });
-    expect(fixed).toEqual(await runGate(file, { cwd, env: ENV }));
+    const { report, green } = fixed;
+    expect({ report, green }).toEqual(await runGate(file, { cwd, env: ENV }));
   });
 
   it("--fix: without it no autofix runs and the report is byte for byte the one without autofix, also with --durations", async () => {
@@ -1075,6 +1078,22 @@ describe("--fix", () => {
     });
   });
 
+  it("--fix: with no autofix among the selected checks, says so on stderr; the report is unchanged", async () => {
+    const cwd = fresh("none");
+    const file = config("fix-none", [fixable("a"), { id: "plain", run: "exit 0" }]);
+    expect(await runGate(file, { cwd, env: ENV, fix: true, only: ["plain"] })).toEqual({
+      report: "✔ plain\n\ngate: GREEN",
+      green: true,
+      fixes: 0,
+    });
+    expect(gateRun(["--config", file, "--fix", "--only", "plain"], cwd)).toEqual({
+      code: 0,
+      stdout: "✔ plain\n\ngate: GREEN\n",
+      stderr: "gate: --fix: no selected check has an autofix command; nothing was repaired\n",
+    });
+    expect(existsSync(join(cwd, "order.txt"))).toBe(false);
+  });
+
   it("--fix: a hanging autofix is killed with its process group when the budget ends; no check runs", async () => {
     const cwd = fresh("hang");
     const file = config("fix-hang", [
@@ -1083,9 +1102,11 @@ describe("--fix", () => {
       fixable("later"),
     ]);
     const started = performance.now();
-    const { report, green } = await runGate(file, { cwd, env: ENV, fix: true, budgetSeconds: 2 });
+    const run = await runGate(file, { cwd, env: ENV, fix: true, budgetSeconds: 2 });
     expect(performance.now() - started).toBeLessThan(25_000); // well below the 300 s sleep
+    const { report, green, fixes } = run;
     expect(green).toBe(false);
+    expect(fixes).toBe(1); // the fix of `later` never starts
     expect(report).toBe(
       [
         "✖ first",
@@ -1113,7 +1134,11 @@ describe("--fix", () => {
     const repo = makeRepo("fix-changed", { "README.md": "# x\n" });
     const file = config("fix-changed", [fixable("docs", { files: ["*.md"], run: "exit 0" })]);
     const run = await runGate(file, { cwd: repo, env: ENV, fix: true, changed: true });
-    expect(run).toEqual({ report: "– docs (no changed files)\n\ngate: GREEN", green: true });
+    expect(run).toEqual({
+      report: "– docs (no changed files)\n\ngate: GREEN",
+      green: true,
+      fixes: 1,
+    });
     expect(existsSync(join(repo, "docs.fixed"))).toBe(true);
   });
 });

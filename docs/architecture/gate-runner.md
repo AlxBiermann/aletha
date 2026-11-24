@@ -38,6 +38,7 @@
   ignoring exit code and output as Stage 0 does: a fix that fails shows as the red check after it.
   The budget starts with the first fix, so a hanging fix is killed and the gate ends red with
   every check unrun, its own naming the fix. Without `--fix` no fix runs and the report is byte
-  for byte the same. `--fix` with `--root` is refused before anything runs: a judge never writes
+  for byte the same; with `--fix` and no `autofix` among the selected checks, one line on stderr
+  says nothing was repaired. `--fix` with `--root` is refused before anything runs: a judge never writes
   the tree it judges, so no judging job can repair what it judges. The stop hook never passes the
   flag. This repo's rows get their `autofix` commands where `pnpm gate` switches (#385).
