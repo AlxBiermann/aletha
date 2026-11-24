@@ -52,9 +52,9 @@ status: verified
   `## start <command>` (output until ready, `ready`) and `## stop <command>` (how it ended). It
   fails with `✖ <step>: <command> exited <n> before it was ready` or
   `✖ <step>: <command> not ready after <n> s` (default 60), each block showing the last 20 lines.
-  `stop()` and the end of every run (pass, failure, thrown error, `process.exit`, timeout) send
-  SIGTERM to the group and SIGKILL after 5 s; SIGINT, SIGTERM and SIGHUP to the CLI kill it at
-  once.
+  `stop()` and the end of every run (pass, failure, thrown error, `process.exit`) send SIGTERM to
+  the group and SIGKILL to whatever of it still runs 5 s later; the run's `--timeout` and SIGINT,
+  SIGTERM and SIGHUP to the CLI kill the group at once.
 - `trellis verify cleanup [--dry-run]` stops the recorded process groups and removes the
   `trellis-verify-*` dirs of runs of the skill whose owner process is gone (a CLI killed with
   SIGKILL), one line per group and dir, sorted, then
@@ -102,6 +102,9 @@ run's dir, and `ps` must then list no process of that group.
   name. If it keeps the started process's output open, the stop block says so after a second
   grace of 5 s; start servers in the foreground.
 - `verify cleanup` reaches a group only while its leader is the recorded process (PID, group and
-  start time from `ps`); a group whose leader exited is left alone, and so are dirs without the
-  process record (`drive.mjs`'s, earlier runners') and of other skills.
+  a start time from `ps` within 2 s); a group whose leader exited is left alone, and so are dirs
+  without the process record (`drive.mjs`'s, earlier runners'), of other skills, and dirs or
+  files another user owns or others may write.
+- A ready line counts once its newline arrived: a server that prints its URL without one never
+  gets ready.
 - `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.

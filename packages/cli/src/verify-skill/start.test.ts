@@ -158,6 +158,19 @@ function numberAfter(text: string, prefix: string): number {
   return Number(match[1]);
 }
 
+/** A server the stand-in reports to: its port, and the first text it receives. */
+async function reportServer(): Promise<{ port: string; reported: Promise<string> }> {
+  const server = createServer();
+  servers.push(server);
+  const reported = new Promise<string>((done) => {
+    server.on("connection", (socket) => socket.setEncoding("utf8").on("data", done));
+  });
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? String(address.port) : "";
+  return { port, reported };
+}
+
 /** Starts the stand-in in `mode` until ready; its reply, PID and port. */
 async function started(h: Harness, args: string[]) {
   const reply = await startCall(h.scope, "launch", call(args));
@@ -210,7 +223,7 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
         "",
       ].join("\n"),
     );
-    expect(h.clock.waits.map(({ ms }) => ms)).toEqual([60_000, 5_000, 5_000]);
+    expect(h.clock.waits.map(({ ms }) => ms)).toEqual([60_000, 5_000]);
     expect(h.scope.state.failures).toEqual([]);
   });
 
@@ -244,18 +257,11 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
 
   it("sends SIGKILL to a process that ignores SIGTERM once the grace is over", async () => {
     const h = harness();
-    const reports = createServer();
-    servers.push(reports);
-    const reported = new Promise<string>((done) => {
-      reports.on("connection", (socket) => socket.setEncoding("utf8").on("data", done));
-    });
-    await new Promise<void>((listening) => reports.listen(0, "127.0.0.1", listening));
-    const address = reports.address();
-    const reportPort = typeof address === "object" && address !== null ? String(address.port) : "";
-    const app = await started(h, ["serve", "--ignore-term", reportPort]);
+    const report = await reportServer();
+    const app = await started(h, ["serve", "--ignore-term", report.port]);
 
     const stopping = stopCall(h.scope, "launch", app.id);
-    expect(await reported).toBe("SIGTERM ignored\n");
+    expect(await report.reported).toBe("SIGTERM ignored\n");
     const grace = await h.clock.wait(1);
     expect(grace.ms).toBe(5_000);
     expect(running(app.pid)).toBe(true);
@@ -279,13 +285,32 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect([await portFree(app.port), await portFree(childPort)]).toEqual([true, true]);
   });
 
+  it("gives the rest of the group the grace when the leader exits at SIGTERM first", async () => {
+    const h = harness();
+    const report = await reportServer();
+    const app = await started(h, ["group", "--child-ignores-term", report.port]);
+    const child = numberAfter(app.output, "child");
+    const stopping = stopCall(h.scope, "launch", app.id);
+    expect(await report.reported).toBe("SIGTERM ignored\n");
+    const grace = await h.clock.wait(1);
+    expect(running(child)).toBe(true);
+    grace.controller.abort();
+    expect(await stopping).toEqual({ ok: true, value: null });
+    expect([running(app.pid), running(child)]).toEqual([false, false]);
+    expect(h.printed.join("")).toMatch(
+      /\nkilled by SIGTERM; the rest of its process group was still running 5 s after SIGTERM and was killed\n$/,
+    );
+  });
+
   it("cannot reach a process that left the group for a session of its own, says so, and still ends", async () => {
     const h = harness();
     const app = await started(h, ["group", "--detached"]);
     const child = numberAfter(app.output, "child");
     strays.push(child);
     const stopping = stopCall(h.scope, "launch", app.id);
-    // The leader ended at SIGTERM (wait 1); the pipes stay open while the child holds stderr.
+    // The child holds the inherited stderr, so the group never ends by itself: the grace (wait 1)
+    // runs out, SIGKILL finds no process left in the group, and the pipes get one more (wait 2).
+    (await h.clock.wait(1)).controller.abort();
     const pipes = await h.clock.wait(2);
     expect(pipes.ms).toBe(5_000);
     pipes.controller.abort();
@@ -337,29 +362,33 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
     expect(running(pid)).toBe(false);
   });
 
-  it("refuses a ready that is no RegExp or does not compile, a missing command and an unknown stop", async () => {
+  it("refuses a ready that is no RegExp or does not compile, a cwd outside the root or missing, a missing command and an unknown stop", async () => {
     const h = harness();
     const start = { kind: "start", command: "node", args: [] };
     const notRegExp = await answerCall(h.scope, { ...start, ready: "listening" });
     const broken = await answerCall(h.scope, { ...start, ready: { source: "(", flags: "" } });
+    const outside = await startCall(h.scope, "launch", call([], { cwd: ".." }));
+    const absolute = await startCall(h.scope, "launch", call([], { cwd: "/" }));
+    const noFolder = await startCall(h.scope, "launch", call([], { cwd: "no-such-folder" }));
     const missing = await startCall(
       h.scope,
       "launch",
       call([], { command: "trellis-no-such-cmd" }),
     );
     const unknown = await stopCall(h.scope, "launch", 9);
-    expect([notRegExp.message, missing.message, unknown.message]).toEqual([
+    expect(
+      [notRegExp, outside, absolute, noFolder, missing, unknown].map(({ message }) => message),
+    ).toEqual([
       "ctx.start: ready: must be a RegExp, matched against each line of the output",
+      "ctx.start: cwd: .. is outside the app's root",
+      "ctx.start: cwd: / is outside the app's root",
+      "ctx.start: cwd: no-such-folder is no folder in the app's root",
       "trellis-no-such-cmd could not be started: spawn trellis-no-such-cmd ENOENT",
       "stop() of ctx.start: no process was started as 9",
     ]);
     expect(broken.message).toMatch(/^ctx\.start: ready: Invalid regular expression/);
-    expect(h.scope.state.failures.map(({ step }) => step)).toEqual([
-      "launch",
-      "launch",
-      "launch",
-      "launch",
-    ]);
+    expect(h.scope.state.failures).toHaveLength(7);
+    expect(h.resources.groups.size).toBe(0);
   });
 });
 

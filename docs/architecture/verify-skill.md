@@ -132,7 +132,8 @@ kill what you started). So the runner owns every process the skill starts
   process group and registers the group in `RunResources` (`process.ts`) before anything else
   runs, so the budget, the signal handlers and the run's end reach it from its first moment.
 - **Ready.** The runner waits for the first line of the combined output that matches the RegExp
-  `ready` (sent as `source` and `flags`; `g` and `y` dropped), never for a guessed time. The call
+  `ready` (sent as `source` and `flags`; `g` and `y` dropped), never for a guessed time; a line
+  counts once its newline arrived. `cwd` must be a folder inside the app's root. The call
   resolves to `{ match, output, stop }`; the transcript block `## start <command>`,
   `$ <command line>`, the output until then and `ready` is printed before the run's next output,
   so the URL `launch` resolves to shows as `<url>` there too. The process ending first fails the
@@ -142,13 +143,15 @@ kill what you started). So the runner owns every process the skill starts
   the last 20 lines. A wait the budget or the run's end cuts short records nothing: the verdict
   names the timeout or the step that did not finish.
 - **Stop.** `stop()` (idempotent) and the run's end, before the browser session is closed and the
-  verdict printed, send SIGTERM to the group, then SIGKILL once the leader still runs after
-  `VERIFY_STOP_GRACE_SECONDS` (5); at the leader's exit the rest of its group is killed. The block
-  `## stop <command>` shows the last 20 lines since ready and how it ended (`killed by SIGTERM`,
-  `killed by SIGKILL: still running 5 s after SIGTERM`). The budget kills at once, and so do
-  SIGINT, SIGTERM and SIGHUP to the CLI. Every wait runs on a `Clock` (`after(ms)` is an
-  `AbortSignal`; `AbortSignal.timeout` in the CLI), so tests abort the grace themselves instead of
-  waiting for it.
+  verdict printed, send SIGTERM to the group and SIGKILL to whatever of it still runs once
+  `VERIFY_STOP_GRACE_SECONDS` (5) are over, the leader or the rest of its group: a leader that
+  exits at SIGTERM first does not cut its group's grace short. The block `## stop <command>` shows
+  the last 20 lines since ready and how it ended (`killed by SIGTERM`,
+  `killed by SIGKILL: still running 5 s after SIGTERM`, or
+  `…; the rest of its process group was still running 5 s after SIGTERM and was killed`). The
+  budget kills at once, and so do SIGINT, SIGTERM and SIGHUP to the CLI. Every wait runs on a
+  `Clock` (`after(ms)` is an `AbortSignal`; `AbortSignal.timeout` in the CLI), so tests abort the
+  grace themselves instead of waiting for it.
 - **Out of reach.** A process that starts a session or group of its own (a daemonizing server) is
   in no group the runner knows. Neither the run nor `verify cleanup` can stop it without killing
   by PID or name, which is ruled out; when it still holds the started process's output after a
@@ -161,21 +164,26 @@ kill what you started). So the runner owns every process the skill starts
 `.trellis-verify-processes.json` (`verifyProcessRecord`, `core/src/verify-skill-run-processes.ts`):
 the skill's real path, the owner's PID and start time, and in the run's first dir every process
 group the run spawned (the skill's host, each `ctx.trellis`, `ctx.run` and `ctx.start` process)
-with its leader's start time, rewritten by a rename as each one starts. Start times come from
-`ps -o pid=,pgid=,stat=,lstart=` with `LC_ALL=C` and `TZ=UTC`. A record that cannot be written
-fails the run once, naming why. The run removes its dirs when it ends; only a CLI killed with
-SIGKILL (or a crash of the machine) leaves them.
+with its leader's start time, rewritten by a rename as each one starts; the dir is the CLI's
+`mkdtemp` (mode 700), the files mode 600. Start times come from `ps -o pid=,pgid=,stat=,lstart=`
+with `LC_ALL=C` and `TZ=UTC`. A group that cannot be recorded (no `ps`, no temp dir) fails the run
+once, naming why. The run removes its dirs when it ends; only a CLI killed with SIGKILL (or a
+crash of the machine) leaves them.
 
 **`trellis verify cleanup [--skill] [--root] [--dry-run]`** reads the folders directly in the OS
 temp dir whose name starts with `trellis-verify-` (a symlink is no folder there, so nothing outside
-is looked at) and the process table, and decides with the pure `verifyCleanupPlan`: a folder
+is looked at) and the process table. A folder or file another user owns or that group or others
+may write is skipped: on Linux `/tmp` is shared, and a planted record must not make this user's
+cleanup kill this user's own processes. The pure `verifyCleanupPlan` decides the rest: a folder
 without the marker, without a valid record, of another skill, or whose marker does not name the
 record's owner is never touched; one whose owner runs (same PID and start time) stays. Of the
 rest, each recorded group is stopped (SIGKILL to the group) only while its leader is the recorded
-process (same PID, group id and start time), and the folder is removed. A group whose leader is
-gone is left alone even if other processes still carry its id: the id alone does not prove it is
-the run's. The report lists `stopped process group <pgid> (<command>) of <dir>` and
-`removed <dir>`, sorted by folder, and ends with
+process (same PID, group id and start time), and the folder is removed. Start times match within
+2 s: Linux's `ps` derives `lstart` from the boot time in `/proc/stat`, whole seconds that move
+when the clock is stepped. A group whose leader is gone is left alone even if other processes
+still carry its id: the id alone does not prove it is the run's. The report lists
+`stopped process group <pgid> (<command>) of <dir>` and `removed <dir>`, sorted by folder, and
+ends with
 `verify cleanup: stopped <n> process group(s), removed <m> temp dir(s)`, exit 0; `--dry-run`
 prints `would stop …`, `would remove …` and changes nothing. A skill that no longer passes
 `verify lint` can still be cleaned up; a failing `ps` refuses with exit 1 and touches nothing.

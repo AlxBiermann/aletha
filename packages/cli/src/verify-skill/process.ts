@@ -128,15 +128,20 @@ export interface Supervised {
 
 /**
  * Spawns `command` as the leader of a new process group, registered in `resources` until it ends.
- * It ends when its pipes close after its exit; at the exit the rest of its group is killed, so
- * only a process that left the group can hold the pipes open. At the `budget` the group is killed,
- * and pipes still held after the exit are closed from this side.
+ * It ends when its pipes close after its exit; at the exit the rest of its group is killed (unless
+ * `keepGroup()` says a graceful stop gives it time), so only a process that left the group can
+ * hold the pipes open. At the `budget` the group is killed, and pipes still held after the exit
+ * are closed from this side.
  */
 export function superviseGroup(
   command: string,
   args: readonly string[],
   options: SpawnOptions,
-  scope: { readonly resources: RunResources; readonly budget: AbortSignal },
+  scope: {
+    readonly resources: RunResources;
+    readonly budget: AbortSignal;
+    readonly keepGroup?: () => boolean;
+  },
 ): Supervised {
   let child: ChildProcess;
   try {
@@ -165,14 +170,14 @@ export function superviseGroup(
       child.stderr?.destroy();
     };
     const onBudget = (): void => {
-      if (exit === null) killGroup(pid);
-      else closePipes();
+      killGroup(pid);
+      if (exit !== null) closePipes();
     };
     scope.budget.addEventListener("abort", onBudget, { once: true });
     child.on("error", (spawnError) => (error = spawnError.message));
     child.on("exit", (code, signal) => {
       exit = { code, signal };
-      killGroup(pid);
+      if (scope.keepGroup?.() !== true) killGroup(pid);
       if (scope.budget.aborted) closePipes();
       markExited(exit);
     });

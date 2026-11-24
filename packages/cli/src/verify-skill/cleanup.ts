@@ -15,10 +15,20 @@ import { processTable } from "./ps.ts";
 import { locateSkill, targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";
 
-/** A regular file's text; null when it is missing, unreadable or anything but a file. */
-function readText(path: string): string | null {
+/** Whether `path` is owned by `uid` and writable by nobody else, so no other user wrote it. */
+function ownedAlone(path: string, uid: number): boolean {
   try {
-    return lstatSync(path).isFile() ? readFileSync(path, "utf8") : null;
+    const stat = lstatSync(path);
+    return stat.uid === uid && (stat.mode & 0o022) === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** A regular file's text if `uid` owns it alone; null when missing, foreign or not a file. */
+function readText(path: string, uid: number): string | null {
+  try {
+    return lstatSync(path).isFile() && ownedAlone(path, uid) ? readFileSync(path, "utf8") : null;
   } catch {
     return null;
   }
@@ -26,24 +36,31 @@ function readText(path: string): string | null {
 
 /**
  * The `trellis-verify-*` folders directly in `tempRoot` with the texts of their owner marker and
- * process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at.
+ * process record. A symlink is no folder here, so nothing outside `tempRoot` is ever looked at;
+ * a folder or file another user owns or may write is skipped, so no one can plant a record that
+ * makes this user's cleanup stop this user's own processes (`/tmp` is shared on Linux).
  */
-function leftoverCandidates(tempRoot: string): VerifyLeftoverCandidate[] {
+function leftoverCandidates(tempRoot: string, uid: number): VerifyLeftoverCandidate[] {
   return readdirSync(tempRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name.startsWith(VERIFY_TEMP_PREFIX))
+    .filter(({ name }) => ownedAlone(join(tempRoot, name), uid))
     .map(({ name }) => ({
       name,
-      marker: readText(join(tempRoot, name, VERIFY_OWNER_MARKER)),
-      record: readText(join(tempRoot, name, VERIFY_PROCESS_RECORD)),
+      marker: readText(join(tempRoot, name, VERIFY_OWNER_MARKER), uid),
+      record: readText(join(tempRoot, name, VERIFY_PROCESS_RECORD), uid),
     }));
 }
 
-/** What a cleanup works on: the temp dir, the skill's real path, the process table, the mode. */
-export interface CleanupOptions {
+/**
+ * What a cleanup works on: the temp dir, the skill's real path, the process table, the mode, and
+ * the user whose leftovers count (default this process's).
+ */
+interface CleanupOptions {
   readonly tempRoot: string;
   readonly skill: string;
   readonly table: ReadonlyMap<number, VerifyProcessEntry>;
   readonly dryRun: boolean;
+  readonly uid?: number;
 }
 
 /**
@@ -53,7 +70,8 @@ export interface CleanupOptions {
  */
 export function cleanupLeftovers(options: CleanupOptions): string[] {
   const { tempRoot, dryRun } = options;
-  const plan = verifyCleanupPlan(leftoverCandidates(tempRoot), options.table, options.skill);
+  const candidates = leftoverCandidates(tempRoot, options.uid ?? process.getuid?.() ?? -1);
+  const plan = verifyCleanupPlan(candidates, options.table, options.skill);
   const lines: string[] = [];
   let stopped = 0;
   for (const { dir, pgid, command } of plan.stop) {

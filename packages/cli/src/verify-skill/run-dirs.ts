@@ -32,22 +32,26 @@ export class RunDirs {
     this.#resources = resources;
   }
 
-  /** A new `trellis-verify-*` dir with the process record and the owner marker. */
+  /**
+   * A new `trellis-verify-*` dir with the process record and the owner marker, both readable and
+   * writable by this user only, as `trellis verify cleanup` requires.
+   */
   make(): string {
     const dir = mkdtempSync(join(tmpdir(), VERIFY_TEMP_PREFIX));
     this.#resources.tempDirs.push(dir);
     this.#write(dir, []);
-    writeFileSync(join(dir, VERIFY_OWNER_MARKER), String(process.pid));
+    writeFileSync(join(dir, VERIFY_OWNER_MARKER), String(process.pid), { mode: 0o600 });
     return dir;
   }
 
   /**
    * Records the group `pid` leads, spawned for `command`, with its leader's start time. Never
-   * throws: the first time the record cannot be written, returns why, for the run to fail with.
+   * throws: the first time the group cannot be recorded (no `ps`, no temp dir), returns why, for
+   * the run to fail with.
    */
   addGroup(pid: number, command: string): string | null {
-    this.#groups.push({ pgid: pid, started: startTime(pid), command });
     try {
+      this.#groups.push({ pgid: pid, started: startTime(pid), command });
       this.#processDir ??= this.make();
       this.#write(this.#processDir, this.#groups);
       return null;
@@ -55,7 +59,7 @@ export class RunDirs {
       if (this.#unrecorded) return null;
       this.#unrecorded = true;
       const reason = error instanceof Error ? error.message : String(error);
-      return `the runner could not write its process record, so trellis verify cleanup could not stop ${command} after a killed run: ${reason}`;
+      return `the runner could not record ${command} for trellis verify cleanup after a killed run: ${reason}`;
     }
   }
 
@@ -63,7 +67,8 @@ export class RunDirs {
   #write(dir: string, groups: readonly VerifyRecordedGroup[]): void {
     this.#owner ??= { pid: process.pid, started: startTime(process.pid) };
     const file = join(dir, VERIFY_PROCESS_RECORD);
-    writeFileSync(`${file}.next`, verifyProcessRecord(this.#skill, this.#owner, groups));
+    const text = verifyProcessRecord(this.#skill, this.#owner, groups);
+    writeFileSync(`${file}.next`, text, { mode: 0o600 });
     renameSync(`${file}.next`, file);
   }
 }

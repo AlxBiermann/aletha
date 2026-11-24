@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   VERIFY_START_TIMEOUT_SECONDS,
   VERIFY_STOP_GRACE_SECONDS,
@@ -79,14 +80,19 @@ interface Started {
   readonly lines: Lines;
   /** Seconds it may take to print its ready line. */
   readonly timeoutSeconds: number;
+  /** Set once a stop began: the group then keeps its grace when the leader exits first. */
+  readonly hold: { active: boolean };
   ready: boolean;
   stopping: Promise<StopResult> | null;
 }
 
-/** How a stop went: the exit, whether SIGKILL was needed, whether the pipes were still held. */
+/**
+ * How a stop went: the exit; what SIGKILL had to end once the grace was over (the leader, or the
+ * rest of its group after the leader had exited), if anything; whether the pipes were still held.
+ */
 interface StopResult {
   readonly end: GroupExit;
-  readonly escalated: boolean;
+  readonly killed: "leader" | "group" | null;
   readonly held: boolean;
 }
 
@@ -111,33 +117,38 @@ function readyPattern(ready: StartCall["ready"]): RegExp | string {
 }
 
 /**
- * Stops the group: SIGTERM, SIGKILL when the leader still runs after the grace, then waits for
- * the pipes, closing them from this side when a process outside the group still holds them after
- * another grace. Never signals a leader whose exit was seen: its PID may be another's by then.
+ * Stops the group: SIGTERM to all of it, and SIGKILL to whatever of it still runs once the grace
+ * is over, leader or not. Then waits for the pipes, closing them from this side when a process
+ * outside the group still holds them after another grace.
  */
 async function stopGroup(scope: CallScope, started: Started): Promise<StopResult> {
   const { group } = started;
   const pid = group.child?.pid;
+  started.hold.active = true;
+  const grace = scope.clock.after(GRACE_MS);
   if (!group.hasExited()) killGroup(pid, "SIGTERM");
-  const termed = await settlesBefore(group.exited, scope.clock.after(GRACE_MS));
-  if (!termed && !group.hasExited()) killGroup(pid);
-  await group.exited;
-  const closed = await settlesBefore(group.ended, scope.clock.after(GRACE_MS));
+  const graceful = await settlesBefore(group.ended, grace);
+  const delivered = !graceful && killGroup(pid);
+  const exit = await group.exited;
+  const killed = delivered ? (exit.signal === "SIGKILL" ? "leader" : "group") : null;
+  const closed = graceful || (await settlesBefore(group.ended, scope.clock.after(GRACE_MS)));
   if (!closed) {
     group.child?.stdout?.destroy();
     group.child?.stderr?.destroy();
   }
   const end = await group.ended;
   started.lines.flush();
-  return { end, escalated: !termed, held: !closed };
+  return { end, killed, held: !closed };
 }
 
 /** The ending line of a stop block. */
 function stopText(result: StopResult): string {
-  const grace = String(VERIFY_STOP_GRACE_SECONDS);
-  const ended = result.escalated
-    ? `${exitText(result.end)}: still running ${grace} s after SIGTERM`
-    : exitText(result.end);
+  const after = `still running ${String(VERIFY_STOP_GRACE_SECONDS)} s after SIGTERM`;
+  const texts = {
+    leader: `${exitText(result.end)}: ${after}`,
+    group: `${exitText(result.end)}; the rest of its process group was ${after} and was killed`,
+  };
+  const ended = result.killed === null ? exitText(result.end) : texts[result.killed];
   if (!result.held) return ended;
   return `${ended}; a process that left its process group still holds its output and runs on: trellis cannot stop it`;
 }
@@ -155,16 +166,17 @@ function stop(scope: CallScope, started: Started): Promise<StopResult> {
 }
 
 /** Spawns the process in its own group with its output collected; registered at once. */
-function spawnStarted(scope: CallScope, call: StartCall, timeoutSeconds: number): Started {
+function spawnStarted(
+  scope: CallScope,
+  call: StartCall,
+  where: { cwd: string; timeoutSeconds: number },
+): Started {
+  const hold = { active: false };
   const group = superviseGroup(
     call.command,
     call.args,
-    {
-      cwd: resolve(scope.root, call.cwd ?? "."),
-      env: { ...scope.env, ...call.env },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-    scope,
+    { cwd: where.cwd, env: { ...scope.env, ...call.env }, stdio: ["ignore", "pipe", "pipe"] },
+    { ...scope, keepGroup: () => hold.active },
   );
   const lines = new Lines();
   group.child?.stdout?.setEncoding("utf8").on("data", (text: string) => {
@@ -179,7 +191,8 @@ function spawnStarted(scope: CallScope, call: StartCall, timeoutSeconds: number)
     line: verifyCommandLine(call.command, call.args),
     group,
     lines,
-    timeoutSeconds,
+    timeoutSeconds: where.timeoutSeconds,
+    hold,
     ready: false,
     stopping: null,
   };
@@ -286,16 +299,32 @@ async function failedReply(
   return { ok: false, message: recorded ? record(scope.state, step, reason) : reason };
 }
 
+/**
+ * The call's `ready` as a RegExp and its working folder, or why the call is refused: a `ready`
+ * that does not compile, a `cwd` outside the app's root or not a folder there.
+ */
+function checked(root: string, call: StartCall): { ready: RegExp; cwd: string } | string {
+  const ready = readyPattern(call.ready);
+  if (typeof ready === "string") return `ctx.start: ready: ${ready}`;
+  const cwd = resolve(root, call.cwd ?? ".");
+  const inRoot = relative(root, cwd);
+  if (inRoot === ".." || inRoot.startsWith(`..${sep}`) || isAbsolute(inRoot)) {
+    return `ctx.start: cwd: ${String(call.cwd)} is outside the app's root`;
+  }
+  if (statSync(cwd, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    return `ctx.start: cwd: ${String(call.cwd)} is no folder in the app's root`;
+  }
+  return { ready, cwd };
+}
+
 /** `ctx.start`: spawns, waits for the ready line, and replies with the match or the failure. */
 export async function startCall(scope: CallScope, step: string, call: StartCall): Promise<Reply> {
-  const ready = readyPattern(call.ready);
-  if (typeof ready === "string") {
-    return { ok: false, message: record(scope.state, step, `ctx.start: ready: ${ready}`) };
-  }
-  const seconds = call.timeout ?? VERIFY_START_TIMEOUT_SECONDS;
-  const timeout = scope.clock.after(seconds * 1000);
-  const started = spawnStarted(scope, call, seconds);
-  const outcome = await waitReady(scope, started, ready, timeout);
+  const valid = checked(scope.root, call);
+  if (typeof valid === "string") return { ok: false, message: record(scope.state, step, valid) };
+  const timeoutSeconds = call.timeout ?? VERIFY_START_TIMEOUT_SECONDS;
+  const timeout = scope.clock.after(timeoutSeconds * 1000);
+  const started = spawnStarted(scope, call, { cwd: valid.cwd, timeoutSeconds });
+  const outcome = await waitReady(scope, started, valid.ready, timeout);
   if (outcome.kind === "ready") return readyReply(scope, started, outcome.match);
   return failedReply(scope, step, started, outcome.kind);
 }

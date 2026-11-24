@@ -51,6 +51,21 @@ describe("verifyCleanupPlan", () => {
     expect(plan.remove).toEqual(["trellis-verify-a"]);
   });
 
+  it("takes start times up to 2 s apart as the same process, as Linux's ps may read them", () => {
+    const second = "Tue Nov 24 10:00:01 2026";
+    const later = { ...owner, started: second };
+    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(later, server), SKILL)).toEqual({
+      stop: [],
+      remove: [],
+    });
+    const drifted = { ...server, started: "Tue Nov 24 10:00:04 2026" };
+    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(drifted), SKILL).stop).toEqual([
+      { dir: "trellis-verify-a", pgid: 200, command: "node" },
+    ]);
+    const reused = { ...server, started: "Tue Nov 24 10:00:05 2026" };
+    expect(verifyCleanupPlan([runDir("trellis-verify-a")], table(reused), SKILL).stop).toEqual([]);
+  });
+
   it("never stops a group whose leader PID is another process now, a zombie or in another group", () => {
     const cases = [
       { ...server, started: "Tue Nov 24 12:00:00 2026" },

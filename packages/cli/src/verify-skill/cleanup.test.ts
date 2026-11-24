@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -30,10 +31,15 @@ const LONG_AGO = "Thu Jan 1 00:00:00 1970";
 
 const temps: string[] = [];
 const children: ChildProcess[] = [];
+/** Process groups a test stranded on purpose; stopped here if the test failed before cleanup. */
+const stranded: number[] = [];
 
 afterEach(() => {
   for (const child of children.splice(0)) {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }
+  for (const pgid of stranded.splice(0)) {
+    if (running(pgid)) process.kill(-pgid, "SIGKILL");
   }
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -92,7 +98,7 @@ async function leader(): Promise<{ child: ChildProcess; pid: number; ended: Prom
   return { child, pid: child.pid, ended };
 }
 
-/** Writes a run dir `name` into `root`: marker, and a record of `owner` and `groups`. */
+/** Writes a run dir `name` into `root` as the runner does: private, marker, record. */
 function runDir(
   root: string,
   name: string,
@@ -101,12 +107,10 @@ function runDir(
   skill = SKILL,
 ): string {
   const dir = join(root, name);
-  mkdirSync(dir);
-  writeFileSync(
-    join(dir, ".trellis-verify-processes.json"),
-    verifyProcessRecord(skill, owner, groups),
-  );
-  writeFileSync(join(dir, ".trellis-verify-pid"), String(owner.pid));
+  mkdirSync(dir, { mode: 0o700 });
+  const record = verifyProcessRecord(skill, owner, groups);
+  writeFileSync(join(dir, ".trellis-verify-processes.json"), record, { mode: 0o600 });
+  writeFileSync(join(dir, ".trellis-verify-pid"), String(owner.pid), { mode: 0o600 });
   return dir;
 }
 
@@ -197,6 +201,38 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
     ]);
     expect(readdirSync(root)).toEqual([]);
   });
+
+  it("trusts no folder or file another user owns or others may write", () => {
+    const root = tempDir("trellis-cleanup-test-");
+    const gone = { pid: deadPid(), started: LONG_AGO };
+    const open = runDir(root, "trellis-verify-open-folder", gone);
+    chmodSync(open, 0o777);
+    const record = runDir(root, "trellis-verify-open-record", gone);
+    chmodSync(join(record, ".trellis-verify-processes.json"), 0o666);
+    const mine = runDir(root, "trellis-verify-mine", gone);
+    const table = processTable() ?? new Map();
+    const asOther = { tempRoot: root, skill: SKILL, table, dryRun: false };
+    expect(cleanupLeftovers({ ...asOther, uid: (process.getuid?.() ?? 0) + 1 })).toEqual([
+      "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
+    ]);
+    expect(cleanup(root, false)).toEqual([
+      "removed trellis-verify-mine",
+      "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
+    ]);
+    expect([existsSync(open), existsSync(record), existsSync(mine)]).toEqual([true, true, false]);
+  });
+
+  it("refuses and touches nothing when ps cannot list the processes", () => {
+    const result = spawnSync(
+      process.execPath,
+      [BIN, "verify", "cleanup", "--skill", join(FIXTURES, "verify-ok"), "--root", FIXTURES],
+      { encoding: "utf8", env: { ...process.env, PATH: "" } },
+    );
+    expect([result.status, result.stdout + result.stderr]).toEqual([
+      1,
+      "verify cleanup: ps could not list the processes, so nothing was touched\n",
+    ]);
+  });
 });
 
 describe("trellis verify cleanup after a run killed with SIGKILL", () => {
@@ -249,6 +285,7 @@ describe("trellis verify cleanup after a run killed with SIGKILL", () => {
     cli.kill("SIGKILL");
     await closed;
     const pid = Number(/^\| pid (\d+)$/m.exec(out)?.[1]);
+    stranded.push(pid);
     const port = Number(/^\| port (\d+)$/m.exec(out)?.[1]);
     expect(running(pid)).toBe(true);
     expect(await portFree(port)).toBe(false);

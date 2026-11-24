@@ -6,10 +6,13 @@
 //                                          `<url>`), then `listening on http://127.0.0.1:<port>/`;
 //                                          with --ignore-term it survives SIGTERM and reports
 //                                          `SIGTERM ignored` on stdout and to the report port
-//   group [--detached]                     starts `child` first (same process group, or with
+//   group [--detached | --child-ignores-term <report-port>]
+//                                          starts `child` first (same process group, or with
 //                                          --detached a session of its own that inherits stderr),
-//                                          prints `child <pid> <port>`, then serves like `serve`
-//   child                                  prints `child <pid> <port>`
+//                                          prints `child <pid> <port>`, then serves like `serve`;
+//                                          the child ignores SIGTERM with --child-ignores-term
+//   child [--ignore-term <report-port>]    prints `child <pid> <port>`; with --ignore-term it
+//                                          survives SIGTERM and reports only to the report port
 //   never                                  pid <pid>, `waiting`, and never the ready line
 //   exit <code>                            prints `line 1` … `line 25`, exits with <code>
 import { spawn } from "node:child_process";
@@ -31,15 +34,16 @@ function serve() {
   });
 }
 
-function ignoreTerm(reportPort) {
+/** Survives SIGTERM: reports `SIGTERM ignored` to the report port, and on stdout if `print`. */
+function ignoreTerm(reportPort, print) {
   process.on("SIGTERM", () => {
-    console.log("SIGTERM ignored");
+    if (print) console.log("SIGTERM ignored");
     const report = connect(Number(reportPort), "127.0.0.1", () => report.end("SIGTERM ignored\n"));
   });
 }
 
-function group(detached) {
-  const child = spawn(process.execPath, [import.meta.filename, "child"], {
+function group(childArgs, detached) {
+  const child = spawn(process.execPath, [import.meta.filename, "child", ...childArgs], {
     detached,
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -50,11 +54,13 @@ function group(detached) {
 }
 
 if (mode === "serve") {
-  if (option === "--ignore-term") ignoreTerm(value);
+  if (option === "--ignore-term") ignoreTerm(value, true);
   serve();
 } else if (mode === "group") {
-  group(option === "--detached");
+  const ignoring = option === "--child-ignores-term" ? ["--ignore-term", value] : [];
+  group(ignoring, option === "--detached");
 } else if (mode === "child") {
+  if (option === "--ignore-term") ignoreTerm(value, false);
   listen((port) => console.log(`child ${process.pid} ${port}`));
 } else if (mode === "never") {
   console.log(`pid ${process.pid}`);

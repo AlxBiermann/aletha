@@ -75,9 +75,37 @@ export interface VerifyLeftoverCandidate {
 }
 
 /** What `trellis verify cleanup` stops and removes, sorted by folder, then group. */
-export interface VerifyCleanupPlan {
+interface VerifyCleanupPlan {
   readonly stop: readonly { dir: string; pgid: number; command: string }[];
   readonly remove: readonly string[];
+}
+
+/**
+ * Seconds two readings of one process's start time may differ. Linux's `ps` derives `lstart`
+ * from the boot time in `/proc/stat`, whole seconds that move when the clock is stepped, so the
+ * same process can read a second apart; a PID is not reused within seconds.
+ */
+const START_TOLERANCE_SECONDS = 2;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** An `lstart` (`Tue Nov 24 10:00:00 2026`, UTC) in seconds since the epoch; null if not one. */
+function startSeconds(started: string): number | null {
+  const match = /^\w{3} (\w{3}) (\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/.exec(started);
+  if (match === null) return null;
+  const [, month = "", day, hours, minutes, seconds, year] = match;
+  const index = MONTHS.indexOf(month);
+  if (index < 0) return null;
+  const time = [year, day, hours, minutes, seconds].map(Number);
+  const [y = 0, d = 0, h = 0, m = 0, s = 0] = time;
+  return Date.UTC(y, index, d, h, m, s) / 1000;
+}
+
+/** Whether two `lstart` readings name the same moment, within `START_TOLERANCE_SECONDS`. */
+function sameStart(a: string, b: string): boolean {
+  const [first, second] = [startSeconds(a), startSeconds(b)];
+  if (first === null || second === null) return a === b;
+  return Math.abs(first - second) <= START_TOLERANCE_SECONDS;
 }
 
 /** The candidate's record when it is a run of `skill` whose marker names the record's owner. */
@@ -103,7 +131,7 @@ function ownerRuns(
 ): boolean {
   const entry = table.get(owner.pid);
   if (entry === undefined || entry.zombie) return false;
-  return owner.started === null || entry.started === owner.started;
+  return owner.started === null || sameStart(entry.started, owner.started);
 }
 
 /** The group's leader is still the recorded process: same PID, group and start time. */
@@ -113,7 +141,7 @@ function leaderRuns(
 ): boolean {
   const entry = table.get(group.pgid);
   if (entry === undefined || entry.zombie || group.started === null) return false;
-  return entry.pgid === group.pgid && entry.started === group.started;
+  return entry.pgid === group.pgid && sameStart(entry.started, group.started);
 }
 
 /**

@@ -21,7 +21,12 @@ export function processTable(pids?: readonly number[]): Map<number, VerifyProces
   return parseVerifyProcessTable(result.stdout);
 }
 
-/** The start time of process `pid` as `ps` tells it; null when it is gone or `ps` cannot tell. */
+/**
+ * The start time of process `pid` as `ps` tells it; null when the process is gone already.
+ * Throws when `ps` cannot be run, so a caller never records a process it cannot identify later.
+ */
 export function startTime(pid: number): string | null {
-  return processTable([pid])?.get(pid)?.started ?? null;
+  const table = processTable([pid]);
+  if (table === null) throw new Error(`ps -p ${String(pid)} failed, so its start time is unknown`);
+  return table.get(pid)?.started ?? null;
 }

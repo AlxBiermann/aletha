@@ -286,13 +286,24 @@ function cleanupStep(label, cwd, env, args, expected) {
 /**
  * A run killed with SIGKILL strands the server it started; `verify cleanup --dry-run` lists it and
  * changes nothing, `verify cleanup` stops its group and removes the run's dir, and `ps` lists no
- * process of that group afterwards.
+ * process of that group afterwards. Whatever fails, `verify cleanup` runs once more at the end,
+ * before the scratch `TMPDIR` holding the run's record is removed.
  */
 async function driveKilledRun() {
   const dir = copy("app", { "drivers/counter.mjs": WAITING });
   const temp = makeTempDir();
   const env = { ...ENV, TMPDIR: temp };
-  await killedOnceUp(dir, env);
+  try {
+    await killedOnceUp(dir, env);
+    checkKilledRun(dir, env, temp);
+  } finally {
+    const args = ["verify", "cleanup", "--skill", "verify-ok", "--root", "app"];
+    spawnSync(process.execPath, [BIN, ...args], { cwd: dir, env });
+  }
+}
+
+/** The checks of `driveKilledRun` on the run's dir in `temp`. */
+function checkKilledRun(dir, env, temp) {
   const [run] = readdirSync(temp).filter((name) => name.startsWith("trellis-verify-"));
   const record = JSON.parse(
     readFileSync(join(temp, run, ".trellis-verify-processes.json"), "utf8"),
