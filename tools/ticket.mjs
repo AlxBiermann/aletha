@@ -27,13 +27,7 @@ import {
   runFailure,
   textHash,
 } from "./lib/evidence-bundle.mjs";
-import {
-  addedAt,
-  branchPattern,
-  changedFiles,
-  currentBranch,
-  issueFromBranch,
-} from "./lib/git.mjs";
+import { branchPattern, changedFiles, currentBranch, issueFromBranch } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { ROOT, run, sleep } from "./lib/sh.mjs";
@@ -80,7 +74,7 @@ import {
   withScopes,
   worktreeStartArgs,
 } from "./ticket/overlap.mjs";
-import { SCOPE_GRAMMAR_FILE, legacyScopeNotice, predatesScopeGrammar } from "./ticket/scope.mjs";
+import { cmdLint, lintIssue } from "./ticket/commands/lint.mjs";
 import {
   OVERLAP_COMMENT,
   judgeKnowsSummary,
@@ -314,39 +308,8 @@ function realDir(path) {
   return join(realpathSync(at), ...rest);
 }
 
-/**
- * Ticket lint of the fetched `issue` of `repo`. An issue created before the Scope grammar reached
- * `origin/main` (#158) keeps a `## Scope` that does not parse; the notice saying so is printed.
- */
-function lintIssue(repo, issue) {
-  const body = issue.body ?? "";
-  const legacyScope = predatesScopeGrammar(issue.createdAt, addedAt(SCOPE_GRAMMAR_FILE, BASE_REF));
-  if (legacyScope) {
-    const scope = parseSections(body).sections.get("Scope") ?? "";
-    const notice = legacyScopeNotice(issue.number, scope, repo);
-    if (notice !== null) say(notice);
-  }
-  return lintTicketBody(body, { legacyScope });
-}
-
 // ---------------------------------------------------------------------------------------------
 // Commands
-
-function cmdLint(args, ctx) {
-  const { positional } = parseArgs(args);
-  if (positional.length !== 1) throw new UsageError("lint takes exactly one issue number");
-  const n = issueNumber(positional[0]);
-  const repo = ctx.policy.board.repo;
-  const errors = lintIssue(repo, fetchIssue(repo, n));
-  if (errors.length) {
-    for (const error of errors) process.stderr.write(`#${n}: ${error}\n`);
-    throw new Refusal(
-      `#${n} is not agent-ready (${errors.length} problem(s))`,
-      `fix the body following .github/ISSUE_TEMPLATE/ticket.md: gh issue edit ${n} -R ${repo} --body-file <file>`,
-    );
-  }
-  say(`#${n}: ok`);
-}
 
 /**
  * `new` once the ticket file is valid, safe to re-run: an open issue with exactly `title` is reused
