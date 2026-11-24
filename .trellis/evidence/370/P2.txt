@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "counter",
+  "verdict": "ok",
+  "date": "2026-11-24",
+  "trellis": "0.0.0",
+  "files": {
+    "app.mjs": "c907ea9fc08d482e75786998d667e7cf98895a098552c144edf556ebe4ef3c1b",
+    "drivers/counter.mjs": "9853fb7cf0396994d650a4a1941ea843c6a54a75124f165d303a86001f22a5bc",
+    "features/counter.md": "f886182d0a002854acc45d9e66beff59224e99557f1c3c26cf7895775a0eb0ac"
+  }
+}

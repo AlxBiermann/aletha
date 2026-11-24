@@ -340,9 +340,66 @@ function checkKilledRun(dir, env, temp) {
   console.log("ps: no process of the server's group is left; the run's temp dir is gone\n");
 }
 
+/**
+ * `drive --record` through the real browser in a copy: a pass writes the record and marks the map
+ * verified; an edit after it shows as `unrecorded`; a failed recorded run against the broken page
+ * removes the record and makes the map a draft again.
+ */
+function driveRecorded() {
+  const dir = copy("app", {});
+  cpSync(join(FIXTURES, "verify-skill/app-broken"), join(dir, "app-broken"), { recursive: true });
+  const record = join(dir, "verify-ok/features/counter.run.json");
+  const args = (root) => [
+    "verify",
+    "drive",
+    "counter",
+    "--record",
+    "--skill",
+    "verify-ok",
+    "--root",
+    root,
+  ];
+  const list = (label, out) =>
+    expectExact({
+      label,
+      args: ["verify", "list", "--skill", "verify-ok"],
+      cwd: dir,
+      exit: 0,
+      out,
+    });
+  step({
+    label: "a passing drive with --record writes the run record and marks the map verified",
+    args: args("app"),
+    cwd: dir,
+    exit: 0,
+    includes: [
+      "\nrecorded features/counter.run.json: features/counter.md is verified, last_verified ",
+    ],
+    last: "verify drive counter: ok",
+  });
+  noSessionLeft();
+  if (!existsSync(record)) throw new DriveFailure("the passing drive wrote no record");
+  list("list shows the recorded feature as verified", "counter\tverified\n");
+  const app = join(dir, "verify-ok/app.mjs");
+  writeFileSync(app, `${readFileSync(app, "utf8")}// edited after the run\n`);
+  list("an edit after the run leaves the map verified but unrecorded", "counter\tunrecorded\n");
+  step({
+    label: "a failed drive with --record removes the record and makes the map a draft",
+    args: args("app-broken"),
+    cwd: dir,
+    exit: 1,
+    includes: ["\nfeatures/counter.md is a draft; removed features/counter.run.json\n"],
+    last: "verify drive counter: failed",
+  });
+  noSessionLeft();
+  if (existsSync(record)) throw new DriveFailure("the failed drive left the record");
+  list("list shows the feature as a draft again", "counter\tdraft\n");
+}
+
 export default async function drive() {
   driveRefusals();
   drivePassAndFail();
+  driveRecorded();
   driveForgedVerdict();
   driveLaunchTimeouts();
   await driveKilledRun();

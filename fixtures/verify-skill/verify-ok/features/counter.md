@@ -21,4 +21,4 @@ Open the app's start page; the button is the only control on it.
 
 ## Gotchas
 
-- A draft until a passing drive is recorded (a later V-1 ticket); `--root` is the app folder.
+- A draft: `trellis verify drive counter --record` would record a pass and set `verified`, but the committed fixture stays a draft (proofs record in a copy); `--root` is the app folder.
