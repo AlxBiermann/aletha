@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "issue": 399,
+  "reviewer": "omp task Ticket399.Review399",
+  "changedHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/rerun-cases.test.ts",
+      "line": 466,
+      "summary": "The shared cases compare which record files each implementation wrote and the bytes of `evidence.json`, but never compare the rewritten transcripts' bytes between Stage 0 and the product, although the feature map (line 188) and summary.md (line 10) say 'written files (bytes and mtime)'; either add a byte comparison for each `P<n>.txt` both sides write (the deterministic proofs `echo ok` and `cat ignored/out.txt`), or reword those two texts to 'which files were written (by bytes or mtime)'.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".trellis/evidence/399/summary.md",
+      "line": 26,
+      "summary": "'Untested until merge' says the cases rely on nanosecond file mtimes that ext4 has, but Linux kernels before 6.13 stamp mtimes at timer-tick granularity even on ext4; what the cases actually need is that a rewrite's mtime moves past the record's (the gap is at least one node startup, far more than a tick), so reword the risk that way.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 137,
+      "summary": "`rerunOne` reads the stored transcript with a raw `readFileSync(join(...))` and adds two imports for it, while `bundle.ts` already exports `readTranscript(root, path)`; use the existing helper (the bundle check has already refused a missing transcript).",
+      "resolution": "wontfix: readFileSync keeps Stage 0's behaviour of throwing on a transcript that vanished mid-rerun, where readTranscript returns null and would need a fallback that judges it as empty."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/rewrite.ts",
+      "line": 27,
+      "summary": "`outputVerdict` repeats the output-match rule (`new RegExp(p, \"m\").test(strip(output))`) that `runFailure` in `packages/core/src/evidence.ts:286` already has inline; export one `outputMatches` from core when core is next touched, so the two product copies cannot drift.",
+      "resolution": "wontfix: a shared core helper needs an export in packages/core/src/index.ts, which is outside this ticket's Scope; the reviewer's own wording defers it to the next change of core."
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/evidence.md",
+      "line": 191,
+      "summary": "The reworded bullet now breaks after 'A change' and leaves 'there.' alone on its own line; reflow 'A change to either side's rule gets its case there.' onto normal lines.",
+      "resolution": "fixed"
+    }
+  ]
+}
