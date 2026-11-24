@@ -5,13 +5,15 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOT } from "./lib/sh.mjs";
 import {
+  ADMITTED_IMPORT,
   BUNDLE,
   BUNDLES,
   PLUGIN_BUNDLE,
@@ -19,6 +21,7 @@ import {
   buildBundle,
   canonicalModulePaths,
   foreignImports,
+  lineSources,
   main,
   rolldownWarnings,
 } from "./promote.mjs";
@@ -232,6 +235,146 @@ describe("foreignImports", () => {
       "import(<expression>) on line 2",
       "require(fs) on line 3",
     ]);
+  });
+});
+
+const REFUSED = "the bundle loads modules outside itself: ";
+const HOST = ADMITTED_IMPORT.source;
+
+describe("buildBundle of the CLI", () => {
+  // The build `pnpm promote --check` makes, into a temp dir: a product change that adds a foreign
+  // import fails here, in its own PR, not at the next promote.
+  it("passes the guard, and its one dynamic load is the admitted import of the skill host", () => {
+    const dir = tempDir("trellis-promote-test-");
+    const built = buildBundle(BUNDLES[0], join(dir, "trellis.mjs"), ROOT);
+    expect(built.error).toBeUndefined();
+    const code = built.bytes.toString("utf8");
+    const lines = code.split("\n");
+    const unmapped = foreignImports(code);
+    expect(unmapped).toEqual([expect.stringMatching(/^import\(<expression>\) on line \d+$/)]);
+    const line = Number(/\d+$/.exec(unmapped[0])[0]);
+    expect(lines[line - 1].trim()).toBe(ADMITTED_IMPORT.line);
+    expect(lines.filter((text) => text === `// ${HOST}`)).toHaveLength(1);
+    expect(lines.indexOf(`// ${HOST}`)).toBeLessThan(line);
+  });
+});
+
+const HOST_SOURCE = [
+  'import { join } from "node:path";',
+  'import { pathToFileURL } from "node:url";',
+  "export async function importFile(spec: { skill: string }, file: string): Promise<unknown> {",
+  "  return (await import(pathToFileURL(join(spec.skill, file)).href)) as Record<string, unknown>;",
+  "}",
+].join("\n");
+// A module comment naming the host, printed by a template literal and by a doc comment.
+const FORGED_MARKERS = `export const note = \`\n// ${HOST}\n\`;\n/**\n// ${HOST}\n */\n`;
+const COPY = HOST_SOURCE.replace("importFile", "copied");
+const UNRELATED = "export const load = (x: string): Promise<unknown> => import(x);\n";
+
+/**
+ * Builds a repo at a temp root whose `files` (repo-relative path → source) are bundled from
+ * `packages/cli/src/bin.ts`, which uses every export, with the real rolldown; returns the result
+ * of `buildBundle` and the 1-based line numbers of `text` in the written bundle.
+ */
+function guard(files) {
+  const root = tempDir("trellis-promote-guard-");
+  symlinkSync(join(ROOT, "node_modules"), join(root, "node_modules"));
+  writeFileSync(join(root, "tsconfig.json"), '{ "compilerOptions": { "module": "NodeNext" } }\n');
+  const entry = Object.keys(files).map((path, i) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), files[path]);
+    return `import * as m${String(i)} from "${path.replace("packages/cli/src/", "./")}";`;
+  });
+  const uses = Object.keys(files).map((_, i) => `m${String(i)}`);
+  const bin = [...entry, `console.log(${uses.join(", ")});`, ""].join("\n");
+  writeFileSync(join(root, "packages/cli/src/bin.ts"), bin);
+  const out = join(root, "out", "trellis.mjs");
+  const bundle = { path: BUNDLE, entry: "packages/cli/src/bin.ts", tsconfig: "tsconfig.json" };
+  const result = buildBundle(bundle, out, root);
+  const lines = readFileSync(out, "utf8").split("\n");
+  const linesOf = (text) =>
+    lines.flatMap((line, i) => (line.includes(text) ? [`line ${String(i + 1)}`] : []));
+  return { ...result, linesOf };
+}
+
+const refused = (...lines) =>
+  `${REFUSED}${lines.map((line) => `import(<expression>) on ${line}`).join(", ")}`;
+
+describe("the admitted import, through the real bundler", () => {
+  it("accepts the skill host's import from its own module", () => {
+    expect(guard({ [HOST]: HOST_SOURCE }).error).toBeUndefined();
+  });
+
+  it("refuses both when the host's module holds a second dynamic import", () => {
+    const built = guard({ [HOST]: `${HOST_SOURCE}\n${UNRELATED}` });
+    const lines = [...built.linesOf("import(pathToFileURL"), ...built.linesOf("import(x)")];
+    expect(lines).toHaveLength(2);
+    expect(built.error).toBe(refused(...lines));
+  });
+
+  it("refuses the same expression in another module, even under a forged module comment", () => {
+    const built = guard({
+      [HOST]: HOST_SOURCE,
+      "packages/cli/src/other.ts": FORGED_MARKERS + COPY,
+    });
+    const [host, copy] = built.linesOf("import(pathToFileURL");
+    expect(built.linesOf(`// ${HOST}`)).toHaveLength(3);
+    expect(host).toBeDefined();
+    expect(built.error).toBe(refused(copy));
+  });
+
+  it("refuses the expression when only a forged module comment names the host", () => {
+    const built = guard({ "packages/cli/src/forged.ts": FORGED_MARKERS + COPY });
+    expect(built.linesOf(`// ${HOST}`)).toHaveLength(2);
+    expect(built.error).toBe(refused(...built.linesOf("import(pathToFileURL")));
+  });
+
+  it("refuses an unrelated import(x) beside the admitted one", () => {
+    const built = guard({ [HOST]: HOST_SOURCE, "packages/cli/src/load.ts": UNRELATED });
+    expect(built.error).toBe(refused(...built.linesOf("import(x)")));
+  });
+});
+
+describe("foreignImports with the source map's lines", () => {
+  const code = ["// x", `\t\t${ADMITTED_IMPORT.line}`, `\t\t${ADMITTED_IMPORT.line}`].join("\n");
+
+  it("admits the import on a line from the host alone", () => {
+    expect(foreignImports(code, [[], [HOST], ["packages/cli/src/a.ts"]])).toEqual([
+      "import(<expression>) on line 3",
+    ]);
+  });
+
+  it("refuses both when the host's module is in the bundle twice", () => {
+    expect(foreignImports(code, [[], [HOST], [HOST]])).toEqual([
+      "import(<expression>) on line 2",
+      "import(<expression>) on line 3",
+    ]);
+  });
+
+  it("refuses a line that mixes the host with another module, and any line without a map", () => {
+    expect(foreignImports(code, [[], [HOST, "packages/cli/src/a.ts"]])).toEqual([
+      "import(<expression>) on line 2",
+      "import(<expression>) on line 3",
+    ]);
+    expect(foreignImports(code)).toEqual([
+      "import(<expression>) on line 2",
+      "import(<expression>) on line 3",
+    ]);
+  });
+
+  it("refuses other text on the host's line, and other loads it would not admit", () => {
+    const other = `\t\treturn await import(pathToFileURL(join(spec.root, file)).href);\nrequire(x)`;
+    expect(foreignImports(other, [[HOST], [HOST]])).toEqual([
+      "import(<expression>) on line 1",
+      "require(<expression>) on line 2",
+    ]);
+  });
+});
+
+describe("lineSources", () => {
+  it("decodes each generated line's sources from the VLQ mappings", () => {
+    const map = { mappings: "AAAA,CAAC;;ACAA,ADAA;gBCAgB", sources: ["a.ts", "b.ts"] };
+    expect(lineSources(map)).toEqual([["a.ts"], [], ["a.ts", "b.ts"], ["b.ts"]]);
   });
 });
 

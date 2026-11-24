@@ -3,7 +3,8 @@
 - **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
   `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
   through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that loads only Node
-  builtins. The bundler is rolldown, a root devDependency pinned to the exact version vite already
+  builtins, plus a verify skill's own code under `trellis verify` (the one admitted import, below).
+  The bundler is rolldown, a root devDependency pinned to the exact version vite already
   pulls in (so the lockfile gains no package and no install script), run through its binary with
   every option on the command line: no bundler config file is read, and the tsconfig is named
   (`packages/cli/tsconfig.json`, which extends `tsconfig.base.json`; both protected) instead of
@@ -42,7 +43,10 @@
   naming the bundle, on any rolldown warning (rolldown keeps an unresolved
   import as an external and exits 0), on a module comment that still leaves the repo, and on
   anything in the output that loads a module other than a Node builtin (`import … from`, `import()`,
-  `require()`, `createRequire`). A reviewer of a promote PR reads the source diff since the last
+  `require()`, `createRequire`), but the one admitted import. A test builds the CLI bundle as
+  `--check` does (into a temp directory, about 0.15 s) and runs this guard on it, so a product PR
+  that adds a foreign import fails its own test run instead of the next promote. A reviewer of a
+  promote PR reads the source diff since the last
   promote (`git log -1 --format=%h origin/main -- tools/vendor/` names it; then
   `git diff <that>..HEAD -- packages pnpm-lock.yaml '*tsconfig*.json'`), not the bundle text,
   and confirms that the bundle is that source's build: `pnpm promote --check` on the PR head after
@@ -50,3 +54,34 @@
   `packages/*/package.json`, as in CI), or the PR's re-run of that proof in `gate-exec`, which
   counts only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
+- **The one admitted import.** `trellis verify host`, the child process of
+  `trellis verify doctor|drive`, loads a verify skill's `app.mjs` and drivers with
+  `await import(pathToFileURL(join(spec.skill, file)).href)` in
+  `packages/cli/src/verify-skill/host.ts` (#368): the skill's code is the input of that command, so
+  it cannot be inlined. `foreignImports` admits this one load (`ADMITTED_IMPORT` in
+  `tools/promote.mjs`) and refuses every other one with the same message as before. The load is
+  admitted only when it is on a bundle line that rolldown's source map attributes to `host.ts`
+  alone, with exactly the expected text, and when it is the only dynamic load from `host.ts` in the
+  bundle: a second dynamic import in `host.ts` refuses both, as does the same expression in another
+  module and any unrelated `import(x)`. `promote` builds with `--sourcemap hidden`, which writes the
+  map beside the bundle in the temp directory and leaves the bundle's bytes unchanged. The guard
+  uses the source map, not the `// <path>` module comment, because any module can print a line
+  `// packages/cli/src/verify-skill/host.ts` through a template literal or a doc comment, and
+  rolldown keeps both. The source map is rolldown's own record of which module produced each line,
+  and source text cannot change it (rolldown ignores a `sourceMappingURL` in a source file).
+  `tools/promote.test.mjs` builds small repos with the real rolldown to check each of these cases,
+  including a forged module comment.
+  - The second safeguard is that no gate path runs `verify`. `tools/lib/bundle-callers.test.mjs`
+    finds every place this repository invokes the vendored CLI: every `runBundle`/`bundleCheck`
+    call in `tools/` and `.omp/`, and every command line in `.trellis/gate.json`, `package.json`,
+    `.claude/settings.json`, `.githooks/`, `.github/workflows/` and `.omp/` that names
+    `tools/vendor/trellis.mjs` or runs `trellis verify`. Each subcommand must be on an allow-list:
+    `gate run`, `hook stop`, `map lint`, `map drift`, `ratchet check` and `ratchet update`. The
+    test pins which call sites exist and which modules name the bundle file, and it fails on
+    `verify` with the reason: judged-tree code would run inside the judge. Inside the bundle,
+    `host.ts` runs only as the `verify host` action and does nothing when the bundle loads.
+  - The alternative, not taken here and still the owner's to choose, is to build the vendored
+    bundle from a narrower entry without the `verify` commands. The guard would stay absolute and
+    the judge would shrink. But "the promoted CLI" would then no longer be the whole product CLI,
+    and `tools/promote.mjs` would need a second entry. The V-1 grooming already noted that the
+    vendored bundle cannot serve `verify new|install`.
