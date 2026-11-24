@@ -15,6 +15,7 @@ const TRACKER_ADAPTERS = ["github-labels", "github-project"] as const;
 /** PRD "Override": an override expires after 14 days at the latest. */
 const MAX_OVERRIDE_DAYS = 14;
 const DAY_MS = 86_400_000;
+const isoDate = z.iso.date();
 
 /**
  * One dated override of a rule (`overrides` in `.trellis/policy.json`): what it overrides, who
@@ -24,12 +25,15 @@ const overrideEntry = z
   .object({
     rule: z.string().min(1),
     grantedBy: z.string().min(1),
-    grantedAt: z.iso.date(),
-    until: z.iso.date(),
+    grantedAt: isoDate,
+    until: isoDate,
     reason: z.string().min(1),
     see: z.string().min(1),
   })
   .superRefine((entry, ctx) => {
+    // Zod may run this after a date failed; `Date.parse` rolls "2026-02-30" over to March 2.
+    const dates = [entry.grantedAt, entry.until];
+    if (!dates.every((date) => isoDate.safeParse(date).success)) return;
     const days = (Date.parse(entry.until) - Date.parse(entry.grantedAt)) / DAY_MS;
     if (days <= 0) {
       ctx.addIssue({ code: "custom", path: ["until"], message: "must be after grantedAt" });

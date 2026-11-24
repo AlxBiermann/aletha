@@ -61,7 +61,7 @@
   },
   "overrides": [
     {
-      "rule": "The main ruleset's required checks gate, gate-exec and workflow-lint, auto-merge by ship, and CI's main-red issue: merges go through the owner's pull-request admin bypass after a local run of the same checks.",
+      "rule": "The main ruleset's required checks gate, gate-exec and workflow-lint, auto-merge by ship, and CI's main-red issue: merges go through the owner's pull-request admin bypass after a local stand-in for those checks.",
       "grantedBy": "AlxBiermann",
       "grantedAt": "2026-11-23",
       "until": "2026-12-01",

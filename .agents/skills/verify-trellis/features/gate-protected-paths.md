@@ -89,9 +89,9 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
 - Error lines for an invalid policy come from zod; assert on the key path only. The whole policy is
   validated, so an `identity.agent` other than `shared` or `app` (#125), a `tracker.adapter`
   other than `github-labels` or `github-project` (#127) or an `overrides` entry without `until`
-  (#356) refuses the check too. The unit tests'
-  policy without `protectedPaths` is `fixtures/policy/invalid/.trellis/policy.json`, the one
-  `policy check` and its driver use; there is no second copy under `packages/cli/` (#107).
+  (#356) refuses the check too. The unit tests' policy without `protectedPaths` is
+  `fixtures/policy/invalid/.trellis/policy.json`, the one `policy check` and its driver use; there
+  is no second copy under `packages/cli/` (#107).
 - Build the list with `--no-renames -z` and pass `-z`: plain `git diff --name-only` lists only the
   new path of a rename (moving a file out of `tools/` would pass) and C-quotes names with non-ASCII
   bytes, `"`, `\` or control characters (`"tools/\303\244.mjs"` matches no pattern). Without `-z`
