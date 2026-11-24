@@ -10,8 +10,8 @@
       "expectOutput": "^packages/core/src/probe\\.test\\.ts: trellis/no-flake-workarounds 1 > 0 allowed$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/380/P1.txt",
-      "sourceHash": "2b930b8ca4fd8b400c9048e360ca5255e6dbdc097baafb0a95b85dcfaaa3c5b7",
-      "changeHash": "3c947e2c31c9febe02f5fd38b9b651210f2cd766f687bd0121d15fdcfbf4c678"
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^tools/lib/probe\\.test\\.mjs: trellis/no-imperative-timers 1 > 0 allowed$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/380/P2.txt",
-      "sourceHash": "2b930b8ca4fd8b400c9048e360ca5255e6dbdc097baafb0a95b85dcfaaa3c5b7",
-      "changeHash": "3c947e2c31c9febe02f5fd38b9b651210f2cd766f687bd0121d15fdcfbf4c678"
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^✔ ratchet$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/380/P3.txt",
-      "sourceHash": "2b930b8ca4fd8b400c9048e360ca5255e6dbdc097baafb0a95b85dcfaaa3c5b7",
-      "changeHash": "3c947e2c31c9febe02f5fd38b9b651210f2cd766f687bd0121d15fdcfbf4c678"
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^true$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/380/P4.txt",
-      "sourceHash": "2b930b8ca4fd8b400c9048e360ca5255e6dbdc097baafb0a95b85dcfaaa3c5b7",
-      "changeHash": "3c947e2c31c9febe02f5fd38b9b651210f2cd766f687bd0121d15fdcfbf4c678"
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
     },
     {
       "id": "P5",
@@ -54,8 +54,19 @@
       "expectOutput": "gate:ratchet",
       "exitCode": 0,
       "transcript": ".trellis/evidence/380/P5.txt",
-      "sourceHash": "2b930b8ca4fd8b400c9048e360ca5255e6dbdc097baafb0a95b85dcfaaa3c5b7",
-      "changeHash": "3c947e2c31c9febe02f5fd38b9b651210f2cd766f687bd0121d15fdcfbf4c678"
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/380/P6.txt",
+      "sourceHash": "a1ef4eaf6a71c6f7eea807bc96c103b8467a6c6e2ac9ca76fddadc6c2811297c",
+      "changeHash": "32fe5c6643cd074d90db17816b9eae3d67dad84b21ba68e70cfac816a3821fad"
     }
   ]
 }
