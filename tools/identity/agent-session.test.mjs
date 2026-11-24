@@ -17,7 +17,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import {
-  BIN_DIR,
   agentConfigDir,
   appHelper,
   checkOrigin,
@@ -26,6 +25,7 @@ import {
   sessionEnv,
 } from "./agent-session.mjs";
 import {
+  BIN_DIR,
   TIER_LINE,
   checkReport,
   netrcNamesGithub,
@@ -440,7 +440,18 @@ describe("main", () => {
     expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
   });
 
-  it.each([[[]], [["--bogus", "--", "true"]], [["omp"]]])("refuses usage %j", async (argv) => {
+  it.each([
+    [[]],
+    [["--bogus", "--", "true"]],
+    [["omp"]],
+    [["--dry-run", "--", "true"]],
+    [["--image", "x", "--", "true"]],
+    [["--clone", "/c", "--", "true"]],
+    [["--container", "--", "true"]],
+    [["--container", "--clone", "/c", "--check", "--", "true"]],
+    [["--container", "--clone", "/c"]],
+    [["doctor", "--json"]],
+  ])("refuses usage %j", async (argv) => {
     const stderr = collector();
     expect(await main(argv, { env: {}, stdout: collector(), stderr })).toBe(2);
     expect(stderr.text()).toContain("usage: node tools/identity/agent-session.mjs");

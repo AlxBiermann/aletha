@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 345,
+  "hash": "7f17ffb6e5738597983e9d53db63714ef2221284ea56246641fc3aaeff310ad3",
+  "criteria": "- [ ] **P1** G-5 is a P0 row: `grep -E '^\\| G-5 \\| Regel für flaky Tests.*\\| P0 · MVP \\|' docs/prd.md` exits 0.\n- [ ] **P2** H-1 and H-3 carry the new wording: `grep -E '^\\| H-1 \\|.*drei roten Runden.*Am Merge wird nie durchgelassen' docs/prd.md && grep -E '^\\| H-3 \\|.*Regeln des Reviewers.*Stand des Default-Branch' docs/prd.md` exits 0.\n- [ ] **P3** The count follows the table: `test \"$(grep -c '| P0 · MVP |' docs/prd.md)\" = 15 && grep -F '15 P0-Anforderungen' docs/prd.md` exits 0.\n- [ ] **P4** The source is linked and the module map names G-5: `grep -F 'how-the-claude-code-team-thinks-about-verification' docs/prd.md && grep -E '^\\| Guardrails .*G-5' docs/architecture.md` exits 0.\n- [ ] **P5** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-23",
+  "changes": []
+}

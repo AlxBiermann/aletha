@@ -16,8 +16,9 @@ in `docs/prd.md`.
    (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`, and
    the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
    promote PR. The gate never runs from the working-tree code it checks.
-4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
-   locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
+4. **One command everywhere.** `pnpm gate` runs every check in pre-push and locally; the stop
+   hooks run the same checks through the product runner over `.trellis/gate.json`, one row per
+   check. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
    token (see "Gate architecture").
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
@@ -49,7 +50,7 @@ in `docs/prd.md`.
 | PRD module | Code                                                                                                                                                                            | MVP (stages 0–2)                                                                                                                                 | Later               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | Verify     | `cli/src/verify`, `cli/src/map`, `cli/src/evidence`, skill `create-verification-skill` (template shipped by `init`)                                                             | V-1…V-5: skill generator = skill + CLI validation; drivers wrap Playwright CLI and CDP behind `trellis drive`; map lint + drift; evidence bundle | V-6, V-7            |
-| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`), `cli/src/ratchet`, depcruise presets                                                                    | G-1, G-2 (thresholds and the `node` preset from the judge's plugin bundle in `eslint.config.ratchet.js` via `gate:ratchet`)                      | G-3, G-4            |
+| Guardrails | `@trellis/eslint-plugin` (rules + presets `react`, `electron`, `node`, `test`), `cli/src/ratchet`, depcruise presets                                                            | G-1, G-2 (thresholds and the `node` preset from the judge's plugin bundle in `eslint.config.ratchet.js` via `gate:ratchet`), G-5 (preset `test`) | G-3, G-4            |
 | Loop       | `cli/src/correct`, skill `correct`                                                                                                                                              | L-1, L-2                                                                                                                                         | L-3, L-4            |
 | Gates      | `cli/src/gate`, `cli/src/hook` (adapters: Claude Code, Cursor, Codex, omp), GitHub Action publishing check runs `trellis/guardrails`, `trellis/evidence`, `trellis/feature-map` | H-1, H-2, H-3                                                                                                                                    | GitHub App          |
 | Cockpit    | `cli/src/level`, `cli/src/metrics` (CSV)                                                                                                                                        | K-1, K-2 via CLI                                                                                                                                 | web app (K-3, K-4)  |
@@ -531,7 +532,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
   built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
   empty selection is refused, with or without `--only`); without it every check runs, as in the
-  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
+  stop hook. Feature map `gate-run`; this repo's stop hooks run it without `--phase` (#246),
+  `pnpm gate`, pre-push and CI switch in #247.
 - **The product runner judging another tree.** `trellis gate run --root <dir>` splits judge and
   judged tree as Stage 0's `--root` does, with one difference in what counts as judge: the gate
   config. Stage 0's check list is code in its own checkout; the product's is `.trellis/gate.json`,
@@ -559,23 +561,34 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check
   (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
-  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gives the
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gave the
   whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
   Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
   hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
   off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
   `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
   without its check, another order, phase, command or fix is red, and so is a budget or next step
-  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
-  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
-  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
-  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
-  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
-  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
-  it, in #245's parity proofs. The order:
-  1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
-     an advisory local layer that already runs from the working tree; what it loads of that tree
-     (bundle, config, the Stage 0 scripts the rows name) is protected.
+  other than Stage 0's stop hook's (pinned in the test as they were before #246), so a gate run
+  over the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0
+  check brings its row in the same PR. The test cannot load the product's schema (`tools/` never
+  imports `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a
+  refused file is a red gate. The vendored bundle reads it since #287. The order:
+  1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
+     entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
+     it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
+     level as working directory and the harness's stdin unchanged, and prints the verdict in the
+     calling harness's format. It always asks in omp's format, which prints a verdict for allow
+     too (`{"block":false}`), so a bundle that exits 0 without judging is not read as Claude Code's
+     silent allow. When the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no
+     verdict on stdout) it holds a fresh stop with the cause and the fix and lets a continuation
+     go, so a broken bundle never traps a session; a usage error exits 2 at a fresh stop, which
+     both harnesses hold. The omp extension sends
+     `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
+     omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
+     end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an
+     advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
+     (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
+     run the working tree's `packages/` source.
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
      and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
      code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
@@ -785,8 +798,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   counts only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
 - **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
-  phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
-  `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
+  phases. It runs that way in `.githooks/pre-push` and locally. The Claude Code and omp stop hooks
+  run the same checks of both phases through the product (#246): `tools/hooks/stop.mjs` launches
+  `node tools/vendor/trellis.mjs hook stop`, which runs `gate run --changed` over
+  `.trellis/gate.json` (no row sets `files`, so every row runs; each row is
+  `node tools/gate/run.mjs --only <id>`) one check after another within the config's
+  `budgetSeconds` of 150; a spent budget shows the checks that ran, the one that timed out and
+  the ones not run. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
     default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
@@ -1629,8 +1647,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   the App, and a broken App path fails instead of falling back to the owner's login. It does not
   stop a process that deliberately runs the real `gh` by absolute path with the default config
   directory, reads the owner's keychain, sets its own git config (`git -c credential.helper=…`)
-  or uses an SSH key: tier **isolated** (#132), a container with only the App's token source,
-  closes that. At start the launcher mints one installation token to learn the App's slug and
+  or uses an SSH key: tier **isolated** (#132, below), a container with only the App's token
+  source, closes that. At start the launcher mints one installation token to learn the App's slug and
   bot user and drops it; the session's environment never holds a token, because a session
   outlives the 1-hour token. The environment, variable by variable:
   - `PATH` starts with `tools/identity/bin`, once; its `gh` runs
@@ -1658,7 +1676,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `$NETRC`, `~/.netrc` or `~/_netrc` is refused.
   - `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` name the bot
     user (`<id>+<slug>[bot]@users.noreply.github.com`); `TRELLIS_APP_CONFIG` is the config the
-    launcher used; `TRELLIS_AGENT_SESSION=convention` marks the session for #132's doctor.
+    launcher used; `TRELLIS_AGENT_SESSION=convention` marks the session for the doctor (below).
   - **SSH:** every fetch and push URL of `origin` (`insteadOf` expanded) must be an
     `https://github.com/` URL, or the launcher refuses and names `git remote set-url`: an SSH
     remote would push with the owner's key. Key files under `~/.ssh` are neither read nor
@@ -1689,6 +1707,104 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   environment. Under `identity.agent: shared` the launcher warns that the ticket tools' board
   calls still need the owner's login (#127, #130); sessions started without it are unchanged.
 
+- **Tier isolated (#132).** From a checkout the container cannot write (the primary one, on
+  `main`), with a standalone clone beside it,
+  `node tools/identity/agent-session.mjs --container --clone <dir> -- pnpm install --frozen-lockfile`
+  once, then `node tools/identity/agent-session.mjs --container --clone <dir> -- omp` (or
+  `-- claude`) runs the harness in a container (Docker CLI; `--dry-run` prints the `docker run`
+  line and creates nothing, `--image <tag>` takes a local image). The image comes from the
+  launcher checkout's `tools/identity/container/Dockerfile` (Node 24 base pinned by digest; `git`,
+  `gh`, `pnpm` and both harnesses, pinned versions; no credential, no repository), tagged
+  `trellis-agent:<hash of the Dockerfile>` and built when missing. The guarantee: the session's
+  process tree reaches exactly one credential source, the App's installation token, and nothing
+  of the owner's; nothing on the host is writable but the clone.
+  - **The launcher never runs the clone.** The container writes the clone, so the host must not
+    run anything from it: the launcher's code, `.trellis/policy.json` and Dockerfile come from the
+    launcher's own checkout, it calls no git in the clone, and `--clone` is refused when it is or
+    holds or lies in that checkout. Starting the launcher from inside the clone would run code the
+    container wrote, with the owner's environment and the App key, at the next start.
+  - **Mounts:** the clone read-write at its own host path (git's paths stay valid; also the
+    working directory) and the token directory read-only at `/run/trellis`; tmpfs for
+    `/home/agent` and `/tmp`; a read-only root filesystem, no capabilities,
+    `no-new-privileges`, the host user's uid and gid (files in the clone stay the owner's). No home
+    directory, `~/.config`, `~/.gitconfig`, `~/.ssh`, SSH agent socket, Docker socket, keychain or
+    App key: macOS's keychain is not reachable from a Linux container at all.
+  - **Standalone clone only** (owner decision on #132). A linked worktree's `.git` is a file that
+    points into the primary checkout's `.git`; git there needs that directory writable, and a
+    container that can write it can set `core.fsmonitor`, `core.sshCommand`, `credential.helper`,
+    `core.hooksPath`, an alias or a hook that the next `git status` of the owner or of any host
+    session runs with the owner's credentials. Nobody reviews `.git/config`, unlike `.githooks/` in
+    a PR. So `--container` refuses a checkout whose `.git` is a file (and one with object
+    alternates, whose objects lie outside the mount) and names the clone command. Rejected
+    alternative: mounting the primary's `.git` with read-only overlays for `config` and `hooks`
+    only; `info/`, `worktrees/<n>/config.worktree`, `objects/info/alternates` and other files git
+    executes or follows stay writable, so the overlay list would be a deny-list that git's next
+    feature outgrows. Cost: a clone and an install per session (`node_modules` is built inside,
+    for Linux), no object store shared with the primary checkout, and the ticket flow there is
+    `node tools/ticket.mjs start <N>` without `--worktree` (WIP, overlap and status live in the
+    issue labels, so nothing needs the primary checkout). Treat the clone as the container's: run
+    nothing from it on the host, git included (its `.git/config` may set `core.fsmonitor`).
+  - **Token source:** the App key never enters the container. The launcher, on the host and the
+    only process that reads the key (through `app-token.mjs`), mints an installation token and
+    keeps it in `token.json` in a private directory under the OS temp dir (mode 700, the file 600,
+    replaced in one rename), next to an App config `{ appId, tokenFile }` without a key path. It
+    mints anew when the token reaches 30 minutes left (a deadline from `expiresAt`, not a poll;
+    a failed mint is reported and tried again a minute later) and removes the directory when the
+    container ends, also on failure. Inside, `TRELLIS_APP_CONFIG` names that config, and
+    `app-token.mjs` reads the token from the file (`tokenFile` instead of `privateKeyFile`; exactly
+    one of them), refusing one that expires within the caller's margin; so the `gh` wrapper, git's
+    helper and the ticket tools work unchanged. The token is on the host's disk for the session's
+    life, readable by the owner's user, which can read the key anyway. The launcher mints before it
+    creates the directory; a launcher killed with `SIGKILL` or a crash mid-session leaves the
+    directory behind (`trellis-agent-token-*` under the OS temp dir), with a token valid for at
+    most an hour.
+  - **Environment:** built by the launcher, never inherited: `TERM`, `COLORTERM`, `LANG`,
+    `LC_ALL`, the image's `PATH` and the tmpfs home, then the convention session's variables for
+    the image's paths (`/usr/local/bin/node`, `/usr/bin/gh`) with `TRELLIS_AGENT_SESSION=isolated`.
+    The model providers' API key variables (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
+    `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) pass by name only, so their values
+    never reach `docker`'s argv. No `--env-file`, no `TRELLIS_*` of the host. A harness's own
+    stored login (in the owner's home) is not there: give it an API key variable.
+  - **Harness inside:** the harness, its shell tool, the stop hook and the command guard all run
+    in the container (`.claude/settings.json` and `.omp/hooks/pre/trellis.ts` call `node` on the
+    clone's files). A harness outside with a shell inside would leave its own tools on the host.
+  - **Not controlled:** the network. The container is on Docker's default bridge: it reaches
+    GitHub and the package registry, and any other host, including services the host publishes
+    (`host.docker.internal` under Docker Desktop). The Docker CLI cannot restrict egress to a list
+    of hosts without a proxy (#354). Also not controlled: an MCP server or plugin the harness is
+    configured with inside, and what the clone's files make a reviewer's machine do once a PR
+    from it merges (reviewed in the PR as always).
+
+- **Tier doctor (#132).** `node tools/identity/agent-session.mjs doctor` prints the claimed tier
+  (`TRELLIS_AGENT_SESSION`: `isolated`, `convention`, else `none`) and one line per observation,
+  each read-only and without a secret: container (`/.dockerenv`, `/run/.containerenv`); `gh` first
+  on `PATH` is the session's wrapper; the App token source (the launcher's token file, or the key
+  and whether it is readable); the git common dir inside the checkout; and the owner's sources:
+  token variables other than an installation token (`ghs_`), by name; a stored `gh` login in the
+  default config directory (`gh auth status` with `GH_CONFIG_DIR` and token variables unset, by
+  login and storage); a readable `gh` `hosts.yml`; a macOS keychain item `gh:github.com`
+  (`security find-generic-password` without `-w`, exit code only); git credential helpers and
+  github.com extra headers in git's config files; a netrc entry for github.com; an SSH agent
+  socket; readable files in `~/.ssh` other than public keys, `known_hosts`, `config` and
+  `authorized_keys`, by name, never opened; a Docker daemon (`DOCKER_HOST`, or a socket at
+  `/var/run/docker.sock`, `/run/docker.sock`, `~/.docker/run/docker.sock`), which can mount the
+  host's files. The last line is
+  `doctor: tier <tier>; owner-capable credential reachable: yes|no`, `<tier>` the highest the
+  observations support: convention needs the wrapper first and no owner token variable; isolated
+  needs that, a container, a readable token file as App source and no readable key, the common
+  dir inside the checkout and no owner source. It exits 1, after a line naming every gap, when
+  the claimed tier is higher than that; else 0. The verdict is a pure function (`classify` in
+  `tools/identity/doctor.mjs`). `--check` stays the convention session's start check. The doctor
+  reports from inside the session, whose process can set every variable it reads: it shows a
+  session what it can reach, it does not attest the tier to anyone else.
+
+- **Tiers and the levels (K-1, #23).** Proposal for the K-1 criteria, the owner's to confirm
+  there: tier isolated is a criterion for auto-merge and for parallel agents (level 3), because
+  only there a session cannot act as the owner; tier convention suffices for supervised work,
+  where a human reads every PR before it merges. For a criterion, the tier must be attested from
+  outside the session (by the launcher, for example in the PR's identity section), not by the
+  doctor's own report.
+
 - **Worktrees (#163).** A ticket can live in a linked git worktree of its own, so two sessions
   work two tickets on one machine without sharing a working tree, and the main checkout (the
   owner's) stays on `main` and clean. `node tools/ticket.mjs start <N> --worktree`, run in any
@@ -1710,7 +1826,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `.githooks`, which git resolves in the root of the worktree a hook runs in, so each worktree
     runs its own `pre-push`. Per worktree: `node_modules` (without it every gate check that needs
     a tool is red with `<root>/node_modules/.bin/<tool> not found; run pnpm install in <root>`),
-    `.trellis/.cache/` (the stop hook's `stop-last` and `blocked-<N>`; `block <N>` writes its
+    `.trellis/.cache/` (the stop hook's `stop-state.json` and `blocked-<N>`; `block <N>` writes its
     marker into the worktree that holds #N's branch), and other ignored files. Every tool takes
     `ROOT` from its own file, so evidence, `with-copy.mjs`, the stop hook and the launcher act on
     the worktree they run from.
@@ -1798,9 +1914,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       machine carries: four gates' test suites at once, with the slowest test at less than a
       third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
       under that load (#210).
-      The stop hook ends its gate after 150 s; three capped suites at once took 153–155 s (128 s
-      uncapped, at lower load), so a stop while two other gates run ends on `gate: timed out`
-      (#209).
+      The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.trellis/gate.json`); three
+      capped suites at once took 153–155 s (128 s uncapped, at lower load), so a stop while two
+      other gates run reports `test` as timed out and every check after it as not run (#209).
+      Measured on 2026-11-23 on a ticket-branch copy, the whole hook, two runs each: Stage 0's
+      77 s and 100 s, the product's 87 s and 113 s (load average 2 to 11); while the load average
+      rose to 65 both used the 150 s, Stage 0's with no check result in its report, the product's
+      with `format`, `lint` and `typecheck` green and the rest timed out or not run.
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
       changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
@@ -2382,8 +2502,10 @@ This repo runs Trellis on itself, with five deliberate differences.
   team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
   agent that bypasses the launcher on purpose can still use it ("Still exposed").
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
-  product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
-  which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.
+  product CLI. Superseded step by step by the ticket "Self-host: replace Stage 0 scripts with
+  promoted CLI" (#25), which removes `tools/gate` and `tools/evidence.mjs` in human-merged PRs.
+  The stop hooks already run the product's `trellis hook stop` from the vendored bundle (#246);
+  `tools/hooks/stop.mjs` stays only as their entry.
 - **Protected instruction surface.** On the owner's decision of 2026-11-18 (#55), the files that
   instruct every later agent session and the lockfile that decides what the gate's tools are need a
   human merge: `AGENTS.md`, `.agents/skills/*/SKILL.md`, every `**/scripts/**` folder (skill

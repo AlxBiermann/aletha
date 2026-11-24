@@ -1,14 +1,21 @@
-// Agent session launcher, tier "convention" (#126, owner decision D2 on #29):
+// Agent session launcher (#126, #132; owner decision D2 on #29):
 //   node tools/identity/agent-session.mjs [--check] [-- <harness command…>]
-// Starts the harness (omp, claude) with an environment in which plain `gh` and git over HTTPS act
-// as the GitHub App and cannot fall back to the owner's stored login: a `gh` wrapper first on
-// PATH that mints a fresh installation token per call (tools/identity/bin/gh), an empty
-// GH_CONFIG_DIR, no token variables, git's credential helpers and extra headers reset for
+//   node tools/identity/agent-session.mjs --container --clone <dir> [--dry-run] [--image <tag>] -- <harness command…>
+//   node tools/identity/agent-session.mjs doctor
+// Tier "convention" (default): starts the harness with an environment in which plain `gh` and git
+// over HTTPS act as the GitHub App and cannot fall back to the owner's stored login: a `gh`
+// wrapper first on PATH that mints a fresh installation token per call (tools/identity/bin/gh), an
+// empty GH_CONFIG_DIR, no token variables, git's credential helpers and extra headers reset for
 // github.com and replaced by the App's helper through GIT_CONFIG_COUNT (no git config file is
 // written), and the App's bot as commit author. No token is ever placed in the environment.
 // It prevents accidents; it does not stop a process that runs the real gh by path, reads the
-// keychain, sets its own git config or uses an SSH key (tier "isolated" is #132). `--check`
-// reports what is still reachable and which identity gh and git resolve to. Node builtins only.
+// keychain, sets its own git config or uses an SSH key. `--check` reports what is still reachable
+// and which identity gh and git resolve to.
+// Tier "isolated" (`--container`): the same environment inside a container that mounts only a
+// standalone clone (read-write) and a token directory the launcher keeps current (read-only), so
+// nothing of the owner's and not the App key is reachable (container.mjs, token-file.mjs). The
+// launcher runs from a checkout the container cannot write and runs nothing from the clone.
+// `doctor` reports which tier a session really is in (doctor.mjs). Node builtins only.
 // See docs/architecture.md, "Agent sessions".
 import { spawn } from "node:child_process";
 import { accessSync, chmodSync, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
@@ -18,9 +25,27 @@ import { delimiter, isAbsolute, join, sep } from "node:path";
 import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT, run } from "../lib/sh.mjs";
 import { botCommitEnv, botEmail } from "../ticket/identity.mjs";
-import { CONFIG_ENV, appConfigPath, appTokenSource, execEnv } from "./app-token.mjs";
+import { CONFIG_ENV, appConfigPath, appTokenSource, execEnv, readAppConfig } from "./app-token.mjs";
 import {
+  CONTAINER_CONFIG,
+  CONTAINER_HOME,
+  IMAGE_GH,
+  IMAGE_NODE,
+  apiKeyNames,
+  DRY_RUN,
+  checkClone,
+  checkHostConfig,
+  containerArgs,
+  containerBaseEnv,
+  dockerLine,
+  ensureImage,
+  imageSource,
+} from "./container.mjs";
+import { doctor } from "./doctor.mjs";
+import {
+  BIN_DIR,
   GITHUB_URL,
+  SESSION_ENV,
   TIER_LINE,
   TOKEN_VAR,
   checkReport,
@@ -31,17 +56,18 @@ import {
   observeSession,
   ownerVerdict,
 } from "./session-check.mjs";
+import { RENEW_MARGIN_MS, startTokenFile } from "./token-file.mjs";
 
-/** The directory of the `gh` wrapper, relative to the checkout. */
-export const BIN_DIR = join("tools", "identity", "bin");
-/** Marker of a session this launcher started; #132's doctor reads it. */
-const SESSION_ENV = "TRELLIS_AGENT_SESSION";
 /** The real `gh` the wrapper runs; set by the launcher only. */
 const REAL_GH_ENV = "TRELLIS_REAL_GH";
 /** Variables the session never inherits besides the token variables. */
 const DROPPED = new Set(["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"]);
 const API_TIMEOUT_MS = 30_000;
-const USAGE = "usage: node tools/identity/agent-session.mjs [--check] [-- <harness command…>]";
+const USAGE =
+  "usage: node tools/identity/agent-session.mjs [--check] [-- <harness command…>] | --container --clone <dir> [--dry-run] [--image <tag>] -- <harness command…> | doctor";
+/** The flags without a value, and those that take one. */
+const SWITCHES = new Set(["--check", "--container", "--dry-run"]);
+const VALUE_FLAGS = new Set(["--image", "--clone"]);
 
 class UsageError extends Error {}
 
@@ -321,16 +347,118 @@ function launch(command, env) {
   });
 }
 
-function parseArgs(argv) {
-  const dash = argv.indexOf("--");
-  const flags = dash === -1 ? argv : argv.slice(0, dash);
-  const command = dash === -1 ? [] : argv.slice(dash + 1);
-  const unknown = flags.find((flag) => flag !== "--check");
-  if (unknown !== undefined) throw new UsageError(`unknown argument "${unknown}"`);
-  const check = flags.includes("--check");
-  if (!check && command.length === 0)
+/** The flags before `--`: `{ check, container, "dry-run", image, clone }`. */
+function parseFlags(flags) {
+  const parsed = { image: null, clone: null };
+  for (let i = 0; i < flags.length; i++) {
+    const flag = flags[i];
+    if (VALUE_FLAGS.has(flag) && i + 1 < flags.length) {
+      i++;
+      parsed[flag.slice(2)] = flags[i];
+    } else if (SWITCHES.has(flag)) {
+      parsed[flag.slice(2)] = true;
+    } else {
+      throw new UsageError(`unknown argument "${flag}"`);
+    }
+  }
+  return parsed;
+}
+
+/** Refuses flag combinations that do not fit together. */
+function checkArgs(args) {
+  const containerOnly = [args.dryRun, args.image !== null, args.clone !== null].some(Boolean);
+  if (!args.container && containerOnly)
+    throw new UsageError("--dry-run, --image and --clone need --container");
+  if (args.container && args.clone === null)
+    throw new UsageError("--container needs --clone <dir>, the standalone clone it may write");
+  if (args.container && args.check)
+    throw new UsageError("--check is tier convention's; in a --container session run doctor");
+  if (!args.check && args.command.length === 0)
     throw new UsageError("a harness command after -- is required");
-  return { check, command };
+}
+
+function parseArgs(argv) {
+  if (argv[0] === "doctor") {
+    if (argv.length > 1) throw new UsageError(`doctor takes no arguments, got "${argv[1]}"`);
+    return { doctor: true };
+  }
+  const dash = argv.indexOf("--");
+  const flags = parseFlags(dash === -1 ? argv : argv.slice(0, dash));
+  const args = {
+    check: flags.check === true,
+    container: flags.container === true,
+    dryRun: flags["dry-run"] === true,
+    image: flags.image,
+    clone: flags.clone,
+    command: dash === -1 ? [] : argv.slice(dash + 1),
+  };
+  checkArgs(args);
+  return args;
+}
+
+/** The isolated session's environment inside the container: #126's, built for the image's paths. */
+function isolatedEnv(hostEnv, clone, identity) {
+  const env = sessionEnv({
+    env: containerBaseEnv(hostEnv),
+    root: clone,
+    home: CONTAINER_HOME,
+    identity,
+    gh: IMAGE_GH,
+    config: CONTAINER_CONFIG,
+    headerUrls: [],
+    node: IMAGE_NODE,
+  });
+  return { ...env, [SESSION_ENV]: "isolated" };
+}
+
+/**
+ * The checks every container start makes before anything is built or minted: the App config's
+ * shape (the host's, with the key), and a standalone clone apart from the launcher's own checkout.
+ * The launcher reads its code, policy and Dockerfile from its own checkout and runs nothing from
+ * the clone on the host, not even git: the container writes there.
+ */
+function containerPlan(args, io) {
+  const root = io.root ?? ROOT;
+  checkHostConfig(readAppConfig(appConfigPath(io.env)));
+  const clone = checkClone(args.clone, root, loadPolicy(root).board.repo);
+  const user = io.user ?? { uid: process.getuid(), gid: process.getgid() };
+  const tty = Boolean(process.stdin.isTTY);
+  return { root, clone, user, tty, keyNames: apiKeyNames(io.env), command: args.command };
+}
+
+/** `--container --dry-run`: the `docker run` line, with stand-ins for what only a launch knows. */
+function dryRun(args, io, plan) {
+  const image = args.image ?? imageSource(plan.root).tag;
+  const session = isolatedEnv(io.env, plan.clone, DRY_RUN.identity);
+  const argv = containerArgs({ ...plan, image, tokenDir: DRY_RUN.tokenDir, session });
+  io.stdout.write(`${DRY_RUN.note}\n${dockerLine(argv)}\n`);
+  return 0;
+}
+
+/**
+ * `--container`: tier isolated (#132). Mints on the host, keeps the token file current while the
+ * container runs, and removes it when the container ends.
+ */
+async function containerSession(args, io) {
+  const plan = containerPlan(args, io);
+  if (args.dryRun) return dryRun(args, io, plan);
+  const image = ensureImage(io, plan.root, args.image);
+  const source = io.tokenSource ?? ((env) => appTokenSource({ env, marginMs: RENEW_MARGIN_MS }));
+  const tokens = source(io.env);
+  const gh = realGh(io.env.PATH, join(plan.root, BIN_DIR));
+  const agentDir = agentConfigDir(io.env.HOME || homedir());
+  const identity = botIdentity(await tokens(), { env: io.env, gh, agentDir });
+  const file = await startTokenFile({ tokens, stderr: io.stderr, parent: io.tokenParent });
+  try {
+    const session = isolatedEnv(io.env, plan.clone, identity);
+    const argv = containerArgs({ ...plan, image, tokenDir: file.dir, session });
+    io.stderr.write(
+      `agent session: tier isolated: gh and git act as ${identity.login} (GitHub App ${identity.appId}); starting ${args.command[0]} in ${image}\n`,
+    );
+    return await (io.launch ?? launch)(["docker", ...argv], io.env);
+  } finally {
+    file.stop();
+  }
 }
 
 async function session(args, io) {
@@ -358,7 +486,9 @@ async function session(args, io) {
 
 /**
  * Runs the launcher and returns its exit code. `io` holds `env`, `stdout`, `stderr` and, for
- * tests, `root`, `node`, `tokenSource(env)`, `observeOwner`, `observeSession`, `launch`.
+ * tests, `root`, `node`, `tokenSource(env)`, `observeOwner`, `observeSession`, `launch`, and for
+ * `--container` `user`, `docker(args)`, `dockerBuild(args, env)`, `tokenParent`; for `doctor`
+ * `observe`.
  */
 export async function main(argv, io) {
   let args;
@@ -369,6 +499,8 @@ export async function main(argv, io) {
     return 2;
   }
   try {
+    if (args.doctor) return doctor({ ...io, root: io.root ?? ROOT });
+    if (args.container) return await containerSession(args, io);
     return await session(args, io);
   } catch (error) {
     io.stderr.write(`agent-session: ${error.message}\n`);

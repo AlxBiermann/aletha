@@ -21,7 +21,9 @@ Done means `ship` printed `merged` or `awaiting human merge`. Never report done 
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
 Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"` in
 `.trellis/policy.json`): sessions start through the launcher,
-`node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see
+`node tools/identity/agent-session.mjs -- omp` (or `-- claude`; tier convention), or into a
+standalone clone with `--container --clone <dir>` (tier isolated);
+`node tools/identity/agent-session.mjs doctor` says which tier a session really has. See
 `docs/architecture.md`, "Agent sessions"; rollback there under "Rollback".
 
 ## Ask only for the irreversible
@@ -36,7 +38,7 @@ and PRD that changes scope.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `pnpm install`                                                   | once per checkout; also installs the git hooks                            |
 | `pnpm exec playwright install --only-shell --no-remove chromium` | once per machine: the headless browser for proofs and `trellis drive web` |
-| `pnpm gate`                                                      | every check; same command in stop hook, pre-push, and CI                  |
+| `pnpm gate`                                                      | every check; the same checks run in the stop hook, pre-push, and CI       |
 | `pnpm gate --fix`                                                | autoformat and autofix, then all checks                                   |
 | `pnpm gate --only lint,test`                                     | selected checks                                                           |
 | `node tools/evidence.mjs run P1 "<claim>" -- <cmd>`              | capture a proof run for criterion P1                                      |
@@ -67,7 +69,7 @@ skills, not here.
 | No high or critical advisory in the dependencies                                                                                                                             | `ci:audit`                                                                                                 |
 | Reference fixtures build and start on a clean runner                                                                                                                         | `ci:fixtures`                                                                                              |
 | `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal                                                                                                | `gate:lint`                                                                                                |
-| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop`                                                                                                |
+| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop` `.trellis/gate.json` `tools/vendor/trellis.mjs`                                                |
 | No push on a red gate; no direct push to main                                                                                                                                | `.githooks/pre-push` `ci:gate`                                                                             |
 | No force-push, `--no-verify`, or manual `gh pr merge`                                                                                                                        | `hook:command-guard`                                                                                       |
 | No `gh auth` login, logout, switch, setup-git, token, refresh; no setting `GH_CONFIG_DIR` or tokens                                                                          | `hook:command-guard` `tools/identity/bin/gh`                                                               |

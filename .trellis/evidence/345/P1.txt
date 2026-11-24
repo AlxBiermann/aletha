@@ -1,0 +1,1 @@
+| G-5 | Regel für flaky Tests: kein Überspringen, keine Sleeps, kein Wiederholen bis grün | P0 · MVP | Das Preset meldet Skip, Retry und Sleep in Tests und nennt die Ursachen-Lösung. Wer einen Test löscht, notiert den Grund |

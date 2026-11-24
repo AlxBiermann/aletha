@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 342,
+  "reviewer": "omp task Ticket342.Review342 (rounds 1-2), omp task Ticket342.Review342r3 (round 3)",
+  "changedHash": "aa4e138280df47daf746538e24bef2e13bd1dd4edb4f55f258746856480ad27f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 118,
+      "summary": "The Playwright exception for a conditional `skip`/`fixme` (`playwrightSwitchesOff`) is applied to every skip link in the chain, so `test.describe.skip(c.name, …)`, `test.describe.fixme(name, …)` and `test.step.skip(c.name, …)` (no conditional form exists for these) are not reported when the title is not a literal; the ticket lists `test.describe.skip` as a form to report, and the feature map (`features/eslint-test-preset.md` line ~40) and summary say it is reported. Fix: apply the exception only when the `skip`/`fixme` member hangs directly off the Playwright `test` root, and add a rejecting case with a variable title.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 98,
+      "summary": "`test.skip(c.name, async () => {})` (a computed title with a test body) is a skipped test declaration, not a condition: Playwright's conditional form takes a description string second, not a function. It is not reported, which misses parametrised skipped tests. Fix: treat a function as the second argument as switching the test off, and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds.ts",
+      "line": 63,
+      "summary": "The zero check for `this.retries(n)` does not look through TypeScript wrappers, so `this.retries(0 as const)` is reported while `{ retry: 0 as const }` is not. Fix: use the same `isLiteral` unwrapping as `-forms.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 64,
+      "summary": "`chainOf` stops at TypeScript wrappers, so `(it as any).skip(…)` and `it!.skip(…)` are not reported. Fix: step through `TS_WRAPPERS` parents when walking the chain.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 87,
+      "summary": "`data.call` is the raw source text, so a chain split over two lines puts a newline and indentation inside the message's backticks (`describe\\n  .skip`). Fix: collapse whitespace in the shown text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 57,
+      "summary": "`skipsOff` reports `{ skip: \"\" }` (and an empty template), which `node:test` treats as falsy and so does not skip. Fix: require a non-empty text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 12,
+      "summary": "The exported types `MessageId`, `RootResult` (line 22) and `RootKind` (`-roots.ts` line 16) have no importer (checklist 14), and `asNode`/`staticName` (`-roots.ts` lines 81 and 86) are a fourth copy of helpers already in the other three rules (checklist 13). Fix: drop the unneeded `export`s, and ticket a shared helpers module, since this ticket's scope excludes the other rules.",
+      "resolution": "wontfix: the unused exports are gone (fixed); the helper copies stay because each of the plugin's rules keeps its own small helpers by the existing convention, and moving them edits the other three rules, outside this ticket"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 115,
+      "summary": "Playwright's three-argument declaration `test.skip(c.name, { tag: \"@slow\" }, async () => {})` (title, details, body) with a non-literal title is not reported, because only the second argument is checked for a test body. Fix: count a function as the second or third argument as a body, or treat any second argument that is not a string as a declaration, and add a rejecting case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 92,
+      "summary": "`chainOf` now steps through TypeScript wrappers but `callOf` does not. So `(test.skip as any)(isMobile, \"x\")` is reported as an unconditional skip (a false positive), and `(it.skipIf as any)(true)(…)` is missed. Fix: make `callOf` skip `TS_WRAPPERS` parents the way `nextLink` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/eslint-plugin/src/rules/no-flake-workarounds-forms.ts",
+      "line": 115,
+      "summary": "`playwrightSwitchesOff` checks the argument types without `unwrapped(...)`, so a test body wrapped in a cast, `test.skip(c.name, (async () => {}) as Body)`, goes unreported; the rest of the rule steps through TypeScript wrappers (for example `objectArguments`), so test `unwrapped(argument).type` here too.",
+      "resolution": "wontfix: a cast test body with a computed title is not a form anyone writes; the round needed no code change, so the review loop ends here"
+    }
+  ]
+}

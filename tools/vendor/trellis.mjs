@@ -15701,11 +15701,11 @@ const CODECS = {
 	}
 };
 // packages/cli/src/hook/reason.ts
-/** Lines of the report a blocked stop shows, as in Stage 0's `tools/hooks/stop.mjs`. */
+/** Lines of the report a blocked stop shows. */
 const MAX_REASON_LINES = 60;
 /**
 * `report` trimmed and cut to 60 lines: the first 58, then `… <n> more lines` and the last line
-* (the gate's verdict). Stage 0's `capLines`.
+* (the gate's verdict).
 */
 function capReport(report) {
 	const lines = report.trimEnd().split("\n");

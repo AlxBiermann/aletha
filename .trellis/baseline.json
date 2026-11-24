@@ -59,9 +59,6 @@
       "max-lines": 1,
       "max-lines-per-function": 1
     },
-    "tools/hooks/stop.mjs": {
-      "complexity": 1
-    },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": 2
     },

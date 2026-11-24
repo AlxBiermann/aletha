@@ -74,20 +74,33 @@ describe("plugin", () => {
     expect(plugin.configs.electron.ignores).toBeUndefined();
   });
 
-  it("node, react and electron stack in one config: each preset's rule reports", () => {
+  it("the test preset registers the plugin as trellis and turns no-flake-workarounds and no-imperative-timers on", () => {
+    expect(plugin.configs.test.name).toBe("trellis/test");
+    expect(plugin.configs.test.plugins).toEqual({ trellis: plugin });
+    expect(plugin.configs.test.rules).toEqual({
+      "trellis/no-flake-workarounds": "error",
+      "trellis/no-imperative-timers": "error",
+    });
+    expect(plugin.configs.test.files).toBeUndefined();
+    expect(plugin.configs.test.ignores).toBeUndefined();
+  });
+
+  it("node, react, electron and test stack in one config: each preset's rule reports", () => {
     const code = [
       'import { BrowserWindow } from "electron";',
       'import { useEffect } from "react";',
       "setTimeout(run);",
       "useEffect(run);",
       "new BrowserWindow({ webPreferences: { sandbox: false } });",
+      'it.skip("starts", run);',
     ].join("\n");
-    const { node, react, electron } = plugin.configs;
-    const messages = new Linter().verify(code, [node, react, electron], "main.js");
+    const { node, react, electron, test } = plugin.configs;
+    const messages = new Linter().verify(code, [node, react, electron, test], "main.js");
     expect(messages.map(({ line, ruleId }) => `${String(line)} ${String(ruleId)}`)).toEqual([
       "3 trellis/no-imperative-timers",
       "4 trellis/no-use-effect",
       "5 trellis/no-unsafe-web-preferences",
+      "6 trellis/no-flake-workarounds",
     ]);
   });
 
@@ -111,6 +124,9 @@ describe("plugin", () => {
     expect(Object.keys(sources)).toEqual(
       expect.arrayContaining([
         "./rules/no-comments.ts",
+        "./rules/no-flake-workarounds.ts",
+        "./rules/no-flake-workarounds-forms.ts",
+        "./rules/no-flake-workarounds-roots.ts",
         "./rules/no-imperative-timers.ts",
         "./rules/no-unsafe-web-preferences.ts",
         "./rules/no-use-effect.ts",
@@ -148,6 +164,15 @@ describe("message contract", () => {
   it("covers no-use-effect, which the react preset turns on as error", () => {
     expect(plugin.rules["no-use-effect"].meta?.messages).toHaveProperty("effect");
     expect(plugin.configs.react.rules?.["trellis/no-use-effect"]).toBe("error");
+  });
+
+  it("covers no-flake-workarounds, which the test preset turns on as error", () => {
+    expect(plugin.rules["no-flake-workarounds"].meta?.messages).toEqual({
+      skipped: expect.stringContaining(". Fix: ") as string,
+      retried: expect.stringContaining(". Fix: ") as string,
+      slept: expect.stringContaining(". Fix: ") as string,
+    });
+    expect(plugin.configs.test.rules?.["trellis/no-flake-workarounds"]).toBe("error");
   });
 
   it("covers no-unsafe-web-preferences, which the electron preset turns on as error", () => {

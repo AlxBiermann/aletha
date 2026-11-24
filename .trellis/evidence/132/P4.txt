@@ -1,0 +1,1 @@
+agent-session: no App config at /nonexistent/agent-app.json; see docs/architecture.md, "Agent identity"

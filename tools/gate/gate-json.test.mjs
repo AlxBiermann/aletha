@@ -8,10 +8,10 @@ import { CHECKS } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const CONFIG_FILE = ".trellis/gate.json";
-// Pinned here, not read from tools/hooks/stop.mjs, which #246 deletes: today's stop-hook values.
-/** Stage 0's stop-hook limit for the whole gate, in seconds (`GATE_TIMEOUT_MS`, tools/hooks/stop.mjs). */
+// Pinned here: the values of Stage 0's stop hook, whose logic #246 replaced with the product's.
+/** Stage 0's stop-hook limit for the whole gate, in seconds (`GATE_TIMEOUT_MS` before #246). */
 const BUDGET_SECONDS = 150;
-/** Stage 0's stop-hook next step (tools/hooks/stop.mjs), with the product's `{issue}` placeholder. */
+/** Stage 0's stop-hook next step (before #246), with the product's `{issue}` placeholder. */
 const STOP_NEXT =
   'Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} "<question>"`.';
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
