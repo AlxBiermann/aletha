@@ -201,7 +201,7 @@ describe(PATH, () => {
   });
 
   it("checks both CSV headers and summary.json, and fails on each wrong one", () => {
-    const docs = readFileSync(join(ROOT, "docs", "architecture.md"), "utf8");
+    const docs = readFileSync(join(ROOT, "docs", "architecture", "metrics.md"), "utf8");
     const contract = (first) => new RegExp(`^ {4}(${first},[a-z0-9_,]+)$`, "m").exec(docs)[1];
     const check = script(stepNamed("Check the CSV headers"));
     expect(check).toContain(`expected_summary='${contract("date")}'`);

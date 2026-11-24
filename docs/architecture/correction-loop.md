@@ -1,0 +1,116 @@
+# Correction loop
+
+The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all on the one queue
+`.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
+
+1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
+   workaround comments (#10), and for the review records each commit added (#293): every
+   `blocker` or `major` finding of a `.trellis/evidence/<N>/review.json`, whatever its resolution,
+   is one entry dated with that commit's committer date, `source`
+   `<blob URL of the record at that commit>#finding-<i>` (`<sha>:<path>#finding-<i>` without a
+   GitHub `origin`), note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>[:<line>]: <summary>`
+   on one line, clipped and cut like a workaround remark. The record is read at the commit that
+   added it and never again, so a later edit of the record adds nothing; a record that does not
+   parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
+   `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
+   whose transcripts and review summaries quote code. GitHub signals exist only in the API:
+   `trellis correct fetch` copies them into a snapshot first (see [GitHub review signals](correction-github.md)),
+   and `collect --github <snapshot>` (#298) reads them from it offline (see [Collecting the
+   snapshot](correction-github.md)). A human or agent records a correction directly with `trellis correct add`.
+2. **`unclassified` entry.** Every collected signal enters the queue with the class
+   `unclassified` (#289). The class says nothing about where it came from: the note starts with
+   the kind (`revert: `, `workaround comment: `, `review finding: `, and from a snapshot
+   `closed agent PR: `, `changes requested: `, `review comment: `; the prefixes are
+   `SIGNAL_PREFIXES` in `core/src/correction-collect.ts` and `GITHUB_SIGNAL_PREFIXES` in
+   `core/src/correction-github.ts`). No key is added, so `gate:corrections` and the product
+   parser accept the lines unchanged.
+3. **Class.** The `correct` skill or a human triages each `unclassified` line
+   (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
+   mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
+   either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
+4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
+   two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
+   any wait. The `correct` skill forms the class, chooses the level and writes the check into a
+   proposal file (`.agents/skills/correct/references/proposals.md`);
+   `trellis correct propose <file>` validates it (L-2, #299) and proves the check: it fails at the
+   cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
+   ticket.
+
+Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
+`unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
+lists either, however many entries they have; `correct add` accepts both. Entries `collect` wrote
+before #289 carry the signal kind as their class (`revert`, `workaround-comment`) and a note
+without prefix; they stay as written, `collect` still skips their `source`, and triage treats them
+like `unclassified` lines.
+
+**Occurrences.** A class needs two occurrences, not two entries: two signals about one incident
+count once. `occurrenceOf(source)` (`core/src/correction.ts`) maps a source to the incident it
+names, from its text alone: a GitHub issue or pull request URL with any path or fragment after the
+number (a review comment `#discussion_r…`, a requested change `#pullrequestreview-…`) is
+`<owner>/<repo>#<n>`; a review record finding (`…/.trellis/evidence/<N>/review.json#finding-<i>`,
+blob URL or `<sha>:` form) is its ticket `<owner>/<repo>#<N>` (`#<N>` without GitHub); a commit or
+blob URL, a bare SHA or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>` (`@<sha>`); any
+other source is itself. A SHA has 40 or 64 hex digits; owner, repository and SHA compare
+case-insensitively. Dates, notes and classes play no part: #167 and #200 failed on the same day
+and are two occurrences, while a review comment and a requested change of one pull request are
+one. `distinctOccurrences` is the one count: `report` (`unenforcedClasses`) and `propose` both use
+it, so `report` never lists a class whose full source list `propose` would refuse as too few. The
+key cannot tell a pull request from the issue it fixes or from its merge commit: those stay two.
+
+**Proposal file.** `.trellis/proposals/<class>.json`, schema 1 (`parseCorrectionProposal` in
+`core/src/correction-proposal.ts`, strict at every level, errors name the key path): `class`
+(kebab-case, not a reserved class), `level` (`architecture`, `type`, `lint`, `ci`, `test`; no
+`doc`, since prose cannot fail at a commit and a class only prose can address stays in the
+queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, and `source`,
+the occurrence it belongs to), `check` (`command`, `files` the check needs on top of the old
+commit, `setup` or null) and `rule` (what the entries' `rule` becomes once the check ships).
+`trellis correct propose <file> [--file <queue>]` refuses, naming every problem: a source that is
+not the `source` of an entry of the class; an entry of the class with a `rule` other than null or
+the proposal's; fewer than two distinct occurrences among the sources; `failsAt.source` outside
+the sources; `failsAt.commit` not a commit here (an annotated tag included), `HEAD` itself, or not
+an ancestor of `HEAD`; a `check.files` path that is absolute, leaves the repository, has a `.git`
+segment (any case), is reached through a symlink or in another case than on disk, repeats an
+earlier path, is not a regular file in the working tree, or is ignored by git (the PR would not
+ship it). `--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
+`agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner: that
+merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in yet;
+`fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167 and
+#200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`), the misfiled #210
+(`misfiled-flake.json`, refused at `5cae8c7`, where the mistake was a late signal handler, #215)
+and the static refusals.
+
+**Proving the check** (#301; `cli/src/correct/propose-*.ts`). A valid file's check runs twice, in
+copies under one `trellis-propose-*` temp directory, never in the repository: no worktree,
+checkout, stash or index change, so the working tree, the index and `.git` stay as they were.
+`fails-at/` holds the files of `failsAt.commit` from `git archive` (its `export-ignore` and
+`export-subst` attributes apply) with exactly the `check.files` copied over them from the working
+tree, since the check did not exist then; a check file whose place there is a directory or lies
+under a symlink or file refuses before anything runs. `working-tree/` holds what
+`git ls-files --cached --others --exclude-standard` names, so uncommitted and untracked work is
+proven before it is committed and ignored files stay out. Neither copy holds `.git` or
+`node_modules` (class `temp-copy-writes-real-install`): dependencies come from `check.setup`, in
+this repo `pnpm install --frozen-lockfile --offline --ignore-scripts`, about a second per copy
+with a warm store; offline, it fails when the store lacks a package. In each copy `setup` (when set) and
+the check run with `/bin/sh -c` in their own process group, stdin `/dev/null`, each with
+`--timeout` seconds (default 600, at most a day) on the gate runner's mechanism: an
+`AbortSignal.timeout`, no timer of its own (#282), the group killed with SIGKILL at the budget,
+after the shell exits, and beyond 64 MiB of output. The environment passes only `PATH`, `HOME`,
+`USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`,
+`LC_*` and `XDG_*_HOME`, plus `NO_COLOR=1` and `FORCE_COLOR=0`: no `GITHUB_TOKEN`, `GH_TOKEN`,
+`TRELLIS_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
+`npm_config_*`; `PATH` loses its absolute entries inside the repository (under pnpm the
+repository's `node_modules/.bin` comes first). No network or file-system policy is promised: the
+check is the proposer's code and runs with the user's rights, and the owner's merge of the
+correction PR is its review (#19). The verdict: valid only when the check exits non-zero at the
+commit and 0 on the working tree. A check that passes at the commit, fails on the working tree,
+cannot start (exit 126 or 127), is killed by a signal (also a command the shell waited for: exit
+128 + a signal's number), times out, or whose setup fails is refused, since none of these is a
+failure the check found; the refusal shows the last 40 lines of that run's output (the copy's
+path as `<copy>`, the temp directory as `<copy>/..`) and a `fix:` line; no output line holds a
+temp path or a duration. The runner mirrors `gate/run-exec.ts` instead of sharing it (#301 could
+not change the gate module); #332 moves both onto one. `--transcripts <dir>`
+writes each side's full output to `fails-at.txt` and `working-tree.txt` (an earlier run's are
+removed first); nothing else is written, the queue never. The
+SIGINT, SIGTERM and SIGHUP handlers are installed before the temp directory exists (class
+`signal-handler-installed-late`, #215): they kill the running group, remove the copies and
+raise the signal again; every other way out removes the copies too.

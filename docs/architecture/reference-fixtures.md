@@ -1,0 +1,134 @@
+# Reference fixtures
+
+V-1 (the `verify-<app>` skill generator) and the web driver (`trellis drive web`) are accepted on
+three reference repos: Vite/React, Next.js and Electron (#13). Each lives in its own folder
+`fixtures/reference/<name>/`; this section is the shape every one of them keeps, so a new stack
+only adds a folder. The Vite/React fixture came first (#161); Electron (#168) and Next.js (#166)
+followed.
+
+- **One app, three stacks.** Every fixture is the same small app titled `Trellis reference app`,
+  so V-1's results compare across stacks: a counter button (`Count: <n>`); a todo list (labelled
+  input `New todo`; Enter or `Add` appends; an empty input shows `Enter a todo first` and adds
+  nothing); a `Dark mode` checkbox stored in `localStorage` that survives a reload (the PRD's own
+  example, J2 step 1); `console.info("reference app ready")` on start. No network, clock or
+  randomness. Each stack adds one thing only it has (Next.js a route handler, Electron an IPC
+  call); the Vite app has none.
+- **No Trellis hints inside.** No `.agents/`, feature map or `AGENTS.md` in a fixture: V-1 must
+  find everything itself. What this repo uses to drive a fixture (a `verify-trellis` driver and
+  feature map, such as `reference-vite-react`, `reference-next` and `reference-electron`) lives in
+  the skill, outside the fixture.
+- **Outside the root workspace.** A fixture has its own `package.json` (private, exact versions,
+  the root's `packageManager`), its own `pnpm-workspace.yaml` and its own `pnpm-lock.yaml`. The
+  workspace file is what makes the folder its own workspace root: without it, `pnpm install` in
+  the folder installs the root workspace instead. The root workspace (`packages/*`) and lockfile
+  stay untouched, so fixtures add nothing to the root install, `gate` or `gate-exec`.
+- **What needs the owner.** Fixture folders sit inside the agent path `fixtures/**`, but the files
+  that decide what a fixture installs need the owner (#216): its manifest
+  `fixtures/reference/*/package.json` (the file the `discover` job finds, with the `smoke` script,
+  `packageManager` and dependencies), and at any depth every `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml` (it can name a pnpmfile and a registry), `.pnpmfile.*` (runs during
+  `pnpm install` even with `--ignore-scripts`) and `.npmrc` (pnpm still reads the registry and
+  auth from it). The app source, `index.html`, `vite.config.*`, `next.config.*` and `smoke.mjs`
+  stay agent paths: the `fixtures` job runs them as PR code with a read-only token that no step
+  gets, no secret and no cache, and they cannot change what is installed. No fixture holds another
+  protected name (`tsconfig*.json`, `eslint.config.*`, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`,
+  `CODEOWNERS`, a folder named `scripts`), so the apps are JavaScript, with browser code and JSX in
+  `.jsx` files (root ESLint lints `.js`, `.mjs` and `.cjs` as Node code and skips `.jsx`). Build
+  output stays git-ignored, in a folder named `dist/`: the root `.gitignore`, `.prettierignore`
+  and ESLint config skip it at any depth, while a `.gitignore` inside the fixture would hide other
+  build output from git only (the gate's `format` reads the root `.prettierignore` alone, ESLint's
+  flat config no `.gitignore`). A fixture's lockfile is audited by the `audit` job of
+  `fixtures.yml`, not by `audit.yml`'s `audit` (see "CI job `audit`" below).
+- **Root gate checks need no ignore entry.** `format` checks the fixture (its lockfile is ignored
+  at any depth), `lint` sees only the fixture's `.js`, `.mjs` and `.cjs` files (`smoke.mjs`, the
+  bundler config, the Next.js route handler, Electron's `main.js`, `preload.cjs` and
+  `renderer.js`), `typecheck`, `test` and `boundaries` read only `packages/` and `tools/`,
+  `secrets` scans the fixture like any committed file, and `map-drift` sees it through its feature
+  map.
+- **Install scripts.** The Vite/React fixture installs 20 packages, none with a `preinstall`,
+  `install` or `postinstall` script; its native parts (rolldown, lightningcss, fsevents on macOS)
+  are optional platform packages. So `pnpm install --frozen-lockfile --ignore-scripts` leaves
+  nothing unbuilt. The Next.js fixture's lockfile holds 54 packages over all platforms (22 install
+  on macOS), none with such a script or a `binding.gyp` at its root; `@next/swc-<platform>`,
+  `@img/sharp-<platform>` and `@img/sharp-libvips-<platform>` are optional platform packages
+  (sharp serves `next/image`, unused). A new fixture checks the same before it is added.
+- **Next.js offline.** `next build` and `next start` must open no connection beyond the loopback
+  interface. Next.js 16.4 makes two network calls by default: telemetry to
+  `telemetry.nextjs.org` (off only with `NEXT_TELEMETRY_DISABLED=1`, no config key: `smoke.mjs`
+  sets it for every Next.js process and the `fixtures` job sets it too) and a query of npm's
+  security advisories on every `next build` (`experimental.agentUpgrade: false` in
+  `next.config.mjs`). It also writes an `AGENTS.md` into the app when `next dev` detects a coding
+  agent (`agentRules: false`; a protected name and a hint V-1 must not find). `distDir: "dist"`
+  keeps the build output under the ignored name above. The fixture has no TypeScript file, so
+  `next build` writes no `tsconfig.json` or `next-env.d.ts`. The `reference-next` driver checks the
+  build and start part after a local build: no recorded connection, nothing new for git.
+- **Smoke contract.** `pnpm --dir fixtures/reference/<name> run smoke` runs `smoke.mjs` at the
+  fixture root (Node builtins only): builds if the stack has a build, starts the app on
+  `127.0.0.1` on a free port (Vite: `vite preview --strictPort`; Next.js:
+  `next start -H 127.0.0.1 -p <port>`), checks that `/` serves HTML containing
+  `Trellis reference app` (Next.js: and that `/api/health` answers `{"ok":true}`), stops every
+  process it started (also on failure, with a 60 s overall timeout), and prints `smoke ok: <name>`
+  as its last line. Without the fixture's install it fails at once with `smoke failed: <name>: …`
+  naming the install. It needs no browser. Electron serves no HTTP: its smoke checks the window
+  over the Chrome DevTools Protocol instead (**Electron** below).
+- **CI job `fixtures`** (`.github/workflows/fixtures.yml`, protected): on `pull_request` and push
+  to `main` when `fixtures/reference/**` or the workflow changes, weekly and by hand (runner image
+  drift). A `discover` job lists the folders (failing closed on a name that is not lower-case
+  kebab-case); `fixtures` runs one matrix job per folder with `fail-fast: false`: checkout without
+  persisted credentials, pnpm and Node pinned by the same SHAs as `gate.yml`, no dependency cache,
+  `install --frozen-lockfile --ignore-scripts` with the network (pnpm's lockfile verification
+  against its supply-chain policies runs there), then the smoke under `xvfb-run`; green only when
+  the last line is `smoke ok: <name>`; 10 minutes. It runs PR code (the fixture's packages and
+  `smoke.mjs`) and has nothing worth stealing: no secret, no cache, `contents: read` only, and no
+  step gets the token. It is advisory, not a required check: a path-filtered workflow never
+  reports on a PR that does not touch it, and a required check that never reports blocks the
+  merge.
+- **CI job `audit`** (`.github/workflows/fixtures.yml`, #266): one matrix job `audit (<name>)` per
+  folder the `discover` job lists, so a new fixture is audited without an edit. It runs
+  `pnpm --dir "fixtures/reference/$FIXTURE" audit --audit-level high` against the fixture's own
+  lockfile, with the same triggers, pinned actions and read-only token (no step gets it) as
+  `fixtures`, no dependency step and no cache; 10 minutes. Since #357 a second schedule,
+  `cron: "27 5 * * 0,2-6"`, covers the six days the weekly one (`17 5 * * 1`) does not: the audits
+  run daily, the smokes (`fixtures`, skipped on that cron by `github.event.schedule`) weekly as
+  before; with three fixtures about 4 billed minutes a day. An advisory that does not apply is
+  ignored in that fixture's protected `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`). It fails
+  closed with an `::error::` line naming the fixture: a high or critical advisory (non-zero exit
+  after pnpm's `Severity:` line) is red with the counts, pnpm's table above naming each package,
+  advisory and GHSA link; a non-zero exit without `Severity:` (registry or audit endpoint
+  unreachable: pnpm tries three times, up to about 4 minutes when the endpoint hangs, then prints
+  `fetch failed`) is red and says there is no report, so no finding; exit 0 without a summary
+  line is red. Advisory like `fixtures` and outside `main-red`: an agent PR that touches a fixture
+  still sees a red `audit (<name>)` and `ship` stops on it (the merge path waits for every check),
+  but only the owner can change what a fixture installs, and a fixture is never shipped, so its
+  advisory must not stop the board. The daily runs show advisories published while no fixture
+  changes, in the Actions tab only.
+- **Proofs and the network.** CI re-runs a ticket's proofs in `gate-exec` without network and
+  without a fixture install. So a fixture ticket's proofs check what needs only the root install:
+  the lockfile against the manifest with
+  `pnpm --dir fixtures/reference/<name> install --frozen-lockfile --lockfile-only --offline --config.trust-lockfile=true`
+  (`trust-lockfile` skips the supply-chain re-verification, which needs registry metadata and
+  fails offline with `ERR_PNPM_NO_OFFLINE_META`; the specifier check still runs), that the root
+  workspace does not contain it, that of its files only the manifest, workspace file and lockfile
+  are protected (so a fixture ticket ends with `awaiting human merge`), and that the smoke fails
+  closed without an install. Install, build and smoke are proven by the `fixtures` job; the
+  browser drives (`node .agents/skills/verify-trellis/scripts/drive.mjs reference-vite-react`,
+  `… reference-next`) run locally after the fixture install and are recorded by their feature
+  maps' `last_verified`.
+- **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
+  module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
+  `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
+  navigation and permission requests, and has a Content-Security-Policy; the page reaches the main
+  process only through `window.app.version()` (preload, `ipcRenderer.invoke("app:version")`,
+  answered only to the app's own page), its stack-only part.
+  Browser code sits in `renderer.js`, so `lint` sees it as Node code: it takes `document` and
+  `localStorage` from `globalThis`. Its 13 packages have no install script; Electron's binary is
+  no package: `smoke.mjs` runs Electron's own installer when it is missing (the zip of the locked
+  version from `github.com/electron/electron/releases`, checked against the `checksums.json` of
+  the locked package, unpacked into `node_modules/electron/dist/`), so the download happens in the
+  `fixtures` job's smoke step, and a failed download ends the smoke naming
+  `pnpm --dir fixtures/reference/electron exec install-electron`. Its smoke serves no HTTP: it
+  starts the app hidden (`--hidden`) with `--remote-debugging-port=0` and a temp profile, checks
+  the reference behaviour and the IPC answer over the Chrome DevTools Protocol, quits through
+  `window.close()` and checks with `ps` that no process of the app is left. No sandbox flag: the
+  job's `sysctl kernel.apparmor_restrict_unprivileged_userns=0` step lets Chromium's namespace
+  sandbox start on Ubuntu 24.04 and later. The driver `reference-electron` runs the smoke locally.
