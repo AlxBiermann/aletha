@@ -15,10 +15,12 @@ on:
     paths:
       - "fixtures/reference/**"
       - ".github/workflows/fixtures.yml"
-  # Weekly and by hand, to catch drift of the runner image (ubuntu-latest moves to new Ubuntu
-  # releases) and advisories published while no fixture changes.
+  # Weekly (both jobs) and by hand, to catch drift of the runner image (ubuntu-latest moves to new
+  # Ubuntu releases); the audits also on the other six days, for advisories published while no
+  # fixture changes. The smoke skips that schedule by its cron string (`github.event.schedule`).
   schedule:
     - cron: "17 5 * * 1"
+    - cron: "27 5 * * 0,2-6"
   workflow_dispatch:
 
 # Runs PR code (each fixture's packages and smoke.mjs): nothing here is worth stealing. No secret,
@@ -69,8 +71,8 @@ jobs:
 
   fixtures:
     needs: discover
-    # An empty matrix is an error; no fixture means nothing to check.
-    if: needs.discover.outputs.fixtures != '[]'
+    # An empty matrix is an error; no fixture means nothing to check. Not on the audit-only days.
+    if: needs.discover.outputs.fixtures != '[]' && github.event.schedule != '27 5 * * 0,2-6'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -115,7 +117,7 @@ jobs:
             exit 1
           fi
 
-  # Dependency audit of each fixture's own lockfile, as `audit` in gate.yml does for the root
+  # Dependency audit of each fixture's own lockfile, as `audit` in audit.yml does for the root
   # lockfile: nothing is fetched into node_modules and no step gets the token. Each fixture is its
   # own workspace root, so an advisory that does not apply is ignored in that fixture's protected
   # pnpm-workspace.yaml (`auditConfig.ignoreGhsas`), never on the command line. Not part of
