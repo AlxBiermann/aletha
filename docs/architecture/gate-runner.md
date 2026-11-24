@@ -42,3 +42,34 @@
   says nothing was repaired. `--fix` with `--root` is refused before anything runs: a judge never writes
   the tree it judges, so no judging job can repair what it judges. The stop hook never passes the
   flag. This repo's rows get their `autofix` commands where `pnpm gate` switches (#385).
+- **Built-ins for the Stage 0-only checks (#390).** Three more `use` names reach product
+  commands the way `trellis/map-lint` does (#174): `trellis/corrections` runs
+  `correct check --file .trellis/corrections.jsonl`, `trellis/skills` runs `skills lint`, and
+  `trellis/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, each as one `BUILTINS`
+  entry in `packages/core/src/gate-config.ts`: the running CLI's own entry
+  (`process.execPath` plus `process.argv[1]`, in a judging job the judge's bundle) with those
+  arguments, never a CLI of the judged tree or of `PATH`, so the code that judges is the
+  command's own function and there is no second implementation. Green only on exit 0 with the
+  result line (`corrections ok: <n> line(s)`, `skills ok: `, `codeowners ok: .github/CODEOWNERS`);
+  static, no `files`, `changed` or `autofix`. Each reads the tree it runs in, so under `--root`
+  the judged tree: `correct check` gets that tree's queue as `--file`, because its default is the
+  queue at the git root around the working directory; `skills lint` reads `.agents/skills` of the
+  git root around it, which for a judged checkout is the checkout. `codeowners` compares the
+  judged tree's `CODEOWNERS` with the rendering of the judged tree's `.trellis/policy.json`, as
+  Stage 0's `loadPolicy(root)` does, and that is deliberate: the check asks whether `CODEOWNERS`
+  matches the policy in the same tree, so the merged tree stays consistent. Who may merge a
+  policy change is decided elsewhere, by the base branch's policy in `protected-paths` and by
+  GitHub reading `CODEOWNERS` from the base branch. Reading the judge's policy instead would turn
+  every regenerated `CODEOWNERS` that comes with a policy change red, and let a policy change
+  without its `CODEOWNERS` pass. A red built-in shows the command's lines once: the runner drops
+  the lines its `omit` pattern matches (`skills lint`'s count line, `gate codeowners`' own
+  `  fix:` line), which the report's `✖`, `fix:` and `gate:` lines already say. The default
+  `fix` is Stage 0's text for `corrections` and `skills`, and for `codeowners` the product's
+  regeneration command; a row may set its own. Against Stage 0 (`run-builtin.test.ts`): the
+  same report for green and red trees but for `codeowners`' `codeowners: ` prefix and fix line;
+  `codeowners` still reads a symlinked `CODEOWNERS` through the link, which Stage 0 refuses
+  (#139); and `skills` differs in the six cases of `fixtures/skills/cases/README.md` (more
+  lenient on folded and literal block-scalar descriptions, stricter on a ` #` comment after a
+  plain value and on a duplicate key, other wording for a missing frontmatter and broken YAML),
+  none of which this repository's five skills use. The rows switch to them in #396, #397 and
+  #398, after the promote (#391).

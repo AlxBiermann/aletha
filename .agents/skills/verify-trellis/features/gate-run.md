@@ -14,7 +14,7 @@ status: verified
 - Reads the gate config `.trellis/gate.json` in the working directory, or the file given with
   `--config <path>` (relative to the working directory, also with `--root`; one reader,
   `readGateConfig` in `packages/cli/src/gate/run-config.ts`, shared with `trellis hook stop`):
-  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
+  `{ "schema": 1, "budgetSeconds": <n>, "checks": [{ "id": "<kebab-case>", "run": "<shell command>", "phase": "static", "fix": "<text>", "autofix": "<shell command>", "files": ["<glob>"], "changed": "<shell command with {files}>" }, { "id": "<kebab-case>", "use": "trellis/map-lint", "dir": "<dir>", "fix": "<text>" }, { "id": "<kebab-case>", "use": "trellis/map-drift", "base": "<ref>" }, { "id": "<kebab-case>", "use": "trellis/corrections" }, { "id": "<kebab-case>", "use": "trellis/skills" }, { "id": "<kebab-case>", "use": "trellis/codeowners" }], "stop": { "next": "<one line with {issue}>", "rounds": <1 to 8>, "handoff": "<one line with {issue} and {rounds}>" } }`;
   each check has `run` or `use` (below); `budgetSeconds`, `phase`, `fix`, `autofix`, `files`,
   `changed`, `dir`, `base` and `stop` optional. At least one check, unique ids, no
   unknown keys, `run`, `fix`, `autofix` and `changed` not blank and without a NUL byte
@@ -44,8 +44,9 @@ status: verified
   whole run before any check, like every other config problem.
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
-  `use` is `trellis/map-lint` or `trellis/map-drift`; any other value is refused at
-  `checks.<i>.use` (`unknown built-in check "<name>"; known: trellis/map-drift, trellis/map-lint`).
+  `use` is `trellis/map-lint`, `trellis/map-drift`, `trellis/corrections`, `trellis/skills` or
+  `trellis/codeowners`; any other value is refused at `checks.<i>.use`
+  (`unknown built-in check "<name>"; known: trellis/codeowners, trellis/corrections, trellis/map-drift, trellis/map-lint, trellis/skills`).
   Options: `dir` (only with `trellis/map-lint`, the `[dir]` of `trellis map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `trellis/map-drift`, the `--base`
   of `trellis map drift`), each refused elsewhere (`only with use <name>`), not blank and not
@@ -64,13 +65,28 @@ status: verified
   `trellis map lint exited 0 without its result line (<pattern>)` (or `map drift`). Without its
   own `fix` it shows the fix text of Stage 0's `feature-map` or `map-drift` check. Under
   `--changed` a built-in runs in full and is never skipped.
+- `trellis/corrections` runs `correct check --file .trellis/corrections.jsonl`, `trellis/skills`
+  runs `skills lint`, `trellis/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
+  same way (running CLI, own process group, budget, fail closed). Result lines:
+  `^corrections ok: [0-9]+ line\(s\)$`, `^skills ok: `, `^codeowners ok: \.github\/CODEOWNERS$`;
+  exit 0 without it is red with `trellis correct check exited 0 without its result line (<pattern>)`
+  (`skills lint`, `gate codeowners`). Default fixes: ``line format: see the `correct` skill``,
+  `correct the SKILL.md frontmatter`,
+  `trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS`. A red one shows the
+  command's output once, without `skills lint`'s count line
+  (`skills lint: <n> finding(s) in <m> skill(s)`) and without `gate codeowners`' own `  fix:` line
+  (the built-in's `omit` pattern; the report's `✖`, `fix:` and `gate:` lines say them); every
+  other line, refusals included, stays. Their reports equal Stage 0's `corrections`, `skills` and
+  `codeowners` checks, green and red, but for `codeowners`' `codeowners: ` prefix and its fix.
 - `--root <dir>` judges another tree (CI's `pr/` checkout) with the caller's config. The caller's
   working directory is the judge: `--config` resolves against it and the config is never read
   from `<dir>`, so a judged tree that carries its own permissive `.trellis/gate.json` changes
   nothing. `<dir>`, relative to the working directory, is every check's working directory, the
   repository `--changed` lists the changed files of (and resolves `--base` in), and so what the
   built-ins read: `trellis/map-lint` lints `<dir>`'s maps (`dir` relative to it), `trellis/map-drift`
-  measures `<dir>`'s history; both still run with the CLI that runs the gate. `--only`, `--phase`
+  measures `<dir>`'s history, `trellis/corrections` checks `<dir>`'s queue, `trellis/skills` lints
+  the skills of the git root around `<dir>` (the checkout itself in CI), `trellis/codeowners`
+  compares `<dir>`'s `CODEOWNERS` with `<dir>`'s policy; all still run with the CLI that runs the gate. `--only`, `--phase`
   and the budget select from the caller's config as without `--root`. A `<dir>` that does not
   exist or is not a directory is refused before the config is read and anything runs:
   `gate: --root <dir> is not a directory`, quoting the argument as given; an empty one with
@@ -227,8 +243,17 @@ with `builtins.json` and `drift.json` copied in: `map lint` and `trellis/map-lin
 `TODO` in `greet.md` both red, the report holding exactly the standalone output and Stage 0's
 fix. Made a git repo (`refs/remotes/origin/main` at the first commit): `map drift` and
 `trellis/map-drift` green, also with `--changed` (run, not skipped); after a committed change to
-`src/greet/index.js` both red, the same way. In the first copy it also asserts the refusals of
-`run` with `use`, an unknown `use`, `dir` on `trellis/map-drift` and `files` with `use`, and the
+`src/greet/index.js` both red, the same way. Then the built-ins `trellis/corrections`,
+`trellis/skills` and `trellis/codeowners` (`builtins-self-host.json`) in another copy of
+`fixtures/gate/` with this repo's `.agents/skills`, `.trellis/corrections.jsonl`,
+`.trellis/policy.json` and `.github/CODEOWNERS` copied in, and again in its subfolder `judged/`:
+each standalone command green and the three green; after a `not json` queue line, a skill
+`bad-skill` named `other-name` and `/extra @someone` appended to `CODEOWNERS`, each standalone
+command red and the three red, each block exactly the command's output without `skills lint`'s
+count line and `gate codeowners`' `  fix:` line, then the built-in's fix; `--root judged` green
+while the caller's files are broken, and red on all three once `judged/` is broken the same way.
+In the first copy it also asserts the refusals of `run` with `use`, an unknown `use`, `dir` on
+`trellis/map-drift`, `files` with `use` and `autofix` on each of the three new built-ins, and the
 phases: `--phase static` runs `reads`, `--phase exec` runs `executes` and `undeclared`, no
 `--phase` runs all three, `--phase exec --only reads,undeclared` runs `undeclared`,
 `--phase static --only executes,undeclared` and `--phase later` are refused, `phase-invalid.json`
@@ -322,5 +347,15 @@ red as `not run: its autofix timed out after the gate's budget of 1 s` with the 
   `trellis gate run` from the bundle, the running CLI is that bundle.
 - A built-in is a child process, not an in-process call: only a child can be killed at the
   budget's deadline, and the command's `console` output and `process.exitCode` stay its own.
+- `trellis/codeowners` reads the judged tree's `.trellis/policy.json`, not the judge's, as Stage
+  0's `loadPolicy(root)` does: the check asks whether `CODEOWNERS` matches the policy in the same
+  tree. Who may merge a policy change is decided by the base branch's policy in
+  `protected-paths` and by GitHub reading `CODEOWNERS` from the base branch, so this is no hole.
+- `trellis/skills` runs `skills lint` without a directory, so a missing `.agents/skills` passes
+  as in Stage 0; it reads the skills of the git root around the judged tree. A judged tree that
+  is a plain folder inside another repository would have that repository's skills linted; every
+  judged tree in CI is a checkout of its own.
+- `trellis/skills` differs from Stage 0's `skills` in the six cases listed in
+  `fixtures/skills/cases/README.md`; this repo's skills use none of them.
 - `trellis/map-drift` judges `git diff <base>...HEAD`, committed changes only, like
   `trellis map drift`: an uncommitted change to a covered file does not drift until committed.

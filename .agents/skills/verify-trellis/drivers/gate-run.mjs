@@ -7,6 +7,7 @@ import {
   DriveFailure,
   ENV,
   FIXTURES,
+  ROOT,
   commitChange,
   expectExact,
   expectRun,
@@ -28,6 +29,7 @@ export const fixtures = [
   "gate/drift.json",
   "gate/fix.json",
   "gate/autofix-use.json",
+  "gate/builtins-self-host.json",
   "gate/root-tree/judged-tree.txt",
   "gate/root-tree/.trellis/gate.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
@@ -199,6 +201,114 @@ function driveBuiltinParity() {
   });
 }
 
+/** This repo's files the built-ins corrections, skills and codeowners read. */
+const SELF_HOST_FILES = [
+  ".agents/skills",
+  ".trellis/corrections.jsonl",
+  ".trellis/policy.json",
+  ".github/CODEOWNERS",
+];
+const SELF_HOST = ["gate", "run", "--config", "builtins-self-host.json"];
+const SELF_HOST_GREEN = "✔ corrections\n✔ skills\n✔ codeowners\n\ngate: GREEN\n";
+
+/** Copies this repo's skills, queue, policy and CODEOWNERS into `dir`. */
+function copySelfHost(dir) {
+  for (const file of SELF_HOST_FILES) {
+    cpSync(join(ROOT, file), join(dir, file), { recursive: true });
+  }
+}
+
+/** A queue line that is no JSON, a skill named unlike its folder, a hand-edited CODEOWNERS. */
+function breakSelfHost(dir) {
+  appendFileSync(join(dir, ".trellis/corrections.jsonl"), "not json\n");
+  mkdirSync(join(dir, ".agents/skills/bad-skill"));
+  writeFileSync(
+    join(dir, ".agents/skills/bad-skill/SKILL.md"),
+    "---\nname: other-name\ndescription: Checks things. Use when probing.\n---\n\nBody.\n",
+  );
+  appendFileSync(join(dir, ".github/CODEOWNERS"), "/extra @someone\n");
+}
+
+/** `out` trimmed, without the one line matching `pattern` (the command's own count or fix line). */
+function withoutOwnLine(out, pattern) {
+  const lines = out.trim().split("\n");
+  const kept = lines.filter((line) => !pattern.test(line));
+  if (kept.length !== lines.length - 1) {
+    throw new DriveFailure(`expected one line ${pattern.source} in ${JSON.stringify(out)}`);
+  }
+  return kept.join("\n");
+}
+
+/**
+ * The built-ins corrections, skills and codeowners next to their standalone commands on a copy of
+ * this repo's files: green; red after breaking all three, each red block holding the command's
+ * lines once (without `skills lint`'s count line and `gate codeowners`' own fix line) and its fix;
+ * with `--root` the judged tree's files decide, not the caller's.
+ */
+function driveSelfHostBuiltins() {
+  withFixtures(["gate"], (dir) => {
+    copySelfHost(dir);
+    const commands = [
+      ["correct", "check", "--file", ".trellis/corrections.jsonl"],
+      ["skills", "lint"],
+      ["gate", "codeowners", "--check", ".github/CODEOWNERS"],
+    ];
+    for (const args of commands) standalone(`${args.join(" ")} alone: green`, args, dir, 0);
+    expectExact({
+      label: "trellis/corrections, trellis/skills, trellis/codeowners green on this repo's files",
+      args: SELF_HOST,
+      cwd: dir,
+      exit: 0,
+      out: SELF_HOST_GREEN,
+    });
+    const judged = join(dir, "judged");
+    copySelfHost(judged);
+    breakSelfHost(dir);
+    const [corrections, skills, codeowners] = commands.map((args) =>
+      standalone(`${args.join(" ")} alone: broken`, args, dir, 1),
+    );
+    const blocks = [
+      ["corrections", corrections.trim(), "line format: see the `correct` skill"],
+      [
+        "skills",
+        withoutOwnLine(skills, /^skills lint: \d+ finding\(s\) in \d+ skill\(s\)$/),
+        "correct the SKILL.md frontmatter",
+      ],
+      [
+        "codeowners",
+        withoutOwnLine(codeowners, /^ {2}fix: trellis gate codeowners /),
+        "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
+      ],
+    ];
+    expectExact({
+      label: "all three red: each the command's lines once, then the built-in's fix",
+      args: SELF_HOST,
+      cwd: dir,
+      exit: 1,
+      out: [
+        "✖ corrections\n✖ skills\n✖ codeowners\n",
+        ...blocks.map(([id, lines, fix]) => `✖ ${id}\n${lines}\nfix: ${fix}\n`),
+        "gate: RED (corrections, skills, codeowners)\n",
+      ].join("\n"),
+    });
+    expectExact({
+      label: "--root judged: the judged tree's clean files decide, not the caller's broken ones",
+      args: [...SELF_HOST, "--root", "judged"],
+      cwd: dir,
+      exit: 0,
+      out: SELF_HOST_GREEN,
+    });
+    breakSelfHost(judged);
+    expectRun({
+      label: "--root judged: all three red once the judged tree is broken",
+      args: [...SELF_HOST, "--root", "judged"],
+      cwd: dir,
+      exit: 1,
+      includes: ["✖ corrections\n✖ skills\n✖ codeowners\n", 'found:    "/extra @someone"'],
+    });
+  });
+}
+
 /** Refusals of the built-in schema, each naming its key path. */
 const SCHEMA_CASES = [
   [
@@ -209,7 +319,7 @@ const SCHEMA_CASES = [
   [
     "an unknown use",
     { id: "x", use: "trellis/nope" },
-    'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/map-drift, trellis/map-lint',
+    'checks.0.use: unknown built-in check "trellis/nope"; known: trellis/codeowners, trellis/corrections, trellis/map-drift, trellis/map-lint, trellis/skills',
   ],
   [
     "dir on map drift",
@@ -221,6 +331,11 @@ const SCHEMA_CASES = [
     { id: "x", use: "trellis/map-lint", files: ["**/*.md"] },
     "checks.0.files: not allowed with use; a built-in check runs in full under --changed",
   ],
+  ...["trellis/corrections", "trellis/skills", "trellis/codeowners"].map((use) => [
+    `autofix on ${use}`,
+    { id: "x", use, autofix: "true" },
+    "checks.0.autofix: not allowed with use; only a run check has an autofix command",
+  ]),
 ];
 
 function driveBuiltinSchema(dir) {
@@ -716,5 +831,6 @@ export default function drive() {
   driveChanged();
   driveRoot();
   driveBuiltinParity();
+  driveSelfHostBuiltins();
   driveFix();
 }
