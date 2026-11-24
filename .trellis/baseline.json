@@ -10,9 +10,6 @@
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
     },
-    "packages/cli/src/evidence/index.ts": {
-      "complexity": 1
-    },
     "packages/cli/src/gate/protected-paths.ts": {
       "complexity": 1
     },
@@ -78,9 +75,6 @@
     },
     "tools/review.mjs": {
       "complexity": 2
-    },
-    "tools/ticket.mjs": {
-      "max-lines": 1
     },
     "tools/ticket/body.mjs": {
       "complexity": 2

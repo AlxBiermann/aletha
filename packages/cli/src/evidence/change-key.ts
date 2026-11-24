@@ -1,0 +1,207 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstatSync, readlinkSync } from "node:fs";
+import type { Stats } from "node:fs";
+import { join } from "node:path";
+import { CONTEXT_LINES, DEFAULT_BASE, EVIDENCE_ROOT, changeKey, fileHunks } from "@trellis/core";
+import type { ChangeSide, ChangedFile } from "@trellis/core";
+import { EvidenceFailure } from "./repo.ts";
+
+// The git side of the change key (`changeKey` in `@trellis/core`): which files the branch changes,
+// their sides at the merge base and in the working tree, their blobs and diffs. Every git call and
+// option mirrors Stage 0's `tools/lib/change-key.mjs` and `tools/lib/git.mjs` (`changedFiles`), so
+// both compute the same key on the same checkout (`change-key.test.ts` pins it).
+
+/**
+ * Global git options of every call that reads sides, blobs and diffs: no lock, literal paths, no
+ * line-ending conversion, no user attributes file (the repo's own `.gitattributes` still applies).
+ */
+const GIT_OPTIONS = [
+  "--no-optional-locks",
+  "--literal-pathspecs",
+  "-c",
+  "core.autocrlf=false",
+  "-c",
+  "core.safecrlf=false",
+  "-c",
+  "core.attributesFile=/dev/null",
+  "-c",
+  "diff.suppressBlankEmpty=false",
+];
+
+/** Every diff option that config could change, pinned; `--text`: `isBinary` decides what is binary. */
+const DIFF_OPTIONS = [
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+  "--text",
+  `-U${String(CONTEXT_LINES)}`,
+  "--inter-hunk-context=0",
+  "--diff-algorithm=myers",
+  "--indent-heuristic",
+];
+
+/** Paths per `git ls-tree` or `git hash-object` call, well below any argument-length limit. */
+const BATCH = 200;
+const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** How a git call runs: `pinned` adds `GIT_OPTIONS` and the pinned environment; `input` is stdin. */
+interface GitCall {
+  readonly pinned: boolean;
+  readonly input?: string;
+}
+
+/** The environment of a pinned call: no system attributes file, no variable that shapes a diff. */
+function pinnedEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_ATTR_NOSYSTEM: "1" };
+  delete env.GIT_DIFF_OPTS;
+  delete env.GIT_EXTERNAL_DIFF;
+  return env;
+}
+
+/** Runs git at `root`; returns stdout (UTF-8) or throws an `EvidenceFailure` with git's message. */
+function git(root: string, args: readonly string[], call: GitCall = { pinned: true }): string {
+  const result = spawnSync("git", call.pinned ? [...GIT_OPTIONS, ...args] : args, {
+    cwd: root,
+    input: call.input,
+    env: call.pinned ? pinnedEnv() : process.env,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) throw new EvidenceFailure(`cannot run git: ${result.error.message}`);
+  if (result.status !== 0) {
+    throw new EvidenceFailure(`\`git ${args.join(" ")}\` failed: ${result.stderr.trim()}`);
+  }
+  return result.stdout;
+}
+
+function splitZ(out: string): string[] {
+  return out.split("\0").filter((entry) => entry !== "");
+}
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+/**
+ * The merge base of HEAD with origin/main (`DEFAULT_BASE`), the change key's base; a missing ref
+ * is an `EvidenceFailure` naming the fetch that brings it. `run` and `rerun` call it before any
+ * proof runs, so they refuse first.
+ */
+export function mergeBase(root: string): string {
+  try {
+    return git(root, ["merge-base", DEFAULT_BASE, "HEAD"], { pinned: false }).trim();
+  } catch (error) {
+    if (!(error instanceof EvidenceFailure)) throw error;
+    throw new EvidenceFailure(
+      `changeHash is keyed to the branch's change against its merge base with ${DEFAULT_BASE}, which cannot be found: ${error.message}; fetch it: git fetch origin main`,
+    );
+  }
+}
+
+/**
+ * The files the branch changes: every file changed since `base` (committed, uncommitted, deleted)
+ * and every untracked file, without `.trellis/evidence/`; renames count as delete and add. Sorted.
+ */
+function branchFiles(root: string, base: string): string[] {
+  const plain = { pinned: false };
+  const files = new Set([
+    ...splitZ(git(root, ["diff", "--name-only", "--no-renames", "-z", base], plain)),
+    ...splitZ(git(root, ["ls-files", "--others", "--exclude-standard", "-z"], plain)),
+  ]);
+  return [...files].filter((path) => !path.startsWith(EVIDENCE_ROOT)).sort();
+}
+
+/** `{ mode, oid }` of each of `paths` that `treeish` holds as a blob, symlink or submodule. */
+function treeSides(
+  root: string,
+  treeish: string,
+  paths: readonly string[],
+): Map<string, ChangeSide> {
+  const sides = new Map<string, ChangeSide>();
+  for (let i = 0; i < paths.length; i += BATCH) {
+    const args = ["ls-tree", "-z", "--full-tree", treeish, "--", ...paths.slice(i, i + BATCH)];
+    for (const line of splitZ(git(root, args))) {
+      const tab = line.indexOf("\t");
+      const [mode = "", type, oid = ""] = line.slice(0, tab).split(" ");
+      if (type !== "tree") sides.set(line.slice(tab + 1), { mode, oid });
+    }
+  }
+  return sides;
+}
+
+/** `lstat` of `file`, or null when nothing is there (missing, or a path under a file). */
+function lstatOrNull(file: string): Stats | null {
+  try {
+    return lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    return null;
+  }
+}
+
+/** Blob ids of the regular files `paths`, written to the object database so a diff can read them. */
+function writeBlobs(root: string, paths: readonly string[]): string[] {
+  const oids: string[] = [];
+  for (let i = 0; i < paths.length; i += BATCH) {
+    const batch = paths.slice(i, i + BATCH);
+    const out = git(root, ["hash-object", "-w", "--", ...batch]).split("\n");
+    if (out.at(-1) === "") out.pop();
+    if (out.length !== batch.length || !out.every((oid) => OID.test(oid))) {
+      throw new EvidenceFailure(
+        `git hash-object returned ${String(out.length)} ids for ${String(batch.length)} files`,
+      );
+    }
+    oids.push(...out);
+  }
+  return oids;
+}
+
+/**
+ * What the working tree holds at each of `paths`: git's mode (an executable bit for the owner
+ * gives `100755`) and blob id, a symlink's blob that of its target; a path that holds neither (gone,
+ * under a file, a directory now) is left out.
+ */
+function worktreeSides(root: string, paths: readonly string[]): Map<string, ChangeSide> {
+  const sides = new Map<string, ChangeSide>();
+  const regular: { path: string; mode: string }[] = [];
+  for (const path of paths) {
+    const stat = lstatOrNull(join(root, path));
+    if (stat?.isSymbolicLink()) {
+      const target = readlinkSync(join(root, path));
+      const oid = git(root, ["hash-object", "--stdin"], { pinned: true, input: target }).trim();
+      sides.set(path, { mode: "120000", oid });
+    } else if (stat?.isFile() === true) {
+      regular.push({ path, mode: (stat.mode & 0o100) === 0 ? "100644" : "100755" });
+    }
+  }
+  const oids = writeBlobs(
+    root,
+    regular.map(({ path }) => path),
+  );
+  regular.forEach(({ path, mode }, i) => sides.set(path, { mode, oid: oids[i] ?? "" }));
+  return sides;
+}
+
+/**
+ * The change key of the branch checked out at `root`: each file it changes against its merge base
+ * with origin/main, as the working tree holds it (untracked files included, whatever the index
+ * says), hashed by `changeKey` of `@trellis/core`. Equal to `changeKey(root)` of Stage 0's
+ * `tools/lib/change-key.mjs`.
+ */
+export function branchChangeKey(root: string): string {
+  const base = mergeBase(root);
+  const paths = branchFiles(root, base);
+  const before = treeSides(root, base, paths);
+  const after = worktreeSides(root, paths);
+  const reader = {
+    blob: (oid: string) => git(root, ["cat-file", "blob", oid]),
+    diff: (from: string, to: string) => git(root, ["diff", ...DIFF_OPTIONS, from, to]),
+  };
+  const files: ChangedFile[] = paths.map((path) => {
+    const sides = { before: before.get(path) ?? null, after: after.get(path) ?? null };
+    return { path, ...sides, hunks: fileHunks(sides.before, sides.after, reader) };
+  });
+  return changeKey(files, sha256);
+}

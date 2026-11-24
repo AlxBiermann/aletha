@@ -18,6 +18,8 @@ export type {
   RuleLessMessage,
   ViolationCounts,
 } from "./baseline.ts";
+export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
+export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
 export {
   CORRECTIONS_PATH,
@@ -244,6 +246,7 @@ export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
 export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
+export * from "./skill.ts";
 export {
   DEFAULT_STOP_ROUNDS,
   MAX_STOP_ROUNDS,

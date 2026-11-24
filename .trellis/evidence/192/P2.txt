@@ -1,0 +1,294 @@
+## the fixture's branchPrefix is bot/, this repo's agent/
+
+## run records a passing run and its transcript
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+## --expect-exit 1 on a failing command records a passing run
+$ trellis evidence run P2 false fails --expect-exit 1 -- false   (cwd: temp copy)
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+exit 0
+ok
+
+## an output assertion that does not match fails the run
+$ trellis evidence run P3 greets --expect-output ^bye$ -- echo hello   (cwd: temp copy)
+✖ P3 output does not match /^bye$/ → .trellis/evidence/1/P3.txt
+hello
+exit 1
+ok
+
+## capturing the same id again replaces the run
+$ trellis evidence run P3 greets --expect-output ^hello$ -- echo hello   (cwd: temp copy)
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: c8bc7124fdc8d7eac3158b24e06d86b25a2ee4e168794f7cef9fc137fa87da41 = sourceHash of every run
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+## rerun --check passes on unchanged sources
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## summary lists every run
+$ trellis evidence summary   (cwd: temp copy)
+| id | claim | command | result |
+| --- | --- | --- | --- |
+| P1 | true succeeds | `true` | ✔ exit 0 |
+| P2 | false fails | `false` | ✔ exit 1 |
+| P3 | greets | `echo hello` | ✔ exit 0, output matches `/^hello$/` |
+
+<details><summary><code>P1</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P2</code> transcript</summary>
+
+```text
+(no output)
+```
+
+</details>
+
+<details><summary><code>P3</code> transcript</summary>
+
+```text
+hello
+```
+
+</details>
+exit 0
+ok
+
+## rerun --check after the branch changes a file reports every run as stale
+$ trellis evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+evidence: 3 run(s) stale; capture again: trellis evidence rerun
+exit 1
+ok
+
+## rerun captures again on the current sources
+$ trellis evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## rerun --check passes again
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/source-hash.mjs: f34d755f8e6344715f219a2127ac4cb069d351ba862e49ea79ada667ad1e0ce3 = sourceHash of every run
+tools/lib/change-key.mjs: cf2393df89b769ecd4b64c1bfad98907b6ff3e3dc737c9bcc0bbb57f66cbd0ef = changeHash of every run
+ok
+
+## rerun captures the branch's edit
+$ trellis evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## main edits line 2 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check stays green after a merge of main far from the branch's hunk
+$ trellis evidence rerun --check   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 33e9f7dc551bf214df5ba9fec7795ff776cbf04ad57decb74f89cd9b37d69667 = changeHash of every run
+ok
+
+## main edits line 12 of src/notes.txt; bot/1-probe merges origin/main
+
+## rerun --check reports every run stale after a merge of main next to the branch's hunk
+$ trellis evidence rerun --check   (cwd: temp copy)
+stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P2, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+stale: P3, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+✔ P2 exit 1 → .trellis/evidence/1/P2.txt
+✔ P3 exit 0, output matches /^hello$/ → .trellis/evidence/1/P3.txt
+evidence: 3 run(s) stale; capture again: trellis evidence rerun
+exit 1
+ok
+
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 3 run(s) valid
+tools/lib/change-key.mjs: 7bc7cb0d2f694c9efeee4ed3bb967c465813fe88003fa5c79b2e6e28d8c53964 ≠ changeHash of every run
+ok
+
+## run off a ticket branch is refused with the policy's branch pattern and the next step
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check off a ticket branch has nothing to re-run
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence: not on a ticket branch (bot/<N>-…), nothing to re-run
+exit 0
+ok
+
+## run on agent/1-probe is refused: the fixture's policy says bot/
+$ trellis evidence run P1 true succeeds -- true   (cwd: temp copy)
+evidence run: not on a ticket branch (bot/<N>-…); start the ticket first: node tools/ticket.mjs start <N>
+exit 1
+ok
+
+## rerun --check is refused when the policy has no branchPrefix
+$ trellis evidence rerun --check   (cwd: temp copy)
+evidence rerun: the ticket branch prefix (branchPrefix) comes from .trellis/policy.json, which cannot be used:
+  branchPrefix: Invalid input: expected string, received undefined
+fix the policy, then check it from the repo root: trellis policy check
+exit 1
+ok
+
+## a proof writes three media files and prints their artifact lines
+$ trellis evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+## artifacts registers the three files in transcript order
+$ trellis evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .trellis/.cache/drive/demo/home.png
+artifact: P1 video .trellis/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .trellis/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after trellis evidence artifacts P1
+## Stage 0 reads the bundle the CLI wrote
+tools/lib/evidence-bundle.mjs: 1 run(s) valid
+tools/lib/source-hash.mjs: 3ac916ba0bea90bafdc208b506f9b8c29a79a44d60fc7ed14fa9bb0e3487f5ea = sourceHash of every run
+tools/lib/change-key.mjs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 = changeHash of every run
+ok
+
+tools/lib/evidence-bundle.mjs: reads P1's artifacts as written
+
+## Stage 0's rerun --refresh rewrites P1 and keeps its artifacts
+$ node tools/evidence.mjs rerun --refresh   (cwd: temp copy, tools/ copied from this repo)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt (transcript rewritten: --refresh)
+exit 0
+evidence.json: P1 lists 3 artifact(s) after node tools/evidence.mjs rerun --refresh
+ok
+
+## artifacts registers again on the bundle Stage 0 wrote
+$ trellis evidence artifacts P1   (cwd: temp copy)
+artifact: P1 screenshot .trellis/.cache/drive/demo/home.png
+artifact: P1 video .trellis/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P1 trace .trellis/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+evidence.json: P1 keeps the changeHash Stage 0 wrote
+
+## the product's rerun keeps the list
+$ trellis evidence rerun   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 lists 3 artifact(s) after trellis evidence rerun
+## a new run of P1 drops the list
+$ trellis evidence run P1 prints its media -- node media/demo.mjs   (cwd: temp copy)
+✔ P1 exit 0 → .trellis/evidence/1/P1.txt
+exit 0
+ok
+
+evidence.json: P1 lists 0 artifact(s) after trellis evidence run P1
+
+## a second proof prints an auto-numbered screenshot
+$ trellis evidence run P2 prints screenshot-1.png -- node media/demo.mjs --auto-numbered   (cwd: temp copy)
+✔ P2 exit 0 → .trellis/evidence/1/P2.txt
+exit 0
+ok
+
+## artifacts refuses the auto-numbered name
+$ trellis evidence artifacts P2   (cwd: temp copy)
+evidence artifacts: P2 prints screenshot .trellis/.cache/drive/demo/screenshot-1.png, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (trellis drive web screenshot|video start|trace start --name <name>)
+exit 1
+ok
+
+evidence.json: unchanged by the refusal
+
+## page without registered artifacts writes nothing
+$ trellis evidence page   (cwd: temp copy)
+page: none (no run registered artifacts)
+exit 0
+ok
+
+## a proof whose claim holds markup prints the media again
+$ trellis evidence run P3 shows <b>the</b> media -- node media/demo.mjs   (cwd: temp copy)
+✔ P3 exit 0 → .trellis/evidence/1/P3.txt
+exit 0
+ok
+
+## artifacts registers them for P3
+$ trellis evidence artifacts P3   (cwd: temp copy)
+artifact: P3 screenshot .trellis/.cache/drive/demo/home.png
+artifact: P3 video .trellis/.cache/drive/demo/walk.webm (2 chapters)
+artifact: P3 trace .trellis/.cache/drive/demo/flow.zip
+exit 0
+ok
+
+## page writes the page and prints its path
+$ trellis evidence page   (cwd: temp copy)
+page: .trellis/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+.trellis/.cache/evidence/1/evidence-1.html: 1 <video>, 1 <img>, 1 download link, chapters in order, CSP, claim escaped, no <script>, no http: or https:, 4 src/href all data:
+ok
+
+## a second build
+$ trellis evidence page   (cwd: temp copy)
+page: .trellis/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+$ cmp first.html .trellis/.cache/evidence/1/evidence-1.html
+exit 0
+ok
+
+## with the registered PNG deleted, page is refused naming run and path
+$ trellis evidence page   (cwd: temp copy)
+evidence page: P3 screenshot .trellis/.cache/drive/demo/home.png does not exist; re-run the proof (node tools/evidence.mjs rerun), which must write the same path, then build the page again
+exit 1
+ok
+
+.trellis/.cache/evidence/1/evidence-1.html: removed by the refused build
+
+drive evidence: ok

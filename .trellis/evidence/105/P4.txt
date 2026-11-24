@@ -1,0 +1,529 @@
+== ticket.mjs 
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs help
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs --help
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs nope
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs lint
+ticket lint: lint takes exactly one issue number
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs lint abc
+ticket lint: expected an issue number, got "abc"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs lint 1 2
+ticket lint: lint takes exactly one issue number
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs lint --x 1
+ticket lint: unknown flag --x
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new
+ticket new: new takes exactly one ticket file
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new a.md b.md
+ticket new: new takes exactly one ticket file
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new missing.md
+ticket new: ticket file not found: missing.md
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new /dev/null
+ticket new: /dev/null does not start with a "# <title>" line
+next: put the issue title on the first line as a level-1 heading
+exit 1
+== ticket.mjs new x.md --status
+ticket new: --status needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new x.md --bogus y
+ticket new: unknown flag --bogus
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs new tools/fixtures/ticket-bad-related.md --status Ready
+ticket new: tools/fixtures/ticket-bad-related.md is not agent-ready:
+  - "## Related" line "- #2: the walking skeleton is the pattern to follow" does not match "- #<N> (<kind>): <why>"; kind is one of pattern, touches, follow-up-of
+next: fix the file following .github/ISSUE_TEMPLATE/ticket.md, or file it with --status Backlog
+exit 1
+== ticket.mjs next extra
+ticket next: next takes no arguments
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs next --x 1
+ticket next: unknown flag --x
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start
+ticket start: start takes exactly one issue number
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start abc
+ticket start: expected an issue number, got "abc"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start 1 2
+ticket start: start takes exactly one issue number
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start --x 1
+ticket start: unknown flag --x
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start 1 --allow-overlap
+ticket start: --allow-overlap needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start 1 --allow-overlap "  "
+ticket start: --allow-overlap needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs start 1 --worktree extra
+ticket start: start takes exactly one issue number
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs coverage extra
+ticket coverage: coverage takes no arguments besides --root <dir>
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs coverage --root
+ticket coverage: --root needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs coverage --root /nonexistent-trellis-probe
+ticket coverage: --root /nonexistent-trellis-probe: /nonexistent-trellis-probe is not a directory
+next: pass a checkout
+exit 1
+== ticket.mjs coverage
+coverage: not an agent/<N>-… branch, nothing to check
+exit 0
+== ticket.mjs ship extra
+ticket ship: ship takes no arguments besides --criteria-changed "<reason>"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs ship --nope x
+ticket ship: unknown flag --nope
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs ship --criteria-changed
+ticket ship: --criteria-changed needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs ship --criteria-changed "  "
+ticket ship: --criteria-changed needs a reason
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs ship
+ticket ship: identity.agent is "app", but there is no App config at /nonexistent/agent-app.json
+next: create it (owner checklist step 3 on #29), or roll back for this invocation with TRELLIS_IDENTITY=shared
+exit 1
+== ticket.mjs block
+ticket block: block takes <N> and "<question>"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs block 1
+ticket block: block takes <N> and "<question>"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs block x question
+ticket block: expected an issue number, got "x"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs block 1 "   "
+ticket block: question must not be empty
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs block 1 q extra
+ticket block: block takes <N> and "<question>"
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs keep-current --bogus
+ticket keep-current: unknown argument "--bogus"
+next: node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+exit 1
+== ticket.mjs keep-current abc
+ticket keep-current: unknown argument "abc"
+next: node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+exit 1
+== ticket.mjs migrate-labels extra
+ticket migrate-labels: migrate-labels takes only --from <board-export.json> and --apply
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs migrate-labels --from
+ticket migrate-labels: --from needs a value
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+== ticket.mjs migrate-labels --bogus
+ticket migrate-labels: unknown flag --bogus
+usage:
+  node tools/ticket.mjs lint <N>
+  node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]
+                                      [--size XS|S|M|L|XL] [--milestone <name>] [--label a,b]
+  node tools/ticket.mjs next
+  node tools/ticket.mjs start <N> [--worktree] [--allow-overlap "<reason>"]
+  node tools/ticket.mjs coverage [--root <dir>]
+  node tools/ticket.mjs ship [--criteria-changed "<reason>"]
+  node tools/ticket.mjs block <N> "<question>"
+  node tools/ticket.mjs keep-current [--dry-run] [<PR>…]
+  node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]
+exit 1
+identical: 43 cases

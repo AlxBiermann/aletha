@@ -1,0 +1,1 @@
+long-body/SKILL.md: body has 599 lines, at most 500 allowed; move detail into references/

@@ -1,0 +1,1 @@
+long-description/SKILL.md: `description` has 1126 characters, at most 1024 allowed
