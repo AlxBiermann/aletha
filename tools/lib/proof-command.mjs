@@ -1,6 +1,8 @@
 // The rule for proof commands (#226): a proof never runs the test suite on this checkout. The exec
 // gate runs it once per tree (`gate-exec` in CI, the pre-push hook's gate in `ship`); a proof that
-// runs it again doubles the slowest step (docs/architecture.md, "`gate-exec` time").
+// runs it again doubles the slowest step (docs/architecture/gate-exec-time.md). Since #386 every
+// way into this checkout's gate counts: `pnpm gate`, the launcher, Stage 0's runner and the
+// product CLI's `gate run` (`gateArgs`).
 // `tools/evidence.mjs run` refuses such a command before it executes. Since #229 the rule also
 // holds for a stored bundle (`storedRunRefusals`): the gate's `evidence` check refuses its runs as
 // data, and `rerun` (also `rerun --check` in `gate-exec`) refuses before executing any of them. Both
@@ -124,7 +126,12 @@ function commandWords(words) {
   return words.slice(i);
 }
 
-const GATE_SCRIPT = /^(\.\/)?tools\/gate\/run\.mjs$/;
+/** Scripts that take the gate's flags directly: Stage 0's runner and the launcher (#385). */
+const GATE_SCRIPT = /^(\.\/)?tools\/gate\/(run|launch)\.mjs$/;
+/** Scripts of the product CLI, whose `gate run` runs this checkout's `.trellis/gate.json`. */
+const CLI_SCRIPT = /^(\.\/)?(tools\/vendor\/trellis\.mjs|packages\/cli\/src\/bin\.ts)$/;
+/** The product CLI's bin, by name or path (`node_modules/.bin/trellis`). */
+const CLI_BIN = /(^|\/)trellis$/;
 const NODE_VALUES = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
 /** pnpm options that run the script in another directory or package: not this checkout's gate. */
 const PNPM_ELSEWHERE = ["-C", "--dir", "-F", "--filter", "-r", "--recursive"];
@@ -140,31 +147,69 @@ function launched(rest, subcommands) {
   return rest.slice(skipOptions(rest, start + 1));
 }
 
-/** The arguments of an invocation of this checkout's Stage 0 gate, or null for anything else. */
-function gateArgs([name, ...rest]) {
-  if (name === "node") {
-    const script = skipOptions(rest, 0, NODE_VALUES);
-    return GATE_SCRIPT.test(rest[script] ?? "") ? rest.slice(script + 1) : null;
-  }
-  const args = name === "pnpm" ? launched(rest, ["run"]) : null;
-  return args?.[0] === "gate" ? args.slice(1) : null;
+/** The arguments after `gate run` of the product CLI's arguments `args`, or null. */
+function cliGateArgs(args) {
+  const gate = skipOptions(args, 0);
+  if (args[gate] !== "gate") return null;
+  const sub = skipOptions(args, gate + 1);
+  return args[sub] === "run" ? args.slice(sub + 1) : null;
 }
 
+/** The gate arguments of `node <options> <script> …`, or null for another script. */
+function nodeGateArgs(rest) {
+  const at = skipOptions(rest, 0, NODE_VALUES);
+  const script = rest[at] ?? "";
+  if (GATE_SCRIPT.test(script)) return rest.slice(at + 1);
+  return CLI_SCRIPT.test(script) ? cliGateArgs(rest.slice(at + 1)) : null;
+}
+
+/** The gate arguments of the product CLI's bin `args` (`trellis gate run …`), or null. */
+function binGateArgs(args) {
+  return args !== null && CLI_BIN.test(args[0] ?? "") ? cliGateArgs(args.slice(1)) : null;
+}
+
+/** The gate arguments of `pnpm …`: the `gate` script (the launcher) or the CLI's bin, or null. */
+function pnpmGateArgs(rest) {
+  const script = launched(rest, ["run"]);
+  if (script?.[0] === "gate") return script.slice(1);
+  return binGateArgs(launched(rest, ["exec"]));
+}
+
+/**
+ * The arguments of a run of this checkout's gate, or null for anything else: `pnpm gate` (the
+ * launcher), `node tools/gate/launch.mjs`, Stage 0's `node tools/gate/run.mjs`, and the product
+ * CLI's `gate run` (the vendored bundle, the sources, or the `trellis` bin, also through
+ * `pnpm exec` or `npx`).
+ */
+function gateArgs(words) {
+  const [name, ...rest] = words;
+  if (name === "node") return nodeGateArgs(rest);
+  if (name === "pnpm") return pnpmGateArgs(rest);
+  return binGateArgs(name === "npx" ? launched(rest, []) : words);
+}
+
+const checkIds = (value) =>
+  (value ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id !== "");
+
+/** The flags that select checks or move the run to another tree or config. */
 const GATE_FLAGS = {
-  "--only": (selection, value) => ({
-    ...selection,
-    only: (value ?? "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter((id) => id !== ""),
-  }),
+  "--only": (selection, value) => ({ ...selection, only: checkIds(value) }),
+  // Stage 0's row flag (`--row <id>`) runs that one check.
+  "--row": (selection, value) => ({ ...selection, only: checkIds(value) }),
   "--phase": (selection, value) => ({ ...selection, phase: value ?? "" }),
-  "--root": (selection) => ({ ...selection, root: true }),
+  "--root": (selection) => ({ ...selection, elsewhere: true }),
+  "--config": (selection) => ({ ...selection, elsewhere: true }),
 };
 
-/** The gate's selection as `tools/gate/run.mjs` parses it: the last `--only`/`--phase` wins. */
+/**
+ * The gate's selection as both runners parse it: the last `--only`, `--row` or `--phase` wins;
+ * `elsewhere` when `--root` judges another tree or `--config` names another gate config.
+ */
 export function gateSelection(args) {
-  let selection = { only: null, phase: null, root: false };
+  let selection = { only: null, phase: null, elsewhere: false };
   for (let i = 0; i < args.length; i++) {
     const [flag, inline] = splitFlag(args[i]);
     if (!Object.hasOwn(GATE_FLAGS, flag)) continue;
@@ -188,7 +233,7 @@ function gateFinding(words) {
   const args = gateArgs(words);
   if (args === null) return null;
   const selection = gateSelection(args);
-  if (selection.root) return null;
+  if (selection.elsewhere) return null;
   const phaseRunsTest = selection.phase === null || selection.phase === TEST_CHECK.phase;
   const onlyRunsTest = selection.only === null || selection.only.includes(TEST_CHECK.id);
   return phaseRunsTest && onlyRunsTest ? gateReplacement(selection) : null;
@@ -242,10 +287,11 @@ function shellText(words) {
 
 /**
  * The simple command of `command` that runs the test suite on this checkout, as text, with the
- * replacements the rule names, or null: this checkout's gate with the `test` check selected (no
- * `--phase` and no `--only`, `--phase exec`, or an `--only` list with `test` and no
- * `--phase static`; `--root` is another tree), or vitest without a file filter. A proof expecting
- * a non-zero exit is a rejecting case and never refused. Pure.
+ * replacements the rule names, or null: this checkout's gate (`gateArgs`) with the `test` check
+ * selected (no `--phase` and no `--only` or `--row`, `--phase exec`, or an `--only` list with
+ * `test` and no `--phase static`; `--root` is another tree, `--config` another gate), or vitest
+ * without a file filter. A proof expecting a non-zero exit is a rejecting case and never
+ * refused. Pure.
  */
 function suiteRun(command, expectExit) {
   if (expectExit !== 0) return null;

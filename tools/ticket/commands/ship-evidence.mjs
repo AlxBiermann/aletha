@@ -51,13 +51,39 @@ export function shipEvidence(n) {
   return { summary: summary.stdout, total: runs.length, failed };
 }
 
-/** Runs the whole gate and prints its report; refuses when it is red. */
+/** The script `ship` runs this checkout's gate with: the launcher `pnpm gate` runs (#385, #386). */
+export const GATE_LAUNCHER = "tools/gate/launch.mjs";
+
+/**
+ * The verdict of a gate run `{ code, stdout }` as the launcher guarantees it: `line` is the last
+ * `gate: ` line of stdout, or null; green only on exit 0 with `gate: GREEN` as that line; red with
+ * the ids of that line when it is `gate: RED (<ids>)` (an earlier one may be a nested report's),
+ * else with `["gate"]`: a run without a verdict (a crash, a missing bundle) is red. Pure.
+ */
+export function gateVerdict({ code, stdout }) {
+  const line = [...stdout.matchAll(/^gate: .*$/gm)].at(-1)?.[0] ?? null;
+  if (code === 0 && line === "gate: GREEN") return { green: true, failed: [], line };
+  const red = /^gate: RED \(([^)]*)\)$/.exec(line ?? "");
+  return { green: false, failed: red ? red[1].split(", ") : ["gate"], line };
+}
+
+/**
+ * Runs this checkout's gate through the launcher with `args`: `gateVerdict` and `out`, the report
+ * with the launcher's own messages. `exec` runs a command as `run` of `tools/lib/sh.mjs` does.
+ */
+export function launchGate(args, exec = run) {
+  const gate = exec("node", [GATE_LAUNCHER, ...args]);
+  return { ...gateVerdict(gate), out: gate.out };
+}
+
+/** Runs the whole gate and prints its report; refuses unless its verdict is green. */
 export function runGate() {
-  const gate = run("node", ["tools/gate/run.mjs"]);
+  const gate = launchGate([]);
   process.stdout.write(gate.out);
-  if (gate.code !== 0) {
+  if (!gate.green) {
+    const missing = gate.line === null ? ": the run ended without a `gate: ` verdict line" : "";
     throw new Refusal(
-      "gate is red",
+      `gate is red${missing}`,
       "fix each failing check at its cause (the report names the fix), commit, then ship again",
     );
   }

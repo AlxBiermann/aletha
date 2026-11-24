@@ -70,7 +70,9 @@
      run `tools/gate/launch.mjs`, which runs this checkout's bundle over its config with
      `--budget 1200` and fails closed ([One command](one-command.md)); the `format` and `lint`
      rows carry Stage 0's `--fix` commands as `autofix`, so `pnpm gate --fix` keeps working.
-     `ship`'s own gate runs and the proof-command rule follow in #386. The judging job still runs
+     Done in #386 for `ship`'s own gate runs (the launcher, read by its last `gate: ` line) and
+     the proof-command rule (every form of the gate, [`gate-exec` time](gate-exec-time.md)). The
+     judging job still runs
      Stage 0 with the same checks until #387; then bundle and config come from `base/`
      (`--phase static --root ../pr`); the rows already run judge code (#381), so
      `TRELLIS_GATE_JUDGE` is `base/` there and no row runs the PR's `tools/`.

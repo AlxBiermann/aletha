@@ -38,7 +38,7 @@ import {
 } from "../plan.mjs";
 import { OVERLAP_COMMENT, overlapAuthors, overlapTodo } from "../summary.mjs";
 import { finishPlan, keptLines, removeTicketWorktree } from "../worktree.mjs";
-import { rerunEvidence, shipEvidence } from "./ship-evidence.mjs";
+import { launchGate, rerunEvidence, shipEvidence } from "./ship-evidence.mjs";
 
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
 function reviewDecision(repo, pr) {
@@ -198,13 +198,19 @@ function awaitHumanMerge(s, plan) {
   for (const line of keptLines(place)) say(line);
 }
 
-/** `gate --only evidence,review` in this checkout as `{ green, failed }`; prints the report when red. */
-function localChecks() {
-  const gate = run("node", ["tools/gate/run.mjs", "--only", "evidence,review"]);
-  if (gate.code === 0) return { green: true, failed: [] };
+/**
+ * The checks the catch-up re-runs here after GitHub merged `main` into the PR: the two keyed to
+ * the branch's change (proofs and review), which such a merge can make stale. Every other row of
+ * `.trellis/gate.json` is left to CI (`ship-gate.test.mjs` holds the split to the rows).
+ */
+export const LOCAL_CHECKS = ["evidence", "review"];
+
+/** `LOCAL_CHECKS` of the gate in this checkout as `{ green, failed }`; prints the report when red. */
+export function localChecks() {
+  const gate = launchGate(["--only", LOCAL_CHECKS.join(",")]);
+  if (gate.green) return { green: true, failed: [] };
   process.stdout.write(gate.out);
-  const red = /^gate: RED \(([^)]*)\)$/m.exec(gate.stdout);
-  return { green: false, failed: red ? red[1].split(", ") : ["gate"] };
+  return { green: false, failed: gate.failed };
 }
 
 /** The IO `shipWait` runs on for this ship (`tools/ticket/catch-up.mjs`). */

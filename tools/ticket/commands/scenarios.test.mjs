@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadPolicy } from "../../lib/policy.mjs";
 import { SECTIONS, body } from "../body-fixture.mjs";
@@ -90,14 +91,26 @@ process.stderr.write("stub gh: unexpected call: " + args.join(" ") + "\\n");
 process.exit(1);
 `;
 
+// A stub product bundle (`tools/vendor/trellis.mjs`) for the real launcher in a scratch repo: logs
+// its arguments to `gate-calls.log` and answers with `gate-stub.json` (`{ stdout, code }`), both in
+// the scratch directory, outside the repo, so switching answers leaves the tree clean.
+const STUB_BUNDLE = `import { appendFileSync, readFileSync } from "node:fs";
+const dir = new URL("../../../", import.meta.url);
+appendFileSync(new URL("gate-calls.log", dir), process.argv.slice(2).join(" ") + "\\n");
+const { stdout, code } = JSON.parse(readFileSync(new URL("gate-stub.json", dir), "utf8"));
+process.stdout.write(stdout);
+process.exitCode = code;
+`;
+
 /**
  * A scratch clone of this repo's `tools/` and policy with a bare `origin` and the stub `gh` first
  * on PATH. `oldJudge`: origin/main's evidence-bundle module predates `criteria.json` (its working
  * tree copy is the current one, uncommitted). `pnpm`: main also holds a dependency-free
  * `package.json` with its `pnpm-lock.yaml` and ignores `node_modules/`, so `pnpm install
- * --frozen-lockfile` passes in its checkouts. Git reads no global or system config.
+ * --frozen-lockfile` passes in its checkouts. `bundle`: main holds `STUB_BUNDLE` as the vendored
+ * bundle the real launcher runs. Git reads no global or system config.
  */
-function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
+function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "trellis-scratch-"));
   const repo = join(dir, "repo");
   const bin = join(dir, "bin");
@@ -143,6 +156,10 @@ function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
     writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
     execFileSync("pnpm", ["install", "--prefer-offline"], { cwd: repo, env, stdio: "ignore" });
   }
+  if (bundle) {
+    mkdirSync(join(repo, "tools", "vendor"));
+    writeFileSync(join(repo, "tools", "vendor", "trellis.mjs"), STUB_BUNDLE);
+  }
   git("add", "-A");
   git("commit", "-qm", "main");
   if (oldJudge) writeFileSync(bundleModule, current);
@@ -186,6 +203,18 @@ function scratchRepo({ oldJudge = false, pnpm = false } = {}) {
         env,
       }),
     evidence: (...args) => node("evidence.mjs", args),
+    /** The stub bundle's next answers: `stdout` and exit `code` (`STUB_BUNDLE`). */
+    gate: (stdout, code) =>
+      writeFileSync(join(dir, "gate-stub.json"), JSON.stringify({ stdout, code })),
+    /** The stub bundle's calls so far, one line of arguments each. */
+    gateCalls: () => readFileSync(join(dir, "gate-calls.log"), "utf8").trimEnd().split("\n"),
+    /** `node --input-type=module -e <code>` in the scratch repo. */
+    module: (code) =>
+      spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+        cwd: repo,
+        encoding: "utf8",
+        env,
+      }),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
@@ -608,6 +637,87 @@ describe("start identity against a stub gh", () => {
       const coverage = ticketWith({}, "coverage");
       expect(coverage.stderr).not.toContain("App config");
       expect(coverage.stderr).toContain("no evidence for P1, P2 of #7");
+    } finally {
+      scratch.cleanup();
+    }
+  });
+});
+
+describe("ship runs the product gate through the launcher against a stub gh", () => {
+  const RED = "✖ evidence\nno proof\n\n✖ review\nno record\n\ngate: RED (evidence, review)\n";
+  // A report as the product printed it before #381: a nested `gate: RED (<id>)` per red row.
+  const NESTED =
+    "✖ evidence\n✖ evidence\ngate: RED (evidence)\n✖ review\n✖ review\ngate: RED (review)\n\ngate: RED (evidence, review)\n";
+
+  it("refuses a red report and a run without a verdict, and pushes on a green one", () => {
+    const scratch = scratchRepo({ bundle: true });
+    const { git, ticket, prefix } = scratch;
+    const branch = `${prefix}7-probe-7`;
+    try {
+      scratch.state((s) => {
+        s.issues[7] = scratchIssue(7);
+        s.items = [{ number: 7, status: "Ready" }];
+      });
+      expect(ticket("start", "7").status).toBe(0);
+      for (const id of ["P1", "P2"]) {
+        expect(scratch.evidence("run", id, "probe", "--", "true").status).toBe(0);
+      }
+
+      scratch.gate(RED, 1);
+      const red = ticket("ship");
+      expect(red.stdout).toContain(`ship: running the gate\n${RED}`);
+      expect(red.stderr).toContain("ticket ship: gate is red\n");
+      expect(red.status).toBe(1);
+
+      // The launcher fails closed on an exit 0 without `gate: GREEN`; ship reads no verdict either.
+      scratch.gate("✔ evidence\n", 0);
+      const silent = ticket("ship");
+      expect(silent.stdout).toContain('gate run` exited 0 without "gate: GREEN" as its last line');
+      expect(silent.stderr).toContain(
+        "ticket ship: gate is red: the run ended without a `gate: ` verdict line\n",
+      );
+      expect(silent.status).toBe(1);
+      expect(git("ls-remote", "origin", branch)).toBe("");
+
+      scratch.gate("✔ evidence\n\ngate: GREEN\n", 0);
+      const green = ticket("ship");
+      expect(green.stdout).toContain("ship: running the gate\n✔ evidence\n\ngate: GREEN\n");
+      expect(green.stdout).toContain(`ship: pushed ${branch}\n`);
+      expect(git("ls-remote", "origin", branch)).toContain(git("rev-parse", "HEAD").trim());
+      // The stub gh knows no PR: ship stops right after the push.
+      expect(green.stderr).toContain("stub gh: unexpected call: pr create");
+      expect(scratch.gateCalls()).toEqual(Array(3).fill("gate run --budget 1200"));
+    } finally {
+      scratch.cleanup();
+    }
+  });
+
+  it("local checks read the last verdict line through the launcher; no verdict is red", () => {
+    const scratch = scratchRepo({ bundle: true });
+    const module = join(scratch.repo, "tools", "ticket", "commands", "ship-merge.mjs");
+    const localChecks = (stdout, code) => {
+      scratch.gate(stdout, code);
+      const result = scratch.module(
+        `const { localChecks } = await import(${JSON.stringify(pathToFileURL(module).href)});\nconsole.log(JSON.stringify(localChecks()));`,
+      );
+      expect(result.stderr).toBe("");
+      const lines = result.stdout.trimEnd().split("\n");
+      return { printed: lines.slice(0, -1).join("\n"), verdict: JSON.parse(lines.at(-1)) };
+    };
+    try {
+      // The first `gate: RED` line names one id; the last, the verdict, names both.
+      const nested = localChecks(NESTED, 1);
+      expect(nested.verdict).toEqual({ green: false, failed: ["evidence", "review"] });
+      expect(nested.printed).toBe(NESTED.trimEnd());
+      expect(localChecks(RED, 1).verdict.failed).toEqual(["evidence", "review"]);
+      const green = localChecks("✔ evidence\n✔ review\n\ngate: GREEN\n", 0);
+      expect(green).toEqual({ printed: "", verdict: { green: true, failed: [] } });
+      const silent = localChecks("✔ evidence\n", 0);
+      expect(silent.verdict).toEqual({ green: false, failed: ["gate"] });
+      expect(silent.printed).toContain('exited 0 without "gate: GREEN" as its last line');
+      expect(scratch.gateCalls()).toEqual(
+        Array(4).fill("gate run --budget 1200 --only evidence,review"),
+      );
     } finally {
       scratch.cleanup();
     }
