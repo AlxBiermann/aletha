@@ -1,111 +1,144 @@
-// Stop gate for agent sessions: on a ticket branch (`<branchPrefix><N>-…`, prefix from
-// `.trellis/policy.json`) a session may only end on a green gate.
-// Usage: node tools/hooks/stop.mjs --harness claude|omp  (optional hook JSON on stdin; exit always 0)
-import { createHash } from "node:crypto";
+// Stop gate for agent sessions: the hook entry of Claude Code (`.claude/settings.json`) and omp
+// (`.omp/hooks/pre/trellis.ts`). It runs the vendored `trellis hook stop` of this checkout
+// (`tools/vendor/trellis.mjs`), which gates a ticket branch over `.trellis/gate.json`, with the
+// harness's stdin unchanged, and prints the verdict in the harness's format. It judges nothing
+// itself; it only fails closed when the bundle gives no verdict.
+// Usage: node tools/hooks/stop.mjs --harness claude|omp  (hook JSON on stdin; exit 0, or 2 on a
+// usage error at a fresh stop)
 import fs from "node:fs";
-import path from "node:path";
 import { parseArgs } from "node:util";
-import { ticketBranch } from "../lib/git.mjs";
-import { POLICY_FILE } from "../lib/policy.mjs";
-import { ROOT, run } from "../lib/sh.mjs";
+import { runBundle } from "../lib/bundle.mjs";
+import { ROOT } from "../lib/sh.mjs";
+import { BUNDLE } from "../promote.mjs";
 
-const GATE_TIMEOUT_MS = 150_000;
-const MAX_REPORT_LINES = 60;
+/**
+ * Above the gate's budget (`budgetSeconds` 150 in `.trellis/gate.json`), below the harnesses'
+ * 180 s: a hook that runs over is ended here, so it can still say why.
+ */
+export const BUNDLE_TIMEOUT_MS = 170_000;
+const HARNESSES = ["claude", "omp"];
+const USAGE = "usage: node tools/hooks/stop.mjs --harness claude|omp";
+/**
+ * The bundle is always asked in omp's format, which prints a verdict for allow too
+ * (`{"block":false}`); Claude Code's prints nothing then, which a bundle that exits 0 without
+ * judging would print as well. Both codecs read the same stdin fields.
+ */
+const BUNDLE_ARGS = ["hook", "stop", "--harness", "omp"];
+const COMMAND = `\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\``;
+/** Lines of the bundle's output a failure shows: the last ones, where an error ends. */
+const MAX_CAUSE_LINES = 20;
+const RESTORE =
+  `restore it with \`git checkout origin/main -- ${BUNDLE}\` ` +
+  "(`pnpm promote --check` says whether it is the build of this checkout's source)";
 
-function readHookInput() {
-  if (process.stdin.isTTY) return {};
+function readStdin() {
+  if (process.stdin.isTTY) return "";
   try {
-    const text = fs.readFileSync(0, "utf8").trim();
-    const input = text ? JSON.parse(text) : {};
-    return input !== null && typeof input === "object" ? input : {};
+    return fs.readFileSync(0, "utf8");
   } catch {
-    return {};
+    return "";
   }
 }
 
-function capLines(text, max) {
-  const lines = text.trimEnd().split("\n");
-  if (lines.length <= max) return lines.join("\n");
-  const omitted = lines.length - (max - 1);
-  return [...lines.slice(0, max - 2), `… ${omitted} more lines`, lines.at(-1)].join("\n");
-}
-
-// Durations and clock times differ between otherwise identical gate runs.
-const VOLATILE = /\d+(\.\d+)?\s?(ms|s)\b|\d{1,2}:\d{2}:\d{2}/g;
-
-function reportHash(report) {
-  return createHash("sha256").update(report.replace(VOLATILE, "<t>")).digest("hex");
-}
-
-function readLastHash(file) {
+function parseJson(text) {
   try {
-    return fs.readFileSync(file, "utf8").trim();
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the harness marks this stop as a continuation the hook asked for. */
+export function stopHookActive(stdin) {
+  return parseJson(stdin)?.stop_hook_active === true;
+}
+
+/** `verdict` (`{ block, reason? }`) in the format of `harness`, as the product's codecs print it. */
+export function render(harness, verdict) {
+  if (harness === "omp") return `${JSON.stringify(verdict)}\n`;
+  return verdict.block ? `${JSON.stringify({ decision: "block", reason: verdict.reason })}\n` : "";
+}
+
+function tail(text) {
+  const trimmed = text.trim();
+  if (trimmed === "") return "(no output)";
+  return trimmed.split("\n").slice(-MAX_CAUSE_LINES).join("\n");
+}
+
+function asVerdict(value) {
+  if (value?.block === false) return { block: false };
+  if (value?.block === true && typeof value.reason === "string") {
+    return { block: true, reason: value.reason };
+  }
+  return null;
+}
+
+/**
+ * The verdict of the bundle's run `{ code, stdout, out }` (`run` of `tools/lib/sh.mjs`) as
+ * `{ verdict }`, or `{ problem }`: why it gave none, with the fix. Pure.
+ */
+export function readVerdict({ code, stdout, out }) {
+  if (code === 124) {
+    const seconds = BUNDLE_TIMEOUT_MS / 1000;
+    const hint = `find the check that hangs with \`node ${BUNDLE} gate run --changed\``;
+    return { problem: `${COMMAND} did not finish within ${seconds} s:\n${tail(out)}\n${hint}` };
+  }
+  if (code !== 0) return { problem: `${COMMAND} failed (exit ${code}):\n${tail(out)}\n${RESTORE}` };
+  const verdict = asVerdict(parseJson(stdout));
+  if (verdict !== null) return { verdict };
+  return { problem: `${COMMAND} printed no verdict:\n${tail(stdout)}\n${RESTORE}` };
+}
+
+/**
+ * The output when the bundle gave no verdict (`problem`): a fresh stop is held with the problem,
+ * a continuation goes with it on stderr, so a broken bundle stops a session once and never traps
+ * it. Pure.
+ */
+export function failClosed(harness, problem, active) {
+  if (active) {
+    return { stdout: render(harness, { block: false }), stderr: `stop: ${problem}\n` };
+  }
+  const reason =
+    `stop: the stop gate could not judge this session: ${problem}\n\n` +
+    "Only this fresh stop is held; the next one goes through.";
+  return { stdout: render(harness, { block: true, reason }), stderr: "" };
+}
+
+/** Runs the bundle of the checkout at `root` in its top level: the hook's `{ stdout, stderr }`. */
+export function launch(harness, stdin, root = ROOT) {
+  const options = { input: stdin, timeout: BUNDLE_TIMEOUT_MS };
+  const result = runBundle(BUNDLE_ARGS, root, root, options);
+  if (result.missing) {
+    return failClosed(harness, `${BUNDLE} is missing; ${RESTORE}`, stopHookActive(stdin));
+  }
+  const { verdict, problem } = readVerdict(result);
+  if (problem !== undefined) return failClosed(harness, problem, stopHookActive(stdin));
+  return { stdout: render(harness, verdict), stderr: result.stderr };
+}
+
+/** `--harness`, or null after a usage error. */
+function harnessArg() {
+  try {
+    const { values } = parseArgs({ options: { harness: { type: "string" } } });
+    return HARNESSES.includes(values.harness) ? values.harness : null;
   } catch {
     return null;
   }
 }
 
-/**
- * The stop verdict for the checkout at `root`: `{ block: false }`, or `{ block: true, reason }`.
- * A policy that cannot be read blocks: without its branch prefix no branch is known to be safe.
- */
-export function decide({ stopHookActive = false, root = ROOT, env = process.env } = {}) {
-  const cacheDir = path.join(root, ".trellis", ".cache");
-  const lastFile = path.join(cacheDir, "stop-last");
-  let report;
-  let next;
-  let target = null;
-  try {
-    target = ticketBranch({ root, env, policyRoot: root });
-  } catch (error) {
-    report = `stop: ${error.message}`;
-    // ship and block read the same policy, so they would refuse too.
-    next = `A policy that cannot be read keeps the stop gate closed; fix ${POLICY_FILE}.`;
-  }
-  if (target !== null) {
-    if (target.issue === null) return { block: false };
-    const n = target.issue;
-    if (fs.existsSync(path.join(cacheDir, `blocked-${n}`))) return { block: false };
-    const gate = run("node", ["tools/gate/run.mjs"], { cwd: root, timeout: GATE_TIMEOUT_MS });
-    if (gate.code === 0) {
-      fs.rmSync(lastFile, { force: true });
-      return { block: false };
-    }
-    const output = gate.code === 124 ? `${gate.out}\ngate: timed out after 150 s` : gate.out;
-    report = capLines(output, MAX_REPORT_LINES);
-    next =
-      "Fix the cause, then finish with `node tools/ticket.mjs ship`. " +
-      `Blocked on a human decision: \`node tools/ticket.mjs block ${n} "<question>"\`.`;
-  }
-
-  const hash = reportHash(report);
-  if (!stopHookActive) {
-    fs.rmSync(lastFile, { force: true });
-  } else if (readLastHash(lastFile) === hash) {
-    fs.rmSync(lastFile, { force: true });
-    return { block: false };
-  } else {
-    fs.mkdirSync(cacheDir, { recursive: true });
-    fs.writeFileSync(lastFile, `${hash}\n`);
-  }
-
-  return { block: true, reason: `${report}\n\n${next}` };
-}
-
 function main() {
-  const { values } = parseArgs({ options: { harness: { type: "string" } } });
-  const harness = values.harness;
-  if (harness !== "claude" && harness !== "omp") {
-    process.stderr.write("stop: usage: node tools/hooks/stop.mjs --harness claude|omp\n");
+  const stdin = readStdin();
+  const harness = harnessArg();
+  if (harness === null) {
+    // No format to answer in. Exit 2 holds a fresh stop in Claude Code (stderr as the reason) and
+    // in the omp extension (no verdict); a continuation goes, so an install error never traps.
+    process.stderr.write(`stop: ${USAGE}\n`);
+    if (!stopHookActive(stdin)) process.exitCode = 2;
     return;
   }
-  const input = readHookInput();
-  const verdict = decide({ stopHookActive: input.stop_hook_active === true });
-  if (harness === "omp") {
-    process.stdout.write(`${JSON.stringify(verdict)}\n`);
-  } else if (verdict.block) {
-    process.stdout.write(`${JSON.stringify({ decision: "block", reason: verdict.reason })}\n`);
-  }
+  const { stdout, stderr } = launch(harness, stdin);
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
 }
 
 if (import.meta.main) {
@@ -114,5 +147,4 @@ if (import.meta.main) {
   } catch (error) {
     process.stderr.write(`stop: ${error instanceof Error ? error.message : String(error)}\n`);
   }
-  process.exitCode = 0;
 }

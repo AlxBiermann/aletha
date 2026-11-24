@@ -93,8 +93,8 @@ status: verified
   control", "Common input fields" and the hook `timeout` field, read 2026-11-22 for Claude Code
   2.1.326.
 - omp codec (`--harness omp`): the same stdin fields, as the omp extension sends them; block =
-  `{"block":true,"reason":…}`, allow = `{"block":false}`, the contract of Stage 0's
-  `tools/hooks/stop.mjs --harness omp` that `.omp/hooks/pre/trellis.ts` reads today. Source: omp
+  `{"block":true,"reason":…}`, allow = `{"block":false}`, the shape this repo's
+  `.omp/hooks/pre/trellis.ts` reads from its launcher `tools/hooks/stop.mjs --harness omp`. Source: omp
   19.1.0 docs `omp://extensions.md` (`session_stop`; "Most dispatched handlers have a 30-second
   budget") and `omp://skills/authoring-extensions.md` (the event's `stop_hook_active`), read
   2026-11-22.
@@ -125,12 +125,24 @@ status: verified
 
 ## How to get to it (user POV)
 
-A harness runs the command at its stop hook; nothing in this repo calls it yet (Stage 0's
-`tools/hooks/stop.mjs` stays until #25). Claude Code, in `.claude/settings.json`:
+This repo's Claude Code and omp hooks call it through the launcher
+`tools/hooks/stop.mjs --harness claude|omp` (#246): it runs
+`node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top level as
+working directory (a worktree session judges the worktree) and the harness's stdin unchanged, and
+prints the verdict in the calling harness's format: omp's codec prints a verdict for allow too, so
+a bundle that exits 0 without judging is not read as Claude Code's silent allow. It fails closed
+when the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no verdict on
+stdout): a fresh stop is held with the cause and `git checkout origin/main -- tools/vendor/trellis.mjs`,
+a continuation goes with the cause on stderr, as the hook does when its state cannot be saved.
+Elsewhere, Claude Code, in
+`.claude/settings.json`:
 `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"trellis hook stop --harness claude","timeout":180}]}]}}`.
 omp: an extension whose `session_stop` handler runs `trellis hook stop --harness omp`
-synchronously with stdin `{"stop_hook_active": event.stop_hook_active}` and maps
-`{"block":true,"reason":…}` to its return. Cursor, in `.cursor/hooks.json` (project hooks run from
+synchronously with stdin
+`{"stop_hook_active": event.stop_hook_active, "session_id": ctx.sessionManager.getSessionId()}`
+and maps `{"block":true,"reason":…}` to the advisory return
+`{ continue: true, additionalContext: reason }` (this repo's choice, see "Gotchas"). Cursor, in
+`.cursor/hooks.json` (project hooks run from
 the project root in a trusted workspace):
 `{"version":1,"hooks":{"stop":[{"command":"trellis hook stop --harness cursor","timeout":180,"loop_limit":null}]}}`.
 Codex, in a trusted project's `.codex/hooks.json` or `$CODEX_HOME/hooks.json`:
@@ -173,7 +185,7 @@ next is released with `{}`, and a green gate gets `{}`.
 
 - Harness timeouts must leave room above the gate budget (120 s by default; reading the config and
   listing the changed files come on top): budget + 30 s. Claude Code runs command hooks with a
-  600 s default `timeout` (this repo's Stage 0 hook sets 180 s); a hook it times out, or one exiting
+  600 s default `timeout` (this repo's hook sets 180 s); a hook it times out, or one exiting
   non-zero other than 2, is a non-blocking error and the stop proceeds. omp abandons an async
   handler after 30 s, so the extension must spawn the hook synchronously with its own timeout
   (`.omp/hooks/pre/trellis.ts` gives 180 s). Cursor's default `timeout` is an unnamed "platform
@@ -184,7 +196,8 @@ next is released with `{}`, and a green gate gets `{}`.
   Claude calls a tool; `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`); omp caps advisory
   `{ continue: true, additionalContext }` returns at 8, but a `{ decision: "block", reason }`
   return keeps blocking until the hook allows, so there the Trellis loop guard is the only escape.
-  Which return the extension uses is #25's decision. Cursor ends follow-ups after `loop_limit` per
+  This repo's extension returns the advisory form (#246), so omp's cap is a second end to a loop
+  next to the loop guard. Cursor ends follow-ups after `loop_limit` per
   script, default 5 for hooks in `.cursor/hooks.json`: it would cut a loop that still makes progress
   short of Trellis's 8, so the install above sets `"loop_limit": null` and leaves the end to the
   loop guard, which always comes (no progress, or 8 blocks). Codex documents no continuation cap of

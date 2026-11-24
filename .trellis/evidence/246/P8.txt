@@ -1,0 +1,1 @@
+| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop` `.trellis/gate.json` `tools/vendor/trellis.mjs`                                                |

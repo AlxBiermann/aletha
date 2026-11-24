@@ -16,8 +16,9 @@ in `docs/prd.md`.
    (protected). Stage 1 is the product CLI bundled into one file, `tools/vendor/trellis.mjs`, and
    the ESLint plugin bundled into `tools/vendor/eslint-plugin.mjs`, updated only by a human-merged
    promote PR. The gate never runs from the working-tree code it checks.
-4. **One command everywhere.** `pnpm gate` runs every check in the stop hook, pre-push, and
-   locally. CI runs the same checks split by phase, so the required job `gate` executes no PR code
+4. **One command everywhere.** `pnpm gate` runs every check in pre-push and locally; the stop
+   hooks run the same checks through the product runner over `.trellis/gate.json`, one row per
+   check. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
    token (see "Gate architecture").
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
@@ -531,7 +532,8 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
   built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
   empty selection is refused, with or without `--only`); without it every check runs, as in the
-  stop hook. Feature map `gate-run`; nothing in this repo's gate uses it until #25.
+  stop hook. Feature map `gate-run`; this repo's stop hooks run it without `--phase` (#246),
+  `pnpm gate`, pre-push and CI switch in #247.
 - **The product runner judging another tree.** `trellis gate run --root <dir>` splits judge and
   judged tree as Stage 0's `--root` does, with one difference in what counts as judge: the gate
   config. Stage 0's check list is code in its own checkout; the product's is `.trellis/gate.json`,
@@ -559,23 +561,34 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   `.trellis/gate.json` (#245) is the product config that mirrors Stage 0: one `run` row per entry
   of `CHECKS`, same id, order and phase, whose command only names the check
   (`node tools/gate/run.mjs --only <id>`) and whose `fix` is Stage 0's, so nothing about a check's
-  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gives the
+  behaviour lives in two places; `budgetSeconds` 150 is the limit Stage 0's stop hook gave the
   whole gate, and `stop.next` is that hook's next step with `{issue}`. A red row's report shows
   Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap cannot
   hide. One visible difference: a check Stage 0 skips (`typecheck` without packages, `evidence`
   off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
   `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
   without its check, another order, phase, command or fix is red, and so is a budget or next step
-  other than the stop hook's (pinned in the test, since #246 deletes that hook), so a gate run over
-  the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check
-  brings its row in the same PR. The test cannot load the product's schema (`tools/` never imports
-  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and once a gate
-  reads it a refused file is a red gate. Nothing reads the file yet: the vendored bundle on `main`
-  was promoted (#254) before `phase` and `stop` existed and refuses it, so only the source CLI runs
-  it, in #245's parity proofs. The order:
-  1. The stop hooks run `trellis hook stop` over it (#246, which re-promotes the bundle). They are
-     an advisory local layer that already runs from the working tree; what it loads of that tree
-     (bundle, config, the Stage 0 scripts the rows name) is protected.
+  other than Stage 0's stop hook's (pinned in the test as they were before #246), so a gate run
+  over the file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0
+  check brings its row in the same PR. The test cannot load the product's schema (`tools/` never
+  imports `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a
+  refused file is a red gate. The vendored bundle reads it since #287. The order:
+  1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
+     entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
+     it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
+     level as working directory and the harness's stdin unchanged, and prints the verdict in the
+     calling harness's format. It always asks in omp's format, which prints a verdict for allow
+     too (`{"block":false}`), so a bundle that exits 0 without judging is not read as Claude Code's
+     silent allow. When the bundle gives no verdict (missing, a non-zero exit, more than 170 s, no
+     verdict on stdout) it holds a fresh stop with the cause and the fix and lets a continuation
+     go, so a broken bundle never traps a session; a usage error exits 2 at a fresh stop, which
+     both harnesses hold. The omp extension sends
+     `session_id` and holds a fresh stop the same way when the launcher gives no verdict; it keeps
+     omp's advisory `{ continue: true, additionalContext }` return, so omp's cap of 8 is a second
+     end to a loop next to the product's loop guard (feature map `hook-stop`). The hooks are an
+     advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
+     (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
+     run the working tree's `packages/` source.
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
      and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
      code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
@@ -785,8 +798,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   counts only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
 - **One command.** `pnpm gate` (`node tools/gate/run.mjs`) without flags runs every check of both
-  phases. It runs that way in the Claude Code and omp stop hooks (`tools/hooks/stop.mjs`), in
-  `.githooks/pre-push`, and locally. CI splits it into two jobs of `.github/workflows/gate.yml`:
+  phases. It runs that way in `.githooks/pre-push` and locally. The Claude Code and omp stop hooks
+  run the same checks of both phases through the product (#246): `tools/hooks/stop.mjs` launches
+  `node tools/vendor/trellis.mjs hook stop`, which runs `gate run --changed` over
+  `.trellis/gate.json` (no row sets `files`, so every row runs; each row is
+  `node tools/gate/run.mjs --only <id>`) one check after another within the config's
+  `budgetSeconds` of 150; a spent budget shows the checks that ran, the one that timed out and
+  the ones not run. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
     default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
@@ -1710,7 +1728,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     `.githooks`, which git resolves in the root of the worktree a hook runs in, so each worktree
     runs its own `pre-push`. Per worktree: `node_modules` (without it every gate check that needs
     a tool is red with `<root>/node_modules/.bin/<tool> not found; run pnpm install in <root>`),
-    `.trellis/.cache/` (the stop hook's `stop-last` and `blocked-<N>`; `block <N>` writes its
+    `.trellis/.cache/` (the stop hook's `stop-state.json` and `blocked-<N>`; `block <N>` writes its
     marker into the worktree that holds #N's branch), and other ignored files. Every tool takes
     `ROOT` from its own file, so evidence, `with-copy.mjs`, the stop hook and the launcher act on
     the worktree they run from.
@@ -1798,9 +1816,13 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
       machine carries: four gates' test suites at once, with the slowest test at less than a
       third of its timeout; one fixed 5 s wait in `packages/cli/src/gate/run.test.ts` still fails
       under that load (#210).
-      The stop hook ends its gate after 150 s; three capped suites at once took 153–155 s (128 s
-      uncapped, at lower load), so a stop while two other gates run ends on `gate: timed out`
-      (#209).
+      The stop hook's gate has a budget of 150 s (`budgetSeconds` in `.trellis/gate.json`); three
+      capped suites at once took 153–155 s (128 s uncapped, at lower load), so a stop while two
+      other gates run reports `test` as timed out and every check after it as not run (#209).
+      Measured on 2026-11-23 on a ticket-branch copy, the whole hook, two runs each: Stage 0's
+      77 s and 100 s, the product's 87 s and 113 s (load average 2 to 11); while the load average
+      rose to 65 both used the 150 s, Stage 0's with no check result in its report, the product's
+      with `format`, `lint` and `typecheck` green and the rest timed out or not run.
     - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
       (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
       changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
@@ -2382,8 +2404,10 @@ This repo runs Trellis on itself, with five deliberate differences.
   team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
   agent that bypasses the launcher on purpose can still use it ("Still exposed").
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
-  product CLI. Superseded by the ticket "Self-host: replace Stage 0 scripts with promoted CLI",
-  which removes `tools/gate` and `tools/evidence.mjs` in a human-merged PR.
+  product CLI. Superseded step by step by the ticket "Self-host: replace Stage 0 scripts with
+  promoted CLI" (#25), which removes `tools/gate` and `tools/evidence.mjs` in human-merged PRs.
+  The stop hooks already run the product's `trellis hook stop` from the vendored bundle (#246);
+  `tools/hooks/stop.mjs` stays only as their entry.
 - **Protected instruction surface.** On the owner's decision of 2026-11-18 (#55), the files that
   instruct every later agent session and the lockfile that decides what the gate's tools are need a
   human merge: `AGENTS.md`, `.agents/skills/*/SKILL.md`, every `**/scripts/**` folder (skill
