@@ -4,7 +4,7 @@
 
 ## Changes
 
-- The 39 section files were written by a throwaway cut script kept outside the repository (commit "mechanical cut"): it assigns every heading and every "Gate architecture" bullet to a file, shifts headings one level up, removes the indentation of sub-bullets that became files, and runs prettier. Completeness is proven by P4, P5 and P12, not by reading: of 2,474 old text lines, 45 are not found verbatim, every one on an explicit allow-list (2 intro lines now in the index, 41 hand-edited lines, 2 table rows), and nothing is doubled.
+- The 39 section files were written by a throwaway cut script kept outside the repository (commit "mechanical cut"): it assigns every heading and every "Gate architecture" bullet to a file, shifts headings one level up, removes the indentation of sub-bullets that became files, and runs prettier. Completeness is proven by P4, P5 and P12, not by reading: of 2,474 old text lines, 51 are not found verbatim and 52 new lines appear, each one on an explicit allow-list in the P12 command (2 intro lines now in the index, 47 hand-edited lines, 2 table rows, and their replacements), and nothing is doubled.
 - Hand edits in a separate commit: references to text in another file ("Ruleset drift" below) became relative links; the contracts table is sorted by file path and its "Rule table in `AGENTS.md`" row is now "`AGENTS.md` (rule table)" with no schema, since `core/src/agents-md.ts` never existed (`core/src/review.ts` does, since #293); the `.trellis/gate.json` row says the stop hooks read it (#246); "until the CLI is promoted" now says the CLI is promoted (#92) and what #25 still has to do.
 - The index tells a branch opened before the split what to do: take `main`'s index and move its paragraph to the section file the index names.
 - `tools/ci/metrics-workflow.test.mjs` reads the two K-2 CSV contract lines from `docs/architecture/metrics.md` (path only; the orchestrator's decision, which makes this an owner merge).
@@ -12,14 +12,15 @@
 
 ## After merge
 
-- Ask the agents of #357 (PR #365), #344 (PR #366), #264 (PR #376) and #378 (PR #405) to merge `main`: each of them changed `docs/architecture.md`, which is an index now; they take `main`'s index and move their paragraphs to the section files it names (`security-checks.md`, `one-command.md`, `evidence.md`, `reference-fixtures.md`, `metrics-flake-rate.md`, `this-repo.md`, `actions-out-of-minutes.md` for #365; `protected-paths.md`, `review.md`, `this-repo.md` for #366; `code-owner-enforcement.md` for #376; `self-hosting.md`, `eslint-plugin.md` for #405).
+none
 
 ## Risks and deviations
 
 - Beyond the ticket's default cut, areas that tickets edit on their own got their own files: `correction-loop.md` and `correction-github.md`, `gate-runner.md`, `self-hosting.md` (`.trellis/gate.json`, the stop hook), `security-checks.md`, `ratchet.md`, `eslint-plugin.md`, `one-command.md`, `gate-exec-time.md`, `code-owner-enforcement.md`, `merge-queue.md` (Catch-up, Keep-current), `owner-summary.md`, `agent-sessions.md`, `parallel-work.md`, six `metrics-*.md` files and `actions-out-of-minutes.md`. `reference-fixtures.md` keeps its CI jobs `fixtures` and `audit`, and `metrics.md` keeps "Daily summary" with both CSV contracts.
 - Links that replaced a quoted name make some lines longer than 100 characters; they were not rewrapped, so the diff stays line for line.
-- The frozen P6 command quotes "`gate-exec` time" in double quotes, where bash would run backticks; the captured proof escapes them, as the criterion means. P11 is captured as `pnpm gate --phase static`.
-- Not edited: In progress or In review tickets #241, #264, #281, #344, #357, #378; Scope lines without a section note (#59, #61, #70, #77, #150, #238, #332, #349); #395 and #398 (bare "Gate architecture", not mappable with certainty); #367 (its index line is right). Backlog #349's P1 and #362's P3 grep `docs/architecture.md` for text that is now in a section file.
+- The frozen P6 command quotes "`gate-exec` time" in double quotes, where bash would run backticks; the captured proof escapes them, as the criterion means. P11 is captured last, after the review, as `pnpm gate --phase static`.
+- Four PRs waiting for you change `docs/architecture.md`, which is an index now: #357 (PR #365), #344 (PR #366), #264 (PR #376), #378 (PR #405). Whichever merges after this one needs its agent to merge `main`, take `main`'s index and move its paragraphs to the section files (`security-checks.md`, `one-command.md`, `evidence.md`, `reference-fixtures.md`, `metrics-flake-rate.md`, `this-repo.md`, `actions-out-of-minutes.md` for #365; `protected-paths.md`, `review.md`, `this-repo.md` for #366; `code-owner-enforcement.md` for #376; `self-hosting.md`, `eslint-plugin.md` for #405); the orchestrator sequences that. If one of them merges first, this branch takes `main`'s whole file, cuts it again and re-applies the hand edits.
+- Not edited: In progress or In review tickets #241, #264, #281, #344, #357, #378; Scope lines without a section note (#59, #61, #70, #77, #150, #238, #332, #349); #367 (its index line is right); Ready #395 ("Gate architecture", "Independent review": `review.md` is clear, but which gate file its rows change is not) and Ready #398 (bare "Gate architecture"), so both still name the index in their Scope. Backlog #349's P1 and #362's P3 grep `docs/architecture.md` for text that is now in a section file.
 - Edited issues (old line → new line):
 
 | Issue | Status | Old Scope line | New Scope line(s) |
