@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 133,
+  "hash": "c512ac51266fef24342f79598eec2c99ab682bec6a0ac91593ab4053984f370c",
+  "criteria": "- [ ] **P1** `proofEnv` sets `TRELLIS_APP_CONFIG` to `/dev/null/trellis-agent-app.json` whatever the parent sets (also when unset), drops the four token variables, and keeps `PATH` and every other name exactly as Stage 0's `proofEnv` does (a table over names: exact names, prefixed and suffixed names, other case): `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence/proof.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** A proof captured by the product, through `run` and then `rerun`, prints its environment with none of the token variables and only the neutral App config, although the parent sets all five: `node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'export GH_TOKEN=t1 GITHUB_TOKEN=t2 GH_ENTERPRISE_TOKEN=t3 GITHUB_ENTERPRISE_TOKEN=t4 TRELLIS_APP_CONFIG=/tmp/real.json && node packages/cli/src/bin.ts evidence run P1 \"environment\" -- env >/dev/null && node packages/cli/src/bin.ts evidence rerun >/dev/null && echo \"names: $(grep -cE \"^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|TRELLIS_APP_CONFIG)=\" .trellis/evidence/999/P1.txt) neutral: $(grep -cx \"TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json\" .trellis/evidence/999/P1.txt)\"'` exits 0 and its output matches `^names: 1 neutral: 1$`.\n- [ ] **P3** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
