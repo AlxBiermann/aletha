@@ -1,5 +1,5 @@
-import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -12,11 +12,12 @@ import {
 } from "@trellis/core";
 import type { Correction, CorrectionProposal } from "@trellis/core";
 import { committableFiles } from "./propose-copy.ts";
-import { ProposeRefusal, errorText, git } from "./propose-git.ts";
+import { FORMAT_HINT, ProposeRefusal, errorText, git } from "./propose-git.ts";
+import { bundleFileProblems, checkFileProblems } from "./propose-paths.ts";
 import { proveCheck } from "./propose-prove.ts";
-
-/** Where a refusal points for the proposal format and the checks. */
-const FORMAT_HINT = 'docs/architecture.md, "Correction loop"';
+import type { Proof } from "./propose-prove.ts";
+import { citePullRequest } from "./propose-pull.ts";
+import { guardSignals, removeDirs } from "./propose-run.ts";
 
 /** Reads and validates the proposal file `file` (relative to the working directory). */
 function readProposal(file: string): CorrectionProposal {
@@ -108,72 +109,6 @@ function commitProblems(root: string, sha: string): string[] {
   ]);
 }
 
-/** Why the path text `path` cannot name a file of the working tree, before looking at the disk. */
-function pathShapeProblem(path: string): string | null {
-  if (isAbsolute(path) || posix.isAbsolute(path)) {
-    return "is absolute; name it relative to the repository root";
-  }
-  const normal = posix.normalize(path);
-  if (normal === ".." || normal.startsWith("../")) return "leaves the repository";
-  // Any `.git` segment, in any case (a case-insensitive file system finds `.GIT` too).
-  if (normal.split("/").some((segment) => segment.toLowerCase() === ".git")) {
-    return "is inside a .git directory, not the working tree";
-  }
-  return null;
-}
-
-const NOT_A_FILE = "is not a regular file in the working tree";
-
-/**
- * Why the normalized repo-relative `path` is not a regular file inside the repository, reached
- * by exactly this path: no symlink on the way (it could lead out of the tree or into `.git`) and
- * the case as on disk.
- */
-function fileProblem(root: string, path: string): string | null {
-  const full = join(root, path);
-  let real: string;
-  try {
-    if (!lstatSync(full).isFile()) return NOT_A_FILE;
-    real = realpathSync.native(full);
-  } catch {
-    return NOT_A_FILE;
-  }
-  const realRoot = realpathSync.native(root);
-  const rel = relative(realRoot, real);
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return "leaves the repository";
-  if (real !== join(realRoot, path)) {
-    return `is reached through a symlink or in another case than on disk (${rel.split(sep).join("/")})`;
-  }
-  return null;
-}
-
-/**
- * One problem per `check.files` entry that is not a distinct regular file of the working tree, or,
- * given the files git would commit (`committable`), one git ignores: the PR would not ship it.
- */
-function checkFileProblems(
-  root: string,
-  files: readonly string[],
-  committable: ReadonlySet<string> | null,
-): string[] {
-  const first = new Map<string, number>();
-  return files.flatMap((path, index) => {
-    const at = `check.files.${String(index)}: ${path}`;
-    const shape = pathShapeProblem(path);
-    if (shape !== null) return [`${at} ${shape}`];
-    const normal = posix.normalize(path);
-    const earlier = first.get(normal);
-    if (earlier !== undefined) return [`${at} names the file of check.files.${String(earlier)}`];
-    first.set(normal, index);
-    const problem = fileProblem(root, normal);
-    if (problem !== null) return [`${at} ${problem}`];
-    if (committable?.has(normal) === false) {
-      return [`${at} is ignored by git; the pull request would not ship it`];
-    }
-    return [];
-  });
-}
-
 export interface ProposeOptions {
   readonly file?: string | undefined;
   /** Seconds each command may run, as commander passes it (default `DEFAULT_TIMEOUT`). */
@@ -231,9 +166,12 @@ async function propose(file: string, options: ProposeOptions): Promise<void> {
   const root = repoRoot();
   const verdict = proposalQueueVerdict(proposal, readQueue(options.file, root));
   const committable = options.run === false ? null : committableFiles(root);
+  const { pullRequest } = proposal.failsAt;
   const problems = [
     ...verdict.problems,
-    ...commitProblems(root, proposal.failsAt.commit),
+    ...(pullRequest === undefined
+      ? commitProblems(root, proposal.failsAt.commit)
+      : bundleFileProblems(root, pullRequest.bundle, committable)),
     ...checkFileProblems(root, proposal.check.files, committable),
   ];
   if (problems.length > 0) {
@@ -244,14 +182,40 @@ async function propose(file: string, options: ProposeOptions): Promise<void> {
     ]);
   }
   const transcripts = committable === null ? null : transcriptsDir(options.transcripts);
-  console.log(
-    `correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; cites ${proposal.failsAt.commit}, an ancestor of HEAD`,
-  );
-  if (committable === null) {
-    console.log("check not run (--no-run)");
-    return;
+  const cites = `correct propose: ${proposal.class}: ${occurrencesText(verdict.occurrences)}; cites ${proposal.failsAt.commit}`;
+  await citeAndProve({ root, file, proposal, committable, timeout, transcripts }, cites);
+}
+
+/** A validated proposal, its proof's settings, and the files of a run (null with `--no-run`). */
+interface Validated extends Omit<Proof, "committable" | "gitDir"> {
+  readonly committable: ReadonlySet<string> | null;
+}
+
+/**
+ * Prints what the proposal cites (`cites`, then where the commit is), reading a pull request's
+ * bundle into a temporary repository first, then proves the check unless `--no-run`. The signal
+ * handlers are in place before the first temp directory exists; every way out removes them all.
+ */
+async function citeAndProve(validated: Validated, cites: string): Promise<void> {
+  const { root, file, proposal, committable } = validated;
+  const { pullRequest } = proposal.failsAt;
+  const { guard, release } = guardSignals();
+  try {
+    const citation =
+      pullRequest === undefined
+        ? { gitDir: null, lines: ["an ancestor of HEAD"] }
+        : citePullRequest({ root, file, proposal, pullRequest }, guard);
+    const [where = "", ...compare] = citation.lines;
+    console.log([`${cites}, ${where}`, ...compare].join("\n"));
+    if (committable === null) {
+      console.log("check not run (--no-run)");
+      return;
+    }
+    await proveCheck({ ...validated, committable, gitDir: citation.gitDir }, guard);
+  } finally {
+    removeDirs(guard.dirs);
+    release();
   }
-  await proveCheck({ root, file, proposal, committable, timeout, transcripts });
 }
 
 /**

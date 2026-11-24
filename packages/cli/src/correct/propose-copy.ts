@@ -14,6 +14,7 @@ import type { Stats } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { ProposeRefusal, git } from "./propose-git.ts";
+import type { GitRunner } from "./propose-git.ts";
 import type { Guard } from "./propose-run.ts";
 
 /** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
@@ -76,11 +77,18 @@ function mustRun(what: string, command: string, args: readonly string[], cwd: st
 /**
  * Writes the files of `commit` into the new directory `dest`, read from git's object store with
  * `git archive` (attributes such as `export-ignore` apply) into a tar file next to it, which is
- * removed again. The repository is only read: no worktree, checkout or index change.
+ * removed again. `read` runs git in the repository holding the commit: the working repository,
+ * or the temporary one a pull request's bundle was read into. That repository is only read: no
+ * worktree, checkout or index change.
  */
-export function extractCommit(root: string, commit: string, copyRoot: string, dest: string): void {
+export function extractCommit(
+  read: GitRunner,
+  commit: string,
+  copyRoot: string,
+  dest: string,
+): void {
   const tar = join(copyRoot, "commit.tar");
-  const archive = git(["archive", "--format=tar", "-o", tar, commit], root);
+  const archive = read(["archive", "--format=tar", "-o", tar, commit]);
   if (archive.status !== 0) {
     throw new ProposeRefusal([
       `correct propose: \`git archive ${commit}\` failed: ${archive.stderr.trim()}`,
