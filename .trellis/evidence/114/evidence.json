@@ -10,8 +10,8 @@
       "expectOutput": "^tools/lib/glob\\.mjs:[0-9]+: export unusedProbe is unused: delete it, or use it$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/114/P1.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^packages/cli/src/gate/run\\.ts:[0-9]+: export UnusedProbe is unused: delete it, or use it$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/114/P2.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^tools/lib/unused-probe\\.mjs: unused file, no entry point reaches it: delete it, or import it$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/114/P3.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "^packages/core/src/unused-probe\\.ts: unused file, no entry point reaches it: delete it, or import it$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/114/P4.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^tools/lib/glob\\.mjs:[0-9]+: export testOnlyProbe is used only by tests: delete it with its tests, or use it$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/114/P5.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^✔ dead-code$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/114/P6.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/114/P7.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     },
     {
       "id": "P8",
@@ -87,8 +87,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/114/P8.txt",
-      "sourceHash": "025f45149ccddb8cc4f0121f0e8d9b6f6227b12ec4666f848fc62da40e08f720",
-      "changeHash": "76c6bbc57778f395543ed8ecaf6a52f554dd266403a85317c2edeb7e27e8f222"
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     }
   ]
 }

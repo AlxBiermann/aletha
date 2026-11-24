@@ -3,7 +3,7 @@
 
 
  Test Files  5 passed (5)
-      Tests  76 passed (76)
-   Start at  22:16:54
-   Duration  327ms (tests 42%, transform 30%, import 26%, worker 1%)
+      Tests  77 passed (77)
+   Start at  22:24:42
+   Duration  527ms (transform 40%, tests 33%, import 25%, worker 1%)
 
