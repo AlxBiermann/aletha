@@ -4,6 +4,9 @@
     "packages/cli/src/correct/correct.ts": {
       "max-lines-per-function": 1
     },
+    "packages/cli/src/correct/propose.test.ts": {
+      "trellis/no-imperative-timers": 2
+    },
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
     },
@@ -12,6 +15,9 @@
     },
     "packages/cli/src/gate/protected-paths.ts": {
       "complexity": 1
+    },
+    "packages/cli/src/gate/run.test.ts": {
+      "trellis/no-imperative-timers": 2
     },
     "packages/cli/src/ratchet/ratchet.ts": {
       "complexity": 1
@@ -58,6 +64,9 @@
       "max-depth": 9,
       "max-lines": 1,
       "max-lines-per-function": 1
+    },
+    "tools/identity/token-file.test.mjs": {
+      "trellis/no-imperative-timers": 1
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": 2
