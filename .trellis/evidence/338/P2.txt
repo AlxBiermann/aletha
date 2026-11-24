@@ -1,0 +1,4 @@
+correct propose: /var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/tmp.pj5VWpSdl1/pr-87.json: detector-misses-equivalent-form refused; check not run
+  failsAt.pullRequest.bundle: fixtures/corrections/walkthrough/pr-100.bundle has no refs/pull/87/head (it holds refs/pull/100/head)
+  failsAt.pullRequest.number: 9dce4abeaa95115baada98fae6482b080f720772, the squash merge of #87, does not close #53, the ticket of failsAt.source (no line "Closes #53")
+fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base refs/pull/87/head:refs/pull/87/head, then git bundle create fixtures/corrections/walkthrough/pr-100.bundle refs/pull/87/head ^base); the rules are in docs/architecture.md, "Correction loop"
