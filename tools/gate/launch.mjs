@@ -19,7 +19,9 @@ export const BUDGET_SECONDS = 1200;
 const GREEN = "gate: GREEN";
 const RED = /^gate: RED \(.+\)$/;
 /** A line of a stack trace: a crash, not a refusal. */
-const STACK_FRAME = /^\s+at /m;
+const STACK_FRAME = /^[ \t]+at /m;
+/** How the bundle's usage for `gate run` starts: the answer to `--help`, which runs no gate. */
+const USAGE = "Usage: trellis gate run ";
 const COMMAND = `\`node ${BUNDLE} gate run\``;
 export const RESTORE =
   `restore it with \`git checkout origin/main -- ${BUNDLE}\` ` +
@@ -77,11 +79,17 @@ export function readOutcome(result) {
 /** Flags that ask the bundle for its usage instead of a gate run. */
 const HELP = ["-h", "--help"];
 
+/** Whether the bundle answered a request for help with its usage and ran no gate. Pure. */
+function usage(args, { code, stdout }) {
+  const asked = args.some((arg) => HELP.includes(arg));
+  return asked && code === 0 && stdout.startsWith(USAGE) && !/^gate: /m.test(stdout);
+}
+
 /**
  * Runs the bundle of the checkout at `root` for `args`: the exit code and the output in the order
  * to print it, each `{ stream: "stdout" | "stderr", text }`. The bundle's stderr comes first, so a
- * report's verdict stays the last line of a joined output; a launcher's cause comes last. A
- * request for help runs no gate, so its output and exit code pass through as they are.
+ * report's verdict stays the last line of a joined output; a launcher's cause comes last. The
+ * bundle's usage, its answer to `--help`, passes with exit 0.
  */
 export function launch(args, cwd = process.cwd(), root = ROOT) {
   const result = runBundle(bundleArgs(args, cwd), root, root);
@@ -93,8 +101,7 @@ export function launch(args, cwd = process.cwd(), root = ROOT) {
   }
   const stdout = { stream: "stdout", text: result.stdout };
   const stderr = { stream: "stderr", text: result.stderr };
-  if (args.some((arg) => HELP.includes(arg)))
-    return { code: result.code, output: [stderr, stdout] };
+  if (usage(args, result)) return { code: 0, output: [stderr, stdout] };
   const { code, problem } = readOutcome(result);
   if (problem === undefined) return { code, output: [stderr, stdout] };
   return { code, output: [stdout, stderr, { stream: "stderr", text: `gate: ${problem}\n` }] };

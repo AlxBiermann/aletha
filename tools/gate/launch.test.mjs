@@ -5,7 +5,13 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
 import { BUNDLE } from "../promote.mjs";
-import { BUDGET_SECONDS, RESTORE, bundleArgs, readOutcome } from "./launch.mjs";
+import {
+  BUDGET_SECONDS,
+  RESTORE,
+  bundleArgs,
+  launch as launchOutput,
+  readOutcome,
+} from "./launch.mjs";
 
 const COMMAND = "`node tools/vendor/trellis.mjs gate run`";
 const BUDGET = ["--budget", String(BUDGET_SECONDS)];
@@ -64,6 +70,7 @@ describe("readOutcome", () => {
     const refusal = "unknown check id(s): nope; valid: format, lint\n";
     expect(readOutcome(ran(1, "", refusal))).toEqual({ code: 1 });
     expect(readOutcome(ran(1, "", "error: unknown option '--nope'\n"))).toEqual({ code: 1 });
+    expect(readOutcome(ran(1, "", "gate: refused:\n\nat least one row\n"))).toEqual({ code: 1 });
   });
 
   it("is red with the cause and the fix when the bundle exits 0 without the green last line", () => {
@@ -177,7 +184,7 @@ describe("the launcher in a checkout", () => {
     });
   });
 
-  it("passes a request for help through, since it runs no gate", () => {
+  it("passes the bundle's usage through on --help, and nothing else", () => {
     checkout("console.log('Usage: trellis gate run [options]');");
     expect(launch(["--help"])).toEqual({
       status: 0,
@@ -185,6 +192,36 @@ describe("the launcher in a checkout", () => {
       stderr: "",
     });
     expect(launch(["--only", "lint"]).status).toBe(1);
+    const usage = "console.log('Usage: trellis gate run [options]');";
+    for (const bundle of ["", "process.exit(0);", `${usage} process.exitCode = 3;`]) {
+      checkout(bundle);
+      const result = launch(["--phase", "static", "--help"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(new RegExp(`^gate: ${COMMAND} (exited 0|failed \\(exit 3\\))`));
+    }
+  });
+
+  it("orders the output so that the verdict, or the launcher's cause, is the last line", () => {
+    checkout(`process.stderr.write("a warning\\n");\n${GREEN_BUNDLE}`);
+    expect(launchOutput([], root, root)).toEqual({
+      code: 0,
+      output: [
+        { stream: "stderr", text: "a warning\n" },
+        { stream: "stdout", text: `args gate run --budget 1200\ncwd ${root}\n\ngate: GREEN\n` },
+      ],
+    });
+    checkout("process.stderr.write('a warning\\n'); console.log('✔ lint');");
+    expect(launchOutput([], root, root)).toEqual({
+      code: 1,
+      output: [
+        { stream: "stdout", text: "✔ lint\n" },
+        { stream: "stderr", text: "a warning\n" },
+        {
+          stream: "stderr",
+          text: `gate: ${COMMAND} exited 0 without "gate: GREEN" as its last line; ${RESTORE}\n`,
+        },
+      ],
+    });
   });
 
   it("fails closed when the bundle is missing, crashes, exits non-zero or exits 0 without a verdict", () => {

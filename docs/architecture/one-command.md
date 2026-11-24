@@ -15,8 +15,10 @@
   `gate: GREEN`; a red report (`gate: RED (<ids>)`, exit 1) and a refused flag or config (the
   bundle's message on stderr, exit 1) pass through unchanged; a missing bundle, a crash, another
   exit code or an exit 0 without that line exits 1 with the cause and
-  `restore it with git checkout origin/main -- tools/vendor/trellis.mjs`. `--help` runs no gate
-  and passes through. What the switch from Stage 0 changed for a caller: a check Stage 0 skips
+  `restore it with git checkout origin/main -- tools/vendor/trellis.mjs`. `--help` runs no gate:
+  the bundle's usage passes through with exit 0 (it names the config's budget as the default;
+  through the launcher it is 1200 s), anything else it prints is judged as above. What the switch
+  from Stage 0 changed for a caller: a check Stage 0 skips
   (`evidence` and `review` off a ticket branch, `evidence` inside an evidence run, `review`
   without a changed file) shows as `✔ <id>`, with the same verdict; `--fix` runs the `autofix`
   of the selected rows only (`format`: Prettier `--write`, `lint`: ESLint `--fix`, Stage 0's
