@@ -1,8 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  bundleDir,
   bundlePath,
   criteriaPath,
   readBundle,
@@ -16,8 +25,118 @@ import {
   validateCriteria,
 } from "./evidence-bundle.mjs";
 
-const STRAY =
-  "a bundle folder holds only evidence.json, review.json, criteria.json, summary.md and the P<n>.txt transcripts of its runs";
+// The same cases drive `packages/cli/src/evidence/bundle-cases.test.ts`, so Stage 0 and the
+// product agree; `fixtures/evidence/cases/README.md` says how a case is named and read.
+const CASES = join(resolve(import.meta.dirname, "../.."), "fixtures/evidence/cases");
+/** `<key.path>--<defect>[--core-only]`: the key path or folder entry the readers must name. */
+const CASE_NAME = /^(.+?)--[a-z0-9-]+?(--core-only)?$/;
+/** Key paths Stage 0 does not read: only there may the product alone reject a case. */
+const CORE_ONLY_KEY = /^(?:bundle|runs\.\d+|runs\.\d+\.artifacts(?:\.\d+(?:\.\w+)?)?)$/;
+/** The issue a case is read as when its own `issue` is no positive integer. */
+const DEFAULT_ISSUE = 7;
+/** This reader's name in the README's `## Skipped` entries. */
+const READER = "Stage 0";
+const SKIPPED_ENTRY = /^- `((?:valid|invalid)\/[^`]+)` wrong in (Stage 0|the product) /gm;
+
+/** The README's `## Skipped` entries, each `{ path, reader }` with the reader in the wrong. */
+function skippedCases() {
+  const readme = readFileSync(join(CASES, "README.md"), "utf8");
+  const section = readme.split(/^## /m).find((part) => part.startsWith("Skipped\n")) ?? "";
+  return [...section.matchAll(SKIPPED_ENTRY)].map(([, path, reader]) => ({ path, reader }));
+}
+
+/** Cases this reader gets wrong until their ticket fixes it; the other reader still runs them. */
+const WRONG_HERE = skippedCases()
+  .filter(({ reader }) => reader === READER)
+  .map(({ path }) => path);
+
+function caseNames(kind) {
+  return readdirSync(join(CASES, kind), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !WRONG_HERE.includes(`${kind}/${e.name}`))
+    .map((e) => e.name)
+    .sort();
+}
+
+const INVALID = caseNames("invalid");
+
+const IN_FOLDER = /^\.trellis\/evidence\/\d+\/([^:/]+): unexpected /;
+const MISSING_TRANSCRIPT = /: transcript \S+\/(P\d+\.txt) is missing$/;
+const IN_BUNDLE = /^\.trellis\/evidence\/\d+\/evidence\.json: (.*)$/;
+const WHOLE_RUN = /^runs\[(\d+)\] must be an object$/;
+const RUN = /^(?:runs\[(\d+)\]|(P\d+)): (?:"(\w+)"|(transcript) |duplicate (id))/;
+
+/** `runs.<i>[.<key>]` of a run's error; a `P<n>` label is the last run with that id (a duplicate's). */
+function runKeyPath(message, runs) {
+  const whole = WHOLE_RUN.exec(message);
+  if (whole !== null) return `runs.${whole[1]}`;
+  const match = RUN.exec(message);
+  if (match === null) throw new Error(`unexpected Stage 0 error: ${message}`);
+  const [, index, id, quoted, transcript, duplicate] = match;
+  const i = index ?? String(runs.findLastIndex((run) => run?.id === id));
+  return `runs.${i}.${quoted ?? transcript ?? duplicate}`;
+}
+
+/** The key path (`bundle` for the whole document) or folder entry a Stage 0 error names. */
+function keyPathOf(error, runs) {
+  const entry = IN_FOLDER.exec(error) ?? MISSING_TRANSCRIPT.exec(error);
+  if (entry !== null) return entry[1];
+  const message = IN_BUNDLE.exec(error)?.[1] ?? error;
+  if (message === "must be a JSON object") return "bundle";
+  return /^"(\w+)"/.exec(message)?.[1] ?? runKeyPath(message, runs);
+}
+
+describe("evidence cases", () => {
+  const roots = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Copies a case to `.trellis/evidence/<issue>/` of a temp root, where `readBundle` reads it. */
+  function loadCase(kind, name) {
+    const dir = join(CASES, kind, name);
+    const json = JSON.parse(readFileSync(join(dir, "evidence.json"), "utf8"));
+    const issue = Number.isSafeInteger(json?.issue) && json.issue > 0 ? json.issue : DEFAULT_ISSUE;
+    const root = mkdtempSync(join(tmpdir(), "trellis-bundle-case-"));
+    roots.push(root);
+    cpSync(dir, join(root, bundleDir(issue)), { recursive: true });
+    return { root, issue, json };
+  }
+
+  it.each(caseNames("valid"))("accepts valid/%s unchanged", (name) => {
+    const { root, issue, json } = loadCase("valid", name);
+    expect(readBundle(root, issue)).toEqual({ bundle: json, errors: [] });
+  });
+
+  it.each(INVALID.filter((name) => !name.endsWith("--core-only")))(
+    "rejects invalid/%s and names its key path",
+    (name) => {
+      const keyPath = CASE_NAME.exec(name)?.[1];
+      expect(keyPath, `${name} must be named <key.path>--<defect>`).toBeDefined();
+      const { root, issue, json } = loadCase("invalid", name);
+      const { bundle, errors } = readBundle(root, issue);
+      expect(bundle).toBeNull();
+      expect([...new Set(errors.map((error) => keyPathOf(error, json.runs)))]).toEqual([keyPath]);
+    },
+  );
+
+  // The deliberate difference: Stage 0 ignores a key it does not know; the product rejects it.
+  it.each(INVALID.filter((name) => name.endsWith("--core-only")))(
+    "accepts invalid/%s, which only the product rejects",
+    (name) => {
+      const keyPath = CASE_NAME.exec(name)?.[1] ?? "";
+      expect(CORE_ONLY_KEY.test(keyPath), `${name}: Stage 0 reads ${keyPath}`).toBe(true);
+      const { root, issue, json } = loadCase("invalid", name);
+      expect(readBundle(root, issue)).toEqual({ bundle: json, errors: [] });
+    },
+  );
+
+  // An entry stays listed only while Stage 0 still gets its case wrong: the fix must remove it.
+  it.each(WRONG_HERE)("still gets %s wrong until its ticket fixes Stage 0", (path) => {
+    const [kind, name] = path.split("/");
+    const { root, issue } = loadCase(kind, name);
+    expect(readBundle(root, issue).errors.length === 0).toBe(kind === "invalid");
+  });
+});
 
 const HASH = "a".repeat(64);
 
@@ -39,63 +158,11 @@ function bundle(overrides = {}, runs = [entry()]) {
 }
 
 describe("evidence bundle validation", () => {
-  it("accepts a well-formed bundle", () => {
-    expect(validateBundle(bundle(), 7)).toEqual([]);
-    const asserted = entry({ id: "P2", transcript: transcriptPath(7, "P2"), expectOutput: "^ok$" });
-    expect(validateBundle(bundle({}, [entry(), asserted]), 7)).toEqual([]);
-  });
-
-  it.each([
-    ["id ../x", entry({ id: "../x", transcript: transcriptPath(7, "../x") }), '"id" "../x"'],
-    ["id P1<b>", entry({ id: "P1<b>", transcript: transcriptPath(7, "P1<b>") }), '"id" "P1<b>"'],
-    ["a non-canonical transcript", entry({ transcript: "AGENTS.md" }), 'transcript "AGENTS.md"'],
-    ["an empty command", entry({ command: "" }), '"command" must be a non-empty string'],
-    ["an empty claim", entry({ claim: " " }), '"claim" must be a non-empty string'],
-    ["a non-integer exitCode", entry({ exitCode: "0" }), '"exitCode" "0" must be an integer'],
-    ["a non-integer expectExit", entry({ expectExit: 0.5 }), '"expectExit" 0.5 must be'],
-    ["an expectExit above 255", entry({ expectExit: 256, exitCode: 256 }), '"expectExit" 256'],
-    ["a short sourceHash", entry({ sourceHash: "abc" }), '"sourceHash" must be 64 hex'],
-    ["a non-hex sourceHash", entry({ sourceHash: "z".repeat(64) }), '"sourceHash" must be 64 hex'],
-    ["expectOutput (", entry({ expectOutput: "(" }), '"expectOutput" is not a regular expression'],
-  ])("rejects %s", (_, run, message) => {
-    const errors = validateBundle(bundle({}, [run]), 7);
-    expect(errors).toEqual([expect.stringContaining(message)]);
-  });
-
-  it("accepts a lowercase sha256 changeHash, and a run without one (product-written)", () => {
-    expect(validateBundle(bundle({}, [entry({ changeHash: "b".repeat(64) })]), 7)).toEqual([]);
-    expect(validateBundle(bundle({}, [entry({ changeHash: undefined })]), 7)).toEqual([]);
-  });
-
-  it.each([
-    ["short", "abc"],
-    ["uppercase", "B".repeat(64)],
-    ["not hex", "z".repeat(64)],
-    ["a number", 1],
-    ["null", null],
-  ])("rejects a changeHash that is %s", (_, changeHash) => {
-    expect(validateBundle(bundle({}, [entry({ changeHash })]), 7)).toEqual([
-      '.trellis/evidence/7/evidence.json: P1: "changeHash" must be 64 lowercase hex characters',
-    ]);
-  });
-
-  it("rejects a duplicate id", () => {
-    expect(validateBundle(bundle({}, [entry(), entry()]), 7)).toEqual([
-      expect.stringContaining("P1: duplicate id"),
-    ]);
-  });
-
-  it("rejects schema 2, a wrong issue, and missing or empty runs", () => {
-    expect(validateBundle(bundle({ schema: 2 }), 7)).toEqual([
-      expect.stringContaining('"schema" is 2, expected 1'),
-    ]);
+  // A case is read as the bundle of its own issue; the issue of the branch is the caller's.
+  it("rejects the bundle of another issue", () => {
     expect(validateBundle(bundle(), 8)).toEqual(
       expect.arrayContaining([expect.stringContaining('"issue" is 7, expected 8')]),
     );
-    expect(validateBundle(bundle({ runs: [] }), 7)).toEqual([
-      expect.stringContaining('"runs" must be a non-empty array'),
-    ]);
-    expect(validateBundle([], 7)).toEqual([expect.stringContaining("must be a JSON object")]);
   });
 });
 
@@ -115,46 +182,9 @@ describe("evidence bundle folder", () => {
     root = undefined;
   });
 
-  it("reads a valid bundle", () => {
-    writeFolder({ "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" });
-    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
-  });
-
-  it("accepts the review record next to the bundle", () => {
-    writeFolder({
-      "evidence.json": JSON.stringify(bundle()),
-      "P1.txt": "ok\n",
-      "review.json": "{}",
-    });
-    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
-  });
-
   it("reports a missing bundle as no bundle and no errors", () => {
     root = mkdtempSync(join(tmpdir(), "trellis-bundle-"));
     expect(readBundle(root, 7)).toEqual({ bundle: null, errors: [] });
-  });
-
-  it("rejects extra files run.sh and notes.md", () => {
-    writeFolder({
-      "evidence.json": JSON.stringify(bundle()),
-      "P1.txt": "ok\n",
-      "run.sh": "rm -rf /\n",
-      "notes.md": "x\n",
-    });
-    const { bundle: read, errors } = readBundle(root, 7);
-    expect(read).toBeNull();
-    expect(errors).toEqual([
-      expect.stringContaining(".trellis/evidence/7/notes.md: unexpected file"),
-      expect.stringContaining(".trellis/evidence/7/run.sh: unexpected file"),
-    ]);
-  });
-
-  it("rejects a transcript without a run and a run without a transcript", () => {
-    writeFolder({ "evidence.json": JSON.stringify(bundle()), "P2.txt": "ok\n" });
-    expect(readBundle(root, 7).errors).toEqual([
-      expect.stringContaining(".trellis/evidence/7/P2.txt: unexpected file"),
-      expect.stringContaining("P1: transcript .trellis/evidence/7/P1.txt is missing"),
-    ]);
   });
 
   it("rejects invalid JSON without throwing", () => {
@@ -165,26 +195,13 @@ describe("evidence bundle folder", () => {
     });
   });
 
-  // Mirrors the summary.md case of parseEvidenceBundle in packages/core/src/evidence.test.ts.
-  it("accepts summary.md, still rejects another unknown file, and reads the summary", () => {
-    const files = { "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" };
-    writeFolder({ ...files, "summary.md": "## Summary\n" });
-    expect(readBundle(root, 7)).toEqual({ bundle: bundle(), errors: [] });
-    expect(readSummary(root, 7)).toEqual({ text: "## Summary\n", errors: [] });
-    writeFileSync(join(root, ".trellis/evidence/7/notes.md"), "x\n");
-    expect(readBundle(root, 7)).toEqual({
-      bundle: null,
-      errors: [`.trellis/evidence/7/notes.md: unexpected file; ${STRAY}`],
-    });
-  });
-
-  it("rejects a summary.md that is a directory, and reads a missing summary as none", () => {
+  it("reads the summary, a missing one as none and a directory as an error", () => {
     writeFolder({ "evidence.json": JSON.stringify(bundle()), "P1.txt": "ok\n" });
     expect(readSummary(root, 7)).toEqual({ text: null, errors: [] });
+    writeFileSync(join(root, summaryPath(7)), "## Summary\n");
+    expect(readSummary(root, 7)).toEqual({ text: "## Summary\n", errors: [] });
+    rmSync(join(root, summaryPath(7)));
     mkdirSync(join(root, summaryPath(7)));
-    expect(readBundle(root, 7).errors).toEqual([
-      `.trellis/evidence/7/summary.md: unexpected entry; ${STRAY}`,
-    ]);
     expect(readSummary(root, 7)).toEqual({
       text: null,
       errors: [`${summaryPath(7)}: must be a regular file`],

@@ -1,0 +1,1 @@
+git keeps a directory only with a file in it.
