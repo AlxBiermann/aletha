@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "issue": 7,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "the page shows the sign-in flow",
+      "command": "trellis drive web flow --name signin",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/7/P1.txt",
+      "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifacts": [
+        { "kind": "screenshot", "path": "shots/home.png" },
+        { "kind": "video", "path": "videos/flow.webm", "chapter": "Sign in" },
+        { "kind": "trace", "path": "trace.zip" }
+      ]
+    }
+  ]
+}
