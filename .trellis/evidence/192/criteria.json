@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 192,
+  "hash": "5b84f1b28875dbcdd9c72f21b9d2cc08f81d59dac8171249e7c13a29c9d82a8e",
+  "criteria": "- [ ] **P1** The product's `changeHash` equals Stage 0's change key in every case: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"changeHash\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P2** `rerun --check` stays green across an unrelated merge of `main` and reports a run stale after an edit next to the branch's hunk: `node .agents/skills/verify-trellis/scripts/drive.mjs evidence` exits 0 (with both cases).\n- [ ] **P3** A run recorded without `changeHash` is stale: `pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"without changeHash\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
