@@ -8,7 +8,7 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "gate": "node tools/gate/run.mjs",
+    "gate": "node tools/gate/launch.mjs",
     "promote": "node tools/promote.mjs"
   },
   "devDependencies": {
