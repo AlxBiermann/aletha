@@ -76,8 +76,11 @@ status: verified
   command's output once, without `skills lint`'s count line
   (`skills lint: <n> finding(s) in <m> skill(s)`) and without `gate codeowners`' own `  fix:` line
   (the built-in's `omit` pattern; the report's `✖`, `fix:` and `gate:` lines say them); every
-  other line, refusals included, stays. Their reports equal Stage 0's `corrections`, `skills` and
-  `codeowners` checks, green and red, but for `codeowners`' `codeowners: ` prefix and its fix.
+  other line, refusals included, stays. On a hand-edited `CODEOWNERS`, bad queue lines and a
+  misnamed skill their reports equal Stage 0's `corrections`, `skills` and `codeowners` checks,
+  green and red, but for `codeowners`' `codeowners: ` prefix and its fix; on the error paths (a
+  missing `CODEOWNERS`, a missing, invalid or unrenderable policy) only the verdict matches and
+  the wording differs, and `skills` differs in the cases below.
 - `--root <dir>` judges another tree (CI's `pr/` checkout) with the caller's config. The caller's
   working directory is the judge: `--config` resolves against it and the config is never read
   from `<dir>`, so a judged tree that carries its own permissive `.trellis/gate.json` changes

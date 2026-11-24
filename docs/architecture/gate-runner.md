@@ -65,8 +65,10 @@
   the lines its `omit` pattern matches (`skills lint`'s count line, `gate codeowners`' own
   `  fix:` line), which the report's `✖`, `fix:` and `gate:` lines already say. The default
   `fix` is Stage 0's text for `corrections` and `skills`, and for `codeowners` the product's
-  regeneration command; a row may set its own. Against Stage 0 (`run-builtin.test.ts`): the
-  same report for green and red trees but for `codeowners`' `codeowners: ` prefix and fix line;
+  regeneration command; a row may set its own. Against Stage 0 (`run-builtin.test.ts`): on a
+  hand-edited `CODEOWNERS`, bad queue lines and a misnamed skill the same report, green and red,
+  but for `codeowners`' `codeowners: ` prefix and fix line; on the error paths (a missing
+  `CODEOWNERS`, a missing, invalid or unrenderable policy) the same verdict in other words;
   `codeowners` still reads a symlinked `CODEOWNERS` through the link, which Stage 0 refuses
   (#139); and `skills` differs in the six cases of `fixtures/skills/cases/README.md` (more
   lenient on folded and literal block-scalar descriptions, stricter on a ` #` comment after a

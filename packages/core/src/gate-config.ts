@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CORRECTIONS_PATH } from "./correction.ts";
 import { matchingFiles } from "./policy-paths.ts";
 import { stopConfigSchema } from "./stop-guard.ts";
 
@@ -114,7 +115,7 @@ const BUILTINS = {
     fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
   },
   "trellis/corrections": {
-    args: () => ["correct", "check", "--file", ".trellis/corrections.jsonl"],
+    args: () => ["correct", "check", "--file", CORRECTIONS_PATH],
     resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
     fix: "line format: see the `correct` skill",
   },
