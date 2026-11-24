@@ -19,8 +19,8 @@ Since the promote of #378, the stop hook of an agent session on a red ticket bra
   ```
 
 - Full sequence, both harnesses, with the same red report on every stop and with a report that changes each time: stops 1 and 2 block with `stop.next` (`Fix the cause, then finish with node tools/ticket.mjs ship. …`), stop 3 blocks with the hand-over line above, stop 4 goes through (Claude Code: no output; omp: `{"block":false}`). Unchanged cases, both harnesses, all let the stop go: a red gate off a ticket branch, a red gate with the marker `.trellis/.cache/blocked-999`, and a green gate on the ticket branch. P2 and P3 capture the four-stop sequence.
-- `tools/gate/gate-json.test.mjs` pins `stop` as exactly `{ next, handoff }` with both texts; a missing or changed hand-over, an extra key, or a `stop.rounds` of its own is red (17 tests pass, P5; without the hand-over the test fails, P6).
-- `AGENTS.md`: the stop-gate rule now says a session on a ticket branch cannot end on a red gate until the stop hook's third red round tells it to hand over with `ticket.mjs block` (P7).
+- `tools/gate/gate-json.test.mjs` pins `stop` as exactly `{ next, handoff }`, in that order, with both texts; a missing or changed hand-over, another key order, an extra key, or a `stop.rounds` of its own is red (17 tests pass, P5; without the hand-over the test fails, P6).
+- `AGENTS.md`: the stop-gate rule now says a session on a ticket branch cannot end on a red gate until the stop hook's third red round tells it to hand over with `ticket.mjs block` (P7). "Ask only for the irreversible", which listed the only reasons to run `ticket.mjs block`, adds the hand-over round, so the two no longer contradict each other (a reviewer finding).
 - `docs/architecture/self-hosting.md`: the `.trellis/gate.json` paragraph names `stop.handoff`, the 3 rounds and the test's pin; the stop-hook step no longer says the hand-over line is the product default.
 
 ## After merge
@@ -30,6 +30,7 @@ none
 ## Risks and deviations
 
 - At round 3 the line tells the agent to run `node tools/ticket.mjs block <N> …`, which comments on the issue, labels it `needs-human`, sets it back to Backlog and writes the marker that lets the session stop. A session run by an orchestrator whose own instructions say "report to the orchestrator" at the hand-over round now gets a repo instruction that also moves the ticket to Backlog; the two do not conflict, but the board changes.
+- Your wording check: the line asks the agent to report what each round tried and what is still red, but not what it needs from you, while `ticket.mjs block` posts the text under "Blocked: needs a human decision … Answer here". I kept the ticket's exact text; if you want a question in it, a possible text is ``Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} "<what each round tried; what is still red; what you need decided>"`.`` (a one-line change in `.trellis/gate.json` and the test's pin).
 - The quoted report shows `✖ probe` twice (the gate's one-line verdict, then the check's output under its heading); that is the product's report format, not part of this change.
 - The ticket's Goal named `docs/architecture.md`, "Gate architecture"; since #291 that paragraph lives in `docs/architecture/self-hosting.md`, which the Scope already named. I corrected the Goal line before `start`.
 - The drive used a gate config reduced to one red row (with this repo's `stop` key) instead of the full gate, which takes about 90 s per stop; the rounds count the same whatever the rows are.

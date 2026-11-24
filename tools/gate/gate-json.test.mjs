@@ -245,10 +245,11 @@ describe("rejecting cases", () => {
     ]);
   });
 
-  it("a stop without the hand-over step, with another one, or with its own round count", () => {
+  it("a stop without the hand-over step, with another one, in another order, or with its own round count", () => {
     for (const stop of [
       { next: STOP_NEXT },
       { next: STOP_NEXT, handoff: "Round {rounds} and the gate is still red: stop fixing." },
+      { handoff: STOP_HANDOFF, next: STOP_NEXT },
       { ...STOP, rounds: 3 },
     ]) {
       const config = { ...mirror(CHECKS), stop };

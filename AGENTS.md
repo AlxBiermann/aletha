@@ -30,7 +30,7 @@ standalone clone with `--container --clone <dir>` (tier isolated);
 
 Proceed without asking. Stop with `node tools/ticket.mjs block <N> "<question>"` only for: deleting
 data or history, publishing packages, changing repo settings or secrets, or a conflict between ticket
-and PRD that changes scope.
+and PRD that changes scope; and when the stop hook's third red round tells you to hand over.
 
 ## Commands
 

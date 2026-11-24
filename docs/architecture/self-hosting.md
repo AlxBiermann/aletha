@@ -9,20 +9,20 @@
   whole gate, `stop.next` is that hook's next step with `{issue}`, and `stop.handoff` (#379) is
   the hand-over step that ends the last red round's reason: stop fixing and run
   `node tools/ticket.mjs block {issue} "<what each round tried; what is still red>"`, the command
-  that comments on the issue, labels it `needs-human` and writes the marker that lets the session
-  stop. `stop.rounds` stays unset, so the product's 3 rounds apply (PRD H-1). A red row's report
-  shows Stage 0's own report as its output, then the row's `fix:` line, which the 40-line cap
-  cannot hide. One visible difference: a check Stage 0 skips (`typecheck` without packages,
-  `evidence` off a ticket branch) exits 0, so the product lists it as `✔`; the verdict is the same.
-  `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a check without its row, a row
-  without its check, another order, phase, command or fix is red, and so is a budget or next step
-  other than Stage 0's stop hook's (pinned in the test as they were before #246), and a `stop`
-  other than exactly `{ next, handoff }` with both pinned texts (a missing or changed hand-over,
-  or a `stop.rounds` of its own), so a gate run over the file cannot lose a check `pnpm gate` has
-  or run it in the other phase; a new Stage 0 check brings its row in the same PR. The test cannot
-  load the product's schema (`tools/` never
-  imports `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a
-  refused file is a red gate. The vendored bundle reads it since #287. The order:
+  that comments on the issue, labels it `needs-human`, sets it back to Backlog and writes the
+  marker that lets the session stop. `stop.rounds` stays unset, so the product's 3 rounds apply
+  (PRD H-1). A red row's report shows Stage 0's own report as its output, then the row's `fix:`
+  line, which the 40-line cap cannot hide. One visible difference: a check Stage 0 skips
+  (`typecheck` without packages, `evidence` off a ticket branch) exits 0, so the product lists it
+  as `✔`; the verdict is the same. `tools/gate/gate-json.test.mjs` holds the file to `CHECKS`: a
+  check without its row, a row without its check, another order, phase, command or fix is red, and
+  so is a budget or next step other than Stage 0's stop hook's (pinned in the test as they were
+  before #246), and a `stop` other than exactly `{ next, handoff }` in that order with both pinned
+  texts (a missing or changed hand-over, or a `stop.rounds` of its own), so a gate run over the
+  file cannot lose a check `pnpm gate` has or run it in the other phase; a new Stage 0 check brings
+  its row in the same PR. The test cannot load the product's schema (`tools/` never imports
+  `packages/`); the parity proofs of #245 show the source CLI accepts the file, and a refused file
+  is a red gate. The vendored bundle reads it since #287. The order:
   1. Done in #246: the stop hooks run `trellis hook stop` over it. `tools/hooks/stop.mjs`, the
      entry both harnesses run (`hook:stop` in the rule table of `AGENTS.md`), keeps no gate logic:
      it runs `node tools/vendor/trellis.mjs hook stop --harness omp` with its own checkout's top
@@ -42,11 +42,11 @@
      product's default, "Round 3 and the gate is still red: stop fixing. Hand over to a human:
      …", which names no command), and the stop after it goes through, whether the report repeats
      or changes; the session's own `ticket.mjs block` writes the marker that lets every later
-     stop through. Before, a repeated report was let through
-     silently at the third stop and a changing one was blocked up to 8 times. The hooks are an
-     advisory local layer that runs from the working tree, as Stage 0's did; what they load of it
-     (launcher, bundle, config, the Stage 0 scripts the rows name) is protected, and they never
-     run the working tree's `packages/` source.
+     stop through. Before, a repeated report was let through silently at the third stop and a
+     changing one was blocked up to 8 times. The hooks are an advisory local layer that runs from
+     the working tree, as Stage 0's did; what they load of it (launcher, bundle, config, the
+     Stage 0 scripts the rows name) is protected, and they never run the working tree's
+     `packages/` source.
   2. `pnpm gate`, pre-push and CI run the bundle's `gate run` (#247). In the judging job bundle
      and config come from `base/` (`--phase static --root ../pr`), and the rows switch to judge
      code, `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --root "$TRELLIS_GATE_ROOT" --only <id>`:
