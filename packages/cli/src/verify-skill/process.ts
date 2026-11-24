@@ -4,8 +4,9 @@ import { rmSync } from "node:fs";
 
 /**
  * Sends `signal` (default SIGKILL; 0 only probes) to the process group `pid` leads; true when it
- * was delivered, so the group has a process. A group that is gone (`ESRCH`) or holds only zombies
- * (`EPERM` on macOS) needs nothing more (the gate runner's `killGroup`; one shared copy is #332).
+ * was delivered (on Linux also to a group of unreaped zombies only). A group that is gone
+ * (`ESRCH`) or holds only zombies (`EPERM` on macOS) needs nothing more (the gate runner's
+ * `killGroup`; one shared copy is #332).
  */
 export function killGroup(
   pid: number | undefined,

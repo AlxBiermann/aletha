@@ -10,6 +10,7 @@ import type { VerifyCall } from "@trellis/core";
 import type { HostReply } from "./host.ts";
 import { killGroup, settlesBefore, superviseGroup } from "./process.ts";
 import type { GroupExit, Supervised } from "./process.ts";
+import { processTable } from "./ps.ts";
 import { record } from "./scope.ts";
 import type { CallScope } from "./scope.ts";
 
@@ -132,10 +133,29 @@ function aborted(signal: AbortSignal): Promise<void> {
 }
 
 /**
+ * Which processes of the group `pgid` still run, zombies aside (Linux counts an unreaped zombie
+ * in `kill(-pgid, 0)`, macOS does not): its leader, and any other member. Without `ps`, the
+ * signal-0 probe stands in for both.
+ */
+function liveMembers(pgid: number | undefined): { leader: boolean; others: boolean } {
+  if (pgid === undefined) return { leader: false, others: false };
+  const table = processTable();
+  if (table === null) {
+    const probed = killGroup(pgid, 0);
+    return { leader: probed, others: probed };
+  }
+  const live = [...table.values()].filter((entry) => entry.pgid === pgid && !entry.zombie);
+  return {
+    leader: live.some((entry) => entry.pid === pgid),
+    others: live.some((entry) => entry.pid !== pgid),
+  };
+}
+
+/**
  * SIGTERM to the whole group, then the grace: it ends early only when the group has ended (pipes
- * closed) and a probe finds no process left in it. Whatever of the group still runs after the
- * grace gets SIGKILL, also members that outlived a leader which exited at SIGTERM; a group that is
- * empty is never signalled again. Returns what SIGKILL ended, and whether the stop was graceful.
+ * closed) and no process of it runs any more. Whatever of the group still runs after the grace
+ * gets SIGKILL, also members that outlived a leader which exited at SIGTERM; a group with nothing
+ * running is never signalled again. Returns what SIGKILL ended, and whether the stop was graceful.
  */
 async function graceOver(
   scope: CallScope,
@@ -144,16 +164,16 @@ async function graceOver(
   const { group } = started;
   const pid = group.child?.pid;
   const grace = scope.clock.after(GRACE_MS);
-  if (!group.hasExited()) killGroup(pid, "SIGTERM");
+  if (!group.hasExited() && !scope.budget.aborted) killGroup(pid, "SIGTERM");
   const ended = await settlesBefore(group.ended, grace);
-  const members = killGroup(pid, 0);
-  if (ended && !members) return { killed: null, graceful: true };
+  const before = liveMembers(pid);
+  if (ended && !before.leader && !before.others) return { killed: null, graceful: true };
   await aborted(grace);
-  const leaderGone = group.hasExited();
-  if (!killGroup(pid, 0) || !killGroup(pid)) return { killed: null, graceful: false };
+  const left = liveMembers(pid);
+  if ((!left.leader && !left.others) || !killGroup(pid)) return { killed: null, graceful: false };
   const exit = await group.exited;
   if (exit.signal === "SIGKILL") return { killed: "leader", graceful: false };
-  return { killed: leaderGone ? "group" : null, graceful: false };
+  return { killed: left.others ? "group" : null, graceful: false };
 }
 
 /**

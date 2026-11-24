@@ -36,6 +36,7 @@ export type VerifyRecordedGroup = VerifyProcessRecord["groups"][number];
 export interface VerifyProcessEntry {
   readonly pid: number;
   readonly pgid: number;
+  /** A zombie, or exiting (`E` on macOS, `X` on Linux): it runs no more. */
   readonly zombie: boolean;
   readonly started: string;
 }
@@ -57,7 +58,7 @@ export function parseVerifyProcessTable(text: string): Map<number, VerifyProcess
     table.set(Number(pid), {
       pid: Number(pid),
       pgid: Number(pgid),
-      zombie: stat.startsWith("Z"),
+      zombie: /^[ZEX]/.test(stat),
       started: started.replace(/\s+/g, " "),
     });
   }
