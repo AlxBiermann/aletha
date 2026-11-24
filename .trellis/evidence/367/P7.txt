@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/features/README.md:29 lists the features; the folder is the list (keep the format and "Adding a feature")
+verify lint: 1 finding(s) in verify-ok

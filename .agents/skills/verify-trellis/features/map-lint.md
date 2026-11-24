@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/feature-map*"
   - "packages/cli/src/map/**"
-last_verified: 2026-11-17
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -41,8 +41,12 @@ and the key `status` for the others.
 
 - Placeholder detection skips inline code and fenced code blocks, so write command syntax such as
   `trellis map lint [dir]` or `<file>` in backticks.
-- The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), and flow
-  lists (`[a, b]`). Anything else is reported as an unsupported frontmatter line.
+- The frontmatter parser is a subset of YAML: `key: value` scalars, block lists (`- item`), flow
+  lists (`[a, b]`), `>` and `|` block scalars, and one level of nested `key: value` maps. Anything
+  else is reported as an unsupported frontmatter line.
 - Status text after the key comes from zod and may change with a zod upgrade; assert on the key.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.
+- `trellis verify lint` runs the same rules on a verify skill's maps and its `SKILL.md`
+  (`lintMarkdownContract` in `feature-map.ts` takes the frontmatter schema and sections), so a
+  change to `feature-map.ts` drifts `verify-lint` too: drive all three.

@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/SKILL.md:34 missing section "## Cleanup"
+verify lint: 1 finding(s) in verify-ok

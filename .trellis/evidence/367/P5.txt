@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/features/counter.md: no driver drivers/counter.mjs; add the driver or remove the map
+verify lint: 1 finding(s) in verify-ok

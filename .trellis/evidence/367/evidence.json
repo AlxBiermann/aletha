@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "issue": 367,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A valid skill passes",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-ok",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-ok \\(1 feature\\(s\\)",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/367/P1.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P2",
+      "claim": "A missing section is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; grep -v \"^## Cleanup$\" $d/SKILL.md > s.tmp && mv s.tmp $d/SKILL.md && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "SKILL\\.md(:[0-9]+)? missing section \"## Cleanup\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P2.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P3",
+      "claim": "A placeholder in SKILL.md is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; printf \"\\nStart it with <command>.\\n\" >> $d/SKILL.md && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "SKILL\\.md:[0-9]+ placeholder \"<command>\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P3.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P4",
+      "claim": "A name that differs from the folder is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cp -R fixtures/verify-skill/verify-ok fixtures/verify-skill/verify-renamed && node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-renamed'",
+      "expectExit": 1,
+      "expectOutput": "must equal the folder name \"verify-renamed\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P4.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P5",
+      "claim": "A map without a driver is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; rm $d/drivers/counter.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "features/counter\\.md: no driver drivers/counter\\.mjs",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P5.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P6",
+      "claim": "A driver without a map is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; cp $d/drivers/counter.mjs $d/drivers/extra.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "drivers/extra\\.mjs: no feature map features/extra\\.md",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P6.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P7",
+      "claim": "A feature list in features/README.md is refused (#351)",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; printf \"\\n| counter | draft |\\n\" >> $d/features/README.md && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "features/README\\.md:[0-9]+ lists the features",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P7.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P8",
+      "claim": "An invalid feature map is refused with the feature-map lint's message",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; grep -v \"^## Gotchas$\" $d/features/counter.md > m.tmp && mv m.tmp $d/features/counter.md && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "features/counter\\.md:[0-9]+ missing section \"## Gotchas\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P8.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P9",
+      "claim": "A missing app.mjs is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; rm $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "app\\.mjs: missing",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P9.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P10",
+      "claim": "A folder without a skill is refused",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-skill/nope",
+      "expectExit": 1,
+      "expectOutput": "^verify lint: cannot read fixtures/verify-skill/nope",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/367/P10.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P11",
+      "claim": "The rules' tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts packages/cli/src/verify-skill/lint.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/367/P11.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P12",
+      "claim": "The feature is driven",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/367/P12.txt",
+      "sourceHash": "8f04c7f8d0c25eec27ef343e679d1f53d92aa0c01fab57af017742cd30c55b23",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    },
+    {
+      "id": "P13",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/367/P13.txt",
+      "sourceHash": "102dff41d80cb59965032f0a0fde2ca2a17bf218ecada86769cded47ab55e5c5",
+      "changeHash": "cbb11ff1896debcd6665111ce0aa94517a4ffec8b3397e52b7dbdcce1b4536bd"
+    }
+  ]
+}
