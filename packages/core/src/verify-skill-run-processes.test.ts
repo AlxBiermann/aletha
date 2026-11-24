@@ -112,16 +112,23 @@ describe("verifyCleanupPlan", () => {
 });
 
 describe("parseVerifyProcessTable", () => {
-  it("reads pid, group, zombie state and start time, and skips what does not parse", () => {
+  it("reads pid, group, start time, and zombie or exiting (Z, E, X) as not running, and skips what does not parse", () => {
     const text = [
       "  100    90 Ss   Tue Nov 24 10:00:00 2026",
       "  200   200 Z+   Tue Nov  4 10:00:02 2026",
+      "  201   200 E    Tue Nov  4 10:00:02 2026",
+      "  202   200 X    Tue Nov  4 10:00:02 2026",
+      "  203   200 R+   Tue Nov  4 10:00:02 2026",
       "garbage",
       "",
     ].join("\n");
+    const at = "Tue Nov 4 10:00:02 2026";
     expect([...parseVerifyProcessTable(text).values()]).toEqual([
       owner,
-      { pid: 200, pgid: 200, zombie: true, started: "Tue Nov 4 10:00:02 2026" },
+      { pid: 200, pgid: 200, zombie: true, started: at },
+      { pid: 201, pgid: 200, zombie: true, started: at },
+      { pid: 202, pgid: 200, zombie: true, started: at },
+      { pid: 203, pgid: 200, zombie: false, started: at },
     ]);
   });
 });

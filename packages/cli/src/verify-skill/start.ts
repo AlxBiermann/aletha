@@ -151,29 +151,42 @@ function liveMembers(pgid: number | undefined): { leader: boolean; others: boole
   };
 }
 
+/** Whether anything of the group `pgid` still runs. */
+function groupRuns(pgid: number | undefined): boolean {
+  const live = liveMembers(pgid);
+  return live.leader || live.others;
+}
+
 /**
- * SIGTERM to the whole group, then the grace: it ends early only when the group has ended (pipes
- * closed) and no process of it runs any more. Whatever of the group still runs after the grace
- * gets SIGKILL, also members that outlived a leader which exited at SIGTERM; a group with nothing
- * running is never signalled again. Returns what SIGKILL ended, and whether the stop was graceful.
+ * SIGKILL to whatever of the group still runs once the grace is over; a group with nothing
+ * running is not signalled. Returns what it ended: the leader, or only the rest of its group.
+ */
+async function killWhatIsLeft(group: Supervised): Promise<StopResult["killed"]> {
+  const pid = group.child?.pid;
+  const left = liveMembers(pid);
+  if ((!left.leader && !left.others) || !killGroup(pid)) return null;
+  const exit = await group.exited;
+  if (exit.signal === "SIGKILL") return "leader";
+  return left.others ? "group" : null;
+}
+
+/**
+ * SIGTERM to the whole group (unless the budget killed it already), then the grace: it ends early
+ * only when the group has ended (pipes closed) and no process of it runs any more. Whatever still
+ * runs after the grace gets SIGKILL (`killWhatIsLeft`), also members that outlived a leader which
+ * exited at SIGTERM. Returns what SIGKILL ended, and whether the stop was graceful.
  */
 async function graceOver(
   scope: CallScope,
   started: Started,
 ): Promise<{ killed: StopResult["killed"]; graceful: boolean }> {
   const { group } = started;
-  const pid = group.child?.pid;
   const grace = scope.clock.after(GRACE_MS);
-  if (!group.hasExited() && !scope.budget.aborted) killGroup(pid, "SIGTERM");
+  if (!group.hasExited() && !scope.budget.aborted) killGroup(group.child?.pid, "SIGTERM");
   const ended = await settlesBefore(group.ended, grace);
-  const before = liveMembers(pid);
-  if (ended && !before.leader && !before.others) return { killed: null, graceful: true };
+  if (ended && !groupRuns(group.child?.pid)) return { killed: null, graceful: true };
   await aborted(grace);
-  const left = liveMembers(pid);
-  if ((!left.leader && !left.others) || !killGroup(pid)) return { killed: null, graceful: false };
-  const exit = await group.exited;
-  if (exit.signal === "SIGKILL") return { killed: "leader", graceful: false };
-  return { killed: left.others ? "group" : null, graceful: false };
+  return { killed: await killWhatIsLeft(group), graceful: false };
 }
 
 /**
