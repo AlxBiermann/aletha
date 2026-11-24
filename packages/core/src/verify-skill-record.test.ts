@@ -66,8 +66,12 @@ describe("verifyRunRecordSchema", () => {
     ["a failed verdict", { verdict: "failed" }],
     ["an unknown key", { extra: true }],
     ["a hash that is not sha256 hex", { files: { "app.mjs": "ABC" } }],
+    ["a hash in uppercase hex", { files: { "app.mjs": "A".repeat(64) } }],
+    ["a hash one digit short", { files: { "app.mjs": "a".repeat(63) } }],
     ["a date that is not ISO", { date: "24.11.2026" }],
     ["another schema version", { schema: 2 }],
+    ["an empty CLI version", { trellis: "" }],
+    ["a missing feature", { feature: undefined }],
   ])("refuses %s", (_label, change) => {
     expect(verifyRunRecordSchema.safeParse({ ...RECORD, ...change }).success).toBe(false);
   });
@@ -167,9 +171,14 @@ describe("verifyRecordProblem", () => {
       "changed since the recorded run: drivers/counter.mjs",
     ],
     [
-      "a file missing since the run",
+      "a file missing or unreadable since the run",
       check({}, { hashes: { ...HASHES, "app.mjs": null } }),
-      "missing since the recorded run: app.mjs",
+      "missing or unreadable since the recorded run: app.mjs",
+    ],
+    [
+      "a record that cannot be read",
+      check({}, { record: undefined, unreadable: "EACCES" }),
+      "features/counter.run.json cannot be read: EACCES",
     ],
   ])("refuses %s", (_label, input, reason) => {
     expect(verifyRecordProblem(input)).toBe(reason);
@@ -180,13 +189,20 @@ describe("lintVerifyRecords", () => {
   const verifiedMap = setVerifyMapStatus(MAP, "verified", "2026-11-24") ?? "";
   const record = JSON.stringify(RECORD);
 
-  it("counts a verified map with a matching record and ignores records of drafts", () => {
+  it("counts a verified map with a matching record and ignores records of drafts and stale maps", () => {
     const lint = lintVerifyRecords({
       features: [
         { id: "counter", status: "verified", mapText: verifiedMap },
         { id: "draft", status: "draft", mapText: MAP },
+        { id: "old", status: "stale", mapText: MAP.replace("status: draft", "status: stale") },
       ],
-      records: { "features/counter.run.json": record, "features/draft.run.json": "garbage" },
+      recordFiles: [
+        "features/counter.run.json",
+        "features/draft.run.json",
+        "features/old.run.json",
+      ],
+      records: { "features/counter.run.json": record },
+      unreadable: { "features/old.run.json": "EACCES" },
       hashes: HASHES,
     });
     expect(lint).toEqual({ verified: ["counter"], unrecorded: [], findings: [] });
@@ -195,7 +211,9 @@ describe("lintVerifyRecords", () => {
   it("reports a verified map without a matching record at its status line, and an orphan record", () => {
     const lint = lintVerifyRecords({
       features: [{ id: "counter", status: "verified", mapText: verifiedMap }],
-      records: { "features/gone.run.json": record },
+      recordFiles: ["features/gone.run.json"],
+      records: {},
+      unreadable: {},
       hashes: HASHES,
     });
     expect(lint).toEqual({

@@ -27,6 +27,11 @@ export function verifyRecordPath(id: string): string {
   return `features/${id}.run.json`;
 }
 
+/** The map of feature `id`, relative to the skill folder. */
+export function verifyMapPath(id: string): string {
+  return `features/${id}.md`;
+}
+
 const RECORD_PATH = /^features\/([^/]+)\.run\.json$/;
 
 /** The feature id of a record path `features/<id>.run.json`, or null. */
@@ -41,7 +46,7 @@ export function verifyRecordId(path: string): string | null {
  * stale. The app's own source is out too: the run exercised whatever `--root` held.
  */
 export function verifyRecordFiles(id: string): string[] {
-  return ["app.mjs", `drivers/${id}.mjs`, `features/${id}.md`];
+  return ["app.mjs", `drivers/${id}.mjs`, verifyMapPath(id)];
 }
 
 /** The frontmatter keys `--record` sets, and which a map's hash therefore leaves out. */
@@ -115,7 +120,9 @@ export interface VerifyRecordCheck {
   lastVerified: unknown;
   /** The record's text; undefined when there is no record file. */
   record: string | undefined;
-  /** The current sha256 of each of `verifyRecordFiles(id)`; null for a missing file. */
+  /** Why the record file could not be read (for example `EACCES`); undefined when it was read. */
+  unreadable?: string | undefined;
+  /** The current sha256 of each of `verifyRecordFiles(id)`; null for a missing or unreadable file. */
   hashes: Readonly<Record<string, string | null>>;
 }
 
@@ -152,7 +159,9 @@ function filesProblem(
     return `the record names ${named.join(", ") || "no file"}, not ${expected.join(", ")}`;
   }
   const missing = expected.filter((path) => (hashes[path] ?? null) === null);
-  if (missing.length > 0) return `missing since the recorded run: ${missing.join(", ")}`;
+  if (missing.length > 0) {
+    return `missing or unreadable since the recorded run: ${missing.join(", ")}`;
+  }
   const changed = expected.filter((path) => hashes[path] !== recorded[path]);
   return changed.length > 0 ? `changed since the recorded run: ${changed.join(", ")}` : null;
 }
@@ -164,7 +173,9 @@ function filesProblem(
  */
 export function verifyRecordProblem(check: VerifyRecordCheck): string | null {
   const { id } = check;
-  if (check.record === undefined) return `no record ${verifyRecordPath(id)}`;
+  const path = verifyRecordPath(id);
+  if (check.unreadable !== undefined) return `${path} cannot be read: ${check.unreadable}`;
+  if (check.record === undefined) return `no record ${path}`;
   const record = parseRecord(id, check.record);
   if (typeof record === "string") return record;
   if (record.feature !== id) return `the record is for feature "${record.feature}"`;
@@ -184,8 +195,12 @@ export interface VerifyRecordFeature {
 /** What `lintVerifyRecords` checks: the features, the record files found and their contents. */
 export interface VerifyRecordsInput {
   features: readonly VerifyRecordFeature[];
-  /** The text of every regular file `features/<id>.run.json` of the skill, by path. */
+  /** Every regular file `features/<id>.run.json` of the skill. */
+  recordFiles: readonly string[];
+  /** The text of the record of each map marked verified, by path, where it could be read. */
   records: Readonly<Record<string, string>>;
+  /** Why a record of a map marked verified could not be read, by path. */
+  unreadable: Readonly<Record<string, string>>;
   /** The current sha256 of each file `verifyRecordFiles` names for a verified map; null: missing. */
   hashes: Readonly<Record<string, string | null>>;
 }
@@ -221,6 +236,7 @@ export function lintVerifyRecords(input: VerifyRecordsInput): VerifyRecordsLint 
       id,
       lastVerified: readFrontmatter(mapText).fields?.last_verified,
       record: input.records[verifyRecordPath(id)],
+      unreadable: input.unreadable[verifyRecordPath(id)],
       hashes: input.hashes,
     });
     if (problem === null) {
@@ -229,7 +245,7 @@ export function lintVerifyRecords(input: VerifyRecordsInput): VerifyRecordsLint 
     }
     unrecorded.push(id);
     findings.push({
-      file: `features/${id}.md`,
+      file: verifyMapPath(id),
       line: recordKeyLines(mapText).get("status") ?? null,
       message: `status verified without a recorded passing run of these files (${problem}); run trellis verify drive ${id} --record`,
     });
@@ -242,10 +258,10 @@ export function lintVerifyRecords(input: VerifyRecordsInput): VerifyRecordsLint 
 /** A finding for each record whose feature has no map. */
 function orphanFindings(input: VerifyRecordsInput): VerifyRecordFinding[] {
   const ids = new Set(input.features.map(({ id }) => id));
-  return Object.keys(input.records).flatMap((path) => {
+  return input.recordFiles.flatMap((path) => {
     const id = verifyRecordId(path);
     if (id === null || ids.has(id)) return [];
-    const message = `a run record without its feature map features/${id}.md; remove the record or restore the map`;
+    const message = `a run record without its feature map ${verifyMapPath(id)}; remove the record or restore the map`;
     return [{ file: path, line: null, message }];
   });
 }

@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyRecordMapText, verifyRunRecordSchema } from "@trellis/core";
@@ -282,5 +290,21 @@ describe("trellis verify lint: a verified map needs its recorded passing run", (
     const { code, out } = drive(parent);
     expect(lines(out).at(-1)).toBe("verify drive counter: ok");
     expect(code).toBe(0);
+  });
+
+  it("reports a record it cannot read as a finding of its map and still runs the skill", () => {
+    const parent = setup(join(recorded, "verify-ok"));
+    chmodSync(path(parent, RECORD), 0o000);
+    // Root reads a file of mode 000, so there the record still matches.
+    const root = process.getuid?.() === 0;
+    expect(verify(parent, "lint", "verify-ok")).toEqual(
+      root
+        ? { code: 0, out: "verify lint ok: verify-ok (1 feature(s), 1 verified)\n" }
+        : { code: 1, out: refusal(`${RECORD} cannot be read: EACCES`) },
+    );
+    const doctor = verify(parent, "doctor", "--skill", "verify-ok", "--root", "app");
+    expect(lines(doctor.out).at(-1)).toBe("verify doctor ok: verify-ok (1 feature(s))");
+    write(parent, MAP, read(parent, MAP).replace("status: verified", "status: draft"));
+    expect(verify(parent, "lint", "verify-ok").code).toBe(0);
   });
 });

@@ -19,6 +19,8 @@ none
 ## Risks and deviations
 
 - The ticket's record shape gained `"verdict": "ok"` (edited into the ticket before `start`), so the record names its verdict and a failing one is refused by the schema.
+- The `--require-verified` refusal adds ` (features: <ids>)` after the message the ticket specifies, so the user sees which feature ids the `<feature>` of the fix stands for.
+- A record that cannot be read (for example `EACCES`) is a finding of its map (`features/<id>.run.json cannot be read: EACCES`), not a refusal of the whole skill; only records of maps marked verified are read at all (review finding).
 - The schema lives in a new file `packages/core/src/verify-skill-record.ts`, re-exported by `verify-skill.ts`, because that file is close to the 400-line limit; the ticket's Scope and P7's test path were changed before `start` accordingly.
 - `SKILL.md` is deliberately not hashed: the run never reads it, and an edit there would make every feature's record stale. A helper module that `app.mjs` or a driver imports from elsewhere in the skill is not hashed either; the contract keeps helpers in those files.
 - The record's `date` is the UTC day of the run, so a run shortly after local midnight east of UTC carries the day before.
@@ -29,3 +31,4 @@ none
 
 - Everything ran on macOS only; no Linux runner has run the tests or proofs (no Actions minutes until 2026-12-01). P1, P2, P4, P6 and P8 start a headless Chromium through Playwright, as the earlier `verify drive` proofs do.
 - The atomic writes rely on `rename` within one folder, which Linux and macOS both provide; only macOS has run them.
+- The unreadable-record test makes the record mode 000; a runner that runs tests as root reads it anyway, and the test then expects the record to match instead (it checks `process.getuid()`).

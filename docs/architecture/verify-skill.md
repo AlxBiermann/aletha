@@ -248,17 +248,21 @@ write leaves a draft or a `verified` map without a record, which the lint refuse
 `verified` map with a valid record of a run that just failed. The exit code is the run's; a write
 that fails fails the step `record`. Without `--record` nothing is written.
 
-**Checking.** `verify lint` reads every regular file `features/<id>.run.json` and, for each map with
-`status: verified`, checks (`verifyRecordProblem`) that the record exists, parses by the schema,
-names the feature, has the map's `last_verified` as its `date` and names exactly the current
-hashes. Otherwise one finding at the map's `status` line, after the contract's findings:
+**Checking.** `verify lint` lists the regular files `features/<id>.run.json` and, for each map with
+`status: verified`, reads its record and hashes its files (nothing else is opened, so a record
+beside a draft is never read) and checks (`verifyRecordProblem`) that the record exists, can be
+read, parses by the schema, names the feature, has the map's `last_verified` as its `date` and
+names exactly the current hashes. Otherwise one finding at the map's `status` line, after the
+contract's findings:
 `features/<id>.md:<line> status verified without a recorded passing run of these files (<reason>); run trellis verify drive <id> --record`,
-the reason one of `no record features/<id>.run.json`, `features/<id>.run.json is not valid JSON`,
+the reason one of `no record features/<id>.run.json`,
+`features/<id>.run.json cannot be read: <code>`, `features/<id>.run.json is not valid JSON`,
 `features/<id>.run.json is not a valid record: <key>: <message>` (a failing verdict:
 `verdict: must be "ok": only a passing run is recorded`), `the record is for feature "<x>"`,
 `the record's date <d> is not last_verified <l>`, `the record names <files>, not <files>`,
-`missing since the recorded run: <files>`, `changed since the recorded run: <files>`. A record
-without its map is a finding of its own; a record next to a `draft` or `stale` map is ignored.
+`missing or unreadable since the recorded run: <files>`,
+`changed since the recorded run: <files>`. A record without its map is a finding of its own; a
+record next to a `draft` or `stale` map is ignored.
 
 **Skill status.** A skill is verified when at least one feature is verified with a matching record
 (pstack proves one feature end to end; later runs cover the rest), otherwise it is a draft. The ok

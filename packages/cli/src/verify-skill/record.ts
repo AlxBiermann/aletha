@@ -5,6 +5,7 @@ import {
   formatVerifyRunRecord,
   lintVerifyRecords,
   setVerifyMapStatus,
+  verifyMapPath,
   verifyRecordFiles,
   verifyRecordId,
   verifyRecordMapText,
@@ -17,54 +18,71 @@ import type {
   VerifyVerdict,
 } from "@trellis/core";
 
-/** The sha256 of each file a record of `id` binds, read now; null for one that is no regular file. */
+/**
+ * The sha256 of each file a record of `id` binds, read now; null for one that is no regular file
+ * or cannot be read.
+ */
 export function recordHashes(skill: string, id: string): Record<string, string | null> {
   return Object.fromEntries(
-    verifyRecordFiles(id).map((path) => [path, fileHash(join(skill, path), path === mapPath(id))]),
+    verifyRecordFiles(id).map((path) => [
+      path,
+      fileHash(join(skill, path), path === verifyMapPath(id)),
+    ]),
   );
-}
-
-function mapPath(id: string): string {
-  return `features/${id}.md`;
 }
 
 /** The sha256 of a regular file (a map's without its `status` and `last_verified`), or null. */
 function fileHash(file: string, isMap: boolean): string | null {
   try {
     if (!lstatSync(file).isFile()) return null;
+    const bytes = readFileSync(file);
+    const hashed = isMap ? verifyRecordMapText(bytes.toString("utf8")) : bytes;
+    return createHash("sha256").update(hashed).digest("hex");
   } catch {
     return null;
   }
-  const bytes = readFileSync(file);
-  const hashed = isMap ? verifyRecordMapText(bytes.toString("utf8")) : bytes;
-  return createHash("sha256").update(hashed).digest("hex");
+}
+
+/** The error code (`EACCES`) or message of a failed read. */
+function readError(error: unknown): string {
+  if (error instanceof Error && "code" in error && typeof error.code === "string")
+    return error.code;
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
- * The record lint of a skill read by `readSkillDir` at `skill`: the records are the regular files
- * `features/<id>.run.json` among its entries, the hashes those of each map marked verified.
+ * The record lint of a skill read by `readSkillDir` at `skill`. Only the records of maps marked
+ * verified are read and only their files hashed, so a record beside a draft is never opened; a
+ * record that cannot be read is a finding of its map, not a refusal of the skill.
  */
 export function checkRecords(
   skill: string,
   input: VerifySkillInput,
   lint: VerifySkillLint,
 ): VerifyRecordsLint {
-  const records = Object.fromEntries(
-    input.entries
-      .filter((entry) => entry.kind === "file" && verifyRecordId(entry.path) !== null)
-      .map(({ path }) => [path, readFileSync(join(skill, path), "utf8")]),
-  );
+  const recordFiles = input.entries
+    .filter((entry) => entry.kind === "file" && verifyRecordId(entry.path) !== null)
+    .map(({ path }) => path);
   const verified = lint.features.filter(({ status }) => status === "verified");
-  const hashes = Object.assign({}, ...verified.map(({ id }) => recordHashes(skill, id))) as Record<
-    string,
-    string | null
-  >;
+  const records: Record<string, string> = {};
+  const unreadable: Record<string, string> = {};
+  const hashes: Record<string, string | null> = {};
+  for (const { id } of verified) {
+    Object.assign(hashes, recordHashes(skill, id));
+    const path = verifyRecordPath(id);
+    if (!recordFiles.includes(path)) continue;
+    try {
+      records[path] = readFileSync(join(skill, path), "utf8");
+    } catch (error) {
+      unreadable[path] = readError(error);
+    }
+  }
   const features = lint.features.map(({ id, map, status }) => ({
     id,
     status,
     mapText: input.texts[map],
   }));
-  return lintVerifyRecords({ features, records, hashes });
+  return lintVerifyRecords({ features, recordFiles, records, unreadable, hashes });
 }
 
 /** Writes `text` to `file` through a temp file beside it and a rename, so no reader sees half. */
@@ -80,11 +98,11 @@ function writeAtomic(file: string, text: string): void {
 
 /** Sets the map's `status` (and `last_verified` unless `date` is null) in place. */
 function setStatus(skill: string, id: string, status: "verified" | "draft", date: string | null) {
-  const file = join(skill, mapPath(id));
+  const file = join(skill, verifyMapPath(id));
   const text = readFileSync(file, "utf8");
   const next = setVerifyMapStatus(text, status, date);
   if (next === null) {
-    throw new Error(`${mapPath(id)} has no status or last_verified line in its frontmatter`);
+    throw new Error(`${verifyMapPath(id)} has no status or last_verified line in its frontmatter`);
   }
   if (next !== text) writeAtomic(file, next);
 }
@@ -115,7 +133,7 @@ function recordPass(request: RecordRequest): string {
   const record = { schema: 1, feature, verdict: "ok", date, trellis: version, files } as const;
   writeAtomic(join(skill, verifyRecordPath(feature)), formatVerifyRunRecord(record));
   setStatus(skill, feature, "verified", date);
-  return `recorded ${verifyRecordPath(feature)}: ${mapPath(feature)} is verified, last_verified ${date}`;
+  return `recorded ${verifyRecordPath(feature)}: ${verifyMapPath(feature)} is verified, last_verified ${date}`;
 }
 
 /** After a failure: the record first, then the map, so no valid record outlives the failure. */
@@ -130,7 +148,7 @@ function recordFailure(request: RecordRequest): string {
   }
   rmSync(join(skill, path), { force: true });
   setStatus(skill, feature, "draft", null);
-  return `${mapPath(feature)} is a draft; ${removed ? `removed ${path}` : "no record"}`;
+  return `${verifyMapPath(feature)} is a draft; ${removed ? `removed ${path}` : "no record"}`;
 }
 
 /**
