@@ -244,6 +244,7 @@ export type { Policy } from "./policy.ts";
 export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
 export { REVIEW_RECORD_GLOB, ReviewError, parseReviewRecord } from "./review.ts";
+export * from "./skill.ts";
 export {
   DEFAULT_STOP_ROUNDS,
   MAX_STOP_ROUNDS,

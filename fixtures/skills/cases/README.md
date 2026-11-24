@@ -1,0 +1,42 @@
+# Skill folder cases
+
+Shared by Stage 0's `gate:skills` (`check` in `tools/gate/checks/skills.mjs`) and the product's
+`trellis skills lint` (`packages/cli/src/skills/`): `packages/cli/src/skills/skills-cases.test.ts`
+runs every case through both, so a case added here is run by both without an edit.
+
+- A case is one skills directory: one or more skill folders, each with its `SKILL.md` (or without
+  one, for `skill-md--missing`), files next to them (no skill; both linters skip them) and the
+  expected output. Output paths are relative to the case.
+- `valid/<name>/`: the product accepts every folder.
+- `invalid/<rule>--<defect>/`: the product refuses it with exactly the lines of `expected.txt`.
+  `<rule>` names the rule the case breaks: `skill-md`, `frontmatter`, `name`, `description` or
+  `body`.
+- Stage 0 prints the same lines as the product (accepts a valid case, prints `expected.txt` for an
+  invalid one), unless the case has a `stage0.txt`: then Stage 0 prints exactly that (an empty file:
+  Stage 0 accepts the case). Every case with a `stage0.txt` is listed below, and only those.
+
+An unclosed frontmatter is built by the test itself: Prettier rewrites a lone opening `---` line as
+`***`, so it cannot live here as a file.
+
+## Differences
+
+Cases where Stage 0 and the product disagree today, with the side that is right. The product reads
+the frontmatter with the parser `trellis map lint` and `trellis verify lint` use (a YAML subset);
+Stage 0 has its own line reader. The differences end when #398 makes the `skills` row run the
+product, or earlier when the named ticket fixes Stage 0.
+
+- `valid/description-folded` right in the product: a folded (`>`) block scalar is a valid YAML
+  string; the product reads the folded text and checks its length and "Use when" on it. Stage 0's
+  reader skips indented lines, so it refuses every block scalar (#398).
+- `valid/description-literal` right in the product: a literal (`|`) block scalar is a valid YAML
+  string too; its line breaks stay in the text, whose length and "Use when" the product checks.
+  Stage 0 refuses it as above (#398).
+- `invalid/description--comment` right in the product: ` # …` after a plain value starts a YAML
+  comment, so the description never says "Use when"; Stage 0 reads the comment as text and accepts
+  (#428).
+- `invalid/frontmatter--duplicate-key` right in the product: YAML refuses a duplicate key; Stage 0
+  keeps the last value and accepts (#428).
+- `invalid/frontmatter--missing` wording only: both refuse; the product prints the shared parser's
+  message with its line (#398).
+- `invalid/frontmatter--broken-yaml` wording only: both refuse line 3; the product prints the
+  shared parser's message (#398).

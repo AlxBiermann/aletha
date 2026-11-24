@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 389,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "This repo's skills pass",
+      "command": "node packages/cli/src/bin.ts skills lint",
+      "expectExit": 0,
+      "expectOutput": "^skills ok: [1-9][0-9]* skill\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/389/P1.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P2",
+      "claim": "A name that differs from the folder is refused in Stage 0's words",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/^name: correct\\$/name: corrected/\" .agents/skills/correct/SKILL.md && rm .agents/skills/correct/SKILL.md.bak && node packages/cli/src/bin.ts skills lint'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/correct/SKILL\\.md: `name` \"corrected\" must equal the folder name \"correct\"$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/389/P2.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P3",
+      "claim": "A description without Use when is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/ Use when / Apply when /\" .agents/skills/correct/SKILL.md && rm .agents/skills/correct/SKILL.md.bak && node packages/cli/src/bin.ts skills lint'",
+      "expectExit": 1,
+      "expectOutput": "must say when to use the skill",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/389/P3.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P4",
+      "claim": "Both validators agree on every shared case; core rules hold",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/skill.test.ts packages/cli/src/skills",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/389/P4.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P5",
+      "claim": "skills-lint feature drives end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "expectOutput": "^drive skills-lint: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/389/P5.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P6",
+      "claim": "A link is not linted twice",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'ln -s correct .agents/skills/correct-alias && a=$(node packages/cli/src/bin.ts skills lint) && b=$(node packages/cli/src/bin.ts skills lint .claude/skills) && test \"$a\" = \"$b\" && echo \"same: $a\"'",
+      "expectExit": 0,
+      "expectOutput": "^same: skills ok: [1-9][0-9]* skill\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/389/P6.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P7",
+      "claim": "A link out of the repository is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'ln -s ../../.. .agents/skills/outside && node packages/cli/src/bin.ts skills lint'",
+      "expectExit": 1,
+      "expectOutput": "^\\.agents/skills/outside: symlink to \\.\\./\\.\\./\\.\\. points out of the repository",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/389/P7.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/389/P8.txt",
+      "sourceHash": "a1ce42c7d790c7163ae4b1c420451dec1a0df35ac756f20baf4c415ba0ffce6f",
+      "changeHash": "ae4615f586722bab63100453b50168096bd8bce4919bc6cfb64fd8eb36f97014"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { othersInProgress, readyQueue } from "../../ticket.mjs";
 import { Refusal } from "../github.mjs";
+import { readyQueue } from "../next-decision.mjs";
+import { othersInProgress } from "../start-decision.mjs";
 import { trackerFor } from "./index.mjs";
 import { installStubGh, trackerPolicy, trackerWorld } from "./stub-gh.mjs";
 
