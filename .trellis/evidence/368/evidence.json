@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "issue": 368,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A feature drives to a pass",
+      "command": "node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app",
+      "expectExit": 0,
+      "expectOutput": "^verify drive counter: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P1.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P2",
+      "claim": "The transcript shows the real drive",
+      "command": "node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app",
+      "expectExit": 0,
+      "expectOutput": "button \"Count: 1\"",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P2.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P3",
+      "claim": "A failing journey fails the run",
+      "command": "node packages/cli/src/bin.ts verify drive counter --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app-broken",
+      "expectExit": 1,
+      "expectOutput": "^✖ counter: ",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/368/P3.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P4",
+      "claim": "Doctor passes on a valid skill",
+      "command": "node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app",
+      "expectExit": 0,
+      "expectOutput": "^verify doctor ok: verify-ok \\(1 feature\\(s\\)\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P4.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P5",
+      "claim": "List prints each map with its status",
+      "command": "node packages/cli/src/bin.ts verify list --skill fixtures/verify-skill/verify-ok",
+      "expectExit": 0,
+      "expectOutput": "^counter\\tdraft$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P5.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P6",
+      "claim": "An unknown feature is refused",
+      "command": "node packages/cli/src/bin.ts verify drive nope --skill fixtures/verify-skill/verify-ok --root fixtures/verify-skill/app",
+      "expectExit": 1,
+      "expectOutput": "unknown feature \"nope\"; features: counter",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/368/P6.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P7",
+      "claim": "An app.mjs without launch is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; printf \"export async function doctor() {}\\n\" > $d/app.mjs && node packages/cli/src/bin.ts verify doctor --skill $d --root fixtures/verify-skill/app'",
+      "expectExit": 1,
+      "expectOutput": "app\\.mjs: no exported function \"launch\"",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/368/P7.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P8",
+      "claim": "A doctor failure stops the run before launch",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'd=fixtures/verify-skill/verify-ok; printf \"export async function doctor(ctx) { ctx.fail(\\\"not installed; run the install\\\"); }\\nexport async function launch() { throw new Error(\\\"launched\\\"); }\\n\" > $d/app.mjs && node packages/cli/src/bin.ts verify drive counter --skill $d --root fixtures/verify-skill/app'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: not installed; run the install$",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/368/P8.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P9",
+      "claim": "A root without a skill and no --skill is refused",
+      "command": "node packages/cli/src/bin.ts verify list --root fixtures/verify-skill/app",
+      "expectExit": 1,
+      "expectOutput": "no verify skill in fixtures/verify-skill/app/\\.agents/skills",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/368/P9.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P10",
+      "claim": "The runner's tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/run.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P10.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    },
+    {
+      "id": "P11",
+      "claim": "The feature is driven, nothing left behind",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs verify-drive",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-drive: ok$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/368/P11.txt",
+      "sourceHash": "df480553eb5fd4bdd27882ae739c45a1843b8228cb06c82e52ad25d0062ac2c6",
+      "changeHash": "4819d6ba35259821aedf663b6718ad8da55f6a543e312a30d66108300c817b07"
+    }
+  ]
+}
