@@ -81,5 +81,5 @@
     with `format`, `lint` and `typecheck` green and the rest timed out or not run.
   - **Not yet controlled.** The Scope is the ticket's promise; nothing checks a PR against it
     (#196). A PR that falls behind `main` while `ship` waits is caught up by `ship` unless `main`
-    changed one of its files ("Catch-up" under "Code-owner enforcement"), and sessions on one
+    changed one of its files ([Catch-up](merge-queue.md)), and sessions on one
     machine are not isolated from each other (#132).

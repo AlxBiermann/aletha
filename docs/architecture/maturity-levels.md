@@ -22,5 +22,5 @@ Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is n
   `until`, one that ends on or before `grantedAt`, and one that ends more than 14 days after it. No
   check fails once `until` has passed: a verdict that depends on the date would turn the same
   commit red with the calendar; a ticket removes the entry. `autoMerge.override` predates the list
-  and does not expire ("This repo vs. the product").
+  and does not expire ([This repo vs. the product](this-repo.md)).
 - **Scope:** the level applies per repo. Protected paths stay with humans at every level.

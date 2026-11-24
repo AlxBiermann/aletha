@@ -40,7 +40,7 @@
     (`auditConfig.ignoreGhsas`, with its reason in a comment; none today), never on the command
     line, so a local `pnpm audit --audit-level high` gives the same verdict. The root lockfile
     only: each reference fixture's lockfile has its own advisory `audit (<name>)` job in
-    `fixtures.yml`, outside `main-red` (see "Reference fixtures").
+    `fixtures.yml`, outside `main-red` (see [Reference fixtures](reference-fixtures.md)).
   - Both jobs assert their tool's result line (fail closed) and feed `main-red`.
   - **Required checks.** The ruleset on `main` requires `gate`, `gate-exec` and `workflow-lint`,
     each bound to the GitHub Actions app (`integration_id` 15368). `workflow-lint`'s verdict is a
@@ -50,7 +50,7 @@
     outage would block every merge. Every change that can alter it (`pnpm-lock.yaml`,
     `package.json`, `pnpm-workspace.yaml`, `.npmrc`) is protected and waits for a human merge, who
     sees a red `audit`; an advisory published later turns the next `main` run red. Any change to
-    the required checks also changes `.github/ruleset-main.json` (see "Ruleset drift" below).
+    the required checks also changes `.github/ruleset-main.json` (see [Ruleset drift](ruleset.md)).
     From 2026-11-23 until 2026-12-01 Actions runs none of them and the owner merges every PR
     through the admin bypass after a local stand-in for them (override in `overrides` of
-    `.trellis/policy.json`; "This repo vs. the product", "Actions out of minutes").
+    `.trellis/policy.json`; [This repo vs. the product](this-repo.md), [Actions out of minutes](actions-out-of-minutes.md)).

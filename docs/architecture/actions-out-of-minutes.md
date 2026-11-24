@@ -58,4 +58,4 @@
   - **How it ends.** On or after 2026-12-01 the first PR runs CI again. #362 removes the entry from
     `overrides` once `main` has one green `gate` and `gate-exec` run on a commit merged after that
     date, and lists the commits merged under the override so that their first CI run is looked at.
-    The entry's `until` makes no check fail by itself ("Maturity levels", Override).
+    The entry's `until` makes no check fail by itself ([Maturity levels](maturity-levels.md), Override).

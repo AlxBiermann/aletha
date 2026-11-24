@@ -57,7 +57,7 @@
     matters only for the case-variant exception (#141). Since #130 agents act as the App,
     which can neither merge past the review requirement, edit the ruleset or the Actions
     setting, nor approve a PR it authored. At tier convention the owner's token stays reachable
-    to a session that bypasses the launcher on purpose ("Still exposed"): with it an agent can
+    to a session that bypasses the launcher on purpose ([Still exposed](base-judges-pr.md)): with it an agent can
     merge any PR through the admin bypass with the merge API (`gh pr merge` without `--auto`;
     the command guard is advisory), edit or delete the ruleset and the Actions setting, and
     approve the App's PRs as the code owner. #132's isolated tier closes that.

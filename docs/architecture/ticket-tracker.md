@@ -86,7 +86,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     Legacy Scopes are rewritten when groomed or started; nothing converts them in bulk.
   - **A promise, not an enforcement.** The parsed Scope is what the ticket says its PR will
     change, read by tools that plan work (`next` and `start` keep tickets with overlapping Scope
-    apart, see "Worktrees", "Parallel work").
+    apart, see [Worktrees](worktrees.md), [Parallel work](parallel-work.md)).
     Nothing compares a PR's changed files with it, and the merge path is decided by the diff
     (`protected-paths`, `agentPaths`), never by the Scope. #196 would make `ship` report changed
     files outside the Scope.

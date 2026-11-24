@@ -4,9 +4,9 @@ K-2 (#22). Every K-2 number is aggregated from one table: one row per merged cha
 git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
 `packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
 and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
-`trellis metrics fetch` (below) writes the GitHub snapshot that `--github` reads (flake rate,
-lead time and CI minutes, below). The workflow `metrics` runs them once a day on `main` and keeps
-the CSVs as artifacts ("Daily metrics run" below).
+`trellis metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)) writes the GitHub snapshot that `--github` reads (flake rate,
+lead time and CI minutes: [Flake rate](metrics-flake-rate.md), [Lead time](metrics-lead-time.md), [CI minutes](metrics-ci-minutes.md)). The workflow `metrics` runs them once a day on `main` and keeps
+the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
 
 - **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
   merge order. A squash merge and a merge commit are both one first-parent commit whose diff

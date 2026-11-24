@@ -11,7 +11,7 @@
   running `tools/gate/run.mjs`: never the `packages/` sources of the tree under test, never the
   judged tree's bundle; the runner is `tools/lib/bundle.mjs`. Today these are `feature-map`
   (`trellis map lint`) and `map-drift` (`trellis map drift --base refs/remotes/origin/main`), in
-  `tools/gate/checks/feature-map.mjs`, and `ratchet` (below). The first two are phase `static`:
+  `tools/gate/checks/feature-map.mjs`, and `ratchet` ([Ratchet](ratchet.md)). The first two are phase `static`:
   the only code that runs is the judge's bundle and `git`, with the judged tree as working
   directory, reading its map files and history as data; they need nothing from its
   `node_modules`. A check passes only on exit 0 with the bundle's result line naming at least one

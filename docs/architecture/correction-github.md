@@ -9,7 +9,7 @@ git ignores. It is not part of the metrics snapshot: it holds pull requests in e
 refreshed when the loop runs rather than daily, and its schema changes with L-1 and the model
 variant (#230) without touching K-2's contract. `collect --github` (#298) reads it offline.
 
-- **Boundary**: the one of `metrics fetch` ("GitHub snapshot" under Metrics): the token from
+- **Boundary**: the one of `metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)): the token from
   `GITHUB_TOKEN`, else `GH_TOKEN`, only to the origin of `--api-url`, same-origin redirects only,
   never retried on a rate limit, printed as `***` when an error echoes it. Access: pull requests
   and contents, read (`permissions: { contents: read, pull-requests: read }`).

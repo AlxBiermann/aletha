@@ -27,7 +27,7 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   covered; without a snapshot, yesterday. The CSVs are uploaded as artifact `metrics-<run day>`
   with `retention-days: 90` (the repository's artifact retention setting caps it). Actions keeps
   run records and logs only for a limited time, so these artifacts are the history. A step
-  compares the first line of each CSV with its contract header above, and checks that
+  compares the first line of each CSV with its contract header in [Metrics](metrics.md), and checks that
   `summary.json` holds 30 rows, and fails the run on a difference. The owner sees the run under
   Actions → metrics: the job summary shows any rate-limit note and, after the upload, the latest
   row (the 30 days ending with `until`, `metrics summary --window 30`, text); the CSVs are under
@@ -37,7 +37,7 @@ Nothing is committed: a daily commit to `main` would need a PR and a merge every
   `metrics-snapshot-`: the newest entry of `main`'s cache scope) and saved with
   `actions/cache/save` right after the fetch whenever the file exists, also when a later step
   fails. So each fetch reuses the finished runs of the day before and fetches only new jobs
-  ("GitHub snapshot", reuse). The snapshot is not uploaded: it holds no logins, but branch names,
+  ([GitHub snapshot](metrics-github-snapshot.md), reuse). The snapshot is not uploaded: it holds no logins, but branch names,
   SHAs and timestamps, which anyone with read access can already list; any workflow run of the
   repository can restore the cache entry. Cold start, and after GitHub evicted the entry (unused
   for 7 days, or the oldest beyond the repository's cache limit): no file, so the fetch starts

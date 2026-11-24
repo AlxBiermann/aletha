@@ -23,6 +23,6 @@
   as data, except a brace whose members make up a whole helper call or that opens an option word
   under `exec`; a quote-aware parser is #135), not git hooks or config, and not the
   environment (an editor, pager or ssh variable exported earlier still reaches the child of
-  `exec`). The real controls are the base-branch CI checks above, the App identity agents act as
+  `exec`). The real controls are the base-branch CI checks ([Base judges PR](base-judges-pr.md)), the App identity agents act as
   (no Administration permission, never a bypass actor), the `main` ruleset, and
   `tools/setup/github.mjs`, through which only the owner changes that ruleset (#130).

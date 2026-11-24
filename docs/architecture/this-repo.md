@@ -1,6 +1,7 @@
 # This repo vs. the product
 
-This repo runs Trellis on itself, with six deliberate differences; the last one is temporary.
+This repo runs Trellis on itself, with six deliberate differences; the last one is temporary
+([Actions out of minutes](actions-out-of-minutes.md)).
 
 - **Auto-merge override.** This repo auto-merges PRs without protected paths from day 1 instead of
   from level 3; the override in `.trellis/policy.json` (`autoMerge.override`) does not expire.
@@ -13,7 +14,7 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
   that need no human, the owner approves the App's protected PRs as code owner and merges them,
   and he merges protected PRs he authored himself through the pull-request-only admin bypass. A
   team keeps `bypass_actors: []`. Until the owner's token is out of the sessions' reach (#132), an
-  agent that bypasses the launcher on purpose can still use it ("Still exposed").
+  agent that bypasses the launcher on purpose can still use it ([Still exposed](base-judges-pr.md)).
 - **Stage 0 tools.** The gate and evidence tooling are hand-written scripts in `tools/`, not the
   product CLI. Superseded step by step by the ticket "Self-host: replace Stage 0 scripts with
   promoted CLI" (#25), which removes `tools/gate` and `tools/evidence.mjs` in human-merged PRs.
@@ -35,4 +36,4 @@ This repo runs Trellis on itself, with six deliberate differences; the last one 
   to the GitHub Actions app (integration id 15368), set by the orchestrator on the owner's decision
   of 2026-11-18 (#55); `gate-exec` and `workflow-lint` are bound the same way. A commit status with
   one of these names from any other source does not satisfy it. `.github/ruleset-main.json` pins
-  the binding (see "Ruleset drift").
+  the binding (see [Ruleset drift](ruleset.md)).

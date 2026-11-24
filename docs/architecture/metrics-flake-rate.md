@@ -3,7 +3,7 @@
 `--github <file>` on `metrics changes` and `metrics summary` (core:
 `packages/core/src/metrics-ci.ts`, pure; reading and checking the file:
 `packages/cli/src/metrics/snapshot.ts`). PRD: re-runs that turn green without a code change,
-divided by all runs; above 2 % it blocks promotion (level 2, "Maturity levels").
+divided by all runs; above 2 % it blocks promotion (level 2, [Maturity levels](maturity-levels.md)).
 
 - **Reading**: the file (a path from the working directory) is parsed by `parseGithubSnapshot`
   before git is read. A missing or unreadable file, invalid JSON or a schema violation exits 1

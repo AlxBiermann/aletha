@@ -28,7 +28,7 @@
   - The agent identity (#29), at tier convention: the owner's stored `gh` login, keychain, git
     helpers and SSH key stay reachable to a process in an agent session that bypasses the
     launcher on purpose, and to MCP servers or shell start-up files with credentials of their own
-    ("Agent sessions"). With that token an agent could still merge through the admin bypass, edit
+    ([Agent sessions](agent-sessions.md)). With that token an agent could still merge through the admin bypass, edit
     the ruleset or approve as the code owner. Tier isolated (#132) closes it.
   - Bypass actors of the `main` ruleset: no automated check sees them. Neither the App token
     (`ship`'s precheck) nor the workflow token (the `ruleset-drift` job) is shown
@@ -36,6 +36,6 @@
     every ruleset change and whenever he runs it.
   - Once the owner grants the App `Workflows: Read and write`, an agent can push workflow files
     to any branch: a `pull_request` workflow there runs with its own token and can forge a
-    `github-actions[bot]` approval ("Who can forge it" below). Such a push to a PR is protected and
+    `github-actions[bot]` approval ([Who can forge it](code-owner-enforcement.md)). Such a push to a PR is protected and
     needs the code owner. Whether the workflow token may dismiss reviews on `main` is still
     untested (#29).

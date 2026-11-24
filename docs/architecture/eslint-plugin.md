@@ -13,5 +13,5 @@
   the sources' on every fixture of every preset the sources' `configs` name
   (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/` and `electron/`, each with that
   preset's config; a preset without fixtures fails the drive). `eslint.config.ratchet.js` loads it
-  through `TRELLIS_ESLINT_PLUGIN` (#171, above) and applies only the `node` preset's rules;
+  through `TRELLIS_ESLINT_PLUGIN` (#171, [The `node` preset](ratchet.md)) and applies only the `node` preset's rules;
   `eslint.config.js` (`lint`) does not load the plugin.

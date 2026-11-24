@@ -15,7 +15,7 @@
    hooks run the same checks through the product runner over `.trellis/gate.json`, one row per
    check. CI runs the same checks split by phase, so the required job `gate` executes no PR code
    beyond protected config; `gate-exec`, also required, runs the PR's tests and proofs without a
-   token (see "Gate architecture").
+   token (see [One command and the CI jobs](one-command.md)).
 5. **Three packages in the MVP**, more only with a second consumer: `@trellis/core` (pure, depends
    only on `zod`), `@trellis/cli` (IO and commands, one folder `src/<module>/` per module),
    `@trellis/eslint-plugin` (presets). All are `private: true`. Development runs directly from the
@@ -25,17 +25,17 @@
    (`identity.agent: "app"`, #130): the App authors the commits, pushes, opens the PRs and arms
    auto-merge; it has no Administration permission and is never a bypass actor. The owner
    approves code-owned PRs as code owner and merges them, or merges his own protected PRs through
-   the pull-request-only admin bypass ("Code-owner enforcement" below). The `main` ruleset
+   the pull-request-only admin bypass ([Code-owner enforcement](code-owner-enforcement.md)). The `main` ruleset
    enforces it: one approval and the code owner's review (#129), so a protected PR cannot merge
    on the App's word. The CI job `protected-paths` (runs on `pull_request_target` with
    base-branch code) turns red and labels such a PR, approves as `github-actions[bot]` only PRs
    that need no human, and withdraws that approval otherwise; `tools/ticket.mjs ship` never
    enables auto-merge for such a PR; harness hooks forbid `gh pr merge` (advisory). What this does
-   not cover yet is under "Still exposed" and "Rollback" below.
+   not cover yet is under [Still exposed](base-judges-pr.md) and [Rollback](agent-identity.md).
 7. **Auto-merge from day 1** for PRs without protected paths. This is an owner decision that departs
    from PRD principle 3 and is recorded as an override in `.trellis/policy.json`. Safeguards: the
    required checks `gate`, `gate-exec` (CI re-runs every evidence command) and `workflow-lint`
-   with "branch up to date", the expected ruleset that `ship` checks before arming (see "Gate
-   architecture", "Ruleset drift"), a WIP limit of 5 tickets in progress (`wip.maxInProgress`; what
-   it does not cover is under "Worktrees", "Parallel work"), unresolved review threads block the
+   with "branch up to date", the expected ruleset that `ship` checks before arming (see
+   [Ruleset drift](ruleset.md)), a WIP limit of 5 tickets in progress (`wip.maxInProgress`; what
+   it does not cover is under [Worktrees](worktrees.md), [Parallel work](parallel-work.md)), unresolved review threads block the
    merge, and a red main line opens a `main-red` issue that is worked before anything else.

@@ -7,8 +7,9 @@
   `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`. The
   product command `trellis gate protected-paths` (`cli/src/gate`, matcher `core/src/policy-paths.ts`)
   gives the same verdicts and output as Stage 0's `tools/gate/checks/protected-paths.mjs`; the
-  shared cases in `fixtures/protected-paths/cases.json` pin both. The workflow keeps running Stage 0
-  until the CLI is promoted.
+  shared cases in `fixtures/protected-paths/cases.json` pin both. The CLI is promoted
+  (`tools/vendor/trellis.mjs`, #92), but the workflow keeps running Stage 0 until this repo's gate
+  and workflows run the bundle (#25).
   - **Code-owner model (product #124, Stage 0 and this repo's policy #128).** The optional policy
     pair `codeOwner` (a GitHub login) and `agentPaths` (an allowlist of globs) turns the protected
     list into a fail-closed one: a PR needs a human unless every file it touches is listed.
@@ -77,4 +78,4 @@
     workflow and `ship`), the judge then loads no PR code and needs no re-promote, and the shared
     fixtures hold both renderers to the same bytes. GitHub reads CODEOWNERS from the PR's base
     branch, so a PR cannot exempt itself by editing it. The file decides merges through the `main`
-    ruleset's code-owner review (below).
+    ruleset's code-owner review ([Code-owner enforcement](code-owner-enforcement.md)).

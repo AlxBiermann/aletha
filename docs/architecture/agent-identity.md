@@ -81,9 +81,9 @@
   or revoked token) is a refusal naming the call and, for a 403, the App permission it needs;
   nothing is retried as the ambient login. Two things stay on the ambient login, stated in the
   output: the `github-project` tracker, because an App cannot use a user-owned Project (the
-  `github-labels` tracker acts as the App; "Ticket tracker"), and `coverage`. `ship`'s ruleset
+  `github-labels` tracker acts as the App; [Ticket tracker](ticket-tracker.md)), and `coverage`. `ship`'s ruleset
   precheck compares by identity: as the App it leaves out the bypass actors, which an App token
-  cannot see, and says so ("Ruleset drift", "Ship precondition").
+  cannot see, and says so ([Ruleset drift](ruleset.md), "Ship precondition").
 - **Rollback.** If the App path breaks: set `TRELLIS_IDENTITY=shared` in the session and start
   sessions without the launcher. The ticket tools then use the ambient login again and say so,
   in their output (`acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")`)

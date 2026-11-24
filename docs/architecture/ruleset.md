@@ -6,8 +6,8 @@
   `{ schema: 1, branch, bypass_actors, rules: { <rule type>: { <parameter>: <value> } } }`; today
   `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` (every parameter the
   API returns, squash only, review threads resolved, one approval, code-owner review, stale
-  approvals dismissed) and `required_status_checks` (the three checks above, strict, enforced on
-  create), with the admin bypass of the solo preset (see "Code-owner enforcement").
+  approvals dismissed) and `required_status_checks` (the three checks of [Required checks](security-checks.md), strict, enforced on
+  create), with the admin bypass of the solo preset (see [Code-owner enforcement](code-owner-enforcement.md)).
   `tools/lib/ruleset.mjs` compares it with the response of
   `GET /repos/{owner}/{repo}/rules/branches/main` (the active rules from
   every ruleset that applies): each expected rule type must exist with every listed parameter

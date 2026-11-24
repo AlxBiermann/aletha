@@ -14,9 +14,9 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
    `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
    whose transcripts and review summaries quote code. GitHub signals exist only in the API:
-   `trellis correct fetch` copies them into a snapshot first (see "GitHub review signals" below),
-   and `collect --github <snapshot>` (#298) reads them from it offline (see "Collecting the
-   snapshot" below). A human or agent records a correction directly with `trellis correct add`.
+   `trellis correct fetch` copies them into a snapshot first (see [GitHub review signals](correction-github.md)),
+   and `collect --github <snapshot>` (#298) reads them from it offline (see [Collecting the
+   snapshot](correction-github.md)). A human or agent records a correction directly with `trellis correct add`.
 2. **`unclassified` entry.** Every collected signal enters the queue with the class
    `unclassified` (#289). The class says nothing about where it came from: the note starts with
    the kind (`revert: `, `workaround comment: `, `review finding: `, and from a snapshot
