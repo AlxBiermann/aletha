@@ -18,9 +18,10 @@ export const BASE_REF = "refs/remotes/origin/main";
 
 /**
  * Runs the bundle of the checkout at `toolsRoot` with `args` in `root`: the result of `run`
- * (`{ code, stdout, stderr, out }`), or `{ missing }` naming the absent bundle.
+ * (`{ code, stdout, stderr, out }`), or `{ missing }` naming the absent bundle. `options.input`
+ * is its stdin, `options.timeout` (ms) ends it with `code` 124.
  */
-export function runBundle(args, root = ROOT, toolsRoot = ROOT) {
+export function runBundle(args, root = ROOT, toolsRoot = ROOT, options = {}) {
   const bundle = join(toolsRoot, BUNDLE);
   if (!existsSync(bundle)) {
     return { missing: `${bundle} not found; run \`pnpm promote\` in ${toolsRoot}` };
@@ -28,6 +29,8 @@ export function runBundle(args, root = ROOT, toolsRoot = ROOT) {
   return run(process.execPath, [bundle, ...args], {
     cwd: root,
     env: { NO_COLOR: "1", FORCE_COLOR: "0" },
+    input: options.input,
+    timeout: options.timeout,
   });
 }
 

@@ -16,11 +16,13 @@ status: verified
 ## Sub-features
 
 - `@trellis/eslint-plugin` (`packages/eslint-plugin/src/index.ts`, default export) is an ESLint 10
-  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, `configs.node` and
-  `configs.react` (feature `eslint-react-preset`). `configs.node` is a flat config named
-  `trellis/node` that registers the plugin as `trellis` and sets `trellis/no-comments` and
-  `trellis/no-imperative-timers` to `error`. The preset has no `files` and no `ignores`: it
-  applies to every file the consumer's config lints, tests included.
+  plugin: `meta` (`name`, `version` from its `package.json`), `rules`, `configs.node`,
+  `configs.react` (feature `eslint-react-preset`), `configs.electron` (feature
+  `eslint-electron-preset`) and `configs.test` (feature `eslint-test-preset`). `configs.node` is
+  a flat config named `trellis/node` that registers the plugin as `trellis` and sets
+  `trellis/no-comments` and `trellis/no-imperative-timers` to `error`. The preset has no `files`
+  and no `ignores`: it applies to every file the consumer's config lints, tests included. All four
+  presets register the same plugin object, so they stack in one config.
 - `trellis/no-imperative-timers` (no options, no autofix) reports a read of the global
   `setTimeout`, `setInterval` or `setImmediate`, bare or as a member of `globalThis`, `global` or
   `window` (dot, bracket, destructuring in a declaration, assignment or parameter default), a call
@@ -57,10 +59,12 @@ status: verified
   config; record the reason for a decision in the commit message or the architecture doc."
 - `messageContract(plugin)` (`src/message-contract.ts`) lists every rule message without
   `. Fix: ` and text after it, every rule without `meta.messages`, and for every preset in
-  `configs` (`node`, `react`) each rule id that is not one of the plugin's rules under the prefix
-  the preset registers it as, and a preset that does not register the plugin, each finding
-  starting with `configs.<name>:`; `src/plugin.test.ts` holds it at zero findings, pins both
-  presets and holds the sources to `import type` for `eslint`.
+  `configs` (`node`, `react`, `electron`, `test`) each rule id that is not one of the plugin's rules under
+  the prefix the preset registers it as, and a preset that does not register the plugin, each
+  finding starting with `configs.<name>:`; `src/plugin.test.ts` holds it at zero findings, pins
+  the four presets, lints one file with all four stacked (one report of each preset's rule),
+  shows that a second, different plugin object under `trellis` fails ESLint's config validation,
+  and holds the sources to `import type` for `eslint`.
 
 ## How to get to it (user POV)
 

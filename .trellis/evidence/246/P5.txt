@@ -1,0 +1,1 @@
+{"decision":"block","reason":"stop: the stop gate could not judge this session: tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` (`pnpm promote --check` says whether it is the build of this checkout's source)\n\nOnly this fresh stop is held; the next one goes through."}

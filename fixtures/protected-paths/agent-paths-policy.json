@@ -15,6 +15,7 @@
     ".claude/**",
     ".omp/**",
     ".trellis/policy.json",
+    ".trellis/gate.json",
     "tools/**",
     "**/eslint.config.*",
     ".prettierrc*",
@@ -35,6 +36,7 @@
     "**/AGENTS.md",
     "**/pnpm-lock.yaml",
     ".agents/skills/*/SKILL.md",
+    ".agents/skills/review-pr/references/**",
     "**/scripts/**",
     "**/CODEOWNERS",
     "docs/prd.md"

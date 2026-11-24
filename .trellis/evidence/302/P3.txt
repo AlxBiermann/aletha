@@ -1,0 +1,2 @@
+correct collect: 107 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 107 review finding), 0 already queued; main since 2026-11-17
+correct collect: 0 entries added to .trellis/corrections.jsonl (0 revert, 0 workaround comment, 0 review finding), 107 already queued; main since 2026-11-17

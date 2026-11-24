@@ -66,6 +66,8 @@ describe("policy floor", () => {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
+    // The product gate config (#245): the checks a stop hook runs.
+    ".trellis/gate.json",
     // Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm
     // lockfile (#55, at any depth since #216: reference fixtures bring their own).
     "**/AGENTS.md",
@@ -113,9 +115,9 @@ describe("policy floor", () => {
 });
 
 describe("instruction surface", () => {
-  // Reads the real policy: agent instructions, skill entry files and scripts, and every lockfile
-  // need a human merge; the rest of the skill tree, fixture source and the workspace
-  // `packages/*/package.json` files do not yet (#55, #29, #216).
+  // Reads the real policy: agent instructions, skill entry files and scripts, the reviewer's
+  // checklist (#344) and every lockfile need a human merge; the rest of the skill tree, fixture
+  // source and the workspace `packages/*/package.json` files do not yet (#55, #29, #216).
   it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
     const mustHit = [
       "AGENTS.md",
@@ -123,6 +125,7 @@ describe("instruction surface", () => {
       "pnpm-lock.yaml",
       "fixtures/reference/vite-react/pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
+      ".agents/skills/review-pr/references/checklist.md",
       ".agents/skills/verify-trellis/scripts/drive.mjs",
       "packages/cli/scripts/build.mjs",
     ];

@@ -142,7 +142,7 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
     expect(job.join("\n")).not.toMatch(/github\.token|GITHUB_TOKEN|GH_TOKEN|secrets\.|: *write/);
   });
 
-  it("builds the page after the evidence re-run and uploads it last, on pull requests only", () => {
+  it("builds the page after the evidence re-run, wherever gate-exec runs, and uploads it last", () => {
     const names = steps("gate-exec").map((s) => field(s, "name"));
     expect(names.slice(-3)).toEqual([
       "Re-run evidence",
@@ -151,7 +151,9 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
     ]);
     const page = stepNamed("gate-exec", "Evidence page");
     expect(field(page, "id")).toBe("page");
-    expect(field(page, "if")).toBe("github.event_name == 'pull_request'");
+    // No step condition: the job's own `if` (never on a push) decides; workflows.test.mjs
+    // simulates which events reach these steps.
+    expect(field(page, "if")).toBeNull();
     expect(field(page, "shell")).toBe("bash");
     expect(script(page)).toContain(
       'node packages/cli/src/bin.ts evidence page > "$RUNNER_TEMP/page.txt" 2>&1 || code=$?',
@@ -335,7 +337,7 @@ describe(`${PATH}: evidence-link comments the page from base-branch code`, () =>
       (c) => c.context,
     );
     expect(contexts).toEqual(["gate", "gate-exec", "workflow-lint"]);
-    expect(jobKeys("main-red")).toContain("    needs: [gate, gate-exec, audit, workflow-lint]");
+    expect(jobKeys("main-red")).toContain("    needs: [gate, gate-exec, workflow-lint]");
   });
 
   it("creates the comment for a page when the PR has no evidence comment", () => {

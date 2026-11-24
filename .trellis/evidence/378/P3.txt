@@ -1,0 +1,4 @@
+block: Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block 999 "<question>"`.
+block: Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block 999 "<question>"`.
+block: Round 3 and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-999` lets the session stop).
+allow

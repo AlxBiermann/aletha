@@ -21,7 +21,9 @@ Done means `ship` printed `merged` or `awaiting human merge`. Never report done 
 Nothing Ready on the board: run the `groom-ticket` skill on the ticket `next` names, then start.
 Agents act as the GitHub App `trellis-ai-workflow-agent` (`identity.agent: "app"` in
 `.trellis/policy.json`): sessions start through the launcher,
-`node tools/identity/agent-session.mjs -- omp` (or `-- claude`); tier convention, see
+`node tools/identity/agent-session.mjs -- omp` (or `-- claude`; tier convention), or into a
+standalone clone with `--container --clone <dir>` (tier isolated);
+`node tools/identity/agent-session.mjs doctor` says which tier a session really has. See
 `docs/architecture.md`, "Agent sessions"; rollback there under "Rollback".
 
 ## Ask only for the irreversible
@@ -36,7 +38,7 @@ and PRD that changes scope.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `pnpm install`                                                   | once per checkout; also installs the git hooks                            |
 | `pnpm exec playwright install --only-shell --no-remove chromium` | once per machine: the headless browser for proofs and `trellis drive web` |
-| `pnpm gate`                                                      | every check; same command in stop hook, pre-push, and CI                  |
+| `pnpm gate`                                                      | every check; the same checks run in the stop hook, pre-push, and CI       |
 | `pnpm gate --fix`                                                | autoformat and autofix, then all checks                                   |
 | `pnpm gate --only lint,test`                                     | selected checks                                                           |
 | `node tools/evidence.mjs run P1 "<claim>" -- <cmd>`              | capture a proof run for criterion P1                                      |
@@ -53,7 +55,7 @@ skills, not here.
 | No inline lint suppressions; exceptions are config changes                                                                                                                   | `eslint.config.js`                                                                                         |
 | `core` is pure; packages import each other only through their entry                                                                                                          | `gate:boundaries`                                                                                          |
 | Every proof criterion has a captured, current, re-runnable proof                                                                                                             | `gate:evidence` `ci:gate-exec`                                                                             |
-| Proofs do not run the test suite; the exec gate runs it once (a whole-gate proof becomes `pnpm gate --phase static`)                                                         | `tools/evidence.mjs`                                                                                       |
+| Proofs do not run the test suite; the exec gate runs it once (a whole-gate proof becomes `pnpm gate --phase static`)                                                         | `gate:evidence` `tools/evidence.mjs`                                                                       |
 | Code changes are reviewed by a second agent before ship                                                                                                                      | `gate:review`                                                                                              |
 | Code PRs open with the agent's linted `summary.md`; the owner's to-dos are generated, never written                                                                          | `gate:evidence` `tools/ticket.mjs`                                                                         |
 | Skills follow the Agent Skills spec                                                                                                                                          | `gate:skills`                                                                                              |
@@ -67,7 +69,7 @@ skills, not here.
 | No high or critical advisory in the dependencies                                                                                                                             | `ci:audit`                                                                                                 |
 | Reference fixtures build and start on a clean runner                                                                                                                         | `ci:fixtures`                                                                                              |
 | `tools/` reads the branch prefix from `.trellis/policy.json`, never a literal                                                                                                | `gate:lint`                                                                                                |
-| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop`                                                                                                |
+| A session on a ticket branch (`branchPrefix` + `<N>-…`) cannot end on a red gate                                                                                             | `hook:stop` `.trellis/gate.json` `tools/vendor/trellis.mjs`                                                |
 | No push on a red gate; no direct push to main                                                                                                                                | `.githooks/pre-push` `ci:gate`                                                                             |
 | No force-push, `--no-verify`, or manual `gh pr merge`                                                                                                                        | `hook:command-guard`                                                                                       |
 | No `gh auth` login, logout, switch, setup-git, token, refresh; no setting `GH_CONFIG_DIR` or tokens                                                                          | `hook:command-guard` `tools/identity/bin/gh`                                                               |
@@ -80,13 +82,14 @@ skills, not here.
 
 Listed in `.trellis/policy.json`: gates, hooks, workflows, lint and TS config, `tools/`; agent
 instructions (`AGENTS.md`, at any depth); skill entry files and scripts (`.agents/skills/*/SKILL.md`,
-`**/scripts/**`); every pnpm lockfile, workspace file, pnpmfile and `.npmrc` at any depth (so every
-dependency change) and each reference fixture's manifest (`fixtures/reference/*/package.json`);
+`**/scripts/**`) and the reviewer's checklist (`.agents/skills/review-pr/references/**`: a change to
+it waits for the owner); every pnpm lockfile, workspace file, pnpmfile and `.npmrc` at any depth (so
+every dependency change) and each reference fixture's manifest (`fixtures/reference/*/package.json`);
 `docs/prd.md` and any `CODEOWNERS`. Everything outside `agentPaths` (same file) needs a human
 too: the allowlist (`packages/`, `fixtures/`, `docs/`, skill `features/` and `references/`, the
 `verify-trellis` driver files `drivers/*.mjs`, evidence, `.trellis/corrections.jsonl`,
 `.trellis/baseline.json`, `README.md`) matches case-sensitively, and protected names inside it stay
-protected.
+protected, `review-pr`'s `references/` among them.
 `.github/CODEOWNERS` is generated from the policy. Change these paths only when the ticket is about
 them; such tickets end with `awaiting human merge`. If a gate is wrong, file a ticket; do not work
 around it.

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 287,
+  "reviewer": "omp task Ticket287.Review287",
+  "changedHash": "e96b60db6bbba0c393cbcf3bea4edbd70d8d983ec28c8e5c3f6eb21443ae18b2",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 29,
+      "summary": "DESCRIBE compares only name, rules, registration, files and ignores of each preset, so a future preset key (languageOptions, settings, other plugins, processor, linterOptions) is not compared between source and bundle; also emit Object.keys(c).sort() per preset so an extra key changes the description.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 157,
+      "summary": "The react preset's clean-fixture check is also satisfied by react/framework/use-dark-mode.jsx, which lints clean only because the config turns no-use-effect off (deleting react/clean.tsx still passes); requiring a clean fixture outside override-scoped folders, or naming clean.* explicitly, would make the check prove the preset itself.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/287/criteria.json",
+      "line": null,
+      "summary": "No proof criterion has a rejecting case for the new per-preset checks ('each rule of the preset fires', 'one fixture lints clean'); P3 and P4 cover only the exports and missing-fixture paths. A with-copy proof that deletes fixtures/eslint-plugin/electron/main.ts and expects 'no fixture of fixtures/eslint-plugin/electron/ triggers' would cover it (the driver rejects correctly when tried).",
+      "resolution": "wontfix: the criteria are frozen and the ticket does not ask for it; the rejection was tried in copies by the reviewer and me and is stated under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/eslint-plugin-bundle.mjs",
+      "line": 15,
+      "summary": "PRESETS hard-codes the plugin's preset names for doctor alongside the authoritative configs; this is documented and the drive catches new presets, but the comment could say the list must be extended when a preset is added so doctor's fixture check stays complete.",
+      "resolution": "fixed"
+    }
+  ]
+}

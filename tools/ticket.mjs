@@ -36,7 +36,7 @@ import {
 } from "./lib/git.mjs";
 import { POLICY_FILE, loadPolicy, validatePolicy } from "./lib/policy.mjs";
 import { EXPECTED_RULESET_FILE, expectedRulesetFromText } from "./lib/ruleset.mjs";
-import { ROOT, run } from "./lib/sh.mjs";
+import { ROOT, run, sleep } from "./lib/sh.mjs";
 import { branchKeys, mergeKeepsKey } from "./lib/change-key.mjs";
 import { branchFiles } from "./lib/source-hash.mjs";
 import {
@@ -49,6 +49,8 @@ import {
 } from "./review.mjs";
 import { actorFor, announceIdentity, identityOf } from "./ticket/actor.mjs";
 import { shipWait, syncBranch } from "./ticket/catch-up.mjs";
+import { KEEP_CURRENT_USAGE } from "./ticket/keep-current.mjs";
+import { keepCurrentCommand } from "./ticket/keep-current-run.mjs";
 import { waitForChecks, waitForProtectedCheck } from "./ticket/checks.mjs";
 import { trackerFor } from "./ticket/tracker/index.mjs";
 import { migrateLabels } from "./ticket/tracker/migrate.mjs";
@@ -100,7 +102,6 @@ import {
   MergeRefusal,
   Refusal,
   checkBuckets,
-  disarmAutoMerge,
   fetchIssue,
   fetchRelated,
   gh,
@@ -124,8 +125,11 @@ import {
   useActor,
   withTempFile,
 } from "./ticket/github.mjs";
+import { cancelAutoMerge, disarmAutoMerge } from "./ticket/disarm.mjs";
 import {
+  CANCEL_REASONS,
   PROTECTED_CHECK,
+  humanCancelReason,
   humanMergeHint,
   mergeCallFlags,
   protectedCheckConclusion,
@@ -196,6 +200,7 @@ const USAGE = `usage:
   node tools/ticket.mjs coverage [--root <dir>]
   node tools/ticket.mjs ship [--criteria-changed "<reason>"]
   node tools/ticket.mjs block <N> "<question>"
+  ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
@@ -282,10 +287,6 @@ class UsageError extends Error {}
 
 function say(text) {
   process.stdout.write(`${text}\n`);
-}
-
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /** The clock, sleep and output of `ship`'s wait loops (`tools/ticket/checks.mjs`). */
@@ -956,7 +957,14 @@ function cmdStart(args, ctx) {
   gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
   const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
   // Resuming a red or pending PR: nothing may merge while the work continues.
-  if (started.decision.disarm) disarmAutoMerge(repo, started.pr.number);
+  if (started.decision.disarm) {
+    const pr = started.pr.number;
+    const { codeOwner } = policy;
+    cancelAutoMerge(
+      { command: "start", repo, pr, reason: CANCEL_REASONS.start, codeOwner },
+      WAIT_OPS,
+    );
+  }
   // Before the status: a failure in between leaves a Ready ticket, whose rerun checks again.
   if (comment !== null) {
     postComment(repo, n, comment);
@@ -1244,7 +1252,10 @@ function shipStart(ctx) {
   // An open PR from an earlier ship may still hold an auto-merge request: cancel it before
   // anything else is decided, so nothing merges while this ship re-checks the change.
   const earlier = openPr(repo, branch);
-  if (earlier) disarmAutoMerge(repo, earlier.number);
+  if (earlier) {
+    const cancel = { command: "ship", repo, pr: earlier.number, codeOwner: policy.codeOwner };
+    cancelAutoMerge({ ...cancel, reason: CANCEL_REASONS.reship }, WAIT_OPS);
+  }
   const evidenceDir = bundleDir(n);
   const dirty = dirtyOutside(evidenceDir);
   if (dirty.length) {
@@ -1493,7 +1504,7 @@ function shipWaitOps(s, plan) {
     },
     staticChecks: localChecks,
     rerunProofs: () => rerunEvidence(s),
-    disarm: () => disarmAutoMerge(repo, pr),
+    disarm: () => disarmAutoMerge({ command: "ship", repo, pr }, WAIT_OPS),
     mergeNow: () => mergePr(repo, pr, mergeCallFlags(policy.autoMerge)),
   };
 }
@@ -1504,7 +1515,7 @@ function settleAndWait(s) {
   const plan = settlePlan(inputs, repo, s.head, s.facts.kind);
   const settled = shipPrBody(s.parts, plan);
   if (settled !== s.opened) s.pr = upsertPr(repo, s.branch, s.title, settled);
-  if (plan.disarm) disarmAutoMerge(repo, s.pr.number);
+  if (plan.disarm) cancelOnShip(s, humanCancelReason(inputs.hits, plan.reason));
   if (plan.arm) {
     inputs.armed = true;
     mergePr(repo, s.pr.number, mergeCallFlags(policy.autoMerge));
@@ -1524,6 +1535,13 @@ function settleAndWait(s) {
   return "human";
 }
 
+/** `ship` cancels auto-merge on its PR and says so when something was pending (#264). */
+function cancelOnShip(s, reason) {
+  const { repo, pr, policy } = s;
+  const cancel = { command: "ship", repo, pr: pr.number, reason, codeOwner: policy.codeOwner };
+  cancelAutoMerge(cancel, WAIT_OPS);
+}
+
 /**
  * A refusal after the PR exists: cancel auto-merge and move back to In progress, except after a
  * refused merge call (the PR stays open for a merge, so the ticket stays In review) or a refusal
@@ -1538,7 +1556,7 @@ function refuseAfterPr(s, error) {
   });
   const followUps = [];
   try {
-    if (plan.disarm) disarmAutoMerge(s.repo, s.pr.number);
+    if (plan.disarm) cancelOnShip(s, CANCEL_REASONS.refused);
   } catch (disarmError) {
     followUps.push(disarmError.message);
   }
@@ -1665,6 +1683,7 @@ const COMMANDS = {
   coverage: cmdCoverage,
   ship: cmdShip,
   block: cmdBlock,
+  "keep-current": keepCurrentCommand,
   "migrate-labels": cmdMigrateLabels,
 };
 
@@ -1692,10 +1711,7 @@ function main(argv) {
     },
   };
   useActor(() => actorFor(ctx.identity));
-  try {
-    command(args, ctx);
-    return 0;
-  } catch (error) {
+  const failed = (error) => {
     if (error instanceof UsageError) {
       process.stderr.write(`ticket ${name}: ${error.message}\n${USAGE}\n`);
       return 1;
@@ -1705,9 +1721,18 @@ function main(argv) {
       return 1;
     }
     throw error;
+  };
+  // A command returns nothing (exit 0), or, like keep-current's update loop, a promise of its
+  // exit code.
+  const exitCode = (result) => (typeof result === "number" ? result : 0);
+  try {
+    const result = command(args, ctx);
+    return result instanceof Promise ? result.then(exitCode, failed) : 0;
+  } catch (error) {
+    return failed(error);
   }
 }
 
 if (import.meta.main) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 }

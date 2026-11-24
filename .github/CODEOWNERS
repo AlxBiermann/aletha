@@ -17,6 +17,7 @@
 /.claude/** @AlxBiermann
 /.omp/** @AlxBiermann
 /.trellis/policy.json @AlxBiermann
+/.trellis/gate.json @AlxBiermann
 /tools/** @AlxBiermann
 **/eslint.config.* @AlxBiermann
 /.prettierrc* @AlxBiermann
@@ -37,6 +38,7 @@
 **/AGENTS.md @AlxBiermann
 **/pnpm-lock.yaml @AlxBiermann
 /.agents/skills/*/SKILL.md @AlxBiermann
+/.agents/skills/review-pr/references/** @AlxBiermann
 **/scripts/** @AlxBiermann
 **/CODEOWNERS @AlxBiermann
 /docs/prd.md @AlxBiermann

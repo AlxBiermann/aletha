@@ -1,0 +1,4 @@
+$ node tools/gate/run.mjs --only evidence
+✔ evidence
+
+gate: GREEN

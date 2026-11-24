@@ -12,22 +12,30 @@ import {
   summaryPath,
 } from "../../lib/evidence-bundle.mjs";
 import { branchPattern, changedFiles, ticketBranch } from "../../lib/git.mjs";
+import { storedRunRefusals } from "../../lib/proof-command.mjs";
 import { ROOT } from "../../lib/sh.mjs";
 import { CONTEXT_LINES, branchKeys, keyCurrent } from "../../lib/change-key.mjs";
 import { reviewRequired } from "../../review.mjs";
 import { SUMMARY_HINT, judgeKnowsSummary, lintSummary } from "../../ticket/summary.mjs";
 
 /**
- * Checks the runs of a validated bundle: each passed (exit code and output assertion against its
- * transcript, `transcriptOf(run)`) and ran on the branch's change as it is now (`changeHash` current
- * against `keys`, the `branchKeys` of the checkout). `sourceHash` is not compared: a merge of `main`
- * that changes no file of the branch, or only lines away from its hunks, keeps every run current.
- * Pure.
+ * Checks the runs of a validated bundle: none runs the test suite on this tree (#226's rule,
+ * `storedRunRefusals`, read from the stored `command` and `expectExit`; such a run needs a new
+ * capture, so nothing else is reported for it), each passed (exit code and output assertion
+ * against its transcript, `transcriptOf(run)`) and ran on the branch's change as it is now
+ * (`changeHash` current against `keys`, the `branchKeys` of the checkout). `sourceHash` is not
+ * compared: a merge of `main` that changes no file of the branch, or only lines away from its
+ * hunks, keeps every run current. Pure.
  */
 export function checkRuns({ issue, bundle, keys, transcriptOf }) {
   const errors = [];
   for (const r of bundle.runs) {
     const where = `${bundlePath(issue)}: ${r.id}`;
+    const refused = storedRunRefusals(bundlePath(issue), [r]);
+    if (refused.length) {
+      errors.push(...refused);
+      continue;
+    }
     const failure = runFailure(r, transcriptOf(r));
     if (failure) errors.push(`${where}: ${failure}`);
     const stale = staleness(r, keys);
@@ -82,7 +90,9 @@ function bundleErrors(root, issue) {
 /**
  * Gate check for the checkout at `root`; `env` decides the skip and the branch. The branch prefix
  * comes from the policy under `policyRoot` (the judging tools' repo); a policy that cannot be read
- * fails the check.
+ * fails the check. Only the record of the branch's own ticket (`.trellis/evidence/<N>/`) is
+ * judged: records of earlier tickets in the tree, some captured before a rule existed (a whole-gate
+ * proof before #226), are never read.
  */
 export function check(root = ROOT, env = process.env, policyRoot = ROOT) {
   if (env[EVIDENCE_RUN_ENV]) return { status: "skip", reason: "inside an evidence run" };

@@ -117,4 +117,43 @@ describe("parsePolicy", () => {
     }
     expect(issuesOf({ ...policy, identity: "app" })[0]).toMatch(/^identity: /);
   });
+
+  describe("overrides", () => {
+    const entry = {
+      rule: "The required check gate.",
+      grantedBy: "example",
+      grantedAt: "2026-11-23",
+      until: "2026-12-01",
+      reason: "CI is down.",
+      see: "docs/ci.md",
+    };
+    const withEntries = (...overrides: unknown[]) => ({ ...policy, overrides });
+
+    it("accepts dated entries and keeps the key optional", () => {
+      expect(parsePolicy(withEntries(entry)).overrides).toEqual([entry]);
+      expect(parsePolicy(withEntries()).overrides).toEqual([]);
+      expect(parsePolicy(policy).overrides).toBeUndefined();
+    });
+
+    it("refuses an entry without an end date and names its key path", () => {
+      const issues = issuesOf(withEntries(entry, { ...entry, until: undefined }));
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatch(/^overrides\.1\.until: /);
+    });
+
+    it("refuses an end date on or before grantedAt", () => {
+      for (const until of ["2026-11-23", "2026-11-22"]) {
+        expect(issuesOf(withEntries({ ...entry, until }))).toEqual([
+          "overrides.0.until: must be after grantedAt",
+        ]);
+      }
+    });
+
+    it("allows 14 days at most", () => {
+      expect(parsePolicy(withEntries({ ...entry, until: "2026-12-07" })).overrides).toHaveLength(1);
+      expect(issuesOf(withEntries({ ...entry, until: "2026-12-08" }))).toEqual([
+        "overrides.0.until: must be at most 14 days after grantedAt",
+      ]);
+    });
+  });
 });

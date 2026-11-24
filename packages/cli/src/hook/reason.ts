@@ -1,11 +1,11 @@
 import { blockedMarkerPath } from "@trellis/core";
 
-/** Lines of the report a blocked stop shows, as in Stage 0's `tools/hooks/stop.mjs`. */
+/** Lines of the report a blocked stop shows. */
 const MAX_REASON_LINES = 60;
 
 /**
  * `report` trimmed and cut to 60 lines: the first 58, then `… <n> more lines` and the last line
- * (the gate's verdict). Stage 0's `capLines`.
+ * (the gate's verdict).
  */
 export function capReport(report: string): string {
   const lines = report.trimEnd().split("\n");
@@ -25,6 +25,21 @@ export function ticketNext(issue: number): string {
     `record it as your workflow says (\`${blockedMarkerPath(issue)}\` lets the session stop).`
   );
 }
+
+/**
+ * The hand-over step of round `round` on the ticket branch of issue `issue` (the last round's
+ * reason ends with it) when the gate config names none (`stop.handoff`), or cannot be read.
+ */
+export function ticketHandoff(issue: number, round: number): string {
+  return (
+    `Round ${String(round)} and the gate is still red: stop fixing. Hand over to a human: say what ` +
+    "each round tried and what is still red, as your workflow says " +
+    `(\`${blockedMarkerPath(issue)}\` lets the session stop).`
+  );
+}
+
+/** Appended to the next step of a failure without a ticket number in its last round. */
+export const LAST_ROUND = "Last round: the next stop is let through.";
 
 /** The next step when the hook could not judge the session (policy, git, an internal error). */
 export const ERROR_NEXT =

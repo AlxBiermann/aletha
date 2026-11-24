@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 285,
+  "reviewer": "omp task Ticket285.Review285",
+  "changedHash": "2a99d511cb172ec46b6cd2f0624b03ac7979edc96146241ab62040405e42667f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/electron-boundaries.ts",
+      "line": 96,
+      "summary": "The three Node built-in rules use only `dependencyTypes: [\"core\"]`, so with `options.builtInModules: { add: [\"electron\"] }` (which dependency-cruiser's docs recommend for Electron code) the good fixture's preload `require(\"electron\")` fails electron-preload-no-node (repro: exit 1) and a renderer import of `electron` is reported twice; add `pathNot: ELECTRON_MODULES` to `to` in `nodeBuiltins()`, widen `ElectronBoundaryRule` to allow it, and add a fixture or driver case with that option.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/electron-boundaries.ts",
+      "line": 86,
+      "summary": "The path rules have no `dependencyTypesNot`, so with `tsPreCompilationDeps: true` (the `depcruise --init` default for TypeScript projects and this repo's own setting) erased imports such as renderer `import type { IpcRendererEvent } from \"electron\"` or `import type { Api } from \"../preload/api\"` fail electron-renderer-no-electron and electron-renderer-no-preload (repro: 2 false errors); add `dependencyTypesNot: [\"type-only\", \"type-import\"]` to the path rules, allow it in `ElectronBoundaryRule`, and add a test for it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/electron-boundaries.ts",
+      "line": 220,
+      "summary": "A non-object layout (`electronBoundaries()`, `null`, a string) gives an issue line with an empty key (`\": Invalid input: expected object, received undefined\"`), unlike `parsePolicy`, which prints `(root)`; use `(root)` when `issue.path` is empty and add a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/depcruise-electron-preset.mjs",
+      "line": 108,
+      "summary": "Nothing shows that the reference app's `renderer` pattern in fixtures/depcruise-electron/reference.config.mjs matches anything (P5 only covers preload and main), so a typo in it would leave P4 and the driver green; add a temp-copy case where `renderer.js` gains an import such as `node:fs` and expect exactly electron-renderer-no-node.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/depcruise-electron-preset.md",
+      "line": 18,
+      "summary": "The feature map (and summary.md) say `ElectronBoundaryRule` type-checks as dependency-cruiser 18's `IConfiguration[\"forbidden\"]` entries; it does (checked with tsc in a temp copy), but no proof or test in the PR shows it, so add a type-checked consumer check outside `core` or drop the claim.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/depcruise-electron/good/src/preload/index.cjs",
+      "line": 3,
+      "summary": "The good fixture's sandboxed preload requires a relative file, which Electron's cited sandbox page says a sandboxed preload's `require` cannot load; say in its comment that it is source for a bundler (electron-vite), so the well-layered example does not contradict the rule's own source.",
+      "resolution": "fixed"
+    }
+  ]
+}

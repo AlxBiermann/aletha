@@ -1,0 +1,11 @@
+
+/Users/alexanderbiermann/Develop/trellis-worktrees/342/fixtures/eslint-plugin/test/workarounds.ts
+   4:1   error  `describe.skip` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message  trellis/no-flake-workarounds
+  10:33  error  `retry` runs a failing test again until it passes. Fix: find what differs between a passing and a failing run (shared state, order, time, a port) and remove it; keep `retry` at 0                                                                       trellis/no-flake-workarounds
+  14:27  error  `retries` runs a failing test again until it passes. Fix: find what differs between a passing and a failing run (shared state, order, time, a port) and remove it; keep `retries` at 0                                                                   trellis/no-flake-workarounds
+  17:9   error  `page.waitForTimeout` waits for a guessed duration. Fix: wait on the condition the test needs (a locator, a response, `expect.poll`)                                                                                                                     trellis/no-flake-workarounds
+  18:34  error  `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits                                                                    trellis/no-imperative-timers
+  22:1   error  `xit` switches a test off. Fix: make it pass by fixing the cause of the failure; a test that cannot run on a platform states the condition with `skipIf(<condition>)`; a test that is wrong is deleted, with the reason in the commit message            trellis/no-flake-workarounds
+
+✖ 6 problems (6 errors, 0 warnings)
+

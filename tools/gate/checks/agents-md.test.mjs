@@ -16,8 +16,18 @@ const context = {
   workflowJobs: ["gate", "protected-paths"],
   hooks: {
     files: ["stop", "command-guard"],
-    claudeSettings: '"command": "node tools/hooks/stop.mjs" … "tools/hooks/command-guard.mjs"',
-    ompHook: 'import "../../../tools/hooks/command-guard.mjs"; spawnSync("tools/hooks/stop.mjs")',
+    contents: {
+      ".claude/settings.json": JSON.stringify({
+        hooks: {
+          Stop: [{ hooks: [{ type: "command", command: "node tools/hooks/stop.mjs" }] }],
+          PreToolUse: [
+            { hooks: [{ type: "command", command: "node tools/hooks/command-guard.mjs" }] },
+          ],
+        },
+      }),
+      ".omp/hooks/pre/trellis.ts":
+        'import "../../../tools/hooks/command-guard.mjs"; spawnSync("tools/hooks/stop.mjs")',
+    },
   },
   pathExists: (path) => ["eslint.config.js", ".githooks/pre-push"].includes(path),
 };
@@ -76,17 +86,32 @@ describe("lintAgentsMd", () => {
       "| d | `nope.js` |",
     ];
     const errors = lintAgentsMd({ content: agentsMd(rows), ...context });
-    expect(errors).toHaveLength(4);
+    expect(errors).toHaveLength(6);
     expect(errors[0]).toContain("at least one");
     expect(errors[1]).toContain('unknown CI job "ci:deploy"');
-    expect(errors[2]).toContain("tools/hooks/pre-edit.mjs does not exist");
-    expect(errors[3]).toContain("`nope.js`");
+    expect(errors.slice(2, 5)).toEqual([
+      "AGENTS.md:11: hook:pre-edit: tools/hooks/pre-edit.mjs does not exist; fix: add the script or drop the token",
+      expect.stringMatching(/^AGENTS\.md:11: hook:pre-edit: \.claude\/settings\.json has no hook/),
+      expect.stringMatching(/^AGENTS\.md:11: hook:pre-edit: \.omp\/hooks\/pre\/trellis\.ts names/),
+    ]);
+    expect(errors[5]).toContain("`nope.js`");
   });
 
-  it("rejects a hook that a harness does not reference", () => {
-    const hooks = { ...context.hooks, ompHook: "" };
+  it("rejects a hook a harness names only in a comment or another key, one line per file", () => {
+    const hooks = {
+      ...context.hooks,
+      contents: {
+        ".claude/settings.json": JSON.stringify({ note: "node tools/hooks/stop.mjs" }),
+        ".omp/hooks/pre/trellis.ts":
+          "// spawnSync(\"tools/hooks/stop.mjs\")\nimport '../../../tools/hooks/command-guard.mjs';\n",
+      },
+    };
     const errors = lintAgentsMd({ content: agentsMd(validRows), ...context, hooks });
-    expect(errors.join("\n")).toContain(".omp/hooks/pre/trellis.ts does not reference stop.mjs");
+    expect(errors).toEqual([
+      'AGENTS.md:13: hook:command-guard: .claude/settings.json has no hook entry whose command runs tools/hooks/command-guard.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/command-guard.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
+      'AGENTS.md:13: hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
+      'AGENTS.md:13: hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+    ]);
   });
 
   it("requires the rules heading and table", () => {

@@ -1,0 +1,101 @@
+# Metrics
+
+K-2 (#22). Every K-2 number is aggregated from one table: one row per merged change, read from
+git alone by `trellis metrics changes [--ref <ref>] [--github <file>] [--format text|csv]` (core:
+`packages/core/src/metrics.ts`, pure; git reads: `packages/cli/src/metrics/`). It works offline
+and in any full clone. `trellis metrics summary` (below) aggregates it into daily rows;
+`trellis metrics fetch` ([GitHub snapshot](metrics-github-snapshot.md)) writes the GitHub snapshot that `--github` reads (flake rate,
+lead time and CI minutes: [Flake rate](metrics-flake-rate.md), [Lead time](metrics-lead-time.md), [CI minutes](metrics-ci-minutes.md)). The workflow `metrics` runs them once a day on `main` and keeps
+the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
+
+- **Merged change**: every first-parent commit of `--ref` (default `main`) except the root, in
+  merge order. A squash merge and a merge commit are both one first-parent commit whose diff
+  against its first parent is the whole PR; a rebase merge counts each rebased commit. `pr`: the
+  number of a subject ending in `(#<n>)` or starting with `Merge pull request #<n> from`, else
+  empty. `kind`: `revert` when `isRevertCommit` holds (subject `Revert "…"` or a body line
+  `This reverts commit <sha>`), else `change`. `merged_at`: the committer date in UTC
+  (`YYYY-MM-DDTHH:MM:SSZ`); GitHub sets it to the merge time.
+- **Revert target**, first rule that resolves: a body line `This reverts commit <sha>` naming an
+  earlier first-parent commit (full SHA or unique prefix); a body line `Reverts <owner>/<repo>#<n>`
+  (GitHub's Revert button), the latest earlier change with `pr` `<n>`; a subject `Revert "<s>"`
+  (with an optional ` (#<n>)`), the latest earlier commit whose subject is exactly `<s>`. A revert
+  none of these resolves is an **unresolved revert**. `reverted_by`: the earliest revert that
+  targets the commit and is not itself reverted, so a revert of the revert re-lands it.
+- **Evidence**: the bundles `.trellis/evidence/<N>/evidence.json` the commit adds or modifies
+  against its first parent. `yes` when at least one, read at that commit, passes
+  `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
+  `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
+  `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
+  passing bundle has a run artifact of kind `screenshot` or `video`.
+- **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
+  `change` only; unresolved reverts count reverts.
+
+CSV contract (RFC 4180: comma separator, LF line ends, a field quoted only when it holds a comma, a
+quote or a line break; header first, rows in merge order). Columns are never renamed, reordered
+or removed, only appended; an empty cell means "not measured", never zero:
+
+    merged_at,commit,pr,kind,evidence,evidence_issues,media_evidence,reverted_by,started_at,opened_at,lead_time_hours,ci_runs,ci_flaky_runs,ci_minutes,tokens
+
+Git cannot fill `started_at`, `opened_at`, `lead_time_hours`, `ci_runs`, `ci_flaky_runs` and
+`ci_minutes`: they need the GitHub API (a squash merge leaves no branch commits on `main`; CI runs
+exist only there); `tokens` has no data source (#256). They stay empty, and the text output ends
+with a `not measured:` line saying so. With `--github <file>` a snapshot fills `ci_runs` and
+`ci_flaky_runs` ([Flake rate](metrics-flake-rate.md)), `started_at`, `opened_at`, `lead_time_hours` ([Lead time](metrics-lead-time.md))
+and `ci_minutes` ([CI minutes](metrics-ci-minutes.md)); the text then ends with
+`not measured: tokens (no data source; see #256)`. Without it the output is as without a
+snapshot.
+
+Safety and determinism: the command runs only reading git commands (`rev-parse`, `config`, one
+`log`, then one `ls-tree` and one `cat-file blob` per changed bundle) with the pager, replace
+objects, signature display, external diff, textconv, fsmonitor and lazy fetch
+(`GIT_NO_LAZY_FETCH=1`) off, so it stays offline and no config of the repository it reads can
+start a program. Dates are UTC, independent of locale and time zone. A shallow clone is refused
+(its history is cut off, so every count would be wrong), and so is a partial clone (reading a
+bundle would fetch missing objects from its remote), an unknown ref and a directory outside a git
+repository.
+
+## Daily summary
+
+`trellis metrics summary [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--days <n>] [--min-sample <n>] [--github <file>] [--format text|csv|json]`
+(core: `packages/core/src/metrics-summary.ts`, pure; reader: `readSummary` from
+`packages/cli/src/metrics/index.ts`, the one function the command and `trellis level` (K-1, #23)
+call, so both see the same numbers). Defaults: ref `main`, until today in UTC, window 30, days 1,
+min-sample 1, format text.
+
+- **Rows**: one per UTC day from `until − days + 1` to `until`, oldest first; every day has its
+  row, also one without merges. The row for day `D` covers the merged changes whose `merged_at`
+  lies from `D − window + 1` 00:00:00Z to `D` 23:59:59Z, both included; a change merged after
+  `D` never counts for `D`.
+- **Counts**: `changes` (`kind` `change`) in the window; `reverted`, those of them that stand
+  reverted at the end of `D`: a revert of it merged on or before `D` that is not itself reverted
+  by then (so a revert after `D` does not count for `D`, and a re-land after `D` does not undo
+  it; `reverted_by` of the change table shows only the final state); `reverts_unresolved`,
+  unresolved reverts merged in the window; `evidence_changes` and `media_evidence_changes`,
+  changes with evidence `yes` and media evidence `yes`.
+- **Rates**: `revert_rate`, `evidence_share`, `media_evidence_share` are the count over
+  `changes`, rounded half up to four decimals from the exact fraction (computed in whole numbers).
+  A rate whose denominator is below `--min-sample` is empty, never `0`; with the default 1 that
+  is a window without changes. Later rates (`flake_rate`) apply the same minimum to their own
+  denominator, and the lead-time percentiles to `lead_time_n`.
+- **Options**: checked before git is read, each refusal naming the option: `--until` a real date
+  from 1970-01-01 on; `--window` and `--days` whole numbers from 1 to 3660; `--min-sample` a whole
+  number from 1 to 9007199254740991 (`Number.MAX_SAFE_INTEGER`); `--format` one of the three. Then
+  the refusals of `metrics changes`.
+- **Formats**, all rendered from the same computed rows: `csv` under the contract header below
+  (rules as above; rates with exactly four decimals); `json`
+  `{"schema": 1, "ref": "<full sha>", "min_sample": <n>, "rows": [...]}` with two-space indent,
+  each row keyed by the CSV columns in their order, numbers as numbers, `null` for an empty cell;
+  `text`, a block per day with each rate and its fraction, the reason of an empty rate, and one
+  `not measured:` line per empty group.
+
+CSV contract of the summary; columns are never renamed, reordered or removed, only appended:
+
+    date,window_days,changes,reverted,reverts_unresolved,revert_rate,evidence_changes,evidence_share,media_evidence_changes,media_evidence_share,ci_runs,ci_flaky_runs,flake_rate,lead_time_n,lead_time_p50_hours,lead_time_p90_hours,ci_minutes,ci_minutes_per_change,tokens_per_change
+
+The groups from `ci_runs` on are empty until a GitHub snapshot fills them: flake rate (`ci_runs`,
+`ci_flaky_runs`, `flake_rate`; [Flake rate](metrics-flake-rate.md)), lead time (`lead_time_n`,
+`lead_time_p50_hours`, `lead_time_p90_hours`; [Lead time](metrics-lead-time.md)) and CI minutes (`ci_minutes`,
+`ci_minutes_per_change`; [CI minutes](metrics-ci-minutes.md)), each filled with `--github`; `tokens_per_change`
+has no data source (#256). A ticket that fills a group sets its columns in `summaryRows`, its
+decimals in `SUMMARY_DECIMALS`, and its text line in place of the `not measured:` line
+(`SNAPSHOT_LINES` for a group a snapshot fills).

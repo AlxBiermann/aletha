@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 343,
+  "reviewer": "omp task Ticket343.Review343",
+  "changedHash": "bb1d8e85e041140529a3b78a2c77b12c15539cc578a464352ee6a20a6b0eceba",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/343/summary.md",
+      "line": 24,
+      "summary": "The merge bullet names only `src/hook/reason.ts`, a partial path, as differing from the bundle's source. In fact `packages/core/src/stop-guard.ts`, `gate-config.ts` and `packages/cli/src/hook/stop.ts` differ too. Say \"this ticket's hook and guard sources differ from `tools/vendor/trellis.mjs` until #346\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/features/hook-stop.md",
+      "line": 37,
+      "summary": "The map still says (`stopNext` of `packages/core/src/gate-config.ts` …), but this branch moved `stopNext` to `packages/core/src/stop-guard.ts`; change the path (the ticket requires the maps to match the code).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 255,
+      "summary": "The new `StopConfig` type export has no importer anywhere (checklist 14); remove it from the index or use it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/stop-guard.ts",
+      "line": 33,
+      "summary": "`stopText` repeats the \"must not be blank\" and NUL-byte rules of `text` in `gate-config.ts:21` (checklist 13); keep one definition, e.g. define `text` in `stop-guard.ts` and import it into `gate-config.ts`.",
+      "resolution": "wontfix: gate-config.ts imports the stop schema from stop-guard.ts, so importing its `text` back would be a cycle, and moving that generic helper into stop-guard.ts would put it under the wrong owner"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/gate-run.md",
+      "line": 3,
+      "summary": "`gate-run` now documents the `stop` schema, which lives in `packages/core/src/stop-guard.ts`, but its `covers:` list only `gate-config*` and `cli/src/gate/run*`; add `packages/core/src/stop-guard*` so a schema change there flags this map for drift too.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/features/hook-stop.md",
+      "line": 224,
+      "summary": "\"the saved state keeps `\"handoff\": false`\" is wrong when the block the harness overrides is itself the hand-over round (e.g. a cap of 2 with `rounds` 3): the hook still ran and saved `handoff: true`. It does no harm because the next fresh stop restarts the count; reword to say only that.",
+      "resolution": "fixed"
+    }
+  ]
+}

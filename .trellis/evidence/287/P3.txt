@@ -1,0 +1,138 @@
+## control: the sources need type stripping
+$ node --no-experimental-strip-types -e <import packages/eslint-plugin/src/index.ts>
+ERR_UNKNOWN_FILE_EXTENSION
+exit 1
+
+## the source plugin's exports
+$ node --input-type=module -e <import packages/eslint-plugin/src/index.ts>
+{"meta":{"name":"@trellis/eslint-plugin","version":"0.0.0"},"rules":["no-comments","no-imperative-timers","no-unsafe-web-preferences","no-use-effect"],"configs":{"node":{"keys":["name","plugins","rules"],"name":"trellis/node","rules":{"trellis/no-comments":"error","trellis/no-imperative-timers":"error"},"registersItself":true},"react":{"keys":["name","plugins","rules"],"name":"trellis/react","rules":{"trellis/no-use-effect":"error"},"registersItself":true},"electron":{"keys":["name","plugins","rules"],"name":"trellis/changed","rules":{"trellis/no-unsafe-web-preferences":"error"},"registersItself":true}}}
+exit 0
+
+## the bundle's exports, no type stripping
+$ node --no-experimental-strip-types --input-type=module -e <import tools/vendor/eslint-plugin.mjs>
+{"meta":{"name":"@trellis/eslint-plugin","version":"0.0.0"},"rules":["no-comments","no-imperative-timers","no-unsafe-web-preferences","no-use-effect"],"configs":{"node":{"keys":["name","plugins","rules"],"name":"trellis/node","rules":{"trellis/no-comments":"error","trellis/no-imperative-timers":"error"},"registersItself":true},"react":{"keys":["name","plugins","rules"],"name":"trellis/react","rules":{"trellis/no-use-effect":"error"},"registersItself":true},"electron":{"keys":["name","plugins","rules"],"name":"trellis/electron","rules":{"trellis/no-unsafe-web-preferences":"error"},"registersItself":true}}}
+exit 0
+
+## fixtures/eslint-plugin/node/clean.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/node/clean.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/node/comments.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/comments.ts
+2:1-2:33 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+5:1-5:59 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+7:31-7:49 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+exit 1
+
+## fixtures/eslint-plugin/node/comments.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/comments.ts
+2:1-2:33 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+5:1-5:59 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+7:31-7:49 2 trellis/no-comments comment Comments drift from the code they describe. Fix: say it in code (a clearer name, an extracted function, a type, or a test that pins the behaviour); put a tool setting in the tool's config; record the reason for a decision in the commit message or the architecture doc.
+exit 1
+
+## fixtures/eslint-plugin/node/timers.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10-1:29 2 trellis/no-imperative-timers imperativeTimer `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+2:8-2:19 2 trellis/no-imperative-timers imperativeTimer `timers` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+7:18-7:29 2 trellis/no-imperative-timers imperativeTimer `setInterval` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+16:3-16:24 2 trellis/no-imperative-timers imperativeTimer `globalThis.setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+exit 1
+
+## fixtures/eslint-plugin/node/timers.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/node-preset.config.mjs --format json fixtures/eslint-plugin/node/timers.ts
+1:10-1:29 2 trellis/no-imperative-timers imperativeTimer `setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+2:8-2:19 2 trellis/no-imperative-timers imperativeTimer `timers` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+7:18-7:29 2 trellis/no-imperative-timers imperativeTimer `setInterval` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+16:3-16:24 2 trellis/no-imperative-timers imperativeTimer `globalThis.setTimeout` waits for a guessed duration. Fix: wait on the event, promise or callback that signals completion; for a deadline, pass `AbortSignal.timeout(ms)` to the call that waits.
+exit 1
+
+## fixtures/eslint-plugin/react/clean.tsx with the source plugin
+$ node eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/clean.tsx
+
+exit 0
+
+## fixtures/eslint-plugin/react/clean.tsx with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs --format json fixtures/eslint-plugin/react/clean.tsx
+
+exit 0
+
+## fixtures/eslint-plugin/react/effects.jsx with the source plugin
+$ node eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.jsx
+3:10-3:28 2 trellis/no-use-effect effect `useInsertionEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+7:3-7:12 2 trellis/no-use-effect effect `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+14:3-14:17 2 trellis/no-use-effect effect `useLayoutEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+21:3-21:27 2 trellis/no-use-effect effect `React.useInsertionEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+27:9-27:28 2 trellis/no-use-effect effect `React.useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+exit 1
+
+## fixtures/eslint-plugin/react/effects.jsx with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.jsx
+3:10-3:28 2 trellis/no-use-effect effect `useInsertionEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+7:3-7:12 2 trellis/no-use-effect effect `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+14:3-14:17 2 trellis/no-use-effect effect `useLayoutEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+21:3-21:27 2 trellis/no-use-effect effect `React.useInsertionEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+27:9-27:28 2 trellis/no-use-effect effect `React.useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+exit 1
+
+## fixtures/eslint-plugin/react/effects.tsx with the source plugin
+$ node eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.tsx
+5:1-5:23 2 trellis/no-use-effect effect `react` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+9:14-9:23 2 trellis/no-use-effect effect `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+12:3-12:23 2 trellis/no-use-effect effect `R.useLayoutEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+25:3-25:14 2 trellis/no-use-effect effect `R.useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+exit 1
+
+## fixtures/eslint-plugin/react/effects.tsx with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs --format json fixtures/eslint-plugin/react/effects.tsx
+5:1-5:23 2 trellis/no-use-effect effect `react` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+9:14-9:23 2 trellis/no-use-effect effect `useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+12:3-12:23 2 trellis/no-use-effect effect `R.useLayoutEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+25:3-25:14 2 trellis/no-use-effect effect `R.useEffect` syncs a component with the outside world after render. Fix: compute the value during render, do the work in the event handler that causes it, or call a hook of the framework layer (for example `useSyncExternalStore` for a subscription, the router's loader for data); only files your ESLint config exempts from `trellis/no-use-effect` call effects.
+exit 1
+
+## fixtures/eslint-plugin/react/framework/use-dark-mode.jsx with the source plugin
+$ node eslint --config fixtures/eslint-plugin/react-preset.config.mjs --format json fixtures/eslint-plugin/react/framework/use-dark-mode.jsx
+
+exit 0
+
+## fixtures/eslint-plugin/react/framework/use-dark-mode.jsx with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/react-preset.config.mjs --format json fixtures/eslint-plugin/react/framework/use-dark-mode.jsx
+
+exit 0
+
+## fixtures/eslint-plugin/electron/clean.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/electron/clean.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/clean.ts
+
+exit 0
+
+## fixtures/eslint-plugin/electron/main.ts with the source plugin
+$ node eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/main.ts
+10:7-10:28 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.nodeIntegration` is not `false`: the page can call Node, so any script it runs can read files and start programs, and the sandbox goes off with it. Fix: remove the option or set it to `false` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+11:7-11:31 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.contextIsolation` is not `true`: the page shares the preload script's context and reaches the Electron APIs it holds. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+16:18-16:32 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.sandbox` is not `true`: the renderer runs outside the operating system's sandbox and its preload script gets Node. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+23:44-23:73 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.webSecurity` is not `true`: the same-origin policy is off and an https page may run code loaded over http. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+32:52-32:88 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.nodeIntegrationInSubFrames` is not `false`: iframes and child windows get Node and run the preload script. Fix: remove the option or set it to `false` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+exit 1
+
+## fixtures/eslint-plugin/electron/main.ts with the bundle, no type stripping
+$ node --no-experimental-strip-types eslint --config fixtures/eslint-plugin-bundle/electron-preset.config.mjs --format json fixtures/eslint-plugin/electron/main.ts
+10:7-10:28 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.nodeIntegration` is not `false`: the page can call Node, so any script it runs can read files and start programs, and the sandbox goes off with it. Fix: remove the option or set it to `false` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+11:7-11:31 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.contextIsolation` is not `true`: the page shares the preload script's context and reaches the Electron APIs it holds. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+16:18-16:32 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.sandbox` is not `true`: the renderer runs outside the operating system's sandbox and its preload script gets Node. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+23:44-23:73 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.webSecurity` is not `true`: the same-origin policy is off and an https page may run code loaded over http. Fix: remove the option or set it to `true` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+32:52-32:88 2 trellis/no-unsafe-web-preferences unsafe `webPreferences.nodeIntegrationInSubFrames` is not `false`: iframes and child windows get Node and run the preload script. Fix: remove the option or set it to `false` (Electron's default), and give the renderer only what it needs through `contextBridge.exposeInMainWorld` in the preload script, backed by `ipcMain.handle` in the main process.
+exit 1
+
+✖ exports: the bundle's differ from the source's

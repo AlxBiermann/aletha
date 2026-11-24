@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 229,
+  "reviewer": "omp task Ticket229.Review229",
+  "changedHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/evidence.mjs",
+      "line": 33,
+      "summary": "checkRuns computes bundlePath(issue) twice per run (in `where` and in the storedRunRefusals call); compute the file once before the loop and use it for both.",
+      "resolution": "wontfix: a pure string join per run; not worth another review round"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/run.mjs",
+      "line": 195,
+      "summary": "The evidence check's fix line still offers `node tools/evidence.mjs rerun`, which now refuses a suite-running run; the per-run refusal line already names the re-capture, so a later ticket could say that rerun does not fix a refused run.",
+      "resolution": "wontfix: the file is outside this ticket's Scope (it overlapped #281) and each refusal line names the exact re-capture"
+    }
+  ]
+}

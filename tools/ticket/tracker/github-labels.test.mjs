@@ -40,9 +40,12 @@ afterEach(() => stub?.restore());
 
 describe("github-labels adapter", () => {
   let labels;
+  let pauses;
   beforeEach(() => {
     stub = installStubGh(trackerWorld());
     labels = trackerFor(trackerPolicy("github-labels"));
+    pauses = [];
+    labels.sleep = (ms) => pauses.push(ms);
   });
 
   it("a status change adds the new label before it removes the others", () => {
@@ -65,18 +68,102 @@ describe("github-labels adapter", () => {
     expect(labels.items().map((item) => item.number)).toEqual([1, 2, 3, 4]);
   });
 
-  it("two status labels refuse every read, naming the issue, until a write repairs them", () => {
+  it("two status labels refuse every read, naming the issue, after 4 reads over 9 s, until a write repairs them", () => {
     stub.edit((s) => s.issues[2].labels.push("status:in-review"));
     const listed = refusal(() => labels.items());
     expect(listed.message).toContain("#2: 2 status labels (status:in-progress, status:in-review)");
+    expect(listed.message).toContain("seen on 4 reads over 9 s");
     expect(listed.next).toContain(
       "gh issue edit 2 -R example/app --remove-label <one of status:in-progress, status:in-review>",
     );
     expect(listed.next).toContain("ship and block finish their own ticket's change when run again");
-    expect(refusal(() => labels.item(2)).message).toContain("#2: 2 status labels");
+    expect(stub.calls()).toEqual(Array(4).fill("issue list"));
+    expect(pauses).toEqual([3000, 3000, 3000]);
+    const viewed = refusal(() => labels.item(2));
+    expect(viewed.message).toContain("#2: 2 status labels (status:in-progress, status:in-review)");
+    expect(viewed.message).toContain("seen on 4 reads over 9 s");
+    expect(stub.calls().slice(4)).toEqual(Array(4).fill("issue view"));
+    expect(pauses).toEqual(Array(6).fill(3000));
     labels.ensureStatus(2, url(2), labels.option("Status", "In review"));
     expect(labels.item(2).status).toBe("In review");
     expect(stub.state().issues[2].labels).toEqual(["priority:p0", "size:m", "status:in-review"]);
+  });
+
+  it("a status change in flight is read again once and returns the new status (#314)", () => {
+    // Another process's `set`: its POST landed, its DELETE lands after this process's first read.
+    stub.edit((s) => {
+      s.issues[1].labels.push("status:in-progress");
+      s.labelGoes = { number: 1, label: "status:ready", after: 1 };
+    });
+    const listed = labels.items().find((item) => item.number === 1);
+    expect(listed).toMatchObject({ status: "In progress", priority: "P1", size: "S" });
+    expect(listed.ref.labels).not.toContain("status:ready");
+    expect(stub.calls()).toEqual(["issue list", "issue list"]);
+    expect(pauses).toEqual([3000]);
+    stub.edit((s) => {
+      s.issues[4].labels.push("status:in-progress");
+      s.labelGoes = { number: 4, label: "status:ready", after: 1 };
+    });
+    const viewed = labels.item(4);
+    expect(viewed.status).toBe("In progress");
+    expect(viewed.ref.labels).toEqual(["priority:p0", "size:xs", "status:in-progress"]);
+    expect(stub.calls().slice(2)).toEqual(["issue view", "issue view"]);
+    expect(pauses).toEqual([3000, 3000]);
+  });
+
+  it("a status change in flight that clears on the last read passes; one more read is not made", () => {
+    stub.edit((s) => {
+      s.issues[4].labels.push("status:in-progress");
+      s.labelGoes = { number: 4, label: "status:ready", after: 3 };
+    });
+    expect(labels.item(4).status).toBe("In progress");
+    expect(stub.calls()).toEqual(Array(4).fill("issue view"));
+    expect(pauses).toEqual([3000, 3000, 3000]);
+  });
+
+  it("three labels of a dimension, an unknown label, or a pair next to another problem: refuses without reading again", () => {
+    const cases = [
+      [["status:ready", "status:in-progress", "status:in-review"], "#4: 3 status labels"],
+      [
+        ["status:sideways", "priority:p0"],
+        "#4: status:sideways is not a status of the label model",
+      ],
+      [["status:ready", "status:sideways"], "#4: 2 status labels (status:ready, status:sideways)"],
+      [
+        ["status:ready", "status:in-review", "size:xxl"],
+        "#4: 2 status labels (status:ready, status:in-review); size:xxl is not a size of the label model",
+      ],
+    ];
+    for (const [issueLabels, problem] of cases) {
+      const before = stub.calls().length;
+      stub.edit((s) => (s.issues[4].labels = issueLabels));
+      const refused = refusal(() => labels.items());
+      expect(refused.message).toContain(problem);
+      expect(refused.message).not.toContain("seen on");
+      expect(stub.calls().slice(before)).toEqual(["issue list"]);
+    }
+    expect(pauses).toEqual([]);
+  });
+
+  it("a pair on one issue next to an unknown label on another refuses without reading again", () => {
+    stub.edit((s) => {
+      s.issues[2].labels.push("status:in-review");
+      s.issues[4].labels = ["priority:p9"];
+    });
+    const refused = refusal(() => labels.items());
+    expect(refused.message).toContain("#2: 2 status labels");
+    expect(refused.message).toContain("#4: priority:p9 is not a priority of the label model");
+    expect(stub.calls()).toEqual(["issue list"]);
+    expect(pauses).toEqual([]);
+  });
+
+  it("a refusal says seen on N reads only when every problem left is a pair", () => {
+    const issue = (problems, pairs) => ({ number: 4, problems, involved: ["status:ready"], pairs });
+    const pair = issue(["2 status labels (status:ready, status:in-review)"], 1);
+    const three = issue(["3 status labels (status:ready, status:in-review, status:done)"], 0);
+    expect(labels.broken([pair], 4).message).toContain(", seen on 4 reads over 9 s:");
+    expect(labels.broken([pair], 1).message).not.toContain("seen on");
+    expect(labels.broken([three], 2).message).not.toContain("seen on");
   });
 
   it("a label of a dimension the model does not know is refused, naming it", () => {

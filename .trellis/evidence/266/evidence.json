@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 266,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The audit job audits each fixture the discover job lists",
+      "command": "awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f' .github/workflows/fixtures.yml | grep -q '^    needs: discover$' && awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f' .github/workflows/fixtures.yml | grep -qF 'fixture: ${{ fromJSON(needs.discover.outputs.fixtures) }}' && awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f' .github/workflows/fixtures.yml | grep -qF 'pnpm --dir \"fixtures/reference/$FIXTURE\" audit --audit-level high'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/266/P1.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P2",
+      "claim": "The audit job installs nothing, caches nothing, holds no token and has no continue-on-error",
+      "command": "awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f' .github/workflows/fixtures.yml | grep -En ' install|GH_TOKEN|github\\.token|cache:|: write|continue-on-error'",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/266/P2.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P3",
+      "claim": "The audit step passes a clean report",
+      "command": "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f && /^        run: \\|$/{r=1;next} r && !/^          /{r=0} r{sub(/^          /,\"\");print}' .github/workflows/fixtures.yml > \"$d/audit.sh\"; printf '#!/bin/sh\\necho \"No known vulnerabilities found\"\\n' > \"$d/pnpm\"; chmod +x \"$d/pnpm\"; PATH=\"$d:$PATH\" FIXTURE=probe RUNNER_TEMP=\"$d\" bash -eo pipefail \"$d/audit.sh\"",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/266/P3.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P4",
+      "claim": "The audit step is red on a high advisory, names the fixture and repeats the counts",
+      "command": "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f && /^        run: \\|$/{r=1;next} r && !/^          /{r=0} r{sub(/^          /,\"\");print}' .github/workflows/fixtures.yml > \"$d/audit.sh\"; printf '#!/bin/sh\\necho \"Severity: 1 high\"\\nexit 1\\n' > \"$d/pnpm\"; chmod +x \"$d/pnpm\"; PATH=\"$d:$PATH\" FIXTURE=probe RUNNER_TEMP=\"$d\" bash -eo pipefail \"$d/audit.sh\"",
+      "expectExit": 1,
+      "expectOutput": "^::error::fixture probe: .*Severity: 1 high",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/266/P4.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P5",
+      "claim": "The audit step fails closed on exit 0 without a summary line",
+      "command": "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f && /^        run: \\|$/{r=1;next} r && !/^          /{r=0} r{sub(/^          /,\"\");print}' .github/workflows/fixtures.yml > \"$d/audit.sh\"; printf '#!/bin/sh\\nexit 0\\n' > \"$d/pnpm\"; chmod +x \"$d/pnpm\"; PATH=\"$d:$PATH\" FIXTURE=probe RUNNER_TEMP=\"$d\" bash -eo pipefail \"$d/audit.sh\"",
+      "expectExit": 1,
+      "expectOutput": "^::error::fixture probe: .*summary line",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/266/P5.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P6",
+      "claim": "An unreachable endpoint is red without a finding",
+      "command": "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; awk '/^  audit:$/{f=1;next} /^  [a-z][a-z-]*:$/{f=0} f && /^        run: \\|$/{r=1;next} r && !/^          /{r=0} r{sub(/^          /,\"\");print}' .github/workflows/fixtures.yml > \"$d/audit.sh\"; printf '#!/bin/sh\\necho \"[ERROR] fetch failed\"\\nexit 1\\n' > \"$d/pnpm\"; chmod +x \"$d/pnpm\"; PATH=\"$d:$PATH\" FIXTURE=probe RUNNER_TEMP=\"$d\" bash -eo pipefail \"$d/audit.sh\"",
+      "expectExit": 1,
+      "expectOutput": "^::error::fixture probe: pnpm audit exited 1 without a report, so no finding",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/266/P6.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/266/P7.txt",
+      "sourceHash": "30a22e3eeeab8f3102f5b3c00392b267ad9a03c232d73244de94abdac8acb634",
+      "changeHash": "b1d07d9a959ec1fc8cedcd7287aa444fa03d272010fc0ce58663bf229d1002e2"
+    }
+  ]
+}

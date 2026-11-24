@@ -36,7 +36,7 @@ describe("trellis policy check", () => {
   });
 
   it("rejects a policy without protectedPaths and names the key", () => {
-    const fixture = "packages/cli/fixtures/policy-no-protected-paths.json";
+    const fixture = "fixtures/policy/invalid/.trellis/policy.json";
     const { code, out } = trellis("policy", "check", fixture);
     expect(code).toBe(1);
     expect(out).toContain(`policy invalid: ${fixture}`);

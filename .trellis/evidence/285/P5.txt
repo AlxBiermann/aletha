@@ -1,0 +1,5 @@
+
+  error electron-preload-no-main: fixtures/reference/electron/preload.cjs → fixtures/reference/electron/main.js
+
+x 1 dependency violations (1 errors, 0 warnings). 5 modules, 4 dependencies cruised.
+

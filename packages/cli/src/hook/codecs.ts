@@ -84,8 +84,8 @@ const claude: StopCodec = {
 };
 
 /**
- * omp, through the extension that calls the hook from its `session_stop` handler
- * (`.omp/hooks/pre/trellis.ts`, the contract of Stage 0's `stop.mjs --harness omp`):
+ * omp, through the extension that calls the hook from its `session_stop` handler (in this repo
+ * `.omp/hooks/pre/trellis.ts`, through its launcher `tools/hooks/stop.mjs --harness omp`):
  * `{"block":true,"reason":…}` or `{"block":false}`.
  */
 const omp: StopCodec = {

@@ -1,0 +1,3 @@
+rest sibling: exit 1
+'_omitted' is assigned a value but never used
+Reflect.deleteProperty and Object.fromEntries: exit 0

@@ -1,0 +1,6 @@
+fresh red: block
+active red: block
+active same red: allow
+blocked marker: allow
+green: allow
+exits: 0 0 0 0 0

@@ -1,0 +1,171 @@
+// The omp extension `.omp/hooks/pre/trellis.ts` as omp loads it: its handlers registered on a fake
+// `pi`, run against temp git repos. The stop launcher judges its own checkout, so each repo holds
+// copies of the extension, the launcher and the vendored bundle; the bundle's `hook stop` runs for
+// real over the repo's own `.trellis/gate.json`.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { POLICY_FILE, loadPolicy } from "../lib/policy.mjs";
+import { ROOT } from "../lib/sh.mjs";
+import { BUNDLE } from "../promote.mjs";
+
+const LAUNCHER = "tools/hooks/stop.mjs";
+const COPIED = [
+  ".omp/hooks/pre/trellis.ts",
+  LAUNCHER,
+  "tools/hooks/command-guard.mjs",
+  "tools/lib/bundle.mjs",
+  "tools/lib/sh.mjs",
+  "tools/promote.mjs",
+  BUNDLE,
+  POLICY_FILE,
+];
+const STATE = ".trellis/.cache/stop-state.json";
+const SESSION = "omp-session-1";
+const NEXT = "Fix it, then ship #{issue}.";
+const ISSUE = 7;
+const TICKET_BRANCH = `${loadPolicy().branchPrefix}${String(ISSUE)}-probe`;
+const GIT_ENV = {
+  GIT_AUTHOR_NAME: "trellis-test",
+  GIT_AUTHOR_EMAIL: "test@trellis.invalid",
+  GIT_COMMITTER_NAME: "trellis-test",
+  GIT_COMMITTER_EMAIL: "test@trellis.invalid",
+};
+
+// The extension spawns the launcher with this process's environment: no inherited git variable
+// may point the bundle's git at another repository.
+const inherited = {};
+beforeAll(() => {
+  for (const key of Object.keys(process.env).filter((name) => name.startsWith("GIT_"))) {
+    inherited[key] = process.env[key];
+    delete process.env[key];
+  }
+});
+afterAll(() => {
+  Object.assign(process.env, inherited);
+});
+
+let root;
+afterEach(() => {
+  if (root) rmSync(root, { recursive: true, force: true });
+  root = undefined;
+});
+
+function git(...args) {
+  const result = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, ...GIT_ENV },
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+/** Writes a gate config whose only check runs `command`, with this test's `stop.next`. */
+function gateConfig(command) {
+  const config = {
+    schema: 1,
+    budgetSeconds: 60,
+    checks: [{ id: "probe", phase: "static", run: command }],
+    stop: { next: NEXT },
+  };
+  writeFileSync(join(root, ".trellis/gate.json"), `${JSON.stringify(config)}\n`);
+}
+
+/**
+ * A repo with the copied files and a gate whose check runs `command`, committed on `main` (also
+ * its `origin/main`), checked out on `branch`; the handlers of its copied extension.
+ */
+async function repo({ command = "false", branch = TICKET_BRANCH, omit = [] } = {}) {
+  root = mkdtempSync(join(tmpdir(), "trellis-omp-"));
+  for (const file of COPIED.filter((path) => !omit.includes(path))) {
+    mkdirSync(join(root, dirname(file)), { recursive: true });
+    copyFileSync(join(ROOT, file), join(root, file));
+  }
+  gateConfig(command);
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "probe");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  if (branch !== "main") git("checkout", "-q", "-b", branch);
+  const handlers = {};
+  const pi = { on: (event, handler) => (handlers[event] = handler) };
+  const extension = await import(pathToFileURL(join(root, ".omp/hooks/pre/trellis.ts")).href);
+  extension.default(pi);
+  return handlers;
+}
+
+const ctx = () => ({ cwd: root, sessionManager: { getSessionId: () => SESSION } });
+const stop = (handlers, active) => handlers.session_stop({ stop_hook_active: active }, ctx());
+
+describe("session_stop", () => {
+  it("holds a red ticket branch with the report and the configured next step", async () => {
+    const handlers = await repo();
+    const result = stop(handlers, false);
+    expect(result).toEqual({ continue: true, additionalContext: expect.any(String) });
+    expect(result.additionalContext).toMatch(/^✖ probe\n/);
+    expect(result.additionalContext).toMatch(/gate: RED \(probe\)\n\nFix it, then ship #7\.$/);
+    const state = JSON.parse(readFileSync(join(root, STATE), "utf8"));
+    expect(state).toEqual({ session: SESSION, hash: null, blocks: 1, handoff: false });
+  });
+
+  it("lets a session go off a ticket branch, with the blocked marker, and on a green gate", async () => {
+    expect(stop(await repo({ branch: "main" }), false)).toBeUndefined();
+    rmSync(root, { recursive: true, force: true });
+
+    const blocked = await repo();
+    mkdirSync(join(root, ".trellis/.cache"), { recursive: true });
+    writeFileSync(join(root, `.trellis/.cache/blocked-${String(ISSUE)}`), "");
+    expect(stop(blocked, false)).toBeUndefined();
+    rmSync(root, { recursive: true, force: true });
+
+    const green = await repo({ command: "true" });
+    expect(stop(green, false)).toBeUndefined();
+    expect(existsSync(join(root, STATE))).toBe(false);
+  });
+
+  it("hands over on the third red stop and releases the fourth", async () => {
+    const handlers = await repo();
+    expect(stop(handlers, false)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
+    expect(stop(handlers, true)?.additionalContext).toMatch(/\n\nFix it, then ship #7\.$/);
+    expect(stop(handlers, true)?.additionalContext).toMatch(
+      /\n\nRound 3 and the gate is still red: stop fixing\. Hand over to a human: .*`\.trellis\/\.cache\/blocked-7` lets the session stop\)\.$/,
+    );
+    expect(stop(handlers, true)).toBeUndefined();
+    expect(existsSync(join(root, STATE))).toBe(false);
+  });
+
+  it("holds a fresh stop when the checkout has no bundle, and lets the continuation go", async () => {
+    const handlers = await repo({ omit: [BUNDLE] });
+    const result = stop(handlers, false);
+    expect(result?.continue).toBe(true);
+    expect(result?.additionalContext).toContain(
+      "tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs`",
+    );
+    expect(stop(handlers, true)).toBeUndefined();
+  });
+
+  it("holds a fresh stop itself when the launcher gives no verdict, and lets the continuation go", async () => {
+    const handlers = await repo({ omit: [LAUNCHER] });
+    const result = stop(handlers, false);
+    expect(result?.continue).toBe(true);
+    expect(result?.additionalContext).toMatch(
+      /^The Trellis stop gate \(tools\/hooks\/stop\.mjs\) gave no verdict: exit 1\n[\s\S]*Cannot find module/,
+    );
+    expect(stop(handlers, true)).toBeUndefined();
+  });
+});
+
+describe("tool_call", () => {
+  it("still blocks a force-push and lets other commands run", async () => {
+    const handlers = await repo({ branch: "main" });
+    const push = { toolName: "bash", input: { command: "git push --force origin main" } };
+    expect(handlers.tool_call(push)).toEqual({ block: true, reason: expect.any(String) });
+    expect(
+      handlers.tool_call({ toolName: "bash", input: { command: "git status" } }),
+    ).toBeUndefined();
+  });
+});

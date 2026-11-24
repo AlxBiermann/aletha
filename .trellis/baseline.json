@@ -39,7 +39,7 @@
       "max-depth": 1
     },
     "tools/gate/checks/agents-md.mjs": {
-      "complexity": 2
+      "complexity": 1
     },
     "tools/gate/checks/corrections.mjs": {
       "complexity": 1
@@ -58,9 +58,6 @@
       "max-depth": 9,
       "max-lines": 1,
       "max-lines-per-function": 1
-    },
-    "tools/hooks/stop.mjs": {
-      "complexity": 1
     },
     "tools/lib/evidence-bundle.mjs": {
       "complexity": 2

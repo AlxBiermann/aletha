@@ -137,6 +137,11 @@
       "why": "the policy"
     },
     {
+      "file": ".trellis/gate.json",
+      "needs": ".trellis/gate.json",
+      "why": "the gate config, protected by name although it is outside agentPaths anyway"
+    },
+    {
       "file": ".trellis/corrections.jsonl",
       "needs": null,
       "why": "the correction queue"
@@ -210,6 +215,21 @@
       "file": ".agents/skills/work-ticket/references/feature.md",
       "needs": null,
       "why": "a skill reference"
+    },
+    {
+      "file": ".agents/skills/correct/references/triage.md",
+      "needs": null,
+      "why": "another skill's reference: it instructs, it does not judge"
+    },
+    {
+      "file": ".agents/skills/review-pr/references/checklist.md",
+      "needs": ".agents/skills/review-pr/references/**",
+      "why": "the reviewer's checklist: a protected name inside agentPaths stays protected (#344)"
+    },
+    {
+      "file": ".agents/skills/Review-pr/references/checklist.md",
+      "needs": ".agents/skills/review-pr/references/**",
+      "why": "a case variant of the checklist: protected patterns ignore case; CODEOWNERS leaves it unowned (#141)"
     },
     {
       "file": ".agents/skills/verify-trellis/assets/x.png",

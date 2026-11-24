@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   cpSync,
@@ -11,11 +12,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { STOP_STATE_PATH } from "@trellis/core";
+import { STOP_STATE_PATH, normalizeReport } from "@trellis/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
-import { POLICY_NEXT, ticketNext } from "./reason.ts";
+import { ERROR_NEXT, LAST_ROUND, POLICY_NEXT, ticketHandoff, ticketNext } from "./reason.ts";
 import { stopHook } from "./stop.ts";
 import type { GateRunner, StopHookOptions } from "./stop.ts";
 
@@ -222,7 +223,7 @@ describe("hook stop: the case table", () => {
       const { reason } = await stop(dir, FRESH, red);
       expect(reason).toBe(`${RED_REPORT}\n\n${ticketNext(7)}`);
       expect(reason).toContain("`.trellis/.cache/blocked-7` lets the session stop");
-      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1, handoff: false });
     },
   );
 
@@ -271,8 +272,9 @@ describe("hook stop: the case table", () => {
     expect(shown).toHaveLength(60);
     expect(shown.slice(-2)).toEqual(["… 41 more lines", "gate: RED (x)"]);
     expect((await stop(dir, ACTIVE, long("a"))).reason).toBe(reason);
-    // Line 99 differs, past the cap: progress, so the next continuation still blocks.
-    expect((await stop(dir, ACTIVE, long("b"))).reason).toBe(reason);
+    // Line 99 differs, past the cap: progress, so this is the third round, not a repeat.
+    const third = (await stop(dir, ACTIVE, long("b"))).reason;
+    expect(third).toBe(`${(reason ?? "").split("\n\n")[0] ?? ""}\n\n${ticketHandoff(7, 3)}`);
     expect((await stop(dir, ACTIVE, long("b"))).stdout).toBe("");
   });
 
@@ -300,15 +302,20 @@ describe("hook stop: the case table", () => {
     expect(reason).toMatch(/^hook stop: the working directory is not in a git work tree \(.+\)/);
   });
 
-  it("reports an internal error as a block, then the loop guard releases it", SLOW, async () => {
-    const dir = repo();
-    const crash: GateRunner = () => Promise.reject(new Error("boom"));
-    const first = await stop(dir, FRESH, crash);
-    expect(first.reason).toMatch(/^hook stop: internal error: boom\n\n/);
-    expect((await stop(dir, ACTIVE, crash)).reason).toBe(first.reason);
-    expect((await stop(dir, ACTIVE, crash)).stdout).toBe("");
-    expect(existsSync(statePath(dir))).toBe(false);
-  });
+  it(
+    "reports an internal error as a block; the last round says the next stop goes through",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const crash: GateRunner = () => Promise.reject(new Error("boom"));
+      const first = await stop(dir, FRESH, crash);
+      expect(first.reason).toBe(`hook stop: internal error: boom\n\n${ERROR_NEXT}`);
+      expect((await stop(dir, ACTIVE, crash)).reason).toBe(first.reason);
+      expect((await stop(dir, ACTIVE, crash)).reason).toBe(`${first.reason ?? ""} ${LAST_ROUND}`);
+      expect((await stop(dir, ACTIVE, crash)).stdout).toBe("");
+      expect(existsSync(statePath(dir))).toBe(false);
+    },
+  );
 
   it(
     "reads empty stdin and invalid JSON as {}: a fresh stop when no state is saved",
@@ -316,7 +323,7 @@ describe("hook stop: the case table", () => {
     async () => {
       const dir = repo();
       expect((await stop(dir, "", red)).reason).toContain("gate: RED (x)");
-      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1, handoff: false });
       rmSync(statePath(dir));
       expect((await stop(dir, "{not json", red)).reason).toContain("gate: RED (x)");
     },
@@ -328,7 +335,7 @@ describe("hook stop: the case table", () => {
     for (const content of ["garbage", '{"session":null,"hash":"h","blocks":-1}']) {
       writeFileSync(statePath(dir), content);
       expect((await stop(dir, "{}", red)).reason).toContain("gate: RED (x)");
-      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1, handoff: false });
     }
   });
 
@@ -351,7 +358,9 @@ describe("hook stop: the case table", () => {
 
 describe("hook stop: cursor and codex", () => {
   const REASON = `${RED_REPORT}\n\n${ticketNext(7)}`;
+  const HANDOFF = `${RED_REPORT}\n\n${ticketHandoff(7, 3)}`;
   const followup = `${JSON.stringify({ followup_message: REASON })}\n`;
+  const handOver = `${JSON.stringify({ followup_message: HANDOFF })}\n`;
   const continueWith = `${JSON.stringify({ decision: "block", reason: REASON })}\n`;
   const cursorStop = (fields: Record<string, unknown>) => documented("cursor-stop.json", fields);
   const codexStop = (active: boolean) =>
@@ -362,14 +371,20 @@ describe("hook stop: cursor and codex", () => {
   }
 
   it(
-    "cursor: blocks a red gate with followup_message; loop_count leads to a release",
+    "cursor: blocks a red gate with followup_message; loop_count leads to a hand-over, then a release",
     SLOW,
     async () => {
       const dir = repo();
       expect(await out("cursor", dir, cursorStop({ loop_count: 0 }), red)).toBe(followup);
-      expect(readState(dir)).toEqual({ session: "conv-123", hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({
+        session: "conv-123",
+        hash: null,
+        blocks: 1,
+        handoff: false,
+      });
       expect(await out("cursor", dir, cursorStop({ loop_count: 1 }), red)).toBe(followup);
-      expect(await out("cursor", dir, cursorStop({ loop_count: 2 }), red)).toBe("{}\n");
+      expect(await out("cursor", dir, cursorStop({ loop_count: 2 }), red)).toBe(handOver);
+      expect(await out("cursor", dir, cursorStop({ loop_count: 3 }), red)).toBe("{}\n");
       expect(existsSync(statePath(dir))).toBe(false);
     },
   );
@@ -383,7 +398,12 @@ describe("hook stop: cursor and codex", () => {
       await out("cursor", dir, cursorStop({ loop_count: 1 }), red);
       // The turn ended here with a hash saved; the next turn's first stop is blocked again.
       expect(await out("cursor", dir, cursorStop({ loop_count: 0 }), red)).toBe(followup);
-      expect(readState(dir)).toEqual({ session: "conv-123", hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({
+        session: "conv-123",
+        hash: null,
+        blocks: 1,
+        handoff: false,
+      });
     },
   );
 
@@ -427,17 +447,20 @@ describe("hook stop: cursor and codex", () => {
     const stdin = '{"status":"completed","conversation_id":"conv-123"}';
     expect(await out("cursor", dir, stdin, red)).toBe(followup);
     expect(await out("cursor", dir, stdin, red)).toBe(followup);
+    expect(await out("cursor", dir, stdin, red)).toBe(handOver);
     expect(await out("cursor", dir, stdin, red)).toBe("{}\n");
   });
 
   it(
-    "codex: blocks a red gate with decision block, stop_hook_active leads to a release",
+    "codex: blocks a red gate with decision block, stop_hook_active leads to a hand-over, then a release",
     SLOW,
     async () => {
       const dir = repo();
       expect(await out("codex", dir, codexStop(false), red)).toBe(continueWith);
-      expect(readState(dir)).toEqual({ session: "thr_123", hash: null, blocks: 1 });
+      expect(readState(dir)).toEqual({ session: "thr_123", hash: null, blocks: 1, handoff: false });
       expect(await out("codex", dir, codexStop(true), red)).toBe(continueWith);
+      const handOverCodex = `${JSON.stringify({ decision: "block", reason: HANDOFF })}\n`;
+      expect(await out("codex", dir, codexStop(true), red)).toBe(handOverCodex);
       expect(await out("codex", dir, codexStop(true), red)).toBe("{}\n");
       expect(await out("codex", dir, codexStop(false), green)).toBe("{}\n");
     },
@@ -556,6 +579,140 @@ describe("hook stop: stop.next", () => {
         false,
       ]);
     },
+  );
+});
+
+describe("hook stop: rounds and the hand-over round", () => {
+  const NEXT = `${RED_REPORT}\n\n${ticketNext(7)}`;
+  const handoff = (round: number) => `${RED_REPORT}\n\n${ticketHandoff(7, round)}`;
+  const RED_HASH = createHash("sha256").update(normalizeReport(RED_REPORT)).digest("hex");
+
+  /** Writes a valid gate config with `stop` as `name` in `dir`; returns `name`. */
+  function withStop(dir: string, name: string, stop: object): string {
+    const config = { schema: 1, checks: [{ id: "x", run: "true" }], stop };
+    writeFileSync(join(dir, name), JSON.stringify(config));
+    return name;
+  }
+
+  /** Each harness's fresh stop and continuation, and where its block keeps the reason. */
+  const STOPS: Record<Harness, { fresh: string; active: string; key: string }> = {
+    claude: { fresh: FRESH, active: ACTIVE, key: "reason" },
+    omp: { fresh: FRESH, active: ACTIVE, key: "reason" },
+    cursor: { fresh: '{"loop_count":0}', active: '{"loop_count":1}', key: "followup_message" },
+    codex: { fresh: FRESH, active: ACTIVE, key: "reason" },
+  };
+
+  it(
+    "default: block, block, then the hand-over step ends the third round's reason; the fourth stop goes",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const reasons: (string | null)[] = [];
+      for (const stdin of [FRESH, ACTIVE, ACTIVE])
+        reasons.push((await stop(dir, stdin, red)).reason);
+      expect(reasons).toEqual([NEXT, NEXT, handoff(3)]);
+      expect(reasons[2]).toMatch(/\n\nRound 3 and the gate is still red: stop fixing\. Hand over/);
+      expect(readState(dir)).toEqual({ session: null, hash: RED_HASH, blocks: 3, handoff: true });
+      expect(await stop(dir, ACTIVE, red)).toEqual({ stdout: "", stderr: "", reason: null });
+      expect(existsSync(statePath(dir))).toBe(false);
+    },
+  );
+
+  it(
+    "stop.rounds and stop.handoff: the hand-over text with {issue} and {rounds} filled in literally, under claude, omp, cursor and codex",
+    SLOW,
+    async () => {
+      const dir = repo();
+      const text = 'Round {rounds} of #{issue}: `ticket block {issue} "<q>"`, $(touch ran) and $&.';
+      const config = withStop(dir, "handoff.json", { rounds: 2, handoff: text });
+      const filled = 'Round 2 of #7: `ticket block 7 "<q>"`, $(touch ran) and $&.';
+      for (const harness of HARNESSES) {
+        const { fresh, active, key } = STOPS[harness];
+        const run = async (stdin: string) => {
+          const { stdout } = await stopHook({ harness, stdin, cwd: dir, env: ENV, config }, red);
+          return (JSON.parse(stdout === "" ? "{}" : stdout) as Record<string, unknown>)[key];
+        };
+        expect([harness, await run(fresh)]).toEqual([harness, NEXT]);
+        expect([harness, await run(active)]).toEqual([harness, `${RED_REPORT}\n\n${filled}`]);
+        expect([harness, await run(active)]).toEqual([harness, undefined]);
+      }
+      expect(existsSync(join(dir, "ran"))).toBe(false);
+    },
+  );
+
+  it("stop.rounds 1: the first block is the hand-over round", SLOW, async () => {
+    const dir = repo();
+    const config = withStop(dir, "one.json", { rounds: 1 });
+    expect((await stop(dir, FRESH, red, { config })).reason).toBe(handoff(1));
+    expect((await stop(dir, ACTIVE, red, { config })).stdout).toBe("");
+  });
+
+  it(
+    "a state saved before the hand-over round (no handoff key) gets the hand-over block, then goes",
+    SLOW,
+    async () => {
+      const dir = repo();
+      mkdirSync(join(dir, ".trellis/.cache"));
+      writeFileSync(statePath(dir), JSON.stringify({ session: null, hash: RED_HASH, blocks: 2 }));
+      expect((await stop(dir, ACTIVE, red)).reason).toBe(handoff(3));
+      expect((await stop(dir, ACTIVE, red)).stdout).toBe("");
+      writeFileSync(statePath(dir), JSON.stringify({ session: null, hash: "other", blocks: 7 }));
+      expect((await stop(dir, "{}", red)).reason).toBe(handoff(8));
+      expect((await stop(dir, "{}", red)).stdout).toBe("");
+    },
+  );
+
+  it(
+    "a policy problem keeps its next step; its last round adds that the next stop goes",
+    SLOW,
+    async () => {
+      const dir = repo("main");
+      rmSync(join(dir, ".trellis/policy.json"));
+      const reasons: (string | null)[] = [];
+      for (const stdin of [FRESH, ACTIVE, ACTIVE]) {
+        reasons.push((await stop(dir, stdin, unreachable)).reason);
+      }
+      const missing = "hook stop: .trellis/policy.json is missing";
+      expect(reasons).toEqual([
+        `${missing}\n\n${POLICY_NEXT}`,
+        `${missing}\n\n${POLICY_NEXT}`,
+        `${missing}\n\n${POLICY_NEXT} ${LAST_ROUND}`,
+      ]);
+      expect((await stop(dir, ACTIVE, unreachable)).stdout).toBe("");
+    },
+  );
+
+  it.each([1, 3, 5, 8])(
+    "rounds %i: an abort removes a state without handoff; a state that cannot be written holds only a fresh stop",
+    async (rounds) => {
+      const dir = repo();
+      const config = withStop(dir, "rounds.json", { rounds });
+      const cursor = (stdin: string) =>
+        stopHook({ harness: "cursor", stdin, cwd: dir, env: ENV, config }, red);
+      await cursor('{"loop_count":0}');
+      expect(readState(dir)).toEqual({
+        session: null,
+        hash: null,
+        blocks: 1,
+        handoff: rounds === 1,
+      });
+      expect((await cursor('{"status":"aborted","loop_count":1}')).stdout).toBe("{}\n");
+      expect(existsSync(statePath(dir))).toBe(false);
+
+      rmSync(join(dir, ".trellis/.cache"), { recursive: true, force: true });
+      writeFileSync(join(dir, ".trellis/.cache"), "a file where the cache directory belongs");
+      const fresh = await stop(dir, FRESH, red, { config });
+      const step = rounds === 1 ? handoff(1) : NEXT;
+      expect(
+        fresh.reason?.startsWith(`${step}\n\nThe stop hook holds only this fresh stop: `),
+      ).toBe(true);
+      const other = await stop(dir, ACTIVE, red, { config });
+      expect([other.stdout, other.stderr.endsWith("so the session may stop\n")]).toEqual([
+        "",
+        true,
+      ]);
+    },
+    30_000,
   );
 });
 
