@@ -2,9 +2,35 @@
 
 - **Stage 0.** `tools/` holds dependency-free ESM scripts (Node builtins only). `tools/gate/run.mjs`
   owns the ordered `CHECKS` registry: `format`, `lint`, `typecheck`, `test`, `boundaries`,
-  `repo-files`, `secrets`, `actions-pinned`, `codeowners`, `skills`, `agents-md`, `corrections`, `feature-map`,
-  `map-drift`, `ratchet`, `evidence`, `review`. Every check runs; each failure prints its tool
-  output and a `fix:` line.
+  `dead-code`, `repo-files`, `secrets`, `actions-pinned`, `codeowners`, `skills`, `agents-md`,
+  `corrections`, `feature-map`, `map-drift`, `ratchet`, `evidence`, `review`. Every check runs;
+  each failure prints its tool output and a `fix:` line.
+- **Dead code (`gate:dead-code`, #114).** An unused file or an unused export in `packages/` or
+  `tools/` is red, one line each with file, symbol and fix. The check
+  (`tools/gate/checks/dead-code.mjs`) parses every module with the TypeScript parser of the judged
+  tree's `node_modules` (`ts.createSourceFile`: syntax only, no program, nothing of the tree runs,
+  so phase `static`) and builds the import graph itself. knip was not taken: 6.48.0 resolves to 62
+  packages (44 of them per-platform native bindings of `oxc-parser` and `oxc-resolver`) and loads
+  tool configs through `jiti`; dependency-cruiser sees files but not imported names. Liveness is
+  followed per top-level declaration: the top-level statements of every reached file run, and
+  whatever live code references is live, within its module and through imports (`ns.x` of a
+  namespace import reads `x`, any other use of `ns` all; `import()`, `require()` and
+  `export * as` read all; `export … from` and `export *` pass a use on). So recursion,
+  self-referencing types and cycles of dead declarations, within a module or across modules, keep
+  nothing alive; comments, JSDoc included, are never read. An export production code does not
+  reach is dead; one only tests reach is "used only by tests", and a production file only tests
+  reach is dead too. Type-only exports count like values. A CommonJS module (`.cjs`, `.cts`, or
+  one that reads `module.exports`) is red: its exports are not tracked. What runs on its own is
+  data, once, with a reason each:
+  `tools/gate/checks/dead-code.json` (protected) lists the analysed globs, the skipped ones
+  (`tools/vendor/**`), and the entries by kind: `public` (exports read from outside the graph and
+  not judged: each package's `src/index.ts`, #292; the tracker tests' stub `gh`), `script` (the
+  `trellis` bin, every `tools/` file a command, hook or workflow runs), `test`, `support` (test
+  helpers), `importer` (files outside the analysed globs whose imports count: the verify-trellis
+  helper scripts and drivers, the omp hook, root configs). A glob of the file that matches no file
+  is red too. A false positive is fixed in that file, never by a comment in the code. About 0.4 to
+  1 s on this repo; `--changed` never skips it (its row has no `files`: a change anywhere can make
+  an export unused). As #248 decided, it stays this repository's script for good.
 - **Phases.** Every check declares `phase: "static"` (reads the judged tree as data; the only code
   of it that may load is protected config) or `"exec"` (runs the tree's code). Today `test` is the
   only `exec` check; a new check that executes repo code other than protected config is `exec`.

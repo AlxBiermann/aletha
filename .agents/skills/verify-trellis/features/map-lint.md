@@ -48,5 +48,6 @@ and the key `status` for the others.
 - `map lint` and `map drift` share `packages/cli/src/map/` and `packages/core/src/feature-map.ts`,
   so a change to either drifts both map files: drive both features and update both maps.
 - `trellis verify lint` runs the same rules on a verify skill's maps and its `SKILL.md`
-  (`lintMarkdownContract` in `feature-map.ts` takes the frontmatter schema and sections), so a
-  change to `feature-map.ts` drifts `verify-lint` too: drive all three.
+  (`lintMarkdownContract` in `feature-map.ts` takes the frontmatter schema and sections), and
+  `trellis skills lint` reads a `SKILL.md` frontmatter with the same parser (`readFrontmatter`),
+  so a change to `feature-map.ts` drifts `verify-lint` and `skills-lint` too: drive all four.

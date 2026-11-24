@@ -68,7 +68,12 @@
   record that still holds one is stale there (#269 drops it from Stage 0). Stage 0's `rerun`
   keeps a run byte-identical while its `changeHash` is current and the key a new record gets, its
   exit code and its `--expect-output` verdict match, and rewrites a run without `changeHash`
-  once; the product's `rerun` still rewrites every run (#399).
+  once. The product's `rerun` follows the same rule with its one key (`rewriteReason` in
+  `packages/cli/src/evidence/rewrite.ts`, #399; a content-key run is rewritten as
+  `the branch's change differs`), prints the same `(transcript kept)` and
+  `(transcript rewritten: <reason>)` lines, and has `--refresh`; the cases in
+  `packages/cli/src/evidence/rerun-cases.test.ts` run both `rerun`s on the same records and
+  compare lines, exit codes and the files they write.
   **Transition (#263):** `gate` judges with `main`'s tools and `review.json` refuses unknown keys,
   so a record holds one key in its existing field. A recorded key is current when it equals the
   change key or the content key of #155 (`branchHash` in `tools/lib/source-hash.mjs`: path and

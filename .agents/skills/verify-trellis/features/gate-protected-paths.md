@@ -79,6 +79,8 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
 
 ## Gotchas
 
+- `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
+  re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
 - Stage 0 always reads this repo's own `.trellis/policy.json`, wherever it runs; the CLI reads the
   policy relative to the working directory. Compare them with the same policy, as the driver does.
 - `.github/**` does not match `.github` itself, only paths below it, in both implementations.

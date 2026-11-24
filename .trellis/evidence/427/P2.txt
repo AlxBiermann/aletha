@@ -1,0 +1,2 @@
+fixtures/verify-skill/verify-ok/SKILL.md:3 `description` must say when to use the skill ("Use when …")
+verify lint: 1 finding(s) in verify-ok

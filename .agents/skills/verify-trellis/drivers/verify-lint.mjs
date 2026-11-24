@@ -85,9 +85,7 @@ const CASES = [
   [
     "SKILL.md: a description without Use when",
     (s) => replace(join(s, "SKILL.md"), "Use when", "Handy for"),
-    [
-      'verify-ok/SKILL.md:3 description: must say when to use the skill in a sentence starting "Use when"',
-    ],
+    ['verify-ok/SKILL.md:3 `description` must say when to use the skill ("Use when …")'],
   ],
   [
     "SKILL.md: a missing section",
@@ -174,7 +172,7 @@ export default function drive() {
   refuses(
     "SKILL.md: a name that differs from the folder",
     () => {},
-    ['verify-renamed/SKILL.md:2 name "verify-ok" must equal the folder name "verify-renamed"'],
+    ['verify-renamed/SKILL.md:2 `name` "verify-ok" must equal the folder name "verify-renamed"'],
     "verify-renamed",
   );
   for (const [label, change, includes] of CASES) refuses(label, change, includes);

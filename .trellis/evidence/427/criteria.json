@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 427,
+  "hash": "5f8b418562f87f39ce14ee089e0c0bfbfda892d879ff73cee32bfd45f3947277",
+  "criteria": "- [ ] **P1** Both commands print the same rule text for the same defect: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cp -R fixtures/verify-skill/verify-ok fixtures/verify-skill/verify-renamed && node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-renamed > v.txt 2>&1; node packages/cli/src/bin.ts skills lint fixtures/verify-skill > s.txt 2>&1; m=\"\\`name\\` \\\"verify-ok\\\" must equal the folder name \\\"verify-renamed\\\"\"; grep -cF \"$m\" v.txt s.txt'` exits 0 and its output matches `^v\\.txt:1\\ns\\.txt:1$`.\n- [ ] **P2** `verify lint` refuses a description without \"Use when\" in `skill.ts`'s words: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/Use when/Apply when/\" fixtures/verify-skill/verify-ok/SKILL.md && rm fixtures/verify-skill/verify-ok/SKILL.md.bak && node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-ok'` exits 1 (`--expect-exit 1`) and its output matches `SKILL\\.md:3 \\`description\\` must say when to use the skill \\(\"Use when …\"\\)`.\n- [ ] **P3** `pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts packages/core/src/skill.test.ts packages/core/src/feature-map.test.ts packages/cli/src/skills` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P4** `node .agents/skills/verify-trellis/scripts/drive.mjs verify-lint` exits 0.\n- [ ] **P5** `node .agents/skills/verify-trellis/scripts/drive.mjs skills-lint` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}

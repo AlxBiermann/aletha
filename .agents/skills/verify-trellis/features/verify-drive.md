@@ -114,3 +114,6 @@ run's dir, and `ps` must then list no process of that group.
   that it holds nothing any more: a connection it held is closed by the kernel and its port is
   free.
 - `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.
+- `packages/core/src/verify-skill.ts`, which this map covers, also holds the lint of
+  `verify lint` (its `name` and `description` rules come from `skill.ts`): a change there drifts
+  this map too; drive both features.
