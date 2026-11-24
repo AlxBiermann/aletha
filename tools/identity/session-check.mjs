@@ -14,7 +14,11 @@ export const TOKEN_VAR = /^(GH|GITHUB)_\w*TOKEN$/;
 export const GITHUB_URL = "https://github.com/";
 /** What a session of this tier does not stop; printed first by the launcher and by `--check`. */
 export const TIER_LINE =
-  "agent session: tier convention: plain gh and git act as the App; a process that runs the real gh by path with the default config dir, reads the keychain, sets its own git config or uses an SSH key still reaches the owner's login (tier isolated: #132)";
+  "agent session: tier convention: plain gh and git act as the App; a process that runs the real gh by path with the default config dir, reads the keychain, sets its own git config or uses an SSH key still reaches the owner's login (tier isolated: --container, #132)";
+/** The directory of the session's `gh` wrapper, relative to the checkout. */
+export const BIN_DIR = join("tools", "identity", "bin");
+/** The tier a launched session claims (`convention`, `isolated`); the doctor checks the claim. */
+export const SESSION_ENV = "TRELLIS_AGENT_SESSION";
 const PROBE_TIMEOUT_MS = 30_000;
 const LINE_LIMIT = 200;
 /** A stored login in `gh auth status`: `… account <login> (<storage>)`, before gh 2.40 `as <login>`. */
@@ -47,7 +51,7 @@ function fileConfigEnv(env) {
  * `as <login> (<storage>)` before gh 2.40); its token line (masked by gh) is discarded. Any other
  * answer, a timeout included, is reported as unrecognised, never as no.
  */
-function probeGhLogin({ env, gh, agentDir }) {
+export function probeGhLogin({ env, gh, agentDir }) {
   const kept = Object.entries(env).filter(([name]) => !TOKEN_VAR.test(name));
   const probeEnv = { ...Object.fromEntries(kept), ...QUIET };
   if (probeEnv.GH_CONFIG_DIR === agentDir) delete probeEnv.GH_CONFIG_DIR;
@@ -60,7 +64,7 @@ function probeGhLogin({ env, gh, agentDir }) {
 }
 
 /** git's effective `credential.helper` for https://github.com/ in git's config files: a finding or null. */
-function gitHelperFinding({ env, root }) {
+export function gitHelperFinding({ env, root }) {
   const args = ["config", "--show-scope", "--get-urlmatch", "credential.helper", GITHUB_URL];
   const result = run("git", args, { cwd: root, env: fileConfigEnv(env), replaceEnv: true });
   if (result.code !== 0 && result.code !== 1) return `unknown: git exited ${result.code}`;
@@ -95,7 +99,7 @@ export function githubHeaders({ env, root }) {
   };
 }
 
-function headerFinding({ urls, scopes, failed }) {
+export function headerFinding({ urls, scopes, failed }) {
   if (failed !== null) return `unknown: git exited ${failed}`;
   return urls.length > 0 ? `${urls.length} in ${scopes.join(", ")} config; reset inside` : null;
 }

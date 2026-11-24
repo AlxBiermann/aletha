@@ -123,12 +123,27 @@ describe("parseAppConfig", () => {
     expect(parseAppConfig(JSON.stringify(config))).toEqual(config);
   });
 
+  it("accepts a tokenFile instead of a key: an isolated session's config", () => {
+    const value = { appId: 7, tokenFile: "/run/trellis/token.json" };
+    expect(parseAppConfig(JSON.stringify(value))).toEqual(value);
+  });
+
+  it.each([
+    ["both", { ...config, tokenFile: "/run/trellis/token.json" }],
+    ["neither", { appId: 1 }],
+  ])("rejects %s of privateKeyFile and tokenFile", (_, value) => {
+    expect(() => parseAppConfig(JSON.stringify(value))).toThrow(
+      'App config: "privateKeyFile" or "tokenFile" is required, exactly one of them',
+    );
+  });
+
   it.each([
     ["a missing appId", { privateKeyFile: "/k.pem" }, '"appId"'],
     ["a non-integer appId", { appId: 1.5, privateKeyFile: "/k.pem" }, '"appId"'],
     ["a string appId", { appId: "5830059", privateKeyFile: "/k.pem" }, '"appId"'],
     ["a relative privateKeyFile", { appId: 1, privateKeyFile: "k.pem" }, '"privateKeyFile"'],
     ["a ~ privateKeyFile", { appId: 1, privateKeyFile: "~/k.pem" }, '"privateKeyFile"'],
+    ["a relative tokenFile", { appId: 1, tokenFile: "token.json" }, '"tokenFile"'],
     ["a zero installationId", { ...config, installationId: 0 }, '"installationId"'],
     ["an unknown key", { ...config, token: "x" }, '"token"'],
     ["an array", [], '"(root)"'],
