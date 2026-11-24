@@ -143,12 +143,9 @@ import {
   mergeWaitDecision,
 } from "./ticket/wait.mjs";
 import {
-  GIT_DIRS,
   finishPlan,
   keptLines,
-  linkedWorktree,
   markerRoot,
-  parseWorktrees,
   removeTicketWorktree,
   sessionLine,
   startHolderRefusal,
@@ -156,6 +153,19 @@ import {
   worktreeDir,
   worktreePlan,
 } from "./ticket/worktree.mjs";
+import {
+  RED_FIELDS,
+  UsageError,
+  WAIT_OPS,
+  inLinkedWorktree,
+  issueNumber,
+  markerPath,
+  parseArgs,
+  postComment,
+  say,
+  toplevel,
+  worktrees,
+} from "./ticket/cli.mjs";
 
 // The module's public surface: the CLI below, plus these exports, which tests import from here.
 export {
@@ -203,8 +213,6 @@ const USAGE = `usage:
   ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
-/** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
-const RED_FIELDS = "number,title,labels,author";
 /** Commits `start` lists when it resumes a branch. */
 const RESUME_COMMITS = 20;
 /** Statuses `new` files tickets with; an existing issue in another status is in work. */
@@ -283,15 +291,6 @@ export function shipProtectedHits(files, basePolicy, headPolicy) {
 // ---------------------------------------------------------------------------------------------
 // Process helpers
 
-class UsageError extends Error {}
-
-function say(text) {
-  process.stdout.write(`${text}\n`);
-}
-
-/** The clock, sleep and output of `ship`'s wait loops (`tools/ticket/checks.mjs`). */
-const WAIT_OPS = { sleep, now: Date.now, say };
-
 function isExecutable(path) {
   try {
     accessSync(path, constants.X_OK);
@@ -299,54 +298,6 @@ function isExecutable(path) {
   } catch {
     return false;
   }
-}
-
-/** `--name value` for `valueFlags`, `--name` alone (true) for `switches`; the rest positional. */
-function parseArgs(argv, valueFlags = [], switches = []) {
-  const positional = [];
-  const flags = {};
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (!arg.startsWith("--")) {
-      positional.push(arg);
-      continue;
-    }
-    const name = arg.slice(2);
-    if (switches.includes(name)) {
-      flags[name] = true;
-      continue;
-    }
-    if (!valueFlags.includes(name)) throw new UsageError(`unknown flag ${arg}`);
-    const value = argv[++i];
-    if (value === undefined || value === "") throw new UsageError(`${arg} needs a value`);
-    flags[name] = value;
-  }
-  return { positional, flags };
-}
-
-function issueNumber(raw) {
-  const match = /^#?(\d+)$/.exec(raw ?? "");
-  if (!match) throw new UsageError(`expected an issue number, got "${raw ?? ""}"`);
-  return Number(match[1]);
-}
-
-function markerPath(n, root = ROOT) {
-  return join(root, ".trellis", ".cache", `blocked-${n}`);
-}
-
-/** This repository's worktrees (`parseWorktrees`); the first is the main checkout. */
-function worktrees() {
-  return parseWorktrees(gitOk(["worktree", "list", "--porcelain", "-z"]));
-}
-
-/** The toplevel of the checkout these tools run in, as git spells it in `worktree list`. */
-function toplevel() {
-  return gitOk(["rev-parse", "--show-toplevel"]).trim();
-}
-
-/** Whether these tools run in a linked worktree (`linkedWorktree`). */
-function inLinkedWorktree() {
-  return linkedWorktree(gitOk(GIT_DIRS));
 }
 
 /**
@@ -810,13 +761,6 @@ function refuseOverlap(policy, issue, started, reason) {
   for (const line of verdict.warnings) say(line);
   if (verdict.refusal) throw new Refusal(verdict.refusal.cause, verdict.refusal.next);
   return verdict.comment;
-}
-
-/** Posts `text` as a comment on issue `n` of `repo`. */
-function postComment(repo, n, text) {
-  withTempFile(text, (bodyFile) =>
-    ghOk(["issue", "comment", String(n), "-R", repo, "--body-file", bodyFile]),
-  );
 }
 
 /**
