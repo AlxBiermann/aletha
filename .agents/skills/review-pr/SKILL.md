@@ -29,7 +29,9 @@ and `git rev-parse HEAD` now: they identify what the reviewer saw. Then give the
 2. The diff: `git diff origin/main...HEAD -- . ':(exclude).trellis/evidence'`.
 3. The summary for the owner: `.trellis/evidence/<N>/summary.md` (step "Summary for the owner" of
    the `work-ticket` skill), when the branch has one.
-4. The checklist: `.agents/skills/review-pr/references/checklist.md`.
+4. The checklist: `.agents/skills/review-pr/references/checklist.md`. It is a protected path, so a
+   branch that changes it waits for the owner, and its review uses the checklist of `origin/main`
+   (`git show origin/main:.agents/skills/review-pr/references/checklist.md`).
 
 The summary lives in the evidence folder, outside the hash: fixing it after the review makes the
 review neither stale nor due again, but send the new text along with the next round.
