@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
+import type { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyProcessRecord } from "@trellis/core";
@@ -33,6 +34,7 @@ const temps: string[] = [];
 const children: ChildProcess[] = [];
 /** Process groups a test stranded on purpose; stopped here if the test failed before cleanup. */
 const stranded: number[] = [];
+const holders: Server[] = [];
 
 afterEach(() => {
   for (const child of children.splice(0)) {
@@ -41,6 +43,7 @@ afterEach(() => {
   for (const pgid of stranded.splice(0)) {
     if (running(pgid)) process.kill(-pgid, "SIGKILL");
   }
+  for (const holder of holders.splice(0)) holder.close();
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -236,8 +239,22 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
 });
 
 describe("trellis verify cleanup after a run killed with SIGKILL", () => {
-  it("lists, then stops the started server and removes the run's dir", async () => {
+  it("lists, then stops the started server, which then holds nothing (its held connection closed by the kernel, its port free), and removes the run's dir", async () => {
     const parent = tempDir("trellis-cleanup-test-");
+    const holder = createServer();
+    holders.push(holder);
+    const held = new Promise<void>((done) => {
+      holder.once("connection", (socket) => {
+        socket.on("error", () => undefined);
+        socket.once("close", () => {
+          done();
+        });
+        socket.resume();
+      });
+    });
+    await new Promise<void>((listening) => holder.listen(0, "127.0.0.1", listening));
+    const address = holder.address();
+    const holdPort = typeof address === "object" && address !== null ? address.port : 0;
     cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
     cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
     writeFileSync(
@@ -245,7 +262,7 @@ describe("trellis verify cleanup after a run killed with SIGKILL", () => {
       [
         "export function doctor() {}",
         "export async function launch(ctx) {",
-        `  const app = await ctx.start("node", [${JSON.stringify(PROCESS)}, "serve"], {`,
+        `  const app = await ctx.start("node", [${JSON.stringify(PROCESS)}, "serve", "--hold", "${String(holdPort)}"], {`,
         String.raw`    ready: /^listening on (http:\/\/127\.0\.0\.1:\d+\/)$/,`,
         "  });",
         "  return { url: app.match[1], stop: app.stop };",
@@ -315,6 +332,7 @@ describe("trellis verify cleanup after a run killed with SIGKILL", () => {
       /^verify cleanup: stopped [12] process group\(s\), removed 1 temp dir\(s\)\n$/m,
     );
     expect(readdirSync(temp)).toEqual([]);
-    expect([running(pid), await portFree(port)]).toEqual([false, true]);
+    await held;
+    expect(await portFree(port)).toBe(true);
   });
 });

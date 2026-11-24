@@ -411,16 +411,21 @@ describe("ctx.start: waits for the ready line and stops the whole group", () => 
   });
 });
 
-/** A drive's parts in a temp folder: the fixture skill with `driver`, its app, and a TMPDIR. */
-function driveSetup(driver: string) {
+/**
+ * A drive's parts in a temp folder: the fixture skill with `driver`, its app (the stand-in server,
+ * holding a connection to `holdPort` when given), and a TMPDIR.
+ */
+function driveSetup(driver: string, holdPort?: number) {
   const parent = mkdtempSync(join(tmpdir(), "trellis-start-test-"));
   temps.push(parent);
   cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
   cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
+  const hold = holdPort === undefined ? [] : ["--hold", String(holdPort)];
+  const args = JSON.stringify([PROCESS, "serve", ...hold]);
   const app = [
     "export function doctor() {}",
     "export async function launch(ctx) {",
-    `  const app = await ctx.start("node", [${JSON.stringify(PROCESS)}, "serve"], {`,
+    `  const app = await ctx.start("node", ${args}, {`,
     String.raw`    ready: /^listening on (http:\/\/127\.0\.0\.1:\d+\/)$/,`,
     "  });",
     "  return { url: app.match[1], stop: app.stop };",
@@ -439,11 +444,36 @@ function driveSetup(driver: string) {
 
 const DRIVE = ["verify", "drive", "counter", "--skill", "verify-ok", "--root", "app"];
 
-/** The started server's PID and port from a drive's report, then whether both are gone. */
-async function serverGone(out: string): Promise<{ running: boolean; portFree: boolean }> {
-  const pid = numberAfter(out, "pid");
-  const port = numberAfter(out, "port");
-  return { running: running(pid), portFree: await portFree(port) };
+/** Whether no process `pid` exists any more, not even as a zombie (`kill(pid, 0)` is `ESRCH`). */
+function noSuchProcess(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ESRCH";
+  }
+}
+
+/**
+ * A listener the stand-in connects to with `--hold`: `closed` resolves when the kernel closed the
+ * stand-in's side, which happens exactly when its process is torn down.
+ */
+async function holdListener(): Promise<{ port: number; closed: Promise<void> }> {
+  const server = createServer();
+  servers.push(server);
+  const closed = new Promise<void>((done) => {
+    server.once("connection", (socket) => {
+      socket.on("error", () => undefined);
+      socket.once("close", () => {
+        done();
+      });
+      socket.resume();
+    });
+  });
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return { port, closed };
 }
 
 describe("every way a drive ends stops what ctx.start started", () => {
@@ -484,36 +514,43 @@ describe("every way a drive ends stops what ctx.start started", () => {
     expect(out).toContain(verdict);
     expect(out.indexOf("## stop node\n")).toBeGreaterThan(-1);
     expect(out.indexOf("## stop node\n")).toBeLessThan(out.lastIndexOf("verify drive counter:"));
-    expect(await serverGone(out)).toEqual({ running: false, portFree: true });
+    expect(noSuchProcess(numberAfter(out, "pid"))).toBe(true);
+    expect(await portFree(numberAfter(out, "port"))).toBe(true);
     expect(readdirSync(temp)).toEqual([]);
   });
 
-  it.each(["SIGINT", "SIGTERM"] as const)("%s to the CLI", async (signal) => {
-    const { parent, temp } = driveSetup(
-      "  console.log('driving');\n  await new Promise(() => {});",
-    );
-    const cli = spawn(process.execPath, [BIN, ...DRIVE], {
-      cwd: parent,
-      env: { ...process.env, TMPDIR: temp },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let out = "";
-    const closed = new Promise<NodeJS.Signals | null>((done) => {
-      cli.on("close", (_code, ended) => {
-        done(ended);
+  it.each(["SIGINT", "SIGTERM"] as const)(
+    "%s to the CLI: the started server holds nothing any more, its held connection closed by the kernel and its port free",
+    async (signal) => {
+      const hold = await holdListener();
+      const { parent, temp } = driveSetup(
+        "  console.log('driving');\n  await new Promise(() => {});",
+        hold.port,
+      );
+      const cli = spawn(process.execPath, [BIN, ...DRIVE], {
+        cwd: parent,
+        env: { ...process.env, TMPDIR: temp },
+        stdio: ["ignore", "pipe", "pipe"],
       });
-    });
-    const driving = new Promise<void>((done) => {
-      cli.stdout.setEncoding("utf8").on("data", (text: string) => {
-        out += text;
-        if (out.includes("| driving\n")) done();
+      let out = "";
+      const closed = new Promise<NodeJS.Signals | null>((done) => {
+        cli.on("close", (_code, ended) => {
+          done(ended);
+        });
       });
-    });
-    await Promise.race([driving, closed]);
-    cli.kill(signal);
-    expect(await closed).toBe(signal);
-    expect(out).toContain("| driving\n");
-    expect(await serverGone(out)).toEqual({ running: false, portFree: true });
-    expect(readdirSync(temp)).toEqual([]);
-  });
+      const driving = new Promise<void>((done) => {
+        cli.stdout.setEncoding("utf8").on("data", (text: string) => {
+          out += text;
+          if (out.includes("| driving\n")) done();
+        });
+      });
+      await Promise.race([driving, closed]);
+      cli.kill(signal);
+      expect(await closed).toBe(signal);
+      expect(out).toContain("| driving\n");
+      await hold.closed;
+      expect(await portFree(numberAfter(out, "port"))).toBe(true);
+      expect(readdirSync(temp)).toEqual([]);
+    },
+  );
 });

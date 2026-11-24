@@ -2,24 +2,33 @@
 // keeps a listening socket open on 127.0.0.1, so the process lives until it is killed and its port
 // shows whether it is gone.
 //
-//   serve [--ignore-term <report-port>]   `pid <pid>`, `port <port>` (a runner shows the URL as
-//                                          `<url>`), then `listening on http://127.0.0.1:<port>/`;
-//                                          with --ignore-term it survives SIGTERM and reports
-//                                          `SIGTERM ignored` on stdout and to the report port
-//   group [--detached | --child-ignores-term <report-port> [--quiet]]
-//                                          starts `child` first (same process group, or with
-//                                          --detached a session of its own that inherits stderr),
-//                                          prints `child <pid> <port>`, then serves like `serve`;
-//                                          the child ignores SIGTERM with --child-ignores-term,
-//                                          and with --quiet holds no pipe of the runner
-//   child [--ignore-term <report-port>]    prints `child <pid> <port>`; with --ignore-term it
-//                                          survives SIGTERM and reports only to the report port
-//   never                                  pid <pid>, `waiting`, and never the ready line
-//   exit <code>                            prints `line 1` … `line 25`, exits with <code>
+//   serve                 `pid <pid>`, `port <port>` (a runner shows the URL as `<url>`), then
+//                         `listening on http://127.0.0.1:<port>/`
+//   group                 starts `child` first in the same process group, prints
+//                         `child <pid> <port>`, then serves like `serve`
+//   child                 prints `child <pid> <port>`
+//   never                 `pid <pid>`, `waiting`, and never the ready line
+//   exit <code>           prints `line 1` … `line 25`, exits with <code>
+//
+// Flags:
+//   --hold <port>         connects to 127.0.0.1:<port> before anything else and keeps that
+//                         connection open: the kernel closes it only when the process is torn
+//                         down, so a test sees the process's end as the `close` of its side
+//   --ignore-term <port>  survives SIGTERM and reports `SIGTERM ignored` to the port (and on
+//                         stdout in `serve`)
+//   --detached            (group) the child starts a session of its own, inheriting stderr
+//   --child-ignores-term <port>  (group) the child survives SIGTERM, reporting to the port
+//   --quiet               (group) the child holds no pipe of the runner
 import { spawn } from "node:child_process";
-import { createServer, connect } from "node:net";
+import { connect, createServer } from "node:net";
 
-const [mode = "serve", option, value] = process.argv.slice(2);
+const [mode = "serve", ...rest] = process.argv.slice(2);
+const flags = new Map();
+for (let index = 0; index < rest.length; index += 1) {
+  const flag = rest[index];
+  const takesValue = ["--hold", "--ignore-term", "--child-ignores-term"].includes(flag);
+  flags.set(flag, takesValue ? rest[(index += 1)] : true);
+}
 
 /** Listens on an ephemeral port of 127.0.0.1; calls `ready(port)` once it accepts connections. */
 function listen(ready) {
@@ -43,10 +52,13 @@ function ignoreTerm(reportPort, print) {
   });
 }
 
-function group(childArgs, detached, quiet) {
-  const child = spawn(process.execPath, [import.meta.filename, "child", ...childArgs], {
-    detached,
-    stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"],
+function group() {
+  const ignoring = flags.has("--child-ignores-term")
+    ? ["--ignore-term", flags.get("--child-ignores-term")]
+    : [];
+  const child = spawn(process.execPath, [import.meta.filename, "child", ...ignoring], {
+    detached: flags.has("--detached"),
+    stdio: ["ignore", "pipe", flags.has("--quiet") ? "ignore" : "inherit"],
   });
   child.stdout.setEncoding("utf8").once("data", (line) => {
     process.stdout.write(line);
@@ -54,19 +66,26 @@ function group(childArgs, detached, quiet) {
   });
 }
 
-if (mode === "serve") {
-  if (option === "--ignore-term") ignoreTerm(value, true);
-  serve();
-} else if (mode === "group") {
-  const ignoring = option === "--child-ignores-term" ? ["--ignore-term", value] : [];
-  group(ignoring, option === "--detached", process.argv[5] === "--quiet");
-} else if (mode === "child") {
-  if (option === "--ignore-term") ignoreTerm(value, false);
-  listen((port) => console.log(`child ${process.pid} ${port}`));
-} else if (mode === "never") {
-  console.log(`pid ${process.pid}`);
-  listen(() => console.log("waiting"));
-} else if (mode === "exit") {
-  for (let line = 1; line <= 25; line += 1) console.log(`line ${line}`);
-  process.exitCode = Number(option);
+function run() {
+  if (flags.has("--ignore-term")) ignoreTerm(flags.get("--ignore-term"), mode === "serve");
+  if (mode === "serve") {
+    serve();
+  } else if (mode === "group") {
+    group();
+  } else if (mode === "child") {
+    listen((port) => console.log(`child ${process.pid} ${port}`));
+  } else if (mode === "never") {
+    console.log(`pid ${process.pid}`);
+    listen(() => console.log("waiting"));
+  } else if (mode === "exit") {
+    for (let line = 1; line <= 25; line += 1) console.log(`line ${line}`);
+    process.exitCode = Number(rest[0]);
+  }
+}
+
+if (flags.has("--hold")) {
+  const held = connect(Number(flags.get("--hold")), "127.0.0.1", run);
+  held.on("error", () => undefined);
+} else {
+  run();
 }

@@ -107,4 +107,10 @@ run's dir, and `ps` must then list no process of that group.
   files another user owns or others may write.
 - A ready line counts once its newline arrived: a server that prints its URL without one never
   gets ready.
+- What "stopped" means differs by who reaps the process. When the run ends by itself, the CLI
+  waits for the exit, so the PID is gone (`kill(pid, 0)` fails with `ESRCH`) and the port free.
+  After a signal to the CLI, or after `verify cleanup`, the killed server's parent is gone or is
+  another process, so a zombie entry can stay until the system reaps it; the tests then assert
+  that it holds nothing any more: a connection it held is closed by the kernel and its port is
+  free.
 - `ctx.tempDir()` returns a promise: the CLI process creates and owns the dir.
