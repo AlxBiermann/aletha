@@ -70,7 +70,7 @@ interface CleanupOptions {
  */
 export function cleanupLeftovers(options: CleanupOptions): string[] {
   const { tempRoot, dryRun } = options;
-  const candidates = leftoverCandidates(tempRoot, options.uid ?? process.getuid?.() ?? -1);
+  const candidates = leftoverCandidates(tempRoot, options.uid ?? currentUid());
   const plan = verifyCleanupPlan(candidates, options.table, options.skill);
   const lines: string[] = [];
   let stopped = 0;
@@ -89,6 +89,11 @@ export function cleanupLeftovers(options: CleanupOptions): string[] {
   }
   lines.push(summaryLine(dryRun, dryRun ? plan.stop.length : stopped, plan.remove.length));
   return lines;
+}
+
+/** This process's user id; -1 where there is none (so nothing counts as owned). */
+function currentUid(): number {
+  return process.getuid?.() ?? -1;
 }
 
 /** The report's last line: what was (or with `dryRun` would be) stopped and removed. */
