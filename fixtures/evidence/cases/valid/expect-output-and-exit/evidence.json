@@ -19,7 +19,7 @@
       "expectOutput": "^ok$",
       "exitCode": 1,
       "transcript": ".trellis/evidence/7/P2.txt",
-      "sourceHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   ]
 }

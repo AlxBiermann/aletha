@@ -30,21 +30,29 @@ import {
 const CASES = join(resolve(import.meta.dirname, "../.."), "fixtures/evidence/cases");
 /** `<key.path>--<defect>[--core-only]`: the key path or folder entry the readers must name. */
 const CASE_NAME = /^(.+?)--[a-z0-9-]+?(--core-only)?$/;
+/** Key paths Stage 0 does not read: only there may the product alone reject a case. */
+const CORE_ONLY_KEY = /^(?:bundle|runs\.\d+|runs\.\d+\.artifacts(?:\.\d+(?:\.\w+)?)?)$/;
 /** The issue a case is read as when its own `issue` is no positive integer. */
 const DEFAULT_ISSUE = 7;
+/** This reader's name in the README's `## Skipped` entries. */
+const READER = "Stage 0";
+const SKIPPED_ENTRY = /^- `((?:valid|invalid)\/[^`]+)` wrong in (Stage 0|the product) /gm;
 
-/** The cases the README lists under `## Skipped`, as `<valid|invalid>/<name>`. */
+/** The README's `## Skipped` entries, each `{ path, reader }` with the reader in the wrong. */
 function skippedCases() {
   const readme = readFileSync(join(CASES, "README.md"), "utf8");
   const section = readme.split(/^## /m).find((part) => part.startsWith("Skipped\n")) ?? "";
-  return new Set([...section.matchAll(/^- `((?:valid|invalid)\/[^`]+)`/gm)].map((m) => m[1]));
+  return [...section.matchAll(SKIPPED_ENTRY)].map(([, path, reader]) => ({ path, reader }));
 }
 
-const SKIPPED = skippedCases();
+/** Cases this reader gets wrong until their ticket fixes it; the other reader still runs them. */
+const WRONG_HERE = skippedCases()
+  .filter(({ reader }) => reader === READER)
+  .map(({ path }) => path);
 
 function caseNames(kind) {
   return readdirSync(join(CASES, kind), { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !SKIPPED.has(`${kind}/${e.name}`))
+    .filter((e) => e.isDirectory() && !WRONG_HERE.includes(`${kind}/${e.name}`))
     .map((e) => e.name)
     .sort();
 }
@@ -54,16 +62,18 @@ const INVALID = caseNames("invalid");
 const IN_FOLDER = /^\.trellis\/evidence\/\d+\/([^:/]+): unexpected /;
 const MISSING_TRANSCRIPT = /: transcript \S+\/(P\d+\.txt) is missing$/;
 const IN_BUNDLE = /^\.trellis\/evidence\/\d+\/evidence\.json: (.*)$/;
-const RUN = /^(?:runs\[(\d+)\]|(P\d+))(?:: (?:"(\w+)"|(transcript) |duplicate (id)))?/;
+const WHOLE_RUN = /^runs\[(\d+)\] must be an object$/;
+const RUN = /^(?:runs\[(\d+)\]|(P\d+)): (?:"(\w+)"|(transcript) |duplicate (id))/;
 
 /** `runs.<i>[.<key>]` of a run's error; a `P<n>` label is the last run with that id (a duplicate's). */
 function runKeyPath(message, runs) {
+  const whole = WHOLE_RUN.exec(message);
+  if (whole !== null) return `runs.${whole[1]}`;
   const match = RUN.exec(message);
   if (match === null) throw new Error(`unexpected Stage 0 error: ${message}`);
   const [, index, id, quoted, transcript, duplicate] = match;
   const i = index ?? String(runs.findLastIndex((run) => run?.id === id));
-  const key = quoted ?? transcript ?? duplicate;
-  return key === undefined ? `runs.${i}` : `runs.${i}.${key}`;
+  return `runs.${i}.${quoted ?? transcript ?? duplicate}`;
 }
 
 /** The key path (`bundle` for the whole document) or folder entry a Stage 0 error names. */
@@ -113,10 +123,19 @@ describe("evidence cases", () => {
   it.each(INVALID.filter((name) => name.endsWith("--core-only")))(
     "accepts invalid/%s, which only the product rejects",
     (name) => {
+      const keyPath = CASE_NAME.exec(name)?.[1] ?? "";
+      expect(CORE_ONLY_KEY.test(keyPath), `${name}: Stage 0 reads ${keyPath}`).toBe(true);
       const { root, issue, json } = loadCase("invalid", name);
       expect(readBundle(root, issue)).toEqual({ bundle: json, errors: [] });
     },
   );
+
+  // An entry stays listed only while Stage 0 still gets its case wrong: the fix must remove it.
+  it.each(WRONG_HERE)("still gets %s wrong until its ticket fixes Stage 0", (path) => {
+    const [kind, name] = path.split("/");
+    const { root, issue } = loadCase(kind, name);
+    expect(readBundle(root, issue).errors.length === 0).toBe(kind === "invalid");
+  });
 });
 
 const HASH = "a".repeat(64);
