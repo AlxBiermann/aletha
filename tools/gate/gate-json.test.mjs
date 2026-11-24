@@ -14,6 +14,15 @@ const BUDGET_SECONDS = 150;
 /** Stage 0's stop-hook next step (before #246), with the product's `{issue}` placeholder. */
 const STOP_NEXT =
   'Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} "<question>"`.';
+/**
+ * This repo's hand-over step (#379): the reason of the stop hook's last red round ends with it,
+ * so every hand-over ends in a decision the owner can answer. `stop.rounds` stays unset, so the
+ * product's 3 rounds apply (PRD H-1).
+ */
+const STOP_HANDOFF =
+  'Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} "<what each round tried; what is still red; what you need decided>"`.';
+/** `stop` exactly, keys in this order and no others. */
+const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
 const ROW_KEYS = ["id", "phase", "run", "fix"];
 
@@ -58,7 +67,7 @@ function idProblems(rowIds, ids) {
   return problems;
 }
 
-/** Problems of the keys around the rows: schema, budget, `stop.next`, no other keys. Pure. */
+/** Problems of the keys around the rows: schema, budget, `stop`, no other keys. Pure. */
 function frameProblems(config) {
   const problems = Object.keys(config)
     .filter((key) => !CONFIG_KEYS.includes(key))
@@ -69,11 +78,8 @@ function frameProblems(config) {
       `budgetSeconds ${show(config.budgetSeconds)}, Stage 0's stop hook allows ${BUDGET_SECONDS}`,
     );
   }
-  const stop = config.stop ?? {};
-  if (Object.keys(stop).join() !== "next" || stop.next !== STOP_NEXT) {
-    problems.push(
-      `stop ${JSON.stringify(config.stop)}, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
-    );
+  if (JSON.stringify(config.stop) !== JSON.stringify(STOP)) {
+    problems.push(`stop ${JSON.stringify(config.stop)}, expected ${JSON.stringify(STOP)}`);
   }
   return problems;
 }
@@ -106,7 +112,7 @@ function mirror(checks) {
     schema: 1,
     budgetSeconds: BUDGET_SECONDS,
     checks: checks.map(mirrorRow),
-    stop: { next: STOP_NEXT },
+    stop: { ...STOP },
   };
 }
 
@@ -213,11 +219,12 @@ describe("rejecting cases", () => {
   });
 
   it("another budget, another next step, or another top-level key", () => {
-    const config = { ...mirror(CHECKS), budgetSeconds: 120, stop: { next: "stop" }, extra: 1 };
+    const stop = { next: "stop", handoff: STOP_HANDOFF };
+    const config = { ...mirror(CHECKS), budgetSeconds: 120, stop, extra: 1 };
     expect(gateJsonProblems(config, CHECKS)).toEqual([
       "unexpected key extra",
       "budgetSeconds 120, Stage 0's stop hook allows 150",
-      `stop {"next":"stop"}, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
+      `stop ${JSON.stringify(stop)}, expected ${JSON.stringify(STOP)}`,
     ]);
   });
 
@@ -231,11 +238,25 @@ describe("rejecting cases", () => {
       Object.entries(mirror(CHECKS)).filter(([key]) => key !== "stop"),
     );
     expect(gateJsonProblems(missing, CHECKS)).toEqual([
-      `stop undefined, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
+      `stop undefined, expected ${JSON.stringify(STOP)}`,
     ]);
-    const extra = { ...mirror(CHECKS), stop: { next: STOP_NEXT, run: "x" } };
+    const extra = { ...mirror(CHECKS), stop: { ...STOP, run: "x" } };
     expect(gateJsonProblems(extra, CHECKS)).toEqual([
-      `stop {"next":${JSON.stringify(STOP_NEXT)},"run":"x"}, expected {"next": ${JSON.stringify(STOP_NEXT)}}`,
+      `stop ${JSON.stringify(extra.stop)}, expected ${JSON.stringify(STOP)}`,
     ]);
+  });
+
+  it("a stop without the hand-over step, with another one, in another order, or with its own round count", () => {
+    for (const stop of [
+      { next: STOP_NEXT },
+      { next: STOP_NEXT, handoff: "Round {rounds} and the gate is still red: stop fixing." },
+      { handoff: STOP_HANDOFF, next: STOP_NEXT },
+      { ...STOP, rounds: 3 },
+    ]) {
+      const config = { ...mirror(CHECKS), stop };
+      expect(gateJsonProblems(config, CHECKS)).toEqual([
+        `stop ${JSON.stringify(stop)}, expected ${JSON.stringify(STOP)}`,
+      ]);
+    }
   });
 });

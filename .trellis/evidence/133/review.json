@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 133,
+  "reviewer": "omp task Ticket133.Review133",
+  "changedHash": "873f8ca7a48b7f801e9fe651b7aba9e52089f7db305d22817eac7f6063d54b7e",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/133/summary.md",
+      "line": null,
+      "summary": "The summary says the table test means the two `proofEnv`s 'cannot drift apart unnoticed', but it only compares the names listed in `ROWS` (if Stage 0 started dropping a new name, such as an extra `GH_*` variable, no test would fail); add 'for the names in the table' or similar so the claim matches what the proof shows.",
+      "resolution": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "marker",
+      "run": "test -f fixed.txt",
+      "fix": "trellis gate run --fix",
+      "autofix": "echo fixed > fixed.txt"
+    }
+  ]
+}

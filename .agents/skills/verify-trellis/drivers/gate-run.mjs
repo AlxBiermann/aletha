@@ -1,6 +1,6 @@
 // Driver of features/gate-run.md: `trellis gate run`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -26,11 +26,92 @@ export const fixtures = [
   "gate/phases.json",
   "gate/phase-invalid.json",
   "gate/drift.json",
+  "gate/fix.json",
+  "gate/autofix-use.json",
   "gate/root-tree/judged-tree.txt",
   "gate/root-tree/.trellis/gate.json",
   "feature-map/repo/.agents/skills/verify-demo/features/greet.md",
   "feature-map/repo/src/greet/index.js",
 ];
+
+const FIX_REFUSAL = "gate: --fix writes the tree it judges; run it without --root\n";
+
+/** `fix.json`'s `marker` without its file: red, with the fix line pointing at `--fix`. */
+const MARKER_RED =
+  "✖ marker\n\n✖ marker\n(no output)\nfix: trellis gate run --fix\n\ngate: RED (marker)\n";
+
+/** Asserts whether `fixed.txt`, which `fix.json`'s autofix writes, exists in `dir`. */
+function expectFixed(dir, exists) {
+  if (existsSync(join(dir, "fixed.txt")) !== exists) {
+    throw new DriveFailure(`fixed.txt should ${exists ? "" : "not "}exist`);
+  }
+  console.log(`fixed.txt ${exists ? "exists" : "is absent"}: ok\n`);
+}
+
+/**
+ * `--fix` in a copy of the fixtures: without it nothing is repaired; with it the autofix runs
+ * before its check; it is refused with `--root` before anything runs; `autofix` on a built-in is
+ * refused; an autofix that hangs is killed when the 1-second budget ends and no check runs.
+ */
+function driveFix() {
+  withFixtures(["gate"], (dir) => {
+    const fix = ["gate", "run", "--config", "fix.json"];
+    const red = { args: fix, cwd: dir, exit: 1, out: MARKER_RED };
+    expectExact({ label: "without --fix the autofix does not run", ...red });
+    expectFixed(dir, false);
+    expectExact({
+      label: "--fix with --root is refused before anything runs",
+      args: [...fix, "--fix", "--root", "."],
+      cwd: dir,
+      exit: 1,
+      out: FIX_REFUSAL,
+    });
+    expectFixed(dir, false);
+    expectExact({
+      label: "--fix runs the autofix before its check, which turns green",
+      args: [...fix, "--fix"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ marker\n\ngate: GREEN\n",
+    });
+    expectFixed(dir, true);
+    expectExact({
+      label: "--fix with no autofix among the checks says so on stderr; the report is unchanged",
+      args: ["gate", "run", "--config", "green.json", "--fix"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ always-green\n\ngate: GREEN\ngate: --fix: no selected check has an autofix command; nothing was repaired\n",
+    });
+    expectExact({
+      label: "autofix on a built-in check is refused at its key path",
+      args: ["gate", "run", "--config", "autofix-use.json"],
+      cwd: dir,
+      exit: 1,
+      out: "gate config invalid: autofix-use.json\n  checks.0.autofix: not allowed with use; only a run check has an autofix command\n",
+    });
+    const hang = { id: "hangs", run: "exit 0", autofix: "sleep 30" };
+    writeFileSync(
+      join(dir, "hang.json"),
+      JSON.stringify({ schema: 1, budgetSeconds: 1, checks: [hang] }),
+    );
+    expectExact({
+      label: "an autofix still running when the 1-second budget ends is killed; no check runs",
+      args: ["gate", "run", "--config", "hang.json", "--fix"],
+      cwd: dir,
+      exit: 1,
+      out: [
+        "✖ hangs",
+        "",
+        "✖ hangs",
+        "not run: its autofix timed out after the gate's budget of 1 s",
+        'fix: make the autofix faster or raise "budgetSeconds" (or pass --budget <s>)',
+        "",
+        "gate: RED (hangs)",
+        "",
+      ].join("\n"),
+    });
+  });
+}
 
 const MAP = ".agents/skills/verify-demo/features/greet.md";
 const LINT_FIX =
@@ -635,4 +716,5 @@ export default function drive() {
   driveChanged();
   driveRoot();
   driveBuiltinParity();
+  driveFix();
 }
