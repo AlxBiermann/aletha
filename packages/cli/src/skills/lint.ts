@@ -7,8 +7,8 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import type { Dirent } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { Dirent, Stats } from "node:fs";
+import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { MISSING_SKILL_FILE, SKILL_FILE, formatSkillFinding, lintSkill } from "@trellis/core";
 
 /** Where a repository keeps its skills (Agent Skills); `.claude/skills` links here in this repo. */
@@ -62,11 +62,34 @@ function realOrNull(path: string): string | null {
   }
 }
 
+/** The `lstat` of `path`, or null when nothing is there (a missing entry, or a file as parent). */
+function lstatOrNull(path: string): Stats | null {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : null;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw error;
+  }
+}
+
+/** The first link on the absolute `path`, from the top down, that does not resolve; or null. */
+function danglingLink(path: string): string | null {
+  let current = parse(path).root;
+  for (const part of path.slice(current.length).split(sep)) {
+    current = join(current, part);
+    const stat = lstatOrNull(current);
+    if (stat === null) return null;
+    if (stat.isSymbolicLink() && realOrNull(current) === null) return current;
+  }
+  return null;
+}
+
 /** The findings of the skill folder `name` at the real path `real`, each line naming its file. */
 function folderFindings(walk: Walk, name: string, real: string): string[] {
   walk.skills++;
   const file = join(real, SKILL_FILE);
-  if (lstatSync(file, { throwIfNoEntry: false }) === undefined) {
+  if (lstatOrNull(file) === null) {
     return [`${walk.shown}${name}: ${MISSING_SKILL_FILE}`];
   }
   const shownFile = `${walk.shown}${name}/${SKILL_FILE}`;
@@ -144,14 +167,20 @@ function lintDir(root: string, dir: string): SkillsLintResult {
 export function lintSkills(root: string, dir: string | undefined, cwd: string): SkillsLintResult {
   const target = dir === undefined ? join(root, SKILLS_DIR) : resolve(cwd, dir);
   const typed = dir ?? SKILLS_DIR;
-  if (lstatSync(target, { throwIfNoEntry: false }) === undefined) {
+  const dangling = danglingLink(target);
+  if (dangling !== null) {
+    const link = isInside(root, dangling)
+      ? relative(root, dangling).split(sep).join("/")
+      : dangling;
+    return refuse(
+      `cannot read ${typed}: symlink ${link} to ${readlinkSync(dangling)} does not resolve`,
+    );
+  }
+  if (lstatOrNull(target) === null) {
     if (dir !== undefined) return refuse(`cannot read ${typed}: no such folder`);
     return { code: 0, summary: `skills ok: no ${SKILLS_DIR} directory`, findings: [] };
   }
-  const real = realOrNull(target);
-  if (real === null) {
-    return refuse(`cannot read ${typed}: symlink to ${readlinkSync(target)} does not resolve`);
-  }
+  const real = realpathSync(target);
   const realRoot = realpathSync(root);
   if (!isInside(realRoot, real)) {
     return refuse(`${typed} leads out of the repository; lint the skills where they live`);

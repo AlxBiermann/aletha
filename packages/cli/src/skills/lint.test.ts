@@ -100,22 +100,31 @@ describe("lintSkills", () => {
     });
   });
 
-  it("refuses a file named as the skills directory", () => {
+  it("refuses a file named as the skills directory, or a path below a file", () => {
     const root = repo();
     expect(lintSkills(root, ".agents/skills/alpha/SKILL.md", root).summary).toBe(
       "skills lint: cannot read .agents/skills/alpha/SKILL.md: not a folder",
     );
+    expect(lintSkills(root, ".agents/skills/alpha/SKILL.md/x", root).summary).toBe(
+      "skills lint: cannot read .agents/skills/alpha/SKILL.md/x: no such folder",
+    );
   });
 
-  it("refuses a default skills directory whose link does not resolve instead of passing", () => {
+  it("refuses a default skills directory behind a link that does not resolve instead of passing", () => {
     const root = repo();
     rmSync(join(root, ".agents/skills"), { recursive: true });
     symlinkSync("../gone", join(root, ".agents/skills"));
     expect(lintSkills(root, undefined, root)).toEqual({
       code: 1,
-      summary: "skills lint: cannot read .agents/skills: symlink to ../gone does not resolve",
+      summary:
+        "skills lint: cannot read .agents/skills: symlink .agents/skills to ../gone does not resolve",
       findings: [],
     });
+    rmSync(join(root, ".agents"), { recursive: true });
+    symlinkSync("gone", join(root, ".agents"));
+    expect(lintSkills(root, undefined, root).summary).toBe(
+      "skills lint: cannot read .agents/skills: symlink .agents to gone does not resolve",
+    );
   });
 
   it("reports a SKILL.md that is a folder or a link that does not resolve", () => {
