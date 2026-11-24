@@ -1,0 +1,9 @@
+$ node tools/gate/launch.mjs --only dead-code
+✖ dead-code
+
+✖ dead-code
+packages/cli/src/gate/run.ts:409: export UnusedProbe is unused: delete it, or use it
+fix: delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in tools/gate/checks/dead-code.json with its reason (protected, human-merged)
+
+gate: RED (dead-code)
+[ELIFECYCLE] Command failed with exit code 1.
