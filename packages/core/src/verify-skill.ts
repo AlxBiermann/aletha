@@ -258,8 +258,9 @@ function verifyNameRule(name: unknown): SkillRuleFinding[] {
 }
 
 /**
- * The findings of `SKILL.md`: the parser's, the sections and placeholders, and the `name` and
- * `description` rules of `skill.ts` (the words `skills lint` prints) at their key's line.
+ * The findings of `SKILL.md`: the `name` and `description` rules of `skill.ts` (the words
+ * `skills lint` prints) at their key's line, the prefix rule first, then the parser's, the sections
+ * and placeholders. The group's stable sort by line keeps that order within a line.
  */
 function skillMdFindings(text: string | undefined, folder: string): VerifySkillFinding[] {
   if (text === undefined) return [];
@@ -268,13 +269,10 @@ function skillMdFindings(text: string | undefined, folder: string): VerifySkillF
   const findings = lint.findings.map(({ line, message }) => ({ file, line, message }));
   if (lint.fields === null) return findings;
   const rules = [
-    ...skillFrontmatterRules(lint.fields, folder),
     ...verifyNameRule(lint.fields.name),
-  ];
-  for (const { key, message } of rules) {
-    findings.push({ file, line: lint.keyLines.get(key) ?? 1, message });
-  }
-  return findings;
+    ...skillFrontmatterRules(lint.fields, folder),
+  ].map(({ key, message }) => ({ file, line: lint.keyLines.get(key) ?? 1, message }));
+  return [...rules, ...findings];
 }
 
 function mapFindings(

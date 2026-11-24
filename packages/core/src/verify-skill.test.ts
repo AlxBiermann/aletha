@@ -180,6 +180,26 @@ describe("lintVerifySkill", () => {
     expect(lines(withTexts({ "SKILL.md": missing }))).toEqual([
       'SKILL.md:1 frontmatter needs `name` (equal to the folder name "verify-web")',
     ]);
+    const long = `verify-${"a".repeat(58)}`;
+    const longText = SKILL_MD.replace("name: verify-web", `name: ${long}`);
+    expect(
+      lines(skill({ folder: long, texts: { ...skill().texts, "SKILL.md": longText } })),
+    ).toEqual(["SKILL.md:2 `name` has 65 characters, at most 64 allowed"]);
+  });
+
+  it("keeps the name and description rules first within their line", () => {
+    const text = SKILL_MD.replace("name: verify-web", "name: web").replace(
+      "Use when verifying a change to it.",
+      "For <app>, TODO.",
+    );
+    const texts = { ...skill().texts, "SKILL.md": text };
+    expect(lines(skill({ folder: "verify-shop", texts }))).toEqual([
+      'SKILL.md:2 `name` "web" must match ^verify-[a-z0-9]+(-[a-z0-9]+)*$: verify- and the app name',
+      'SKILL.md:2 `name` "web" must equal the folder name "verify-shop"',
+      'SKILL.md:3 `description` must say when to use the skill ("Use when …")',
+      'SKILL.md:3 placeholder "<app>"',
+      'SKILL.md:3 placeholder "TODO"',
+    ]);
   });
 
   it("refuses an empty description and one over 1024 characters", () => {
@@ -200,6 +220,10 @@ describe("lintVerifySkill", () => {
       ["verify-web", SKILL_MD.replace("Use when", "For")],
       ["verify-web", SKILL_MD.replace(/description: .*/, 'description: ""')],
       ["verify-web", SKILL_MD.replace("Use when", `${"x".repeat(1020)} Use when`)],
+      [
+        `verify-${"a".repeat(58)}`,
+        SKILL_MD.replace("name: verify-web", `name: verify-${"a".repeat(58)}`),
+      ],
     ];
     for (const [folder, text] of defects) {
       const verify = lintVerifySkill(
