@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { shipPlan } from "./plan.mjs";
+import { humanMergeHint, protectedCheckConclusion, shipPlan } from "./plan.mjs";
 import {
   CATCH_UP_LIMIT,
+  CHECK_START_LIMIT_MS,
   catchUpDecision,
+  checkStartDecision,
   errorLine,
   fileList,
   mergeWaitDecision,
@@ -275,5 +277,163 @@ describe("read decisions: a failed call is no failed check (#190)", () => {
     expect(watchCallDecision({ code: 1, listed: { error: "boom" } })).toBe("unread");
     expect(watchCallDecision({ code: 0, listed: { buckets: ["pass", "cancel"] } })).toBe("judge");
     expect(watchCallDecision({ code: 1, listed: { buckets: ["pass"] } })).toBe("unread");
+  });
+});
+
+describe("check start wait", () => {
+  const pr = 12;
+  const minute = 60 * 1000;
+
+  it("P1: waits up to 10 min while no required check has appeared", () => {
+    expect(CHECK_START_LIMIT_MS).toBe(10 * minute);
+    for (const elapsedMs of [0, 85 * 1000, 4 * minute, CHECK_START_LIMIT_MS - 1]) {
+      const printed = Math.floor(elapsedMs / minute);
+      const decision = checkStartDecision({ elapsedMs, seen: false, printed, pr, required: true });
+      expect(decision).toEqual({ action: "wait", progress: null, printed });
+    }
+  });
+
+  it("P1: prints one progress line per started minute while it waits", () => {
+    const lines = [];
+    let printed = 0;
+    for (let elapsedMs = 0; elapsedMs < CHECK_START_LIMIT_MS; elapsedMs += 5000) {
+      const decision = checkStartDecision({ elapsedMs, seen: false, printed, pr, required: true });
+      expect(decision.action).toBe("wait");
+      if (decision.progress !== null) lines.push(decision.progress);
+      printed = decision.printed;
+    }
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toBe(
+      "ship: no required checks on PR #12 yet after 1 min; waiting up to 10 min",
+    );
+    expect(lines[8]).toBe(
+      "ship: no required checks on PR #12 yet after 9 min; waiting up to 10 min",
+    );
+    // A poll that skipped a minute boundary still prints one line, for the current minute.
+    const late = checkStartDecision({ elapsedMs: 3.5 * minute, seen: false, printed: 1, pr });
+    expect(late).toEqual({
+      action: "wait",
+      progress: "ship: no checks on PR #12 yet after 3 min; waiting up to 10 min",
+      printed: 3,
+    });
+  });
+
+  it("P1: watches as soon as a check appeared, also after the limit", () => {
+    for (const elapsedMs of [0, CHECK_START_LIMIT_MS, 2 * CHECK_START_LIMIT_MS]) {
+      const decision = checkStartDecision({
+        elapsedMs,
+        seen: true,
+        printed: 0,
+        pr,
+        required: true,
+      });
+      expect(decision).toEqual({ action: "watch" });
+    }
+  });
+
+  it("P1: refuses after the limit, naming the PR and the limit", () => {
+    for (const elapsedMs of [CHECK_START_LIMIT_MS, CHECK_START_LIMIT_MS + 5000]) {
+      const decision = checkStartDecision({
+        elapsedMs,
+        seen: false,
+        printed: 9,
+        pr,
+        required: true,
+      });
+      expect(decision).toEqual({
+        action: "refuse",
+        cause: "no required checks reported on PR #12 after 10 min",
+        next: expect.stringContaining(
+          "close and reopen the PR (or push a commit), then ship again",
+        ),
+      });
+    }
+    const all = checkStartDecision({
+      elapsedMs: CHECK_START_LIMIT_MS,
+      seen: false,
+      printed: 9,
+      pr,
+    });
+    expect(all.cause).toBe("no checks reported on PR #12 after 10 min");
+  });
+});
+
+describe("ship merge wait: review required, cancelled protected-paths runs", () => {
+  const minute = 60 * 1000;
+  const open = { state: "OPEN", mergeStateStatus: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" };
+  const decide = (view, minutes) =>
+    mergeWaitDecision({ view, elapsedMs: minutes * minute, pr: 12, repo: "o/r" });
+
+  it("waits while a review is required for less than 2 min after the checks went green", () => {
+    expect(decide(open, 0)).toEqual({ action: "wait" });
+    expect(decide(open, 1.9)).toEqual({ action: "wait" });
+  });
+
+  it("refuses at 2 min of review required, naming the protected-paths run and the setting", () => {
+    const decision = decide(open, 2);
+    expect(decision.action).toBe("refuse");
+    expect(decision.cause).toBe(
+      "PR #12 still needs an approving review 2 min after its checks went green",
+    );
+    expect(decision.next).toContain("the protected-paths run on PR #12");
+    expect(decision.next).toContain(
+      "can_approve_pull_request_reviews in .github/repo-settings.json",
+    );
+    expect(decision.next).toContain("node tools/setup/github.mjs --apply");
+  });
+
+  it("an approved or unreviewed PR waits for the merge; a merged one is done", () => {
+    for (const reviewDecision of ["APPROVED", "", null]) {
+      expect(decide({ ...open, reviewDecision }, 5)).toEqual({ action: "wait" });
+    }
+    expect(decide({ ...open, state: "MERGED" }, 20)).toEqual({ action: "merged" });
+  });
+
+  it("closed, behind, dirty and the 15-min timeout refuse as before", () => {
+    const approved = { ...open, reviewDecision: "APPROVED" };
+    expect(decide({ ...approved, state: "CLOSED" }, 0)).toEqual({
+      action: "refuse",
+      cause: "PR #12 was closed without merging",
+      next: "reopen it, then ship again",
+    });
+    for (const mergeStateStatus of ["BEHIND", "DIRTY"]) {
+      expect(decide({ ...approved, mergeStateStatus }, 0)).toEqual({
+        action: "refuse",
+        cause: "main moved: run `node tools/ticket.mjs ship` again",
+        next: `PR #12 merge state is ${mergeStateStatus}; ship merges origin/main and pushes again`,
+      });
+    }
+    expect(decide(approved, 15)).toEqual({ action: "wait" });
+    expect(decide(approved, 15.1)).toEqual({
+      action: "refuse",
+      cause: "PR #12 is not merged after 15 min",
+      next: "inspect gh pr view 12 -R o/r (open review threads block the merge), then ship again",
+    });
+  });
+
+  it("the human path names the code owner and the bypass while a review is required", () => {
+    expect(humanMergeHint("REVIEW_REQUIRED", "AlxBiermann")).toBe(
+      'waiting for: an approving review by @AlxBiermann (code owner); a PR @AlxBiermann opened merges through the admin bypass ("Merge without waiting for requirements to be met")',
+    );
+    expect(humanMergeHint("REVIEW_REQUIRED", undefined)).toMatch(/^waiting for: .*a code owner/);
+    for (const decision of ["APPROVED", "CHANGES_REQUESTED", "", null]) {
+      expect(humanMergeHint(decision, "AlxBiermann")).toBeNull();
+    }
+  });
+
+  it("skips cancelled protected-paths runs; the latest other run decides", () => {
+    const run = (id, status, conclusion = null) => ({ id, status, conclusion });
+    expect(protectedCheckConclusion([])).toBeNull();
+    expect(protectedCheckConclusion([run(1, "completed", "cancelled")])).toBeNull();
+    expect(
+      protectedCheckConclusion([run(1, "completed", "success"), run(2, "completed", "cancelled")]),
+    ).toBe("success");
+    expect(
+      protectedCheckConclusion([run(3, "completed", "cancelled"), run(2, "queued")]),
+    ).toBeNull();
+    expect(
+      protectedCheckConclusion([run(1, "completed", "success"), run(2, "completed", "failure")]),
+    ).toBe("failure");
+    expect(protectedCheckConclusion([run(1, "completed")])).toBe("unknown");
   });
 });

@@ -1,0 +1,1 @@
+no-use-when/SKILL.md: `description` must say when to use the skill ("Use when …")

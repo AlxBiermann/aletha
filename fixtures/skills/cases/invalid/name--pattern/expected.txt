@@ -1,0 +1,1 @@
+Work_Ticket/SKILL.md: `name` "Work_Ticket" must be lowercase kebab-case (a-z, 0-9, -)
