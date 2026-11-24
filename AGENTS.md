@@ -34,15 +34,15 @@ and PRD that changes scope; and when the stop hook's third red round tells you t
 
 ## Commands
 
-| Command                                                          | Purpose                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `pnpm install`                                                   | once per checkout; also installs the git hooks                            |
-| `pnpm exec playwright install --only-shell --no-remove chromium` | once per machine: the headless browser for proofs and `trellis drive web` |
-| `pnpm gate`                                                      | every check; the same checks run in the stop hook, pre-push, and CI       |
-| `pnpm gate --fix`                                                | autoformat and autofix, then all checks                                   |
-| `pnpm gate --only lint,test`                                     | selected checks                                                           |
-| `node tools/evidence.mjs run P1 "<claim>" -- <cmd>`              | capture a proof run for criterion P1                                      |
-| `node tools/ticket.mjs new <file.md>`                            | file follow-up work as a Backlog ticket                                   |
+| Command                                                          | Purpose                                                                                                     |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                                   | once per checkout; also installs the git hooks                                                              |
+| `pnpm exec playwright install --only-shell --no-remove chromium` | once per machine: the headless browser for proofs and `trellis drive web`                                   |
+| `pnpm gate`                                                      | every check; the same command in pre-push and `gate-exec`, the same checks in the stop hook and CI's `gate` |
+| `pnpm gate --fix`                                                | autoformat and autofix, then all checks                                                                     |
+| `pnpm gate --only lint,test`                                     | selected checks                                                                                             |
+| `node tools/evidence.mjs run P1 "<claim>" -- <cmd>`              | capture a proof run for criterion P1                                                                        |
+| `node tools/ticket.mjs new <file.md>`                            | file follow-up work as a Backlog ticket                                                                     |
 
 ## Rules and what enforces them
 

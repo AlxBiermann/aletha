@@ -20,4 +20,4 @@ unset $(git rev-parse --local-env-vars)
 for name in $(awk 'BEGIN { for (k in ENVIRON) if (k ~ /^GIT_CONFIG_(KEY|VALUE)_[0-9]+$/) print k }'); do
   unset "$name"
 done
-exec node tools/gate/run.mjs
+exec node tools/gate/launch.mjs

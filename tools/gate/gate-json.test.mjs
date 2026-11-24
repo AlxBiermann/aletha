@@ -3,10 +3,11 @@
 // lose a check `pnpm gate` has or run it in the other phase. Since #381 a row runs the judge's
 // Stage 0 runner against the judged tree (`rowCommand`): never `tools/` of its working directory,
 // which under `trellis gate run --root` is the judged tree.
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS } from "./run.mjs";
+import { CHECKS, runGate } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
 const CONFIG_FILE = ".trellis/gate.json";
@@ -26,7 +27,18 @@ const STOP_HANDOFF =
 /** `stop` exactly, keys in this order and no others. */
 const STOP = { next: STOP_NEXT, handoff: STOP_HANDOFF };
 const CONFIG_KEYS = ["schema", "budgetSeconds", "checks", "stop"];
-const ROW_KEYS = ["id", "phase", "run", "fix"];
+const ROW_KEYS = ["id", "phase", "run", "fix", "autofix"];
+/**
+ * The commands Stage 0's `pnpm gate --fix` (`runGate` in `run.mjs`) runs in the judged tree before
+ * the checks, as a shell command each: the `autofix` of the `format` and `lint` rows, which
+ * `trellis gate run --fix` runs instead (#385). No other row carries one. The test "the autofix
+ * commands are the ones Stage 0's --fix runs" holds these strings to `runGate`.
+ */
+const AUTOFIX = {
+  format:
+    "node_modules/.bin/prettier --config .prettierrc.json --ignore-path .prettierignore --no-editorconfig --write .",
+  lint: "node_modules/.bin/eslint --config eslint.config.js . --fix",
+};
 
 /**
  * The command of check `id`'s row: the judge's runner (`TRELLIS_GATE_JUDGE`, the directory the
@@ -45,7 +57,8 @@ function mirrorRow(check) {
     phase: check.phase,
     run: rowCommand(check.id),
   };
-  return check.fix ? { ...row, fix: check.fix } : row;
+  const withFix = check.fix ? { ...row, fix: check.fix } : row;
+  return Object.hasOwn(AUTOFIX, check.id) ? { ...withFix, autofix: AUTOFIX[check.id] } : withFix;
 }
 
 /** Problems of one row against the Stage 0 check of its id. Pure. */
@@ -54,7 +67,7 @@ function rowProblems(row, check) {
   const unexpected = Object.keys(row).filter((key) => !ROW_KEYS.includes(key));
   return [
     ...unexpected.map((key) => `row ${check.id}: unexpected key ${key}`),
-    ...["phase", "run", "fix"]
+    ...["phase", "run", "fix", "autofix"]
       .filter((key) => row[key] !== expected[key])
       .map(
         (key) => `row ${check.id}: ${key} ${show(row[key])}, Stage 0 has ${show(expected[key])}`,
@@ -140,6 +153,27 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 
   it("a mirror built from CHECKS passes, so each rejecting case below fails for its own edit", () => {
     expect(gateJsonProblems(mirror(CHECKS), CHECKS)).toEqual([]);
+  });
+
+  it("the autofix commands are the ones Stage 0's --fix runs, in its order", () => {
+    // A tree whose Prettier and ESLint only log their arguments: what `pnpm gate --fix` ran.
+    const tree = mkdtempSync(join(tmpdir(), "trellis-gate-json-"));
+    try {
+      const bin = join(tree, "node_modules", ".bin");
+      mkdirSync(bin, { recursive: true });
+      for (const name of ["prettier", "eslint"]) {
+        writeFileSync(
+          join(bin, name),
+          `#!/bin/sh\necho "node_modules/.bin/${name} $*" >> ran.txt\n`,
+        );
+        chmodSync(join(bin, name), 0o755);
+      }
+      runGate({ checks: [], fix: true, root: tree });
+      const ran = readFileSync(join(tree, "ran.txt"), "utf8");
+      expect(ran).toBe(`${AUTOFIX.format}\n${AUTOFIX.lint}\n`);
+    } finally {
+      rmSync(tree, { recursive: true, force: true });
+    }
   });
 });
 
@@ -292,5 +326,22 @@ describe("rejecting cases", () => {
         `stop ${JSON.stringify(stop)}, expected ${JSON.stringify(STOP)}`,
       ]);
     }
+  });
+
+  it("an autofix that is missing, differs from Stage 0's, or sits on a row Stage 0 does not fix", () => {
+    const missing = withRow("format", (row) =>
+      Object.fromEntries(Object.entries(row).filter(([key]) => key !== "autofix")),
+    );
+    expect(gateJsonProblems(missing, CHECKS)).toEqual([
+      `row format: autofix (none), Stage 0 has ${AUTOFIX.format}`,
+    ]);
+    const changed = withRow("lint", (row) => ({ ...row, autofix: "true" }));
+    expect(gateJsonProblems(changed, CHECKS)).toEqual([
+      `row lint: autofix true, Stage 0 has ${AUTOFIX.lint}`,
+    ]);
+    const added = withRow("typecheck", (row) => ({ ...row, autofix: "tsc --build" }));
+    expect(gateJsonProblems(added, CHECKS)).toEqual([
+      "row typecheck: autofix tsc --build, Stage 0 has (none)",
+    ]);
   });
 });

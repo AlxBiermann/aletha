@@ -1,0 +1,3 @@
+$ node tools/gate/launch.mjs --phase static
+gate: tools/vendor/trellis.mjs is missing; restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` (`pnpm promote --check` says whether it is the build of this checkout's source)
+[ELIFECYCLE] Command failed with exit code 1.
