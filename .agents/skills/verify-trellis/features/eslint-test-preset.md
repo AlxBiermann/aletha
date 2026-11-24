@@ -3,7 +3,7 @@ covers:
   - "packages/eslint-plugin/src/rules/no-flake-workarounds*"
   - "fixtures/eslint-plugin/test/**"
   - "fixtures/eslint-plugin/test-preset.config.mjs"
-last_verified: 2026-11-23
+last_verified: 2026-11-24
 status: verified
 ---
 
@@ -107,10 +107,11 @@ The fixture config `fixtures/eslint-plugin/test-preset.config.mjs` applies the p
 file it is given. From the repo root,
 `pnpm exec eslint --config fixtures/eslint-plugin/test-preset.config.mjs fixtures/eslint-plugin/test/workarounds.ts`
 prints six errors (five `trellis/no-flake-workarounds`, one `trellis/no-imperative-timers`) and
-exits 1; on `fixtures/eslint-plugin/test/clean.ts` it prints nothing and exits 0. In this repo
-nothing loads the preset yet: the gate's ratchet config ignores test files and applies only the
-`node` preset of the promoted bundle `tools/vendor/eslint-plugin.mjs`, which carries
-`configs.test` since #378 (#380 applies it to this repo's test files).
+exits 1; on `fixtures/eslint-plugin/test/clean.ts` it prints nothing and exits 0. In this repo the
+gate's ratchet config (`eslint.config.ratchet.js`) applies only this preset's rules, from the
+promoted bundle `tools/vendor/eslint-plugin.mjs` (which carries `configs.test` since #378), to the
+files vitest runs as tests (`packages/*/src/**/*.test.ts`, `tools/**/*.test.mjs`; #380), with no
+size or complexity thresholds; their existing timers are counted in `.trellis/baseline.json`.
 
 ## Driving it with the CLI harness
 

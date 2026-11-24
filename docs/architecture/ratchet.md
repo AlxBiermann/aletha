@@ -1,13 +1,14 @@
 # Ratchet
 
 - `ratchet` (`tools/gate/checks/ratchet.mjs`, PRD G-2) holds size and complexity thresholds and
-  the `node` preset of `@trellis/eslint-plugin` (G-1; see "The `node` preset" below).
+  the `node` preset of `@trellis/eslint-plugin` (G-1; see "The `node` preset" below), and for
+  test files only the plugin's `test` preset (G-5; see "The `test` preset" below).
   The judged tree's ESLint (from its `node_modules`, like `lint`) runs with the protected
   threshold config `eslint.config.ratchet.js` over every JS and TS extension under `packages/`
-  and `tools/` (vitest's test files and `tools/vendor/` excluded; `complexity` 10, `max-depth` 3,
-  `max-params` 4, `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not
-  counted; `noInlineConfig`, so an `eslint-disable` comment becomes a message without a rule id,
-  which the ratchet refuses). The judge's bundle then runs
+  and `tools/` (`tools/vendor/` excluded; `complexity` 10, `max-depth` 3, `max-params` 4,
+  `max-lines-per-function` 60 and `max-lines` 400, blank lines and comments not counted, none of
+  them on vitest's test files; `noInlineConfig`, so an `eslint-disable` comment becomes a message
+  without a rule id, which the ratchet refuses). The judge's bundle then runs
   `trellis ratchet check --eslint-json <temp file> --base refs/remotes/origin/main` in the
   judged tree: each count of violations per file and rule may not exceed
   `.trellis/baseline.json`, and that baseline may not exceed the one at
@@ -41,6 +42,17 @@
     checkout's bundle. Never `packages/eslint-plugin/src`: a rule changed there reaches this
     repo's ratchet only through a promote PR. A new timer is red with the rule's message and
     its fix text under the count.
+  - **The `test` preset (#380).** Vitest's test files (`packages/*/src/**/*.test.ts` and
+    `tools/**/*.test.mjs`, the globs of `vitest.config.ts`) have their own entry with only
+    `configs.test`'s rules from the same bundle: `trellis/no-flake-workarounds` (no `skip`,
+    `todo`, `fixme`, `x…`, retries or runner sleeps; a `skipIf` with a computed condition is not
+    reported) and `trellis/no-imperative-timers`. No thresholds and no `no-comments` there, and
+    the `node` entry ignores them. Measured when it came in, on 113 test files: no
+    `no-flake-workarounds` report (the five `skipIf` calls have computed conditions) and five
+    timers in three files, admitted into the baseline (`packages/cli/src/correct/propose.test.ts`
+    2, `packages/cli/src/gate/run.test.ts` 2, `tools/identity/token-file.test.mjs` 1); #407
+    replaces the four in `packages/` with a wait on the condition. A new skip or timer in a test
+    file is red with the rule's message and its fix text under the count.
   - **Admitting a new rule.** `ratchet.mjs` passes `--admit-new-rules` to
     `ratchet check --base` and to `ratchet update` exactly when `eslint.config.ratchet.js` in
     the judged tree (working tree included) differs from the one at its merge base with
@@ -50,11 +62,14 @@
     is none, so there the baseline is lowered only once the config change is on `main`; the
     check accepts the `ratchet base: new rule … admitted` lines between `ratchet ok:` and
     `ratchet base ok:`. Limits: a rule is known only through a count or `cleared`, so an
-    enabled rule without any violation (`trellis/no-imperative-timers` since #282) stays new,
-    and the next config change would admit violations of it that arrive with that change.
-    And the judge is `main`'s `ratchet.mjs`: the PR that first enables a rule with existing
-    violations is judged by code that may not admit yet. #171's own `gate` run admitted
-    nothing, which is why #282 removed the two timers first (#283 tracks the general case).
+    enabled rule without any violation (`trellis/no-flake-workarounds` since #380, as
+    `trellis/no-imperative-timers` was from #282 to #380) stays new, and the next config change
+    would admit violations of it that arrive with that change. And the judge is `main`'s
+    `ratchet.mjs`: the PR that first enables a rule with existing violations is judged by code
+    that may not admit yet. #171's own `gate` run admitted nothing, which is why #282 removed the
+    two timers first (#283 tracks the general case). #380 is the first PR that admits existing
+    violations with a judge on `main` that already passes `--admit-new-rules`: that PR is the
+    admission, and the owner's merge of its protected config change is the approval.
   - A branch behind `main` whose baseline is above `main`'s for entries it did not touch (`main`
     lowered them) is red until it merges `origin/main`, as `ship` does first. A judged tree
     without the baseline is red; when `origin/main` has one the output says to merge it (a

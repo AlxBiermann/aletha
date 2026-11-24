@@ -14,4 +14,6 @@
   (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/`, `electron/` and `test/`, each
   with that preset's config; a preset without fixtures fails the drive).
   `eslint.config.ratchet.js` loads it through `TRELLIS_ESLINT_PLUGIN` (#171, [The `node` preset](ratchet.md)) and applies
-  only the `node` preset's rules; `eslint.config.js` (`lint`) does not load the plugin.
+  the `node` preset's rules to source files and only the `test` preset's rules to vitest's test
+  files (#380, [The `test` preset](ratchet.md)); `react` and `electron` are proven on fixtures
+  only. `eslint.config.js` (`lint`) does not load the plugin.
