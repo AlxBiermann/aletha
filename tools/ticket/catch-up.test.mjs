@@ -12,7 +12,8 @@ import { branchKeys, mergeKeepsKey } from "../lib/change-key.mjs";
 import { run } from "../lib/sh.mjs";
 import { branchFiles } from "../lib/source-hash.mjs";
 import { shipWait, syncBranch } from "./catch-up.mjs";
-import { ArmedRefusal, Refusal, disarmAutoMerge, gh } from "./github.mjs";
+import { disarmAutoMerge } from "./disarm.mjs";
+import { ArmedRefusal, Refusal, gh } from "./github.mjs";
 import { ghPermission } from "./identity.mjs";
 
 const REPO = "o/r";
@@ -166,7 +167,7 @@ function opsFor(
     rerunProofs: () => (record.rerun += 1),
     disarm: () => {
       record.disarm += 1;
-      disarmAutoMerge(REPO, PR);
+      disarmAutoMerge({ repo: REPO, pr: PR }, ops);
     },
     mergeNow: () => {
       throw new Error("poll mode merges before the wait; not reached here");

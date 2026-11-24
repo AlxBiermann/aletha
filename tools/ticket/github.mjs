@@ -385,21 +385,6 @@ export function readLiveRuleset(repo, branch, { bypassActors: withActors = true 
 }
 
 /**
- * Cancels a pending auto-merge request on the PR. gh fails when none is enabled, so a failure is
- * accepted only when the PR shows no request afterwards.
- */
-export function disarmAutoMerge(repo, pr) {
-  const result = gh(["pr", "merge", String(pr), "-R", repo, "--disable-auto"]);
-  if (result.code === 0) return;
-  const view = ghJson(["pr", "view", String(pr), "-R", repo, "--json", "autoMergeRequest"]);
-  if (view.autoMergeRequest === null) return;
-  throw new Refusal(
-    `could not disable auto-merge on PR #${pr}:\n${tail(result.out, 20)}`,
-    `disable auto-merge in the merge box of PR #${pr} on GitHub, then ship again`,
-  );
-}
-
-/**
  * Creates the PR or updates its title and body; hand-added body sections are kept. An open PR whose
  * title and body would not change is left alone (`prNeedsEdit`).
  */

@@ -125,6 +125,58 @@ function refusedPlan(plan, { armed, mergeRefused = false, keepArmed = false }) {
   return { ...plan, path: "refuse", disarm: armed && !keepArmed, status };
 }
 
+/** Why `ship` or `start` cancels a pending auto-merge at each site (#264), after `<who>: `. */
+export const CANCEL_REASONS = {
+  reship:
+    "every ship cancels it before re-checking the change, and arms it again only on a PR that may merge automatically",
+  refused: "ship stopped; nothing merges until the next ship",
+  start: "work resumes on it",
+};
+
+/** Why the human path of a settled plan (`hits`, `plan.reason`) cancels auto-merge. */
+export function humanCancelReason(hits, reason) {
+  if (hits.length > 0) return "it changes protected paths, so a human merges";
+  return `a human merges: ${String(reason).split("\n")[0]}`;
+}
+
+function isLogin(login, other) {
+  return typeof other === "string" && login.toLowerCase() === other.toLowerCase();
+}
+
+/**
+ * Who enabled a cancelled auto-merge (`enabledBy` as gh prints it: `{ login, is_bot }`, or null)
+ * and what happens next. `codeOwner`: `policy.codeOwner`, undefined without one.
+ */
+function armedBy(enabledBy, codeOwner) {
+  const login = enabledBy?.login;
+  if (typeof login !== "string" || login === "") {
+    return { who: "an unknown login", next: "enable it again after approving the new head" };
+  }
+  const again = `@${login} enables it again after approving the new head`;
+  if (isLogin(login, codeOwner)) return { who: `the code owner @${login}`, next: again };
+  if (enabledBy.is_bot === true) {
+    return { who: `the App ${login}`, next: "ship arms it again once the PR may merge by itself" };
+  }
+  return { who: `@${login}`, next: again };
+}
+
+/**
+ * The line `command` (`ship`, `start`) prints after cancelling auto-merge on PR `pr` (#264), or
+ * null when nothing was pending. `outcome`: `disarmAutoMerge`'s (`{ state: "none" }`,
+ * `{ state: "cancelled", enabledBy }`, or `{ state: "unknown", error }` when the request could not
+ * be read); `reason`: the site's (`CANCEL_REASONS`, `humanCancelReason`). Pure.
+ */
+export function autoMergeCancelLine({ command, pr, outcome, reason, codeOwner }) {
+  if (outcome.state === "cancelled") {
+    const { who, next } = armedBy(outcome.enabledBy, codeOwner);
+    return `${command}: cancelled auto-merge on PR #${pr}, enabled by ${who}: ${reason}; ${next}`;
+  }
+  if (outcome.state !== "unknown") return null;
+  const owner = typeof codeOwner === "string" ? `@${codeOwner}` : "whoever had enabled it";
+  const error = String(outcome.error).split("\n")[0];
+  return `${command}: could not tell whether auto-merge was armed on PR #${pr}: ${error}; cancelled it in case it was: ${reason}; if it was, ${owner} enables it again after approving the new head`;
+}
+
 /**
  * The flags of `ship`'s one `gh pr merge` call for `autoMerge` (`policy.autoMerge`): `native` arms
  * auto-merge, `poll` merges once the checks are green. No author address under any identity: the
