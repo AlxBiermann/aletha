@@ -80,17 +80,24 @@ export function checkFileProblems(
 }
 
 /** The largest bundle a proposal may carry: the commits of one pull request, not a repository. */
-export const MAX_BUNDLE_BYTES = 1024 * 1024;
+const MAX_BUNDLE_BYTES = 1024 * 1024;
 
 /**
  * The problem of the bundle path `bundle` (`failsAt.pullRequest.bundle`), by the rules of
- * `check.files`, and a size above `MAX_BUNDLE_BYTES`; empty when there is none.
+ * `check.files`, a control character (it would break the `compare:` lines `propose` prints), and
+ * a size above `MAX_BUNDLE_BYTES`; empty when there is none.
  */
 export function bundleFileProblems(
   root: string,
   bundle: string,
   committable: ReadonlySet<string> | null,
 ): string[] {
+  const codes = Array.from({ length: bundle.length }, (_, index) => bundle.charCodeAt(index));
+  if (codes.some((code) => code < 0x20 || code === 0x7f)) {
+    return [
+      `failsAt.pullRequest.bundle: ${JSON.stringify(bundle)} holds a control character; give the bundle a plain name`,
+    ];
+  }
   const at = `failsAt.pullRequest.bundle: ${bundle}`;
   const shape = pathShapeProblem(bundle);
   if (shape !== null) return [`${at} ${shape}`];

@@ -205,7 +205,7 @@ function pullRequestCases({ head, pr, prHead }) {
         "correct propose: .trellis/proposals/pull-request-ref-missing.json: missing-evidence refused; check not run",
         `  failsAt.pullRequest.bundle: ${PR_BUNDLE} has no ${six} (it holds ${PR_REF})`,
         "  failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#6), as the pull request's squash merge would",
-        `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch origin ${six}:${six}, then git bundle create ${PR_BUNDLE} <a commit of HEAD>..${six}); the rules are in docs/architecture.md, "Correction loop"`,
+        `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${six}:${six}, then git bundle create ${PR_BUNDLE} ${six} ^base); the rules are in docs/architecture.md, "Correction loop"`,
         "",
       ].join("\n"),
     ],

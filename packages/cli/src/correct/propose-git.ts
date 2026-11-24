@@ -36,13 +36,16 @@ export function git(
 export type GitRunner = (args: readonly string[]) => GitResult;
 
 /**
- * Git in the bare repository `gitDir`, without the caller's `GIT_*` variables: a hook's `GIT_DIR`
- * or `GIT_OBJECT_DIRECTORY` would point it at the working repository.
+ * Git in the bare repository `gitDir`, without the caller's `GIT_*` variables (a hook's `GIT_DIR`
+ * or `GIT_OBJECT_DIRECTORY` would point it at the working repository) and without the user's and
+ * the system's git config (no `core.autocrlf`, filter driver or other setting of theirs applies).
  */
 export function bareGit(gitDir: string): GitRunner {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+  };
   return (args) => git(["--git-dir", gitDir, ...args], gitDir, env);
 }
 

@@ -219,7 +219,7 @@ const REVIEW_RECORD_FINDING =
  * The ticket whose review record a source names (`<blob URL>/.trellis/evidence/<N>/review.json#finding-<i>`
  * or `<sha>:.trellis/evidence/<N>/review.json#finding-<i>`, as `collect` writes them), or null.
  */
-export function reviewRecordTicket(source: string): number | null {
+function reviewRecordTicket(source: string): number | null {
   const ticket = REVIEW_RECORD_FINDING.exec(source)?.[1];
   return ticket === undefined ? null : Number(ticket);
 }

@@ -200,7 +200,7 @@ export function citePullRequest(input: PullRequestInput, guard: Guard): PullRequ
     throw new ProposeRefusal([
       `correct propose: ${file}: ${proposal.class} refused; check not run`,
       ...problems.map((problem) => `  ${problem}`),
-      `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch origin ${ref}:${ref}, then git bundle create ${shown} <a commit of HEAD>..${ref}); the rules are in ${FORMAT_HINT}`,
+      `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${shown} ${ref} ^base); the rules are in ${FORMAT_HINT}`,
     ]);
   }
   return {

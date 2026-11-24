@@ -98,11 +98,11 @@ such a class unprovable. It cites the branch commit the review saw instead:
 `"pullRequest": { "number": <n>, "bundle": "<path>" }` says the commit belongs to pull request
 `<n>` (a positive whole number) and that its objects come from the git bundle at `<path>`, made in
 a temporary bare repository from `refs/pull/<n>/head` (GitHub keeps it after the branch is
-deleted) as `<a commit of main>..refs/pull/<n>/head` and committed next to the proposal, since
+deleted) as `refs/pull/<n>/head ^main` (only the pull request's own commits) and committed next to the proposal, since
 CI's `gate-exec` has no token to fetch it. The bundle path follows the rules of `check.files` and
 the file is at most 1 MiB. `propose` reads it with plumbing into a temporary bare repository
 beside the copies (`init --template=`, so no hooks; this repository's objects borrowed read-only
-through `objects/info/alternates`; no inherited `GIT_*`): `git bundle verify` (its prerequisites
+through `objects/info/alternates`; no inherited `GIT_*`, no user or system git config): `git bundle verify` (its prerequisites
 must be commits here), then `git bundle unbundle`. Nothing is fetched into the repository's object
 store or refs, nothing from the bundle runs, and the temporary repository goes with the copies;
 `--no-run` reads and checks the bundle too.

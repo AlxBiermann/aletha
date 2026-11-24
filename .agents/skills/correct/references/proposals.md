@@ -31,19 +31,20 @@ Write `.trellis/proposals/<class>.json` (format: `docs/architecture/correction-l
   repository, never in the worktree's `.git`:
 
       t=$(mktemp -d); git init -q --bare "$t"
-      git -C "$t" fetch -q https://github.com/<owner>/<repo>.git refs/pull/<n>/head:refs/pull/<n>/head
-      git -C "$t" bundle create "$PWD/.trellis/proposals/<class>.bundle" <a commit of main>..refs/pull/<n>/head
+      git -C "$t" fetch -q https://github.com/<owner>/<repo>.git main:base refs/pull/<n>/head:refs/pull/<n>/head
+      git -C "$t" bundle create "$PWD/.trellis/proposals/<class>.bundle" refs/pull/<n>/head ^base
       rm -rf "$t"
 
-  `<a commit of main>` is where the branch started (`git merge-base` of the branch commit and
-  `main`, or the squash merge's parent). `propose` reads the bundle into a temporary repository,
+  `^base` leaves out everything on `main`: the bundle holds the pull request's own commits, and
+  its prerequisites are commits of `main`. `propose` reads the bundle into a temporary repository,
   never into this one, and checks offline that the cited commit is in the bundle's
   `refs/pull/<n>/head`, not on `HEAD`, shares history with it, and that `HEAD` holds the squash
   merge `… (#<n>)` closing the review record's ticket. It cannot tell whether the bundle's commits
   were ever on GitHub: it prints `compare: git bundle list-heads <bundle> refs/pull/<n>/head` and
   `compare: git ls-remote origin refs/pull/<n>/head`, which the owner runs before merging. Worked
   example: `fixtures/corrections/walkthrough/detector-misses-equivalent-form.json` cites `59ccd5a`
-  of PR #100 from `pr-100.bundle` (`4eec6e1..refs/pull/100/head`, made as above).
+  of PR #100 from `pr-100.bundle` (`4eec6e1..refs/pull/100/head`; `4eec6e1` is where the branch
+  left `main`).
 
 - **No commit holds it**: when neither `main` nor a pull request branch held the mistake, there
   is nothing to cite yet and the class waits in the queue.

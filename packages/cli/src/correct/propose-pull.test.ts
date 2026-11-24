@@ -40,6 +40,8 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
   GIT_AUTHOR_DATE: "2026-11-01T10:00:00Z",
   GIT_COMMITTER_DATE: "2026-11-01T10:00:00Z",
+  // git's messages in English, whatever the machine's locale: the tests match their text.
+  LC_ALL: "C",
 };
 
 function git(cwd: string, ...args: string[]): string {
@@ -165,7 +167,7 @@ const STATIC_FIX =
   'fix: correct the proposal or the queue; the rules are in docs/architecture.md, "Correction loop"';
 
 const pullFix = (bundle: string, ref = REF) =>
-  `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch origin ${ref}:${ref}, then git bundle create ${bundle} <a commit of HEAD>..${ref}); the rules are in docs/architecture.md, "Correction loop"`;
+  `fix: cite a commit of the pull request that HEAD does not contain, carried in a bundle made in a temporary bare repository (git fetch <repository URL> <default branch>:base ${ref}:${ref}, then git bundle create ${bundle} ${ref} ^base); the rules are in docs/architecture.md, "Correction loop"`;
 
 describe("trellis correct propose, citing a pull request commit from a bundle", () => {
   it("proves the check at the branch commit the review saw, never touching the repository", () => {
@@ -229,6 +231,18 @@ describe("trellis correct propose, citing a pull request commit from a bundle", 
         stderr: refusal(file, [`failsAt.pullRequest.bundle: ${bundle} ${problem}`], STATIC_FIX),
       });
     }
+    // A line break would split the printed compare lines: refused before the file is looked at.
+    writeFileSync(join(dir, "new\nline.bundle"), "");
+    const broken = proposalFile(proposal(bad, { bundle: "new\nline.bundle" }));
+    expect(propose(dir, tmp, broken).stderr).toBe(
+      refusal(
+        broken,
+        [
+          'failsAt.pullRequest.bundle: "new\\nline.bundle" holds a control character; give the bundle a plain name',
+        ],
+        STATIC_FIX,
+      ),
+    );
     expect(readdirSync(tmp)).toEqual([]);
   });
 
