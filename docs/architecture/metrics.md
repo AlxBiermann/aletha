@@ -26,7 +26,11 @@ the CSVs as artifacts ([Daily metrics run](metrics-daily-run.md)).
   `parseEvidenceBundle` with its folder listing and every run's `exitCode` equals its
   `expectExit`; `invalid` when bundles changed but none passes; `no` when none changed.
   `evidence_issues`: the passing `N`, ascending, space-separated. `media_evidence`: `yes` when a
-  passing bundle has a run artifact of kind `screenshot` or `video`.
+  passing bundle has a run artifact of kind `screenshot` or `video`. History is read under every
+  root of `EVIDENCE_ROOTS` (`core/src/evidence.ts`: the current root first, then former ones), each
+  bundle validated against the root it sits under: one bundle per ticket per commit (the first root
+  wins), and a bundle the commit only moved from another root (same entries, same record apart
+  from the `transcript` paths) is not the commit's evidence.
 - **Totals** (text output): changes, with evidence, with media evidence and reverted count `kind`
   `change` only; unresolved reverts count reverts.
 

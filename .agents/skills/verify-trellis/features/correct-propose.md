@@ -68,7 +68,8 @@ status: verified
   `… is an ancestor of HEAD; cite it without failsAt.pullRequest`,
   `… shares no history with HEAD`,
   `failsAt.pullRequest.number: no commit of HEAD's first-parent history has a subject ending in (#<n>), as the pull request's squash merge would`,
-  and, for a review record `failsAt.source` of ticket `<N>`,
+  and, for a review record `failsAt.source` of ticket `<N>` (under any root of `EVIDENCE_ROOTS`,
+  #448: a finding collected under a former evidence root asks the same),
   `failsAt.pullRequest.number: <sha>, the squash merge of #<n>, does not close #<N>, the ticket of failsAt.source (no line "Closes #<N>")`;
   the `fix:` line names how to make the bundle. Accepted, the first line ends
   `cites <commit>, a commit of pull request #<n> merged as <squash>, from <path> (head <sha>)`,

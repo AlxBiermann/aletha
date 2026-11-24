@@ -135,3 +135,7 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
   private repositories per job rounded up to the whole minute and weighted by the runner's OS,
   and the jobs listing carries no billed figure, so billed minutes are not available from this
   data.
+- `packages/cli/src/metrics/git.ts` reads the environment on each git call (with
+  `GIT_NO_LAZY_FETCH=1`), so an in-process test that clears inherited `GIT_*` variables steers it;
+  its bundle reader takes the bundle folder (`<root><N>/`), since history keeps the evidence root
+  of its time (#448).

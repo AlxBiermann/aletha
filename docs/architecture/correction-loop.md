@@ -13,7 +13,12 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    added it and never again, so a later edit of the record adds nothing; a record that does not
    parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
    `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
-   whose transcripts and review summaries quote code. GitHub signals exist only in the API:
+   whose transcripts and review summaries quote code. History is read under every root of
+   `EVIDENCE_ROOTS` (`core/src/evidence.ts`): review records count and comments are skipped under
+   each, a record moved from one root to another pairs as a rename and is not new, and a finding's
+   `source` keeps the path its commit used while the queue's duplicate check and `occurrenceOf`
+   read it with the current root, so a finding queued before a move is not queued again after it.
+   GitHub signals exist only in the API:
    `trellis correct fetch` copies them into a snapshot first (see [GitHub review signals](correction-github.md)),
    and `collect --github <snapshot>` (#298) reads them from it offline (see [Collecting the
    snapshot](correction-github.md)). A human or agent records a correction directly with `trellis correct add`.

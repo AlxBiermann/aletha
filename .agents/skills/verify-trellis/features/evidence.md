@@ -213,3 +213,9 @@ refused naming P3 and the path, and the page is gone.
   its case there, not an inline test.
 - `run` needs `--` before the command: options are positional throughout the CLI, so the command's
   own flags reach it verbatim.
+- Everything this feature writes or reads in the working tree uses the one current root,
+  `EVIDENCE_ROOT`: a stray directory under a former root (`EVIDENCE_ROOTS` after it) is never
+  evidence here, and a bundle whose transcripts name a former root is refused
+  (`runs.<i>.transcript: must be "<current root><N>/P<n>.txt"`). Only readers of git history
+  (`metrics`, `correct collect`) take the former roots, each bundle validated against its own root
+  (`parseEvidenceBundle(…, root)`, #448).
