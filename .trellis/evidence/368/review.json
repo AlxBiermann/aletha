@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "issue": 368,
+  "reviewer": "omp task Ticket368.Review368",
+  "changedHash": "7d9bf04287b8b87afe8c5714487654f11239100bd2ffebd4729bb4fd6936a3ea",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/run.ts",
+      "line": 134,
+      "summary": "If `answerCall` rejects (reproduced with `ctx.tempDir()` under `TMPDIR=/nonexistent-tmp`: mkdtemp ENOENT), the promise from `void replied.finally(...)` is never handled, so the runner crashes with a stack trace and exit 1. That skips the `finally` (group kill, temp dir removal, signal-handler release), the browser-session close and the `verify drive <feature>: failed` last line. Fix: catch inside `answer`, record the error in the current step and reply `{ ok: false }`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.ts",
+      "line": 214,
+      "summary": "`budget.aborted` is read only after `closeSession`, which can take up to 60 s, so a run that finished within its budget becomes `✖ timeout: no verdict after <s> s` if the budget expires while the session closes. Fix: capture `timedOutAfter` right after `runChild` returns.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/process.ts",
+      "line": 52,
+      "summary": "On SIGINT/SIGTERM/SIGHUP the handler kills the groups and removes the temp dirs but never closes the browser session `<skill>-<feature>`, which runs in Playwright's own daemon and stays up for its 15-minute idle timeout. Fix: run `drive web close --session` from the signal path (bounded by its own `AbortSignal.timeout`), or document the leak next to the signal sentence in verify-skill.md.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.ts",
+      "line": 208,
+      "summary": "The ticket asks the `finally` to always run `trellis drive web close --session <session>`, but the session is closed only when `ctx.trellis` args begin with `drive web`. A driver that reaches `drive web` another way (for example `ctx.run(process.execPath, [cli, 'drive', 'web', …])`) leaks its browser. Fix: close the session whenever a drive web call carried the run's session, or always (an unopened session is no error); the summary acknowledges this deviation, but the ticket's Goal does not allow it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill.ts",
+      "line": 72,
+      "summary": "`featureStatusSchema` repeats the `status: z.enum([\"verified\", \"draft\", \"stale\"])` already defined in `packages/core/src/feature-map.ts:7` (checklist 13). Fix: export that one enum from feature-map.ts and reuse it.",
+      "resolution": "wontfix: packages/core/src/feature-map.ts is outside this ticket's Scope and covered by the map-lint and map-drift feature maps; the duplicate is three literals"
+    },
+    {
+      "severity": "minor",
+      "file": ".agents/skills/verify-trellis/drivers/verify-drive.mjs",
+      "line": 54,
+      "summary": "`playwright cli list` without `--all` lists only the sessions of the workspace found from the driver's cwd (Playwright looks for an ancestor `.playwright` dir, else uses the package root), while the session was opened from the app root or a temp copy. A `.playwright` dir above one path and not the other makes the no-session check pass without looking. The check also has no positive control. Fix: use `cli list --all`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 203,
+      "summary": "The budget test uses `--timeout 2` and then reads `temp-dir.txt`; on a slow runner (Linux has not run these tests yet) host startup plus launch can take longer than 2 s, so the file is never written and `readFileSync` throws instead of the timeout being asserted. Fix: give the driver a budget with headroom, or make the temp-dir assertion independent of how far the run got.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/host.ts",
+      "line": 255,
+      "summary": "`process.send` (and `process.channel`) stay reachable from skill code, so any driver can forge `end`/`done` messages with one call. Fix: keep the bound `send`, then remove `process.send` and hide `process.channel` before importing `app.mjs` and the drivers, so the residual risk the summary names needs deliberate effort.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/run-command.ts",
+      "line": 41,
+      "summary": "When `process.argv[1]` is undefined the command reports `--timeout takes whole seconds above 0`. Fix: give the missing entry script its own refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/list.ts",
+      "line": 6,
+      "summary": "The code, docs/architecture/verify-skill.md:61 and the summary say features are 'sorted by id', but they are sorted by map path, so `a-b` comes before `a` ('-' < '.'). The order is stable, so this is wording only. Fix: say 'sorted by map path', or sort by id.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/output.ts",
+      "line": 8,
+      "summary": "Several new exports have no importer outside their own file: `FOREIGN_PREFIX`, `runEnvironment`, `TEMP_PREFIX`, `OWNER_MARKER`, `VERIFY_TIMEOUT_STEP`, `verifyExpectSchema`, `verifyCallSchema`, `VerifyCommandResult`, `VerifyExpect`, `VerifyFeatureStatus` (checklist 14). Fix: drop the `export`, or test them directly, e.g. a unit test of `runEnvironment`'s allowlist.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture.md",
+      "line": 19,
+      "summary": "The index entry for verify-skill.md (and `docs/architecture/repo-contracts.md:9`) still names only `trellis verify lint`. Fix: mention the `doctor|list|drive` runner.",
+      "resolution": "wontfix: both files are outside this ticket's Scope, and the index changes only when a section file is added or renamed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/host.ts",
+      "line": 195,
+      "summary": "`launch()`'s `url` is checked only as a non-empty string, and `verifyShowUrl` replaces every occurrence of it in the transcript, so a url like `1` garbles every line. Fix: require a URL that `new URL()` accepts.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/host.ts",
+      "line": 272,
+      "summary": "Deleting `process.send` still leaves `process._send`, which forges a step report in one call, as easily as `send` did: I reproduced it in a forked child, where `process._send({type:'forged'}, undefined, false, cb)` arrived at the parent after the delete. Fix: bind `process._send` for the Channel, call it as `(message, undefined, false, callback)`, then delete both `send` and `_send`. The bound `send` cannot be kept, because it calls `this._send` at call time.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/run.test.ts",
+      "line": 156,
+      "summary": "The test is named \"keeps the IPC channel out of the skill's reach\" but asserts only `typeof process.send === 'undefined'`, while `process.channel` stays (on purpose) and `process._send` stays too. Fix: also assert `typeof process._send` once the finding above is fixed, and rename the test to what it proves (\"hides process.send/_send\").",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/run-command.ts",
+      "line": 55,
+      "summary": "`list` now sorts by id, but the unknown-feature refusal still names the features in lint order (by map path), so for ids like `a` and `a-b` the two disagree. Fix: build `ids` sorted the same way, or sort once in `resolveTarget`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 117,
+      "summary": "The edited paragraph was not rewrapped, so this line is 114 characters while the rest of the prose wraps at 100 (Prettier preserves prose, so the gate does not catch it). Fix: rewrap the paragraph to 100 columns.",
+      "resolution": "wontfix: line wrap only; Prettier accepts it, and rewrapping would need a fourth review round for no change in meaning"
+    }
+  ]
+}
