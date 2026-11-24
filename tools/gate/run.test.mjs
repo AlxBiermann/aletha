@@ -183,13 +183,39 @@ describe("--row: one check for a row of .trellis/gate.json", () => {
     dir = undefined;
   });
 
-  /** A tree whose correction queue holds a line that is not JSON. */
-  function brokenQueue() {
+  /** A tree whose correction queue is `content`. */
+  function queue(content) {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
     mkdirSync(join(dir, ".trellis"));
-    writeFileSync(join(dir, ".trellis", "corrections.jsonl"), "not json\n");
+    writeFileSync(join(dir, ".trellis", "corrections.jsonl"), content);
     return dir;
   }
+  /** Two lines that are not JSON: the check's output has two lines. */
+  const brokenQueue = () => queue("not json\nnor this\n");
+
+  /** `node tools/gate/run.mjs --row <id> --root <root>` as a row runs it. */
+  const row = (id, root) =>
+    spawnSync(
+      process.execPath,
+      [join(ROOT, "tools", "gate", "run.mjs"), "--row", id, "--root", root],
+      { encoding: "utf8" },
+    );
+
+  /**
+   * The product's report of one red row whose command printed `output` (at most 40 lines, no
+   * ANSI codes): packages/cli/src/gate/run-report.ts trims the output and puts it under `✖ <id>`,
+   * then the row's `fix:` line and the last line.
+   */
+  const productReport = (id, output, fix) =>
+    [
+      `✖ ${id}`,
+      "",
+      `✖ ${id}`,
+      ...output.trim().split("\n"),
+      `fix: ${fix}`,
+      "",
+      `gate: RED (${id})`,
+    ].join("\n");
 
   it("selects the one check, with --root, and nothing else", () => {
     dir = mkdtempSync(join(tmpdir(), "gate-row-"));
@@ -247,28 +273,35 @@ describe("--row: one check for a row of .trellis/gate.json", () => {
   });
 
   it("the report the product builds from a red row's output is Stage 0's report of the check", () => {
+    const multiline = { id: "x", fix: "fix x", run: () => ({ status: "fail", output: "a\nb\n" }) };
+    expect(runGate({ checks: [multiline], root: ROOT }).report).toBe(
+      productReport("x", runRow(multiline).output, "fix x"),
+    );
     const root = brokenQueue();
     const check = CHECKS.find((c) => c.id === "corrections");
     const { output, green } = runRow(check, { root });
     expect(green).toBe(false);
-    // The product's layout (packages/cli/src/gate/run-report.ts): status line, the row's output
-    // under `✖ <id>`, the row's `fix:` line, the last line.
-    const product = ["✖ corrections", "", "✖ corrections", output, `fix: ${check.fix}`];
+    expect(output.split("\n")).toHaveLength(2);
     expect(runGate({ checks: [check], root }).report).toBe(
-      [...product, "", "gate: RED (corrections)"].join("\n"),
+      productReport("corrections", output, check.fix),
     );
   });
 
   it("the command judges --root and prints no status, fix or gate line", () => {
-    const root = brokenQueue();
-    const result = spawnSync(
-      process.execPath,
-      [join(ROOT, "tools", "gate", "run.mjs"), "--row", "corrections", "--root", root],
-      { encoding: "utf8" },
-    );
+    const result = row("corrections", brokenQueue());
     expect(result.status).toBe(1);
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:1: invalid JSON \(/);
+    expect(result.stdout).toMatch(/^\.trellis\/corrections\.jsonl:2: invalid JSON \(/m);
     expect(result.stdout).not.toMatch(/^(✔|✖|–|fix:|gate:)/m);
+  });
+
+  it("the command exits 0 and prints nothing on a pass, only the reason on a skip", () => {
+    const root = queue("");
+    expect(row("corrections", root)).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    const typecheck = CHECKS.find((c) => c.id === "typecheck");
+    const { output: reason } = runRow(typecheck, { root });
+    expect(reason).not.toBe("");
+    expect(row("typecheck", root)).toMatchObject({ status: 0, stdout: `${reason}\n`, stderr: "" });
   });
 });
