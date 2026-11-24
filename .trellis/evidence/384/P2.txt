@@ -1,0 +1,3 @@
+✔ always-green (0.1 s)
+
+gate: GREEN

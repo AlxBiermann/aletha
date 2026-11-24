@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 384,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The bundle is the build of main's source",
+      "command": "pnpm promote --check",
+      "expectExit": 0,
+      "expectOutput": "^promote: tools/vendor/trellis\\.mjs is up to date",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/384/P1.txt",
+      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
+      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+    },
+    {
+      "id": "P2",
+      "claim": "The bundle prints durations",
+      "command": "node tools/vendor/trellis.mjs gate run --config fixtures/gate/green.json --durations",
+      "expectExit": 0,
+      "expectOutput": "^✔ always-green \\([0-9]+\\.[0-9] s\\)$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/384/P2.txt",
+      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
+      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+    },
+    {
+      "id": "P3",
+      "claim": "The bundle knows --fix",
+      "command": "node tools/vendor/trellis.mjs gate run --config fixtures/gate/fix.json --fix --root fixtures/gate/root-tree",
+      "expectExit": 1,
+      "expectOutput": "--fix writes the tree it judges",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/384/P3.txt",
+      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
+      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+    }
+  ]
+}

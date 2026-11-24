@@ -1,0 +1,3 @@
+$ node tools/promote.mjs --check
+promote: tools/vendor/trellis.mjs is up to date (700033 bytes, sha256 375d695af8ac8635d383ca2c617a376be88071f59b0118f6905d44ee8c0e92a7; rolldown 1.2.19)
+promote: tools/vendor/eslint-plugin.mjs is up to date (44723 bytes, sha256 46b181e068553647aac42d3ef83622232e83daaeb52afc46488ae3c4ec0b43a5; rolldown 1.2.19)
