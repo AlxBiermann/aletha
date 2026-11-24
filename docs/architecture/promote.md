@@ -78,20 +78,20 @@
     (strings, names, spread names, starting with two strings), or from a pinned call. There are
     pins for `ratchet check` in `tools/gate/checks/ratchet.mjs` (function `judge`), `gate run` in
     `tools/gate/launch.mjs` (helper `bundleArgs`), `hook stop` in `tools/hooks/stop.mjs`
-    (function `launch` and the `BUNDLE_ARGS` lines), and the runner itself (`runBundle` and
-    `bundleCheck` in `tools/lib/bundle.mjs`). A pin holds the sha256 of each function the
-    arguments pass through, lines that must start a line, and how often a name occurs. The call
-    must occur once, inside its function. Any change there fails until someone looks at it and
-    updates the pin. Any other argument is unreadable and fails.
+    (function `launch`, and the module's head through the `BUNDLE_ARGS` lines), and the runner
+    itself (`runBundle` and `bundleCheck` in `tools/lib/bundle.mjs`). A pin holds the sha256 of
+    each function the arguments pass through, or of the module's head, and how often a name
+    occurs. The call must occur once, inside its function. Any change there fails until someone
+    looks at it and updates the pin. Any other argument is unreadable and fails.
     - The test also covers every command line in `.trellis/gate.json`, `package.json`,
       `.claude/settings.json`, `.githooks/`, `.github/workflows/` and `.omp/` that names
       `tools/vendor/trellis.mjs` or runs `trellis verify`, and every `use` row of
       `.trellis/gate.json`.
     - `gate run` runs a `use` row by starting itself with that built-in's `args` from `BUILTINS`
-      in `packages/core/src/gate-config.ts`. Each built-in's `args` line is pinned verbatim. So is
-      how often `BUILTINS` and `args` occur in the table, and the table may hold no spread or
-      computed key. A new or changed built-in therefore fails this test, which is protected, so
-      the change waits for a human.
+      in `packages/core/src/gate-config.ts`. Each built-in's `args` line is pinned verbatim, the
+      whole table is pinned by its sha256, and so is how often `BUILTINS` occurs in the module.
+      Any change to the table therefore fails this test, which is protected, so the change waits
+      for a human.
     - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`,
       `map drift`, `ratchet check`, `ratchet update`, and the built-ins `correct check`,
       `skills lint` and `gate codeowners`. `verify` fails with the reason that judged-tree code

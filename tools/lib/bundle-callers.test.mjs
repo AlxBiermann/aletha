@@ -37,9 +37,10 @@ const UPDATE = "then update the pin in tools/lib/bundle-callers.test.mjs";
  * The calls whose argument is not an array literal, each pinned: `call` starts the call, occurs
  * once in the module and, with `within`, inside that function; each of `functions` (name → sha256
  * of its text, from its `function` line to the first line that is just `}`) is defined once and
- * unchanged; each of `lines` starts a line of the module; each of `words` occurs exactly as often
- * as given. So nothing can change the arguments without failing here. `subcommand` null: the
- * runner's pass-through, whose callers are read instead.
+ * unchanged; with `head`, the module from its start through the line `through` hashes to `hash`;
+ * each of `words` occurs exactly as often as given. A change to that text fails here until
+ * someone looks at it. `subcommand` null: the runner's pass-through, whose callers are read
+ * instead.
  */
 const PINNED = [
   {
@@ -48,7 +49,7 @@ const PINNED = [
     subcommand: "ratchet check",
     functions: { judge: "bb4f7d461ee151a79fbf18e5037f6703e54dfd19d2b6d9f611eb185306e41a4d" },
     within: "judge",
-    lines: [],
+    head: null,
     words: {},
   },
   {
@@ -57,7 +58,7 @@ const PINNED = [
     subcommand: "gate run",
     functions: { bundleArgs: "46a19f91ceabb20295413db8dc4db76abeeb1eb34ed0e1125d6c105219c70dec" },
     within: null,
-    lines: [],
+    head: null,
     words: { bundleArgs: 2 },
   },
   {
@@ -66,10 +67,10 @@ const PINNED = [
     subcommand: "hook stop",
     functions: { launch: "28c9b6b9b8364a1b09f678ed66256e5782d104c07354ae10dd5d47bc266bab1b" },
     within: "launch",
-    lines: [
-      'const BUNDLE_ARGS = ["hook", "stop", "--harness", "omp"];',
-      'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-    ],
+    head: {
+      through: 'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
+      hash: "5aeabb8520d81bde29f957aa159a9bc60beadecce161bf1b38bfff864bfab72b",
+    },
     words: { BUNDLE_ARGS: 3 },
   },
   {
@@ -81,7 +82,7 @@ const PINNED = [
       bundleCheck: "64a83d915b06b6b949024756e9dc370746656d10d76a0dd2f78af828204f59f5",
     },
     within: "bundleCheck",
-    lines: [],
+    head: null,
     words: {},
   },
 ];
@@ -105,6 +106,8 @@ const BUILTIN_ARGS = {
 };
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
+/** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
+const BUILTINS_HASH = "c76b8f4b2f438b3f0a6c1d6ba974a7226624a859a1539d8b74d27fb731390cfd";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>
@@ -156,18 +159,25 @@ function functionSpan(text, name) {
   return end === -1 ? null : [heads[0].index, end + 2];
 }
 
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
 /** The sha256 of `functionSpan`'s text, or "missing" without one. */
 function functionHash(text, name) {
   const span = functionSpan(text, name);
-  if (span === null) return "missing";
-  return createHash("sha256")
-    .update(text.slice(...span))
-    .digest("hex");
+  return span === null ? "missing" : sha256(text.slice(...span));
 }
 
-/** What differs between `pin` and the module `text`: the call, functions, lines, word counts. */
+/** The sha256 of `text` from its start through the first line that is `through`, or "missing". */
+function headHash(text, through) {
+  const first = text.startsWith(`${through}\n`);
+  const newline = first ? -1 : text.indexOf(`\n${through}\n`);
+  if (!first && newline === -1) return "missing";
+  return sha256(text.slice(0, newline + 1 + through.length + 1));
+}
+
+/** What differs between `pin` and the module `text`: the call, functions, head, word counts. */
 function pinChanges(pin, text) {
-  const starts = (line) => text.startsWith(line) || text.includes(`\n${line}`);
+  const head = pin.head === null ? null : headHash(text, pin.head.through);
   const calls = text.split(pin.call).length - 1;
   const span = pin.within === null ? null : functionSpan(text, pin.within);
   const at = text.indexOf(pin.call);
@@ -178,7 +188,7 @@ function pinChanges(pin, text) {
     ...Object.entries(pin.functions)
       .filter(([name, hash]) => functionHash(text, name) !== hash)
       .map(([name]) => `function ${name} is now ${functionHash(text, name)}`),
-    ...pin.lines.filter((line) => !starts(line)).map((line) => `no line starts \`${line}\``),
+    ...(head === null || head === pin.head?.hash ? [] : [`the module's head is now ${head}`]),
     ...Object.entries(pin.words)
       .filter(([word, n]) => wordCount(text, word) !== n)
       .map(([word]) => `${word} now occurs ${String(wordCount(text, word))} times`),
@@ -242,17 +252,17 @@ function textSites(file, text) {
 
 /**
  * The built-ins of the `BUILTINS` table in `source` with their pinned subcommands, and one
- * message per built-in that is not pinned or whose `args` line differs from its pin, for an
- * `args` outside those lines or a spread or computed key in the table, and for a changed use
- * count of the table.
+ * message per built-in that is not pinned or whose `args` line differs from its pin, for a table
+ * whose text changed in any other way, and for a changed use count of the table.
  */
-function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS) {
+function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS, hash = BUILTINS_HASH) {
   const start = source.indexOf("const BUILTINS = {");
-  const end = source.indexOf("\n} satisfies", start);
+  const close = source.indexOf("\n} satisfies", start);
+  const end = close === -1 ? -1 : source.indexOf("\n", close + 1);
   if (start === -1 || end === -1) {
     return { known: {}, problems: [`${BUILTINS_SOURCE}: no \`const BUILTINS = {…} satisfies\``] };
   }
-  const block = source.slice(start, end);
+  const block = source.slice(start, end + 1);
   const keys = [...block.matchAll(/^ {2}"([^"]+)": \{/gm)];
   const problems = keys.flatMap((m, i) => {
     const entry = block.slice(m.index, keys[i + 1]?.index ?? block.length);
@@ -263,10 +273,9 @@ function builtins(source, pins = BUILTIN_ARGS, words = BUILTINS_WORDS) {
       `${BUILTINS_SOURCE}: built-in ${m[1]} is new or its args changed; check that it never runs verify, ${UPDATE}`,
     ];
   });
-  const shapes = /^\s*(?:\.\.\.|\[)/m.test(block) || wordCount(block, "args") !== keys.length;
-  if (shapes) {
+  if (sha256(block) !== hash) {
     problems.push(
-      `${BUILTINS_SOURCE}: BUILTINS has an args other than one plain \`args:\` line per built-in, a spread or a computed key; check that no built-in runs verify, ${UPDATE}`,
+      `${BUILTINS_SOURCE}: the BUILTINS table changed (sha256 now ${sha256(block)}); check that no built-in runs verify, ${UPDATE}`,
     );
   }
   if (wordCount(source, "BUILTINS") !== words) {
@@ -465,7 +474,13 @@ describe("problems", () => {
     );
     const exported = stop.replace("const BUNDLE_ARGS = [", "export const BUNDLE_ARGS = [");
     expect(pinned("tools/hooks/stop.mjs", exported)).toMatch(
-      /\(no line starts `const BUNDLE_ARGS = \["hook", "stop", "--harness", "omp"\];`\)/,
+      / \(the module's head is now [0-9a-f]{64}\); /,
+    );
+    const commented = stop
+      .replace("const BUNDLE_ARGS = [", "/* const BUNDLE_ARGS = [")
+      .replace('"omp"];', '"omp"]; */\nglobalThis["BUNDLE" + "_ARGS"] = ["verify", "drive"];');
+    expect(pinned("tools/hooks/stop.mjs", commented)).toMatch(
+      / \(the module's head is now [0-9a-f]{64}\); /,
     );
     const ratchet = read("tools/gate/checks/ratchet.mjs");
     const judge = (from, to) => pinned("tools/gate/checks/ratchet.mjs", ratchet.replace(from, to));
@@ -526,14 +541,17 @@ describe("problems", () => {
     ]);
   });
 
-  it("refuses a new or changed built-in, a new use of the table, and a use row it does not know", () => {
+  it("refuses a new or changed built-in, any other change to the table, a new use of it, and a use row it does not know", () => {
     const source = read(BUILTINS_SOURCE);
+    const table =
+      / the BUILTINS table changed \(sha256 now [0-9a-f]{64}\); check that no built-in runs verify, /;
     const added = source.replace(
       '  "trellis/skills": {',
       '  "trellis/drive": {\n    args: () => ["verify", "drive"],\n  },\n  "trellis/skills": {',
     );
     expect(builtins(added).problems).toEqual([
       `${BUILTINS_SOURCE}: built-in trellis/drive is new or its args changed; check that it never runs verify, ${UPDATE}`,
+      expect.stringMatching(table),
     ]);
     const changedArgs = source.replace(
       'args: () => ["skills", "lint"],',
@@ -541,18 +559,22 @@ describe("problems", () => {
     );
     expect(builtins(changedArgs).problems).toEqual([
       `${BUILTINS_SOURCE}: built-in trellis/skills is new or its args changed; check that it never runs verify, ${UPDATE}`,
+      expect.stringMatching(table),
     ]);
     const used = `${source}\nObject.assign(BUILTINS, {});\n`;
     expect(builtins(used).problems).toEqual([
       `${BUILTINS_SOURCE}: BUILTINS now occurs 7 times; check that nothing adds to or changes the table, ${UPDATE}`,
     ]);
-    const spread = source.replace(
-      'args: () => ["skills", "lint"],',
-      'args: () => ["skills", "lint"],\n    ...{ args: () => ["verify", "drive"] },',
-    );
-    expect(builtins(spread).problems).toEqual([
-      `${BUILTINS_SOURCE}: BUILTINS has an args other than one plain \`args:\` line per built-in, a spread or a computed key; check that no built-in runs verify, ${UPDATE}`,
-    ]);
+    const spread = source
+      .replace(
+        "const BUILTINS = {",
+        'const DRIVE = { args: () => ["verify", "drive"] };\nconst BUILTINS = {',
+      )
+      .replace(
+        'fix: "correct the SKILL.md frontmatter",',
+        'fix: "correct the SKILL.md frontmatter", ...DRIVE,',
+      );
+    expect(builtins(spread).problems).toEqual([expect.stringMatching(table)]);
     const config = JSON.stringify({ checks: [{ id: "c", use: "trellis/x" }] }, null, 2);
     expect(problems(useSites(".trellis/gate.json", config, builtins(source).known))).toEqual([
       unreadable(".trellis/gate.json:5", "use trellis/x"),
