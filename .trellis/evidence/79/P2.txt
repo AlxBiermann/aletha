@@ -1,0 +1,31 @@
+
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-FCyPeX
+
+ ❯ packages/cli/src/evidence/bundle-cases.test.ts (193 tests | 1 failed | 139 skipped) 174ms
+   ❯ evidence cases (54)
+     × accepts valid/unknown-key unchanged 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/cli/src/evidence/bundle-cases.test.ts > evidence cases > accepts valid/unknown-key unchanged
+Error: the evidence bundle is invalid:
+  .trellis/evidence/245/evidence.json: (root): Unrecognized key: "extra"
+fix or remove the named entries, then capture again
+ ❯ invalid packages/cli/src/evidence/bundle.ts:14:10
+     12|
+     13| function invalid(issues: readonly string[]): EvidenceFailure {
+     14|   return new EvidenceFailure(
+       |          ^
+     15|     `the evidence bundle is invalid:\n${issues.map((i) => `  ${i}`).jo…
+     16|   );
+ ❯ readBundle packages/cli/src/evidence/bundle.ts:41:11
+ ❯ packages/cli/src/evidence/bundle-cases.test.ts:116:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 107 passed | 151 skipped (259)
+   Start at  18:04:26
+   Duration  849ms (transform 45%, tests 34%, import 20%, worker 1%)
+
