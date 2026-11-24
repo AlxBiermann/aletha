@@ -34,6 +34,17 @@
       "transcript": ".trellis/evidence/391/P3.txt",
       "sourceHash": "a2d901001a958e4a04840940645653635f0e00508cdc3f82b7d650dd6067de06",
       "changeHash": "75cf8aedb71d434e9816e508390894973b395032da2e36981b16e8103e30a7cd"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/391/P4.txt",
+      "sourceHash": "a2d901001a958e4a04840940645653635f0e00508cdc3f82b7d650dd6067de06",
+      "changeHash": "75cf8aedb71d434e9816e508390894973b395032da2e36981b16e8103e30a7cd"
     }
   ]
 }
