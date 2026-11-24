@@ -101,19 +101,19 @@ ok
 
 ## changing report: block 1 of 3
 $ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.04904677950294545\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.22155650238163993\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
 ## changing report: block 2 of 3
 $ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.42384308836875795\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.948451236461013\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nFix the cause; the session can end once the gate is green. Blocked on a human decision: record it as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 
 ## changing report: block 3 of 3 is the hand-over round
 $ printf '{"stop_hook_active":true}' | trellis hook stop --harness claude --config changing.json   (cwd: temp copy)
-{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.3953076612358546\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nRound 3 and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
+{"decision":"block","reason":"✖ changing\n\n✖ changing\nrun 0.48902035028447166\nfix: every run prints another number, so every report differs\n\ngate: RED (changing)\n\nRound 3 and the gate is still red: stop fixing. Hand over to a human: say what each round tried and what is still red, as your workflow says (`.trellis/.cache/blocked-7` lets the session stop)."}
 exit 0
 ok
 

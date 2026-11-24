@@ -21,7 +21,7 @@ none
 - `{rounds}` is filled with the number of the round that hands over (the blocks in a row, this one included), not with the configured `stop.rounds`: when a repeated report triggers the hand-over early (round 2 of 5), the text says `Round 2`, which is what happened.
 - A config with an empty `stop` object (`"stop": {}`) is now accepted, since all three keys are optional; before, `stop.next` was required.
 - Harness caps: with `stop.rounds` 8 the eighth block is the hand-over round and Claude Code honours it as its eighth continuation, so it reaches the agent. A harness that cuts earlier (a lower `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`, Cursor's default `loop_limit` 5 with `stop.rounds` 6 to 8) ends the turn red without the hand-over text; the next fresh stop restarts the count.
-- #246 changes two other hunks of `features/hook-stop.md` and two comment lines of `packages/cli/src/hook/reason.ts`; whichever merges second merges by hand.
+- Merged with #246 (now on `main`) by hand: in the harness-cap Gotcha of `features/hook-stop.md` the branch keeps #246's sentence about this repo's omp extension and this ticket's text about `stop.rounds`. This repo's stop hook still runs the vendored bundle with the old guard (8 blocks, silent release) until #346 re-promotes it: this ticket's hook and guard sources (`packages/core/src/stop-guard.ts`, `gate-config.ts`, `packages/cli/src/hook/stop.ts`, `reason.ts`) differ from `tools/vendor/trellis.mjs` until then.
 
 ## Untested until merge
 

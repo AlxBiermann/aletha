@@ -2,9 +2,16 @@
   "schema": 1,
   "issue": 343,
   "reviewer": "omp task Ticket343.Review343",
-  "changedHash": "1b85b9247b1ee5227b495558208c54e89088a9b01a6b99b639bd1dc92890d5d2",
+  "changedHash": "bb1d8e85e041140529a3b78a2c77b12c15539cc578a464352ee6a20a6b0eceba",
   "verdict": "approve",
   "findings": [
+    {
+      "severity": "nit",
+      "file": ".trellis/evidence/343/summary.md",
+      "line": 24,
+      "summary": "The merge bullet names only `src/hook/reason.ts`, a partial path, as differing from the bundle's source. In fact `packages/core/src/stop-guard.ts`, `gate-config.ts` and `packages/cli/src/hook/stop.ts` differ too. Say \"this ticket's hook and guard sources differ from `tools/vendor/trellis.mjs` until #346\".",
+      "resolution": "fixed"
+    },
     {
       "severity": "minor",
       "file": ".agents/skills/verify-trellis/features/hook-stop.md",
