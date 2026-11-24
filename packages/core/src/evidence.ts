@@ -114,7 +114,8 @@ const runSchema = z.strictObject({
   exitCode: z.int(),
   transcript: z.string(),
   sourceHash: z.string().regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters"),
-  // Written by Stage 0 (`tools/evidence.mjs`, #155); the product keeps it as read (#192).
+  // The branch's change key (`changeKey` in `./change-key.ts`, #263, #192), written by both writers;
+  // optional because records from before #155 lack it, and such a run is stale.
   changeHash: z
     .string()
     .regex(/^[0-9a-f]{64}$/, "must be 64 lowercase hex characters")

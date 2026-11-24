@@ -1,6 +1,7 @@
 ---
 covers:
   - "packages/core/src/evidence*"
+  - "packages/core/src/change-key*"
   - "packages/cli/src/evidence/**"
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
@@ -19,9 +20,15 @@ status: verified
   literally; messages name the pattern (`not on a ticket branch (bot/<N>-…)`). The bundle is
   `.trellis/evidence/<N>/evidence.json` with one `P<n>.txt` transcript per run; the format is the
   one `tools/evidence.mjs` writes, plus optional per-run `artifacts` (`screenshot`, `video`,
-  `trace` with a relative `path` and an optional `chapter`). A run's optional `changeHash` (64
-  lowercase hex characters, written by `tools/evidence.mjs`) is accepted and kept as read; the
-  product neither writes nor compares it (#192).
+  `trace` with a relative `path` and an optional `chapter`). A run's `changeHash` (64 lowercase
+  hex characters) is the **change key** of the branch, byte for byte the one Stage 0's
+  `changeKey` (`tools/lib/change-key.mjs`, #263) computes on the same checkout (#192): every file
+  the branch changes against its merge base with `refs/remotes/origin/main` (committed or not,
+  untracked included, `.trellis/evidence/` excluded), a text file by its hunks with 3 lines of
+  context and the place each sits at, an added, deleted, binary or symlinked file by its whole
+  sides. Pure hashing in `packages/core/src/change-key.ts`, git in
+  `packages/cli/src/evidence/change-key.ts`. The content key of #155 is not computed: a run that
+  holds it is stale for the product.
 - `evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>` runs
   the command with bash at the repo root, stderr interleaved, in the proof environment, the same
   as Stage 0's: the parent's without `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and
@@ -29,13 +36,17 @@ status: verified
   `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` whatever the parent sets (a path that
   cannot hold a file, so a proof cannot mint an App token, not even from the default config under
   `HOME`), `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1` and `TRELLIS_EVIDENCE_RUN=1`; `rerun` uses the
-  same environment. It writes the transcript, replaces or adds the run, and records `exitCode` and
-  `sourceHash`. Exit 0 exactly when the exit code is the expected one and the output regex (if
-  any) matches the ANSI-stripped output.
-- `evidence rerun` runs every stored command again and rewrites exit codes, transcripts and source
-  hashes; exit 1 when a run no longer passes.
-- `evidence rerun --check` writes nothing; exit 1 when a run no longer passes or its `sourceHash`
-  differs from the current sources (`stale: <id>` per run).
+  same environment. It writes the transcript, replaces or adds the run, and records `exitCode`,
+  `sourceHash` and `changeHash` (both computed after the command ran). Exit 0 exactly when the
+  exit code is the expected one and the output regex (if any) matches the ANSI-stripped output.
+- `evidence rerun` runs every stored command again and rewrites exit codes, transcripts, source
+  hashes and change keys of every run; exit 1 when a run no longer passes. (Rewriting only on a
+  reason, and `--refresh`, is #399.)
+- `evidence rerun --check` writes nothing; exit 1 when a run no longer passes or is stale, one
+  line per stale run, judged before any proof runs: `stale: <id>, recorded without changeHash`,
+  or `stale: <id>, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)`.
+  A merge of `main` that changes other files, or other parts of the branch's files further than 3
+  lines from its hunks, keeps every run current.
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
 - `evidence artifacts <P-id>` reads the transcript of run `<P-id>` and stores the files its
@@ -82,8 +93,10 @@ status: verified
   `node tools/ticket.mjs start <N>`; `rerun --check` exits 0 there instead), a missing or invalid
   policy (each problem, with the hint `trellis policy check`; also for `rerun --check`), outside a
   git repository (git's message, also for `rerun --check`), malformed arguments (with the usage),
-  and an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file
-  in the bundle folder, missing transcript).
+  an invalid bundle (every problem at once: key path, duplicate id, transcript path, stray file in
+  the bundle folder, missing transcript), and no `refs/remotes/origin/main` for `run`, `rerun` and
+  `rerun --check` (the change key needs the merge base; git's message and
+  `fetch it: git fetch origin main`; refused before any proof runs, nothing written).
 
 ## How to get to it (user POV)
 
@@ -101,12 +114,19 @@ browser from the file system.
 Run `node .agents/skills/verify-trellis/scripts/drive.mjs evidence`. It copies
 `fixtures/evidence/repo/` three times and makes each copy a git repo. The fixture's policy has
 `branchPrefix: "bot/"`, which must differ from this repo's; the driver reads both prefixes from the
-policy files. In the first copy, on branch `bot/1-probe`, it captures a passing run, an expected
-failure (`--expect-exit 1`), an output assertion that fails and then passes under the same id;
-checks that the Stage 0 reader `tools/lib/evidence-bundle.mjs` accepts the bundle and that every
-`sourceHash` equals `tools/lib/source-hash.mjs`; asserts `rerun --check` and `summary`; commits a
-change to `src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun`
-makes it current again. In the second copy, `run` is refused naming `bot/<N>-…` on `feature` (where
+policy files. In the first copy, with `origin/main` at its base commit and on branch
+`bot/1-probe`, it captures a passing run, an expected failure (`--expect-exit 1`), an output
+assertion that fails and then passes under the same id; checks that the Stage 0 reader
+`tools/lib/evidence-bundle.mjs` accepts the bundle, that every `sourceHash` equals
+`tools/lib/source-hash.mjs` and every `changeHash` Stage 0's change key (`changeKey` of
+`tools/lib/change-key.mjs`); asserts `rerun --check` and `summary`; commits a change to
+`src/app.js` and asserts that `rerun --check` reports every run stale and that `rerun` makes it
+current again (Stage 0 computes the same keys). Then the branch edits line 15 of `src/notes.txt`,
+`rerun` captures it and the evidence is committed; `main` edits line 2 (12 unchanged lines away)
+and the branch merges it: `rerun --check` stays green and Stage 0's change key is still every
+run's `changeHash`; `main` edits line 12 (two unchanged lines between) and the branch merges it:
+`rerun --check` reports every run stale, naming the branch's own change. In the second copy, `run`
+is refused naming `bot/<N>-…` on `feature` (where
 `rerun --check` exits 0 with nothing to re-run) and on a branch with this repo's prefix
 (`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused. The
 third copy gets `fixtures/evidence/media/demo.mjs` at `media/demo.mjs`, a git-ignored copy of this
@@ -115,7 +135,8 @@ repo's `tools/` and a git-ignored `.trellis/.cache/`, and `origin/main` at its b
 a 12-byte WebM header with its chapter file of two chapters and a 22-byte empty zip under fixed
 names into `.trellis/.cache/drive/demo/` and prints their lines), asserts the exact output of
 `evidence artifacts P1` and the three entries in `evidence.json`, that the Stage 0 reader accepts
-the bundle and reads the entries, and that `node tools/evidence.mjs rerun` rewrites P1 and keeps
+the bundle and reads the entries, and that `node tools/evidence.mjs rerun --refresh` rewrites P1
+(a plain Stage 0 `rerun` keeps a run whose `changeHash` is current byte-identical) and keeps
 them. On that Stage 0 bundle `evidence artifacts P1` registers again and keeps P1's
 `changeHash`, the product's `evidence rerun` keeps the list, and a new `evidence run P1` drops
 it. A second proof, `node media/demo.mjs --auto-numbered`, prints `screenshot-1.png`:
@@ -147,6 +168,15 @@ refused naming P3 and the path, and the page is gone.
   fixture policy may drop `board.owner` and `board.number` unless it names `github-project`.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
+- A temp repo for `run` and `rerun` needs `refs/remotes/origin/main` (`git update-ref`), or they
+  are refused. That both writers compute the same `changeHash` is pinned by the cases in
+  `packages/cli/src/evidence/change-key.test.ts` (Stage 0's module imported by URL: changed line,
+  edits of `main` within and beyond 3 lines, moved hunk, rename, delete, binary, invalid UTF-8,
+  mode change, symlink, a file turned into a symlink, a submodule gitlink, 250 files, untracked
+  and uncommitted files, a hand-resolved conflict, nothing changed); a change to either side's key
+  gets its case there. Stage 0's own trial merge (`mergeKeepsKey`) predicts stale for a branch
+  that adds a gitlink although both keys stay equal: it reads the gitlink from the merged tree,
+  the key from disk.
 - The bundle folder may hold only `evidence.json`, `review.json`, `criteria.json` (the proof
   criteria `ticket.mjs start` froze), `summary.md` (the agent's summary for the owner that
   `ticket.mjs ship` puts at the top of the PR body; Stage 0 validates both, the CLI only allows

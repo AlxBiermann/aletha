@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 192,
+  "reviewer": "omp task Ticket192.Review192",
+  "changedHash": "8616b082934e74dc1a473dae47a16b66513640e31db5090fc7f3b95a626d3279",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/change-key.ts",
+      "line": 16,
+      "summary": "The file defines its own `BASE_REF = \"refs/remotes/origin/main\"`, but `@trellis/core` already exports `DEFAULT_BASE` with the same value (checklist 13); import `DEFAULT_BASE` instead of keeping a second copy.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/index.ts",
+      "line": 72,
+      "summary": "Without origin/main, `run` executes the whole proof (possibly long, with side effects) and only then refuses inside `branchChangeKey`; `rerun` likewise runs its first proof before refusing; find the merge base (or check the ref) before `executeProof` so the refusal comes first.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/evidence.test.ts",
+      "line": 390,
+      "summary": "The summary and the feature map say plain `rerun` is also refused without origin/main, but the test covers only `run` and `rerun --check`; add `[\"rerun\"]` to its loop and assert the bundle and transcripts are unchanged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/change-key.test.ts",
+      "line": 352,
+      "summary": "The shared cases never pin a gitlink (mode 160000), more than `BATCH` (200) paths, or a regular-file-to-symlink type change; my probe found both sides equal on all of them, but add a case for each so a future change to either side is caught.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-trellis/drivers/evidence.mjs",
+      "line": 233,
+      "summary": "After the 'next to the hunk' merge the drive checks only the product's stale verdict; also check that Stage 0's `changeKey` now differs from the recorded `changeHash`, as the 'far' step checks that it still matches.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/change-key.ts",
+      "line": 18,
+      "summary": "The exported type `Sha256` is not imported anywhere outside this module (checklist 14); stop exporting it or export it from the index.",
+      "resolution": "fixed"
+    }
+  ]
+}
