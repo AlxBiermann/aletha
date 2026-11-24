@@ -89,6 +89,17 @@
       "transcript": ".trellis/evidence/114/P8.txt",
       "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
       "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green with zero dead-code findings",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^✔ dead-code$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/114/P9.txt",
+      "sourceHash": "56becf71442acc1add3ad1c042cb104e3aa3a1ba901eccbac0786a663479bc0e",
+      "changeHash": "40c7ff29f7ff948e2ae3a73fabc18e8db5d1a535d19158a5436aee136a22cf71"
     }
   ]
 }
