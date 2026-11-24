@@ -5,6 +5,7 @@ import {
   isProofId,
   renderEvidenceSummary,
   runFailure,
+  staleReason,
   upsertRun,
 } from "@trellis/core";
 import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
@@ -14,6 +15,7 @@ import { registerArtifacts } from "./artifacts.ts";
 import { removePage, writePage } from "./page.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
 import { executeProof } from "./proof.ts";
+import { branchChangeKey } from "./change-key.ts";
 import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts";
 
 const USAGE = `usage:
@@ -79,10 +81,40 @@ function runEvidence(argv: readonly string[]): number {
     exitCode,
     transcript: evidenceTranscriptPath(issue, id),
     sourceHash: sourceHash(root),
+    changeHash: branchChangeKey(root),
   };
   writeTranscript(root, entry.transcript, output);
   writeBundle(root, issue, upsertRun(runs, entry));
   return report(entry, output) ? 0 : 1;
+}
+
+/**
+ * `rerun --check`: writes nothing; exit 1 when a run is stale (`staleReason` against the branch's
+ * change key, judged before any proof runs) or no longer passes.
+ */
+function checkEvidence(root: string, stored: readonly EvidenceRun[]): number {
+  const current = branchChangeKey(root);
+  let stale = 0;
+  for (const r of stored) {
+    const reason = staleReason(r.changeHash, current);
+    if (reason === null) continue;
+    console.log(`stale: ${r.id}, ${reason}`);
+    stale++;
+  }
+  let failed = 0;
+  for (const r of stored) {
+    const { exitCode, output } = executeProof(root, r.command);
+    if (!report({ ...r, exitCode }, output)) failed++;
+  }
+  if (failed > 0) {
+    console.log(
+      `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
+    );
+  }
+  if (stale > 0) {
+    console.log(`evidence: ${String(stale)} run(s) stale; capture again: trellis evidence rerun`);
+  }
+  return failed > 0 || stale > 0 ? 1 : 0;
 }
 
 function rerunEvidence(check: boolean): number {
@@ -93,33 +125,12 @@ function rerunEvidence(check: boolean): number {
     return 0;
   }
   const stored = loadRuns(root, issue);
-  if (check) {
-    const current = sourceHash(root);
-    const stale = stored.filter((r) => r.sourceHash !== current);
-    for (const r of stale) {
-      console.log(`stale: ${r.id}, sources changed since it ran (sourceHash differs)`);
-    }
-    let failed = 0;
-    for (const r of stored) {
-      const { exitCode, output } = executeProof(root, r.command);
-      if (!report({ ...r, exitCode }, output)) failed++;
-    }
-    if (failed > 0) {
-      console.log(
-        `evidence: ${String(failed)} run(s) no longer match their expected exit code or output`,
-      );
-    }
-    if (stale.length > 0) {
-      console.log(
-        `evidence: ${String(stale.length)} run(s) stale; capture again: trellis evidence rerun`,
-      );
-    }
-    return failed > 0 || stale.length > 0 ? 1 : 0;
-  }
+  if (check) return checkEvidence(root, stored);
   let failed = 0;
   const runs = stored.map((r) => {
     const { exitCode, output } = executeProof(root, r.command);
-    const updated = { ...r, exitCode, sourceHash: sourceHash(root) };
+    const keys = { sourceHash: sourceHash(root), changeHash: branchChangeKey(root) };
+    const updated = { ...r, exitCode, ...keys };
     writeTranscript(root, updated.transcript, output);
     if (!report(updated, output)) failed++;
     return updated;
@@ -208,7 +219,10 @@ export function evidenceCommand(): Command {
   evidence
     .command("rerun")
     .description("re-run every stored proof command and update the bundle")
-    .option("--check", "write nothing; also fail on runs whose sources changed (stale)")
+    .option(
+      "--check",
+      "write nothing; also fail on runs whose changeHash is not the branch's change key now (stale)",
+    )
     .action(({ check }: { check?: boolean }) => {
       process.exitCode = exitCodeOf("rerun", () => rerunEvidence(check === true));
     });
