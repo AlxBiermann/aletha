@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
 import {
-  existsSync,
   lstatSync,
   readFileSync,
   readdirSync,
   readlinkSync,
   realpathSync,
+  statSync,
 } from "node:fs";
 import type { Dirent } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -53,18 +53,35 @@ function isInside(root: string, path: string): boolean {
   return fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot);
 }
 
+/** The real path of `path`, or null when it is a link that does not resolve (or loops). */
+function realOrNull(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
 /** The findings of the skill folder `name` at the real path `real`, each line naming its file. */
 function folderFindings(walk: Walk, name: string, real: string): string[] {
   walk.skills++;
   const file = join(real, SKILL_FILE);
-  if (!existsSync(file)) return [`${walk.shown}${name}: ${MISSING_SKILL_FILE}`];
+  if (lstatSync(file, { throwIfNoEntry: false }) === undefined) {
+    return [`${walk.shown}${name}: ${MISSING_SKILL_FILE}`];
+  }
   const shownFile = `${walk.shown}${name}/${SKILL_FILE}`;
-  const realFile = realpathSync(file);
+  const realFile = realOrNull(file);
+  if (realFile === null) {
+    return [
+      `${shownFile}: symlink to ${readlinkSync(file)} does not resolve; fix or remove the link`,
+    ];
+  }
   if (!isInside(walk.root, realFile)) {
     return [
       `${shownFile}: symlink to ${readlinkSync(file)} points out of the repository; put the file itself here`,
     ];
   }
+  if (!statSync(realFile).isFile()) return [`${shownFile}: not a file; put the skill's text in it`];
   return lintSkill({ folder: name, text: readFileSync(realFile, "utf8") }).map((finding) =>
     formatSkillFinding(shownFile, finding),
   );
@@ -78,12 +95,8 @@ function folderFindings(walk: Walk, name: string, real: string): string[] {
 function linkFindings(walk: Walk, name: string): string[] {
   const path = join(walk.dir, name);
   const link = `${walk.shown}${name}: symlink to ${readlinkSync(path)}`;
-  let real: string;
-  try {
-    real = realpathSync(path);
-  } catch {
-    return [`${link} does not resolve; fix or remove the link`];
-  }
+  const real = realOrNull(path);
+  if (real === null) return [`${link} does not resolve; fix or remove the link`];
   if (!isInside(walk.root, real)) {
     return [`${link} points out of the repository; put the skill itself here`];
   }
@@ -125,17 +138,21 @@ function lintDir(root: string, dir: string): SkillsLintResult {
 /**
  * Lints every skill folder of `dir` (resolved against `cwd`; default: `root`'s `.agents/skills`).
  * Paths are shown relative to `root` after resolving symlinks, so a linked skills directory
- * reports its folders where they live. A directory out of `root` is refused, never read.
+ * reports its folders where they live. A directory out of `root`, or a link that does not
+ * resolve, is refused, never read; only a missing default directory passes, as in Stage 0.
  */
 export function lintSkills(root: string, dir: string | undefined, cwd: string): SkillsLintResult {
   const target = dir === undefined ? join(root, SKILLS_DIR) : resolve(cwd, dir);
   const typed = dir ?? SKILLS_DIR;
-  if (!existsSync(target)) {
+  if (lstatSync(target, { throwIfNoEntry: false }) === undefined) {
     if (dir !== undefined) return refuse(`cannot read ${typed}: no such folder`);
     return { code: 0, summary: `skills ok: no ${SKILLS_DIR} directory`, findings: [] };
   }
+  const real = realOrNull(target);
+  if (real === null) {
+    return refuse(`cannot read ${typed}: symlink to ${readlinkSync(target)} does not resolve`);
+  }
   const realRoot = realpathSync(root);
-  const real = realpathSync(target);
   if (!isInside(realRoot, real)) {
     return refuse(`${typed} leads out of the repository; lint the skills where they live`);
   }

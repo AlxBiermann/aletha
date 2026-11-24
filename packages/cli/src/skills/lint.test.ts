@@ -106,6 +106,28 @@ describe("lintSkills", () => {
       "skills lint: cannot read .agents/skills/alpha/SKILL.md: not a folder",
     );
   });
+
+  it("refuses a default skills directory whose link does not resolve instead of passing", () => {
+    const root = repo();
+    rmSync(join(root, ".agents/skills"), { recursive: true });
+    symlinkSync("../gone", join(root, ".agents/skills"));
+    expect(lintSkills(root, undefined, root)).toEqual({
+      code: 1,
+      summary: "skills lint: cannot read .agents/skills: symlink to ../gone does not resolve",
+      findings: [],
+    });
+  });
+
+  it("reports a SKILL.md that is a folder or a link that does not resolve", () => {
+    const root = repo();
+    mkdirSync(join(root, ".agents/skills/beta/SKILL.md"), { recursive: true });
+    mkdirSync(join(root, ".agents/skills/gamma"));
+    symlinkSync("NOTES.md", join(root, ".agents/skills/gamma/SKILL.md"));
+    expect(lintSkills(root, undefined, root).findings).toEqual([
+      ".agents/skills/beta/SKILL.md: not a file; put the skill's text in it",
+      ".agents/skills/gamma/SKILL.md: symlink to NOTES.md does not resolve; fix or remove the link",
+    ]);
+  });
 });
 
 describe("repositoryRoot", () => {

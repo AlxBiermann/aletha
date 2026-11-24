@@ -28,6 +28,9 @@ product, or earlier when the named ticket fixes Stage 0.
 - `valid/description-folded` right in the product: a folded (`>`) block scalar is a valid YAML
   string; the product reads the folded text and checks its length and "Use when" on it. Stage 0's
   reader skips indented lines, so it refuses every block scalar (#398).
+- `valid/description-literal` right in the product: a literal (`|`) block scalar is a valid YAML
+  string too; its line breaks stay in the text, whose length and "Use when" the product checks.
+  Stage 0 refuses it as above (#398).
 - `invalid/description--comment` right in the product: ` # …` after a plain value starts a YAML
   comment, so the description never says "Use when"; Stage 0 reads the comment as text and accepts
   (#428).

@@ -27,7 +27,8 @@ status: verified
 - Symlinks: paths are shown relative to the repository after resolving links, so `.claude/skills`
   (a link to `.agents/skills`) reports `.agents/skills/…`; a skill folder linking to a folder linted
   already is not linted twice; a directory, skill folder or `SKILL.md` whose link leads out of the
-  repository is refused and never read; a link that does not resolve is reported.
+  repository is refused and never read; a link that does not resolve is reported, also when it is
+  the default `.agents/skills` itself. A `SKILL.md` that is a folder is reported, not read.
 
 ## How to get to it (user POV)
 
@@ -43,13 +44,16 @@ repository whose `.agents/skills` is a copy of `fixtures/skills/cases/valid/seve
 output `skills ok: 2 skill(s)` for the default directory and for `.claude/skills`. It then adds the
 shared case `invalid/name--folder` (folder `correct`, name `corrected`) and a link `outside` to
 `../../..` and asserts both refusals in Stage 0's words with exit 1. Last, it lints a copy of every
-shared case under `fixtures/skills/cases/invalid/` and asserts each line of its `expected.txt`.
+shared case under `fixtures/skills/cases/invalid/` and asserts the exact output: the lines of its
+`expected.txt` and the count line.
 
 ## Gotchas
 
 - The frontmatter is read by the parser `map lint` and `verify lint` use, a YAML subset; Stage 0
-  has its own line reader. Where they disagree (a folded description, a YAML comment, a duplicate
-  key, the parser's wording) the cases README lists it; `skills-cases.test.ts` pins both sides.
+  has its own line reader. Where they disagree (a block-scalar description, a YAML comment, a
+  duplicate key, the parser's wording) the cases README lists it; `skills-cases.test.ts` pins both.
+- An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
+  the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.
 - `verify lint` still defines its own name and description messages for a `verify-<app>` skill
   until it takes them from `packages/core/src/skill.ts` (#427).

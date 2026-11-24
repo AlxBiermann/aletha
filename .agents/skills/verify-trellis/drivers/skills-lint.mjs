@@ -1,7 +1,7 @@
 // Driver of features/skills-lint.md: `trellis skills lint`. Contract: ../SKILL.md.
 import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, expectExact, expectRun, makeTempDir, withFixtures } from "../scripts/drive.mjs";
+import { FIXTURES, expectExact, makeTempDir, withFixtures } from "../scripts/drive.mjs";
 
 const CASES = "skills/cases";
 
@@ -56,18 +56,23 @@ function driveRepository() {
   });
 }
 
-/** Every invalid shared case, linted as a directory: the product prints its `expected.txt`. */
+/**
+ * Every invalid shared case, linted as a directory: the product prints exactly its `expected.txt`
+ * and the count line (each folder of the case is one skill).
+ */
 function driveCases() {
   const names = readdirSync(join(FIXTURES, CASES, "invalid")).sort();
   for (const name of names) {
     withFixtures([`${CASES}/invalid/${name}`], (dir) => {
       const expected = readFileSync(join(dir, "expected.txt"), "utf8").trimEnd().split("\n");
-      expectRun({
+      const skills = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
+      const count = `skills lint: ${expected.length} finding(s) in ${skills.length} skill(s)`;
+      expectExact({
         label: `shared case invalid/${name} is refused as pinned`,
         args: ["skills", "lint", "."],
         cwd: dir,
         exit: 1,
-        includes: expected.map((line) => `${line}\n`),
+        out: [...expected, count, ""].join("\n"),
       });
     });
   }
