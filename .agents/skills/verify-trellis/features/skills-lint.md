@@ -56,5 +56,6 @@ shared case under `fixtures/skills/cases/invalid/` and asserts the exact output:
 - An empty `.agents/skills` passes with `skills ok: 0 skill(s)`, as Stage 0's `0 skills ok` does;
   the swap of the gate row (#398) keeps that verdict.
 - The body may hold placeholders and any sections: unlike a feature map, a skill's body is free.
-- `verify lint` still defines its own name and description messages for a `verify-<app>` skill
-  until it takes them from `packages/core/src/skill.ts` (#427).
+- `verify lint` checks a `verify-<app>` skill's `name` and `description` with the same rules and
+  words (`skillFrontmatterRules` in `packages/core/src/skill.ts`), at the key's line: a change to
+  them drifts `verify-lint` too, whose drive asserts two of the messages.

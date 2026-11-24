@@ -1,11 +1,10 @@
-import { z } from "zod";
-import { lintMarkdownContract } from "./feature-map.ts";
-import type { FeatureMapFinding, MarkdownContract } from "./feature-map.ts";
+import { readFrontmatter } from "./feature-map.ts";
 
 /**
  * The Agent Skills rules a skill folder keeps, in the words of Stage 0's `gate:skills`
- * (`tools/gate/checks/skills.mjs`), defined once for `trellis skills lint`. Stage 0 and this module
- * are pinned to each other by the shared cases under `fixtures/skills/cases/`.
+ * (`tools/gate/checks/skills.mjs`), defined once for `trellis skills lint` and, for `name` and
+ * `description`, `trellis verify lint`. Stage 0 and this module are pinned to each other by the
+ * shared cases under `fixtures/skills/cases/`.
  */
 
 /** The file every skill folder holds. */
@@ -44,36 +43,17 @@ export interface SkillInput {
   text: string;
 }
 
-/**
- * Only the frontmatter of a `SKILL.md`, read by the parser `map lint` and `verify lint` use: an
- * open schema and no sections, so its findings are the parser's (and placeholders, dropped here).
- */
-const FRONTMATTER_ONLY: MarkdownContract<unknown> = {
-  frontmatter: z.unknown(),
-  sections: [],
-  kind: "a skill's SKILL.md",
-};
-
-const PLACEHOLDER_FINDING = 'placeholder "';
-
-/** The parser's findings: those keyed by the frontmatter or a key of it, without placeholders. */
-function parserFindings(findings: readonly FeatureMapFinding[]): SkillFinding[] {
-  return findings.flatMap((finding): SkillFinding[] =>
-    "key" in finding && !finding.message.startsWith(PLACEHOLDER_FINDING)
-      ? [{ line: finding.line, message: finding.message }]
-      : [],
-  );
+/** A `name` or `description` rule a skill's frontmatter breaks, in Stage 0's words. */
+export interface SkillRuleFinding {
+  key: "name" | "description";
+  message: string;
 }
 
-/**
- * The body's line count. Only called when the parser read the frontmatter, so line 1 is `---`
- * and its block closes at the first later `---` line; lines split as the parser splits them.
- */
-function bodyLineCount(text: string): number {
+/** The file's line count, split as the frontmatter parser splits it. */
+function lineCount(text: string): number {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
-  const close = lines.findIndex((line, index) => index > 0 && line.trimEnd() === "---");
-  return lines.length - close - 1;
+  return lines.length;
 }
 
 function nameMessages(name: unknown, folder: string): string[] {
@@ -112,19 +92,33 @@ function descriptionMessages(description: unknown): string[] {
 }
 
 /**
+ * The `name` and `description` rules a skill in `folder` breaks, given its parsed frontmatter, in
+ * Stage 0's words and order. `verify lint` reports them at the key's line; Stage 0 has none.
+ */
+export function skillFrontmatterRules(
+  fields: Readonly<Record<string, unknown>>,
+  folder: string,
+): SkillRuleFinding[] {
+  return [
+    ...nameMessages(fields.name, folder).map((message) => ({ key: "name" as const, message })),
+    ...descriptionMessages(fields.description).map((message) => ({
+      key: "description" as const,
+      message,
+    })),
+  ];
+}
+
+/**
  * Lints one skill's `SKILL.md`. Findings come in Stage 0's order: the frontmatter the parser
  * rejects (by line), then `name`, `description`, and the body's length. Without a readable
  * frontmatter block (missing or not closed) only that finding is reported.
  */
 export function lintSkill({ folder, text }: SkillInput): SkillFinding[] {
-  const lint = lintMarkdownContract(text, FRONTMATTER_ONLY);
-  const findings = parserFindings(lint.findings);
-  if (lint.fields === null) return findings;
-  const rules = [
-    ...nameMessages(lint.fields.name, folder),
-    ...descriptionMessages(lint.fields.description),
-  ];
-  const bodyLines = bodyLineCount(text);
+  const frontmatter = readFrontmatter(text);
+  const findings = frontmatter.findings.map(({ line, message }) => ({ line, message }));
+  if (frontmatter.fields === null) return findings;
+  const rules = skillFrontmatterRules(frontmatter.fields, folder).map(({ message }) => message);
+  const bodyLines = lineCount(text) - frontmatter.bodyLine + 1;
   if (bodyLines > SKILL_BODY_MAX_LINES) {
     rules.push(
       `body has ${String(bodyLines)} lines, at most ${String(SKILL_BODY_MAX_LINES)} allowed; move detail into references/`,
