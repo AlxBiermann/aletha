@@ -1,0 +1,2 @@
+old 2474 lines, sections 2475 lines, files 39
+missing 45, extra 46, unlisted 0

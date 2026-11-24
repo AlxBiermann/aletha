@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "issue": 291,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The index is at most 60 lines",
+      "command": "test \"$(wc -l < docs/architecture.md)\" -le 60",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P1.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P2",
+      "claim": "Every section file is linked from the index",
+      "command": "for f in docs/architecture/*.md; do grep -qF \"](architecture/${f##*/})\" docs/architecture.md || { echo \"not in index: $f\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P2.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P3",
+      "claim": "Every relative link of the index and the section files resolves",
+      "command": "(cd docs && grep -o '](architecture/[a-z0-9-]*\\.md' architecture.md | cut -c3- | sort -u | while read -r p; do test -f \"$p\" || { echo \"dangling: docs/$p\"; exit 1; }; done) && (cd docs/architecture && grep -oh '](\\(\\.\\./\\)\\{0,1\\}[a-z0-9-]*\\.md' *.md | cut -c3- | sort -u | while read -r p; do test -f \"$p\" || { echo \"dangling: docs/architecture/$p\"; exit 1; }; done)",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P3.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P4",
+      "claim": "No bold lead of the merge base's file is lost or doubled",
+      "command": "diff <(git show \"$(git merge-base HEAD origin/main)\":docs/architecture.md | grep -o '\\*\\*[^*]*\\*\\*' | LC_ALL=C sort) <(cat docs/architecture/*.md | grep -o '\\*\\*[^*]*\\*\\*' | LC_ALL=C sort)",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P4.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P5",
+      "claim": "At most 80 non-heading old lines are not found in the section files (leading spaces ignored)",
+      "command": "export LC_ALL=C; test \"$(comm -23 <(git show \"$(git merge-base HEAD origin/main)\":docs/architecture.md | grep -v -e '^#' -e '^$' | sed 's/^ *//' | sort -u) <(cat docs/architecture/*.md | sed 's/^ *//' | sort -u) | wc -l)\" -le 80",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P5.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P6",
+      "claim": "Every section name cited outside docs/ can be looked up in the index",
+      "command": "for n in \"Actions out of minutes\" \"Agent identity\" \"Agent sessions\" \"Code-owner enforcement\" \"Correction loop\" \"Daily metrics run\" \"Flake rate\" \"Gate architecture\" \"Gates side by side\" \"\\`gate-exec\\` time\" \"Lead time\" \"Metrics\" \"Parallel work\" \"Phases\" \"Reference fixtures\" \"Repo contracts\" \"Rollback\" \"Ruleset drift\" \"This repo vs. the product\" \"Ticket tracker\" \"Worktrees\"; do grep -qiF \"$n\" docs/architecture.md || { echo \"index lacks: $n\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P6.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P7",
+      "claim": "Every core/src/*.ts the section files name exists",
+      "command": "cat docs/architecture/*.md | grep -o 'core/src/[a-z0-9-]*\\.ts' | sort -u | while read -r p; do test -f \"packages/$p\" || { echo \"missing: $p\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P7.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P8",
+      "claim": "The same check rejects the old file, naming core/src/agents-md.ts",
+      "command": "git show 74ae58fd9828c2b6a14946e4d2d650eee4d17928:docs/architecture.md | grep -o 'core/src/[a-z0-9-]*\\.ts' | sort -u | while read -r p; do test -f \"packages/$p\" || { echo \"missing: $p\"; exit 1; }; done",
+      "expectExit": 1,
+      "expectOutput": "missing: core/src/agents-md\\.ts",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/291/P8.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P9",
+      "claim": "The promotion wording is gone",
+      "command": "! grep -rniE 'until the (CLI|owning module) is promoted' docs/architecture.md docs/architecture",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P9.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P10",
+      "claim": "The contracts table is sorted by file",
+      "command": "grep '^| `' docs/architecture/repo-contracts.md | LC_ALL=C sort -c",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P10.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P12",
+      "claim": "Multiset of normalised old lines equals the section files' except an explicit allow-list; no empty section file, no link fragment",
+      "command": "export LC_ALL=C\nnorm() { grep -v -e '^#\\{1,6\\} ' -e '^ *$' | sed -e 's/^ *//' -e 's/ *$//' | sort; }\nold=$(git show \"$(git merge-base HEAD origin/main)\":docs/architecture.md | norm)\nnew=$(cat docs/architecture/*.md | norm)\nmissing=$(comm -23 <(printf '%s\\n' \"$old\") <(printf '%s\\n' \"$new\"))\nextra=$(comm -13 <(printf '%s\\n' \"$old\") <(printf '%s\\n' \"$new\"))\nIFS= read -r -d '' keys <<'K' || true\n(\"Agent sessions\"). With that token an a\n(\"GitHub snapshot\", reuse). The snapshot\n- **Boundary**: the one of `metrics fetc\nEach contract file has one owning module\nHow Trellis is built, and how this repo \nThe entry's `until` makes no check fail \nThis repo runs Trellis on itself, with s\n`.trellis/policy.json`; \"This repo vs. t\n`exec`). The real controls are the base-\n`fixtures.yml`, outside `main-red` (see \n`github-actions[bot]` approval (\"Who can\n`github-labels` tracker acts as the App;\n`tools/gate/checks/feature-map.mjs`, and\n`trellis correct fetch` copies them into\n`trellis metrics fetch` (below) writes t\nagent that bypasses the launcher on purp\nand `collect --github <snapshot>` (#298)\nand does not expire (\"This repo vs. the \napart, see \"Worktrees\", \"Parallel work\")\napprovals dismissed) and `required_statu\narchitecture\", \"Ruleset drift\"), a WIP l\ncannot see, and says so (\"Ruleset drift\"\nchanged one of its files (\"Catch-up\" und\ncompares the first line of each CSV with\ncreate), with the admin bypass of the so\ndivided by all runs; above 2 % it blocks\nin `docs/prd.md`.\nit does not cover is under \"Worktrees\", \nlead time and CI minutes, below). The wo\nnot cover yet is under \"Still exposed\" a\npromoted, a Stage 0 script under `tools/\nruleset's code-owner review (below).\nshared cases in `fixtures/protected-path\nsnapshot\" below). A human or agent recor\nthe CSVs as artifacts (\"Daily metrics ru\nthe binding (see \"Ruleset drift\").\nthe pull-request-only admin bypass (\"Cod\nthe required checks also changes `.githu\nthrough `TRELLIS_ESLINT_PLUGIN` (#171, a\nto a session that bypasses the launcher \ntoken (see \"Gate architecture\").\nuntil the CLI is promoted.\nwith \"branch up to date\", the expected r\n| Rule table in `AGENTS.md`             \n| `.trellis/gate.json`                  \nK\nIFS= read -r -d '' fixes <<'F' || true\nThe CLI is promoted\n(`tools/vendor/trellis.mjs`, #92)\nuntil they run the bundle\nand workflows run the bundle (#25).\n`AGENTS.md` (rule table)\nstop hooks read it (#246)\nthe last one is temporary\n(see [Collecting the\nchecks before arming (see\nF\nbad=0\nunlisted_missing=$(awk 'NR==FNR{if($0!=\"\")k[++n]=$0; next} $0!=\"\"{hit=0; for(i=1;i<=n;i++) if(index($0,k[i])==1){hit=1; used[i]++} if(!hit) print \"missing, not allow-listed: \" $0} END{for(i=1;i<=n;i++) if(used[i]!=1) print \"allow-list key matched \" used[i]+0 \" lines: \" k[i]}' <(printf '%s\\n' \"$keys\") <(printf '%s\\n' \"$missing\"))\nunlisted_extra=$(awk 'NR==FNR{if($0!=\"\")f[++n]=$0; next} $0!=\"\"{ if (index($0,\"](\")) next; hit=0; for(i=1;i<=n;i++) if(index($0,f[i])) hit=1; if(!hit) print \"extra, not a link or listed fix: \" $0}' <(printf '%s\\n' \"$fixes\") <(printf '%s\\n' \"$extra\"))\nfor f in docs/architecture/*.md; do grep -v -e '^#\\{1,6\\} ' -e '^ *$' \"$f\" | grep -q . || { echo \"empty section file: $f\"; bad=1; }; done\nfrag=$(grep -o '](\\(\\.\\./\\)\\{0,1\\}[a-z0-9/-]*\\.md#[^)]*)' docs/architecture.md docs/architecture/*.md)\n[ -n \"$frag\" ] && { echo \"link with a fragment: $frag\"; bad=1; }\n[ -n \"$unlisted_missing\" ] && { echo \"$unlisted_missing\"; bad=1; }\n[ -n \"$unlisted_extra\" ] && { echo \"$unlisted_extra\"; bad=1; }\nm=$(printf '%s\\n' \"$missing\" | grep -c .); e=$(printf '%s\\n' \"$extra\" | grep -c .)\nu=$(printf '%s\\n%s\\n' \"$unlisted_missing\" \"$unlisted_extra\" | grep -c .)\necho \"old $(printf '%s\\n' \"$old\" | grep -c .) lines, sections $(printf '%s\\n' \"$new\" | grep -c .) lines, files $(ls docs/architecture/*.md | wc -l | tr -d ' ')\"\necho \"missing $m, extra $e, unlisted $u\"\nexit $bad",
+      "expectExit": 0,
+      "expectOutput": "^missing [0-9]+, extra [0-9]+, unlisted 0$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P12.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    },
+    {
+      "id": "P13",
+      "claim": "The CSV contract test reads docs/architecture/metrics.md and passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ci/metrics-workflow.test.mjs && grep -c 'docs\", \"architecture\", \"metrics.md\"' tools/ci/metrics-workflow.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed[\\s\\S]*^1$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/291/P13.txt",
+      "sourceHash": "7f71366126214958a43a4f34a5cf5c30fadaa4b3b6273587df81b000b05550e6",
+      "changeHash": "4dca94763cc8d5fe62fd87c7e1dfcd2a4bc5b4f4adf895102ccad0af7cc0b73b"
+    }
+  ]
+}
