@@ -1,8 +1,10 @@
-// What the commands of `tools/ticket.mjs` share: argument parsing, output, the wait loops' clock,
-// the issue comment, and this checkout's worktrees.
+// What the commands of `tools/ticket.mjs` share: their context, argument parsing, output, the
+// wait loops' clock, the issue comment, and this checkout's worktrees.
 import { join } from "node:path";
+import { loadPolicy } from "../lib/policy.mjs";
 import { ROOT, sleep } from "../lib/sh.mjs";
-import { ghOk, gitOk, withTempFile } from "./github.mjs";
+import { identityOf } from "./actor.mjs";
+import { Refusal, ghOk, gitOk, withTempFile } from "./github.mjs";
 import { GIT_DIRS, linkedWorktree, parseWorktrees } from "./worktree.mjs";
 
 /** A wrong command line: the CLI prints the message and the usage. */
@@ -10,6 +12,38 @@ export class UsageError extends Error {}
 
 /** Fields of listed `main-red` issues: `trustedMainRed` reads the labels and the author. */
 export const RED_FIELDS = "number,title,labels,author";
+
+function readPolicy() {
+  try {
+    return { policy: loadPolicy() };
+  } catch (error) {
+    return { error };
+  }
+}
+
+/**
+ * The `ctx` of command `name`: `policy`, `.trellis/policy.json` read on first use (a broken one
+ * refuses), and `identity`, `identityOf` the policy and the command, settled on first use.
+ */
+export function commandContext(name) {
+  let policy;
+  let identity;
+  const ctx = {
+    get policy() {
+      if (policy === undefined) {
+        const loaded = readPolicy();
+        if (loaded.error) throw new Refusal(loaded.error.message, "fix .trellis/policy.json");
+        policy = loaded.policy;
+      }
+      return policy;
+    },
+    get identity() {
+      identity ??= identityOf(ctx.policy, name);
+      return identity;
+    },
+  };
+  return ctx;
+}
 
 export function say(text) {
   process.stdout.write(`${text}\n`);

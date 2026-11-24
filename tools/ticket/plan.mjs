@@ -1,8 +1,49 @@
-// What `tools/ticket.mjs ship` does once the PR exists: pure decisions, no IO.
+// What `tools/ticket.mjs ship` decides: whether it runs the gate before the push, which files need
+// a human merge, and what it does once the PR exists. Pure decisions, no IO.
+import { resolve } from "node:path";
+import {
+  OUTSIDE_AGENT_PATHS,
+  outsideAgentPaths,
+  protectedFiles,
+} from "../gate/checks/protected-paths.mjs";
 import { EXPECTED_RULESET_FILE, RULESET_BRANCH, rulesetProblems } from "../lib/ruleset.mjs";
 
 /** The check that runs base-branch code on the PR's file list (protected-paths.yml). */
 export const PROTECTED_CHECK = "protected-paths";
+const HOOKS_DIR = ".githooks";
+/** This repo's pre-push hook, which runs the gate on a push. */
+export const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
+
+/**
+ * Whether `ship` runs the gate itself before `git push`. It does not when the push runs it: git
+ * uses this repo's hooks (`hooksPath` resolves to `<root>/.githooks`), the pre-push hook is
+ * executable, and the push publishes commits (the hook skips the gate for an up-to-date push).
+ */
+export function shipRunsGate({ root, hooksPath, hookExecutable, publishes }) {
+  const hooksDir = resolve(root, HOOKS_DIR);
+  const hookActive = hooksPath !== "" && resolve(root, hooksPath) === hooksDir;
+  return !(hookActive && hookExecutable && publishes);
+}
+
+/**
+ * Files among `files` that need a human merge, by the rule of `humanMergeFiles` applied to the
+ * base branch's and the working tree's policies together: a file matching the union of both
+ * `protectedPaths` gets its first such pattern; otherwise a file outside the `agentPaths` of
+ * either policy that has them gets `(outside agentPaths)`. A PR can add protection and narrow the
+ * allowlist, but never drop protection or widen the allowlist for its own files.
+ */
+export function shipProtectedHits(files, basePolicy, headPolicy) {
+  const protectedPaths = [...new Set([...basePolicy.protectedPaths, ...headPolicy.protectedPaths])];
+  const allowlists = [basePolicy.agentPaths, headPolicy.agentPaths].filter(
+    (list) => list !== undefined,
+  );
+  return files.flatMap((file) => {
+    const hits = protectedFiles([file], { protectedPaths });
+    if (hits.length > 0) return hits;
+    const outside = allowlists.some((list) => outsideAgentPaths(file, list));
+    return outside ? [{ file, pattern: OUTSIDE_AGENT_PATHS }] : [];
+  });
+}
 
 /**
  * The conclusion of the `protected-paths` check on a head from its check runs (`{ id, status,

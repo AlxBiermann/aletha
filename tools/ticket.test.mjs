@@ -41,8 +41,6 @@ import {
   renderPrBody,
   rulesetVerdict,
   shipPlan,
-  shipProtectedHits,
-  shipRunsGate,
   slug,
   trustedMainRed,
 } from "./ticket.mjs";
@@ -52,7 +50,13 @@ import { loadPolicy } from "./lib/policy.mjs";
 import { bypassActors, expectedRulesetFromText } from "./lib/ruleset.mjs";
 import { appActor } from "./ticket/actor.mjs";
 import { readLiveRuleset, useActor } from "./ticket/github.mjs";
-import { CANCEL_REASONS, autoMergeCancelLine, humanCancelReason } from "./ticket/plan.mjs";
+import {
+  CANCEL_REASONS,
+  autoMergeCancelLine,
+  humanCancelReason,
+  shipProtectedHits,
+  shipRunsGate,
+} from "./ticket/plan.mjs";
 import { checksState, watchVerdict } from "./ticket/wait.mjs";
 
 const SECTIONS = {
