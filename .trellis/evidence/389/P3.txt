@@ -1,0 +1,2 @@
+.agents/skills/correct/SKILL.md: `description` must say when to use the skill ("Use when …")
+skills lint: 1 finding(s) in 5 skill(s)
