@@ -1,9 +1,9 @@
 
- RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-dz8tEY
+ RUN  v5.1.0 /private/var/folders/yp/pwyhv74x7zv1gjf79dn2v0wc0000gn/T/trellis-verify-bpB3zm
 
- ❯ tools/gate/gate-json.test.mjs (17 tests | 1 failed) 15ms
+ ❯ tools/gate/gate-json.test.mjs (17 tests | 1 failed) 13ms
    ❯ .trellis/gate.json mirrors Stage 0's CHECKS (2)
-     × this repo's .trellis/gate.json has one row per check, in order, with its phase and fix 10ms
+     × this repo's .trellis/gate.json has one row per check, in order, with its phase and fix 9ms
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 
@@ -15,22 +15,22 @@ AssertionError: expected [ Array(1) ] to deeply equal []
 
 - []
 + [
-+   "stop {\"next\":\"Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \\\"<question>\\\"`.\"}, expected {\"next\":\"Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \\\"<question>\\\"`.\",\"handoff\":\"Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} \\\"<what each round tried; what is still red>\\\"`.\"}",
++   "stop {\"next\":\"Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \\\"<question>\\\"`.\"}, expected {\"next\":\"Fix the cause, then finish with `node tools/ticket.mjs ship`. Blocked on a human decision: `node tools/ticket.mjs block {issue} \\\"<question>\\\"`.\",\"handoff\":\"Round {rounds} and the gate is still red: stop fixing and run `node tools/ticket.mjs block {issue} \\\"<what each round tried; what is still red; what you need decided>\\\"`.\"}",
 + ]
 
- ❯ tools/gate/gate-json.test.mjs:127:46
-    125|   it(`this repo's ${CONFIG_FILE} has one row per check, in order, with…
-    126|     const config = JSON.parse(readFileSync(join(ROOT, CONFIG_FILE), "u…
-    127|     expect(gateJsonProblems(config, CHECKS)).toEqual([]);
+ ❯ tools/gate/gate-json.test.mjs:128:46
+    126|   it(`this repo's ${CONFIG_FILE} has one row per check, in order, with…
+    127|     const config = JSON.parse(readFileSync(join(ROOT, CONFIG_FILE), "u…
+    128|     expect(gateJsonProblems(config, CHECKS)).toEqual([]);
        |                                              ^
-    128|   });
-    129|
+    129|   });
+    130|
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 
 
  Test Files  1 failed (1)
       Tests  1 failed | 16 passed (17)
-   Start at  16:36:20
-   Duration  415ms (transform 74%, import 19%, tests 6%, worker 1%)
+   Start at  17:21:29
+   Duration  399ms (transform 72%, import 21%, tests 5%, worker 2%)
 
