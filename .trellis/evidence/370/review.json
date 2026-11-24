@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 370,
+  "reviewer": "omp task Ticket370.Review370",
+  "changedHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/record.ts",
+      "line": 55,
+      "summary": "checkRecords reads every record file and hashes inside loadVerifySkill, so a record that cannot be read (EACCES; seen: `verify doctor` exits 1 with `cannot read …/features/counter.run.json`) blocks doctor/drive/cleanup/list, and blocks lint even when the record sits beside a draft map that should be ignored; fix: read only the records of verified maps, and turn a read error into a record finding instead of a load refusal.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/verify-skill-record.test.ts",
+      "line": 137,
+      "summary": "Several schema constraints have no rejecting test (`schema` other than 1, a `date` that is not ISO, a `files` hash in uppercase or the wrong length, an extra key under strictObject, an empty `trellis`), and no test covers a record beside a `stale` map; fix: add one `it.each` row per constraint and a `stale` case to lintVerifyRecords.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/lint.ts",
+      "line": 61,
+      "summary": "The `--require-verified` refusal adds ` (features: <ids>)` after the message the ticket specifies, and summary.md does not list this under deviations; fix: name the suffix in summary.md's Risks and deviations, or drop it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/record.ts",
+      "line": 28,
+      "summary": "`features/${id}.md` is written out again in mapPath and in lintVerifyRecords, though core already builds that path in verify-skill.ts:182; fix: export one core helper next to verifyRecordPath and use it in all three places.",
+      "resolution": "fixed"
+    }
+  ]
+}

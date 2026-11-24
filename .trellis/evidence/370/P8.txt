@@ -448,7 +448,7 @@ playwright cli list: no session verify-ok-counter
 $ trellis verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:64367/
+| listening on http://127.0.0.1:64943/
 node not ready after 3 s; killed by SIGTERM
 ## close the browser session
 $ trellis drive web close --session verify-slow-counter
@@ -463,7 +463,7 @@ ok
 $ trellis verify drive counter --skill fixtures/verify-skill/verify-slow --root fixtures/verify-skill/app --timeout 2
 ## start node
 $ node serve.mjs
-| listening on http://127.0.0.1:64372/
+| listening on http://127.0.0.1:64945/
 stopped: the run's time ran out; killed by SIGKILL
 ## close the browser session
 $ trellis drive web close --session verify-slow-counter

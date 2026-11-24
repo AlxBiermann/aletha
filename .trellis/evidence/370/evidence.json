@@ -10,8 +10,8 @@
       "expectOutput": "^verify lint ok: verify-ok \\(1 feature\\(s\\), 1 verified\\)$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/370/P1.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "\"drivers/counter\\.mjs\": \"[0-9a-f]{64}\"",
       "exitCode": 0,
       "transcript": ".trellis/evidence/370/P2.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "features/counter\\.md:[0-9]+ status verified without a recorded passing run",
       "exitCode": 1,
       "transcript": ".trellis/evidence/370/P3.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "status verified without a recorded passing run of these files \\(.*drivers/counter\\.mjs",
       "exitCode": 1,
       "transcript": ".trellis/evidence/370/P4.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "^verify lint: verify-ok is a draft: no feature has a recorded passing run",
       "exitCode": 1,
       "transcript": ".trellis/evidence/370/P5.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "^status: draft$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/370/P6.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".trellis/evidence/370/P7.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     },
     {
       "id": "P8",
@@ -87,8 +87,19 @@
       "expectOutput": "^drive verify-drive: ok$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/370/P8.txt",
-      "sourceHash": "ede361e6d0cb700e1e901407daa2814575ff260e5d72cc2cdefe1464e2d15720",
-      "changeHash": "f5d72f8b1e396b63ecd8d9522cc16b58fa61b1d1c291348b2c6d6c08d1f91677"
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/370/P9.txt",
+      "sourceHash": "6ddf35b00eccca953dae6f606db956f9f9f35abd143739957a65d43762c218eb",
+      "changeHash": "186314a6b9022b43204b8ae6acbfbd989d5eb3a8745fc3f7c70120d7820ae7bc"
     }
   ]
 }
