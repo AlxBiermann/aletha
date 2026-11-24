@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "issue": 427,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Both commands print the same rule text for the same defect",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'cp -R fixtures/verify-skill/verify-ok fixtures/verify-skill/verify-renamed && node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-renamed > v.txt 2>&1; node packages/cli/src/bin.ts skills lint fixtures/verify-skill > s.txt 2>&1; m=\"\\`name\\` \\\"verify-ok\\\" must equal the folder name \\\"verify-renamed\\\"\"; grep -cF \"$m\" v.txt s.txt'",
+      "expectExit": 0,
+      "expectOutput": "^v\\.txt:1\\ns\\.txt:1$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/427/P1.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    },
+    {
+      "id": "P2",
+      "claim": "verify lint refuses a description without Use when in skill.ts's words",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'sed -i.bak \"s/Use when/Apply when/\" fixtures/verify-skill/verify-ok/SKILL.md && rm fixtures/verify-skill/verify-ok/SKILL.md.bak && node packages/cli/src/bin.ts verify lint fixtures/verify-skill/verify-ok'",
+      "expectExit": 1,
+      "expectOutput": "SKILL\\.md:3 `description` must say when to use the skill \\(\"Use when …\"\\)",
+      "exitCode": 1,
+      "transcript": ".trellis/evidence/427/P2.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    },
+    {
+      "id": "P3",
+      "claim": "The core and skills tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/verify-skill.test.ts packages/core/src/skill.test.ts packages/core/src/feature-map.test.ts packages/cli/src/skills",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/427/P3.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    },
+    {
+      "id": "P4",
+      "claim": "The verify-lint drive passes",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs verify-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/427/P4.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    },
+    {
+      "id": "P5",
+      "claim": "The skills-lint drive passes",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs skills-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/427/P5.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/427/P6.txt",
+      "sourceHash": "374fcb5af7f67128afffdf96ad5187efa6333acdfc0a062fe4094422f21f589a",
+      "changeHash": "fb100df0fa5bdc60f8dd6eef581bf95f9673f9865ad43b885e6fad3770eec372"
+    }
+  ]
+}
