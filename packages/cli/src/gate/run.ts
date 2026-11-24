@@ -13,7 +13,7 @@ import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@trellis/cor
 import type { Command } from "commander";
 import { listChangedFiles } from "./run-changed.ts";
 import { GateRefusal, readGateConfig } from "./run-config.ts";
-import { executeCheck, notRun } from "./run-exec.ts";
+import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
 
@@ -62,6 +62,13 @@ export interface GateRunOptions {
    * report byte for byte Stage 0's without the flag.
    */
   readonly durations?: boolean;
+  /**
+   * Before the checks, run the `autofix` command of every selected check that has one (`--only`,
+   * `--phase`; also of a check `--changed` then skips), in file order, in the judged tree with the
+   * checks' environment, its exit code and output ignored: a fix that fails shows as the red check
+   * after it. The budget starts with the first fix. Refused with `root`. Default: off, no fix runs.
+   */
+  readonly fix?: boolean;
   /**
    * The monotonic clock, in milliseconds, a check's seconds are measured with, read as the check
    * starts and as it ends; replaceable for tests. The budget's deadline does not use it.
@@ -167,33 +174,68 @@ function cliOf(checks: readonly GateCheck[], entry: string | undefined): readonl
   );
 }
 
+/** Where and how long the fixes and checks run, and the clock a check's seconds are read from. */
+interface RunContext {
+  readonly cwd: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly budgetSeconds: number;
+  /** `performance.now()` value at which the budget ends. */
+  readonly deadline: number;
+  readonly clock: () => number;
+}
+
+/** Refuses `--fix` together with `--root`: a judge never writes the tree it judges. */
+function refuseFixWithRoot(options: GateRunOptions): void {
+  if (options.fix !== true || options.root === undefined) return;
+  throw new GateRefusal("gate: --fix writes the tree it judges; run it without --root");
+}
+
 /**
- * Runs the checks one after another within `budgetSeconds`, which starts with the first check.
- * Once a check times out or the budget is spent, every later check is red as not run. Each result
- * carries the seconds `clock` measured from the check's start to its end; 0 for a skipped check
- * and one not run, which never start.
+ * Runs the `autofix` of each of `checks` that has one, in file order, until the budget ends; exit
+ * codes and output are ignored. A fix still running at the deadline is killed with its process
+ * group. Returns the id of the check whose fix timed out, if one did.
+ */
+async function runFixes(
+  checks: readonly GateCheck[],
+  context: RunContext,
+): Promise<string | undefined> {
+  for (const check of checks) {
+    const autofix = "use" in check ? undefined : check.autofix;
+    if (autofix === undefined) continue;
+    if (performance.now() >= context.deadline) return undefined;
+    const run = await executeCheck({ id: check.id }, autofix, context);
+    if (run.timedOut) return check.id;
+  }
+  return undefined;
+}
+
+/**
+ * Runs the checks one after another until the budget's `deadline`. Once a check times out or the
+ * budget is spent, every later check is red as not run; after the autofix of `hungFix` timed out,
+ * every check is, that one naming its fix. Each result carries the seconds `clock` measured from
+ * the check's start to its end; 0 for a skipped check and one not run, which never start.
  */
 async function runChecks(
   checks: readonly GateCheck[],
   plan: PlanContext,
-  context: { cwd: string; env: NodeJS.ProcessEnv; budgetSeconds: number; clock: () => number },
+  context: RunContext,
+  hungFix?: string,
 ): Promise<TimedResult[]> {
-  const deadline = performance.now() + context.budgetSeconds * 1000;
+  const { deadline, budgetSeconds } = context;
   const results: TimedResult[] = [];
-  let spent = false;
+  let spent = hungFix !== undefined;
   for (const check of checks) {
     spent ||= performance.now() >= deadline;
     const planned = planCheck(check, plan);
-    if (spent) results.push({ ...notRun(check.id, context.budgetSeconds), seconds: 0 });
-    else if ("skip" in planned)
+    if (spent) {
+      const unrun = check.id === hungFix ? fixTimedOut : notRun;
+      results.push({ ...unrun(check.id, budgetSeconds), seconds: 0 });
+    } else if ("skip" in planned)
       results.push({ id: check.id, status: "skip", reason: planned.skip, seconds: 0 });
     else {
       const { command, fix = check.fix, expect } = planned;
       const started = context.clock();
-      const run = await executeCheck({ id: check.id, fix, expect }, command, {
-        ...context,
-        deadline,
-      });
+      const run = await executeCheck({ id: check.id, fix, expect }, command, context);
       spent = run.timedOut;
       results.push({ ...run.result, seconds: (context.clock() - started) / 1000 });
     }
@@ -204,16 +246,19 @@ async function runChecks(
 /**
  * Runs the checks of the gate config at `configPath` and returns the report and the verdict. The
  * config is read from the caller's directory (`cwd`); the checks run in the judged tree (`root`,
- * default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. Rejects with a
- * `GateRefusal`, before running anything, when `root` is not a directory, the config is missing
- * or invalid, `options.only` names no known check, `options.phase` selects no check, the budget
- * is not a positive whole number, `base` comes without `changed`, the changed files of a
- * `changed` run cannot be listed, or a selected built-in check has no CLI entry script to run.
+ * default `cwd`) with `TRELLIS_GATE_ROOT` and `TRELLIS_GATE_JUDGE` naming the two. With `fix`,
+ * the selected checks' `autofix` commands run first (`runFixes`), within the same budget. Rejects
+ * with a `GateRefusal`, before running anything, when `fix` comes with `root`, `root` is not a
+ * directory, the config is missing or invalid, `options.only` names no known check,
+ * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
+ * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
+ * built-in check has no CLI entry script to run.
  */
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
   options: GateRunOptions = {},
 ): Promise<{ report: string; green: boolean }> {
+  refuseFixWithRoot(options);
   const judge = resolve(options.cwd ?? process.cwd());
   const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
@@ -226,8 +271,11 @@ export async function runGate(
   // Set over any inherited value: a check must not trust a TRELLIS_GATE_* the caller passed on.
   const checkEnv = { ...env, TRELLIS_GATE_ROOT: tree, TRELLIS_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
-  const context = { cwd: tree, env: checkEnv, budgetSeconds, clock };
-  const results = await runChecks(checks, plan, context);
+  // The budget starts here: with the first fix under `fix`, else with the first check.
+  const deadline = performance.now() + budgetSeconds * 1000;
+  const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
+  const hungFix = options.fix === true ? await runFixes(checks, context) : undefined;
+  const results = await runChecks(checks, plan, context, hungFix);
   return {
     report: renderReport(results, options.durations === true),
     green: results.every((result) => result.status !== "fail"),
@@ -243,6 +291,7 @@ interface RunFlags {
   readonly base?: string | undefined;
   readonly budget?: string | undefined;
   readonly durations?: true | undefined;
+  readonly fix?: true | undefined;
 }
 
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
@@ -258,9 +307,18 @@ function phaseFlag(phase: string): GatePhase {
   throw new GateRefusal(`unknown phase "${phase}"; valid: ${GATE_PHASES.join(", ")}`);
 }
 
+/** The switches among the flags as `runGate` options, each only when given. */
+function switchesOf({ changed, durations, fix }: RunFlags): GateRunOptions {
+  return {
+    ...(changed === undefined ? {} : { changed: true }),
+    ...(durations === undefined ? {} : { durations: true }),
+    ...(fix === undefined ? {} : { fix: true }),
+  };
+}
+
 /** The `runGate` options of the command line flags. */
 function optionsOf(flags: RunFlags): GateRunOptions {
-  const { root, only, phase, changed, base, budget, durations } = flags;
+  const { root, only, phase, base, budget } = flags;
   // `--only a,,b`: ids trimmed, empty entries dropped; an empty list is refused by `runGate`.
   const ids = only
     ?.split(",")
@@ -270,10 +328,9 @@ function optionsOf(flags: RunFlags): GateRunOptions {
     ...(root === undefined ? {} : { root }),
     ...(ids === undefined ? {} : { only: ids }),
     ...(phase === undefined ? {} : { phase: phaseFlag(phase) }),
-    ...(changed === undefined ? {} : { changed: true }),
     ...(base === undefined ? {} : { base }),
     ...(budget === undefined ? {} : { budgetSeconds: budgetFlag(budget) }),
-    ...(durations === undefined ? {} : { durations: true }),
+    ...switchesOf(flags),
   };
 }
 
@@ -292,7 +349,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 
 /**
  * Adds `trellis gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
- * [--changed [--base <ref>]] [--budget <s>] [--durations]`.
+ * [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -315,6 +372,10 @@ export function addRunCommand(gate: Command): void {
     )
     .option("--budget <seconds>", "seconds the whole run may take (default: budgetSeconds or 120)")
     .option("--durations", "end each check's line with its seconds: ✔ test (12.3 s)")
+    .option(
+      "--fix",
+      "first run each selected check's autofix command in this tree, within the budget; refused with --root",
+    )
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);
     });
