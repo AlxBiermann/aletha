@@ -58,7 +58,7 @@ function policyWith(prefix: string | null): string {
 
 /**
  * A throwaway repo with one committed source file and a policy whose `branchPrefix` is `prefix`
- * (none when null) on `main`, then `branch` checked out.
+ * (none when null) on `main`, which `origin/main` also points at, then `branch` checked out.
  */
 function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): string {
   const dir = mkdtempSync(join(tmpdir(), "trellis-evidence-"));
@@ -70,6 +70,7 @@ function tempRepo(branch = "agent/1-probe", prefix: string | null = "agent/"): s
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
+  git(dir, "update-ref", "refs/remotes/origin/main", "main");
   if (branch !== "main") git(dir, "switch", "-q", "-c", branch);
   return dir;
 }
@@ -333,8 +334,80 @@ describe("trellis evidence rerun", () => {
     appendFileSync(join(repo, "src/app.js"), "// changed\n");
     const { code, out } = evidence(repo, ["rerun", "--check"]);
     expect(code).toBe(1);
-    expect(out).toMatch(/^stale: P1, /m);
+    expect(out).toContain(
+      "stale: P1, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)\n",
+    );
     expect(out).toContain("evidence: 1 run(s) stale; capture again: trellis evidence rerun");
+  });
+
+  it("--check reports a run recorded without changeHash as stale, whatever its sourceHash", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    const stripped = runs(repo).map((r) =>
+      Object.fromEntries(Object.entries(r).filter(([key]) => key !== "changeHash")),
+    );
+    writeFileSync(join(repo, BUNDLE), JSON.stringify({ schema: 1, issue: 1, runs: stripped }));
+    const { code, out } = evidence(repo, ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toContain("stale: P1, recorded without changeHash\n");
+    expect(out).toContain("✔ P1 exit 0");
+    expect(evidence(repo, ["rerun"]).code).toBe(0);
+    expect(runs(repo)[0]?.changeHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(evidence(repo, ["rerun", "--check"]).code).toBe(0);
+  });
+
+  it("--check keeps a run current across a merge of main away from its hunk, not next to it", () => {
+    const repo = tempRepo();
+    // `notes.txt`: 20 lines `note <n>`, line `n` replaced where `edits` names it.
+    const notes = (edits: Record<number, string> = {}) =>
+      Array.from({ length: 20 }, (_, i) => edits[i + 1] ?? `note ${String(i + 1)}`);
+    // `main` gets `notes.txt` as `rows`, origin/main follows, the branch merges it as `ship` does.
+    const onMain = (rows: string[]) => {
+      git(repo, "switch", "-q", "main");
+      writeFileSync(join(repo, "notes.txt"), `${rows.join("\n")}\n`);
+      git(repo, "add", "notes.txt");
+      git(repo, "commit", "-qm", "main moves");
+      git(repo, "update-ref", "refs/remotes/origin/main", "main");
+      git(repo, "switch", "-q", "agent/1-probe");
+      git(repo, "merge", "-q", "--no-edit", "refs/remotes/origin/main");
+    };
+    onMain(notes());
+    writeFileSync(join(repo, "notes.txt"), `${notes({ 15: "branch's note 15" }).join("\n")}\n`);
+    git(repo, "commit", "-qam", "branch");
+    evidence(repo, ["run", "P1", "claim", "--", "true"]);
+    onMain(notes({ 2: "main's note 2" }));
+    expect(evidence(repo, ["rerun", "--check"])).toEqual({
+      code: 0,
+      out: "✔ P1 exit 0 → .trellis/evidence/1/P1.txt\n",
+    });
+    onMain(notes({ 2: "main's note 2", 12: "main's note 12" }));
+    const { code, out } = evidence(repo, ["rerun", "--check"]);
+    expect(code).toBe(1);
+    expect(out).toContain("stale: P1, the branch's own change differs");
+  });
+
+  it("refuses run, rerun and rerun --check without origin/main before any proof runs", () => {
+    const repo = tempRepo();
+    evidence(repo, ["run", "P1", "claim", "--", "touch src/p1-ran"]);
+    rmSync(join(repo, "src/p1-ran"));
+    const before = readFileSync(join(repo, BUNDLE), "utf8");
+    const transcript = readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8");
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main");
+    for (const args of [
+      ["run", "P2", "claim", "--", "touch src/p2-ran"],
+      ["rerun"],
+      ["rerun", "--check"],
+    ]) {
+      const { code, out } = evidence(repo, args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(out, args.join(" ")).toMatch(
+        /^evidence (run|rerun): changeHash is keyed to the branch's change against its merge base with refs\/remotes\/origin\/main, which cannot be found: .*; fetch it: git fetch origin main\n$/,
+      );
+    }
+    expect(existsSync(join(repo, "src/p1-ran"))).toBe(false);
+    expect(existsSync(join(repo, "src/p2-ran"))).toBe(false);
+    expect(readFileSync(join(repo, BUNDLE), "utf8")).toBe(before);
+    expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe(transcript);
   });
 
   it("--check writes nothing and fails on a run that no longer passes", () => {
@@ -358,6 +431,7 @@ describe("trellis evidence rerun", () => {
     expect(evidence(repo, ["rerun"]).code).toBe(0);
     const [second] = runs(repo);
     expect(second?.sourceHash).not.toBe(first?.sourceHash);
+    expect(second?.changeHash).not.toBe(first?.changeHash);
     expect(readFileSync(join(repo, ".trellis/evidence/1/P1.txt"), "utf8")).toBe("changed\n");
     expect(evidence(repo, ["rerun", "--check"]).code).toBe(0);
     rmSync(join(repo, "src/app.js"));
