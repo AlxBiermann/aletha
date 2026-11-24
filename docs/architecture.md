@@ -778,9 +778,9 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
     the feature map `eslint-plugin-bundle` drives it and compares its exports and its messages with
     the sources' on every fixture of every preset the sources' `configs` name
     (`fixtures/eslint-plugin/<preset>/`, today `node/`, `react/`, `electron/` and `test/`, each
-    with that preset's config; a preset without fixtures fails the drive). `eslint.config.ratchet.js` loads it
-    through `TRELLIS_ESLINT_PLUGIN` (#171, above) and applies only the `node` preset's rules;
-    `eslint.config.js` (`lint`) does not load the plugin.
+    with that preset's config; a preset without fixtures fails the drive).
+    `eslint.config.ratchet.js` loads it through `TRELLIS_ESLINT_PLUGIN` (#171, above) and applies
+    only the `node` preset's rules; `eslint.config.js` (`lint`) does not load the plugin.
 - **Promote.** The bundles live under the protected `tools/`, so a promote PR always waits for a
   human merge. An agent can change the product, but not the gate that judges its own PR. By design
   the bundles on `main` can lag the sources: a change to `packages/` without a promote leaves the
