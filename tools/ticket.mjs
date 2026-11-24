@@ -14,40 +14,6 @@ import { Refusal, useActor } from "./ticket/github.mjs";
 import { KEEP_CURRENT_USAGE } from "./ticket/keep-current.mjs";
 import { keepCurrentCommand } from "./ticket/keep-current-run.mjs";
 
-// The module's public surface: the CLI below, plus these exports, which tests import from here.
-export {
-  lintTicketBody,
-  mergePrBody,
-  parseBlockers,
-  parseRelated,
-  parseSections,
-  parseTicketFile,
-  prNeedsEdit,
-  prTitle,
-  proofIds,
-  relatedStatusLines,
-  renderIdentitySection,
-  renderPrBody,
-  slug,
-} from "./ticket/body.mjs";
-export {
-  criteriaHash,
-  criteriaRequired,
-  criteriaSection,
-  criteriaVerdict,
-  freezeCriteria,
-  normaliseCriteria,
-  recordCriteriaChange,
-} from "./ticket/criteria.mjs";
-export { Refusal, parsePorcelainZ, trustedMainRed } from "./ticket/github.mjs";
-export {
-  humanMergeHint,
-  protectedCheckConclusion,
-  rulesetVerdict,
-  shipPlan,
-} from "./ticket/plan.mjs";
-export { CHECK_START_LIMIT_MS, checkStartDecision, mergeWaitDecision } from "./ticket/wait.mjs";
-
 const USAGE = `usage:
   node tools/ticket.mjs lint <N>
   node tools/ticket.mjs new <file.md> [--status Backlog|Ready] [--priority P0|P1|P2]

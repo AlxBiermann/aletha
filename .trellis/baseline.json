@@ -79,9 +79,6 @@
     "tools/review.mjs": {
       "complexity": 2
     },
-    "tools/ticket.mjs": {
-      "max-lines": 1
-    },
     "tools/ticket/body.mjs": {
       "complexity": 2
     },
