@@ -1,9 +1,6 @@
 {
   "schema": 1,
   "counts": {
-    "packages/cli/src/correct/correct.ts": {
-      "max-lines-per-function": 1
-    },
     "packages/cli/src/evidence/args.ts": {
       "complexity": 1
     },
@@ -18,8 +15,7 @@
     },
     "packages/core/src/correction-collect.ts": {
       "complexity": 1,
-      "max-depth": 1,
-      "max-params": 1
+      "max-depth": 1
     },
     "packages/core/src/feature-map.ts": {
       "complexity": 1
@@ -76,5 +72,8 @@
     "tools/ticket/github.mjs": {
       "max-depth": 1
     }
-  }
+  },
+  "cleared": [
+    "max-params"
+  ]
 }

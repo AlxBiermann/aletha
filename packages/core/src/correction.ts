@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EVIDENCE_ROOTS } from "./evidence.ts";
 
 /** Repo-relative path of the correction queue. */
 export const CORRECTIONS_PATH = ".trellis/corrections.jsonl";
@@ -162,15 +163,27 @@ export function queueAppendix(existing: string, entries: readonly Correction[]):
   return separator + entries.map(serializeCorrection).join("");
 }
 
-/** The `candidates` whose `source` is neither in `queued` nor earlier among the candidates. */
+/**
+ * The `candidates` whose `source` is neither in `queued` nor earlier among the candidates. Two
+ * sources are the same when they are equal once a review-finding source names the current
+ * evidence root (`reviewFindingAt`, `roots[0]`) instead of the root it was committed under, so a
+ * finding queued before its record moved is not queued again after the move.
+ */
 export function newCorrections(
   queued: readonly Correction[],
   candidates: readonly Correction[],
+  roots: readonly string[] = EVIDENCE_ROOTS,
 ): Correction[] {
-  const sources = new Set(queued.map(({ source }) => source));
+  const key = (source: string) => {
+    const finding = reviewFindingAt(source, roots);
+    if (finding === null) return source;
+    const rest = source.slice(finding.head.length + finding.root.length);
+    return `${finding.head}${roots[0] ?? finding.root}${rest}`;
+  };
+  const sources = new Set(queued.map(({ source }) => key(source)));
   return candidates.filter(({ source }) => {
-    if (sources.has(source)) return false;
-    sources.add(source);
+    if (sources.has(key(source))) return false;
+    sources.add(key(source));
     return true;
   });
 }
@@ -195,7 +208,10 @@ export const MIN_OCCURRENCES = 2;
 
 const GITHUB_REPO = String.raw`https?://(?:www\.)?github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)`;
 const SHA = "[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?";
-const REVIEW_FINDING = String.raw`\.trellis/evidence/(\d+)/review\.json#finding-\d+`;
+/** What precedes the evidence root in a review-finding source: `<sha>:` or a blob URL's prefix. */
+const REVIEW_FINDING_HEAD = new RegExp(`^(?:${SHA}:|${GITHUB_REPO}/blob/${SHA}/)`);
+/** What follows the evidence root in a review-finding source. */
+const REVIEW_FINDING_TAIL = /^(\d+)\/review\.json#finding-\d+$/;
 /** What may follow an issue, pull request or commit in a URL: a path, a query, a fragment. */
 const URL_TAIL = "(?:[/?#].*)?";
 
@@ -213,10 +229,36 @@ function commit(owner: string | undefined, repo: string | undefined, sha = ""): 
   return { key: label.toLowerCase(), label };
 }
 
-/** Source forms in the order they are tried; a review record's blob URL before any blob URL. */
+/** A review-finding source split around its evidence root; `owner` and `repo` of a blob URL. */
+interface ReviewFindingSource {
+  readonly head: string;
+  readonly root: string;
+  readonly issue: number;
+  readonly owner: string | undefined;
+  readonly repo: string | undefined;
+}
+
+/**
+ * The parts of a review record finding as `collect` writes it, `<sha>:<root><N>/review.json#finding-<i>`
+ * or `https://github.com/<owner>/<repo>/blob/<sha>/<root><N>/review.json#finding-<i>`, with `root`
+ * one of `roots` (`EVIDENCE_ROOTS` by default: a source keeps the root its record was committed
+ * under); null for any other source.
+ */
+export function reviewFindingAt(
+  source: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): ReviewFindingSource | null {
+  const head = REVIEW_FINDING_HEAD.exec(source);
+  const rest = head === null ? "" : source.slice(head[0].length);
+  const root = roots.find((candidate) => rest.startsWith(candidate));
+  const issue =
+    root === undefined ? undefined : REVIEW_FINDING_TAIL.exec(rest.slice(root.length))?.[1];
+  if (head === null || root === undefined || issue === undefined) return null;
+  return { head: head[0], root, issue: Number(issue), owner: head[1], repo: head[2] };
+}
+
+/** Source forms other than a review finding, in the order they are tried. */
 const OCCURRENCE_FORMS: readonly (readonly [RegExp, (match: RegExpExecArray) => Occurrence])[] = [
-  [new RegExp(`^${GITHUB_REPO}/blob/${SHA}/${REVIEW_FINDING}$`), (m) => thread(m[1], m[2], m[3])],
-  [new RegExp(`^${SHA}:${REVIEW_FINDING}$`), (m) => thread(undefined, undefined, m[1])],
   [
     new RegExp(`^${GITHUB_REPO}/(?:issues|pull)/(\\d+)${URL_TAIL}$`),
     (m) => thread(m[1], m[2], m[3]),
@@ -231,12 +273,17 @@ const OCCURRENCE_FORMS: readonly (readonly [RegExp, (match: RegExpExecArray) => 
 /**
  * The occurrence `source` names. A GitHub issue or pull request URL, with any path, query or
  * fragment after the number (a review comment, a requested change), is `<owner>/<repo>#<n>`; a
- * review record finding (`…/.trellis/evidence/<N>/review.json#finding-<i>`, as a blob URL or
- * `<sha>:` form) is its ticket `<owner>/<repo>#<N>` (`#<N>`); a commit or blob URL, a bare SHA
- * or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>` (`@<sha>`). A SHA has 40 or 64
- * hex digits. Any other source is its own occurrence.
+ * review record finding (`…/<root><N>/review.json#finding-<i>`, as a blob URL or `<sha>:` form,
+ * `root` one of `roots`) is its ticket `<owner>/<repo>#<N>` (`#<N>`) whatever root it names; a
+ * commit or blob URL, a bare SHA or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>`
+ * (`@<sha>`). A SHA has 40 or 64 hex digits. Any other source is its own occurrence.
  */
-export function occurrenceOf(source: string): Occurrence {
+export function occurrenceOf(
+  source: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): Occurrence {
+  const finding = reviewFindingAt(source, roots);
+  if (finding !== null) return thread(finding.owner, finding.repo, String(finding.issue));
   for (const [pattern, occurrence] of OCCURRENCE_FORMS) {
     const match = pattern.exec(source);
     if (match !== null) return occurrence(match);

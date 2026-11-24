@@ -8,8 +8,18 @@ import { z } from "zod";
 // unchanged, with one deliberate difference: an unknown key is an error here (Stage 0 ignores it),
 // so a misspelt `expectOutput` fails closed instead of dropping its assertion.
 
-/** Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash. */
+/**
+ * Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash:
+ * the only root anything writes to, and the only one a reader of the current tree looks at.
+ */
 export const EVIDENCE_ROOT = ".trellis/evidence/";
+
+/**
+ * Every root a bundle was ever committed under: the current root first, then former roots, oldest
+ * last. Only readers of git history take more than `EVIDENCE_ROOT`: a commit's tree keeps the root
+ * of its time. Each is a literal path from the repository root, never a pattern.
+ */
+export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT];
 
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";
@@ -22,19 +32,19 @@ const TRANSCRIPT_FILE = /^(P\d+)\.txt$/;
 /** The issue number and the `-` after it, right after the branch prefix. */
 const ISSUE_AFTER_PREFIX = /^(\d+)-/;
 
-/** Repo-relative POSIX path of an issue's bundle folder, with a trailing slash. */
-export function evidenceDir(issue: number): string {
-  return `${EVIDENCE_ROOT}${String(issue)}/`;
+/** Repo-relative POSIX path of an issue's bundle folder under `root`, with a trailing slash. */
+export function evidenceDir(issue: number, root = EVIDENCE_ROOT): string {
+  return `${root}${String(issue)}/`;
 }
 
-/** Repo-relative POSIX path of an issue's `evidence.json`. */
-export function evidenceBundlePath(issue: number): string {
-  return `${evidenceDir(issue)}${BUNDLE_FILE}`;
+/** Repo-relative POSIX path of an issue's `evidence.json` under `root`. */
+export function evidenceBundlePath(issue: number, root = EVIDENCE_ROOT): string {
+  return `${evidenceDir(issue, root)}${BUNDLE_FILE}`;
 }
 
-/** Repo-relative POSIX path of a run's transcript. */
-export function evidenceTranscriptPath(issue: number, id: string): string {
-  return `${evidenceDir(issue)}${id}.txt`;
+/** Repo-relative POSIX path of a run's transcript under `root`. */
+export function evidenceTranscriptPath(issue: number, id: string, root = EVIDENCE_ROOT): string {
+  return `${evidenceDir(issue, root)}${id}.txt`;
 }
 
 /** Whether `id` is a proof id (`P1`, `P12`). */
@@ -169,10 +179,14 @@ const crossFieldShape = z
 
 /**
  * Rules across fields, read from the unvalidated input so that they are reported together with
- * the schema's findings: the bundle belongs to `issue`, ids are unique, transcripts sit in place.
- * Returns the problems (`<key.path>: <message>`) and the proof ids of the runs.
+ * the schema's findings: the bundle belongs to `issue`, ids are unique, transcripts sit in place
+ * under `root`. Returns the problems (`<key.path>: <message>`) and the proof ids of the runs.
  */
-function crossFieldIssues(input: unknown, issue: number): { issues: string[]; ids: Set<string> } {
+function crossFieldIssues(
+  input: unknown,
+  issue: number,
+  root: string,
+): { issues: string[]; ids: Set<string> } {
   const issues: string[] = [];
   const ids = new Set<string>();
   const facts = crossFieldShape.parse(input);
@@ -185,7 +199,7 @@ function crossFieldIssues(input: unknown, issue: number): { issues: string[]; id
       issues.push(`runs.${String(i)}.id: duplicate ${run.id}; each proof criterion has one run`);
     }
     ids.add(run.id);
-    const expected = evidenceTranscriptPath(issue, run.id);
+    const expected = evidenceTranscriptPath(issue, run.id, root);
     if (typeof run.transcript === "string" && run.transcript !== expected) {
       issues.push(`runs.${String(i)}.transcript: must be ${JSON.stringify(expected)}`);
     }
@@ -201,16 +215,15 @@ function allowedEntry({ name, isFile }: EvidenceFolderEntry, ids: ReadonlySet<st
 }
 
 /**
- * Problems with the folder of `issue`'s bundle, given its entries and the proof ids of its runs:
- * it holds only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt`
+ * Problems with the bundle folder `dir`, given its entries and the proof ids of its runs: it holds
+ * only `evidence.json`, `review.json`, `criteria.json`, `summary.md` and the `P<n>.txt`
  * transcripts of the runs, and every run's transcript.
  */
 function folderIssues(
   entries: readonly EvidenceFolderEntry[],
   ids: ReadonlySet<string>,
-  issue: number,
+  dir: string,
 ): string[] {
-  const dir = evidenceDir(issue);
   const present = new Set<string>();
   const issues: string[] = [];
   for (const entry of entries) {
@@ -224,38 +237,56 @@ function folderIssues(
   }
   for (const id of ids) {
     if (!present.has(`${id}.txt`)) {
-      issues.push(
-        `${evidenceBundlePath(issue)}: ${id}: transcript ${evidenceTranscriptPath(issue, id)} is missing`,
-      );
+      issues.push(`${dir}${BUNDLE_FILE}: ${id}: transcript ${dir}${id}.txt is missing`);
     }
   }
   return issues;
 }
 
 /**
- * Validates parsed JSON as the evidence bundle of `issue`, together with the `entries` of its
- * folder; throws an `EvidenceError` naming every problem at once: each key path of
- * `evidence.json`, each stray entry and each missing transcript.
+ * Validates parsed JSON as the evidence bundle of `issue` under `root`, together with the `entries`
+ * of its folder; throws an `EvidenceError` naming every problem at once: each key path of
+ * `evidence.json`, each stray entry and each missing transcript. `root` is the current root
+ * unless a reader of git history found the bundle under a former one (`EVIDENCE_ROOTS`).
  */
 export function parseEvidenceBundle(
   input: unknown,
   issue: number,
   entries: readonly EvidenceFolderEntry[],
+  root = EVIDENCE_ROOT,
 ): EvidenceBundle {
-  const file = evidenceBundlePath(issue);
+  const file = evidenceBundlePath(issue, root);
   const result = bundleSchema.safeParse(input);
   const schemaIssues = result.success
     ? []
     : result.error.issues.map(
         (i) => `${i.path.length === 0 ? "(root)" : i.path.map(String).join(".")}: ${i.message}`,
       );
-  const cross = crossFieldIssues(input, issue);
+  const cross = crossFieldIssues(input, issue, root);
   const issues = [
     ...[...schemaIssues, ...cross.issues].map((line) => `${file}: ${line}`),
-    ...folderIssues(entries, cross.ids, issue),
+    ...folderIssues(entries, cross.ids, evidenceDir(issue, root)),
   ];
   if (result.success && issues.length === 0) return result.data;
   throw new EvidenceError(issues);
+}
+
+/**
+ * Whether two `evidence.json` texts are one record moved from evidence root `from` to `to`: equal
+ * once each `transcript` under `from` names the same file under `to`. A move is no change to the
+ * records; text that is no JSON is never the same record.
+ */
+export function sameMovedRecord(before: string, after: string, from: string, to: string): boolean {
+  const moved = (key: string, value: unknown) =>
+    key === "transcript" && typeof value === "string" && value.startsWith(from)
+      ? `${to}${value.slice(from.length)}`
+      : value;
+  try {
+    const parsed = JSON.parse(before) as unknown;
+    return JSON.stringify(parsed, moved) === JSON.stringify(JSON.parse(after) as unknown);
+  } catch {
+    return false;
+  }
 }
 
 /** Runs ordered by the number in their id (`P2` before `P10`). */

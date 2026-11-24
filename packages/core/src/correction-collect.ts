@@ -1,6 +1,6 @@
 import { UNCLASSIFIED } from "./correction.ts";
 import type { Correction } from "./correction.ts";
-import { EVIDENCE_ROOT } from "./evidence.ts";
+import { EVIDENCE_ROOTS } from "./evidence.ts";
 import { MUST_RESOLVE, ReviewError, parseReviewRecord, reviewRecordIssue } from "./review.ts";
 import type { ReviewFinding } from "./review.ts";
 
@@ -64,8 +64,21 @@ export interface AddedReview {
 export interface CommitHistory {
   /** The commit's `git diff-tree -p -U0 --src-prefix=a/ --dst-prefix=b/` output. */
   diff(sha: string): string;
-  /** The review records (`.trellis/evidence/<N>/review.json`) the commit added. */
+  /** The review records (`<root><N>/review.json`, under any evidence root) the commit added. */
   addedReviews(sha: string): readonly AddedReview[];
+}
+
+/** Where `collectCorrections` writes sources for and what it leaves out. */
+export interface CollectScope {
+  /** The repository on GitHub, for blob and commit URLs; null: sources are `<sha>:` forms. */
+  readonly github: GithubRepo | null;
+  /** Files whose comments are never collected: the queue files, which quote collected comments. */
+  readonly skipPaths: ReadonlySet<string>;
+  /**
+   * The evidence roots (`EVIDENCE_ROOTS` when absent): review records count under each, and no
+   * comment under any of them is collected (review summaries and proof transcripts quote code).
+   */
+  readonly roots?: readonly string[];
 }
 
 /** The entries `collect` would queue, and the review records it could not read. */
@@ -91,13 +104,17 @@ export function parseCommitLog(output: string): CollectedCommit[] {
 
 /**
  * Parses `git log --format=%x00%H --name-only` output: the review record paths
- * (`.trellis/evidence/<N>/review.json`) each commit lists, by SHA; other paths are left out.
+ * (`<root><N>/review.json`, `root` one of `roots`) each commit lists, by SHA; other paths are left
+ * out.
  */
-export function parseReviewAdditions(output: string): Map<string, string[]> {
+export function parseReviewAdditions(
+  output: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): Map<string, string[]> {
   const added = new Map<string, string[]>();
   for (const record of output.split("\0")) {
     const [sha = "", ...paths] = record.split("\n");
-    const records = paths.filter((path) => reviewRecordIssue(path) !== null);
+    const records = paths.filter((path) => reviewRecordIssue(path, roots) !== null);
     if (sha !== "" && records.length > 0) added.set(sha, records);
   }
   return added;
@@ -290,15 +307,16 @@ function firstProblem(error: unknown): string {
 /**
  * The `unclassified` queue entries for the blocker and major findings of a review record the
  * commit added, whatever their resolution; `source` is the record's GitHub blob URL at that
- * commit, or `<sha>:<path>`, with `#finding-<i>` (1-based); the note is `review finding: ` and
- * `findingNote`. A record that does not parse gives no entry and a `skipped` line.
+ * commit, or `<sha>:<path>`, with `#finding-<i>` (1-based), `path` as the commit has it (under
+ * the root of its time); the note is `review finding: ` and `findingNote`. A record that does not
+ * parse gives no entry and a `skipped` line.
  */
 function reviewCorrections(
   commit: CollectedCommit,
   review: AddedReview,
-  github: GithubRepo | null,
+  { github, roots }: CollectScope,
 ): { entries: Correction[]; skipped: string | null } {
-  const issue = reviewRecordIssue(review.path);
+  const issue = reviewRecordIssue(review.path, roots);
   if (issue === null) return { entries: [], skipped: null };
   let findings: ReviewFinding[];
   try {
@@ -330,29 +348,28 @@ function reviewCorrections(
 /**
  * Queue entries for `commits` (oldest first) whose committer date is `since` or later, all of
  * class `unclassified`: per revert commit one entry noted `revert: …`, then one entry noted
- * `workaround comment: …` per tagged comment line it added outside `skipPaths` (the queue files,
- * which quote collected comments) and outside `.trellis/evidence/` (review summaries and proof
- * transcripts quote code), then one entry noted `review finding: …` per blocker or major finding
- * of each review record it added. `history` is asked only about commits in range.
+ * `workaround comment: …` per tagged comment line it added outside `scope.skipPaths` and outside
+ * every evidence root, then one entry noted `review finding: …` per blocker or major finding of
+ * each review record it added. `history` is asked only about commits in range.
  */
 export function collectCorrections(
   commits: readonly CollectedCommit[],
   since: string,
   history: CommitHistory,
-  github: GithubRepo | null,
-  skipPaths: ReadonlySet<string>,
+  scope: CollectScope,
 ): CollectResult {
+  const roots = scope.roots ?? EVIDENCE_ROOTS;
   const entries: Correction[] = [];
   const skipped: string[] = [];
-  for (const commit of commits) {
-    if (commit.date < since) continue;
-    if (isRevertCommit(commit)) entries.push(revertCorrection(commit, github));
+  for (const commit of commits.filter(({ date }) => date >= since)) {
+    if (isRevertCommit(commit)) entries.push(revertCorrection(commit, scope.github));
     for (const comment of addedWorkaroundComments(history.diff(commit.sha))) {
-      if (skipPaths.has(comment.path) || comment.path.startsWith(EVIDENCE_ROOT)) continue;
-      entries.push(workaroundCorrection(commit, comment, github));
+      const quoted = roots.some((root) => comment.path.startsWith(root));
+      if (quoted || scope.skipPaths.has(comment.path)) continue;
+      entries.push(workaroundCorrection(commit, comment, scope.github));
     }
     for (const review of history.addedReviews(commit.sha)) {
-      const found = reviewCorrections(commit, review, github);
+      const found = reviewCorrections(commit, review, { ...scope, roots });
       entries.push(...found.entries);
       if (found.skipped !== null) skipped.push(found.skipped);
     }

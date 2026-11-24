@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVIDENCE_ROOT,
+  EVIDENCE_ROOTS,
   EvidenceError,
   branchPattern,
   issueFromBranch,
@@ -99,6 +101,31 @@ describe("parseEvidenceBundle", () => {
       1,
     );
     expect(issues.some((line) => line.includes("unexpected"))).toBe(false);
+  });
+});
+
+describe("former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+  const underFormer = bundle([run("P1", { transcript: `${FORMER}7/P1.txt` })]);
+
+  it("former evidence root: a given root accepts transcripts under it and refuses one under another", () => {
+    expect(parseEvidenceBundle(underFormer, 7, folder("P1"), FORMER).runs).toHaveLength(1);
+    expect(() => parseEvidenceBundle(bundle([run("P1")]), 7, folder("P1"), FORMER)).toThrow(
+      `${FORMER}7/evidence.json: runs.0.transcript: must be "${FORMER}7/P1.txt"`,
+    );
+  });
+
+  it("former evidence root: without a root, a reader of the current tree refuses a former root's transcripts", () => {
+    expect(issuesOf(underFormer)).toEqual([
+      `${FILE}: runs.0.transcript: must be "${EVIDENCE_ROOT}7/P1.txt"`,
+    ]);
+  });
+
+  it("former evidence root: the roots start with the current one and hold each root once", () => {
+    expect(EVIDENCE_ROOTS[0]).toBe(EVIDENCE_ROOT);
+    expect(new Set(EVIDENCE_ROOTS).size).toBe(EVIDENCE_ROOTS.length);
+    expect(EVIDENCE_ROOTS.every((root) => root.endsWith("/") && !root.startsWith("/"))).toBe(true);
   });
 });
 

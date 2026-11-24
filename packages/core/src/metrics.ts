@@ -1,5 +1,11 @@
 import { isRevertCommit } from "./correction-collect.ts";
-import { EVIDENCE_ROOT, EvidenceError, parseEvidenceBundle } from "./evidence.ts";
+import {
+  EVIDENCE_ROOTS,
+  EvidenceError,
+  evidenceDir,
+  parseEvidenceBundle,
+  sameMovedRecord,
+} from "./evidence.ts";
 
 // K-2 metrics, the per-change table: one row per first-parent commit of a branch, from git alone.
 // The definitions are in `docs/architecture.md`, "Metrics". Everything here is pure: the CLI module
@@ -95,12 +101,14 @@ export interface LoggedCommit {
   readonly sha: string;
   /** Committer date in UTC, `YYYY-MM-DDTHH:MM:SSZ`. */
   readonly committedAt: string;
-  /** No parent: the root commit, which is no change. */
-  readonly root: boolean;
+  /** The first parent's SHA; null for the root commit, which is no change. */
+  readonly parent: string | null;
   readonly subject: string;
   readonly body: string;
   /** Paths the commit adds or modifies against its first parent. */
   readonly changedPaths: readonly string[];
+  /** Paths the commit deletes against its first parent. */
+  readonly removedPaths: readonly string[];
 }
 
 /** The `evidence` state of a change. */
@@ -138,8 +146,14 @@ export interface BundleFiles {
   readonly entries: readonly BundleEntry[];
 }
 
-/** Reads bundle `issue` at commit `sha`; null when it is not there. */
-export type BundleReader = (sha: string, issue: number) => BundleFiles | null;
+/** A ticket's bundle in a commit's tree: its issue `N` and the root (`EVIDENCE_ROOTS`) it sits under. */
+export interface BundleAt {
+  readonly issue: number;
+  readonly root: string;
+}
+
+/** Reads the bundle folder `dir` (`<root><N>/`) at commit `sha`; null when it is not there. */
+export type BundleReader = (sha: string, dir: string) => BundleFiles | null;
 
 /** Totals of the text output; all but `unresolvedReverts` count changes (`kind` `change`) only. */
 export interface ChangesTotals {
@@ -156,19 +170,17 @@ const SQUASH_PR = /\(#(\d+)\)$/;
 const REVERTS_SHA = /^This reverts commit ([0-9a-f]{7,64})\b/gm;
 const REVERTS_PR = /^Reverts [^\s/]+\/[^\s#]+#(\d+)\s*$/gm;
 const REVERT_SUBJECT = /^Revert "(.*)"(?: \(#\d+\))?$/;
-const BUNDLE_PATH = new RegExp(
-  `^${EVIDENCE_ROOT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([1-9][0-9]*)/evidence\\.json$`,
-);
+const BUNDLE_UNDER_ROOT = /^([1-9][0-9]*)\/evidence\.json$/;
 const CSV_QUOTE = /[",\r\n]/;
 
-/** The paths with status `A` or `M` of a record's `-z --name-status` tail (`\0\n<S>\0<path>\0…`). */
-function addedOrModified(tail: string): string[] {
+/** The paths of a record's `-z --name-status` tail (`\0\n<S>\0<path>\0…`) with a status in `wanted`. */
+function pathsWith(tail: string, wanted: readonly string[]): string[] {
   const tokens = tail.split("\0").slice(1);
   if (tokens[0]?.startsWith("\n")) tokens[0] = tokens[0].slice(1);
   const paths: string[] = [];
   for (let i = 0; i + 1 < tokens.length; i += 2) {
-    const [status, path] = [tokens[i], tokens[i + 1]];
-    if ((status === "A" || status === "M") && path !== undefined) paths.push(path);
+    const [status = "", path] = [tokens[i], tokens[i + 1]];
+    if (wanted.includes(status) && path !== undefined) paths.push(path);
   }
   return paths;
 }
@@ -185,10 +197,11 @@ function parseRecord(record: string): LoggedCommit {
     sha,
     // Unix seconds in UTC, without milliseconds and independent of the locale.
     committedAt: new Date(Number(time) * 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    root: parents.trim() === "",
+    parent: parents.split(" ").find((p) => p !== "") ?? null,
     subject,
     body: fields.slice(4, -1).join("\x1f"),
-    changedPaths: addedOrModified(record.slice(nul)),
+    changedPaths: pathsWith(record.slice(nul), ["A", "M"]),
+    removedPaths: pathsWith(record.slice(nul), ["D"]),
   };
 }
 
@@ -212,22 +225,32 @@ export function prNumber(subject: string): number | null {
   return positive((MERGE_PR.exec(subject) ?? SQUASH_PR.exec(subject.trimEnd()))?.[1]);
 }
 
-/** The issues `N` of the `.trellis/evidence/<N>/evidence.json` files among `paths`, ascending. */
-export function changedBundleIssues(paths: readonly string[]): number[] {
-  const issues = paths.flatMap((path) => {
-    const issue = positive(BUNDLE_PATH.exec(path)?.[1]);
-    return issue === null ? [] : [issue];
-  });
-  return [...new Set(issues)].sort((a, b) => a - b);
+/**
+ * The bundles (`<root><N>/evidence.json`) among `paths`, one per issue, ascending, under the roots
+ * of `roots` (literal prefixes, `EVIDENCE_ROOTS` by default; any other directory is no evidence).
+ * When `paths` hold an issue's bundle under two roots, the root that comes first in `roots` wins.
+ */
+export function changedBundles(
+  paths: readonly string[],
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): BundleAt[] {
+  const byIssue = new Map<number, BundleAt>();
+  for (const root of roots) {
+    for (const path of paths.filter((p) => p.startsWith(root))) {
+      const issue = positive(BUNDLE_UNDER_ROOT.exec(path.slice(root.length))?.[1]);
+      if (issue !== null && !byIssue.has(issue)) byIssue.set(issue, { issue, root });
+    }
+  }
+  return [...byIssue.values()].sort((a, b) => a.issue - b.issue);
 }
 
 /**
- * Whether bundle `issue` passes: valid JSON that `parseEvidenceBundle` accepts with its folder
- * entries, every run's `exitCode` equal to its `expectExit`. `media`: a passing bundle has a run
- * artifact of kind `screenshot` or `video`.
+ * Whether bundle `bundle` passes: valid JSON that `parseEvidenceBundle` accepts under its root with
+ * its folder entries, every run's `exitCode` equal to its `expectExit`. `media`: a passing bundle
+ * has a run artifact of kind `screenshot` or `video`.
  */
 export function checkBundle(
-  issue: number,
+  bundle: BundleAt,
   files: BundleFiles | null,
 ): { passes: boolean; media: boolean } {
   const failed = { passes: false, media: false };
@@ -239,7 +262,7 @@ export function checkBundle(
     return failed;
   }
   try {
-    const { runs } = parseEvidenceBundle(input, issue, files.entries);
+    const { runs } = parseEvidenceBundle(input, bundle.issue, files.entries, bundle.root);
     if (!runs.every((run) => run.exitCode === run.expectExit)) return failed;
     const media = runs.some((run) =>
       (run.artifacts ?? []).some(({ kind }) => kind === "screenshot" || kind === "video"),
@@ -319,12 +342,42 @@ function revertedBy(targets: readonly (number | null)[]): (number | null)[] {
   return result;
 }
 
-/** The evidence columns of `commit`: one `git ls-tree` and one blob read per changed bundle. */
-function evidenceOf(commit: LoggedCommit, read: BundleReader) {
-  const changed = changedBundleIssues(commit.changedPaths);
-  const checked = changed.map((issue) => ({
-    issue,
-    ...checkBundle(issue, read(commit.sha, issue)),
+/**
+ * Whether `commit` only moved `bundle` from another root: it deleted the issue's bundle under a
+ * root of `removed`, and that folder held the same entries and the same `evidence.json` apart from
+ * the `transcript` paths. A move is no change to the records, so it is not the commit's evidence.
+ */
+function onlyMoved(
+  commit: LoggedCommit,
+  bundle: BundleAt,
+  removed: readonly BundleAt[],
+  read: BundleReader,
+): boolean {
+  const from = removed.find(({ issue, root }) => issue === bundle.issue && root !== bundle.root);
+  if (from === undefined || commit.parent === null) return false;
+  const before = read(commit.parent, evidenceDir(from.issue, from.root));
+  const after = read(commit.sha, evidenceDir(bundle.issue, bundle.root));
+  if (before === null || after === null) return false;
+  const names = ({ entries }: BundleFiles) =>
+    JSON.stringify(entries.map(({ name, isFile }) => `${name}${isFile ? "" : "/"}`).sort());
+  return (
+    names(before) === names(after) &&
+    sameMovedRecord(before.text, after.text, from.root, bundle.root)
+  );
+}
+
+/**
+ * The evidence columns of `commit`: one `git ls-tree` and one blob read per bundle it changed
+ * under a root of `roots`, except a bundle it only moved from another root.
+ */
+function evidenceOf(commit: LoggedCommit, read: BundleReader, roots: readonly string[]) {
+  const removed = changedBundles(commit.removedPaths, roots);
+  const changed = changedBundles(commit.changedPaths, roots).filter(
+    (bundle) => !onlyMoved(commit, bundle, removed, read),
+  );
+  const checked = changed.map((bundle) => ({
+    issue: bundle.issue,
+    ...checkBundle(bundle, read(commit.sha, evidenceDir(bundle.issue, bundle.root))),
   }));
   const passing = checked.filter(({ passes }) => passes);
   const evidence: EvidenceState =
@@ -338,16 +391,21 @@ function evidenceOf(commit: LoggedCommit, read: BundleReader) {
 
 /**
  * The rows of `trellis metrics changes`: one per commit of `commits` (first-parent history, oldest
- * first) except the root. `read` is called only for bundles a commit added or modified.
+ * first) except the root. `read` is called only for bundles a commit added, modified or moved,
+ * under the evidence roots `roots` (all of `EVIDENCE_ROOTS` by default: history keeps old roots).
  */
-export function changeRows(commits: readonly LoggedCommit[], read: BundleReader): ChangeRow[] {
+export function changeRows(
+  commits: readonly LoggedCommit[],
+  read: BundleReader,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): ChangeRow[] {
   const reverts = commits.map((commit) => isRevertCommit({ ...commit, date: commit.committedAt }));
   const targets = commits.map((_, i) => (reverts[i] === true ? revertTarget(commits, i) : null));
   const undoneBy = revertedBy(targets);
   const shaAt = (i: number | null | undefined) =>
     i === null || i === undefined ? null : (commits[i]?.sha ?? null);
   return commits.flatMap((commit, i) =>
-    commit.root
+    commit.parent === null
       ? []
       : [
           {
@@ -355,7 +413,7 @@ export function changeRows(commits: readonly LoggedCommit[], read: BundleReader)
             commit: commit.sha,
             pr: prNumber(commit.subject),
             kind: reverts[i] === true ? "revert" : "change",
-            ...evidenceOf(commit, read),
+            ...evidenceOf(commit, read, roots),
             revertedBy: shaAt(undoneBy[i]),
             reverts: shaAt(targets[i]),
           },

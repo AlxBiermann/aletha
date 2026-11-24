@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVIDENCE_ROOT,
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
   addedWorkaroundComments,
@@ -208,13 +209,10 @@ describe("collectCorrections", () => {
       return ["+++ b/x/a b.js", "@@ -0,0 +1 @@", `+// ${HACK}: y`].join("\n");
     };
     const github = { owner: "o", repo: "r" };
-    const { entries, skipped } = collectCorrections(
-      commits,
-      "2026-01-01",
-      history(diffOf),
+    const { entries, skipped } = collectCorrections(commits, "2026-01-01", history(diffOf), {
       github,
-      new Set(),
-    );
+      skipPaths: new Set(),
+    });
     expect(skipped).toEqual([]);
     expect(entries).toEqual([
       {
@@ -251,8 +249,7 @@ describe("collectCorrections", () => {
       [commit],
       "2026-01-01",
       history(() => diff),
-      null,
-      new Set(),
+      { github: null, skipPaths: new Set() },
     );
     expect(entries.map((e) => e.source)).toEqual([`${sha}:f:7`, `${sha}:.trellis/q.jsonl:1`]);
     expect(entries[0]?.note).toHaveLength("workaround comment: ".length + 200);
@@ -261,8 +258,7 @@ describe("collectCorrections", () => {
       [commit],
       "2026-01-01",
       history(() => diff),
-      null,
-      new Set([".trellis/q.jsonl"]),
+      { github: null, skipPaths: new Set([".trellis/q.jsonl"]) },
     );
     expect(skipping.entries.map((e) => e.source)).toEqual([`${sha}:f:7`]);
   });
@@ -299,7 +295,10 @@ describe("collectCorrections", () => {
         ? ""
         : ["+++ b/f", "@@ -0,0 +1 @@", `+x(); // ${HACK}${remark}`].join("\n");
     };
-    const { entries } = collectCorrections(commits, "2026-01-01", history(diffOf), null, new Set());
+    const { entries } = collectCorrections(commits, "2026-01-01", history(diffOf), {
+      github: null,
+      skipPaths: new Set(),
+    });
     expect(entries.map((e) => e.note)).toEqual([
       `workaround comment: ${HACK} comment added in f:1`,
       `workaround comment: ${HACK} comment added in f:1`,
@@ -347,8 +346,7 @@ describe("collectCorrections: review record", () => {
         () => "",
         (sha) => (sha === commit.sha ? reviews : []),
       ),
-      github,
-      new Set(),
+      { github, skipPaths: new Set() },
     );
 
   it("review record: blocker and major findings become entries whatever their resolution; minor and nit do not", () => {
@@ -447,8 +445,7 @@ describe("collectCorrections: review record", () => {
       [commit],
       "2026-01-01",
       history(() => diff),
-      null,
-      new Set(),
+      { github: null, skipPaths: new Set() },
     );
     expect(entries.map((e) => e.source)).toEqual([`${commit.sha}:docs/.trellis/evidence/a.txt:1`]);
   });
@@ -465,5 +462,43 @@ describe("collectCorrections: review record", () => {
         ["a".repeat(40), [".trellis/evidence/7/review.json", ".trellis/evidence/12/review.json"]],
       ]),
     );
+  });
+
+  describe("former evidence root", () => {
+    // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+    const FORMER = ".former/evidence/";
+    const BOTH = [EVIDENCE_ROOT, FORMER];
+
+    it("former evidence root: comments under every root are skipped, records under every root count", () => {
+      const diff = [`+++ b/${FORMER}10/P1.txt`, "@@ -0,0 +1 @@", `+x(); // ${HACK}: quoted`].join(
+        "\n",
+      );
+      const reviews = [
+        { path: `${FORMER}7/review.json`, text: record([finding("major", "fixed")]) },
+      ];
+      const run = (roots: readonly string[]) =>
+        collectCorrections(
+          [commit],
+          "2026-01-01",
+          history(
+            () => diff,
+            () => reviews,
+          ),
+          {
+            github: null,
+            skipPaths: new Set(),
+            roots,
+          },
+        ).entries.map((e) => e.source);
+      expect(run(BOTH)).toEqual([`${commit.sha}:${FORMER}7/review.json#finding-1`]);
+      // Only the current root: the quoted tag is queued, the record is no review record.
+      expect(run([EVIDENCE_ROOT])).toEqual([`${commit.sha}:${FORMER}10/P1.txt:1`]);
+      const output = `${"a".repeat(40)}\n\n${FORMER}7/review.json\n${PATH}\n`;
+      expect(parseReviewAdditions(output, BOTH).get("a".repeat(40))).toEqual([
+        `${FORMER}7/review.json`,
+        PATH,
+      ]);
+      expect(parseReviewAdditions(output, [EVIDENCE_ROOT]).get("a".repeat(40))).toEqual([PATH]);
+    });
   });
 });

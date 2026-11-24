@@ -16,8 +16,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { WORKAROUND_TAGS } from "@trellis/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { EVIDENCE_ROOT, WORKAROUND_TAGS, newCorrections } from "@trellis/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { collectFromHistory } from "./correct.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -676,6 +677,101 @@ describe("trellis correct collect: review record", () => {
     expect(
       trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
     ).toContain("0 entries added");
+  });
+});
+
+describe("trellis correct collect: former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+  const BOTH = [EVIDENCE_ROOT, FORMER];
+  const SINCE = "2026-11-01";
+
+  // `collectFromHistory` runs in this process: no inherited `GIT_*` or user config may steer its git.
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_")) vi.stubEnv(key, undefined);
+    }
+    vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** Ticket `issue`'s review record with one major finding and a transcript quoting a tag, under `root`. */
+  function recordUnder(root: string, issue: number): Record<string, string> {
+    const finding = { severity: "major", file: "a.ts", line: 1, summary: "s", resolution: "fixed" };
+    const review = {
+      schema: 1,
+      issue,
+      reviewer: "omp task/reviewer",
+      changedHash: "c".repeat(64),
+      verdict: "approve",
+      findings: [finding],
+    };
+    return {
+      [`${root}${String(issue)}/review.json`]: `${JSON.stringify(review, null, 2)}\n`,
+      [`${root}${String(issue)}/P1.txt`]: `$ true\nx(); // ${HACK}: quoted code\n`,
+    };
+  }
+
+  /** Two tickets' records under the former root, a commit that moves the root, one ticket after. */
+  function movedHistory() {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-02T09:00:00Z", { "a.txt": "a\n" });
+    const one = commit(dir, "feat: a (#1)", "2026-11-03T09:00:00Z", recordUnder(FORMER, 1));
+    const two = commit(dir, "feat: b (#2)", "2026-11-04T09:00:00Z", recordUnder(FORMER, 2));
+    const queuedBefore = collectFromHistory(dir, SINCE, {
+      github: null,
+      skipPaths: new Set(),
+      roots: [FORMER],
+    }).entries;
+    rmSync(join(dir, ".former"), { recursive: true });
+    const moved = { ...recordUnder(EVIDENCE_ROOT, 1), ...recordUnder(EVIDENCE_ROOT, 2) };
+    const move = commit(dir, "chore: move the evidence root (#3)", "2026-11-05T09:00:00Z", moved);
+    const four = commit(dir, "feat: d (#4)", "2026-11-06T09:00:00Z", recordUnder(EVIDENCE_ROOT, 4));
+    return { dir, one, two, move, four, queuedBefore };
+  }
+
+  it("former evidence root: a move queues nothing, findings stay with the commits that added them", () => {
+    const { dir, one, two, four, queuedBefore } = movedHistory();
+    const scope = { github: null, skipPaths: new Set<string>(), roots: BOTH };
+    const after = collectFromHistory(dir, SINCE, scope);
+    const sources = [
+      `${one}:${FORMER}1/review.json#finding-1`,
+      `${two}:${FORMER}2/review.json#finding-1`,
+      `${four}:${EVIDENCE_ROOT}4/review.json#finding-1`,
+    ];
+    expect([after.entries.map((e) => e.source), after.skipped]).toEqual([sources, []]);
+    // Collected before the move, then after it: only the new ticket's finding is new.
+    expect(queuedBefore.map((e) => e.source)).toEqual(sources.slice(0, 2));
+    expect(newCorrections(queuedBefore, after.entries, BOTH).map((e) => e.source)).toEqual([
+      sources[2],
+    ]);
+    // A queue whose sources were rewritten to the current root takes nothing again either.
+    const rewritten = queuedBefore.map((e) => ({
+      ...e,
+      source: e.source.replace(FORMER, EVIDENCE_ROOT),
+    }));
+    expect(newCorrections(rewritten, after.entries, BOTH).map((e) => e.source)).toEqual([
+      sources[2],
+    ]);
+  });
+
+  it("former evidence root: with only the current root, the move takes the findings and the quoted tag is queued", () => {
+    const { dir, one, two, move, four } = movedHistory();
+    const only = collectFromHistory(dir, SINCE, {
+      github: null,
+      skipPaths: new Set(),
+      roots: [EVIDENCE_ROOT],
+    });
+    expect(only.entries.map((e) => e.source)).toEqual([
+      `${one}:${FORMER}1/P1.txt:2`,
+      `${two}:${FORMER}2/P1.txt:2`,
+      `${move}:${EVIDENCE_ROOT}1/review.json#finding-1`,
+      `${move}:${EVIDENCE_ROOT}2/review.json#finding-1`,
+      `${four}:${EVIDENCE_ROOT}4/review.json#finding-1`,
+    ]);
   });
 });
 

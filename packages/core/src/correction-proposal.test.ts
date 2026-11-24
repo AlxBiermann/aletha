@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CorrectionProposalError,
+  EVIDENCE_ROOT,
   PROPOSAL_LEVELS,
   occurrencesText,
   parseCorrectionProposal,
@@ -260,5 +261,15 @@ describe("squashCloseProblem", () => {
 
   it("asks nothing of a source that is no review record", () => {
     expect(squashCloseProblem(merge, `${PR}/3`)).toBeNull();
+  });
+
+  it("former evidence root: asks for `Closes #<N>` of a finding under a former root too", () => {
+    const FORMER = ".former/evidence/";
+    const former = `${SHA}:${FORMER}6/review.json#finding-1`;
+    const problem =
+      'failsAt.pullRequest.number: c2, the squash merge of #7, does not close #6, the ticket of failsAt.source (no line "Closes #6")';
+    expect(squashCloseProblem(merge, former, [EVIDENCE_ROOT, FORMER])).toBe(problem);
+    // Only the current root: the source is no review record, and nothing is asked of it.
+    expect(squashCloseProblem(merge, former, [EVIDENCE_ROOT])).toBeNull();
   });
 });

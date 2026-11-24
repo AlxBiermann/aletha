@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CorrectionError,
   DISMISSED,
+  EVIDENCE_ROOT,
   MIN_OCCURRENCES,
   UNCLASSIFIED,
   awaitingTriage,
@@ -146,6 +147,41 @@ describe("occurrenceOf", () => {
     expect(upper.key).toBe(lower.key);
     expect(upper.label).toBe("AlxBiermann/Trellis#1");
     expect(occurrenceOf("Foo").key).not.toBe(occurrenceOf("foo").key);
+  });
+});
+
+describe("former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+  const BOTH = [EVIDENCE_ROOT, FORMER];
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  const blob = `https://github.com/acme/widgets/blob/${sha}/`;
+  const finding = (head: string, root: string) => `${head}${root}10/review.json#finding-1`;
+  const entry = (source: string) => ({ ...valid, source });
+
+  it("former evidence root: a finding under a former root and under the current root is one occurrence", () => {
+    for (const head of [`${sha}:`, blob]) {
+      const former = occurrenceOf(finding(head, FORMER), BOTH);
+      expect(former).toEqual(occurrenceOf(finding(head, EVIDENCE_ROOT), BOTH));
+      expect(former.label).toBe(head === blob ? "acme/widgets#10" : "#10");
+      // Only the current root: the former root's finding is another occurrence.
+      const current = occurrenceOf(finding(head, EVIDENCE_ROOT), [EVIDENCE_ROOT]);
+      expect(occurrenceOf(finding(head, FORMER), [EVIDENCE_ROOT]).key).not.toBe(current.key);
+    }
+    expect(occurrenceOf(finding(`${sha}:`, ".other/evidence/"), BOTH).label).toBe(
+      finding(`${sha}:`, ".other/evidence/"),
+    );
+  });
+
+  it("former evidence root: the queue takes a finding under either root as one source, both ways", () => {
+    for (const head of [`${sha}:`, blob]) {
+      const [former, current] = [entry(finding(head, FORMER)), entry(finding(head, EVIDENCE_ROOT))];
+      expect(newCorrections([former], [current], BOTH)).toEqual([]);
+      expect(newCorrections([current], [former], BOTH)).toEqual([]);
+      expect(newCorrections([], [current, former], BOTH)).toEqual([current]);
+      // Only the current root: two sources, queued twice.
+      expect(newCorrections([current], [former], [EVIDENCE_ROOT])).toEqual([former]);
+    }
   });
 });
 

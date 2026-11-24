@@ -1,4 +1,11 @@
-import { changeRows, changesCi, changesCsv, changesLeadTime, changesText } from "@trellis/core";
+import {
+  EVIDENCE_ROOTS,
+  changeRows,
+  changesCi,
+  changesCsv,
+  changesLeadTime,
+  changesText,
+} from "@trellis/core";
 import type { ChangeRow } from "@trellis/core";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -16,14 +23,19 @@ export interface ChangesOptions {
 
 /**
  * The rows of the first-parent history of `ref` in the repository at `cwd`, oldest first, and the
- * full SHA `ref` named. Throws a `MetricsFailure` outside a git repository, in a shallow or
- * partial clone, for an unknown ref and for a log it cannot read. Reads git only, offline; runs
- * nothing from the repository.
+ * full SHA `ref` named; bundles count under each evidence root of `roots`. Throws a
+ * `MetricsFailure` outside a git repository, in a shallow or partial clone, for an unknown ref and
+ * for a log it cannot read. Reads git only, offline; runs nothing from the repository.
  */
-export function readChanges(ref: string, cwd: string): { sha: string; rows: ChangeRow[] } {
+export function readChanges(
+  ref: string,
+  cwd: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
+): { sha: string; rows: ChangeRow[] } {
   const sha = resolveRef(COMMAND, ref, cwd);
   const commits = readFirstParentLog(sha, cwd);
-  return { sha, rows: changeRows(commits, (commit, issue) => readBundleAt(commit, issue, cwd)) };
+  const rows = changeRows(commits, (commit, dir) => readBundleAt(commit, dir, cwd), roots);
+  return { sha, rows };
 }
 
 /** The output of `metrics changes`; `--github` is read and checked before git. */

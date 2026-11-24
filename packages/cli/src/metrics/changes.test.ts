@@ -10,7 +10,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { EVIDENCE_ROOT } from "@trellis/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readChanges } from "./changes.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -424,5 +426,68 @@ describe("trellis metrics changes --github", () => {
     expect([bad.code, bad.stdout]).toEqual([1, ""]);
     expect(bad.stderr).toContain("\nschema: Invalid input: expected 1\n");
     expect(bad.stderr).not.toContain("not inside a git repository");
+  });
+});
+
+describe("former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  const FORMER = ".former/evidence/";
+
+  // `readChanges` runs in this process: no inherited `GIT_*` or user config may steer its git.
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_")) vi.stubEnv(key, undefined);
+    }
+    vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** The files of a passing bundle of `issue` under `root`, its transcript under that root too. */
+  function bundleUnder(root: string, issue: number) {
+    const dir = `${root}${String(issue)}/`;
+    const run = { id: "P1", claim: "it works", command: "true", expectExit: 0, exitCode: 0 };
+    const json = {
+      schema: 1,
+      issue,
+      runs: [{ ...run, transcript: `${dir}P1.txt`, sourceHash: "b".repeat(64) }],
+    };
+    return {
+      [`${dir}evidence.json`]: `${JSON.stringify(json, null, 2)}\n`,
+      [`${dir}P1.txt`]: "$ true\n",
+    };
+  }
+
+  it("former evidence root: each merge keeps its own bundle across a commit that moves the root", () => {
+    const dir = tempRepo();
+    commit(dir, "root", "2026-11-01T09:00:00Z");
+    commit(dir, "feat: a (#1)", "2026-11-02T09:00:00Z", bundleUnder(FORMER, 1));
+    commit(dir, "feat: b (#2)", "2026-11-03T09:00:00Z", bundleUnder(FORMER, 2));
+    rmSync(join(dir, ".former"), { recursive: true });
+    const moved = { ...bundleUnder(EVIDENCE_ROOT, 1), ...bundleUnder(EVIDENCE_ROOT, 2) };
+    commit(dir, "chore: move the evidence root (#3)", "2026-11-04T09:00:00Z", moved);
+    commit(dir, "feat: d (#4)", "2026-11-05T09:00:00Z", bundleUnder(EVIDENCE_ROOT, 4));
+    // The same record under both roots in one tree counts once, under the current root.
+    const twice = { ...bundleUnder(FORMER, 5), ...bundleUnder(EVIDENCE_ROOT, 5) };
+    commit(dir, "feat: e (#5)", "2026-11-06T09:00:00Z", twice);
+    const columns = (roots: readonly string[]) =>
+      readChanges("main", dir, roots).rows.map((r) => [r.pr, r.evidence, r.evidenceIssues]);
+    expect(columns([EVIDENCE_ROOT, FORMER])).toEqual([
+      [1, "yes", [1]],
+      [2, "yes", [2]],
+      [3, "no", []],
+      [4, "yes", [4]],
+      [5, "yes", [5]],
+    ]);
+    // Only the current root: the merges before the move lose their evidence to the move commit.
+    expect(columns([EVIDENCE_ROOT])).toEqual([
+      [1, "no", []],
+      [2, "no", []],
+      [3, "yes", [1, 2]],
+      [4, "yes", [4]],
+      [5, "yes", [5]],
+    ]);
   });
 });

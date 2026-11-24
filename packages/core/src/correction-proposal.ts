@@ -5,7 +5,9 @@ import {
   MIN_OCCURRENCES,
   distinctOccurrences,
   isReservedClass,
+  reviewFindingAt,
 } from "./correction.ts";
+import { EVIDENCE_ROOTS } from "./evidence.ts";
 import type { Correction, Occurrence } from "./correction.ts";
 
 /**
@@ -212,29 +214,19 @@ export function squashMergeOf(number: number, history: readonly HistorySubject[]
   return history.find(({ subject }) => subject.trimEnd().endsWith(suffix))?.sha ?? null;
 }
 
-const REVIEW_RECORD_FINDING =
-  /(?:^[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?:|\/blob\/[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?\/)\.trellis\/evidence\/(\d+)\/review\.json#finding-\d+$/;
-
-/**
- * The ticket whose review record a source names (`<blob URL>/.trellis/evidence/<N>/review.json#finding-<i>`
- * or `<sha>:.trellis/evidence/<N>/review.json#finding-<i>`, as `collect` writes them), or null.
- */
-function reviewRecordTicket(source: string): number | null {
-  const ticket = REVIEW_RECORD_FINDING.exec(source)?.[1];
-  return ticket === undefined ? null : Number(ticket);
-}
-
 /**
  * Why the squash merge `merge` of pull request `number`, with the full commit message `message`,
  * does not tie it to `failsAt.source`, or null: a source that is a review record finding of ticket
- * `<N>` needs the line `Closes #<N>` in the message (as `ticket.mjs ship` writes the PR body);
- * any other source needs nothing.
+ * `<N>` (`<sha>:<root><N>/review.json#finding-<i>` or its blob URL, as `collect` writes it, under
+ * any root of `roots`) needs the line `Closes #<N>` in the message (as `ticket.mjs ship` writes
+ * the PR body); any other source needs nothing.
  */
 export function squashCloseProblem(
   pullRequest: { readonly number: number; readonly merge: string; readonly message: string },
   source: string,
+  roots: readonly string[] = EVIDENCE_ROOTS,
 ): string | null {
-  const ticket = reviewRecordTicket(source);
+  const ticket = reviewFindingAt(source, roots)?.issue ?? null;
   if (ticket === null) return null;
   const closes = `Closes #${String(ticket)}`;
   if (pullRequest.message.split("\n").some((line) => line.trim() === closes)) return null;
