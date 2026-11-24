@@ -33,6 +33,12 @@
       "fix": "keep the dependency direction described in docs/architecture.md"
     },
     {
+      "id": "dead-code",
+      "phase": "static",
+      "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row dead-code --root \"$TRELLIS_GATE_ROOT\"",
+      "fix": "delete the unused export or file, or use it; a file that runs on its own (a bin, a script a command runs, a test helper) is an entry in tools/gate/checks/dead-code.json with its reason (protected, human-merged)"
+    },
+    {
       "id": "repo-files",
       "phase": "static",
       "run": "node \"$TRELLIS_GATE_JUDGE/tools/gate/run.mjs\" --row repo-files --root \"$TRELLIS_GATE_ROOT\"",

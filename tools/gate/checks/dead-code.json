@@ -1,0 +1,186 @@
+{
+  "analysed": ["packages/**", "tools/**"],
+  "skipped": [
+    {
+      "glob": "tools/vendor/**",
+      "reason": "promoted bundles: generated from packages/ by pnpm promote (tools/promote.mjs), judged as their sources"
+    }
+  ],
+  "entries": [
+    {
+      "glob": "packages/*/src/index.ts",
+      "kind": "public",
+      "reason": "package entry (exports \".\"): other packages, the promoted bundles and fixtures import it; its exports are the package's API (#292)"
+    },
+    {
+      "glob": "packages/cli/src/bin.ts",
+      "kind": "script",
+      "reason": "the trellis bin (packages/cli/package.json), bundled by pnpm promote"
+    },
+    {
+      "glob": "tools/ci/evidence-comment.mjs",
+      "kind": "script",
+      "reason": "run by the evidence comment job of .github/workflows/gate.yml"
+    },
+    {
+      "glob": "tools/ci/metrics-fetch.mjs",
+      "kind": "script",
+      "reason": "run by .github/workflows/metrics.yml"
+    },
+    {
+      "glob": "tools/ci/ruleset-drift.mjs",
+      "kind": "script",
+      "reason": "run by .github/workflows/ruleset-drift.yml"
+    },
+    {
+      "glob": "tools/evidence.mjs",
+      "kind": "script",
+      "reason": "node tools/evidence.mjs: proofs (work-ticket skill), ship and CI"
+    },
+    {
+      "glob": "tools/gate/checks/codeowners.mjs",
+      "kind": "script",
+      "reason": "node tools/gate/checks/codeowners.mjs --write regenerates .github/CODEOWNERS"
+    },
+    {
+      "glob": "tools/gate/checks/protected-paths.mjs",
+      "kind": "script",
+      "reason": "run by .github/workflows/protected-paths.yml and before start (agent rules)"
+    },
+    {
+      "glob": "tools/gate/checks/ratchet.mjs",
+      "kind": "script",
+      "reason": "node tools/gate/checks/ratchet.mjs update lowers the baseline"
+    },
+    {
+      "glob": "tools/gate/launch.mjs",
+      "kind": "script",
+      "reason": "pnpm gate (package.json) and .githooks/pre-push"
+    },
+    {
+      "glob": "tools/gate/run.mjs",
+      "kind": "script",
+      "reason": "the rows of .trellis/gate.json and the gate job of .github/workflows/gate.yml"
+    },
+    {
+      "glob": "tools/hooks/command-guard.mjs",
+      "kind": "script",
+      "reason": "Claude Code PreToolUse hook (.claude/settings.json); omp imports it (.omp/hooks/pre/trellis.ts)"
+    },
+    {
+      "glob": "tools/hooks/stop.mjs",
+      "kind": "script",
+      "reason": "stop hook of both harnesses (.claude/settings.json, .omp/hooks/pre/trellis.ts)"
+    },
+    {
+      "glob": "tools/identity/agent-session.mjs",
+      "kind": "script",
+      "reason": "the agent launcher: node tools/identity/agent-session.mjs -- <command>"
+    },
+    {
+      "glob": "tools/identity/app-token.mjs",
+      "kind": "script",
+      "reason": "git credential helper the launcher configures (agent-session.mjs)"
+    },
+    {
+      "glob": "tools/promote.mjs",
+      "kind": "script",
+      "reason": "pnpm promote (package.json)"
+    },
+    {
+      "glob": "tools/review.mjs",
+      "kind": "script",
+      "reason": "node tools/review.mjs: the review-pr skill"
+    },
+    {
+      "glob": "tools/setup/github.mjs",
+      "kind": "script",
+      "reason": "node tools/setup/github.mjs: repository settings, run by the owner"
+    },
+    {
+      "glob": "tools/ticket.mjs",
+      "kind": "script",
+      "reason": "node tools/ticket.mjs: the ticket tool (AGENTS.md)"
+    },
+    {
+      "glob": "packages/**/*.test.ts",
+      "kind": "test",
+      "reason": "vitest runs it (vitest.config.ts include)"
+    },
+    {
+      "glob": "tools/**/*.test.mjs",
+      "kind": "test",
+      "reason": "vitest runs it (vitest.config.ts include)"
+    },
+    {
+      "glob": "packages/cli/src/verify/drive-web-harness.ts",
+      "kind": "support",
+      "reason": "test harness of trellis drive web, shared by its test files"
+    },
+    {
+      "glob": "packages/eslint-plugin/src/message-contract.ts",
+      "kind": "support",
+      "reason": "the G-1 message contract plugin.test.ts holds the real plugin to"
+    },
+    {
+      "glob": "tools/ticket/body-fixture.mjs",
+      "kind": "support",
+      "reason": "ticket body builder shared by the ticket tool's tests"
+    },
+    {
+      "glob": "tools/ci/workflow-expr.mjs",
+      "kind": "support",
+      "reason": "GitHub Actions expressions for the workflow tests (workflow-sim.mjs)"
+    },
+    {
+      "glob": "tools/ci/workflow-sim.mjs",
+      "kind": "support",
+      "reason": "decides which jobs and steps of a workflow run, for the workflow tests"
+    },
+    {
+      "glob": "tools/ci/workflow-yaml.mjs",
+      "kind": "support",
+      "reason": "reads workflow files for the workflow tests"
+    },
+    {
+      "glob": "tools/ticket/tracker/stub-gh.mjs",
+      "kind": "public",
+      "reason": "stub gh of the tracker tests: the gh script it writes imports runStub from it by URL"
+    },
+    {
+      "glob": ".agents/skills/*/scripts/*.mjs",
+      "kind": "importer",
+      "reason": "skill helpers agents and proofs run (drive.mjs, with-copy.mjs); they import tools/"
+    },
+    {
+      "glob": ".agents/skills/*/drivers/*.mjs",
+      "kind": "importer",
+      "reason": "feature drivers drive.mjs loads"
+    },
+    {
+      "glob": ".omp/hooks/pre/*.ts",
+      "kind": "importer",
+      "reason": "omp loads it; it imports tools/hooks/command-guard.mjs"
+    },
+    {
+      "glob": "eslint.config.js",
+      "kind": "importer",
+      "reason": "ESLint loads it (gate:lint)"
+    },
+    {
+      "glob": "eslint.config.ratchet.js",
+      "kind": "importer",
+      "reason": "ESLint loads it (gate:ratchet)"
+    },
+    {
+      "glob": "vitest.config.ts",
+      "kind": "importer",
+      "reason": "vitest loads it (gate:test)"
+    },
+    {
+      "glob": ".dependency-cruiser.cjs",
+      "kind": "importer",
+      "reason": "dependency-cruiser loads it (gate:boundaries)"
+    }
+  ]
+}

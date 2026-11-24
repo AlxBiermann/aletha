@@ -185,8 +185,8 @@ describe("rejecting cases", () => {
   });
 
   it("a Stage 0 check without its row: added to CHECKS", () => {
-    const added = [...CHECKS, { id: "dead-code", phase: "static", fix: "remove it" }];
-    expect(gateJsonProblems(mirror(CHECKS), added)).toEqual(["no row for Stage 0 check dead-code"]);
+    const added = [...CHECKS, { id: "new-check", phase: "static", fix: "remove it" }];
+    expect(gateJsonProblems(mirror(CHECKS), added)).toEqual(["no row for Stage 0 check new-check"]);
   });
 
   it("a row without its Stage 0 check", () => {

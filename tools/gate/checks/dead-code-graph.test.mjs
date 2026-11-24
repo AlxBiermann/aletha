@@ -1,0 +1,191 @@
+// The verdicts of `dead-code` on small in-memory trees: `findDeadCode` with the repository's
+// TypeScript parser, so each case runs the check's whole path from source text to finding.
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { DATA_FILE, findDeadCode } from "./dead-code.mjs";
+
+const entry = (glob, kind) => ({ glob, kind, reason: "test" });
+
+const DATA = {
+  analysed: ["packages/**", "tools/**"],
+  skipped: [{ glob: "tools/vendor/**", reason: "test" }],
+  entries: [
+    entry("packages/*/src/index.ts", "public"),
+    entry("packages/cli/src/bin.ts", "script"),
+    entry("tools/run.mjs", "script"),
+    entry("packages/**/*.test.ts", "test"),
+    entry("tools/**/*.test.mjs", "test"),
+    entry("tools/helper.mjs", "support"),
+    entry(".agents/skills/*/scripts/*.mjs", "importer"),
+  ],
+};
+
+/** A tree in which every rule has a file to match, and nothing is dead. */
+const BASE = {
+  "packages/core/package.json": JSON.stringify({
+    name: "@x/core",
+    exports: { ".": "./src/index.ts" },
+  }),
+  "packages/core/src/index.ts": 'export * from "./policy.ts";\n',
+  "packages/core/src/policy.ts": "export const policy = 1;\nexport type Policy = number;\n",
+  "packages/cli/src/bin.ts": 'import { policy } from "@x/core";\nconsole.log(policy);\n',
+  "tools/run.mjs": "console.log(1);\n",
+  "packages/core/src/policy.test.ts":
+    'import { policy } from "./policy.ts";\nconsole.log(policy);\n',
+  "tools/helper.mjs": "export const help = 1;\n",
+  "tools/a.test.mjs": 'import { help } from "./helper.mjs";\nconsole.log(help);\n',
+  "tools/vendor/bundle.mjs": "export const neverImported = 1;\n",
+  ".agents/skills/s/scripts/x.mjs": "console.log(1);\n",
+  "README.md": "# x\n",
+};
+
+/** The findings of `BASE` with `files` added (a `null` text removes a file). */
+function findings(files = {}, data = DATA) {
+  const tree = { ...BASE, ...files };
+  const paths = Object.keys(tree).filter((path) => tree[path] !== null);
+  return findDeadCode({ ts, paths, readText: (path) => tree[path], data });
+}
+
+describe("dead-code: files", () => {
+  it("passes a tree whose every file an entry reaches and whose every export is read", () => {
+    expect(findings()).toEqual([]);
+  });
+
+  it("rejects a file no entry point reaches, in tools/ and in packages/", () => {
+    const tree = {
+      "tools/lib/orphan.mjs": "export const a = 1;\n",
+      "packages/core/src/orphan.ts": "export const b = 1;\n",
+    };
+    expect(findings(tree)).toEqual([
+      "packages/core/src/orphan.ts: unused file, no entry point reaches it: delete it, or import it",
+      "tools/lib/orphan.mjs: unused file, no entry point reaches it: delete it, or import it",
+    ]);
+  });
+
+  it("rejects a production file only tests reach, and passes a test helper the data names", () => {
+    const tree = {
+      "tools/lib/only-tests.mjs": "export const a = 1;\n",
+      "tools/b.test.mjs": 'import { a } from "./lib/only-tests.mjs";\nconsole.log(a);\n',
+    };
+    expect(findings(tree)).toEqual([
+      "tools/lib/only-tests.mjs: only tests reach this file: delete it with its tests, or use it",
+    ]);
+  });
+
+  it("follows imports of importers outside the analysed globs, never judging them", () => {
+    const tree = {
+      ".agents/skills/s/scripts/x.mjs": 'import { q } from "../../../../tools/lib/q.mjs";\nq();\n',
+      "tools/lib/q.mjs": "export function q() {}\n",
+    };
+    expect(findings(tree)).toEqual([]);
+    expect(
+      findings({ ...tree, ".agents/skills/s/scripts/x.mjs": "export const dead = 1;\n" }),
+    ).toEqual(["tools/lib/q.mjs: unused file, no entry point reaches it: delete it, or import it"]);
+  });
+});
+
+describe("dead-code: exports", () => {
+  it("rejects an unused value export in tools/ and type-only exports in packages/", () => {
+    const tree = {
+      "tools/run.mjs": "export const unusedProbe = 1;\n",
+      "packages/cli/src/bin.ts": 'import "./gate.ts";\n',
+      "packages/cli/src/gate.ts": "export type UnusedProbe = string;\nexport interface Unused {}\n",
+    };
+    expect(findings(tree)).toEqual([
+      "packages/cli/src/gate.ts:1: export UnusedProbe is unused: delete it, or use it",
+      "packages/cli/src/gate.ts:2: export Unused is unused: delete it, or use it",
+      "tools/run.mjs:1: export unusedProbe is unused: delete it, or use it",
+    ]);
+  });
+
+  it("rejects an export only tests import, and keeps one its own module uses", () => {
+    const tree = {
+      "tools/run.mjs": 'import { main } from "./lib/z.mjs";\nmain();\n',
+      "tools/lib/z.mjs":
+        "export function helper() {}\nexport function main() {\n  return helper();\n}\nexport function testOnly() {}\n",
+      "tools/lib/z.test.mjs":
+        'import { helper, testOnly } from "./z.mjs";\nhelper();\ntestOnly();\n',
+    };
+    expect(findings(tree)).toEqual([
+      "tools/lib/z.mjs:5: export testOnly is used only by tests: delete it with its tests, or use it",
+    ]);
+  });
+
+  it("follows a re-export through a module index to the module, and judges the index's own", () => {
+    const tree = {
+      "packages/cli/src/bin.ts": 'import { runGate } from "./gate/index.ts";\nrunGate({});\n',
+      "packages/cli/src/gate/index.ts":
+        'export { runGate } from "./run.ts";\nexport type { Opts } from "./run.ts";\n',
+      "packages/cli/src/gate/run.ts":
+        "export interface Opts {}\nexport function runGate(options: Opts) {\n  return options;\n}\nexport const unread = 1;\n",
+    };
+    expect(findings(tree)).toEqual([
+      "packages/cli/src/gate/index.ts:2: export Opts is unused: delete it, or use it",
+      "packages/cli/src/gate/run.ts:5: export unread is unused: delete it, or use it",
+    ]);
+  });
+
+  it("passes a use on through export *, and does not judge what a package entry re-exports", () => {
+    const tree = {
+      "tools/run.mjs": 'import { a } from "./lib/all.mjs";\na();\n',
+      "tools/lib/all.mjs": 'export * from "./parts.mjs";\n',
+      "tools/lib/parts.mjs": "export function a() {}\nexport function b() {}\n",
+    };
+    expect(findings(tree)).toEqual([
+      "tools/lib/parts.mjs:2: export b is unused: delete it, or use it",
+    ]);
+  });
+
+  it("reads ns.x of a namespace import as a use of x, any other use of ns as a use of all", () => {
+    const parts = "export function a() {}\nexport function b() {}\n";
+    const member = {
+      "tools/run.mjs": 'import * as ns from "./lib/n.mjs";\nns.a();\n',
+      "tools/lib/n.mjs": parts,
+    };
+    expect(findings(member)).toEqual([
+      "tools/lib/n.mjs:2: export b is unused: delete it, or use it",
+    ]);
+    const whole = {
+      ...member,
+      "tools/run.mjs": 'import * as ns from "./lib/n.mjs";\nconsole.log(ns);\n',
+    };
+    expect(findings(whole)).toEqual([]);
+  });
+
+  it("reads import(), require() and JSDoc import types as uses", () => {
+    const tree = {
+      "tools/run.mjs":
+        'await import("./lib/d.mjs");\nrequire("./lib/r.cjs");\n/** @param {import("./lib/t.mjs").T} x */\nexport function f(x) {\n  return x;\n}\nf(1);\n',
+      "tools/lib/d.mjs": "export const d = 1;\n",
+      "tools/lib/r.cjs": "module.exports = {};\n",
+      "tools/lib/t.mjs": "export class T {}\nexport class U {}\n",
+    };
+    expect(findings(tree)).toEqual(["tools/lib/t.mjs:2: export U is unused: delete it, or use it"]);
+  });
+
+  it("never judges a skipped file", () => {
+    expect(findings({ "tools/vendor/other.mjs": "export const x = 1;\n" })).toEqual([]);
+  });
+});
+
+describe("dead-code: entry data", () => {
+  it("rejects an entry or a skipped glob that matches no file", () => {
+    const data = {
+      ...DATA,
+      skipped: [...DATA.skipped, { glob: "tools/gone/**", reason: "test" }],
+      entries: [...DATA.entries, entry("tools/gone.mjs", "script")],
+    };
+    expect(findings({}, data)).toEqual([
+      `${DATA_FILE}: tools/gone/** matches no file: remove it`,
+      `${DATA_FILE}: tools/gone.mjs matches no file: remove it`,
+    ]);
+  });
+
+  it("rejects an importer entry that matches an analysed file", () => {
+    const data = { ...DATA, entries: [...DATA.entries, entry("tools/lib/*.mjs", "importer")] };
+    expect(findings({ "tools/lib/q.mjs": "export const q = 1;\n" }, data)).toEqual([
+      `${DATA_FILE}: importer tools/lib/q.mjs is analysed: importers live outside it`,
+      "tools/lib/q.mjs:1: export q is unused: delete it, or use it",
+    ]);
+  });
+});
