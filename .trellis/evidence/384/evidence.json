@@ -10,8 +10,8 @@
       "expectOutput": "^promote: tools/vendor/trellis\\.mjs is up to date",
       "exitCode": 0,
       "transcript": ".trellis/evidence/384/P1.txt",
-      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
-      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+      "sourceHash": "d0ee121825c4e1e02df452d237618cfc1b79d4dd4ea5d67d7bfeb093d328894c",
+      "changeHash": "c557a7442302f76d8c64cb88cfacf453400c9bb3e428496cbbeaf9c7dab5d6ee"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^✔ always-green \\([0-9]+\\.[0-9] s\\)$",
       "exitCode": 0,
       "transcript": ".trellis/evidence/384/P2.txt",
-      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
-      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+      "sourceHash": "d0ee121825c4e1e02df452d237618cfc1b79d4dd4ea5d67d7bfeb093d328894c",
+      "changeHash": "c557a7442302f76d8c64cb88cfacf453400c9bb3e428496cbbeaf9c7dab5d6ee"
     },
     {
       "id": "P3",
@@ -32,8 +32,19 @@
       "expectOutput": "--fix writes the tree it judges",
       "exitCode": 1,
       "transcript": ".trellis/evidence/384/P3.txt",
-      "sourceHash": "dd2f1a147ef1d325e798e507c2587e19d2d3604026c58aece253aa90445ffc7e",
-      "changeHash": "4e0d3d752d985ea52e6c20a6191099d07c466268e23926dc933acec3bd3b5c7d"
+      "sourceHash": "d0ee121825c4e1e02df452d237618cfc1b79d4dd4ea5d67d7bfeb093d328894c",
+      "changeHash": "c557a7442302f76d8c64cb88cfacf453400c9bb3e428496cbbeaf9c7dab5d6ee"
+    },
+    {
+      "id": "P4",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".trellis/evidence/384/P4.txt",
+      "sourceHash": "d0ee121825c4e1e02df452d237618cfc1b79d4dd4ea5d67d7bfeb093d328894c",
+      "changeHash": "c557a7442302f76d8c64cb88cfacf453400c9bb3e428496cbbeaf9c7dab5d6ee"
     }
   ]
 }
