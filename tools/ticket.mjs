@@ -1,14 +1,5 @@
-import {
-  accessSync,
-  constants,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   OUTSIDE_AGENT_PATHS,
   outsideAgentPaths,
@@ -16,12 +7,10 @@ import {
 } from "./gate/checks/protected-paths.mjs";
 import { BASE_REF } from "./lib/bundle.mjs";
 import {
-  CRITERIA_FILE,
   bundleDir,
   criteriaPath,
   judgeBundleSource,
   readBundle,
-  readCriteria,
   readSummary,
   runFailure,
 } from "./lib/evidence-bundle.mjs";
@@ -62,20 +51,14 @@ import {
   shipPrBody,
   slug,
 } from "./ticket/body.mjs";
-import {
-  checksOverlap,
-  inFlightItems,
-  startOverlap,
-  withScopes,
-  worktreeStartArgs,
-} from "./ticket/overlap.mjs";
-import { cmdLint, lintIssue } from "./ticket/commands/lint.mjs";
+import { cmdLint } from "./ticket/commands/lint.mjs";
 import { cmdNew } from "./ticket/commands/new.mjs";
 import { cmdBlock } from "./ticket/commands/block.mjs";
 import { cmdCoverage, requireCoverage } from "./ticket/commands/coverage.mjs";
 import { frozenCriteria, liveCriteria, today } from "./ticket/frozen-criteria.mjs";
 import { cmdMigrateLabels } from "./ticket/commands/migrate-labels.mjs";
 import { cmdNext } from "./ticket/commands/next.mjs";
+import { cmdStart } from "./ticket/commands/start.mjs";
 import {
   OVERLAP_COMMENT,
   judgeKnowsSummary,
@@ -96,23 +79,16 @@ import {
   ArmedRefusal,
   MergeRefusal,
   Refusal,
-  checkBuckets,
   fetchIssue,
-  fetchRelated,
   gh,
   ghJson,
   git,
   gitOk,
   mergePr,
-  openBlockers,
-  openIssueBodies,
-  openIssues,
   openPr,
   parsePorcelainZ,
   readLiveRuleset,
   tail,
-  ticketPr,
-  ticketPrUrls,
   trustedMainRed,
   upsertPr,
   useActor,
@@ -128,31 +104,13 @@ import {
   rulesetVerdict,
   shipPlan,
 } from "./ticket/plan.mjs";
+import { CHECK_START_LIMIT_MS, checkStartDecision, mergeWaitDecision } from "./ticket/wait.mjs";
+import { finishPlan, keptLines, removeTicketWorktree } from "./ticket/worktree.mjs";
 import {
-  CHECK_START_LIMIT_MS,
-  checkStartDecision,
-  checksState,
-  mergeWaitDecision,
-} from "./ticket/wait.mjs";
-import {
-  finishPlan,
-  keptLines,
-  removeTicketWorktree,
-  sessionLine,
-  startHolderRefusal,
-  startWorktree,
-  worktreeDir,
-  worktreePlan,
-} from "./ticket/worktree.mjs";
-import {
-  RED_FIELDS,
   UsageError,
   WAIT_OPS,
   inLinkedWorktree,
-  issueNumber,
-  markerPath,
   parseArgs,
-  postComment,
   say,
   toplevel,
   worktrees,
@@ -204,47 +162,11 @@ const USAGE = `usage:
   ${KEEP_CURRENT_USAGE}
   node tools/ticket.mjs migrate-labels [--from <board-export.json>] [--apply]`;
 
-/** Commits `start` lists when it resumes a branch. */
-const RESUME_COMMITS = 20;
 const HOOKS_DIR = ".githooks";
 const PRE_PUSH_HOOK = `${HOOKS_DIR}/pre-push`;
 
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (exported for tests)
-
-/**
- * What `start` prints when it checks out an existing ticket branch: the branch, how many commits
- * it has that main lacks, and the newest `RESUME_COMMITS` of them (`commits`: `git log` lines,
- * newest first).
- */
-export function resumeNotice(branch, commits) {
-  const k = commits.length;
-  const more = k > RESUME_COMMITS ? ` (newest ${RESUME_COMMITS} shown)` : "";
-  const head = `resuming ${branch}: ${k} commit${k === 1 ? "" : "s"} not on main${more}`;
-  return [head, ...commits.slice(0, RESUME_COMMITS).map((commit) => `  ${commit}`)].join("\n");
-}
-
-/**
- * Whether `start` takes a ticket with board `status`. `pr` matters for `In review` only: the
- * ticket's open PR as `{ url, checks }` (`checks`: buckets of its required checks from
- * `gh pr checks --required`), or null without one. A `mainRed` ticket (filed by CI, maybe without
- * a board item or status) starts from any status except a green `In review` PR. Returns
- * `{ start: true, setStatus, disarm }` (`disarm`: cancel a pending auto-merge on the PR before
- * work resumes) or `{ start: false, cause }`.
- */
-export function startStatusDecision({ status, pr, mainRed = false }) {
-  if (status === "In progress") return { start: true, setStatus: false, disarm: false };
-  if (status === "In review") {
-    if (pr === null) return { start: true, setStatus: true, disarm: false };
-    if (checksState(pr.checks) !== "pass") return { start: true, setStatus: true, disarm: true };
-    return { start: false, cause: `awaiting human merge: ${pr.url}` };
-  }
-  if (status === "Ready" || mainRed) return { start: true, setStatus: true, disarm: false };
-  return {
-    start: false,
-    cause: `status is "${status ?? "none"}"; start takes Ready, In progress, or In review with a red or pending PR`,
-  };
-}
 
 /**
  * Whether `ship` runs the gate itself before `git push`. It does not when the push runs it: git
@@ -289,342 +211,8 @@ function isExecutable(path) {
   }
 }
 
-/**
- * `path` with its nearest existing ancestor resolved to its real path, as git spells worktree
- * paths: a symlinked `<name>-worktrees` directory must still match its own worktree.
- */
-function realDir(path) {
-  const rest = [];
-  let at = path;
-  while (!existsSync(at)) {
-    rest.unshift(basename(at));
-    at = dirname(at);
-  }
-  return join(realpathSync(at), ...rest);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Commands
-
-/** The items of `items()` in progress other than issue `n`: what `start`'s WIP limit counts. */
-export function othersInProgress(items, n) {
-  return items.filter((item) => item.status === "In progress" && item.number !== n);
-}
-
-/**
- * Checks out the ticket's branch: an existing local one, else a remote one, else a new one from
- * origin/main. Returns `{ name, resumed }`; `resumed` is true for an existing branch.
- */
-function checkoutBranch(policy, n, title) {
-  const prefix = `${policy.branchPrefix}${n}-`;
-  const refs = (pattern) =>
-    gitOk(["for-each-ref", "--format=%(refname:short)", pattern])
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-  const local = refs(`refs/heads/${prefix}*`);
-  if (local.length) {
-    gitOk(["checkout", local[0]]);
-    return { name: local[0], resumed: true };
-  }
-  const remote = refs(`refs/remotes/origin/${prefix}*`);
-  if (remote.length) {
-    const name = remote[0].replace(/^origin\//, "");
-    gitOk(["checkout", "-b", name, "--track", remote[0]]);
-    return { name, resumed: true };
-  }
-  const name = `${prefix}${slug(title)}`;
-  gitOk(["checkout", "--no-track", "-b", name, "origin/main"]);
-  return { name, resumed: false };
-}
-
-/** Commits on HEAD that origin/main lacks, newest first, as `<short sha> <subject>`. */
-function commitsNotOnMain() {
-  return gitOk(["log", "--no-color", "--format=%h %s", "origin/main..HEAD"])
-    .split("\n")
-    .filter((line) => line !== "");
-}
-
-/**
- * `start`'s freeze: writes and commits `criteria.json` when the branch has none (and the judge on
- * origin/main knows the file); never overwrites one, and never writes one again after a commit of
- * this branch deleted it. Returns the line `start` prints.
- */
-function freezeOnStart(n, body) {
-  const file = criteriaPath(n);
-  const { criteria: frozen, errors } = readCriteria(ROOT, n);
-  if (errors.length) {
-    return `warning: ${file} is invalid, so coverage and the gate refuse:\n${errors.map((e) => `  ${e}`).join("\n")}`;
-  }
-  const live = liveCriteria(n, body);
-  if (frozen !== null) {
-    const line = `criteria frozen ${frozen.frozenAt}: ${frozen.hash.slice(0, 12)} (${file})`;
-    const verdict = criteriaVerdict({ frozen, liveHash: live.hash, issue: n });
-    return verdict.ok ? line : `${line}\nwarning: ${verdict.cause}\nnext: ${verdict.next}`;
-  }
-  const deletedIn = gitOk([
-    "log",
-    "-1",
-    "--format=%h",
-    "refs/remotes/origin/main..HEAD",
-    "--",
-    file,
-  ]).trim();
-  if (deletedIn !== "") {
-    throw new Refusal(
-      `${file} was frozen on this branch and deleted in ${deletedIn}; start does not freeze #${n} again`,
-      `restore it: git checkout ${deletedIn}^ -- ${file} && git commit -m "chore(evidence): #${n} restore frozen criteria" -- ${file}; record changed criteria with ship --criteria-changed "<reason>"`,
-    );
-  }
-  if (!criteriaRequired(judgeBundleSource())) {
-    return `criteria not frozen: the judge on origin/main does not know ${CRITERIA_FILE} yet`;
-  }
-  const record = freezeCriteria({ issue: n, criteria: live.text, at: today() });
-  mkdirSync(join(ROOT, bundleDir(n)), { recursive: true });
-  writeFileSync(join(ROOT, file), `${JSON.stringify(record, null, 2)}\n`);
-  gitOk(["add", "--", file]);
-  gitOk(["commit", "--quiet", "-m", `chore(evidence): #${n} freeze proof criteria`, "--", file]);
-  return `criteria frozen now: ${record.hash.slice(0, 12)} (${file}, committed)`;
-}
-
-const PICK_ANOTHER = "pick another ticket: node tools/ticket.mjs next";
-
-/** Issue `n` for `start`: open and passing the ticket lint, else a refusal. */
-function startableIssue(repo, n) {
-  const issue = fetchIssue(repo, n);
-  if (issue.state !== "OPEN") {
-    throw new Refusal(`#${n} is ${issue.state.toLowerCase()}`, PICK_ANOTHER);
-  }
-  const errors = lintIssue(repo, issue);
-  if (errors.length) {
-    throw new Refusal(
-      `#${n} fails ticket lint:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
-      `fix the body (gh issue edit ${n} -R ${repo} --body-file <file>) or groom it with the groom-ticket skill`,
-    );
-  }
-  return issue;
-}
-
-/** `startStatusDecision` for the tracked `status` of `issue`, with its PR when In review. */
-function statusDecision(policy, issue, status, mainRed) {
-  let pr = null;
-  if (status === "In review") {
-    const open = ticketPr(policy, issue.number);
-    pr = open && { ...open, checks: checkBuckets(policy.board.repo, open.number, true) };
-  }
-  const decision = startStatusDecision({ status, pr, mainRed });
-  if (!decision.start) {
-    const next =
-      status === "Backlog"
-        ? `groom it with the groom-ticket skill, or ${PICK_ANOTHER}`
-        : PICK_ANOTHER;
-    throw new Refusal(`#${issue.number}: ${decision.cause}`, next);
-  }
-  return { decision, pr };
-}
-
-/**
- * The tracker's side of `start`: the issue's item (null when untracked; only a CI-filed main-red
- * issue may start so), its status decision, and the WIP limit. Returns
- * `{ item, items, status, mainRed, decision, pr }` (`items`: every tracker item).
- */
-function trackedStart(policy, tracker, issue) {
-  const n = issue.number;
-  // main-red issues are filed by CI: they may lack a tracker item or a status. A label set by
-  // anyone else makes an ordinary ticket.
-  const mainRed = trustedMainRed(issue);
-  const items = tracker.items();
-  const item = items.find((candidate) => candidate.number === n) ?? null;
-  if (!item && !mainRed) {
-    throw new Refusal(
-      `#${n} is not on ${tracker.where}`,
-      `add it as Ready (${tracker.addCommand(issue)}), or ${PICK_ANOTHER}`,
-    );
-  }
-  const status = item?.status ?? null;
-  const started = statusDecision(policy, issue, status, mainRed);
-  const others = othersInProgress(items, n);
-  if (others.length + 1 > policy.wip.maxInProgress) {
-    throw new Refusal(
-      `WIP limit ${policy.wip.maxInProgress} reached: ${others.map((o) => `#${o.number}`).join(", ")} in progress`,
-      'finish it on its branch with node tools/ticket.mjs ship, or park it with node tools/ticket.mjs block <N> "<question>"',
-    );
-  }
-  return { item, items, status, mainRed, ...started };
-}
-
-/**
- * `start`'s overlap check (#160), before any state changes: on a Ready ticket that is no trusted
- * main-red issue, refuses when `issue`'s Scope overlaps a ticket in flight (`started`: from
- * `trackedStart`), unless `reason` is given. Returns the issue comment to post (null: none).
- */
-function refuseOverlap(policy, issue, started, reason) {
-  if (!checksOverlap(started)) return null;
-  const others = inFlightItems(started.items, issue.number);
-  if (others.length === 0) return null;
-  const repo = policy.board.repo;
-  const flights = withScopes(others, openIssueBodies(repo));
-  const verdict = startOverlap({ issue, flights, reason, prUrl: ticketPrUrls(policy), repo });
-  for (const line of verdict.warnings) say(line);
-  if (verdict.refusal) throw new Refusal(verdict.refusal.cause, verdict.refusal.next);
-  return verdict.comment;
-}
-
-/**
- * `start`'s refusals outside the tracker: a red main, open blockers, and (`clean`) a dirty working
- * tree. `start --worktree` passes `clean: false`: the tree it works in is the new one.
- */
-function refuseOtherWork(repo, issue, { clean = true } = {}) {
-  const red = openIssues(repo, "main-red", RED_FIELDS)
-    .filter(trustedMainRed)
-    .filter((r) => r.number !== issue.number);
-  if (red.length) {
-    throw new Refusal(
-      `main is red (#${red[0].number} ${red[0].title})`,
-      `fix main first: node tools/ticket.mjs start ${red[0].number}`,
-    );
-  }
-  const blockers = openBlockers(repo, parseBlockers(issue.body ?? ""));
-  if (blockers.length) {
-    throw new Refusal(
-      `#${issue.number} is blocked by open ${blockers.map((b) => `#${b}`).join(", ")}`,
-      `finish the blockers first, or ${PICK_ANOTHER}`,
-    );
-  }
-  if (clean && gitOk(["status", "--porcelain"]).trim()) {
-    throw new Refusal(
-      "working tree is not clean",
-      "commit or stash your changes, then start again",
-    );
-  }
-}
-
-/** What `start` prints once the branch is checked out: freeze, ticket, related tickets. */
-function printStarted(tracker, issue, branch, resumed) {
-  say(`branch: ${branch}`);
-  if (resumed) say(resumeNotice(branch, commitsNotOnMain()));
-  say(freezeOnStart(issue.number, issue.body ?? ""));
-  say("");
-  say(`# ${issue.title}`);
-  say("");
-  say((issue.body ?? "").trim());
-  const related = relatedStatusLines(fetchRelated(tracker, parseRelated(issue.body ?? "")));
-  if (related.length) {
-    say("");
-    say(related.join("\n"));
-  }
-}
-
-const FETCH_HINT = "check the network and `git remote -v`, then start again";
-const RETRY_WORKTREE = "fix the cause shown above, then run start --worktree again";
-
-/** `start --worktree` step 4: the worktree's own dependencies; pnpm's output only on failure. */
-function installIn(dir) {
-  const args = ["install", "--frozen-lockfile", "--prefer-offline"];
-  say(`start: pnpm ${args.join(" ")} in ${dir}`);
-  const result = run("pnpm", args, { cwd: dir });
-  if (result.code !== 0) {
-    throw new Refusal(
-      `pnpm install in ${dir} exited ${result.code}:\n${tail(result.out, 20)}`,
-      RETRY_WORKTREE,
-    );
-  }
-}
-
-/** `start --worktree` step 5: the worktree's own `start <n>`, run there, its output shown. */
-function startIn(dir, n, reason) {
-  const args = [join(dir, "tools", "ticket.mjs"), ...worktreeStartArgs(n, reason)];
-  const result = run(process.execPath, args, { cwd: dir });
-  process.stdout.write(result.out);
-  if (result.code !== 0) {
-    throw new Refusal(
-      `node tools/ticket.mjs start ${n} in ${dir} exited ${result.code}`,
-      RETRY_WORKTREE,
-    );
-  }
-}
-
-/**
- * `start <n> --worktree`: ticket `n` in its own linked worktree beside the main checkout (the
- * first of `list`), added or resumed, with its dependencies and its own `start` (which gets
- * `reason`, the `--allow-overlap` text, and posts its comment); prints the worktree and the line
- * that starts a session there.
- */
-function startInWorktree(ctx, n, list, reason) {
-  const policy = ctx.policy;
-  const repo = policy.board.repo;
-  const dir = realDir(worktreeDir(list[0].path, n));
-  const prefix = policy.branchPrefix;
-  const plan = worktreePlan({ list, prefix, n, dir, dirExists: existsSync(dir) });
-  if (plan.refusal) throw new Refusal(plan.refusal.cause, plan.refusal.next);
-  announceIdentity("start", ctx.identity, say);
-  const issue = startableIssue(repo, n);
-  const started = trackedStart(policy, trackerFor(policy), issue);
-  refuseOtherWork(repo, issue, { clean: false });
-  refuseOverlap(policy, issue, started, reason);
-  gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
-  say(`start: ${plan.create ? "adding" : "resuming"} the worktree ${dir}`);
-  startWorktree(plan, {
-    add: (path) => gitOk(["worktree", "add", "--detach", path, BASE_REF]),
-    install: installIn,
-    start: (path) => startIn(path, n, reason),
-    remove: (path) => run("git", ["worktree", "remove", path]),
-  });
-  say(`worktree: ${dir}`);
-  say(sessionLine(dir, ctx.identity.kind));
-}
-
-/** start's arguments: `{ n, worktree, reason }`, `reason` the `--allow-overlap` text or undefined. */
-function startArgs(args) {
-  const { positional, flags } = parseArgs(args, ["allow-overlap"], ["worktree"]);
-  if (positional.length !== 1) throw new UsageError("start takes exactly one issue number");
-  // One line: the comment's second line carries it, and ship's owner to-do reads that line.
-  const reason = flags["allow-overlap"]?.replace(/\s+/g, " ").trim();
-  if (reason === "") throw new UsageError("--allow-overlap needs a value");
-  return { n: issueNumber(positional[0]), worktree: flags.worktree === true, reason };
-}
-
-function cmdStart(args, ctx) {
-  const { n, worktree, reason } = startArgs(args);
-  const policy = ctx.policy;
-  // First, offline and before the identity mints: a branch checked out in another worktree cannot
-  // be checked out here.
-  const list = worktrees();
-  if (worktree) {
-    startInWorktree(ctx, n, list, reason);
-    return;
-  }
-  const held = startHolderRefusal({ list, prefix: policy.branchPrefix, n, current: toplevel() });
-  if (held !== null) throw new Refusal(held.cause, held.next);
-  const repo = policy.board.repo;
-  announceIdentity("start", ctx.identity, say);
-  const issue = startableIssue(repo, n);
-  const tracker = trackerFor(policy);
-  const started = trackedStart(policy, tracker, issue);
-  refuseOtherWork(repo, issue);
-  const comment = refuseOverlap(policy, issue, started, reason);
-
-  const inProgress = tracker.option("Status", "In progress");
-  gitOk(["fetch", "--prune", "origin"], FETCH_HINT);
-  const { name: branch, resumed } = checkoutBranch(policy, n, issue.title);
-  // Resuming a red or pending PR: nothing may merge while the work continues.
-  if (started.decision.disarm) {
-    const pr = started.pr.number;
-    const { codeOwner } = policy;
-    cancelAutoMerge(
-      { command: "start", repo, pr, reason: CANCEL_REASONS.start, codeOwner },
-      WAIT_OPS,
-    );
-  }
-  // Before the status: a failure in between leaves a Ready ticket, whose rerun checks again.
-  if (comment !== null) {
-    postComment(repo, n, comment);
-    say(comment);
-  }
-  if (started.decision.setStatus) tracker.set(started.item?.ref ?? tracker.add(issue), inProgress);
-  rmSync(markerPath(n), { force: true });
-  printStarted(tracker, issue, branch, resumed);
-}
 
 /** The PR's `reviewDecision`, or null when it cannot be read: the line it feeds is a hint only. */
 function reviewDecision(repo, pr) {

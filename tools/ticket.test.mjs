@@ -39,13 +39,11 @@ import {
   relatedStatusLines,
   renderIdentitySection,
   renderPrBody,
-  resumeNotice,
   rulesetVerdict,
   shipPlan,
   shipProtectedHits,
   shipRunsGate,
   slug,
-  startStatusDecision,
   trustedMainRed,
 } from "./ticket.mjs";
 import { humanMergeFiles } from "./gate/checks/protected-paths.mjs";
@@ -839,83 +837,6 @@ describe("proof line lint", () => {
   });
 });
 
-describe("start status", () => {
-  const url = "https://github.com/o/r/pull/9";
-  const pr = (checks) => ({ url, checks });
-
-  it("Ready starts and sets In progress", () => {
-    expect(startStatusDecision({ status: "Ready", pr: null })).toEqual({
-      start: true,
-      setStatus: true,
-      disarm: false,
-    });
-  });
-
-  it("In progress resumes without a status change", () => {
-    expect(startStatusDecision({ status: "In progress", pr: null })).toEqual({
-      start: true,
-      setStatus: false,
-      disarm: false,
-    });
-  });
-
-  it("In review with a failing or a pending required check resumes and disarms", () => {
-    for (const checks of [["pass", "fail"], ["pending", "pass"], ["cancel"], ["unknown"], []]) {
-      expect(startStatusDecision({ status: "In review", pr: pr(checks) })).toEqual({
-        start: true,
-        setStatus: true,
-        disarm: true,
-      });
-    }
-  });
-
-  it("In review without an open PR resumes", () => {
-    expect(startStatusDecision({ status: "In review", pr: null })).toEqual({
-      start: true,
-      setStatus: true,
-      disarm: false,
-    });
-  });
-
-  it("In review with all required checks green refuses and names the PR URL", () => {
-    for (const checks of [
-      ["pass", "pass"],
-      ["pass", "skipping"],
-    ]) {
-      expect(startStatusDecision({ status: "In review", pr: pr(checks) })).toEqual({
-        start: false,
-        cause: `awaiting human merge: ${url}`,
-      });
-    }
-  });
-
-  it("Backlog, Done and no status refuse", () => {
-    for (const status of ["Backlog", "Done", null]) {
-      const decision = startStatusDecision({ status, pr: null });
-      expect(decision.start).toBe(false);
-      expect(decision.cause).toContain(`status is "${status ?? "none"}"`);
-    }
-  });
-
-  it("a main-red ticket starts from any status but still refuses a green In review PR", () => {
-    for (const status of [null, "Backlog", "Done"]) {
-      expect(startStatusDecision({ status, pr: null, mainRed: true })).toEqual({
-        start: true,
-        setStatus: true,
-        disarm: false,
-      });
-    }
-    expect(startStatusDecision({ status: "In review", pr: pr(["fail"]), mainRed: true })).toEqual({
-      start: true,
-      setStatus: true,
-      disarm: true,
-    });
-    expect(
-      startStatusDecision({ status: "In review", pr: pr(["pass"]), mainRed: true }).start,
-    ).toBe(false);
-  });
-});
-
 describe("check start wait", () => {
   const pr = 12;
   const minute = 60 * 1000;
@@ -1331,25 +1252,6 @@ describe("trusted main-red", () => {
     expect(
       trustedMainRed({ labels: [], author: { is_bot: true, login: "app/github-actions" } }),
     ).toBe(false);
-  });
-});
-
-describe("resume notice", () => {
-  it("names the branch and the count and lists the commits", () => {
-    expect(resumeNotice("agent/7-x", ["b2 feat: two", "a1 feat: one"])).toBe(
-      "resuming agent/7-x: 2 commits not on main\n  b2 feat: two\n  a1 feat: one",
-    );
-    expect(resumeNotice("agent/7-x", ["a1 feat: one"])).toBe(
-      "resuming agent/7-x: 1 commit not on main\n  a1 feat: one",
-    );
-    expect(resumeNotice("agent/7-x", [])).toBe("resuming agent/7-x: 0 commits not on main");
-  });
-
-  it("lists at most 20 commits, the newest", () => {
-    const commits = Array.from({ length: 25 }, (_, i) => `c${i} commit ${i}`);
-    const lines = resumeNotice("agent/7-x", commits).split("\n");
-    expect(lines[0]).toBe("resuming agent/7-x: 25 commits not on main (newest 20 shown)");
-    expect(lines.slice(1)).toEqual(commits.slice(0, 20).map((c) => `  ${c}`));
   });
 });
 
