@@ -55,7 +55,7 @@ the command is `node packages/cli/src/bin.ts gate codeowners`. A user sees the f
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-codeowners`. It copies
-`fixtures/codeowners/` into a `aletha-verify-*` temp directory and asserts: `--policy policy.json`
+`fixtures/codeowners/` into an `aletha-verify-*` temp directory and asserts: `--policy policy.json`
 prints the fixture `CODEOWNERS`; with the policy copied to `.aletha/policy.json`,
 `--check CODEOWNERS` without `--policy` exits 0 with `codeowners ok: CODEOWNERS`; a copy with an
 appended `/docs/ @someone` line exits 1 naming the line past the rendering's end and the `fix:`

@@ -54,7 +54,7 @@ status: verified
   refused with `use` (`checks.<i>.autofix: not allowed with use; only a run check has an autofix command`).
 - A built-in runs `map lint [<dir>]` or `map drift --base <base>` with the running CLI:
   `process.execPath` and the entry script (`process.argv[1]`, or `runGate`'s `cliEntry`), every
-  word single-quoted, never a `aletha` on `PATH`. It goes through the same executor as a `run`
+  word single-quoted, never an `aletha` on `PATH`. It goes through the same executor as a `run`
   check: own process group, the budget's kill (its fix line then reads
   `fix: raise "budgetSeconds" (or pass --budget <s>); a built-in check always runs in full`), the
   output cap, a crash is a red check. The drift
@@ -228,7 +228,7 @@ exits 1 and has `fix: make it green`; `invalid.json`, whose second check has no 
 exits 1, and `code` on `**/*.ts`; `slow.json` with `budgetSeconds: 1`, `slow` waiting 30 s and
 `after`; `phases.json` with `reads` (`phase: "static"`), `executes` (`phase: "exec"`) and
 `undeclared` (no phase); `phase-invalid.json` with a `phase` on a built-in and `phase: "later"`)
-into a `aletha-verify-*` temp directory and asserts the whole output and exit code of:
+into an `aletha-verify-*` temp directory and asserts the whole output and exit code of:
 the green report; the red report; the refusal of `invalid.json` naming `checks.1.run`; the refusal
 without a config; with `red.json` copied to `.aletha/gate.json`, `--only always-green` green and
 `--only always-red,always-green` in file order; `--only nope` and `--only ,` refused. Then it

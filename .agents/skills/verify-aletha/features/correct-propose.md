@@ -147,7 +147,7 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs correct-propose`. It co
 `wrong-layer` review comment and requested change of one pull request, a
 `guard-parses-shell-loosely` class with one entry enforced by `hook:command-guard`, two
 `unclassified` reverts, and `checks/evidence.mjs`, which exits 0 only where `.aletha/evidence`
-exists) into a `aletha-verify-*` temp directory and commits it with fixed dates and identity:
+exists) into an `aletha-verify-*` temp directory and commits it with fixed dates and identity:
 `base` holds the queue only, a commit `side` on another branch, and `head` on `main`
 (`head: the squash merge of pull request 3 (#3)`) adds `.aletha/evidence/1/evidence.json`;
 `checks/evidence.mjs` stays untracked, so `base`'s copy gets it only as a check file. Pull request

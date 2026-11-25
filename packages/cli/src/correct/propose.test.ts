@@ -486,13 +486,13 @@ describe("aletha correct propose runs the check", () => {
     );
     expect([result.code, result.left]).toEqual([0, []]);
     expect(readFileSync(join(transcripts, "fails-at.txt"), "utf8")).toBe(
-      [`$ ${command}`, ".gitignore", ".aletha", "app.txt", "checks", "exit 1", ""].join("\n"),
+      [`$ ${command}`, ".aletha", ".gitignore", "app.txt", "checks", "exit 1", ""].join("\n"),
     );
     expect(readFileSync(join(transcripts, "working-tree.txt"), "utf8")).toBe(
       [
         `$ ${command}`,
-        ".gitignore",
         ".aletha",
+        ".gitignore",
         "app.txt",
         "checks",
         "other.txt",

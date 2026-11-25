@@ -116,7 +116,7 @@ fix.
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web`. It copies
 `fixtures/drive/web/` (a heading, a labelled input, a Greet button that writes `Hello, <name>` and
-logs `greeted <name>`, a `console.warn` on load) into a `aletha-verify-*` temp directory, serves
+logs `greeted <name>`, a `console.warn` on load) into an `aletha-verify-*` temp directory, serves
 it with `node:http` on 127.0.0.1 at port 0 and runs the CLI asynchronously from the repo root with
 session `drive-web-<pid>`, printing `<origin>` and `<session>` instead of port and PID. It
 asserts: `open` with `PLAYWRIGHT_BROWSERS_PATH` at an empty temp dir exits 1 with the one install

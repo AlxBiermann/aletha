@@ -170,7 +170,7 @@ and leaves the baseline as it was.
   has had a count it stays known through `cleared`). That is why the gate passes the flag only when
   the protected ratchet config changes on the branch (#171): admitting always rides on a PR a human
   merges, and the `admitted` lines name every rule.
-- A baseline with `cleared` needs a `aletha` that knows the key; an older one (such as a bundle
+- A baseline with `cleared` needs an `aletha` that knows the key; an older one (such as a bundle
   promoted before #169) rejects it as `baseline invalid: … (root): …`.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
   root; only `--base` calls git.

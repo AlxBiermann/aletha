@@ -26,7 +26,7 @@ export interface VerifyTarget {
 
 type Resolved<T> = { ok: true; value: T } | { ok: false; refusal: string };
 
-/** Adds `--skill <dir>` and `--root <dir>` to a `aletha verify` subcommand. */
+/** Adds `--skill <dir>` and `--root <dir>` to an `aletha verify` subcommand. */
 export function targetOptions(command: Command): Command {
   return command
     .option(
@@ -81,7 +81,7 @@ function defaultSkill(root: string, typedRoot: string | undefined): Resolved<str
 }
 
 /**
- * The skill folder a `aletha verify` subcommand works on as the user named it (`--skill`, or the
+ * The skill folder an `aletha verify` subcommand works on as the user named it (`--skill`, or the
  * root's only verify skill), and the real path of the root; nothing read yet.
  */
 export function locateSkill(
@@ -98,7 +98,7 @@ export function locateSkill(
 }
 
 /**
- * The skill and app a `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
+ * The skill and app an `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
  * read and linted with `loadVerifySkill`, the same function as `aletha verify lint`. A skill with
  * findings is refused, naming that command.
  */

@@ -84,7 +84,7 @@ sees:
   resolved to. It passes by resolving; it fails by throwing, by `ctx.fail`, or by a failed
   `expect`.
 - `ctx`: `root`, `skill`, `feature`, `session` (`<skill name>-<feature>`, stable across runs),
-  `fail(message)` (throws), `tempDir()` (a promise of a `aletha-verify-*` dir with the owner
+  `fail(message)` (throws), `tempDir()` (a promise of an `aletha-verify-*` dir with the owner
   marker `.aletha-verify-pid`, removed at the run's end), `aletha(args, expect)` (the CLI that
   runs the runner) and `run(command, args, expect)`. Both run in the app's root in a process group
   of their own and resolve to `{ code, out }`; `expect` is `{ label?, exit? (0), includes?,

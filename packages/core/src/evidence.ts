@@ -19,7 +19,7 @@ export const EVIDENCE_ROOT = ".aletha/evidence/";
  * last. Only readers of git history take more than `EVIDENCE_ROOT`: a commit's tree keeps the root
  * of its time. Each is a literal path from the repository root, never a pattern.
  */
-export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT];
+export const EVIDENCE_ROOTS: readonly string[] = [EVIDENCE_ROOT, ".trellis/evidence/"];
 
 const BUNDLE_FILE = "evidence.json";
 const REVIEW_FILE = "review.json";

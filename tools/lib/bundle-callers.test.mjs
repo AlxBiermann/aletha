@@ -69,7 +69,7 @@ const PINNED = [
     within: "launch",
     head: {
       through: 'const COMMAND = `\\`node ${BUNDLE} ${BUNDLE_ARGS.join(" ")}\\``;',
-      hash: "5aeabb8520d81bde29f957aa159a9bc60beadecce161bf1b38bfff864bfab72b",
+      hash: "bbafe04cdd206b1b3e2d2eb27397b148410e07e12201bd2de302e2b7bba75002",
     },
     words: { BUNDLE_ARGS: 3 },
   },
@@ -107,7 +107,7 @@ const BUILTIN_ARGS = {
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "c76b8f4b2f438b3f0a6c1d6ba974a7226624a859a1539d8b74d27fb731390cfd";
+const BUILTINS_HASH = "efe44c75590158e64167451c930e45540bf64e155abbd48bb3ab53ab8b8fb353";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>

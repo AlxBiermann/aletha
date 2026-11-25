@@ -39,7 +39,7 @@ checks the HTML and prints `smoke ok: vite-react`; the `fixtures` CI job runs ex
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs reference-vite-react` after the fixture
 install above; without it the driver fails at once and names the install. It builds the fixture
-with `node_modules/vite/bin/vite.js build --outDir` into a `aletha-verify-*` temp dir (the
+with `node_modules/vite/bin/vite.js build --outDir` into an `aletha-verify-*` temp dir (the
 fixture's own `dist/` stays untouched and the temp path is never printed), serves the build with
 `node:http` on 127.0.0.1 at port 0 from the driver's process, and runs the CLI asynchronously from
 the repo root with session `reference-vite-react-` plus the PID, printing `<origin>` and

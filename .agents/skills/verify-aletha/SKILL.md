@@ -1,6 +1,6 @@
 ---
 name: verify-aletha
-description: Drive the Aletha CLI end to end from sources against temp copies of fixture repos and capture the run as evidence. Use when verifying, demoing, or capturing evidence for a `aletha` CLI command, or when a ticket touches a feature listed in features/README.md.
+description: Drive the Aletha CLI end to end from sources against temp copies of fixture repos and capture the run as evidence. Use when verifying, demoing, or capturing evidence for an `aletha` CLI command, or when a ticket touches a feature listed in features/README.md.
 ---
 
 # Verify the Aletha CLI
@@ -93,7 +93,7 @@ removed in a `finally`, also when a case fails. Leftovers from a killed run:
 
     node .agents/skills/verify-aletha/scripts/drive.mjs cleanup
 
-`cleanup` removes a `aletha-verify-*` directory only when the PID in its marker no longer runs, or
+`cleanup` removes an `aletha-verify-*` directory only when the PID in its marker no longer runs, or
 when it has no marker and is older than one hour. Directories of a concurrent run stay; so does a
 leftover whose PID the system has since given to an unrelated process (remove that one by hand).
 Check that nothing is left once no other run is active:

@@ -51,7 +51,7 @@ export interface GateRunOptions {
   /** Seconds the whole run may take; overrides the config's `budgetSeconds` (default 120). */
   readonly budgetSeconds?: number;
   /**
-   * The CLI script built-in checks (`use`) run with `process.execPath`, never a `aletha` on
+   * The CLI script built-in checks (`use`) run with `process.execPath`, never an `aletha` on
    * `PATH`; a relative path resolves against the process's working directory, not `cwd`.
    * Default: the running entry script, `process.argv[1]`.
    */
@@ -293,7 +293,7 @@ export async function runGate(
   const changedFiles = changedFilesOf(options, tree, env);
   const cli = cliOf(checks, options.cliEntry ?? process.argv[1]);
   const plan = { changedFiles, cli, base: options.base };
-  // Set over any inherited value: a check must not trust a ALETHA_GATE_* the caller passed on.
+  // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
   // The budget starts here: with the first fix under `fix`, else with the first check.

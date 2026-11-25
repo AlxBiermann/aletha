@@ -180,7 +180,7 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs hook-stop`. Each step c
 `always-red`, which prints `red on purpose` with `fix: make it green`; `next.json`, `red.json` plus
 `stop.next` with `{issue}` twice; `handoff.json`, `red.json` plus `stop.rounds` 2 and
 `stop.handoff` with `{issue}` and `{rounds}`; `green.json`; `changing.json`, whose check prints
-another random number every run) into a `aletha-verify-*`
+another random number every run) into an `aletha-verify-*`
 temp directory, commits it on `main`, points `refs/remotes/origin/main` at that commit and checks
 out `bot/7-probe`. It asserts the whole stdout and the exit code of each call: Claude Code and omp
 block the red gate with the same reason (report plus the `blocked-7` next step) and the fresh block

@@ -1,5 +1,5 @@
 #!/bin/sh
-# `gh` of a Aletha agent session (#126, tier "convention"), first on the session's PATH. Every call
+# `gh` of an Aletha agent session (#126, tier "convention"), first on the session's PATH. Every call
 # runs the real gh ($ALETHA_REAL_GH, set by tools/identity/agent-session.mjs) through
 # `tools/identity/app-token.mjs exec`, which mints an installation token of the GitHub App for this
 # one call and puts it into that child's GH_TOKEN only: no stored login and no long-lived token is

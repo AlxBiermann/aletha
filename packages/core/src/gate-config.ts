@@ -320,7 +320,7 @@ export interface PlanContext {
   readonly changedFiles?: readonly string[] | undefined;
   /** The command line that starts the running CLI (`[process.execPath, entry]`); built-ins need it. */
   readonly cli?: readonly string[] | undefined;
-  /** The run's `--base`, which overrides a `aletha/map-drift` check's `base`. */
+  /** The run's `--base`, which overrides an `aletha/map-drift` check's `base`. */
   readonly base?: string | undefined;
 }
 

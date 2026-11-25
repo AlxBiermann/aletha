@@ -8961,7 +8961,7 @@ const EVIDENCE_ROOT = ".aletha/evidence/";
 * last. Only readers of git history take more than `EVIDENCE_ROOT`: a commit's tree keeps the root
 * of its time. Each is a literal path from the repository root, never a pattern.
 */
-const EVIDENCE_ROOTS = [EVIDENCE_ROOT];
+const EVIDENCE_ROOTS = [EVIDENCE_ROOT, ".trellis/evidence/"];
 const BUNDLE_FILE = "evidence.json";
 /** Every file name a bundle folder may hold besides the `P<n>.txt` transcripts of its runs. */
 const FOLDER_FILES = [
@@ -13269,7 +13269,7 @@ const SKILL_FILE = "SKILL.md";
 const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** The longest `description` the Agent Skills spec allows. */
 const SKILL_DESCRIPTION_MAX = 1024;
-/** What a `description` must say: when to use the skill (a Aletha rule beyond the spec, #248). */
+/** What a `description` must say: when to use the skill (an Aletha rule beyond the spec, #248). */
 const SKILL_USE_WHEN = "Use when";
 /** The finding for a skill folder without its `SKILL.md`. */
 const MISSING_SKILL_FILE = `missing ${SKILL_FILE}`;
@@ -13519,7 +13519,7 @@ function orphanFindings(input) {
 }
 // packages/core/src/verify-skill-run-processes.ts
 /**
-* What a `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
+* What an `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
 * `aletha verify cleanup` can later tell whether the run still runs and which process groups it
 * started, and the rule that decides what cleanup may stop and remove. A process is identified by
 * its PID together with its start time (`ps` `lstart`), never by its PID alone: a PID is reused
@@ -20108,7 +20108,7 @@ function startTime(pid) {
 // packages/cli/src/verify-skill/target.ts
 /** Where a repo keeps its skills; `--skill` defaults to the only `verify-*` folder there. */
 const SKILLS_DIR = ".agents/skills";
-/** Adds `--skill <dir>` and `--root <dir>` to a `aletha verify` subcommand. */
+/** Adds `--skill <dir>` and `--root <dir>` to an `aletha verify` subcommand. */
 function targetOptions(command) {
 	return command.option("--skill <dir>", `the skill folder (default: the only ${SKILLS_DIR}/verify-*/ folder of the root)`).option("--root <dir>", "the app's repository root (default: the working directory)");
 }
@@ -20160,7 +20160,7 @@ function defaultSkill(root, typedRoot) {
 	};
 }
 /**
-* The skill folder a `aletha verify` subcommand works on as the user named it (`--skill`, or the
+* The skill folder an `aletha verify` subcommand works on as the user named it (`--skill`, or the
 * root's only verify skill), and the real path of the root; nothing read yet.
 */
 function locateSkill(options) {
@@ -20180,7 +20180,7 @@ function locateSkill(options) {
 	};
 }
 /**
-* The skill and app a `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
+* The skill and app an `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
 * read and linted with `loadVerifySkill`, the same function as `aletha verify lint`. A skill with
 * findings is refused, naming that command.
 */

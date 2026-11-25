@@ -48,7 +48,7 @@ starts `next start` on a free port, checks `/` and `/api/health` and prints `smo
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs reference-next` after the fixture
 install above; without it the driver fails at once and names the install. It writes a preload into
-a `aletha-verify-*` temp dir that records every socket connect, `dns.lookup` and `fetch` that does
+an `aletha-verify-*` temp dir that records every socket connect, `dns.lookup` and `fetch` that does
 not target the loopback interface, and first checks the recorder itself: a `node -e` probe whose
 `http.get` reaches for `http://192.0.2.1/` and whose `fetch` reaches for `http://192.0.2.2/`
 (TEST-NET-1, never routed) must be recorded as `connect 192.0.2.1:80` and

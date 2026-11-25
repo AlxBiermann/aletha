@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What a `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
+ * What an `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
  * `aletha verify cleanup` can later tell whether the run still runs and which process groups it
  * started, and the rule that decides what cleanup may stop and remove. A process is identified by
  * its PID together with its start time (`ps` `lstart`), never by its PID alone: a PID is reused
@@ -65,7 +65,7 @@ export function parseVerifyProcessTable(text: string): Map<number, VerifyProcess
   return table;
 }
 
-/** A `aletha-verify-*` folder directly in the temp dir, with the texts cleanup reads. */
+/** An `aletha-verify-*` folder directly in the temp dir, with the texts cleanup reads. */
 export interface VerifyLeftoverCandidate {
   /** The folder's name in the temp dir. */
   readonly name: string;

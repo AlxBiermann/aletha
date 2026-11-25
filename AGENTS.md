@@ -4,6 +4,9 @@ Trust layer between coding harness and merge button: verification and determinis
 autonomy second. Product spec: `docs/prd.md`. Architecture: `docs/architecture.md`.
 This repo is built by agents under the process it ships.
 
+Aletha's former name is Trellis; it is not used any more. Where an old ticket, commit or record
+says `trellis`, `.trellis/`, `@trellis/…`, `TRELLIS_…`, `tools/vendor/trellis.mjs` or `verify-trellis`, read the new name.
+
 ## Working a ticket
 
 Work arrives as GitHub issues, tracked by the adapter in `.aletha/policy.json` (`tracker`). One

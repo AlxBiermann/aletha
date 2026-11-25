@@ -19,7 +19,7 @@ export const SKILL_NAME_MAX = 64;
 /** The longest `description` the Agent Skills spec allows. */
 export const SKILL_DESCRIPTION_MAX = 1024;
 
-/** What a `description` must say: when to use the skill (a Aletha rule beyond the spec, #248). */
+/** What a `description` must say: when to use the skill (an Aletha rule beyond the spec, #248). */
 export const SKILL_USE_WHEN = "Use when";
 
 /** The most body lines a `SKILL.md` may have; detail belongs in `references/`. */

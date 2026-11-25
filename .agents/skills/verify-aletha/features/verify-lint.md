@@ -58,7 +58,7 @@ per problem to fix in the skill folder.
 ## Driving it with the CLI harness
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs verify-lint`. Each case copies
-`fixtures/verify-skill/verify-ok/` into a `aletha-verify-*` temp dir, changes the copy, and runs
+`fixtures/verify-skill/verify-ok/` into an `aletha-verify-*` temp dir, changes the copy, and runs
 the CLI in that dir. It asserts the exact ok line for the unchanged copy; the one-line refusal for
 a missing folder and for a folder without `SKILL.md`; and for each check one refusal naming file,
 line and rule: a symlink out of the folder, missing `app.mjs`, missing `features/README.md`, no

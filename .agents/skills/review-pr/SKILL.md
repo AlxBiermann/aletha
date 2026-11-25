@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Get an independent review of a ticket branch before ship and record it in review.json. Use when the gate check `review` is red, before `node tools/ticket.mjs ship` on a branch that changes more than Markdown, or when asked to review a Aletha PR or diff.
+description: Get an independent review of a ticket branch before ship and record it in review.json. Use when the gate check `review` is red, before `node tools/ticket.mjs ship` on a branch that changes more than Markdown, or when asked to review an Aletha PR or diff.
 ---
 
 # Review a ticket branch
