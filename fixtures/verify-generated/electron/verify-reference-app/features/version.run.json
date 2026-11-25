@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "feature": "version",
+  "verdict": "ok",
+  "date": "2026-11-25",
+  "aletha": "0.0.0",
+  "files": {
+    "app.mjs": "bef33d7d5eaae6bb62bd3e49aa353defb211779649cee2bdce511fd172e24646",
+    "drivers/version.mjs": "b1e455f2058a9ca89d120de4bf66f663aab461c40e97bca9f1907a188339edd1",
+    "features/version.md": "9a75fc690944107fdd466703ad6a7e6b0232248d10d3720e0f51ae63c094ab86"
+  }
+}
