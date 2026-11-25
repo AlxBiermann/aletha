@@ -65,6 +65,39 @@ describe("parsePolicy", () => {
     expect(() => parsePolicy({})).toThrow(/board: [\s\S]*protectedPaths: /);
   });
 
+  describe("autoMerge.override", () => {
+    const { override } = policy.autoMerge;
+    const withAutoMerge = (autoMerge: Record<string, unknown>) => ({
+      ...policy,
+      autoMerge: { enabled: false, mode: "native", method: "squash", ...autoMerge },
+    });
+
+    it("is required exactly while auto-merge is on", () => {
+      expect(parsePolicy(withAutoMerge({})).autoMerge).not.toHaveProperty("override");
+      expect(issuesOf(withAutoMerge({ enabled: true }))).toEqual([
+        "autoMerge.override: Invalid input: expected object, received undefined",
+      ]);
+      expect(parsePolicy(withAutoMerge({ enabled: true, override })).autoMerge.override).toEqual(
+        override,
+      );
+    });
+
+    it("is accepted while auto-merge is off, and checked like any override", () => {
+      expect(parsePolicy(withAutoMerge({ override })).autoMerge.override).toEqual(override);
+      const issues = issuesOf(withAutoMerge({ override: { ...override, reason: "" } }));
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatch(/^autoMerge\.override\.reason: /);
+      expect(issuesOf(withAutoMerge({ override: null }))[0]).toMatch(/^autoMerge\.override: /);
+    });
+
+    it("reports a missing override next to the other cross-key issues", () => {
+      expect(issuesOf({ ...withAutoMerge({ enabled: true }), codeOwner: "example" })).toEqual([
+        "agentPaths: required with codeOwner",
+        "autoMerge.override: Invalid input: expected object, received undefined",
+      ]);
+    });
+  });
+
   it("accepts the code-owner keys together and a policy without both", () => {
     const owned = { ...policy, codeOwner: "Example-Owner-1", agentPaths: ["packages/**"] };
     expect(parsePolicy(owned)).toEqual(owned);

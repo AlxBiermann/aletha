@@ -1,0 +1,4 @@
+protected paths touched; this change needs a human merge:
+.claude/settings.json ← .claude/**
+.aletha/gate.json ← .aletha/gate.json
+docs/AGENTS.md ← **/AGENTS.md
