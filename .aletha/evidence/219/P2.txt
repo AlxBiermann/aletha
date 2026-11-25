@@ -1,0 +1,1 @@
+drive web: session "never-opened" is not open; run `aletha drive web open <url> --session never-opened` or `aletha drive web attach <endpoint> --session never-opened`

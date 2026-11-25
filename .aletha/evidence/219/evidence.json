@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 219,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A real Chromium shows the counter reset by reload, the Dark mode box still checked, and the dark colour before and after",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "button \"Count: 1\"[^]*^rgb\\(17, 17, 17\\)$[^]*^ok: reload$[^]*button \"Count: 0\"[^]*checkbox \"Dark mode\" \\[checked\\][^]*^rgb\\(17, 17, 17\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/219/P1.txt",
+      "sourceHash": "112d96540bbcb01692fb1e39192f4b270c3d69b6f4a67627f65934d6c9693b44",
+      "changeHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796"
+    },
+    {
+      "id": "P2",
+      "claim": "reload without an open session is refused with the not-open line",
+      "command": "node packages/cli/src/bin.ts drive web reload --session never-opened",
+      "expectExit": 1,
+      "expectOutput": "^drive web: session \"never-opened\" is not open; run ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/219/P2.txt",
+      "sourceHash": "112d96540bbcb01692fb1e39192f4b270c3d69b6f4a67627f65934d6c9693b44",
+      "changeHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796"
+    },
+    {
+      "id": "P3",
+      "claim": "style refuses what is no property name before Playwright runs",
+      "command": "node packages/cli/src/bin.ts drive web style body \"background color\" --session never-opened",
+      "expectExit": 1,
+      "expectOutput": "^drive web: style takes a CSS property name such as background-color, got \"background color\"$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/219/P3.txt",
+      "sourceHash": "112d96540bbcb01692fb1e39192f4b270c3d69b6f4a67627f65934d6c9693b44",
+      "changeHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796"
+    },
+    {
+      "id": "P4",
+      "claim": "Unit tests of reload and style pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/page.test.ts -t \"drive web\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/219/P4.txt",
+      "sourceHash": "112d96540bbcb01692fb1e39192f4b270c3d69b6f4a67627f65934d6c9693b44",
+      "changeHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/219/P5.txt",
+      "sourceHash": "112d96540bbcb01692fb1e39192f4b270c3d69b6f4a67627f65934d6c9693b44",
+      "changeHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796"
+    }
+  ]
+}

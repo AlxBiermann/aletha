@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 219,
+  "reviewer": "omp task subagent (Ticket219.Review219, re-review Ticket219.Review219b)",
+  "changedHash": "bb436f6aba060c027a5a25cdf30e529db69f50ee3a56e4a5bdd5294107612796",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 62,
+      "summary": "The shipped generator template still says \"These actions … are all there is. No action loads the page again\" and that a driver cannot assert a colour, and its action table lacks `reload` and `style`, so the next generator run will write the `dark-mode` drafts again, which the summary's \"stay drafts until a generator run writes them again\" hides; fix by widening the ticket's Scope to correct that passage and table, or by filing a follow-up ticket and naming it in `summary.md`.",
+      "resolution": "ticket:#495"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/page.ts",
+      "line": 55,
+      "summary": "`style` parses `run()`'s output, which is stdout plus stderr (`playwright.ts:102`), so any stderr line on a successful `eval` (a Node warning) turns a good value into `unexpected answer … \"\"rgb(17, 17, 17)\"\"` (checklist item 10: stdout only); fix by parsing stdout alone, or only the first line of the answer.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/page.ts",
+      "line": 27,
+      "summary": "The property refusal prints the rejected value raw, so a carriage return or escape sequence reaches the terminal (measured: `style body $'color\\r\\033[2Kok: forged'` puts `\\r ESC[2K ok: forged` in the one line, exit 1), while the target refusal uses `JSON.stringify`; fix by escaping control characters in the value, and likewise for `target` in the no-value line at line 59.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/219/P1.txt",
+      "line": 184,
+      "summary": "The stored P1 transcript (written 23:10, before fix commit `9c6b62c0` at 23:16) shows the pre-fix line `got \"color\"+alert(1)+\"\"`, while HEAD prints `got \"color\\\"+alert(1)+\\\"\"` and the driver now expects that, so P1–P4 predate the reviewed code; capture them again at HEAD before ship.",
+      "resolution": "fixed"
+    }
+  ]
+}
