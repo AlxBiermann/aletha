@@ -189,6 +189,7 @@ export {
   withJobs,
 } from "./github-snapshot-api.ts";
 export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
+export * from "./init-detect.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
