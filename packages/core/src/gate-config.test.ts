@@ -564,7 +564,7 @@ describe("planCheck: built-in aletha/evidence", () => {
   it("aletha/evidence runs evidence check with the running CLI, in the static phase", () => {
     expect(checkPhase(check)).toBe("static");
     const plan = planCheck(check, { cli, changedFiles: [] });
-    if (!("expect" in plan) || plan.expect === undefined) throw new Error("no result line");
+    if (!("expect" in plan)) throw new Error("no result line");
     expect(plan.command).toBe(
       "'/usr/bin/node' '/judge/tools/vendor/aletha.mjs' 'evidence' 'check'",
     );
@@ -579,7 +579,7 @@ describe("planCheck: built-in aletha/evidence", () => {
 
   it("aletha/evidence is green only with a line that starts with evidence ok", () => {
     const plan = planCheck(check, { cli });
-    if (!("expect" in plan) || plan.expect === undefined) throw new Error("no result line");
+    if (!("expect" in plan)) throw new Error("no result line");
     const { line } = plan.expect;
     expect(line.test("evidence ok: 3 run(s) of #7\n")).toBe(true);
     expect(line.test('note\nevidence ok: branch "main" is not agent/<N>-…')).toBe(true);

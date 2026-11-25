@@ -245,7 +245,8 @@ function verdicts(lines: readonly string[]): Record<string, Verdict[]> {
   for (const line of lines) {
     const [, id, stale] = PROBLEM.exec(line) ?? [];
     if (id === undefined) throw new Error(`a problem line that names no run: ${line}`);
-    byRun[id] = [...(byRun[id] ?? []), stale === undefined ? "failed" : "stale"].sort();
+    const verdict: Verdict = stale === undefined ? "failed" : "stale";
+    byRun[id] = [...(byRun[id] ?? []), verdict].sort();
   }
   return byRun;
 }

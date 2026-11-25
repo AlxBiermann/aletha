@@ -256,9 +256,7 @@ export function evidenceCommand(): Command {
     });
   evidence
     .command("check")
-    .description(
-      "judge the stored runs without running them: each passed against its transcript and its changeHash is the branch's change key now; passes off a ticket branch and inside a proof run",
-    )
+    .description("judge the stored runs as data, without running a proof or writing")
     .action(() => {
       process.exitCode = exitCodeOf("check", () => checkBundle(process.cwd(), process.env));
     });
