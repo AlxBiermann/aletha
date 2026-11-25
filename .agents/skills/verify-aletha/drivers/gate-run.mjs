@@ -1,6 +1,13 @@
 // Driver of features/gate-run.md: `aletha gate run`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   BIN,
@@ -26,6 +33,8 @@ export const fixtures = [
   "gate/builtins.json",
   "gate/phases.json",
   "gate/phase-invalid.json",
+  "gate/groups.json",
+  "gate/group-invalid.json",
   "gate/drift.json",
   "gate/fix.json",
   "gate/autofix-use.json",
@@ -727,6 +736,183 @@ function driveRoot() {
   });
 }
 
+const GROUPS_REPORT = [
+  "✔ format",
+  "✔ lint",
+  "✔ ratchet",
+  "✖ proofs",
+  "",
+  "✖ proofs",
+  "P1: stale",
+  "fix: run the proofs again",
+  "",
+  "gate: RED (proofs)",
+  "",
+].join("\n");
+const GROUP_INVALID = [
+  "gate config invalid: group-invalid.json",
+  "  checks.0.group: must be one of guardrails, evidence, feature-map",
+  "  checks.1.group: only on a static check; the job that publishes the groups never runs the judged tree's code",
+  "",
+].join("\n");
+
+/** `HEAD` of the git work tree `dir`, or null when it has none. */
+function headOf(dir) {
+  const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", "HEAD"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: ENV,
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/**
+ * Reads the results file `file` in `dir` and asserts what it says: the judged commit (`HEAD` of
+ * `dir` or none), the config path, the verdict, each check's status and group, and each group's
+ * conclusion with its missing checks. The commit itself is not printed: it differs per run.
+ */
+function expectResults(label, dir, file, expected) {
+  const result = JSON.parse(readFileSync(join(dir, file), "utf8"));
+  const head = headOf(dir);
+  const seen = {
+    head: result.head === null ? "none" : result.head === head ? "HEAD" : "another commit",
+    config: result.config.path,
+    green: result.green,
+    checks: result.checks.map(({ id, status, group = "no group" }) => `${id}: ${status}, ${group}`),
+    groups: result.groups.map(
+      ({ name, conclusion, checks, missing }) =>
+        `${name}: ${conclusion}; checks [${checks.join(", ")}]; missing [${missing.join(", ")}]`,
+    ),
+  };
+  console.log(`## ${label}`);
+  console.log(`${file}:`);
+  console.log(JSON.stringify(seen, null, 2));
+  if (JSON.stringify(seen) !== JSON.stringify(expected)) {
+    throw new DriveFailure(`${label}: expected ${JSON.stringify(expected)}`);
+  }
+  console.log("ok\n");
+}
+
+function expectNoFile(label, dir, file) {
+  if (existsSync(join(dir, file))) throw new DriveFailure(`${label}: ${file} exists`);
+  console.log(`## ${label}\n${file}: no such file\nok\n`);
+}
+
+const GROUPS_CHECKS = [
+  "format: pass, no group",
+  "lint: pass, guardrails",
+  "ratchet: pass, guardrails",
+  "proofs: fail, evidence",
+];
+
+/** The refusals around `--results`: an invalid config with an older file, a missing directory. */
+function driveResultsRefused(dir) {
+  writeFileSync(join(dir, "result.json"), "stale\n");
+  expectExact({
+    label: "an unknown group and a group on an exec check are refused at their key paths",
+    args: ["gate", "run", "--config", "group-invalid.json", "--results", "result.json"],
+    cwd: dir,
+    exit: 1,
+    out: GROUP_INVALID,
+  });
+  expectNoFile("a refused run leaves no results file, also not the older one", dir, "result.json");
+  expectExact({
+    label: "--results into a directory that does not exist is refused before a check runs",
+    args: ["gate", "run", "--config", "groups.json", "--results", "out/result.json"],
+    cwd: dir,
+    exit: 1,
+    out: "gate: --results out/result.json: its directory does not exist\n",
+  });
+}
+
+/** `group` keys and `--results`: the same report and exit code, plus the file with the groups. */
+function driveResults() {
+  withFixtures(["gate"], (dir) => {
+    const args = ["gate", "run", "--config", "groups.json"];
+    expectExact({
+      label: "a config with groups, without --results: the report as ever",
+      args,
+      cwd: dir,
+      exit: 1,
+      out: GROUPS_REPORT,
+    });
+    expectNoFile("without --results no file is written", dir, "result.json");
+    expectExact({
+      label: "--results on a red gate: the same report and exit code",
+      args: [...args, "--results", "result.json"],
+      cwd: dir,
+      exit: 1,
+      out: GROUPS_REPORT,
+    });
+    expectResults(
+      "one green, one red and one empty group; no commit outside git",
+      dir,
+      "result.json",
+      {
+        head: "none",
+        config: "groups.json",
+        green: false,
+        checks: GROUPS_CHECKS,
+        groups: [
+          "aletha/guardrails: success; checks [lint, ratchet]; missing []",
+          "aletha/evidence: failure; checks [proofs]; missing []",
+          "aletha/feature-map: neutral; checks []; missing []",
+        ],
+      },
+    );
+    expectExact({
+      label: "--results with --only: the gate is green",
+      args: [...args, "--only", "lint", "--results", "result.json"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ lint\n\ngate: GREEN\n",
+    });
+    expectResults("a check the run did not select makes its group red", dir, "result.json", {
+      head: "none",
+      config: "groups.json",
+      green: true,
+      checks: ["lint: pass, guardrails"],
+      groups: [
+        "aletha/guardrails: failure; checks [lint, ratchet]; missing [ratchet]",
+        "aletha/evidence: failure; checks [proofs]; missing [proofs]",
+        "aletha/feature-map: neutral; checks []; missing []",
+      ],
+    });
+    driveResultsRefused(dir);
+    expectExact({
+      label: "--results on the red report of red.json: the same report and exit code",
+      args: ["gate", "run", "--config", "red.json", "--results", "result.json"],
+      cwd: dir,
+      exit: 1,
+      out: RED_REPORT,
+    });
+    initGitRepo(dir);
+    expectExact({
+      label: "--results in a git repository",
+      args: ["gate", "run", "--config", "green.json", "--results", "result.json"],
+      cwd: dir,
+      exit: 0,
+      out: "✔ always-green\n\ngate: GREEN\n",
+    });
+    expectResults(
+      "the file names the commit that was judged; no group has a check",
+      dir,
+      "result.json",
+      {
+        head: "HEAD",
+        config: "green.json",
+        green: true,
+        checks: ["always-green: pass, no group"],
+        groups: [
+          "aletha/guardrails: neutral; checks []; missing []",
+          "aletha/evidence: neutral; checks []; missing []",
+          "aletha/feature-map: neutral; checks []; missing []",
+        ],
+      },
+    );
+  });
+}
+
 export default function drive() {
   withFixtures(["gate"], (dir) => {
     expectExact({
@@ -833,4 +1019,5 @@ export default function drive() {
   driveBuiltinParity();
   driveSelfHostBuiltins();
   driveFix();
+  driveResults();
 }

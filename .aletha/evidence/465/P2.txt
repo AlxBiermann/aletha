@@ -1,0 +1,52 @@
+✔ lint
+
+gate: GREEN
+{
+  "schema": 1,
+  "head": "2360f2696ca611dfd3176750e4832d8d29206ebd",
+  "config": {
+    "path": "fixtures/gate/groups.json",
+    "sha256": "2b6e4eb14a5d51932d0569a2bbbb381a646c7aa25bbe66b4128bd4c70169a974"
+  },
+  "green": true,
+  "checks": [
+    {
+      "id": "lint",
+      "status": "pass",
+      "seconds": 0.035,
+      "group": "guardrails"
+    }
+  ],
+  "groups": [
+    {
+      "group": "guardrails",
+      "name": "aletha/guardrails",
+      "conclusion": "failure",
+      "checks": [
+        "lint",
+        "ratchet"
+      ],
+      "missing": [
+        "ratchet"
+      ]
+    },
+    {
+      "group": "evidence",
+      "name": "aletha/evidence",
+      "conclusion": "failure",
+      "checks": [
+        "proofs"
+      ],
+      "missing": [
+        "proofs"
+      ]
+    },
+    {
+      "group": "feature-map",
+      "name": "aletha/feature-map",
+      "conclusion": "neutral",
+      "checks": [],
+      "missing": []
+    }
+  ]
+}

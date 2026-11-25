@@ -1,0 +1,76 @@
+✔ format
+✔ lint
+✔ ratchet
+✖ proofs
+
+✖ proofs
+P1: stale
+fix: run the proofs again
+
+gate: RED (proofs)
+{
+  "schema": 1,
+  "head": "51b7f5f484567c642cd7d8816f78343d06ba9b7a",
+  "config": {
+    "path": "fixtures/gate/groups.json",
+    "sha256": "2b6e4eb14a5d51932d0569a2bbbb381a646c7aa25bbe66b4128bd4c70169a974"
+  },
+  "green": false,
+  "checks": [
+    {
+      "id": "format",
+      "status": "pass",
+      "seconds": 0.033
+    },
+    {
+      "id": "lint",
+      "status": "pass",
+      "seconds": 0.032,
+      "group": "guardrails"
+    },
+    {
+      "id": "ratchet",
+      "status": "pass",
+      "seconds": 0.032,
+      "group": "guardrails"
+    },
+    {
+      "id": "proofs",
+      "status": "fail",
+      "seconds": 0.034,
+      "group": "evidence",
+      "lines": [
+        "P1: stale",
+        "fix: run the proofs again"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "group": "guardrails",
+      "name": "aletha/guardrails",
+      "conclusion": "success",
+      "checks": [
+        "lint",
+        "ratchet"
+      ],
+      "missing": []
+    },
+    {
+      "group": "evidence",
+      "name": "aletha/evidence",
+      "conclusion": "failure",
+      "checks": [
+        "proofs"
+      ],
+      "missing": []
+    },
+    {
+      "group": "feature-map",
+      "name": "aletha/feature-map",
+      "conclusion": "neutral",
+      "checks": [],
+      "missing": []
+    }
+  ]
+}

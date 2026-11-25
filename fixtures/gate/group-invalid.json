@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "lint",
+      "phase": "static",
+      "group": "security",
+      "run": "node -e \"process.exit(0)\""
+    },
+    { "id": "test", "group": "guardrails", "run": "node -e \"process.exit(0)\"" }
+  ]
+}
