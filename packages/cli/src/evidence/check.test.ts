@@ -32,13 +32,13 @@ const capture = (id: string) =>
   `capture it again: aletha evidence run ${id} "<claim>" -- <command>`;
 
 // Inherited GIT_* variables would point git at this repo, GITHUB_HEAD_REF names this ticket's
-// branch inside GitHub Actions, and inside a proof run the marker would make every check pass.
+// branch inside GitHub Actions, inside a proof run the marker would make every check pass, and
+// under the gate the judge's policy would replace each temp repo's.
+const DROPPED = ["GITHUB_HEAD_REF", "GITHUB_ACTIONS", "ALETHA_EVIDENCE_RUN", "ALETHA_GATE_JUDGE"];
 const ENV: NodeJS.ProcessEnv = {
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("GIT_") &&
-        !["GITHUB_HEAD_REF", "GITHUB_ACTIONS", "ALETHA_EVIDENCE_RUN"].includes(key),
+      ([key]) => !key.startsWith("GIT_") && !DROPPED.includes(key),
     ),
   ),
   GIT_CONFIG_GLOBAL: "/dev/null",
@@ -66,15 +66,22 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout;
 }
 
+/** This repo's policy with `branchPrefix` set to `prefix`. */
+function policyWith(prefix: string): string {
+  const policy = JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")) as object;
+  return JSON.stringify({ ...policy, branchPrefix: prefix });
+}
+
 /**
- * A throwaway repo with one source file and this repo's policy (`branchPrefix` `agent/`) committed
+ * A throwaway repo with one source file and a policy whose `branchPrefix` is `prefix` committed
  * on `main`, which `origin/main` also points at, then `branch` checked out.
  */
-function tempRepo(branch = "agent/1-probe"): string {
+function tempRepo(branch = "agent/1-probe", prefix = "agent/"): string {
   const dir = tempDir();
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src/app.js"), "export const answer = 42;\n");
-  cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
+  mkdirSync(join(dir, ".aletha"));
+  writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
@@ -215,6 +222,55 @@ describe("evidence check", () => {
     mkdirSync(join(repo, ".aletha/evidence/2"));
     writeFileSync(join(repo, ".aletha/evidence/2/evidence.json"), "not json");
     expect(check(repo)).toEqual({ code: 0, out: "evidence ok: 1 run(s) of #1\n" });
+  });
+
+  it("rejects a stray file in the record's folder, naming it", () => {
+    const repo = repoWithRun();
+    writeFileSync(join(repo, `${DIR}notes.md`), "stray\n");
+    const result = check(repo);
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(`  ${DIR}notes.md: unexpected `);
+  });
+
+  it("is refused, not passed, without a usable policy, on and off a ticket branch", () => {
+    const repo = repoWithRun();
+    writeFileSync(join(repo, ".aletha/policy.json"), "{}");
+    const refusal =
+      "evidence check: the ticket branch prefix (branchPrefix) comes from .aletha/policy.json, which cannot be used:\n";
+    const onBranch = check(repo);
+    expect(onBranch.code).toBe(1);
+    expect(onBranch.out).toContain(refusal);
+    git(repo, "switch", "-q", "main");
+    writeFileSync(join(repo, ".aletha/policy.json"), "{}");
+    const offBranch = check(repo);
+    expect(offBranch.code).toBe(1);
+    expect(offBranch.out).toContain(refusal);
+    expect(offBranch.out).not.toContain("evidence ok");
+  });
+
+  it("is refused, not passed, without refs/remotes/origin/main, naming the fetch", () => {
+    const repo = repoWithRun();
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main");
+    const result = check(repo);
+    expect(result.code).toBe(1);
+    expect(result.out).toContain("fetch it: git fetch origin main");
+    expect(result.out).not.toContain("evidence ok");
+  });
+
+  it("under the gate the judge's policy names the ticket branch, not the judged tree's own", () => {
+    const judge = tempRepo("main");
+    const repo = tempRepo("agent/1-probe", "zz/");
+    expect(check(repo)).toEqual({
+      code: 0,
+      out: 'evidence ok: branch "agent/1-probe" is not zz/<N>-…\n',
+    });
+    expect(check(repo, { ...ENV, ALETHA_GATE_JUDGE: judge })).toEqual({
+      code: 1,
+      out: `${BUNDLE} is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>\n`,
+    });
+    const noPolicy = check(repo, { ...ENV, ALETHA_GATE_JUDGE: tempDir() });
+    expect(noPolicy.code).toBe(1);
+    expect(noPolicy.out).toContain(".aletha/policy.json, which cannot be used:\n");
   });
 });
 

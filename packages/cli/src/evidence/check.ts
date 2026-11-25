@@ -1,14 +1,31 @@
 import { stripVTControlCharacters } from "node:util";
 import { evidenceBundlePath, evidenceRunProblems } from "@aletha/core";
+import type { EvidenceRun } from "@aletha/core";
 import { readBundle, readTranscript } from "./bundle.ts";
 import { branchChangeKey } from "./change-key.ts";
 import { EVIDENCE_RUN_ENV } from "./proof.ts";
-import { ticketBranch } from "./repo.ts";
+import { EvidenceFailure, ticketBranch } from "./repo.ts";
+
+/**
+ * The directory `aletha gate run` judges from, set by the runner for every check over any
+ * inherited value (the working directory without `--root`). Under the gate its policy says what
+ * a ticket branch is, as the judging tools' policy does for Stage 0's check.
+ */
+const GATE_JUDGE_ENV = "ALETHA_GATE_JUDGE";
 
 /** Prints `lines` and returns `code`. */
 function verdict(code: number, lines: readonly string[]): number {
   for (const line of lines) console.log(line);
   return code;
+}
+
+/** The stored transcript of `run`; gone since the record was read is a refusal, never empty output. */
+function transcriptOf(root: string, run: EvidenceRun): string {
+  const transcript = readTranscript(root, run.transcript);
+  if (transcript !== null) return transcript;
+  throw new EvidenceFailure(
+    `transcript ${run.transcript} of ${run.id} is missing; capture it again: aletha evidence run ${run.id} "<claim>" -- <command>`,
+  );
 }
 
 /**
@@ -19,11 +36,14 @@ function verdict(code: number, lines: readonly string[]): number {
  * its transcript or is stale (`evidenceRunProblems`); an invalid record is an `EvidenceFailure`
  * naming each entry. Passes with the reason inside a proof run and off a ticket branch; every
  * passing end prints a line that starts with `evidence ok: `, which the gate's built-in
- * `aletha/evidence` requires.
+ * `aletha/evidence` requires. Under the gate (`ALETHA_GATE_JUDGE`) the branch prefix is the
+ * judge's, so the judged tree cannot rename its branch out of the check.
  */
 export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
   if (env[EVIDENCE_RUN_ENV]) return verdict(0, ["evidence ok: inside an evidence run"]);
-  const { root, branch, issue, pattern } = ticketBranch(cwd, env);
+  const judge = env[GATE_JUDGE_ENV];
+  const target = ticketBranch(cwd, env, judge === "" ? undefined : judge);
+  const { root, branch, issue, pattern } = target;
   if (issue === null) return verdict(0, [`evidence ok: branch "${branch}" is not ${pattern}`]);
   const bundle = readBundle(root, issue);
   if (bundle === null) {
@@ -36,7 +56,7 @@ export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
       issue,
       runs: bundle.runs,
       current: branchChangeKey(root),
-      transcriptOf: (run) => readTranscript(root, run.transcript) ?? "",
+      transcriptOf: (run) => transcriptOf(root, run),
     },
     stripVTControlCharacters,
   );

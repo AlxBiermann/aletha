@@ -55,15 +55,15 @@ function currentBranch(cwd: string, env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * `branchPrefix` of the policy at the repo root, the prefix of every ticket branch; a missing or
- * invalid policy is an `EvidenceFailure` with each problem.
+ * `branchPrefix` of the policy in `dir`, the prefix of every ticket branch; a missing or invalid
+ * policy is an `EvidenceFailure` with each problem, naming the file as `shown`.
  */
-function branchPrefix(root: string): string {
-  const result = readPolicyFile(join(root, DEFAULT_POLICY_PATH));
+function branchPrefix(dir: string, shown = DEFAULT_POLICY_PATH): string {
+  const result = readPolicyFile(join(dir, DEFAULT_POLICY_PATH));
   if ("policy" in result) return result.policy.branchPrefix;
   throw new EvidenceFailure(
     [
-      `the ticket branch prefix (branchPrefix) comes from ${DEFAULT_POLICY_PATH}, which cannot be used:`,
+      `the ticket branch prefix (branchPrefix) comes from ${shown}, which cannot be used:`,
       ...result.problems.map((problem) => `  ${problem}`),
       "fix the policy, then check it from the repo root: aletha policy check",
     ].join("\n"),
@@ -73,15 +73,21 @@ function branchPrefix(root: string): string {
 /**
  * The ticket branch of the checkout at `cwd`: the repo root, the branch, the issue of a
  * `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
- * `branchPrefix` comes from the repo's `.aletha/policy.json`.
+ * `branchPrefix` comes from the repo's `.aletha/policy.json`, or from the policy in `policyRoot`
+ * when a judge other than the checkout decides what a ticket branch is (`evidence check` under
+ * the gate): a branch must not turn its own check off by changing its prefix.
  */
 export function ticketBranch(
   cwd: string,
   env: NodeJS.ProcessEnv,
+  policyRoot?: string,
 ): { root: string; branch: string; issue: number | null; pattern: string } {
   const branch = currentBranch(cwd, env);
   const root = repoRoot(cwd);
-  const prefix = branchPrefix(root);
+  const prefix =
+    policyRoot === undefined
+      ? branchPrefix(root)
+      : branchPrefix(policyRoot, join(policyRoot, DEFAULT_POLICY_PATH));
   return { root, branch, issue: issueFromBranch(branch, prefix), pattern: branchPattern(prefix) };
 }
 

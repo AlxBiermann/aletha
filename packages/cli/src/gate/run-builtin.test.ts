@@ -25,9 +25,18 @@ afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-/** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
+/**
+ * The environment without inherited `GIT_*` variables or user git config, with a fixed identity,
+ * and without what would make `evidence check` judge this ticket's branch, pass unread or read
+ * another policy: the branch GitHub Actions names, the marker of a proof run, a gate's judge.
+ */
+const DROPPED = ["GITHUB_ACTIONS", "GITHUB_HEAD_REF", "ALETHA_EVIDENCE_RUN", "ALETHA_GATE_JUDGE"];
 const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && !DROPPED.includes(key),
+    ),
+  ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_NAME: "probe",
@@ -416,10 +425,19 @@ describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
   const GREEN = { code: 0, out: "✔ evidence\n\ngate: GREEN\n" };
   const run = ["gate", "run", "--config", "gate.json"];
 
-  /** The demo repo with this repo's policy (`branchPrefix` `agent/`), on its branch `feature`. */
-  function evidenceRepo(name: string): string {
+  /** This repo's policy with `branchPrefix` set to `prefix`. */
+  function policyWith(prefix: string): string {
+    const policy = JSON.parse(
+      readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8"),
+    ) as object;
+    return JSON.stringify({ ...policy, branchPrefix: prefix });
+  }
+
+  /** The demo repo with a policy whose `branchPrefix` is `prefix`, on its branch `feature`. */
+  function evidenceRepo(name: string, prefix = "agent/"): string {
     const dir = demoRepo(name, [{ id: "evidence", use: "aletha/evidence" }]);
-    cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
+    mkdirSync(join(dir, ".aletha"), { recursive: true });
+    writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
     return dir;
   }
 
@@ -448,6 +466,21 @@ describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
       '\n.aletha/evidence/7/evidence.json: P1: exit 1, expected 0; capture it again: aletha evidence run P1 "<claim>" -- <command>\n',
     );
     expect(gate.out).toMatch(/\nfix: aletha evidence run <P-id> .*\n\ngate: RED \(evidence\)\n$/);
+  });
+
+  it("aletha/evidence under --root takes the branch prefix from the judge's policy, not the judged tree's", () => {
+    const judge = evidenceRepo("evidence-judge");
+    const judged = evidenceRepo("evidence-judged", "zz/");
+    git(judged, "switch", "-q", "-c", "agent/7-probe");
+    // Alone, the judged tree's own policy says this is no ticket branch.
+    expect(aletha(judged, "evidence", "check")).toEqual({
+      code: 0,
+      out: 'evidence ok: branch "agent/7-probe" is not zz/<N>-…\n',
+    });
+    const gate = aletha(judge, ...run, "--root", judged);
+    expect(gate.code).toBe(1);
+    expect(gate.out).toContain("\n.aletha/evidence/7/evidence.json is missing; ");
+    expect(gate.out).toMatch(/\ngate: RED \(evidence\)\n$/);
   });
 });
 

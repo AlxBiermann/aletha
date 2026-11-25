@@ -72,7 +72,9 @@ status: verified
   record of the ticket branch checked out at the git root around the tree it runs in, as data: no
   proof runs, nothing is written to the working tree. Green off a ticket branch and inside a
   proof run; red without a record, on an invalid record, and on a failed or stale run, each line
-  naming the record and the run (feature map `evidence`). Pinned in
+  naming the record and the run (feature map `evidence`). The branch prefix that makes a branch a
+  ticket branch comes from the judge's `.aletha/policy.json` (`ALETHA_GATE_JUDGE`), so under
+  `--root` a judged tree cannot change it. Pinned in
   `packages/cli/src/gate/run-builtin.test.ts` and `packages/core/src/gate-config.test.ts`; the
   driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`

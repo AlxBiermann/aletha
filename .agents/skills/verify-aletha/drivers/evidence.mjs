@@ -1,4 +1,4 @@
-// Driver of features/evidence.md: `aletha evidence run|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
+// Driver of features/evidence.md: `aletha evidence run|check|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -633,7 +633,7 @@ function driveEvidencePage(repo) {
   console.log(`${PAGE}: removed by the refused build\n`);
 }
 
-export default function drive() {
+function driveCopies() {
   withFixtures(["evidence/repo", "evidence/repo", "evidence/repo"], (repo, offBranch, media) => {
     const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
     const ownPrefix = branchPrefixOf(ROOT, POLICY_FILE);
@@ -659,4 +659,25 @@ export default function drive() {
     driveEvidenceArtifacts(media, prefix);
     driveEvidencePage(media);
   });
+}
+
+/**
+ * What `evidence check` reads from its environment: the marker of a proof run (it passes unread)
+ * and the gate's judge (its policy names the ticket branch).
+ */
+const CHECK_VARS = ["ALETHA_EVIDENCE_RUN", "ALETHA_GATE_JUDGE"];
+
+/**
+ * Drives the copies with `CHECK_VARS` out of the CLI's environment and puts them back: the proof
+ * that drives this feature is itself a proof run, and the CLI under test must not take the temp
+ * copy for one.
+ */
+export default function drive() {
+  const inherited = CHECK_VARS.map((name) => [name, ENV[name]]);
+  for (const name of CHECK_VARS) delete ENV[name];
+  try {
+    driveCopies();
+  } finally {
+    for (const [name, value] of inherited) if (value !== undefined) ENV[name] = value;
+  }
 }

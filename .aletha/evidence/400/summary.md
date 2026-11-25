@@ -7,6 +7,7 @@ The ticket asked for the product check a repository puts into the group `evidenc
 - `aletha evidence check` is red when the ticket branch has no `.aletha/evidence/<N>/evidence.json`, when the record is invalid (a missing transcript file, a stray file, no run), when a run did not pass against its stored transcript, or when a run's `changeHash` is not the branch's change key now. Each line names the record, the run and the command that captures it again.
 - It prints `evidence ok: <n> run(s) of #<N>` when every run holds, and passes with the reason off a ticket branch and inside a proof run.
 - It reads only the branch's own record (#229) and only under `.aletha/evidence/`: a folder under the former root `.trellis/evidence/` is no evidence (one test).
+- Under the gate the branch prefix that makes a branch a ticket branch comes from the judge's `.aletha/policy.json` (the directory `gate run` is called from, `ALETHA_GATE_JUDGE`), as in Stage 0. A judged branch that changes `branchPrefix` in its own policy stays a ticket branch (the reviewer's blocker; two tests).
 - Kept from Stage 0's gate check `evidence`: own record only, the record exists and parses with its folder, at least one run, exit code against `expectExit`, `expectOutput` against the transcript, the transcript file, the change key being current, the two passing skips. A test runs Stage 0's `checkRuns` and the product's rule on the shared cases and on failed and stale runs and asserts the same verdict per run.
 - Left out on purpose, because they are this repository's own proof rules and stay in `tools/evidence.mjs` and Stage 0 (#402): the frozen `criteria.json` and the coverage of proof criteria, the `summary.md` lint and requirement, and the rule that no stored proof runs the test suite. The content key of #155 does not count as current in the product, where Stage 0 still accepts it.
 - The gate config accepts `{ "id": "evidence", "use": "aletha/evidence" }`: static, green only with a line that starts with `evidence ok: `, default fix `aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun`.
@@ -25,6 +26,9 @@ none
 - Computing the change key stores blobs in git's object database (`git hash-object -w`), as Stage 0's key does. The working tree and the index are not written.
 - The header comment above `BUILTINS` in `packages/core/src/gate-config.ts` still names only the older built-ins; the new entry carries its own comment, because that file is shared with #465.
 - The driver of the feature `gate-run` does not run the built-in; tests in `packages/cli/src/gate/run-builtin.test.ts` do.
+- A caller can force the check green, as in Stage 0: any non-empty `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, or `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch. The job that judges a PR (H-2, #21) has to set these itself.
+- Without `--root` the judge and the judged tree are the same directory, so a local `aletha gate run` reads the tree's own policy, as a local `pnpm gate` does.
+- `packages/cli/src/gate/run-builtin.test.ts` now drops `GITHUB_ACTIONS`, `GITHUB_HEAD_REF`, `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_JUDGE` from the environment of all its tests, and the evidence driver takes the last two out of the CLI's environment while it drives: both run inside a proof run, where the marker would make every check pass unread.
 - P8 names `pnpm gate --phase static`; it is captured as written.
 
 ## Untested until merge
