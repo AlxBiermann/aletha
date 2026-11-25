@@ -36,7 +36,9 @@ status: verified
 - The signals are read from the tree of the commit `--ref` resolves to, through git objects
   (`git ls-tree -r`, `git cat-file blob`): never from the working directory. A file that is
   deleted, edited or added without a commit changes nothing; an older `--ref` is judged by the
-  files it had. Symlinks and submodule entries are not listed, a file above 1 MiB is not read.
+  files it had. Symlinks and submodule entries are not listed; a file above 1 MiB is not read,
+  and no more than 2000 files and 32 MiB in all (a file left out reads
+  `its text was not read`).
 - A signal says that files are there, not that a setting is on. After the demotion line (and the
   `empty columns:` line) the command prints
   `repository signals are files at the judged commit; not shown:` and one line per signal with
@@ -90,7 +92,9 @@ dates and identity) with a root commit and `feat: a (#1)` on 11-02, which holds 
 (the skill `verify-app` with one `verified` feature, `.aletha/baseline.json`, `.aletha/gate.json`
 with a `ratchet check` row, the stop hook `planStopHook` plans for Claude Code, a queue with one
 class whose rule is `gate:lint`), the feature's run record, whose three sha256 the driver
-computes, `eslint.config.ratchet.mjs` (written by the driver: a fixture may not carry that name)
+computes (its rule for the map's text, the map without its `status` and `last_verified` lines,
+is a copy of the product's `verifyRecordMapText`: the driver imports nothing from `packages/`),
+`eslint.config.ratchet.mjs` (written by the driver: a fixture may not carry that name)
 and the workflow `aletha gate workflow --cli "npx aletha"` prints. It asserts the whole output
 of:
 
@@ -139,6 +143,9 @@ of:
 - `--window` changes the period every value is counted in, not the criterion's text: with
   `--window 5` the line still reads `revert rate ≤ 2 % over 30 days`. Only the first output line
   shows the window used; the level table's period is the default.
+- The run record's hashes were taken over the files of the working directory, the signal's over
+  the blobs of the commit: in a checkout that rewrites line ends (`core.autocrlf`) or runs a
+  clean filter, `aletha verify lint` passes and `verified-features` is 0.
 - The demotion rule can be triggered while no level is reached; it caps a reached level above 2.
 - No fixture file may be named `eslint.config.*` (a protected name at any depth): the driver
   writes `eslint.config.ratchet.mjs` into the temp repo at run time.

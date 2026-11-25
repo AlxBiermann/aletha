@@ -91,10 +91,15 @@ demotion rule, then one line per signal that says what the signal does not show.
   (`git ls-tree -r -z -l`; a symlink and a submodule entry are not listed, so nothing is followed
   out of the tree) and `readTreeTexts` reads the blobs of the paths `signalPaths` picks from that
   listing (`git cat-file blob`, no textconv, no filter). A path never comes from a file's content.
-  A blob above 1 MiB is not read: its signal is 0 and says `its text was not read`. The hash
-  handed to `repoSignals` is the sha256 of the text as UTF-8, which for a valid UTF-8 file is the
-  hash of its bytes, the one `aletha verify drive --record` stored. `--until` moves the window of
-  the row, not the tree: the signals are always those of the commit `--ref` names.
+  A blob above 1 MiB is not read, and no more than 2000 blobs and 32 MiB in all, in the order of
+  the listing: the signal of a file left out is 0 and says `its text was not read`. The hash
+  handed to `repoSignals` is the sha256 of the blob's text as UTF-8, which for a valid UTF-8 file
+  is the hash of the blob's bytes. `aletha verify drive --record` stored the hash of the bytes in
+  the working directory: the two agree while the checkout holds the bytes git stored. In a
+  checkout that rewrites files (`core.autocrlf`, an `eol=crlf` attribute, a clean filter)
+  `aletha verify lint` passes on the working directory and `verified-features` is 0 on the
+  commit. `--until` moves the window of the row, not the tree: the signals are always those of
+  the commit `--ref` names.
 - **`--min-sample`:** the row is computed with the given value, as `metrics summary` computes it,
   and the levels are judged with the larger of it and the table's `minSample`. So
   `--min-sample 50` raises the rule (`sample too small: changes 30 (needs >= 50)`), and

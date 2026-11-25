@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -73,14 +82,16 @@ interface Read {
   readonly texts: Record<string, string>;
 }
 
+const WIDE = { fileBytes: 1024, totalBytes: 4096, files: 100 };
+
 /**
- * `readTreeFiles(sha)` and `readTreeTexts(files, paths, cwd, maxBytes)` as the metrics module's
+ * `readTreeFiles(sha)` and `readTreeTexts(files, paths, cwd, bounds)` as the metrics module's
  * entry exports them, called in a child with `ENV`, in `cwd`.
  */
-function read(cwd: string, sha: string, paths: readonly string[], maxBytes = 1024): Read {
+function read(cwd: string, sha: string, paths: readonly string[], bounds = WIDE): Read {
   const script = `import { readTreeFiles, readTreeTexts } from ${JSON.stringify(METRICS)};
 const files = readTreeFiles(${JSON.stringify(sha)}, process.cwd());
-const texts = readTreeTexts(files, ${JSON.stringify(paths)}, process.cwd(), ${String(maxBytes)});
+const texts = readTreeTexts(files, ${JSON.stringify(paths)}, process.cwd(), ${JSON.stringify(bounds)});
 process.stdout.write(JSON.stringify({ files, texts }));`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd,
@@ -151,10 +162,49 @@ describe("readTreeTexts", () => {
 
   it("gives no text for a blob above the size bound and reads one of exactly the bound", () => {
     const { dir, sha } = tree();
-    expect(read(dir, sha, ["README.md", "bin/run.sh"], 8).texts).toEqual({
+    const paths = ["README.md", "bin/run.sh"];
+    expect(read(dir, sha, paths, { ...WIDE, fileBytes: 8 }).texts).toEqual({
       "README.md": "widgets\n",
     });
-    expect(read(dir, sha, ["README.md"], 7).texts).toEqual({});
+    expect(read(dir, sha, paths, { ...WIDE, fileBytes: 7 }).texts).toEqual({});
+  });
+
+  it("reads no more files and no more bytes in all than its bounds, in the order of the paths", () => {
+    const { dir, sha } = tree();
+    const app = ".agents/skills/verify app/app.mjs";
+    const paths = ["bin/run.sh", "README.md", app];
+    expect(read(dir, sha, paths, { ...WIDE, files: 1 }).texts).toEqual({
+      "bin/run.sh": "#!/bin/sh\n",
+    });
+    expect(read(dir, sha, paths, { ...WIDE, files: 0 }).texts).toEqual({});
+    // 10 + 8 bytes fit into 18; the 11 of app.mjs do not, also when a smaller file follows it.
+    expect(
+      read(dir, sha, ["bin/run.sh", app, "README.md"], { ...WIDE, totalBytes: 18 }).texts,
+    ).toEqual({ "bin/run.sh": "#!/bin/sh\n", "README.md": "widgets\n" });
+    expect(Object.keys(read(dir, sha, paths, { ...WIDE, totalBytes: 29 }).texts)).toHaveLength(3);
+  });
+
+  it("runs no program the repository's config names", () => {
+    const { dir, sha } = tree();
+    const marker = join(dir, ".git/ran");
+    const script = join(dir, ".git/probe.sh");
+    writeFileSync(script, `#!/bin/sh\necho "$0 $*" >> '${marker}'\nexit 1\n`);
+    chmodSync(script, 0o755);
+    for (const [key, value] of [
+      ["core.fsmonitor", script],
+      ["diff.probe.textconv", script],
+      ["filter.probe.smudge", script],
+      ["filter.probe.clean", script],
+      ["filter.probe.required", "true"],
+      ["core.attributesFile", join(dir, ".git/probe-attributes")],
+    ] as const) {
+      git(dir, ["config", key, value]);
+    }
+    writeFileSync(join(dir, ".git/probe-attributes"), "* diff=probe filter=probe\n");
+    const { files, texts } = read(dir, sha, ["README.md"]);
+    expect(files).toHaveLength(3);
+    expect(texts).toEqual({ "README.md": "widgets\n" });
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("keeps a file's bytes as text: CRLF and a BOM stay, bytes that are no UTF-8 become U+FFFD", () => {

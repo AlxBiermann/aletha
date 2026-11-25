@@ -14,10 +14,12 @@ export interface LevelOptions {
 }
 
 /**
- * The largest file whose text a signal reads, in bytes. A larger one is left out, and its signal
- * says that its text was not read: a contract file of this size is no file the product wrote.
+ * What the signals read of one tree: no file above 1 MiB (a contract file of this size is no file
+ * the product wrote), at most 2000 files and 32 MiB in all, in the order of the commit's listing.
+ * A file left out makes its signal say that its text was not read; nothing is read past the
+ * bounds, whatever the judged repository holds.
  */
-const SIGNAL_TEXT_MAX_BYTES = 1024 * 1024;
+const SIGNAL_TEXT_BOUNDS = { fileBytes: 1024 * 1024, totalBytes: 32 * 1024 * 1024, files: 2000 };
 
 /** The sha256 of a text as UTF-8: for a file that is valid UTF-8, the hash of its bytes. */
 function sha256(text: string): string {
@@ -31,7 +33,7 @@ function sha256(text: string): string {
 function signalsAt(sha: string, cwd: string): LevelSignals {
   const files = readTreeFiles(sha, cwd);
   const paths = files.map((file) => file.path);
-  const texts = readTreeTexts(files, signalPaths(paths), cwd, SIGNAL_TEXT_MAX_BYTES);
+  const texts = readTreeTexts(files, signalPaths(paths), cwd, SIGNAL_TEXT_BOUNDS);
   return repoSignals({ paths, texts }, sha256);
 }
 

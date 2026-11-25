@@ -182,24 +182,37 @@ export function readTreeFiles(sha: string, cwd: string): TreeFile[] {
   return listing.split("\0").flatMap((line) => treeFile(line) ?? []);
 }
 
+/** How much `readTreeTexts` reads: bytes per blob, bytes and blobs in all. */
+export interface TextBounds {
+  readonly fileBytes: number;
+  readonly totalBytes: number;
+  readonly files: number;
+}
+
 /**
  * The text of each of `paths` that `files` (of `readTreeFiles`) lists, by path, read from the
- * blob (`git cat-file blob`, which runs no textconv or filter). A path the commit lacks, a blob
- * larger than `maxBytes` and a blob git cannot read are left out. Bytes that are no UTF-8 become
- * U+FFFD.
+ * blob (`git cat-file blob`, which runs no textconv or filter), in the order of `paths`. Left out:
+ * a path the commit lacks, a blob larger than `bounds.fileBytes`, every blob once `bounds.files`
+ * were read, a blob that would take the sum above `bounds.totalBytes`, and a blob git cannot
+ * read. Bytes that are no UTF-8 become U+FFFD.
  */
 export function readTreeTexts(
   files: readonly TreeFile[],
   paths: readonly string[],
   cwd: string,
-  maxBytes: number,
+  bounds: TextBounds,
 ): Record<string, string> {
   const byPath = new Map(files.map((file) => [file.path, file]));
-  const texts = paths.flatMap((path): [string, string][] => {
+  const texts = new Map<string, string>();
+  let bytes = 0;
+  for (const path of paths) {
     const file = byPath.get(path);
-    if (file === undefined || file.size > maxBytes) return [];
+    if (file === undefined || file.size > bounds.fileBytes) continue;
+    if (texts.size >= bounds.files || bytes + file.size > bounds.totalBytes) continue;
     const text = git(["cat-file", "blob", file.oid], cwd, true);
-    return text === null ? [] : [[path, text]];
-  });
+    if (text === null) continue;
+    bytes += file.size;
+    texts.set(path, text);
+  }
   return Object.fromEntries(texts);
 }
