@@ -15,37 +15,56 @@ writes them. Derived from the PRD text; the PRD's level graphic is not in this r
 
 The table is one object literal in `packages/core/src/level-table.ts`, checked by its own schema
 (`parseLevelTable`) and returned by `levelTable()`. `evaluateLevels` in
-`packages/core/src/level.ts` judges one row of `aletha metrics summary` against it and `levelText`
-renders the result; both are pure. A different threshold is a change of one number in that data.
-No check compares the data with the table above: whoever changes one changes the other by hand.
+`packages/core/src/level.ts` judges one row of `aletha metrics summary` and the repository
+signals of one tree against it and `levelText` renders the result; both are pure. A different
+threshold is a change of one number in that data. No check compares the data with the table
+above: whoever changes one changes the other by hand.
 
-A criterion is measured by one column of [`metrics summary`](metrics.md), compared as the
-row holds it (rates are fractions rounded to four decimals), or it has no measurement:
+A criterion's `measure` is one of three: `{ reads, op, threshold }`, one column of
+[`metrics summary`](metrics.md), compared as the row holds it (rates are fractions rounded to
+four decimals); `{ signal, op, threshold }`, one of the five [level signals](level-signals.md),
+a number read from the files of the judged commit; or `null`, no measurement. The built-in
+table has no `null`:
 
-| Level | Criterion `id`              | Text                                     | Measured by             |
-| ----- | --------------------------- | ---------------------------------------- | ----------------------- |
-| 0     | `verify-skill-ran`          | the verify skill ran end to end          | not measured            |
-| 0     | `evidence-merged`           | first PR with evidence merged            | `evidence_changes >= 1` |
-| 1     | `presets-baseline`          | presets in baseline mode                 | not measured            |
-| 1     | `stop-gate`                 | stop gate active                         | not measured            |
-| 1     | `required-checks`           | required checks active                   | not measured            |
-| 2     | `evidence-share`            | evidence share ≥ 90 %                    | `evidence_share >= 0.9` |
-| 2     | `correction-class-enforced` | ≥ 1 correction class enforced as a check | not measured            |
-| 2     | `flake-rate`                | flake rate < 2 %                         | `flake_rate < 0.02`     |
-| 3     | `revert-rate`               | revert rate ≤ 2 % over 30 days           | `revert_rate <= 0.02`   |
+| Level | Criterion `id`              | Text                                     | Measured by                                                             |
+| ----- | --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
+| 0     | `verify-skill-ran`          | the verify skill ran end to end          | signal [`verified-features`](level-signals.md#verified-features) `>= 1` |
+| 0     | `evidence-merged`           | first PR with evidence merged            | `evidence_changes >= 1`                                                 |
+| 1     | `presets-baseline`          | presets in baseline mode                 | signal [`ratchet-baseline`](level-signals.md#ratchet-baseline) `>= 1`   |
+| 1     | `stop-gate`                 | stop gate active                         | signal [`stop-hooks`](level-signals.md#stop-hooks) `>= 1`               |
+| 1     | `required-checks`           | required checks active                   | signal [`gate-workflows`](level-signals.md#gate-workflows) `>= 1`       |
+| 2     | `evidence-share`            | evidence share ≥ 90 %                    | `evidence_share >= 0.9`, sample `changes`                               |
+| 2     | `correction-class-enforced` | ≥ 1 correction class enforced as a check | signal [`enforced-classes`](level-signals.md#enforced-classes) `>= 1`   |
+| 2     | `flake-rate`                | flake rate < 2 %                         | `flake_rate < 0.02`, sample `ci_runs`                                   |
+| 3     | `revert-rate`               | revert rate ≤ 2 % over 30 days           | `revert_rate <= 0.02`, sample `changes`                                 |
 
 - **Period:** `windowDays` is 30, the period the table states. Every value, `evidence_changes`
   included, is counted in that window.
-- **Not measured:** five criteria have `measure: null`. Git and a `aletha metrics fetch` snapshot,
-  the only inputs of the metrics, do not say whether a verify skill ran, which presets a repository
-  lints with, which hook a harness is configured with, what the default branch requires, or which
-  correction class a check enforces. Which signal stands for each is an open owner question on
-  #23; until then they are reported as `not measured` and are never met. A measured criterion
-  whose column is empty in the row (no snapshot, a sample below the minimum) is `not measured`
-  too.
+- **Signals:** a signal criterion is `met` or `open` by the signal's `value` and carries the
+  signal's `detail`, the one line that names what was found or the first thing that is missing.
+  On a signal, `met` means "the files are in the judged tree", never "the setting is on":
+  [level-signals.md](level-signals.md) says per signal what it does not show (a ruleset that
+  requires the checks, a harness that loads the hook, a check that exists). When no tree was read
+  (`evaluateLevels` with `signals` `null`) every signal criterion is `not measured`. The schema
+  refuses a `signal` that is none of `REPO_SIGNALS` and a `measure` with both `reads` and
+  `signal`; a demotion trigger reads a column only.
+- **Minimum sample:** `minSample` is 20 (the owner's decision of 2026-11-25, #23), a field of the
+  table beside `windowDays`; the schema refuses a table without it and a value that is no whole
+  number ≥ 1. A column that is a rate has a sample, the column that counts what it is a rate of
+  (`RATE_SAMPLES` in `level-table.ts`): `changes` for `revert_rate`, `evidence_share`,
+  `media_evidence_share` and `ci_minutes_per_change`; `ci_runs` for `flake_rate`; `lead_time_n`
+  for `lead_time_p50_hours` and `lead_time_p90_hours`. A criterion whose sample is below
+  `minSample` is `open` with the reason `sample too small`, whatever its rate is and also when
+  the rate is empty: a revert rate of 0 % over three changes meets nothing. A demotion trigger
+  whose sample is below `minSample` does not hold. The counts themselves (`changes`,
+  `evidence_changes`, …) have no sample: one change with evidence meets `evidence_changes >= 1`.
+- **Not measured:** a column criterion whose column is empty in the row although its sample is
+  large enough, or whose sample column is empty (`ci_runs` without a snapshot that covers the
+  window), is `not measured` and never met; so is a criterion with `measure: null` in a table
+  that has one.
 - **Reached level:** the highest level that is met together with every level below it. A level is
-  met when all its criteria are met, so with the table above no level is reached today: level 0
-  holds an unmeasured criterion.
+  met when all its criteria are met. What this repository reaches is under
+  [`aletha level`](#aletha-level).
 - **Level 4** has no criteria. A level without criteria is never met, so level 4 is not reached,
   also not when level 3 is.
 - **Token cost:** no criterion and no demotion trigger reads `tokens_per_change`; the schema
@@ -56,27 +75,63 @@ row holds it (rates are fractions rounded to four decimals), or it has no measur
 `aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>]`
 prints the table judged for one day: per level one line and one line per criterion with its
 status (`met`, `open`, `not measured`) and the measured value, then the reached level and the
-demotion rule. Defaults: ref `main`, until today in UTC, window `windowDays` (30), min-sample 1.
+demotion rule, then one line per signal that says what the signal does not show. Defaults: ref
+`main`, until today in UTC, window `windowDays` (30), min-sample `minSample` (20).
 
-- **Reader:** `packages/cli/src/level/level.ts` calls `readSummary`, the reader of
-  [`metrics summary`](metrics.md), for the one row of `--until` and passes it to
-  `evaluateLevels` and `levelText`. It parses no output of another command, so `level` and
-  `metrics summary` print the same values for the same options. Read-only and offline: git
-  history, and with `--github` a snapshot of `aletha metrics fetch`, which fills the flake rate
-  and whose line the output then starts with. Text is the only format; the PRD row K-1 names no
-  export.
+- **Reader of the row:** `packages/cli/src/level/level.ts` calls `readSummary`, the reader of
+  [`metrics summary`](metrics.md), for the one row of `--until`. It parses no output of another
+  command, so `level` and `metrics summary --min-sample 20` print the same values for the same
+  options. With `--github` a snapshot of `aletha metrics fetch` fills the flake rate, and the
+  output starts with the snapshot's line.
+- **Reader of the tree:** the signals are read from the tree of the commit `--ref` resolves to
+  (the `sha` `readSummary` returns), never from the working directory: a file that is edited,
+  deleted or added but not committed changes nothing, and an older commit is judged by the files
+  it had. Two readers in `packages/cli/src/metrics/git.ts`, behind the git options that keep a
+  judged repository from starting a program: `readTreeFiles` lists the regular files
+  (`git ls-tree -r -z -l`; a symlink and a submodule entry are not listed, so nothing is followed
+  out of the tree) and `readTreeTexts` reads the blobs of the paths `signalPaths` picks from that
+  listing (`git cat-file blob`, no textconv, no filter). A path never comes from a file's content.
+  A blob above 1 MiB is not read: its signal is 0 and says `its text was not read`. The hash
+  handed to `repoSignals` is the sha256 of the text as UTF-8, which for a valid UTF-8 file is the
+  hash of its bytes, the one `aletha verify drive --record` stored. `--until` moves the window of
+  the row, not the tree: the signals are always those of the commit `--ref` names.
+- **`--min-sample`:** the row is computed with the given value, as `metrics summary` computes it,
+  and the levels are judged with the larger of it and the table's `minSample`. So
+  `--min-sample 50` raises the rule (`sample too small: changes 30 (needs >= 50)`), and
+  `--min-sample 1` does not lower it: the row then holds a rate over three changes, and the
+  criterion still reads `sample too small: changes 3 (needs >= 20)`.
+- **Text:** `[met] stop gate active: stop-hooks 1 (needs >= 1): <detail>` for a signal,
+  `[open] evidence share ≥ 90 %: sample too small: changes 3 (needs >= 20)` for a rate without a
+  sample, `revert_rate sample too small` for such a trigger in the demotion line. Under the
+  demotion line (and the `empty columns:` line when a column criterion is `not measured`) comes
+  `repository signals are files at the judged commit; not shown:` and per signal the table reads
+  one line with its text of `SIGNAL_LIMITS`, so that a `[met]` on a signal is read as "the files
+  are there". Text is the only format; the PRD row K-1 names no export.
+- **Offline and read-only:** git objects, and the `--github` file. It runs nothing from the
+  repository.
 - **Exit codes:** 0 whenever the levels were printed, whatever they say: the command displays and
   decides nothing. 1 when the reader refuses (an invalid `--until`, `--window` or
   `--min-sample`; a missing, invalid or foreign snapshot; outside a repository; a shallow or
   partial clone; an unknown ref): its lines go to stderr unchanged, starting with
   `metrics summary:` and naming the shared option, with nothing on stdout.
-- **What is not measured:** the five criteria without a measurement print as
-  `[not measured] …: no measurement defined`. So the command prints
-  `reached: none (level 0 is open)` for every repository, this one included, also when all four
-  measured criteria are met: at `06c3696` on 2026-11-25 this repository has 157 of 158 changes
-  with evidence (`evidence_share 0.9937`) and `revert_rate 0.0000`, and no level. That stays so
-  until those criteria get a measurement (the open owner question on #23); the command invents
-  none.
+- **This repository reaches no level.** At `f35f907` with `--until 2026-11-25` (165 changes, 164
+  with evidence) the command prints `reached: none (level 0 is open)`: `verified-features 0`
+  (the feature maps of `verify-aletha` say `verified`, none has a run record),
+  `ratchet-baseline 0`, `stop-hooks 0` and `gate-workflows 0` (the ratchet row, the stop hooks
+  and the workflow run the Stage 0 tools under `tools/`, not the product's commands),
+  `enforced-classes 5`, `evidence_share 0.9939` and `revert_rate 0.0000` both met, the flake rate
+  not measured without a snapshot. Level 3's one criterion is met and level 2 lacks only the
+  flake rate, but levels 0 and 1 are open, so nothing is reached. That is the measured result,
+  and no signal is loosened to change it: it changes when this repository's features are driven
+  with `--record` and its gate, hooks and workflow use the product's own forms
+  ([self-hosting.md](self-hosting.md)).
+- **A repository that has the files** reaches level 1 as soon as one change with evidence is in
+  the window, and is then held at level 2 by the sample: with fewer than 20 changes in the
+  window `evidence share ≥ 90 %` reads `sample too small`, and without a snapshot of at least 20
+  CI attempts the flake rate is open or not measured. The command's tests build such a
+  repository from the output of the `init` planners (`initialGateConfig`, `ratchetEslintConfig`,
+  `planStopHook`, `renderGateWorkflow`), a run record and a queue with one enforced class, and
+  the `level` driver commits one into a temp repository.
 
 ## Promotion, demotion, override
 
@@ -85,9 +140,10 @@ demotion rule. Defaults: ref `main`, until today in UTC, window `windowDays` (30
 - **Demotion:** back to level 2 when the revert rate over 30 days exceeds the threshold or the flake
   rate rises above 2 %. Auto-merge switches off immediately. In the data this is `demotion`:
   `to: 2` and the triggers `revert_rate > 0.02` and `flake_rate > 0.02`; one trigger that holds is
-  enough, a trigger whose column is empty does not hold, and a triggered rule caps the reached
-  level at 2. A flake rate of exactly 2 % leaves the criterion `flake rate < 2 %` open without
-  triggering the rule.
+  enough, a trigger whose column is empty or whose sample is below `minSample` does not hold (one
+  revert among three changes demotes nobody), and a triggered rule caps the reached level at 2. A
+  flake rate of exactly 2 % leaves the criterion `flake rate < 2 %` open without triggering the
+  rule.
 - **Override:** admins only, recorded in the audit log, expires after 14 days. This repo records an
   override as an entry of `overrides` in `.aletha/policy.json`: `rule` (what it overrides),
   `grantedBy`, `grantedAt`, `until`, `reason` and `see` (where the procedure that replaces the rule

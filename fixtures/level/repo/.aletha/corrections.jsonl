@@ -1,0 +1,1 @@
+{"date":"2026-11-02","class":"loose-parse","source":"https://github.com/acme/widgets/pull/1","note":"a guard read a shell command with a loose pattern","rule":"gate:lint"}
