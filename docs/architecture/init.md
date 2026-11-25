@@ -74,9 +74,9 @@ prints each as `init detect: <problem>` and exits 1.
   character (a bidi override, a zero-width character) or a line break: the name would be printed as
   the CI fact. The line shows the name with these characters as `\u{…}` (`onOneLine`).
 
-So nothing a repository holds can add a line to the output, send an escape sequence to the terminal
-or reorder what is shown: the facts are fixed names from the tables, the checked `packageManager`
-value, or a checked workflow file name.
+So no control or format character of a repository reaches the terminal, and nothing a repository
+holds adds a line to the output: the facts are fixed names from the tables, the checked
+`packageManager` value, or a checked workflow file name.
 
 Decided, with the reason shown: several harnesses are all listed, by name; without a harness entry
 the list is empty; with GitHub Actions and GitLab CI both there the answer is `github-actions`, the

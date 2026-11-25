@@ -162,7 +162,7 @@ describe("readRepoFacts", () => {
       expect(initDetect(dir)).toEqual({
         code: 1,
         lines: [
-          `init detect: ${locked} cannot be read (EACCES): let init read it and the folder it is in`,
+          `init detect: ${locked} cannot be read (EACCES): check that init may read it and the folder it is in`,
         ],
       });
     } finally {

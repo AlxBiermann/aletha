@@ -37,9 +37,8 @@ status: verified
   workflow file whose name holds a control character, a format character (a bidi override, a
   zero-width character) or a line break (shown as `\u{…}`); a folder or file the file system does
   not let it read (the path and the error code); a `--root` that is no folder.
-- Nothing a repository holds adds a line, reaches the terminal as an escape sequence or reorders
-  what is shown: a fact is a fixed name, the checked `packageManager` value or a checked workflow
-  file name.
+- No control or format character of a repository reaches the terminal, and nothing it holds adds a
+  line: a fact is a fixed name, the checked `packageManager` value or a checked workflow file name.
 - Only the root counts: a monorepo root is read as its own manifest says, and its workspace packages
   are not looked at.
 - It lists the root and `.github/workflows` and reads `package.json`, nothing else. No symlink below

@@ -55,12 +55,7 @@ function readManifest(
 /** The problem for a path the file system refuses to list or read; any other error is thrown on. */
 function unreadable(error: unknown): string {
   if (!(error instanceof Error && "code" in error && "path" in error)) throw error;
-  const code = String(error.code);
-  const fix =
-    code === "EACCES" || code === "EPERM"
-      ? "let init read it and the folder it is in"
-      : "check the path and run init detect again";
-  return `${String(error.path)} cannot be read (${code}): ${fix}`;
+  return `${String(error.path)} cannot be read (${String(error.code)}): check that init may read it and the folder it is in`;
 }
 
 /**
