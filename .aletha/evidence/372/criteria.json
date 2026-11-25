@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 372,
+  "hash": "c9e6b065b13e9d254456092c7026a1b942774e6f4761885fe651b60b1667e977",
+  "criteria": "- [ ] **P1** The generated skill is valid and verified: `node packages/cli/src/bin.ts verify lint fixtures/verify-generated/vite-react/verify-* --require-verified` exits 0 and its output matches `^verify lint ok: verify-[a-z0-9-]+ \\([3-5] feature\\(s\\), [1-5] verified\\)$`.\n- [ ] **P2** It seeds three to five feature maps: `n=$(ls fixtures/verify-generated/vite-react/verify-*/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5` exits 0 and its output matches `^[3-5] maps$`.\n- [ ] **P3** It found the app on its own: `! grep -rnE 'verify-aletha|reference-vite-react|drive\\.mjs' fixtures/verify-generated/vite-react` exits 0.\n- [ ] **P4** A change after the recorded run is refused: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/vite-react/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'` exits 1 and its output matches `status verified without a recorded passing run`.\n- [ ] **P5** Its doctor fails closed without the fixture's install and names it: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/vite-react/verify-* --root fixtures/reference/vite-react'` exits 1 and its output matches `^✖ doctor: .*install`.\n- [ ] **P6** The reference fixture carries no hint: `test -z \"$(find fixtures/reference/vite-react -name .agents -o -name AGENTS.md)\"` exits 0.\n- [ ] **P7** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": []
+}
