@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -9,6 +10,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -318,12 +320,16 @@ describe("runGate with results", () => {
     expect(readdirSync(join(dir, "result.json"))).toEqual([]);
   });
 
-  it("refuses the gate config as the results file and keeps the config", async () => {
+  it("refuses the gate config as the results file, under any spelling, and keeps the config", async () => {
     const dir = fresh("config-as-results");
-    expect(await refusalOf(dir, { results: "./gate.json" })).toBe(
-      "gate: --results ./gate.json: is the gate config; name another file",
-    );
-    expect(existsSync(join(dir, "gate.json"))).toBe(true);
+    symlinkSync("gate.json", join(dir, "link.json"));
+    linkSync(join(dir, "gate.json"), join(dir, "hard.json"));
+    for (const results of ["./gate.json", "link.json", "hard.json"]) {
+      expect(await refusalOf(dir, { results })).toBe(
+        `gate: --results ${results}: is the gate config; name another file`,
+      );
+    }
+    expect(readdirSync(dir).sort()).toEqual(["gate.json", "hard.json", "link.json"]);
   });
 
   it("a missing directory is refused before a check runs", async () => {

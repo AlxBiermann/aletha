@@ -19,11 +19,26 @@ function codeOf(error: unknown): string {
 }
 
 /**
+ * True when both paths name one existing file: the same device and inode, whatever the spelling
+ * (another case on a case-insensitive file system, a link, `./`).
+ */
+function sameFile(first: string, second: string): boolean {
+  try {
+    const [one, other] = [first, second].map((path) => statSync(path, { bigint: true }));
+    return one?.dev === other?.dev && one?.ino === other?.ino;
+  } catch {
+    // One of them does not exist or cannot be read: nothing to protect.
+    return false;
+  }
+}
+
+/**
  * Prepares the results file of a run: `file` resolved against `judge` (the caller's working
  * directory, never the judged tree), with an existing file removed, so a run that is refused
  * later leaves no file, also not an older one. Refuses an empty name, the gate config itself
- * (`configPath`, which the removal would delete), a file that cannot be removed (a directory),
- * and a directory that does not exist. `undefined` without `--results`. Safe to call twice.
+ * (`configPath` under any spelling, which the removal would delete), a file that cannot be
+ * removed (a directory), and a directory that does not exist. `undefined` without `--results`.
+ * Safe to call twice.
  */
 export function openResults(
   file: string | undefined,
@@ -33,7 +48,7 @@ export function openResults(
   if (file === undefined) return undefined;
   if (file === "") throw new GateRefusal("gate: --results needs a file");
   const path = resolve(judge, file);
-  if (path === resolve(judge, configPath)) {
+  if (sameFile(path, resolve(judge, configPath))) {
     throw new GateRefusal(`gate: --results ${file}: is the gate config; name another file`);
   }
   try {
