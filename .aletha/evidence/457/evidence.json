@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 457,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A real Chromium is driven over CDP: attach, the no-window deadline, a non-CDP endpoint and a dead endpoint, each with its exact line",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs drive-web",
+      "expectExit": 0,
+      "expectOutput": "^attached: <endpoint> \\(session <session>\\)$[^]*^drive web: the app at <endpoint> opened no window within 1 s$[^]*^drive web: <origin> is not a DevTools endpoint: GET /json/version answered 404; pass the port the app was started with \\(--remote-debugging-port\\)$[^]*^drive web: nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/457/P1.txt",
+      "sourceHash": "714ec5301a6ab924665939f31d00199d1b0afdd941f7c99c0041be6ab83d43d2",
+      "changeHash": "9ae9c6835b06db699e7e9972067be5878a0623ca0fce26136d3bea84a660e376"
+    },
+    {
+      "id": "P2",
+      "claim": "The attach unit tests pass: every refused endpoint form, nothing answering, a non-CDP endpoint, the deadline, an app that quits, a late window, the exact Playwright calls, cleanup after a failed attach",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts -t \"drive web attach\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/457/P2.txt",
+      "sourceHash": "714ec5301a6ab924665939f31d00199d1b0afdd941f7c99c0041be6ab83d43d2",
+      "changeHash": "9ae9c6835b06db699e7e9972067be5878a0623ca0fce26136d3bea84a660e376"
+    },
+    {
+      "id": "P3",
+      "claim": "A remote endpoint is refused before any connection",
+      "command": "node packages/cli/src/bin.ts drive web attach http://example.com:9222",
+      "expectExit": 1,
+      "expectOutput": "^drive web: attach takes a loopback endpoint such as http://127\\.0\\.0\\.1:9222, got \"http://example\\.com:9222\"$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/457/P3.txt",
+      "sourceHash": "714ec5301a6ab924665939f31d00199d1b0afdd941f7c99c0041be6ab83d43d2",
+      "changeHash": "9ae9c6835b06db699e7e9972067be5878a0623ca0fce26136d3bea84a660e376"
+    }
+  ]
+}
