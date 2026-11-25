@@ -1,0 +1,4 @@
+fixtures/verify-generated/electron/verify-reference-app/features/counter.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/electron/verify-reference-app/features/todos.md:6 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+fixtures/verify-generated/electron/verify-reference-app/features/version.md:8 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive version --record
+verify lint: 3 finding(s) in verify-reference-app
