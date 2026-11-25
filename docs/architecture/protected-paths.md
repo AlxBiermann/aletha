@@ -56,7 +56,8 @@
     CODEOWNERS renders the owned line after the unowned `/.agents/skills/*/references/**`, so
     GitHub's last-match rule gives the same answer. A case variant (`.agents/skills/Review-pr/…`)
     needs a human under the policy (protected patterns ignore case) but is unowned in CODEOWNERS
-    (case sensitive): the class #141 tracks.
+    (case sensitive): `gate:codeowners` refuses a tree that holds such a file (#141,
+    [Code-owner enforcement](code-owner-enforcement.md)).
   - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-aletha/drivers/*.mjs`,
     one driver per feature of the `verify-aletha` skill, which the protected runner
     `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:

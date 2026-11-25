@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./index.ts";
+import {
+  OUTSIDE_AGENT_PATHS,
+  humanMergeFiles,
+  protectedFiles,
+  unownedProtectedFiles,
+} from "./index.ts";
 
 // Agreement with Stage 0 on more cases is pinned by `fixtures/protected-paths/cases.json`
 // (`packages/cli/src/gate/protected-paths-cases.test.ts`; core stays pure, so it reads no files).
@@ -97,5 +102,102 @@ describe("humanMergeFiles", () => {
     expect(
       humanMergeFiles(["packages/TSCONFIG.json"], { protectedPaths, agentPaths: ["packages/**"] }),
     ).toEqual([{ file: "packages/TSCONFIG.json", pattern: "**/tsconfig*.json" }]);
+  });
+});
+
+describe("unownedProtectedFiles", () => {
+  const policy = {
+    protectedPaths: [
+      "tools/**",
+      "**/tsconfig*.json",
+      "**/AGENTS.md",
+      "**/scripts/**",
+      "docs/prd.md",
+    ],
+    agentPaths: ["packages/**", "docs/**"],
+  };
+
+  it("case variant: lists a variant of a protected name inside agentPaths with its pattern", () => {
+    const files = [
+      "packages/x/Scripts/a.mjs",
+      "packages/x/agents.md",
+      "docs/PRD.md",
+      "packages/cli/TSCONFIG.json",
+    ];
+    expect(unownedProtectedFiles(files, policy)).toEqual([
+      { file: "packages/x/Scripts/a.mjs", pattern: "**/scripts/**" },
+      { file: "packages/x/agents.md", pattern: "**/AGENTS.md" },
+      { file: "docs/PRD.md", pattern: "docs/prd.md" },
+      { file: "packages/cli/TSCONFIG.json", pattern: "**/tsconfig*.json" },
+    ]);
+  });
+
+  it("case variant: every listed file needs a human by humanMergeFiles, for the same pattern", () => {
+    const files = ["packages/x/Scripts/a.mjs", "docs/PRD.md", "packages/x/src/a.ts", "Tools/x"];
+    const hits = unownedProtectedFiles(files, policy);
+    expect(hits).toHaveLength(2);
+    expect(humanMergeFiles(files, policy)).toEqual(expect.arrayContaining(hits));
+  });
+
+  it("case variant: leaves out what CODEOWNERS owns and what carries no protected name", () => {
+    const owned = [
+      "Tools/x.mjs",
+      "tools/x.mjs",
+      "Packages/x/Scripts/a.mjs",
+      "packages/x/scripts/a.mjs",
+      "packages/SCRIPTS/scripts/a.mjs",
+      "packages/x/AGENTS.md",
+      "docs/prd.md",
+      "packages/x/src/a.ts",
+      "docs/prd-notes.md",
+    ];
+    expect(unownedProtectedFiles(owned, policy)).toEqual([]);
+  });
+
+  it("case variant: one changed letter of docs/prd.md is listed in the name, owned in docs/", () => {
+    const exact = "docs/prd.md";
+    const variants = Array.from(exact, (char, index) =>
+      char === char.toUpperCase()
+        ? []
+        : [`${exact.slice(0, index)}${char.toUpperCase()}${exact.slice(index + 1)}`],
+    ).flat();
+    expect(variants).toHaveLength(9);
+    expect(unownedProtectedFiles(variants, policy).map((hit) => hit.file)).toEqual(
+      variants.filter((variant) => variant.startsWith("docs/")),
+    );
+    expect(variants.filter((variant) => variant.startsWith("docs/"))).toHaveLength(5);
+  });
+
+  it("case variant: folds the long s and the Kelvin sign, which a file system may fold too", () => {
+    const files = [
+      "packages/x/t\u017fconfig.json",
+      "packages/x/\u017fcripts/a",
+      "docs/x/t\u00dfconfig.json",
+    ];
+    expect(unownedProtectedFiles(files, policy)).toEqual([
+      { file: "packages/x/t\u017fconfig.json", pattern: "**/tsconfig*.json" },
+      { file: "packages/x/\u017fcripts/a", pattern: "**/scripts/**" },
+    ]);
+    const kelvin = { protectedPaths: ["**/package.json"], agentPaths: ["packages/**"] };
+    expect(unownedProtectedFiles(["packages/x/pac\u212aage.json"], kelvin)).toEqual([
+      { file: "packages/x/pac\u212aage.json", pattern: "**/package.json" },
+    ]);
+    // `humanMergeFiles` asks for no human here: the `i` flag alone keeps both apart from `s`, `k`.
+    expect(humanMergeFiles(files, policy)).toEqual([]);
+  });
+
+  it("case variant: no other non-ASCII character folds to an ASCII letter", () => {
+    const asciiLetter = /^[a-z]$/iu;
+    const folding: string[] = [];
+    for (let codePoint = 0x80; codePoint <= 0x10ffff; codePoint++) {
+      const char = String.fromCodePoint(codePoint);
+      if (asciiLetter.test(char)) folding.push(char);
+    }
+    expect(folding).toEqual(["\u017f", "\u212a"]);
+  });
+
+  it("case variant: a policy without agentPaths has no unowned class", () => {
+    const { protectedPaths } = policy;
+    expect(unownedProtectedFiles(["packages/x/Scripts/a.mjs"], { protectedPaths })).toEqual([]);
   });
 });

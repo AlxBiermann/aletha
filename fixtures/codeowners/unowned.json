@@ -1,0 +1,95 @@
+{
+  "policy": "policy.json",
+  "set": {
+    "protectedPaths": [
+      ".github/**",
+      "tools/**",
+      "**/eslint.config.*",
+      "**/tsconfig*.json",
+      "package.json",
+      "fixtures/reference/*/package.json",
+      "**/AGENTS.md",
+      "**/scripts/**",
+      "docs/prd.md"
+    ],
+    "agentPaths": ["packages/**", "fixtures/**", "docs/**", "README.md"]
+  },
+  "suffix": ": a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths",
+  "cases": [
+    {
+      "name": "a directory, a file name, an exact path, a wildcard name, a one-level path and a config name",
+      "files": [
+        "packages/x/Scripts/a.mjs",
+        "packages/x/agents.md",
+        "docs/PRD.md",
+        "packages/cli/TSCONFIG.json",
+        "fixtures/reference/vite-react/Package.json",
+        "packages/x/ESLINT.config.js"
+      ],
+      "hits": [
+        "packages/x/Scripts/a.mjs ← **/scripts/**",
+        "packages/x/agents.md ← **/AGENTS.md",
+        "docs/PRD.md ← docs/prd.md",
+        "packages/cli/TSCONFIG.json ← **/tsconfig*.json",
+        "fixtures/reference/vite-react/Package.json ← fixtures/reference/*/package.json",
+        "packages/x/ESLINT.config.js ← **/eslint.config.*"
+      ]
+    },
+    {
+      "name": "outside agentPaths is owned by *: a directory variant such as Tools/ is not in the class",
+      "files": [
+        "Tools/x.mjs",
+        ".GitHub/workflows/x.yml",
+        "Package.json",
+        "Packages/x/Scripts/a.mjs"
+      ],
+      "hits": []
+    },
+    {
+      "name": "the pattern's own case is owned by its protected line, also next to a variant",
+      "files": [
+        "packages/x/scripts/a.mjs",
+        "packages/x/Scripts/a.mjs",
+        "packages/x/AGENTS.md",
+        "docs/prd.md",
+        "packages/SCRIPTS/scripts/a.mjs"
+      ],
+      "hits": ["packages/x/Scripts/a.mjs ← **/scripts/**"]
+    },
+    {
+      "name": "no protected name: agent files stay accepted",
+      "files": [
+        "packages/x/src/a.ts",
+        "docs/prd-notes.md",
+        "packages/x/description/a.ts",
+        "README.md"
+      ],
+      "hits": []
+    },
+    {
+      "name": "the two non-ASCII letters that Unicode case folding maps to ASCII: long s and Kelvin sign",
+      "files": [
+        "packages/x/t\u017fconfig.json",
+        "fixtures/reference/vite-react/pac\u212aage.json",
+        "packages/x/\u017fcripts/a.mjs",
+        "packages/x/tsc\u00f6nfig.json"
+      ],
+      "hits": [
+        "packages/x/t\u017fconfig.json ← **/tsconfig*.json",
+        "fixtures/reference/vite-react/pac\u212aage.json ← fixtures/reference/*/package.json",
+        "packages/x/\u017fcripts/a.mjs ← **/scripts/**"
+      ]
+    },
+    {
+      "name": "a name with a line break is printed JSON-quoted, as gate protected-paths prints it",
+      "files": ["packages/x/Scripts/a\nb.mjs"],
+      "hits": ["\"packages/x/Scripts/a\\nb.mjs\" ← **/scripts/**"]
+    },
+    {
+      "name": "a policy without agentPaths has no unowned class",
+      "unset": ["agentPaths", "codeOwner"],
+      "files": ["packages/x/Scripts/a.mjs", "docs/PRD.md"],
+      "hits": []
+    }
+  ]
+}

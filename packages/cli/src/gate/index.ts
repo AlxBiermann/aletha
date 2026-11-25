@@ -35,7 +35,10 @@ export function gateCommand(): Command {
     .command("codeowners")
     .description("print the CODEOWNERS file the policy implies (codeOwner, agentPaths)")
     .option("--policy <path>", "policy file", DEFAULT_POLICY_PATH)
-    .option("--check <file>", "instead, fail naming the first line where <file> differs from it")
+    .option(
+      "--check <file>",
+      "instead, fail naming the first line where the regular file <file> differs from it, or each file of the git work tree that is a case variant of a protected name inside agentPaths",
+    )
     .action(({ policy, check }: { policy: string; check?: string | undefined }) => {
       process.exitCode = runCodeowners(policy, check);
     });

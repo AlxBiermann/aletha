@@ -8,6 +8,11 @@ import type { Policy } from "./policy.ts";
 // file names. `protectedPaths` matching ignores case: on a case-insensitive checkout `Tools/x` is
 // the file `tools/x`. `agentPaths` matching is case sensitive, as CODEOWNERS is, so a case variant
 // such as `Packages/x` lies outside the allowlist (`fixtures/protected-paths/agent-paths.json`).
+//
+// The two differ for one class, which `unownedProtectedFiles` names: a case variant of a protected
+// name inside `agentPaths` (`packages/x/Scripts/a.mjs`, `docs/x/agents.md`). `humanMergeFiles`
+// asks for a human, but CODEOWNERS owns only the pattern's own case, so nobody owns the file and
+// code-owner review does not apply. `aletha gate codeowners --check` refuses such a file (#141).
 
 /** A file that needs a human merge: the first protected pattern it matches, or `OUTSIDE_AGENT_PATHS`. */
 export interface ProtectedFile {
@@ -107,6 +112,40 @@ export function humanMergeFiles(
     else if (agentPaths !== undefined && firstMatch(file, agentPaths, true) === undefined) {
       hits.push({ file, pattern: OUTSIDE_AGENT_PATHS });
     }
+  }
+  return hits;
+}
+
+/**
+ * `file` with the two non-ASCII letters that Unicode case folding maps to an ASCII letter written
+ * as that letter: U+017F (long s) and U+212A (Kelvin sign). A case-insensitive file system that
+ * folds by Unicode (APFS does) opens `tsconfig.json` for `t\u017fconfig.json`, while a regular
+ * expression's `i` flag without `u` keeps the two apart.
+ */
+function asciiFolded(file: string): string {
+  return file.replaceAll("\u017f", "s").replaceAll("\u212a", "k");
+}
+
+/**
+ * The `files` nobody owns in the rendered CODEOWNERS although they carry a protected name, in
+ * input order, each with the first `protectedPaths` pattern it matches with case ignored. A file
+ * is one when all three hold: an `agentPaths` pattern matches it (case sensitive, so CODEOWNERS
+ * leaves it unowned), no `protectedPaths` pattern matches it case-sensitively (so no line owns it
+ * again), and a `protectedPaths` pattern matches it with case ignored. Case is ignored at least
+ * as widely as `humanMergeFiles` does (the same matcher, after `asciiFolded`), so every file that
+ * needs a human by that verdict and is unowned is listed. Without `agentPaths`: none.
+ */
+export function unownedProtectedFiles(
+  files: readonly string[],
+  policy: Pick<Policy, "protectedPaths" | "agentPaths">,
+): ProtectedFile[] {
+  const { protectedPaths, agentPaths } = policy;
+  if (agentPaths === undefined) return [];
+  const hits: ProtectedFile[] = [];
+  for (const file of matchingFiles(files, agentPaths)) {
+    if (firstMatch(file, protectedPaths, true) !== undefined) continue;
+    const pattern = firstMatch(asciiFolded(file), protectedPaths, false);
+    if (pattern !== undefined) hits.push({ file, pattern });
   }
   return hits;
 }

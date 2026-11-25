@@ -9,13 +9,21 @@
 // again; the last matching line wins. GitHub reads it from the PR's base branch and skips invalid
 // lines, so it is generated and checked rather than hand-edited.
 //
+// CODEOWNERS paths are case sensitive, the policy's `protectedPaths` matching is not. A case
+// variant of a protected name inside `agentPaths` (`packages/x/Scripts/a.mjs`) therefore needs a
+// human by `humanMergeFiles` and is owned by nobody; no rendering can list every casing, so the
+// check refuses a tree that holds such a file (#141, `unownedProtectedLines`).
+//
 // CLI: node tools/gate/checks/codeowners.mjs [--write]
 //   no flag: check the file (exit 1 naming the first differing line)
 //   --write: regenerate the file from the policy
 import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { committablePaths } from "../../lib/git.mjs";
+import { firstMatch } from "../../lib/glob.mjs";
 import { POLICY_FILE, loadPolicy } from "../../lib/policy.mjs";
 import { ROOT } from "../../lib/sh.mjs";
+import { displayName, outsideAgentPaths } from "./protected-paths.mjs";
 
 /** The generated file, relative to the repo root: the first place GitHub looks. */
 export const CODEOWNERS_FILE = ".github/CODEOWNERS";
@@ -138,20 +146,68 @@ function actualText(root) {
   }
 }
 
-/** Gate check: `{ status: "pass" }`, or `{ status: "fail", output }` naming the first difference. */
+/** What follows `<file> ← <pattern>` on a hit line; `aletha gate codeowners --check` prints the same. */
+const UNOWNED =
+  "a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths";
+
+/**
+ * One line per file of `files` that nobody owns in the rendered CODEOWNERS although it carries a
+ * protected name, in input order: an `agentPaths` pattern matches it (case sensitive, so the file
+ * is unowned), no `protectedPaths` pattern matches it case-sensitively (so no line owns it again),
+ * and one matches it with case ignored (so `humanMergeFiles` asks for a human). Case is ignored as
+ * `humanMergeFiles` ignores it, and also for U+017F (long s) and U+212A (Kelvin sign), the two
+ * non-ASCII letters Unicode case folding maps to an ASCII letter: a file system that folds by
+ * Unicode (APFS) opens `tsconfig.json` for `t\u017fconfig.json`. Without `agentPaths`: none. The
+ * product's `unownedProtectedFiles` (packages/core) gives the same files and patterns;
+ * `fixtures/codeowners/unowned.json` pins the lines of both.
+ */
+export function unownedProtectedLines(files, policy) {
+  const { protectedPaths, agentPaths } = policy;
+  if (agentPaths === undefined) return [];
+  const lines = [];
+  for (const file of files) {
+    if (outsideAgentPaths(file, agentPaths)) continue;
+    if (firstMatch(file, protectedPaths, { caseSensitive: true }) !== null) continue;
+    const folded = file.replaceAll("\u017f", "s").replaceAll("\u212a", "k");
+    const pattern = firstMatch(folded, protectedPaths);
+    if (pattern !== null) lines.push(`${displayName(file)} ← ${pattern}: ${UNOWNED}`);
+  }
+  return lines;
+}
+
+/** The unowned-file lines of the tree at `root`, or `{ error }` when git cannot list its files. */
+function unownedInTree(root) {
+  try {
+    return { lines: unownedProtectedLines(committablePaths(root), loadPolicy(root)) };
+  } catch (error) {
+    const reason = error.message.split("\n")[0];
+    return { error: `cannot list the tree's files (${reason}); run it in the repository` };
+  }
+}
+
+/**
+ * Gate check: `{ status: "pass" }`, or `{ status: "fail", output }` naming the first difference
+ * between the file and the rendering or, when they are equal, every file the rendering leaves
+ * unowned although it carries a protected name.
+ */
 export function check(root = ROOT) {
   const expected = expectedText(root);
   if (expected.error !== undefined) return { status: "fail", output: expected.error };
   const actual = actualText(root);
   if (actual.error !== undefined) return { status: "fail", output: actual.error };
   const difference = codeownersDifference(expected.text, actual.text);
-  if (difference === null) return { status: "pass" };
-  const output = [
-    `${CODEOWNERS_FILE} differs from the rendering of ${POLICY_FILE} at line ${difference.line}`,
-    `  expected: ${shownLine(difference.expected)}`,
-    `  found:    ${shownLine(difference.actual)}`,
-  ];
-  return { status: "fail", output: output.join("\n") };
+  if (difference !== null) {
+    const output = [
+      `${CODEOWNERS_FILE} differs from the rendering of ${POLICY_FILE} at line ${difference.line}`,
+      `  expected: ${shownLine(difference.expected)}`,
+      `  found:    ${shownLine(difference.actual)}`,
+    ];
+    return { status: "fail", output: output.join("\n") };
+  }
+  const unowned = unownedInTree(root);
+  if (unowned.error !== undefined) return { status: "fail", output: unowned.error };
+  if (unowned.lines.length > 0) return { status: "fail", output: unowned.lines.join("\n") };
+  return { status: "pass" };
 }
 
 /**

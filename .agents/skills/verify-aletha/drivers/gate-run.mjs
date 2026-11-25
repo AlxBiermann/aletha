@@ -220,11 +220,15 @@ const SELF_HOST_FILES = [
 const SELF_HOST = ["gate", "run", "--config", "builtins-self-host.json"];
 const SELF_HOST_GREEN = "✔ corrections\n✔ skills\n✔ codeowners\n\ngate: GREEN\n";
 
-/** Copies this repo's skills, queue, policy and CODEOWNERS into `dir`. */
+/**
+ * Copies this repo's skills, queue, policy and CODEOWNERS into `dir` and makes it a git work
+ * tree: `gate codeowners --check` lists the tree's files with git.
+ */
 function copySelfHost(dir) {
   for (const file of SELF_HOST_FILES) {
     cpSync(join(ROOT, file), join(dir, file), { recursive: true });
   }
+  git(["init", "-q"], dir);
 }
 
 /** A queue line that is no JSON, a skill named unlike its folder, a hand-edited CODEOWNERS. */

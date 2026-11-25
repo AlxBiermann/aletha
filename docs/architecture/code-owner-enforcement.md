@@ -8,9 +8,18 @@
   file that needs a human is owned by `@<codeOwner>` in the base branch's CODEOWNERS
   (`gate:codeowners`), and the bot is no code owner, so its approval only fills the count of a PR
   whose every file is unowned: the control is CODEOWNERS, the job only keeps agent-path PRs
-  automatic. The exception is a case variant of a protected name inside `agentPaths`
-  (`packages/x/Scripts/a`): it needs a human but is unowned (CODEOWNERS matches case-sensitively),
-  so only the job's refusal and withdrawal hold it. Why one approval and not zero: whether
+  automatic. One class would be unowned: a case variant of a protected name inside `agentPaths`
+  (`packages/x/Scripts/a.mjs`, `docs/x/agents.md`) needs a human but no CODEOWNERS line owns it
+  (CODEOWNERS matches case-sensitively, and no rendering can list every casing). Since #141
+  `gate:codeowners` refuses a tree that holds such a file, one line per file naming the protected
+  pattern and the fix (rename it to the pattern's case or move it out of `agentPaths`), so the
+  required check `gate` is red and the PR is not mergeable; `aletha gate codeowners --check`
+  applies the same rule over `git ls-files -co --exclude-standard`
+  (`fixtures/codeowners/unowned.json` pins the lines of both). Case is ignored as
+  `humanMergeFiles` ignores it and also for the long s (U+017F) and the Kelvin sign (U+212A),
+  the two non-ASCII letters that Unicode case folding maps to an ASCII letter and that APFS opens
+  as `s` and `k`. A variant outside `agentPaths` (`Tools/x`) is owned by `*` and is accepted.
+  Why one approval and not zero: whether
   code-owner review blocks anything with zero required approvals is undocumented, and one report
   saw code-owned PRs merge with zero
   ([Decepticon ADR 0012](https://github.com/BitterSecurity/Decepticon/blob/main/docs/adr/0012-retire-codeowners-merge-gate.md)).
@@ -47,14 +56,15 @@
     approves and withdraws nothing: a push that changed the diff already dismissed approvals of
     older heads, but a bot approval carried over by a merge of `main` stands; a file that the
     merged `main` newly protects is owned in `main`'s CODEOWNERS too (`gate:codeowners`), so the
-    code-owner review still holds the PR (not the case variant above, which no CODEOWNERS line
-    owns).
+    code-owner review still holds the PR (a case variant inside `agentPaths`, which no
+    CODEOWNERS line owns, is red in `gate:codeowners` instead).
   - **Who can forge it.** A PR that edits the workflow, `.aletha/policy.json`, `tools/` or any
     `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
     it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
     with `pull-requests: write` approves as the same bot once the setting is on, so whoever can
     push a workflow file to any branch can forge a bot approval; it fills only the count, which
-    matters only for the case-variant exception (#141). Since #130 agents act as the App,
+    would matter only for the unowned case variant, and `gate:codeowners` refuses that class
+    (#141). Since #130 agents act as the App,
     which can neither merge past the review requirement, edit the ruleset or the Actions
     setting, nor approve a PR it authored. At tier convention the owner's token stays reachable
     to a session that bypasses the launcher on purpose ([Still exposed](base-judges-pr.md)): with it an agent can

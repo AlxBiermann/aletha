@@ -261,7 +261,12 @@ export {
 export type { SummaryColumn, SummaryInput, SummaryRow, SummarySpec } from "./metrics-summary.ts";
 export { PolicyError, parsePolicy } from "./policy.ts";
 export type { Policy } from "./policy.ts";
-export { OUTSIDE_AGENT_PATHS, humanMergeFiles, protectedFiles } from "./policy-paths.ts";
+export {
+  OUTSIDE_AGENT_PATHS,
+  humanMergeFiles,
+  protectedFiles,
+  unownedProtectedFiles,
+} from "./policy-paths.ts";
 export type { ProtectedFile } from "./policy-paths.ts";
 export { ReviewError, parseReviewRecord, reviewRecordGlobs } from "./review.ts";
 export * from "./skill.ts";
