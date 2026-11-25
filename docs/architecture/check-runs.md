@@ -34,23 +34,29 @@ them as check runs (`aletha gate publish`) and the workflow that does it (`aleth
   written, and with it the report, stderr and the exit code are byte for byte the same.
 - **What the file binds the verdict to.** `head` is the commit that was judged: `HEAD` of the git
   work tree whose top level is the judged tree (`--root`, else the working directory), read
-  without the caller's `GIT_DIR` and its kin. It is `null` when the judged tree is no work tree,
-  has no commit, or lies below a work tree's top level: the commit of a repository around the
-  judged directory is not the commit of what was judged, and a reader that publishes for a commit
-  must refuse `null`. `config` is the path as given and the sha256 of the bytes that were parsed,
-  so a reader can tell that the verdict was reached with the default branch's config and not with
-  one from the pull request.
-- **No stale and no half file.** An existing `<file>` is removed before anything else, so a run
-  that is refused (an invalid config, an unknown `--only` id, a missing directory for the file)
-  leaves none: a later step can never read the verdict of an earlier run. The file is written to
-  a temporary name beside it and renamed. `<file>` resolves against the working directory, the
-  judge, never against `--root`: the judged tree cannot be where its own verdict lands.
+  before the first fix or check, so nothing the run starts moves it, and without the caller's
+  `GIT_DIR` and its kin. It is `null` when the judged tree is no work tree, has no commit, or
+  lies below a work tree's top level: the commit of a repository around the judged directory is
+  not the commit of what was judged, and a reader that publishes for a commit must refuse `null`.
+  The runner does not look for uncommitted changes: whoever publishes the file for a commit
+  judges a clean checkout of it, which a CI job's checkout is. `config` is the path as given and
+  the sha256 of the bytes that were parsed, so a reader can tell that the verdict was reached
+  with the default branch's config and not with one from the pull request.
+- **No stale and no half file.** An existing `<file>` is removed before anything else, also
+  before the flags are read, so a run that is refused (an invalid config, an unknown `--only` id
+  or `--phase`, a bad `--budget`, a missing directory for the file) leaves none: a later step can
+  never read the verdict of an earlier run. The gate config itself is refused as `<file>`. The
+  file is written to a new file with a random name beside it and renamed, so a reader sees no
+  file or the whole one, and a link a check left at the name is replaced, never written through.
+  `<file>` resolves against the working directory, the judge, never against `--root`: under
+  `--root` the judged tree is not where its own verdict lands.
 - **A reader recomputes.** `parseGateResult` is a strict schema, and it refuses a file whose
   stored `green` or group conclusions differ from what the file's own `checks`, `groups[].checks`
-  and `groups[].missing` imply, a group order other than `GATE_GROUPS`, and a check with a result
-  that its group does not list. The publishing command reads the file through it, so a file
-  edited between the run and the publication is refused where its parts disagree. It is no
-  signature: whoever can write the file can write a consistent one, so the run and the
-  publication belong in the same job.
+  and `groups[].missing` imply, a group order other than `GATE_GROUPS`, a check with a result
+  that its group does not list, a check of a group with neither a result nor a `missing` entry,
+  and an id listed twice. The publishing command reads the file through it, so a file edited
+  between the run and the publication is refused where its parts disagree. It is no signature:
+  whoever can write the file can write a consistent one, so the run and the publication belong
+  in the same job.
 
 Feature map `gate-run`.

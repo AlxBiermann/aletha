@@ -223,17 +223,37 @@ describe("parseGateResult", () => {
     ).toEqual(["groups.2.conclusion: must be neutral, as its checks imply"]);
   });
 
-  it("refuses success for a group with a missing check or one without a result", () => {
-    const partial = build([pass("lint")]);
-    const claimed = structuredClone(partial);
+  it("refuses success for a group with a missing check", () => {
+    const claimed = build([pass("lint")]);
     Object.assign(claimed.groups[0] ?? {}, { conclusion: "success" });
     expect(issuesOf(claimed)).toEqual([
       "groups.0.conclusion: must be failure, as its checks imply",
     ]);
-    // `ratchet` neither has a result nor is listed as missing: still not judged.
-    Object.assign(claimed.groups[0] ?? {}, { missing: [] });
-    expect(issuesOf(claimed)).toEqual([
+  });
+
+  it("refuses a check of a group that neither has a result nor is under missing", () => {
+    const dropped = build([pass("lint")]);
+    Object.assign(dropped.groups[0] ?? {}, { missing: [] });
+    expect(issuesOf(dropped)).toEqual([
+      "groups.0.checks: ratchet has no result in checks and is not under missing",
+    ]);
+    // Claiming success on top is refused as well: a check without a result was not judged.
+    Object.assign(dropped.groups[0] ?? {}, { conclusion: "success" });
+    expect(issuesOf(dropped)).toEqual([
+      "groups.0.checks: ratchet has no result in checks and is not under missing",
       "groups.0.conclusion: must be failure, as its checks imply",
+    ]);
+  });
+
+  it("refuses an id listed twice in a group's checks or missing", () => {
+    const twice = build([pass("lint")]);
+    Object.assign(twice.groups[0] ?? {}, {
+      checks: ["lint", "ratchet", "lint"],
+      missing: ["ratchet", "ratchet"],
+    });
+    expect(issuesOf(twice)).toEqual([
+      "groups.0.checks: lint is listed twice",
+      "groups.0.missing: ratchet is listed twice",
     ]);
   });
 

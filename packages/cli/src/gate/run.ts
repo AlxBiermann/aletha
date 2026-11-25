@@ -17,7 +17,7 @@ import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
-import { openResults, writeResults } from "./run-result.ts";
+import { judgedHead, openResults, writeResults } from "./run-result.ts";
 
 export interface GateRunOptions {
   /**
@@ -294,7 +294,7 @@ export async function runGate(
 ): Promise<GateRunResult> {
   const judge = resolve(options.cwd ?? process.cwd());
   // First of all: whatever refuses the run below, no results file of an earlier run stays.
-  const sink = openResults(options.results, judge);
+  const sink = openResults(options.results, judge, configPath);
   refuseFixWithRoot(options);
   const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
@@ -307,12 +307,14 @@ export async function runGate(
   // Set over any inherited value: a check must not trust an ALETHA_GATE_* the caller passed on.
   const checkEnv = { ...env, ALETHA_GATE_ROOT: tree, ALETHA_GATE_JUDGE: judge };
   const clock = options.clock ?? (() => performance.now());
+  // Before the first fix or check: nothing the run starts moves the commit the file names.
+  const head = judgedHead(sink, tree, env);
   // The budget starts here: with the first fix under `fix`, else with the first check.
   const deadline = performance.now() + budgetSeconds * 1000;
   const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
   const fixes = options.fix === true ? await runFixes(checks, context) : undefined;
   const results = await runChecks(checks, plan, context, fixes?.hung);
-  const judged = { tree, env, config: { path: configPath, sha256 }, checks: config.checks };
+  const judged = { head, config: { path: configPath, sha256 }, checks: config.checks };
   writeResults(sink, judged, results);
   return resultOf(results, options.durations === true, fixes);
 }
@@ -377,6 +379,8 @@ const NO_FIXES = "gate: --fix: no selected check has an autofix command; nothing
 /** `aletha gate run`: prints the report (or the refusal on stderr); returns the exit code. */
 async function runCommand(flags: RunFlags): Promise<number> {
   try {
+    // Before the flags are read: a run refused for a bad --phase or --budget leaves no file either.
+    openResults(flags.results, process.cwd(), flags.config);
     const { report, green, fixes } = await runGate(flags.config, optionsOf(flags));
     if (fixes === 0) console.error(NO_FIXES);
     console.log(report);

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -185,6 +186,30 @@ describe("runGate with results", () => {
     expect(conclusions(result)[0]).toBe("aletha/guardrails=success");
   });
 
+  it("--phase: a grouped check the phase leaves out is missing and makes its group red", async () => {
+    const checks = [
+      { id: "lint", phase: "static", group: "guardrails", run: GREEN },
+      { id: "test", run: GREEN },
+    ];
+    const dir = fresh("phase-out", checks);
+    const run = await runGate("gate.json", {
+      cwd: dir,
+      env: ENV,
+      phase: "exec",
+      results: "result.json",
+    });
+    expect(run.green).toBe(true);
+    const result = resultsAt(join(dir, "result.json"));
+    expect(result.checks.map((check) => check.id)).toEqual(["test"]);
+    expect(result.groups[0]).toEqual({
+      group: "guardrails",
+      name: "aletha/guardrails",
+      conclusion: "failure",
+      checks: ["lint"],
+      missing: ["lint"],
+    });
+  });
+
   it("--changed: a check skipped for no changed files makes its group red; the gate stays green", async () => {
     const dir = fresh("changed", [
       { id: "lint", phase: "static", group: "guardrails", run: GREEN, files: ["**/*.ts"] },
@@ -265,6 +290,42 @@ describe("runGate with results", () => {
     expect(resultsAt(join(judge, "result.json")).head).toBe(treeHead);
   });
 
+  it("names the commit the run started on, also when a check commits", async () => {
+    const dir = fresh("head-moves", [{ id: "commits", run: "git commit -q --allow-empty -m x" }]);
+    const before = commitAll(dir);
+    const run = await runGate("gate.json", { cwd: dir, env: ENV, results: "result.json" });
+    expect(run.green).toBe(true);
+    expect(git(dir, "rev-parse", "HEAD")).not.toBe(before);
+    expect(resultsAt(join(dir, "result.json")).head).toBe(before);
+  });
+
+  it("replaces a link a check left at the name by rename and never writes through it", async () => {
+    const dir = fresh("link", [{ id: "plants", run: "ln -s victim.txt result.json" }]);
+    writeFileSync(join(dir, "victim.txt"), "untouched\n");
+    await runGate("gate.json", { cwd: dir, env: ENV, results: "result.json" });
+    expect(readFileSync(join(dir, "victim.txt"), "utf8")).toBe("untouched\n");
+    expect(lstatSync(join(dir, "result.json")).isFile()).toBe(true);
+    expect(resultsAt(join(dir, "result.json")).green).toBe(true);
+    expect(readdirSync(dir).sort()).toEqual(["gate.json", "result.json", "victim.txt"]);
+  });
+
+  it("refuses when the file cannot be written after the checks, and leaves no temporary file", async () => {
+    const dir = fresh("unwritable", [{ id: "plants", run: "mkdir result.json" }]);
+    expect(await refusalOf(dir, { results: "result.json" })).toMatch(
+      /^gate: --results result\.json: cannot be written \(\w+\)$/,
+    );
+    expect(readdirSync(dir).sort()).toEqual(["gate.json", "result.json"]);
+    expect(readdirSync(join(dir, "result.json"))).toEqual([]);
+  });
+
+  it("refuses the gate config as the results file and keeps the config", async () => {
+    const dir = fresh("config-as-results");
+    expect(await refusalOf(dir, { results: "./gate.json" })).toBe(
+      "gate: --results ./gate.json: is the gate config; name another file",
+    );
+    expect(existsSync(join(dir, "gate.json"))).toBe(true);
+  });
+
   it("a missing directory is refused before a check runs", async () => {
     const dir = fresh("no-directory", [{ id: "marker", run: "echo ran > ran.txt" }]);
     expect(await refusalOf(dir, { results: "out/result.json" })).toBe(
@@ -331,6 +392,21 @@ describe("aletha gate run --results", () => {
       stdout: "",
       stderr: "gate: no config at none.json; create it or pass --config\n",
     });
+    expect(existsSync(join(dir, "result.json"))).toBe(false);
+  });
+
+  it.each([
+    ["an unknown --phase", ["--phase", "bogus"], 'unknown phase "bogus"; valid: static, exec\n'],
+    [
+      "a bad --budget",
+      ["--budget", "0"],
+      'gate: --budget must be a whole number of seconds, at least 1, not "0"\n',
+    ],
+  ])("a run refused for %s leaves no file, also not an older one", (label, flags, stderr) => {
+    const dir = fresh(`cli-${label.replaceAll(/[^a-z]/g, "")}`);
+    writeFileSync(join(dir, "result.json"), "stale\n");
+    const refused = gateRun(["--config", "gate.json", ...flags, "--results", "result.json"], dir);
+    expect(refused).toEqual({ code: 1, stdout: "", stderr });
     expect(existsSync(join(dir, "result.json"))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CORRECTIONS_PATH } from "./correction.ts";
-import { GATE_GROUPS } from "./gate-group.ts";
+import { gateGroupSchema } from "./gate-group.ts";
 import type { GateGroup } from "./gate-group.ts";
 import { matchingFiles } from "./policy-paths.ts";
 import { stopConfigSchema } from "./stop-guard.ts";
@@ -252,7 +252,7 @@ const checkSchema = z
     // Whether a `run` check only reads the tree (`static`) or runs its code (`exec`, the default).
     phase: z.enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
     // The published result (`aletha/<group>`) the check counts for; only on a static check.
-    group: z.enum(GATE_GROUPS, { error: `must be one of ${GATE_GROUPS.join(", ")}` }).optional(),
+    group: gateGroupSchema.optional(),
   })
   .superRefine((check, ctx) => {
     for (const [key, message] of checkIssues(check)) {

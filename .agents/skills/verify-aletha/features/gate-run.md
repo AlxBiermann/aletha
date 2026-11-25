@@ -220,18 +220,21 @@ status: verified
 - `--results <file>` also writes the run as JSON (`packages/cli/src/gate/run-result.ts`; schema,
   builder and the reader `parseGateResult` in `packages/core/src/gate-result.ts`; `runGate` takes
   it as `results`). `<file>` resolves against the working directory, never against `--root`. An
-  existing `<file>` is removed before anything else, so a refused run leaves no file, also not an
-  older one; refused before a check runs: an empty name (`gate: --results needs a file`), a
-  `<file>` that cannot be removed, such as a directory
-  (`gate: --results <file>: cannot be replaced (<code>)`), and a missing directory
-  (`gate: --results <file>: its directory does not exist`). After the checks, green or red, the
-  file is written through a temporary file beside it and a rename; the report, stderr and the exit
-  code stay as without the flag. A file that cannot be written then ends the run with
-  `gate: --results <file>: cannot be written (<code>)` and exit 1, without the report. Content, keys
-  in this order, two spaces, a final newline: `schema` (1); `head`, the commit of the judged tree
-  (`HEAD` of the git work tree whose top level is the `--root` directory, else the working
-  directory; read without the caller's `GIT_DIR` and its kin), `null` when that is no work tree, has no
-  commit or lies below a work tree's top level; `config` with `path` (`--config` as given) and
+  existing `<file>` is removed before anything else, also before the flags are read, so a refused
+  run (an invalid config, an unknown `--phase`, a bad `--budget`, …) leaves no file, also not an
+  older one; refused before a check runs: an empty name (`gate: --results needs a file`), the gate
+  config itself (`gate: --results <file>: is the gate config; name another file`), a `<file>` that
+  cannot be removed, such as a directory (`gate: --results <file>: cannot be replaced (<code>)`),
+  and a missing directory (`gate: --results <file>: its directory does not exist`). After the
+  checks, green or red, the file is written to a new file `<file>.<random>.tmp` beside it and
+  renamed, so a file or link a check left at the name is replaced and never written through; the
+  report, stderr and the exit code stay as without the flag. A file that cannot be written then
+  ends the run with `gate: --results <file>: cannot be written (<code>)` and exit 1, without the
+  report. Content, keys in this order, two spaces, a final newline: `schema` (1); `head`, the
+  commit of the judged tree (`HEAD` of the git work tree whose top level is the `--root`
+  directory, else the working directory; read before the first fix or check and without the
+  caller's `GIT_DIR` and its kin; uncommitted changes are not seen), `null` when that is no work
+  tree, has no commit or lies below a work tree's top level; `config` with `path` (`--config` as given) and
   `sha256` (of the bytes that were parsed); `green`; `checks`, one entry per selected check in
   file order with `id`, `status` (`pass`, `skip`, `fail`), `seconds` (to the millisecond), `group`
   when it has one, `reason` for a skip and `lines` for a red check (the lines the report prints
@@ -241,8 +244,10 @@ status: verified
   `success` only when every one of its checks ran green, else `failure`: one is red (also one the
   budget left unrun), missing (`--only`, `--phase`) or skipped (`--changed` found none of its
   files changed). The gate's own exit code still counts a skip as green. `parseGateResult` refuses
-  an unknown key, a missing group or another order, and a stored `green` or `conclusion` that the
-  file's own checks do not imply, each as `<key.path>: <message>` in a `GateResultError`.
+  an unknown key, a missing group or another order, a stored `green` or `conclusion` that the
+  file's own checks do not imply, a check with a result that its group does not list, a check of
+  a group with neither a result nor a `missing` entry, and an id listed twice, each as
+  `<key.path>: <message>` in a `GateResultError`.
 
 ## How to get to it (user POV)
 

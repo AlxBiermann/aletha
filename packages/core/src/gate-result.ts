@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { GateCheck } from "./gate-config.ts";
-import { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
+import { GATE_GROUPS, gateGroupName, gateGroupSchema, groupConclusion } from "./gate-group.ts";
 import type { GateGroup, MemberStatus } from "./gate-group.ts";
 
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "expected a kebab-case id (a-z, 0-9, -)");
 const seconds = z.number().nonnegative("must not be negative");
-const group = z.enum(GATE_GROUPS, { error: `must be one of ${GATE_GROUPS.join(", ")}` });
+const group = gateGroupSchema;
 
 /** One selected check of the run; the keys after `seconds` depend on `status`. */
 const checkSchema = z.discriminatedUnion(
@@ -60,7 +60,32 @@ function memberStatus(
   return checks.find((check) => check.id === member && check.group === entry.group)?.status;
 }
 
-/** The problems of the group entry at `index`: its place, name, `missing` and conclusion. */
+/**
+ * The problems of a group entry's two lists, which the writer never produces: an id listed twice,
+ * a `missing` id that is no check of the group, and a check that neither has a result nor is
+ * under `missing`.
+ */
+function listIssues(entry: ResultGroup, index: number, checks: readonly ResultCheck[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const key of ["checks", "missing"] as const) {
+    const ids = entry[key];
+    const twice = ids.find((member, at) => ids.indexOf(member) !== at);
+    if (twice !== undefined) issues.push([["groups", index, key], `${twice} is listed twice`]);
+  }
+  for (const member of entry.missing) {
+    if (entry.checks.includes(member)) continue;
+    issues.push([["groups", index, "missing"], `${member} is not among the group's checks`]);
+  }
+  for (const member of entry.checks) {
+    if (entry.missing.includes(member)) continue;
+    if (memberStatus(member, entry, checks) !== undefined) continue;
+    const message = `${member} has no result in checks and is not under missing`;
+    issues.push([["groups", index, "checks"], message]);
+  }
+  return issues;
+}
+
+/** The problems of the group entry at `index`: its place, name, lists and conclusion. */
 function groupIssues(entry: ResultGroup, index: number, checks: readonly ResultCheck[]): Issue[] {
   const issues: Issue[] = [];
   const expected = GATE_GROUPS[index];
@@ -70,10 +95,7 @@ function groupIssues(entry: ResultGroup, index: number, checks: readonly ResultC
   if (entry.name !== gateGroupName(entry.group)) {
     issues.push([["groups", index, "name"], `must be ${gateGroupName(entry.group)}`]);
   }
-  for (const member of entry.missing) {
-    if (entry.checks.includes(member)) continue;
-    issues.push([["groups", index, "missing"], `${member} is not among the group's checks`]);
-  }
+  issues.push(...listIssues(entry, index, checks));
   // The conclusion the entry's own lists and the run's checks imply.
   const implied = groupConclusion(
     entry.checks.map((member) => memberStatus(member, entry, checks)),

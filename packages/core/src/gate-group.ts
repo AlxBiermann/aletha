@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * The three results a gate publishes (PRD H-2), in the order they are listed everywhere. A check
  * of the gate config joins one with its `group` key; a check without it belongs to none and still
@@ -6,6 +8,11 @@
 export const GATE_GROUPS = ["guardrails", "evidence", "feature-map"] as const;
 
 export type GateGroup = (typeof GATE_GROUPS)[number];
+
+/** The `group` value as the gate config and the results file validate it. */
+export const gateGroupSchema = z.enum(GATE_GROUPS, {
+  error: `must be one of ${GATE_GROUPS.join(", ")}`,
+});
 
 /** The name a group is published under: `aletha/<group>`. */
 export function gateGroupName(group: GateGroup): string {
