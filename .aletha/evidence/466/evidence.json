@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 466,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The file is printed with both commands from the given CLI",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli \"node tools/vendor/aletha.mjs\" --install \"pnpm install --frozen-lockfile --ignore-scripts\"",
+      "expectExit": 0,
+      "expectOutput": "run: node tools/vendor/aletha\\.mjs gate run --phase static --root \\.\\./pr --results \"\\$RUNNER_TEMP/aletha-gate\\.json\"[\\s\\S]*run: node tools/vendor/aletha\\.mjs gate publish --results \"\\$RUNNER_TEMP/aletha-gate\\.json\" --sha \"\\$HEAD_SHA\"$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/466/P1.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    },
+    {
+      "id": "P2",
+      "claim": "An expression in an input is refused",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli 'node x.mjs ${{ github.token }}'",
+      "expectExit": 1,
+      "expectOutput": "^gate workflow: cli: must not contain \\$\\{\\{",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/466/P2.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    },
+    {
+      "id": "P3",
+      "claim": "A blank install command is refused",
+      "command": "node packages/cli/src/bin.ts gate workflow --cli \"node x.mjs\" --install \" \"",
+      "expectExit": 1,
+      "expectOutput": "^gate workflow: install: must not be blank$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/466/P3.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    },
+    {
+      "id": "P4",
+      "claim": "Renderer refusals and determinism, and the file as data",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts packages/cli/src/gate/workflow.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/466/P4.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    },
+    {
+      "id": "P5",
+      "claim": "The gate-workflow driver passes",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow",
+      "expectExit": 0,
+      "expectOutput": "^drive gate-workflow: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/466/P5.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/466/P6.txt",
+      "sourceHash": "83080f08e3dafa9ae36276a9fb9dab30b5949ee18992391ef51fdc3166f43650",
+      "changeHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d"
+    }
+  ]
+}

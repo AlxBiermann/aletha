@@ -1,0 +1,1 @@
+gate workflow: cli: must not contain ${{ (Actions would evaluate it inside the script)

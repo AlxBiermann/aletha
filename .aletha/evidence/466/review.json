@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "issue": 466,
+  "reviewer": "omp task subagent (Review466, Review466R2)",
+  "changedHash": "24aa9854c11a2f4ec7704513329a5e14c1630d5c7a9047990b29b580fa140c2d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 7,
+      "summary": "The doc (and the header comment at `packages/core/src/gate-workflow.ts:4-5`, \"the token reaches one step only\") presents the judge/publish step split as keeping the token from pull-request code, but all steps share one runner, so code from `pr/` started in the install or gate step can rewrite `base/` or append to `$GITHUB_PATH` and then runs inside the publishing step with `GITHUB_TOKEN` (`checks: write`); state under \"Still exposed\" that the split is no boundary against code from `pr/` and narrow the \"Where the token is\" wording, and file a ticket for a two-job shape where the publishing job never checks out or installs `pr/`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 13,
+      "summary": "\"Still exposed\" names only `eslint.config.js` and the lockfile and limits the forged-results case to a tool the gate step starts, but the `Install pr/` step already executes pull-request-controlled input (`.npmrc`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, `packageManager` in `package.json` through `corepack enable`, a tracked `node_modules`), and the rendered file has no counterpart to `gate.yml`'s \"Repo files, before install\" step; since the publishing step runs on `!cancelled()`, such code can write `$RUNNER_TEMP/aletha-gate.json` and fail, the gate step is skipped and green check runs are still published, so list these files as needing `protectedPaths`, and say that a step before the gate can forge the results file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 11,
+      "summary": "\"The gate step still judges it and decides the job's result\" contradicts #467, where `gate publish` exits 1 on a 403 so the job is red on every fork pull request even with a green gate (the summary correctly leaves this open); reword it to say the job's result on a fork is decided by #467, and note that Dependabot pull requests get the same read-only token.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-workflow.test.ts",
+      "line": 51,
+      "summary": "The quoting rules have rejecting cases only for a leading `\"`, `: `, ` #`, `true` and a trailing space, so dropping `:` from `/[: ]$/` (an `--install` ending in `:` would be invalid YAML) or widening `PLAIN_START` to another indicator would pass every test; add cases for a trailing colon and for leading `-`, `[`, `{`, `&`, `*`, `!`, `|`, `>`, `%`, `@`, a backtick and a digit, read back in `packages/cli/src/gate/workflow.test.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/workflow.test.ts",
+      "line": 165,
+      "summary": "\"No `${{` inside `run:`\" is asserted only for the two fixed inputs and relies on the renderer's refusal otherwise, and nothing asserts that the workflow has no top-level key beyond `name`, `on`, `permissions`, `jobs` (a top-level `env:` or `defaults:` would pass); assert the exact top-level key set.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 142,
+      "summary": "`cli` is concatenated into a shell line unchecked, so `--cli \"node x.mjs #\"` (or a trailing `||`, `;`, `\\`) renders a valid file whose gate and publishing steps run without their arguments (checked by rendering it: `run: 'node x.mjs # gate run …'`); this fails closed because no check runs are published, but note in the feature map's Gotchas that `--cli` must be a command prefix the arguments can follow, or refuse a `#` after a space in `cli`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 160,
+      "summary": "The exported type `GateWorkflowOptions` has no importer (checklist 14); drop the export or use it in `packages/cli/src/gate/workflow.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 11,
+      "summary": "The fix for finding 3 says a Dependabot pull request gets a read-only token \"whatever the workflow asks for\", but GitHub's documentation says the `permissions` key raises a Dependabot-triggered token, so the job-level `checks: write` applies and the check runs are published. Fix: drop Dependabot from the fork sentence, or say the read-only token is only its default and this file's `permissions` raises it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/466/summary.md",
+      "line": 25,
+      "summary": "The line \"On a pull request from a fork or from Dependabot the publishing step cannot create check runs\" repeats the same wrong claim to the owner (checklist item 16: claims more than the proofs or GitHub's documentation support). Fix: remove \"or from Dependabot\" and add Dependabot behaviour to \"Untested until merge\" as read from the documentation only.",
+      "resolution": "fixed"
+    }
+  ]
+}
