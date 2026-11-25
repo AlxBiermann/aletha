@@ -5,6 +5,7 @@ import { driveCommand } from "./drive.ts";
 import { hostCommand } from "./host.ts";
 import { lintCommand } from "./lint.ts";
 import { listCommand } from "./list.ts";
+import { newCommand } from "./new.ts";
 
 /** `aletha verify …`: checks and runs a generated `verify-<app>` skill (V-1). */
 export function verifyCommand(): Command {
@@ -15,5 +16,6 @@ export function verifyCommand(): Command {
     .addCommand(driveCommand())
     .addCommand(hostCommand(), { hidden: true })
     .addCommand(lintCommand())
-    .addCommand(listCommand());
+    .addCommand(listCommand())
+    .addCommand(newCommand());
 }
