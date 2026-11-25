@@ -1,0 +1,1 @@
+.trellis/corrections.jsonl:23: invalid JSON (Unexpected token 'o', "not json" is not valid JSON)

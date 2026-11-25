@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 391,
+  "hash": "6c4b5df2a909f6f16089db9381ef4fca0cdf336095d9cabe2af4ce67fa4f3e74",
+  "criteria": "- [ ] **P1** `pnpm promote --check` exits 0 and its output matches `^promote: tools/vendor/trellis\\.mjs is up to date`.\n- [ ] **P2** The bundle runs the three built-ins on this repo: `node tools/vendor/trellis.mjs gate run --config fixtures/gate/builtins-self-host.json` exits 0 and its output matches `^✔ corrections\\n✔ skills\\n✔ codeowners\\n\\ngate: GREEN$`.\n- [ ] **P3** The bundle's `correct check` refuses a bad line: `node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'printf \"not json\\n\" >> .trellis/corrections.jsonl && node tools/vendor/trellis.mjs correct check'` exits 1 (`--expect-exit 1`).\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-24",
+  "changes": []
+}
