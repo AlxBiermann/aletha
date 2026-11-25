@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PACKAGE_MANAGERS, detectRepo, detectionLines } from "./index.ts";
+import { PACKAGE_MANAGERS, detectRepo, detectionLines, onOneLine } from "./index.ts";
 import type { RepoDetection, RepoFacts } from "./index.ts";
 
 /** Facts of a root holding `entries` and a `package.json` with the content `json`. */
@@ -73,10 +73,19 @@ describe("detectRepo: package manager", () => {
     ["bun@1.3.2", "bun"],
     ["pnpm", "pnpm"],
   ])("the packageManager field %s gives %s", (field, manager) => {
-    expect(detected(facts({ packageManager: field })).packageManager).toEqual({
+    expect(detected(facts({ packageManager: field })).packageManager).toMatchObject({
       value: manager,
       fact: `packageManager ${field}`,
     });
+  });
+
+  it.each([
+    ["yarn@1.22.22", "1.22.22"],
+    ["yarn@4.12.0+sha512.0123abcd", "4.12.0"],
+    ["pnpm", null],
+    ["pnpm@", null],
+  ])("keeps the version of the field %s: %s", (field, version) => {
+    expect(detected(facts({ packageManager: field })).packageManager.version).toBe(version);
   });
 
   it.each([
@@ -90,6 +99,7 @@ describe("detectRepo: package manager", () => {
     expect(detected(facts({}, ["src", lockfile])).packageManager).toEqual({
       value: manager,
       fact: lockfile,
+      version: null,
     });
   });
 
@@ -104,6 +114,7 @@ describe("detectRepo: package manager", () => {
     expect(detected(facts({}, ["bun.lockb", "bun.lock"])).packageManager).toEqual({
       value: "bun",
       fact: "bun.lock",
+      version: null,
     });
   });
 
@@ -111,6 +122,7 @@ describe("detectRepo: package manager", () => {
     expect(detected(facts({})).packageManager).toEqual({
       value: "npm",
       fact: "no packageManager field, no lockfile",
+      version: null,
     });
   });
 
@@ -248,7 +260,7 @@ describe("detectRepo: problems", () => {
     ]);
   });
 
-  it.each(["deno@2.5.0", "PNPM@11.25.0", "", "@11.25.0"])(
+  it.each(["deno@2.5.0", "PNPM@11.25.0", "@11.25.0"])(
     "refuses the packageManager value %j of a manager the table does not know",
     (field) => {
       expect(problems(facts({ packageManager: field }, ["pnpm-lock.yaml"]))).toEqual([
@@ -257,13 +269,61 @@ describe("detectRepo: problems", () => {
     },
   );
 
-  it("refuses keys of the wrong type, naming each key", () => {
-    const json = { packageManager: 11, dependencies: ["next"], devDependencies: "vite" };
+  it.each([
+    ["a number", 11],
+    ["an empty string", ""],
+    ["a space", "pnpm @11.25.0"],
+    ["a line break and an escape sequence", "pnpm@1\nci: github-actions (x)\u001b[31m"],
+    ["a character outside ASCII", "pnpm@11.25.0\u202e"],
+  ])("refuses a packageManager that holds %s, without printing it", (_name, field) => {
+    expect(problems(facts({ packageManager: field }))).toEqual([
+      "package.json: packageManager: expected a name and version such as pnpm@11.25.0, in printable characters without spaces, or no such key",
+    ]);
+  });
+
+  it("refuses dependency lists of the wrong type, naming each key", () => {
+    const json = { dependencies: ["next"], devDependencies: "vite" };
     expect(problems(facts(json))).toEqual([
-      "package.json: packageManager: expected a string such as pnpm@11.25.0, or no such key",
       "package.json: dependencies: expected an object of package names",
       "package.json: devDependencies: expected an object of package names",
     ]);
+  });
+
+  it("refuses a workflow file whose name does not print on one line, the name escaped", () => {
+    const names = ["ci.yml", "a\nharness: omp.yml", "b\u001b[31m.yaml", "notes\n.txt"];
+    expect(problems(facts({}, [".github"], names))).toEqual([
+      '.github/workflows: the file name "a\\u{a}harness: omp.yml" holds a control character or a line break: rename the file',
+      '.github/workflows: the file name "b\\u{1b}[31m.yaml" holds a control character or a line break: rename the file',
+    ]);
+  });
+
+  it("reports the problems of manifest and workflow names together", () => {
+    const input = { entries: [".github"], workflows: ["a\u2028.yml"], packageJson: null };
+    expect(problems(input)).toHaveLength(2);
+    expect(problems(facts({ packageManager: "deno@2.5.0" }, [], ["a\u0085.yml"]))).toHaveLength(2);
+  });
+
+  it("prints nothing of a hostile repository that breaks a line", () => {
+    const hostile = ["a\rb.yml", "pnpm@1\n", "\u001b[2J"];
+    const results = [
+      detectRepo(facts({ packageManager: hostile[1] }, hostile, hostile)),
+      detectRepo(facts({ packageManager: "deno@\t1" }, hostile, hostile)),
+      detectRepo(facts({ dependencies: { [hostile[2] ?? ""]: "1" } }, hostile, ["ok.yml"])),
+    ];
+    const lines = results.flatMap((result) =>
+      "problems" in result ? result.problems : detectionLines(result.detection),
+    );
+    expect(lines).toHaveLength(2 + 2 + 5);
+    for (const line of lines) expect(line).toBe(onOneLine(line));
+  });
+});
+
+describe("onOneLine", () => {
+  it("shows control characters and line breaks as escapes and leaves other text alone", () => {
+    expect(onOneLine("a\nb\r\u001b[31m\u0085\u2028\u2029\u007f")).toBe(
+      "a\\u{a}b\\u{d}\\u{1b}[31m\\u{85}\\u{2028}\\u{2029}\\u{7f}",
+    );
+    expect(onOneLine("ci.yml (ä, 日本) \\u{a}")).toBe("ci.yml (ä, 日本) \\u{a}");
   });
 });
 

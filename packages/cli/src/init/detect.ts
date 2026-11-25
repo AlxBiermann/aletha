@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { detectRepo, detectionLines } from "@aletha/core";
+import { detectRepo, detectionLines, onOneLine } from "@aletha/core";
 import type { RepoFacts } from "@aletha/core";
 
 const MANIFEST = "package.json";
@@ -30,7 +30,7 @@ function workflowFiles(root: string): string[] {
     .map((entry) => entry.name);
 }
 
-/** The root `package.json` parsed, null without one; a problem when it is no readable JSON file. */
+/** The root `package.json` parsed, null without one; a problem when it is no JSON file. */
 function readManifest(
   root: string,
 ): { readonly packageJson: RepoFacts["packageJson"] } | { readonly problem: string } {
@@ -43,12 +43,19 @@ function readManifest(
       problem: `${MANIFEST} is ${kind}: init reads the manifest only from a regular file; put the file itself at the root`,
     };
   }
+  const text = readFileSync(path, "utf8");
   try {
-    return { packageJson: { json: JSON.parse(readFileSync(path, "utf8")) as unknown } };
+    return { packageJson: { json: JSON.parse(text) as unknown } };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { problem: `${MANIFEST} cannot be read as JSON (${message}): fix the file` };
+    return { problem: `${MANIFEST} is not JSON (${onOneLine(message)}): fix its syntax` };
   }
+}
+
+/** The problem for a path the file system refuses to list or read; any other error is thrown on. */
+function unreadable(error: unknown): string {
+  if (!(error instanceof Error && "code" in error && "path" in error)) throw error;
+  return `${String(error.path)} cannot be read (${String(error.code)}): make it readable for init`;
 }
 
 /**
@@ -62,15 +69,19 @@ export function readRepoFacts(
   if (!isFolder(root)) {
     return { problems: [`${root} is no folder: name the repository's root folder with --root`] };
   }
-  const manifest = readManifest(root);
-  if ("problem" in manifest) return { problems: [manifest.problem] };
-  return {
-    facts: {
-      entries: readdirSync(root),
-      workflows: workflowFiles(root),
-      packageJson: manifest.packageJson,
-    },
-  };
+  try {
+    const manifest = readManifest(root);
+    if ("problem" in manifest) return { problems: [manifest.problem] };
+    return {
+      facts: {
+        entries: readdirSync(root),
+        workflows: workflowFiles(root),
+        packageJson: manifest.packageJson,
+      },
+    };
+  } catch (error) {
+    return { problems: [unreadable(error)] };
+  }
 }
 
 /** What `aletha init detect` prints for the root `root`, and its exit code. It writes nothing. */

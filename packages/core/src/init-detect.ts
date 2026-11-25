@@ -24,6 +24,15 @@ export interface Detected<T> {
   readonly fact: string | null;
 }
 
+/** The package manager, and the version its `packageManager` field names. */
+export interface DetectedPackageManager extends Detected<PackageManagerName> {
+  /**
+   * The text between `@` and any `+hash` of the field; null from a lockfile or a bare name. The
+   * `yarn` row of `PACKAGE_MANAGERS` is Yarn 2 and later: a planner can tell Yarn 1 by this.
+   */
+  readonly version: string | null;
+}
+
 /** The package managers `init` knows, in the order their lockfiles are looked for. */
 const PACKAGE_MANAGER_NAMES = ["pnpm", "npm", "yarn", "bun"] as const;
 export type PackageManagerName = (typeof PACKAGE_MANAGER_NAMES)[number];
@@ -93,6 +102,22 @@ export type RepoHarness = (typeof HARNESSES)[number]["harness"];
 export type RepoCi = "github-actions" | "gitlab-ci" | "none";
 
 const WORKFLOW_FILE = /\.ya?ml$/;
+const UNPRINTABLE = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+
+/**
+ * `text` as one line a terminal shows as it is: each control character and line break as
+ * `\u{…}`. What `init detect` prints of a repository's own text goes through this or is refused.
+ */
+export function onOneLine(text: string): string {
+  return text.replace(UNPRINTABLE, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`);
+}
+
+/** The `.yml` and `.yaml` names among `workflows`, by name. */
+function workflowFiles(workflows: readonly string[]): string[] {
+  return workflows
+    .filter((name) => WORKFLOW_FILE.test(name))
+    .sort((a, b) => (a < b ? -1 : Number(a > b)));
+}
 
 /** The CI systems in order; `fact` is the file that shows the system, or undefined. */
 const CI_SYSTEMS: readonly {
@@ -102,9 +127,7 @@ const CI_SYSTEMS: readonly {
   {
     ci: "github-actions",
     fact: ({ workflows }) => {
-      const file = workflows
-        .filter((name) => WORKFLOW_FILE.test(name))
-        .sort((a, b) => (a < b ? -1 : Number(a > b)))[0];
+      const [file] = workflowFiles(workflows);
       return file === undefined ? undefined : `.github/workflows/${file}`;
     },
   },
@@ -117,7 +140,7 @@ const CI_SYSTEMS: readonly {
 /** What `init` found at a root. */
 export interface RepoDetection {
   readonly stack: Detected<RepoStack>;
-  readonly packageManager: Detected<PackageManagerName>;
+  readonly packageManager: DetectedPackageManager;
   readonly typescript: Detected<boolean>;
   /** Sorted by name; empty when the root shows no harness. */
   readonly harnesses: readonly Detected<RepoHarness>[];
@@ -128,6 +151,9 @@ export interface RepoDetection {
 export type RepoDetectResult =
   { readonly detection: RepoDetection } | { readonly problems: readonly string[] };
 
+const MANAGER_FIELD =
+  "expected a name and version such as pnpm@11.25.0, in printable characters without spaces, or no such key";
+
 const dependencyNames = z.record(z.string(), z.unknown(), {
   error: "expected an object of package names",
 });
@@ -135,7 +161,8 @@ const dependencyNames = z.record(z.string(), z.unknown(), {
 /** The keys of a `package.json` the rules read; every other key is left alone. */
 const manifestSchema = z.looseObject({
   packageManager: z
-    .string({ error: "expected a string such as pnpm@11.25.0, or no such key" })
+    .string({ error: MANAGER_FIELD })
+    .regex(/^[\x21-\x7e]+$/, MANAGER_FIELD)
     .optional(),
   dependencies: dependencyNames.optional(),
   devDependencies: dependencyNames.optional(),
@@ -180,13 +207,19 @@ function readManifest(
   };
 }
 
-type ManagerVerdict = Detected<PackageManagerName> | { readonly problem: string };
+type ManagerVerdict = DetectedPackageManager | { readonly problem: string };
 
 /** The manager a `packageManager` field names: the text before its `@`. */
 function managerOfField(field: string): ManagerVerdict {
-  const at = field.indexOf("@");
-  const name = at === -1 ? field : field.slice(0, at);
-  if (isManagerName(name)) return { value: name, fact: `packageManager ${field}` };
+  const [name = "", rest = ""] = field.split("@", 2);
+  const [version = ""] = rest.split("+", 1);
+  if (isManagerName(name)) {
+    return {
+      value: name,
+      fact: `packageManager ${field}`,
+      version: version === "" ? null : version,
+    };
+  }
   return {
     problem: `package.json: packageManager ${JSON.stringify(field)} names a package manager init does not know: set it to one of ${PACKAGE_MANAGER_NAMES.join(", ")}, followed by @ and its version`,
   };
@@ -199,8 +232,10 @@ function managerOfLockfiles(entries: ReadonlySet<string>): ManagerVerdict {
     return lockfile === undefined ? [] : [{ name, lockfile }];
   });
   const [first] = found;
-  if (first === undefined) return { value: "npm", fact: "no packageManager field, no lockfile" };
-  if (found.length === 1) return { value: first.name, fact: first.lockfile };
+  if (first === undefined) {
+    return { value: "npm", fact: "no packageManager field, no lockfile", version: null };
+  }
+  if (found.length === 1) return { value: first.name, fact: first.lockfile, version: null };
   const files = listed(found.map(({ name, lockfile }) => `${lockfile} (${name})`));
   return {
     problem: `${files} are lockfiles of ${String(found.length)} package managers: delete the stale ones, or name the manager in the packageManager field of package.json`,
@@ -246,20 +281,32 @@ function ciOf(facts: RepoFacts): Detected<RepoCi> {
   return { value: "none", fact: null };
 }
 
+/** One problem per workflow file whose name does not print on one line. */
+function workflowProblems(workflows: readonly string[]): string[] {
+  return workflowFiles(workflows)
+    .filter((name) => onOneLine(name) !== name)
+    .map(
+      (name) =>
+        `.github/workflows: the file name "${onOneLine(name)}" holds a control character or a line break: rename the file`,
+    );
+}
+
 /**
  * Detects stack, package manager, TypeScript, harnesses and CI from `facts`. Only the root counts:
  * a monorepo root is read as its own manifest says, its workspace packages are not looked at.
  */
 export function detectRepo(facts: RepoFacts): RepoDetectResult {
   const read = readManifest(facts.packageJson);
-  if ("problems" in read) return read;
+  const unprintable = workflowProblems(facts.workflows);
+  if ("problems" in read) return { problems: [...read.problems, ...unprintable] };
   const { manifest } = read;
   const entries = new Set(facts.entries);
   const packageManager =
     manifest.packageManager === undefined
       ? managerOfLockfiles(entries)
       : managerOfField(manifest.packageManager);
-  if ("problem" in packageManager) return { problems: [packageManager.problem] };
+  if ("problem" in packageManager) return { problems: [packageManager.problem, ...unprintable] };
+  if (unprintable.length > 0) return { problems: unprintable };
   const dependencies = new Set([
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {}),

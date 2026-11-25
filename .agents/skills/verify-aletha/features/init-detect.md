@@ -30,10 +30,15 @@ status: verified
   `gitlab-ci` for a root `.gitlab-ci.yml`, else `none`.
 - Refusals, one line `init detect:` each naming its fix, exit 1: no `package.json` at the root; a
   `package.json` that is a symlink or a folder, is not JSON, is no JSON object, or holds
-  `packageManager`, `dependencies` or `devDependencies` of the wrong type; lockfiles of two or more
+  `dependencies` or `devDependencies` that are no object; a `packageManager` that is no string of
+  printable ASCII characters without spaces (the value is not printed); lockfiles of two or more
   managers without the field (it names each file with its manager, and the field); a
-  `packageManager` value of a manager other than pnpm, npm, yarn and bun; a `--root` that is no
+  `packageManager` value of a manager other than pnpm, npm, yarn and bun; a `.yml` or `.yaml`
+  workflow file whose name holds a control character or a line break (shown as `\u{…}`); a folder or
+  file the file system does not let it read (the path and the error code); a `--root` that is no
   folder.
+- Nothing a repository holds adds a line or reaches the terminal as an escape sequence: a fact is a
+  fixed name, the checked `packageManager` value or a checked workflow file name.
 - Only the root counts: a monorepo root is read as its own manifest says, and its workspace packages
   are not looked at.
 - It lists the root and `.github/workflows` and reads `package.json`, nothing else. No symlink below
@@ -53,12 +58,14 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs init-detect`. It copies
 fixture under `fixtures/reference/` without its install and build output (`node_modules`, `dist`,
 `.next`) and asserts the exact five lines, the package manager line built from the fixture's own
 `packageManager` field. In a copy of `fixtures/init/detect/harnesses/` it asserts the four
-harnesses, the workflow file and `npm (package-lock.json)`, and that the run left the folder's file
-list unchanged. In a copy of `fixtures/init/detect/two-lockfiles/` it asserts the refusal, then
-writes a `packageManager` field for yarn and a `typescript` dependency and asserts the accepted
-output, then a field naming `deno` and asserts that refusal. Last, in an empty temp folder: the
-refusal without `package.json`, a `--root` that does not exist, and a `package.json` that is a
-symlink to a manifest.
+harnesses, the workflow file and `npm (package-lock.json)`, and that the run left every path and
+every file's content as it was; then it adds a workflow file whose name holds a line break and a
+forged line, and asserts the refusal with the name escaped. In a copy of
+`fixtures/init/detect/two-lockfiles/` it asserts the refusal, then writes a `packageManager` field
+for yarn and a `typescript` dependency and asserts the accepted output, then a field naming `deno`
+and a field holding a line break and an escape sequence, and asserts both refusals. Last, in an
+empty temp folder: the refusal without `package.json`, a `--root` that does not exist, and a
+`package.json` that is a symlink to a manifest.
 
 ## Gotchas
 
@@ -66,11 +73,15 @@ symlink to a manifest.
   neither that file nor a `workspaces` key, so a real monorepo root with its framework in a
   workspace package prints `stack: node`.
 - `yarn` in the table `PACKAGE_MANAGERS` (`packages/core/src/init-detect.ts`) is Yarn 2 and later
-  (`yarn install --immutable --mode=skip-build`); Yarn 1 does not know these flags, and `yarn.lock`
+  (`yarn install --immutable --mode=skip-build`); Yarn 1 does not know these flags. The detection
+  keeps the field's version (`packageManager.version`) so a later planner can tell; `yarn.lock`
   alone does not tell the two apart.
-- The harness names are those of `aletha hook stop --harness` (`packages/cli/src/hook/codecs.ts`);
-  the two lists are kept in step by hand, since a module of `cli` is reached only through its
-  `index.ts` and core cannot import `cli`.
+- The harness names are those of `aletha hook stop --harness` (`packages/cli/src/hook/codecs.ts`).
+  Core cannot import `cli`, so they are written twice; `packages/cli/src/init/detect.test.ts` fails
+  when the names found in the `harnesses` fixture differ from the choices of `--harness`.
+- The unreadable-folder case (`chmod 000` on `.github/workflows`) is a test in
+  `packages/cli/src/init/detect.test.ts`, skipped for uid 0, which may read everything; the driver
+  does not repeat it.
 - The fixtures under `fixtures/init/detect/` hold no protected name: the `CLAUDE.md`,
   `pnpm-lock.yaml` and `tsconfig.json` cases are in `packages/core/src/init-detect.test.ts` with
   inline data, and the symlink cases in `packages/cli/src/init/detect.test.ts` in temp folders.

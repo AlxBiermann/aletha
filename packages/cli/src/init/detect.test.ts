@@ -1,15 +1,20 @@
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { onOneLine } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { hookCommand } from "../hook/index.ts";
 import { initDetect, readRepoFacts } from "./detect.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures");
@@ -134,14 +139,33 @@ describe("readRepoFacts", () => {
     ]);
   });
 
-  it("refuses a package.json that is not JSON", () => {
-    const { code, lines } = initDetect(root({ "package.json": "{ name: app }" }));
-    expect(code).toBe(1);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(
-      /^init detect: package\.json cannot be read as JSON \(.+\): fix the file$/,
-    );
+  it("refuses a package.json that is not JSON, on one line whatever the file holds", () => {
+    for (const text of ["{ name: app }", "", "\u001b[31mred\nci: none\r"]) {
+      const { code, lines } = initDetect(root({ "package.json": text }));
+      expect(code).toBe(1);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^init detect: package\.json is not JSON \(.+\): fix its syntax$/);
+      expect(lines[0]).toBe(onOneLine(lines[0] ?? ""));
+    }
   });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "refuses a folder it may not list with one line naming it, not a stack trace",
+    () => {
+      const dir = root({ "package.json": "{}" });
+      const workflows = join(dir, ".github/workflows");
+      mkdirSync(workflows, { recursive: true });
+      chmodSync(workflows, 0o000);
+      try {
+        expect(initDetect(dir)).toEqual({
+          code: 1,
+          lines: [`init detect: ${workflows} cannot be read (EACCES): make it readable for init`],
+        });
+      } finally {
+        chmodSync(workflows, 0o755);
+      }
+    },
+  );
 
   it("follows no symlink in place of .github or workflows, and counts regular files only", () => {
     const dir = root({
@@ -165,13 +189,35 @@ describe("readRepoFacts", () => {
     );
   });
 
-  it("writes nothing into the root", () => {
-    const dir = root({ "package.json": "{}", "yarn.lock": "" });
-    initDetect(dir);
-    const reading = readRepoFacts(dir);
-    expect("facts" in reading && [...reading.facts.entries].sort()).toEqual([
-      "package.json",
-      "yarn.lock",
-    ]);
+  it("writes nothing into the root: every path and every file's content stay as they were", () => {
+    const dir = root({
+      "package.json": '{"packageManager":"pnpm@11.25.0"}',
+      "yarn.lock": "",
+      ".github/workflows/ci.yml": "on: push\n",
+      ".claude/settings.json": "{}",
+    });
+    const snapshot = (): string[] =>
+      readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .sort((a, b) => (a < b ? -1 : Number(a > b)))
+        .map((path) => {
+          const stat = statSync(join(dir, path));
+          const content = stat.isFile() ? readFileSync(join(dir, path), "utf8") : "folder";
+          return `${path}\n${String(stat.mtimeMs)}\n${content}`;
+        });
+    const before = snapshot();
+    expect(initDetect(dir).code).toBe(0);
+    expect(snapshot()).toEqual(before);
+    expect(before).toHaveLength(7);
+  });
+});
+
+describe("the harness names", () => {
+  it("are those `aletha hook stop --harness` takes", () => {
+    const stop = hookCommand().commands.find((command) => command.name() === "stop");
+    const choices = stop?.options.find((option) => option.long === "--harness")?.argChoices;
+    const { lines } = initDetect(join(FIXTURES, "init/detect/harnesses"));
+    const found = /^harness: (.+) \(/.exec(lines[3] ?? "")?.[1]?.split(", ");
+    expect(found).toEqual(["claude", "codex", "cursor", "omp"]);
+    expect([...(choices ?? [])].sort((a, b) => (a < b ? -1 : Number(a > b)))).toEqual(found);
   });
 });

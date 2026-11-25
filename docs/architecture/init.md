@@ -9,14 +9,15 @@ package manager, harness and CI; step 2: it puts the skills, the hooks and the f
 - **Detection** (#461): `detectRepo` in `packages/core/src/init-detect.ts` decides what the
   repository is from facts the caller read at its root; `packages/cli/src/init/detect.ts` reads
   them; `aletha init detect` prints the result. This section describes it.
-- **Planners in core**, one pure function per file `init` writes, each returning the file's content
-  from plain values: the stop-hook file of each harness (`planStopHook`, #462), the first
-  `.aletha/policy.json` (`initialPolicy`, #463), the first `.aletha/gate.json` with the guardrail
-  presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464), and the gate workflow
-  (`renderGateWorkflow`, #466). A planner reads and writes nothing.
-- **The wiring** (#468): `aletha init` itself. It is the only part that writes: it detects, plans
-  every file before it writes the first, and never overwrites what a repository already has (hook
-  files are merged, other existing files are kept).
+- **Planners in core**, not built yet: #24 plans one pure function per file `init` writes, each
+  returning the file's content from plain values and reading and writing nothing. The names are
+  #24's and may change with their tickets: the stop-hook file of each harness (`planStopHook`,
+  #462), the first `.aletha/policy.json` (`initialPolicy`, #463), the first `.aletha/gate.json` with
+  the guardrail presets in baseline mode (`initialGateConfig`, `ratchetEslintConfig`, #464), and the
+  gate workflow (`renderGateWorkflow`, #466).
+- **The wiring**, not built yet (#468): `aletha init` itself. #24 plans it as the only part that
+  writes: it detects, plans every file before it writes the first, and never overwrites what a
+  repository already has (hook files are merged, other existing files are kept).
 
 The CLI module is `packages/cli/src/init/`, reached through its `index.ts` (`initCommand()`); each
 part keeps its own files there and its own module `init-*.ts` in core, so the parts change no file
@@ -51,9 +52,10 @@ scripts off (`install`).
 | `bun`   | `bun run`  | `bunx`      | `bun install --frozen-lockfile --ignore-scripts`  |
 
 The `yarn` row is Yarn 2 and later. Yarn 1 knows neither `--immutable` nor `--mode=skip-build` (its
-words are `--frozen-lockfile --ignore-scripts`), and `yarn.lock` alone does not tell the two apart,
-so the planner that writes the install command into a workflow (#466) gets Yarn 2's words also for a
-Yarn 1 repository.
+words are `--frozen-lockfile --ignore-scripts`). The detection keeps the version the
+`packageManager` field names (`packageManager.version`, null from a lockfile or a bare name), so a
+planner that writes the install command can tell Yarn 1 when the field is there; `yarn.lock` alone
+does not tell the two apart, and such a repository gets Yarn 2's words.
 
 ### What is refused
 
@@ -61,12 +63,20 @@ What the facts do not decide is a problem, one line naming its fix, never a gues
 prints each as `init detect: <problem>` and exits 1.
 
 - No `package.json` at the root: the MVP sets up JavaScript and TypeScript repositories.
-- A `package.json` that is no JSON object, or whose `packageManager`, `dependencies` or
-  `devDependencies` has the wrong type (one line per key).
+- A `package.json` that is no JSON object, whose `dependencies` or `devDependencies` is no object,
+  or whose `packageManager` is no string of printable ASCII characters without spaces (one line per
+  key; the value is not printed).
 - Lockfiles of two or more managers without the `packageManager` field: the line names each file
   with its manager, and the field. With the field the lockfiles are not looked at. Two lockfiles of
   one manager are no problem.
 - A `packageManager` value of a manager the table does not know.
+- A `.yml` or `.yaml` file in `.github/workflows/` whose name holds a control character or a line
+  break: the name would be printed as the CI fact. The line shows the name with these characters as
+  `\u{…}` (`onOneLine`).
+
+So nothing a repository holds can add a line to the output or send an escape sequence to the
+terminal: the facts are fixed names from the tables, the checked `packageManager` value, or a
+checked workflow file name.
 
 Decided, with the reason shown: several harnesses are all listed, by name; without a harness entry
 the list is empty; with GitHub Actions and GitLab CI both there the answer is `github-actions`, the
@@ -83,8 +93,10 @@ package depends on is not seen and the stack is `node`. The three reference fixt
 and reads `package.json`; it opens nothing else, runs nothing and needs no install, so a fixture
 with its own install is read as a plain folder. It follows no symlink below the root: `.github` and
 `workflows` count only as folders, a workflow file only as a regular file, and a `package.json` that
-is a symlink or a folder is refused. The root itself may be a link to a folder. A root that is no
-folder and a `package.json` that is not JSON are refused here, in the same form as core's problems.
+is a symlink or a folder is refused. The root itself may be a link to a folder. Refused here, in the
+same form as core's problems: a root that is no folder, a `package.json` that is not JSON (the
+parser's message goes through `onOneLine`), and a folder or file the file system does not let it
+read (the line names the path and the error code).
 
 ## `aletha init detect [--root <dir>]`
 
