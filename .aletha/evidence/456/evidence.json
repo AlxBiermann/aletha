@@ -10,8 +10,8 @@
       "expectOutput": "^0 Verified 2, 1 Guarded 3, 2 Proven 3, 3 Parallel 1, 4 Factory 0; demotion 2; window 30$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P1.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "^verify-skill-ran=none evidence-merged=evidence_changes>=1 presets-baseline=none stop-gate=none required-checks=none evidence-share=evidence_share>=0\\.9 correction-class-enforced=none flake-rate=flake_rate<0\\.02 revert-rate=revert_rate<=0\\.02$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P2.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "levels\\.3\\.criteria\\.0\\.measure\\.reads: .*no level criterion reads token cost",
       "exitCode": 1,
       "transcript": ".aletha/evidence/456/P3.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P4",
@@ -43,8 +43,8 @@
       "expectOutput": "demotion\\.to",
       "exitCode": 1,
       "transcript": ".aletha/evidence/456/P4.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P5",
@@ -54,8 +54,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P5.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P6",
@@ -65,8 +65,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P6.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P7",
@@ -76,8 +76,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P7.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     },
     {
       "id": "P8",
@@ -87,8 +87,8 @@
       "expectOutput": "^gate: GREEN$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/456/P8.txt",
-      "sourceHash": "900d5bc088084c6b14d9fd96ad58744e07ca161e05f629fe45948e8f39f9a58e",
-      "changeHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec"
+      "sourceHash": "2568c9c00b53aa180d7df612d4da006f280fd3cc1eca8d7d0fbe790f1f0ed904",
+      "changeHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6"
     }
   ]
 }

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 456,
-  "reviewer": "omp task (Ticket456.Review456, then Ticket456.Review456R2)",
-  "changedHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec",
+  "reviewer": "omp task (Ticket456.Review456, then Ticket456.Review456R2, then Ticket456.Review456R3)",
+  "changedHash": "0be608316cc9d6f6cbf31b6ded5a1382855bdc4b00b94cc7882762b6a2b462f6",
   "verdict": "approve",
   "findings": [
     {
@@ -81,6 +81,13 @@
       "line": 25,
       "summary": "`oneLine` (`/^\\S(.*\\S)?$/u`) still accepts an inner vertical tab, form feed or NEL (`\"a\\vb\"`, `\"a\\fb\"`, `\"a\\u0085b\"` all parse), which many terminals render as a line break, so the \"one line per criterion\" guarantee has a gap; refuse control characters as well (for example `/^(?!.*\\p{Cc})\\S(.*\\S)?$/u`) and add one rejecting row.",
       "resolution": "wontfix: the table is written in this repository's code and reviewed there, not read from a user; the line breaks JavaScript and the text join know (`\\n`, `\\r`, U+2028, U+2029) are refused, and other control characters are a hardening beyond the ticket."
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/456/evidence.json",
+      "line": null,
+      "summary": "All eight runs (P1–P8) were captured in 5993a9c at 19:48, before 7fe3c44 at 20:16 changed packages/core/src/index.ts, so their changeHash 8f1280e4… is presumably no longer the branch's change key and the evidence check will report them stale; capture again with `aletha evidence rerun` and commit before shipping.",
+      "resolution": "fixed"
     }
   ]
 }
