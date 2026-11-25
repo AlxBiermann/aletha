@@ -1,0 +1,1 @@
+verify-skill-ran=none evidence-merged=evidence_changes>=1 presets-baseline=none stop-gate=none required-checks=none evidence-share=evidence_share>=0.9 correction-class-enforced=none flake-rate=flake_rate<0.02 revert-rate=revert_rate<=0.02

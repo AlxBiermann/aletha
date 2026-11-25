@@ -1,0 +1,1 @@
+0 Verified 2, 1 Guarded 3, 2 Proven 3, 3 Parallel 1, 4 Factory 0; demotion 2; window 30

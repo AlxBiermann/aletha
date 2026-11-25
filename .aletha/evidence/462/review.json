@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 462,
+  "reviewer": "omp task subagent (Ticket462.Review462, Ticket462.Review462b, Ticket462.Review462c, Ticket462.Review462d)",
+  "changedHash": "163ba58b1931b24e41aa6433139b0df2e2069426450417205c386e5f417f5ed5",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 288,
+      "summary": "A harness name that is a key of `Object.prototype` (`\"constructor\"`, `\"toString\"`, `\"__proto__\"`) is not rejected but returns a plan without a `path` and with a `hooks.undefined` list, which contradicts the summary's \"gets a `TypeError`\" (`summary.md` line 26); refuse any name outside `STOP_HOOK_HARNESSES` with `InitHookError` and add the rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 186,
+      "summary": "A rerun resets a hand-raised `timeout` (for example 600) to 180, while the doc (line 16) and summary (line 25) tell the owner of a repo with a larger gate budget to raise it by hand, and Claude Code discards a timed-out hook's output, so the stop then passes; either keep a timeout of 180 or more, or state in the doc and summary that every rerun resets it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/hooks-plan.test.ts",
+      "line": 156,
+      "summary": "The two omp handler tests run the planned module's `spawnSync` with the unfiltered `process.env`, so the inherited `GIT_*` and `ALETHA_*` variables that the file's own `ENV` comment warns about reach the hook; remove those variables (for example `vi.stubEnv`) around the handler calls.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/hooks-plan.test.ts",
+      "line": 112,
+      "summary": "`STOP_HOOK_HARNESSES` is a second copy of `HARNESSES` in `packages/cli/src/hook/codecs.ts` and no test ties them, so a harness added to the codecs alone goes unnoticed; assert `expect(STOP_HOOK_HARNESSES).toEqual(HARNESSES)` here (importing the list from core into `codecs.ts` is outside this ticket's Scope).",
+      "resolution": "wontfix: the hook module's entry does not export `HARNESSES` and its files are outside this ticket's Scope; the risk is named in summary.md for the orchestrator to decide"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-hooks.test.ts",
+      "line": 95,
+      "summary": "The documented rule \"several such handlers are all set; none is added\" has no test (my probe shows the code does it), so a regression to setting only the first would pass; add a case with two earlier Aletha handlers.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init-hooks.md",
+      "line": 17,
+      "summary": "The Cursor notes leave out two things the page states: hook crashes, timeouts and non-zero exits fail open unless `failClosed: true`, and when several stop hooks answer, the last `followup_message` wins, so another source's stop hook can replace Aletha's block; name both under \"Untested until a live session\" and state the `failClosed` decision, and reword \"after three rounds\" to the default, since `stop.rounds` is configurable and a value above 5 meets Cursor's `loop_limit`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init-hooks.md",
+      "line": 27,
+      "summary": "\"Its values stay\" is not exact for numbers, since a rewrite turns `12345678901234567890` into `12345678901234567000` and `1e400` into `null`; add this to the \"what does not stay\" list and to the summary's risk line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 120,
+      "summary": "A file that starts with a UTF-8 byte-order mark is refused with a fix text that names only comments and trailing commas; strip a leading U+FEFF before parsing or name the mark in the message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 184,
+      "summary": "Matching by `endsWith(suffix)` appends a duplicate when the stored command has a trailing space, replaces a whole compound command such as `cd sub && x hook stop --harness cursor`, and an untrimmed `cli` (`\" npx aletha \"`) is written with its spaces; trim `cli`, compare the trimmed command, and note the compound-command case in the doc.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 177,
+      "summary": "`longEnough` accepts `Infinity`, so an earlier entry with `\"timeout\": 1e400` and another command line is written with `\"timeout\": null`, and only a second run sets 180; add `Number.isFinite(timeout)` to `longEnough`, so the first run writes 180.",
+      "resolution": "wontfix: a timeout of 1e400 is no real hook file, the second run corrects it, and the doc already says 1e400 becomes null on a rewrite"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 300,
+      "summary": "Because `cli` is trimmed before the line check, a trailing newline or carriage return (`\"npx aletha\\n\"`) is now accepted where round 1 refused it; harmless and covered by the doc's \"blanks around it are dropped\", at most add `\"npx aletha\\n\"` to the trim test so the acceptance is pinned.",
+      "resolution": "wontfix: the reviewer asks for no change; a line end left at the end of the argument is dropped like any other blank"
+    }
+  ]
+}
