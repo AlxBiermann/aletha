@@ -140,6 +140,8 @@ export {
   unreadableRefusal,
 } from "./evidence-page.ts";
 export type { CheckedMedia, PageMedia, PageProbe } from "./evidence-page.ts";
+export { checkRunRequests } from "./check-run.ts";
+export type { CheckRunRequest } from "./check-run.ts";
 export { renderEvidenceSummary } from "./evidence-summary.ts";
 export { InitHookError, STOP_HOOK_HARNESSES, planStopHook } from "./init-hooks.ts";
 export type { StopHookHarness, StopHookPlan, StopHookRequest } from "./init-hooks.ts";
