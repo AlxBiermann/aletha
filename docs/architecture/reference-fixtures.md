@@ -114,6 +114,27 @@ followed.
   browser drives (`node .agents/skills/verify-aletha/scripts/drive.mjs reference-vite-react`,
   `… reference-next`) run locally after the fixture install and are recorded by their feature
   maps' `last_verified`.
+- **Generated verify skills** (#372). `fixtures/verify-generated/<fixture>/verify-<app>/` holds
+  what V-1's generator wrote for the reference fixture of that name, with its run records; the
+  first is `fixtures/verify-generated/vite-react/verify-reference-app/` (features `counter` and
+  `todos` verified, `dark-mode` a draft: `aletha drive web` cannot load a page again or read its
+  colours). How one is produced: the fixture's tracked files are copied to a folder outside this
+  repo and committed there as a fresh git repository, the copy gets its install and
+  `aletha verify install`, and an agent follows the installed `create-verification-skill` to its
+  end, reading only the copy and the generator, never the `verify-aletha` skill, whose
+  `reference-*` drivers drive the same apps. The folder it wrote is then committed here byte for
+  byte and never edited: where the generator's text leads wrong, the template under
+  `packages/cli/src/verify-skill/template/create-verification-skill/` is fixed and the skill
+  generated again. It sits beside the fixture, not inside (**No Aletha hints inside**), holds no
+  protected name, and its maps' `covers` are relative to the fixture's root, so `gate:feature-map`
+  and `gate:map-drift` do not read them; `format` and `lint` do, and a formatter that rewrote
+  `app.mjs`, a driver or a map would make the run records stale.
+  `aletha verify lint <folder> --require-verified` needs only the root install and is a ticket's
+  proof in `gate-exec`. A drive
+  (`aletha verify drive <feature> --skill <folder> --root fixtures/reference/<fixture>`) needs the
+  fixture's install, its build where the stack has one, and the browser: it runs locally, where
+  the committed run record is its evidence, and belongs in the `fixtures` job, which has the
+  install, never in `gate-exec`; no job drives these skills yet.
 - **Electron** (#168). `fixtures/reference/electron/` has no bundler and no build: `main.js` (ES
   module), `preload.cjs`, `index.html`, `renderer.js`, `styles.css`. The window runs with
   `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, denies new windows,
