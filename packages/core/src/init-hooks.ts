@@ -310,3 +310,62 @@ export function planStopHook(request: StopHookRequest): StopHookPlan {
   if (harness === "omp") return { path, content: ompModule(command) };
   return { path, content: planJson(JSON_LAYOUTS[harness], command, suffix, existing) };
 }
+
+/** The hook file `planStopHook` writes for `harness`, relative to the repo root. */
+export function stopHookPath(harness: StopHookHarness): string {
+  return harness === "omp" ? OMP_PATH : JSON_LAYOUTS[harness].path;
+}
+
+/**
+ * The handlers in the stop list of a JSON hook file's text; none when the text is no JSON object,
+ * when `hooks` or the stop list is of another type, or when the file lacks the `version` its
+ * harness requires (`planStopHook` would change such a file, so it is not the file it writes).
+ */
+function stopHandlers(layout: JsonLayout, text: string): JsonObject[] {
+  let root: unknown;
+  try {
+    root = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!isObject(root) || !isObject(root.hooks)) return [];
+  if (layout.versioned && !Object.hasOwn(root, "version")) return [];
+  const list = Object.hasOwn(root.hooks, layout.event) ? root.hooks[layout.event] : null;
+  return Array.isArray(list) ? handlers(layout, list) : [];
+}
+
+/** The line `ompModule` writes the command line on; the string may hold any character but a line feed. */
+const OMP_COMMAND_LINE = /^const STOP_COMMAND = (".*");$/s;
+
+/**
+ * The command line of an omp module, read from its first `STOP_COMMAND` line. Matched by line: no
+ * TypeScript is parsed, so a line of this form inside a block comment counts too.
+ */
+function ompStopCommand(text: string): string | null {
+  const literal = text
+    .split(/\r?\n/)
+    .map((line) => OMP_COMMAND_LINE.exec(line)?.[1])
+    .find((found) => found !== undefined);
+  if (literal === undefined) return null;
+  try {
+    const command: unknown = JSON.parse(literal);
+    return typeof command === "string" ? command : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether `text`, the content of `stopHookPath(harness)`, holds the stop command as `planStopHook`
+ * writes it: for Claude Code, Cursor and Codex a handler in the file's stop list whose `command`
+ * ends with ` hook stop --harness <harness>`; for omp a `STOP_COMMAND` line whose string ends so.
+ * Whatever starts the command line (the CLI) is not judged, and neither is a handler's timeout.
+ * Never throws: text of another form is not wired.
+ */
+export function stopHookWired(harness: StopHookHarness, text: string): boolean {
+  const suffix = ` hook stop --harness ${harness}`;
+  if (harness === "omp") return ompStopCommand(text)?.endsWith(suffix) === true;
+  return stopHandlers(JSON_LAYOUTS[harness], text).some(
+    (handler) => typeof handler.command === "string" && handler.command.endsWith(suffix),
+  );
+}

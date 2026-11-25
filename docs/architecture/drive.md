@@ -132,3 +132,53 @@ headless Chromium, on macOS.
 - Linux: an Electron app needs a display; the `reference-electron` driver runs the fixture's smoke
   under `xvfb-run` there. The `drive-web` driver's attach part runs against Playwright's headless
   shell and needs none. Neither was run on Linux for this change.
+
+## Electron
+
+The Electron reference fixture (`fixtures/reference/electron/`, `reference-fixtures.md`) is driven
+end to end by the feature `drive-electron` of the `verify-aletha` skill: its driver starts the
+app, attaches, runs every verb against the app's real page, closes the session and stops the app.
+The feature map holds each assertion.
+
+**Start and attach.** The app's binary is started with the app folder,
+`--remote-debugging-port=0` and a fresh `--user-data-dir`. With port `0` the system picks a free
+port, so two drives never collide; the port is read from the stderr line
+`DevTools listening on ws://127.0.0.1:<port>/…` when it arrives on the stream.
+`aletha drive web attach http://127.0.0.1:<port>` runs at once: the line comes before the window,
+and `attach` waits for the window itself. A person uses a fixed port instead:
+`electron . --remote-debugging-port=9222`, then `aletha drive web attach http://127.0.0.1:9222`.
+
+**The display.** On macOS the fixture's own `--hidden` argument (`show: false`) keeps the window
+off the screen; `attach` keeps focus emulation on, so a hidden window goes on painting for video
+and trace after a screenshot. On Linux an Electron app needs a display: without `DISPLAY` the
+driver starts it under `xvfb-run -a`, as the `reference-electron` driver starts the smoke. Ubuntu
+24.04 and later also restrict the unprivileged user namespaces that Electron's sandbox needs; the
+`fixtures` workflow lifts that with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`
+before it starts the app.
+
+**Stopping the app.** `close` leaves the app running, so the driver stops what it started: SIGTERM
+to the main process by PID, never by a name pattern. The helpers (GPU, network, renderer) inherit
+the main process's output streams, so the end of those streams is the event that all of them are
+gone; `ps` then shows no process with the run's profile on its command line. Under `xvfb-run` the
+started process is the wrapper, and the main process is the one process started from the binary
+with the run's profile and without `--type=`.
+
+**Why the drive is no proof criterion.** A stored proof runs again in `gate-exec`, which has no
+fixture install, no Electron binary and no network (`reference-fixtures.md`, "Proofs and the
+network"). The drive therefore runs locally, after
+`pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts` and
+`pnpm --dir fixtures/reference/electron exec install-electron`; without them it fails at once and
+names the command. The proofs that CI re-runs are that failure, the driver contract and the map's
+`covers`. A change to `packages/cli/src/verify/attach*` or to the fixture asks for a new local
+drive through `gate:map-drift`.
+
+**What is not here.** The `verify-<app>` skill that Aletha's generator writes for the Electron
+fixture, driven through `attach` and committed, is #374; the `fixtures` workflow driving the
+committed skills on Linux is #375. Until one of them runs on Actions, the `xvfb-run` path of this
+driver is untested.
+
+**Measured** on 2026-11-25 on macOS with `playwright@1.65.1` and `electron@45.4.1`, window not
+shown: the drive passed three times in a row with the same transcript, about 17 s each. Each of 3
+traces recorded after a screenshot listed 2 entries below `screencast/`, and the video was 50 KB.
+The same steps through Playwright's own `attach --cdp`, without focus emulation, gave a video of
+1530 bytes and a trace zip without a `screencast/` entry: the two results the driver refuses.
