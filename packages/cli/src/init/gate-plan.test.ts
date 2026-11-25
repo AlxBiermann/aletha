@@ -1,0 +1,233 @@
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  GATE_CONFIG_PATH,
+  RATCHET_ESLINT_CONFIG_PATH,
+  initialGateConfig,
+  presetsForStack,
+  ratchetCommands,
+  ratchetEslintConfig,
+} from "@aletha/core";
+import { afterAll, describe, expect, it } from "vitest";
+import { runGate } from "../gate/index.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const BIN = resolve(import.meta.dirname, "../bin.ts");
+const PLUGIN = join(REPO_ROOT, "packages/eslint-plugin/src/index.ts");
+const REACT_FIXTURES = join(REPO_ROOT, "fixtures/eslint-plugin/react");
+const BASELINE = ".aletha/baseline.json";
+
+/** How this checkout's CLI and ESLint run from a planned repository. */
+const LINES = {
+  run: "npm run",
+  cli: `"${process.execPath}" "${BIN}"`,
+  eslint: `"${process.execPath}" "${join(REPO_ROOT, "node_modules/eslint/bin/eslint.js")}"`,
+};
+const COMMANDS = ratchetCommands(LINES);
+
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-gate-")));
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+/** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
+const ENV: NodeJS.ProcessEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "probe",
+  GIT_AUTHOR_EMAIL: "probe@example.invalid",
+  GIT_COMMITTER_NAME: "probe",
+  GIT_COMMITTER_EMAIL: "probe@example.invalid",
+  NO_COLOR: "1",
+  FORCE_COLOR: "0",
+};
+
+/** Every test here starts ESLint and the CLI as child processes, several times. */
+const SPAWNS = { timeout: 60_000 };
+
+/** Runs `command` under `sh` in `dir`: exit code and stdout and stderr in order. */
+function sh(dir: string, command: string) {
+  const result = spawnSync("/bin/sh", ["-c", `exec 2>&1; ${command}`], {
+    cwd: dir,
+    env: ENV,
+    encoding: "utf8",
+  });
+  return { code: result.status, out: result.stdout };
+}
+
+function git(dir: string, ...args: string[]): void {
+  const result = spawnSync("git", args, { cwd: dir, env: ENV, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+/**
+ * Writes what `init` plans into `dir`: the gate config for `scripts` and the ratchet's ESLint
+ * config for `stack` with TypeScript on. `typescript-eslint` resolves through a link to this
+ * checkout's install; no package manager runs there.
+ */
+function writePlan(dir: string, stack: string, scripts: readonly string[]): void {
+  mkdirSync(join(dir, ".aletha"), { recursive: true });
+  const config = initialGateConfig({ ...LINES, scripts });
+  writeFileSync(join(dir, GATE_CONFIG_PATH), `${JSON.stringify(config, null, 2)}\n`);
+  const eslintConfig = { presets: presetsForStack(stack), typescript: true, plugin: PLUGIN };
+  writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), ratchetEslintConfig(eslintConfig));
+  symlinkSync(join(REPO_ROOT, "node_modules"), join(dir, "node_modules"));
+}
+
+/** Commits everything in `dir` but the `node_modules` link on `main`, `refs/remotes/origin/main` at it. */
+function commitAsMain(dir: string): void {
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A", "--", ".", ":!node_modules");
+  git(dir, "commit", "-q", "-m", "init");
+  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+}
+
+/**
+ * A git repository as it stands after `init` in a React app: the planned files, an empty
+ * correction queue and two components with effects, committed.
+ */
+function plannedRepo(name: string): string {
+  const dir = join(SCRATCH, name);
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writePlan(dir, "vite-react", []);
+  writeFileSync(join(dir, ".aletha/corrections.jsonl"), "");
+  writeFileSync(join(dir, ".gitignore"), ".aletha/.cache/\n");
+  for (const file of ["effects.jsx", "effects.tsx"]) {
+    cpSync(join(REACT_FIXTURES, file), join(dir, "src", file));
+  }
+  commitAsMain(dir);
+  return dir;
+}
+
+/** The planned gate of `dir`, run by the product's runner with this checkout's CLI. */
+function gate(dir: string, only?: readonly string[]) {
+  return runGate(GATE_CONFIG_PATH, {
+    cwd: dir,
+    env: ENV,
+    cliEntry: BIN,
+    ...(only === undefined ? {} : { only }),
+  });
+}
+
+/** The `fix` the plan gives the row `id`. */
+function plannedFix(id: string): string {
+  const row = initialGateConfig({ ...LINES, scripts: [] }).checks.find((check) => check.id === id);
+  return row?.fix ?? "";
+}
+
+describe("the planned gate and ratchet config, run by the real tools", SPAWNS, () => {
+  it("holds a React app's existing effects in a baseline that only shrinks", async () => {
+    const dir = plannedRepo("baseline");
+    const jsx = join(dir, "src/effects.jsx");
+    const original = readFileSync(jsx, "utf8");
+
+    const before = await gate(dir, ["ratchet"]);
+    expect(before.green).toBe(false);
+    expect(before.report).toContain(`ratchet: no baseline at ${BASELINE}`);
+    expect(before.report).toContain(`fix: ${plannedFix("ratchet")}`);
+
+    const created = sh(dir, COMMANDS.init);
+    expect(created).toMatchObject({ code: 0 });
+    const allowed = JSON.parse(readFileSync(join(dir, BASELINE), "utf8")) as unknown;
+    expect(JSON.stringify(allowed)).toContain('"src/effects.jsx":{"aletha/no-use-effect":5}');
+    expect(JSON.stringify(allowed)).toContain('"src/effects.tsx":{"aletha/no-use-effect":');
+    expect(await gate(dir, ["ratchet"])).toEqual({
+      report: "✔ ratchet\n\ngate: GREEN",
+      green: true,
+    });
+
+    appendFileSync(
+      jsx,
+      "\nexport function Extra() {\n  useEffect(() => {}, []);\n  return null;\n}\n",
+    );
+    const grown = await gate(dir, ["ratchet"]);
+    expect(grown.green).toBe(false);
+    expect(grown.report).toContain("src/effects.jsx: aletha/no-use-effect 6 > 5 allowed");
+    expect(grown.report).toMatch(/^ {2}src\/effects\.jsx:\d+:\d+ .*Fix: /m);
+
+    const effect =
+      '  useEffect(() => {\n    setNow(new Date().toLocaleTimeString("en", { timeZone: zone }));\n  }, [zone]);\n';
+    expect(original).toContain(effect);
+    writeFileSync(jsx, original.replace(effect, ""));
+    const lowered = sh(dir, COMMANDS.update);
+    expect(lowered.out).toContain("lowered: src/effects.jsx: aletha/no-use-effect 5 → 4");
+    expect(lowered.code).toBe(0);
+    expect(await gate(dir, ["ratchet"])).toEqual({
+      report: "✔ ratchet\n\ngate: GREEN",
+      green: true,
+    });
+
+    writeFileSync(jsx, original);
+    const back = await gate(dir, ["ratchet"]);
+    expect(back.report).toContain("src/effects.jsx: aletha/no-use-effect 5 > 4 allowed");
+  });
+
+  it("is red on an eslint-disable comment and on a config ESLint cannot load", async () => {
+    const dir = plannedRepo("refusals");
+    expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+
+    const jsx = join(dir, "src/effects.jsx");
+    const original = readFileSync(jsx, "utf8");
+    writeFileSync(jsx, `/* eslint-disable */\n${original}`);
+    const disabled = await gate(dir, ["ratchet"]);
+    expect(disabled.green).toBe(false);
+    expect(disabled.report).toMatch(/^src\/effects\.jsx:1:1 no rule id: /m);
+    writeFileSync(jsx, original);
+
+    writeFileSync(join(dir, RATCHET_ESLINT_CONFIG_PATH), "export default [{ rules: 1 }];\n");
+    const crashed = await gate(dir, ["ratchet"]);
+    expect(crashed.green).toBe(false);
+    expect(crashed.report).not.toContain("ratchet ok:");
+    expect(crashed.report).not.toContain("ratchet check failed");
+  });
+
+  it("is green on an empty correction queue and red, with the planned fix, without a verify skill", async () => {
+    const dir = plannedRepo("builtins");
+    expect(await gate(dir, ["corrections"])).toEqual({
+      report: "✔ corrections\n\ngate: GREEN",
+      green: true,
+    });
+    const map = await gate(dir, ["feature-map"]);
+    expect(map.green).toBe(false);
+    expect(map.report).toContain(`fix: ${plannedFix("feature-map")}`);
+    expect(map.report).toContain("run the `create-verification-skill` skill in your harness");
+    const drift = await gate(dir, ["map-drift"]);
+    expect(drift.green).toBe(false);
+    expect(drift.report).toContain(`fix: ${plannedFix("map-drift")}`);
+  });
+
+  it.each(["vite-react", "next", "electron"])(
+    "is accepted by the runner in a copy of the %s reference fixture, its preset loaded",
+    async (stack) => {
+      const dir = join(SCRATCH, `reference-${stack}`);
+      cpSync(join(REPO_ROOT, "fixtures/reference", stack), dir, { recursive: true });
+      const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+        scripts?: Record<string, string>;
+      };
+      writePlan(dir, stack, Object.keys(manifest.scripts ?? {}));
+      commitAsMain(dir);
+
+      const { report, green } = await gate(dir);
+      expect(green).toBe(false);
+      expect(report).toContain(`ratchet: no baseline at ${BASELINE}`);
+      expect(report).toMatch(/^gate: RED \(ratchet, .*feature-map, map-drift\)$/m);
+
+      expect(sh(dir, COMMANDS.init)).toMatchObject({ code: 0 });
+      const ratchet = await gate(dir, ["ratchet"]);
+      expect(ratchet.report).toMatch(/^✔ ratchet$/m);
+    },
+  );
+});

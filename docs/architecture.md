@@ -30,6 +30,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.
 - [eslint-plugin.md](architecture/eslint-plugin.md): Plugin bundle (#170) of `@aletha/eslint-plugin` and its presets' fixtures.
+- [init-gate.md](architecture/init-gate.md): The first gate of a repository (`aletha init`, J1 step 5): the rows of the planned `.aletha/gate.json`, Red rows right after `init`, Baseline mode step by step, The ESLint config.
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
