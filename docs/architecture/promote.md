@@ -94,7 +94,8 @@
       for a human.
     - Each subcommand must be on an allow-list: `gate run`, `hook stop`, `map lint`,
       `map drift`, `ratchet check`, `ratchet update`, and the built-ins `correct check`,
-      `skills lint` and `gate codeowners`. `verify` fails with the reason that judged-tree code
+      `skills lint`, `gate codeowners` and `evidence check` (it reads the record and asks git;
+      it runs no proof). `verify` fails with the reason that judged-tree code
       would run inside the judge. So does any use of the two runner functions other than a named
       import and a direct call.
     - The test pins the modules that name the bundle file, and the modules that start Node

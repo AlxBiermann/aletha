@@ -123,6 +123,13 @@ const runLines = (note) =>
 
 const CHANGE_DIFFERS = "transcript rewritten: the branch's change differs";
 
+const RECORD = ".aletha/evidence/1/evidence.json";
+
+/** `evidence check` in `repo`: its exit code and the text its output must hold. */
+function expectCheck(repo, label, exit, includes) {
+  expectRun({ label, args: ["evidence", "check"], cwd: repo, exit, includes });
+}
+
 /** On a ticket branch of issue 1: captures runs, then checks, summarizes and reads them back. */
 function driveEvidenceCapture(repo) {
   expectRun({
@@ -149,6 +156,9 @@ function driveEvidenceCapture(repo) {
     exit: 1,
     includes: ["✖ P3 output does not match /^bye$/", "hello"],
   });
+  expectCheck(repo, "check names the record, the failed run and its capture", 1, [
+    `${RECORD}: P3: output does not match /^bye$/; capture it again: aletha evidence run P3 "<claim>" -- <command>`,
+  ]);
   expectRun({
     label: "capturing the same id again replaces the run",
     args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
@@ -164,6 +174,9 @@ function driveEvidenceCapture(repo) {
     exit: 0,
     includes: ["✔ P1", "✔ P2", "✔ P3"],
   });
+  expectCheck(repo, "check passes: every run passed and is current", 0, [
+    "evidence ok: 3 run(s) of #1",
+  ]);
   expectRun({
     label: "summary lists every run",
     args: ["evidence", "summary"],
@@ -183,6 +196,10 @@ function driveEvidenceStale(repo) {
     exit: 1,
     includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
   });
+  expectCheck(repo, "check reports every run as stale, without running a proof", 1, [
+    ...["P1", "P2", "P3"].map((id) => `${RECORD}: ${id}: stale, the branch's own change differs`),
+    "re-run: aletha evidence rerun",
+  ]);
   expectRun({
     label: "rerun captures again on the current sources, naming the reason",
     args: ["evidence", "rerun"],
@@ -196,6 +213,7 @@ function driveEvidenceStale(repo) {
     cwd: repo,
     exit: 0,
   });
+  expectCheck(repo, "check passes again", 0, ["evidence ok: 3 run(s) of #1"]);
   expectStage0Accepts(repo, 1);
 }
 
@@ -337,6 +355,9 @@ function driveEvidenceRefusals(dir, prefix, ownPrefix) {
     exit: 0,
     includes: [`evidence: ${offBranch}, nothing to re-run`],
   });
+  expectCheck(dir, "check off a ticket branch passes and says why", 0, [
+    `evidence ok: branch "feature" is not ${prefix}<N>-…`,
+  ]);
   git(["switch", "-q", "-c", `${ownPrefix}1-probe`], dir);
   expectRun({
     label: `run on ${ownPrefix}1-probe is refused: the fixture's policy says ${prefix}`,
@@ -626,6 +647,9 @@ export default function drive() {
     initGitRepo(repo);
     git(["update-ref", "refs/remotes/origin/main", "main"], repo);
     git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
+    expectCheck(repo, "check on a ticket branch without a record is red", 1, [
+      `${RECORD} is missing; capture each proof criterion: aletha evidence run <P-id>`,
+    ]);
     driveEvidenceCapture(repo);
     driveEvidenceStale(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);

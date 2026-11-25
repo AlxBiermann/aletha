@@ -3,6 +3,7 @@ import {
   EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
   EvidenceError,
+  evidenceRunProblems,
   branchPattern,
   issueFromBranch,
   parseEvidenceBundle,
@@ -169,6 +170,39 @@ describe("runs", () => {
     expect(runFailure(asserting, "ok\n", plain)).toBeNull();
     expect(runFailure(asserting, "nope\n", plain)).toBe("output does not match /^ok$/");
     expect(runFailure(asserting, "[ok]\n", (t) => t.replace(/[[\]]/g, ""))).toBeNull();
+  });
+
+  it("evidenceRunProblems names the record, the run and the capture for a failed and a stale run", () => {
+    const current = "b".repeat(64);
+    const runs = [
+      p("P1", { changeHash: current }),
+      p("P2", { changeHash: current, exitCode: 2 }),
+      p("P3", { changeHash: current, expectOutput: "^ok$" }),
+      p("P4", { changeHash: HASH }),
+      p("P5"),
+      p("P6", { changeHash: HASH, exitCode: 1 }),
+    ];
+    const stale =
+      "the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs); re-run: aletha evidence rerun";
+    const capture = (id: string) =>
+      `capture it again: aletha evidence run ${id} "<claim>" -- <command>`;
+    expect(
+      evidenceRunProblems({ issue: 7, runs, current, transcriptOf: () => "nope\n" }, plain),
+    ).toEqual([
+      `${FILE}: P2: exit 2, expected 0; ${capture("P2")}`,
+      `${FILE}: P3: output does not match /^ok$/; ${capture("P3")}`,
+      `${FILE}: P4: stale, ${stale}`,
+      `${FILE}: P5: stale, recorded without changeHash; re-run: aletha evidence rerun`,
+      `${FILE}: P6: exit 1, expected 0; ${capture("P6")}`,
+      `${FILE}: P6: stale, ${stale}`,
+    ]);
+  });
+
+  it("evidenceRunProblems reads each run's own transcript, with control sequences stripped", () => {
+    const runs = [p("P1", { changeHash: HASH, expectOutput: "^ok$" })];
+    const input = { issue: 7, runs, current: HASH, transcriptOf: (r: EvidenceRun) => `[${r.id}]` };
+    expect(evidenceRunProblems(input, () => "ok")).toEqual([]);
+    expect(evidenceRunProblems(input, plain)).toHaveLength(1);
   });
 });
 

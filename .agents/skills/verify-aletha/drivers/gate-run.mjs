@@ -319,7 +319,7 @@ const SCHEMA_CASES = [
   [
     "an unknown use",
     { id: "x", use: "aletha/nope" },
-    'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/map-drift, aletha/map-lint, aletha/skills',
+    'checks.0.use: unknown built-in check "aletha/nope"; known: aletha/codeowners, aletha/corrections, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills',
   ],
   [
     "dir on map drift",

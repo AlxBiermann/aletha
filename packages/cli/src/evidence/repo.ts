@@ -71,18 +71,18 @@ function branchPrefix(root: string): string {
 }
 
 /**
- * The ticket branch of the checkout at `cwd`: the repo root, the issue of a
+ * The ticket branch of the checkout at `cwd`: the repo root, the branch, the issue of a
  * `<branchPrefix><N>-…` branch (null on any other branch) and that pattern for messages.
  * `branchPrefix` comes from the repo's `.aletha/policy.json`.
  */
 export function ticketBranch(
   cwd: string,
   env: NodeJS.ProcessEnv,
-): { root: string; issue: number | null; pattern: string } {
+): { root: string; branch: string; issue: number | null; pattern: string } {
   const branch = currentBranch(cwd, env);
   const root = repoRoot(cwd);
   const prefix = branchPrefix(root);
-  return { root, issue: issueFromBranch(branch, prefix), pattern: branchPattern(prefix) };
+  return { root, branch, issue: issueFromBranch(branch, prefix), pattern: branchPattern(prefix) };
 }
 
 function entryKind(path: string): "file" | "symlink" | "other" {

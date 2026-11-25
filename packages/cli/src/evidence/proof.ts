@@ -1,7 +1,10 @@
 import { spawnSync } from "node:child_process";
 
-/** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
-const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
+/**
+ * Set for every proof command, so a gate run inside a proof skips its own evidence check
+ * (`evidence check` passes there without reading anything).
+ */
+export const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
 
 /** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
 const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];

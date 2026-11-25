@@ -410,6 +410,47 @@ describe("built-ins corrections, skills and codeowners through aletha gate run",
   });
 });
 
+describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
+  const EVIDENCE_FIX =
+    'fix: aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun';
+  const GREEN = { code: 0, out: "✔ evidence\n\ngate: GREEN\n" };
+  const run = ["gate", "run", "--config", "gate.json"];
+
+  /** The demo repo with this repo's policy (`branchPrefix` `agent/`), on its branch `feature`. */
+  function evidenceRepo(name: string): string {
+    const dir = demoRepo(name, [{ id: "evidence", use: "aletha/evidence" }]);
+    cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
+    return dir;
+  }
+
+  it("aletha/evidence is green off a ticket branch, red without a record and green with a current one", () => {
+    const dir = evidenceRepo("evidence");
+    expect(aletha(dir, ...run)).toEqual(GREEN);
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    const standalone = aletha(dir, "evidence", "check");
+    expect(standalone.code).toBe(1);
+    expect(standalone.out).toMatch(/^\.aletha\/evidence\/7\/evidence\.json is missing; /);
+    expect(aletha(dir, ...run)).toEqual({
+      code: 1,
+      out: `✖ evidence\n\n✖ evidence\n${standalone.out.trim()}\n${EVIDENCE_FIX}\n\ngate: RED (evidence)\n`,
+    });
+    expect(aletha(dir, "evidence", "run", "P1", "true succeeds", "--", "true").code).toBe(0);
+    expect(aletha(dir, ...run)).toEqual(GREEN);
+  });
+
+  it("aletha/evidence is red on a failed run, with the run's line and the built-in's fix", () => {
+    const dir = evidenceRepo("evidence-failed");
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    expect(aletha(dir, "evidence", "run", "P1", "false succeeds", "--", "false").code).toBe(1);
+    const gate = aletha(dir, ...run);
+    expect(gate.code).toBe(1);
+    expect(gate.out).toContain(
+      '\n.aletha/evidence/7/evidence.json: P1: exit 1, expected 0; capture it again: aletha evidence run P1 "<claim>" -- <command>\n',
+    );
+    expect(gate.out).toMatch(/\nfix: aletha evidence run <P-id> .*\n\ngate: RED \(evidence\)\n$/);
+  });
+});
+
 describe("built-ins corrections, skills and codeowners through runGate", SPAWNS, () => {
   it("run as process.execPath plus the running entry, also under --root; no CLI of the tree or PATH", async () => {
     const judge = selfHostTree("entry-judge");
