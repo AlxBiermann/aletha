@@ -18,9 +18,22 @@
   `ratchet update`): otherwise a fix would leave room for the next violation. Phase `static`:
   the only code of the judged tree it loads is the protected config, the baseline is data.
   Green only on exit 0 with `ratchet ok:` (without counts below the baseline) followed by
-  `ratchet base ok:` or `ratchet base: no baseline at`.
-  - **Limits.** The counts do not measure size: a function or file already over a threshold
-    can grow further while its count stays the same (#116). Code outside `packages/` and
+  `ratchet base ok:` or `ratchet base: no baseline at`. The product also holds the measured
+  value of every violation of the five threshold rules (#116): a schema 2 baseline has, next to
+  `counts`, the key `values` (file → rule → the numbers from ESLint's messages, sorted
+  descending, one per count). `check` compares the lists position by position and is red on
+  `<file>: <rule> value <new> > <old> allowed`, `update` lowers them and refuses a grown one,
+  `check --base` compares them with the base's, and a message of one of the five rules whose
+  number cannot be read is a refusal (`baseline-values.ts` in `core` pins each message format).
+  A schema 1 baseline stays valid and is judged by counts, with a notice before `ratchet ok:`;
+  `aletha ratchet update --eslint-json <file> --measure` turns it into schema 2.
+  - **Limits.** This repository's `.aletha/baseline.json` is still schema 1, so here the counts
+    do not measure size: a function or file already over a threshold can grow further while its
+    count stays the same. The bundle the gate runs reads schema 1 only until the next promote
+    carries #116; after it, one run of
+    `node tools/vendor/aletha.mjs ratchet update --eslint-json <eslint json> --baseline .aletha/baseline.json --measure`
+    (the lint run as `ratchet.mjs` makes it) writes this repository's values. Code outside
+    `packages/` and
     `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
     judged, nor is a file without a JS or TS extension (Node can import one; under the
     protected `tools/` it waits for a human merge anyway). Untracked or ignored files under

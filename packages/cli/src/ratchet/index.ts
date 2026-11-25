@@ -9,11 +9,12 @@ interface RatchetOptions {
   init?: true | undefined;
   base?: string | undefined;
   admitNewRules?: true | undefined;
+  measure?: true | undefined;
 }
 
 /**
  * `aletha ratchet check|update --eslint-json <file> [--baseline <file>] [--base <ref>]
- * [--admit-new-rules]`.
+ * [--admit-new-rules] [--measure]`.
  */
 export function ratchetCommand(): Command {
   const ratchet = new Command("ratchet").description(
@@ -29,7 +30,9 @@ export function ratchetCommand(): Command {
   withOptions(
     ratchet
       .command("check")
-      .description("fail when a rule/file count exceeds the baseline or ESLint could not parse")
+      .description(
+        "fail when a rule/file count or a measured value exceeds the baseline or ESLint could not parse",
+      )
       .option(
         "--base <ref>",
         "also fail when the baseline holds a count above the same file at <ref> (spell a branch as a full ref, e.g. refs/remotes/origin/main, so no tag shadows it)",
@@ -40,20 +43,27 @@ export function ratchetCommand(): Command {
       ),
   ).action(({ eslintJson, baseline, base, admitNewRules }: RatchetOptions) => {
     const admit = admitNewRules === true;
-    process.exitCode = runRatchet("check", { eslintJson, baseline, base, admit });
+    process.exitCode = runRatchet("check", { eslintJson, baseline, base, admit, measure: false });
   });
   withOptions(
     ratchet
       .command("update")
-      .description("lower the baseline to the current counts; refuse if any count grew")
+      .description(
+        "lower the baseline to the current counts and measured values; refuse if any grew",
+      )
       .option("--init", "create the baseline from the current counts; refuse if it exists")
       .option(
         "--admit-new-rules",
         "also write the counts of rules the baseline does not know at all, naming each; refuse if there is none",
+      )
+      .option(
+        "--measure",
+        "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation",
       ),
-  ).action(({ eslintJson, baseline, init, admitNewRules }: RatchetOptions) => {
+  ).action(({ eslintJson, baseline, init, admitNewRules, measure }: RatchetOptions) => {
     const action = init === true ? "init" : "update";
-    process.exitCode = runRatchet(action, { eslintJson, baseline, admit: admitNewRules === true });
+    const run = { eslintJson, baseline, admit: admitNewRules === true, measure: measure === true };
+    process.exitCode = runRatchet(action, run);
   });
   return ratchet;
 }

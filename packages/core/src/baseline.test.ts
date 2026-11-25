@@ -48,12 +48,13 @@ describe("parseBaseline", () => {
       schema: 1,
       counts: counts({ "src/a.ts": { eqeqeq: 2, "@scope/rule": 1 } }),
       cleared: new Set(),
+      values: null,
     });
     expect(parseBaseline({ schema: 1, counts: {} }).counts.size).toBe(0);
   });
 
   it.each([
-    ["schema other than 1", { ...valid, schema: 2 }, "schema: "],
+    ["schema other than 1 or 2", { ...valid, schema: 3 }, "schema: "],
     ["unknown top-level key", { ...valid, extra: true }, "(root): "],
     ["missing counts", { schema: 1 }, "counts: "],
     [
@@ -107,6 +108,137 @@ describe("parseBaseline", () => {
     ],
   ])("rejects %s and names its key path", (_name, input, issue) => {
     expect(issuesOf(parseBaseline, input)).toEqual([expect.stringContaining(issue)]);
+  });
+});
+
+describe("parseBaseline, schema 2 (measured values)", () => {
+  const measured = {
+    schema: 2,
+    counts: { "src/a.js": { complexity: 2, eqeqeq: 1 }, "src/big.js": { "max-lines": 1 } },
+    values: { "src/a.js": { complexity: [13, 11] }, "src/big.js": { "max-lines": [684] } },
+  };
+
+  it("measured: returns the values as maps next to the counts", () => {
+    const parsed = parseBaseline(measured);
+    expect(parsed.schema).toBe(2);
+    expect(parsed.counts.get("src/a.js")?.get("eqeqeq")).toBe(1);
+    expect(parsed.values).toEqual(
+      new Map([
+        ["src/a.js", new Map([["complexity", [13, 11]]])],
+        ["src/big.js", new Map([["max-lines", [684]]])],
+      ]),
+    );
+  });
+
+  it("measured: a schema 2 baseline without a measured rule needs no values", () => {
+    const parsed = parseBaseline({ schema: 2, counts: { "a.js": { eqeqeq: 1 } }, values: {} });
+    expect(parsed.values).toEqual(new Map());
+    expect(parseBaseline({ schema: 2, counts: {} }).values).toEqual(new Map());
+  });
+
+  it("measured: round-trips through serializeBaseline, values after counts, before cleared", () => {
+    const parsed = parseBaseline({ ...measured, cleared: ["prefer-const"] });
+    const text = serializeBaseline(parsed.counts, parsed.cleared, parsed.values);
+    expect(text).toBe(
+      '{\n  "schema": 2,\n  "counts": {\n    "src/a.js": {\n      "complexity": 2,\n' +
+        '      "eqeqeq": 1\n    },\n    "src/big.js": {\n      "max-lines": 1\n    }\n  },\n' +
+        '  "values": {\n    "src/a.js": {\n      "complexity": [13, 11]\n    },\n' +
+        '    "src/big.js": {\n      "max-lines": [684]\n    }\n  },\n' +
+        '  "cleared": [\n    "prefer-const"\n  ]\n}\n',
+    );
+    const again = parseBaseline(JSON.parse(text));
+    expect(again).toEqual(parsed);
+    expect(serializeBaseline(again.counts, again.cleared, again.values)).toBe(text);
+  });
+
+  it("measured: serializes unsorted lists descending and an empty map as {}", () => {
+    const text = serializeBaseline(
+      counts({ "a.js": { complexity: 3 } }),
+      new Set(),
+      new Map([["a.js", new Map([["complexity", [11, 14, 12]]])]]),
+    );
+    expect(text).toContain('"complexity": [14, 12, 11]');
+    expect(serializeBaseline(new Map(), new Set(), new Map())).toBe(
+      '{\n  "schema": 2,\n  "counts": {},\n  "values": {}\n}\n',
+    );
+  });
+
+  const withValues = (values: unknown, schema = 2) => ({ ...measured, schema, values });
+
+  it.each([
+    [
+      "a rule that is not measured",
+      withValues({ ...measured.values, "src/a.js": { complexity: [13, 11], eqeqeq: [1] } }),
+      'values."src/a.js".eqeqeq: eqeqeq is not a measured rule (complexity, max-depth, max-lines, max-lines-per-function, max-params)',
+    ],
+    [
+      "a list that is not sorted descending",
+      withValues({ ...measured.values, "src/a.js": { complexity: [11, 13] } }),
+      'values."src/a.js".complexity: expected the values sorted descending',
+    ],
+    [
+      "a zero value",
+      withValues({ ...measured.values, "src/a.js": { complexity: [13, 0] } }),
+      'values."src/a.js".complexity.1: expected a positive integer',
+    ],
+    [
+      "a fractional value",
+      withValues({ ...measured.values, "src/a.js": { complexity: [13.5, 11] } }),
+      'values."src/a.js".complexity.0: ',
+    ],
+    [
+      "a list shorter than its count",
+      withValues({ ...measured.values, "src/a.js": { complexity: [13] } }),
+      'values."src/a.js".complexity: expected 2 value(s), one per count of complexity in this file; found 1',
+    ],
+    [
+      "a list longer than its count",
+      withValues({ ...measured.values, "src/big.js": { "max-lines": [684, 500] } }),
+      'values."src/big.js"."max-lines": expected 1 value(s)',
+    ],
+    [
+      "a measured entry that has no count",
+      withValues({ ...measured.values, "src/new.js": { "max-depth": [5] } }),
+      'values."src/new.js"."max-depth": expected 0 value(s), one per count of max-depth in this file; found 1',
+    ],
+    [
+      "an empty list",
+      withValues({ ...measured.values, "src/new.js": { "max-depth": [] } }),
+      'values."src/new.js"."max-depth": expected at least one value; omit the rule',
+    ],
+    [
+      "a measured rule with a count and no values",
+      withValues({ "src/a.js": { complexity: [13, 11] } }),
+      'values."src/big.js"."max-lines": max-lines has a count in this file and no measured values',
+    ],
+    [
+      "values in a schema 1 baseline",
+      withValues(measured.values, 1),
+      "values: a schema 1 baseline holds no measured values; they need schema 2",
+    ],
+    [
+      "a values path with ..",
+      withValues({ ...measured.values, "../a.js": { complexity: [13] } }),
+      'values."../a.js": invalid key',
+    ],
+  ])("measured: rejects %s and names its key path", (_name, input, issue) => {
+    expect(issuesOf(parseBaseline, input)).toEqual([expect.stringContaining(issue)]);
+  });
+
+  it("measured: rejects a __proto__ key under values instead of dropping it", () => {
+    const text = '{"schema":2,"counts":{},"values":{"a.js":{"__proto__":[1]}}}';
+    expect(issuesOf(parseBaseline, JSON.parse(text))).toContainEqual(
+      expect.stringContaining('values."a.js".__proto__: unsupported key'),
+    );
+  });
+
+  it("measured: a schema 1 baseline with measured rules stays valid and holds no values", () => {
+    const parsed = parseBaseline({ schema: 1, counts: measured.counts });
+    expect(parsed.schema).toBe(1);
+    expect(parsed.values).toBeNull();
+    expect(serializeBaseline(parsed.counts, parsed.cleared, parsed.values)).toContain(
+      '"schema": 1',
+    );
   });
 });
 

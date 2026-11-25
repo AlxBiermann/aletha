@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/baseline*"
   - "packages/cli/src/ratchet/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -11,9 +11,37 @@ status: verified
 ## Sub-features
 
 - `ratchet update --init --eslint-json <file>` creates the baseline (default
-  `.aletha/baseline.json`, else `--baseline <file>`; its directory too) from the counts in
-  `eslint -f json` output: `{ "schema": 1, "counts": { "<file>": { "<rule>": <n> } } }`. It refuses
-  (exit 1, nothing written) when the file exists or a message has no rule id.
+  `.aletha/baseline.json`, else `--baseline <file>`; its directory too) from the counts and
+  measured values in `eslint -f json` output:
+  `{ "schema": 2, "counts": { "<file>": { "<rule>": <n> } }, "values": { "<file>": { "<rule>": [<v>, …] } } }`
+  (`"values": {}` when no threshold rule has a violation). It refuses (exit 1, nothing written)
+  when the file exists or a message has no rule id.
+- Measured values (#116): the five ESLint threshold rules `complexity`, `max-depth`,
+  `max-params`, `max-lines-per-function` and `max-lines` carry a number in their message
+  (`Function 'run' has a complexity of 13. Maximum allowed is 10.`,
+  `File has too many lines (684). Maximum allowed is 400.`). A schema 2 baseline holds them under
+  `values`, per file and rule as a list sorted descending, one per count; every other rule is
+  only counted. Lists are compared position by position, so a renamed function keeps its place
+  and the second largest may not grow under the largest. `check` exits 1 with
+  `<file>: <rule> value <new> > <old> allowed`, the rule's ESLint messages under it (once, also
+  when the count of the same file and rule grew), `, <k> measured value(s) above the baseline`
+  at the end of the summary and the line
+  `fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks`.
+  A value below its recorded one adds to the `<n> count(s) below it` clause of `ratchet ok:`;
+  `update` prints `lowered: <file>: <rule> value <old> → <new>` and
+  `, <k> measured value(s) lowered` in its summary, and refuses a grown value like a grown count.
+  A message of one of the five rules that is not in ESLint's wording is refused by `check`,
+  `update` and `--init`:
+  `ratchet: cannot read the measured value of <rule> in <file>:<line>: "<message>"`.
+- Schema 1 (counts only) stays valid: `check` judges it by counts and prints, before
+  `ratchet ok:`,
+  ``ratchet: <path> is schema 1 and holds no measured values: an existing violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure` ``;
+  plain `update` keeps it schema 1. `update --measure` writes schema 2 with the values of the
+  lint run (`…, <k> measured value(s) written (schema 2), …`), refusing a grown count as plain
+  `update` does; on a schema 2 baseline it says
+  `already holds measured values (schema 2)` and goes on as a plain update. `--measure` with
+  `--admit-new-rules` is a usage error; `--admit-new-rules` on a schema 2 baseline writes the
+  values of an admitted threshold rule with its counts.
 - Counting: every message with a `ruleId` counts once for its file and rule, warnings as well as
   errors; suppressed messages (an `eslint-disable` comment) do not count; a file listed twice adds
   up. A message with `ruleId: null` comes from ESLint itself (a parse error, an unused disable
@@ -63,9 +91,15 @@ status: verified
 - The baseline file must hold positive integer counts under repo-relative POSIX keys (no leading
   `/`, no empty, `.` or `..` segment, no `__proto__`) and, if present, a non-empty `cleared` list of
   rule ids, each once and none with a count; anything else is `baseline invalid: <path>` with one
-  line per key path, e.g. `counts."src/a.ts".eqeqeq: …` or `cleared.0: …`. Key order and
-  whitespace are free; `--init` and `update` write the canonical form: files and rules sorted by
-  code unit, 2-space JSON, trailing newline. A missing baseline names `update --init`.
+  line per key path, e.g. `counts."src/a.ts".eqeqeq: …` or `cleared.0: …`. In schema 2, `values`
+  follows the same key rules and is refused with its key path (`values."src/a.js".complexity: …`)
+  for a rule that is not one of the five, a list that is empty or not sorted descending, a value
+  that is no positive integer, a list whose length differs from the count of its file and rule
+  (a list without a count included), and a threshold rule with a count and no list; `values` in a
+  schema 1 file is refused too. Key order and whitespace are free; `--init` and `update` write
+  the canonical form: files and rules sorted by code unit, 2-space JSON, each list on one line,
+  `values` after `counts` and before `cleared`, trailing newline. A missing baseline names
+  `update --init`.
 - ESLint JSON must be a non-empty array of `{ filePath, messages }`; an empty array means ESLint
   linted nothing and is rejected.
 - `ratchet check --base <ref>` also compares the baseline with the same file at `<ref>` (path taken
@@ -92,6 +126,13 @@ status: verified
   between `ratchet ok: …` and `ratchet base ok: …`. Counts of rules the base knows, and lost known
   rules, fail as without the flag. Without `--base`, `--admit-new-rules` on `check` is a usage
   error (exit 1): plain `check` compares with the working baseline, which `update` already wrote.
+- `ratchet check --base <ref>` and measured values: when both baselines are schema 2, a value
+  above the base's at its position fails with
+  `<file>: <rule> value <n> > <m> allowed on <ref>`, the summary
+  `ratchet check failed: <k> measured value(s) of <path> above <ref>:<repo path>` and a `fix:`
+  line. A schema 1 base under a schema 2 baseline compares counts only (the change that writes
+  the values). A schema 1 baseline over a schema 2 base fails with
+  `ratchet check failed: <path> is schema 1 and <ref>:<repo path> is schema 2: the measured values would be dropped`.
 
 ## How to get to it (user POV)
 
@@ -103,9 +144,10 @@ directory outside the tree: `out="$(mktemp -d)/eslint.json"`, then
 `aletha ratchet update --eslint-json "$out"` lowers the baseline. During development the
 command is `node packages/cli/src/bin.ts ratchet …`. A user sees one `ratchet ok` line, or each
 offending file and rule with its counts, the ESLint messages under it, and the `fix:` line. A
-committed baseline `fixtures/ratchet/baseline-two.json` (the counts of `two-violations.json`)
-lets `check --eslint-json fixtures/ratchet/three-violations.json --baseline …` run from the repo
-root without writing anything. On a branch, CI adds
+committed baseline `fixtures/ratchet/baseline-two.json` (schema 1, the counts of
+`two-violations.json`) lets `check --eslint-json fixtures/ratchet/three-violations.json --baseline …`
+run from the repo root without writing anything, and `fixtures/ratchet/baseline-measured.json`
+(schema 2) does the same for `fixtures/ratchet/measured-complexity-grown.json`. On a branch, CI adds
 `--base refs/remotes/origin/main` (a full ref: a tag or local branch named `origin/main` would
 shadow the short name), so the branch cannot also raise its own baseline; the extra line says
 whether the baseline is within the base's.
@@ -126,7 +168,8 @@ merge base with `refs/remotes/origin/main` (#171).
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs ratchet`. It copies `fixtures/ratchet/`
 (ESLint JSON with repo-relative paths: `two-violations.json`, `three-violations.json` with a new
 `src/c.ts` `prefer-const`, `one-violation.json` with the `src/a.ts` one fixed, `parse-error.json`,
-`existing-rule-new-file.json`: the three plus an `eqeqeq` in `src/c.ts`) into two
+`existing-rule-new-file.json`: the three plus an `eqeqeq` in `src/c.ts`; and the `measured*`
+files described below) into three
 `aletha-verify-*` temp directories and asserts, with the default baseline path, in the first:
 `update --init` on two violations writes the baseline; `check` on the same prints exactly the
 `ratchet ok` line (no message lines); `check` on three violations exits 1 naming
@@ -155,6 +198,20 @@ baseline equals the expected bytes with `"cleared": ["prefer-const"]`, and
 `update --admit-new-rules` on three violations exits 1 naming `src/c.ts: prefer-const 1 > 0 allowed`
 and leaves the baseline as it was.
 
+In the third copy it drives the measured values with `measured.json` (`src/a.js` with a
+`complexity` of 13 and a `max-depth` of 5, `src/big.js` with `max-lines` 684, `src/c.js` with one
+`eqeqeq`): `update --init` writes exactly `baseline-measured.json` (schema 2);
+`check` on `measured-complexity-grown.json` (complexity 14) exits 1 with exactly
+`src/a.js: complexity value 14 > 13 allowed`, the message under it, the summary and the `fix:`
+line; `check` on `measured-lines-grown.json` names `src/big.js: max-lines value 694 > 684 allowed`;
+`update` on the grown complexity exits 1 and leaves the baseline byte-identical; `check` on
+`measured-unreadable.json` exits 1 with exactly the `cannot read the measured value` line;
+`check` on `measured-shrunk.json` (complexity 12) reports `1 count(s) below it`, and `update`
+prints `lowered: src/a.js: complexity value 13 → 12` and writes `[12]`. Then, with
+`--baseline baseline-measured-v1.json` (schema 1): `check` on the grown complexity exits 0 with
+exactly the schema 1 notice and `ratchet ok`; `update --measure` on `measured.json` writes a file
+equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown value.
+
 ## Gotchas
 
 - Run `aletha` from the directory ESLint ran in. ESLint writes absolute paths under its own
@@ -172,6 +229,16 @@ and leaves the baseline as it was.
   merges, and the `admitted` lines name every rule.
 - A baseline with `cleared` needs an `aletha` that knows the key; an older one (such as a bundle
   promoted before #169) rejects it as `baseline invalid: … (root): …`.
+- A schema 2 baseline needs an `aletha` that knows `values`; an older one (such as a bundle
+  promoted before #116) rejects it at `schema`. This repository's own `.aletha/baseline.json`
+  therefore stays schema 1 until a promote carries #116; then
+  `node tools/vendor/aletha.mjs ratchet update --eslint-json <eslint json> --baseline .aletha/baseline.json --measure`
+  writes its values.
+- The measured value is read from ESLint's message text, pinned to ESLint 10's wording in
+  `packages/core/src/baseline-values.ts`. An ESLint that words a threshold message differently
+  makes every run fail with `cannot read the measured value`: update the pattern there with a
+  test for the new text. `@typescript-eslint/max-params` is a different rule id and is only
+  counted.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
   root; only `--base` calls git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside

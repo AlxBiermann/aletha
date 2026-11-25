@@ -1,17 +1,22 @@
 import { z } from "zod";
+import { valuesIssues } from "./baseline-values.ts";
+import type { MeasuredValues } from "./baseline-values.ts";
 
 /** Violation counts: repo-relative POSIX file path → ESLint rule id → count (≥ 1). */
 export type ViolationCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 /**
- * `.aletha/baseline.json`, schema version 1: the violations that may remain, per file and rule,
- * and under `cleared` the rules the baseline still knows although none of their counts is left.
+ * `.aletha/baseline.json`: the violations that may remain, per file and rule, and under `cleared`
+ * the rules the baseline still knows although none of their counts is left. Schema version 1 holds
+ * counts only; version 2 also holds the measured value of every violation of a measured rule.
  */
-interface Baseline {
-  readonly schema: 1;
+export interface Baseline {
+  readonly schema: 1 | 2;
   readonly counts: ViolationCounts;
   /** Rule ids without a count in any file that stay known (`knownRules`); never a counted rule. */
   readonly cleared: ReadonlySet<string>;
+  /** The measured values, one per count of a measured rule; `null` in a schema 1 baseline. */
+  readonly values: MeasuredValues | null;
 }
 
 /** The parts of a baseline that decide which rules it knows. */
@@ -43,37 +48,47 @@ const PROTO = "__proto__";
 
 const RULE_ID_MESSAGE = "expected a non-empty rule id";
 
+/** A record parse skips a `__proto__` key without an issue; reject it instead of dropping it. */
+function refuseProto(input: unknown, ctx: z.RefinementCtx): void {
+  if (typeof input !== "object" || input === null) return;
+  for (const [file, rules] of Object.entries(input as Record<string, unknown>)) {
+    const inRules = typeof rules === "object" && rules !== null && Object.hasOwn(rules, PROTO);
+    if (file === PROTO || inRules) {
+      const path = file === PROTO ? [file] : [file, PROTO];
+      ctx.addIssue({ code: "custom", path, message: `unsupported key ${PROTO}` });
+    }
+  }
+}
+
+/** File → rule → `entry`, with canonical file keys, non-empty rule ids and no empty file. */
+function perFileAndRule<T extends z.ZodType>(entry: T) {
+  return z
+    .unknown()
+    .superRefine(refuseProto)
+    .pipe(
+      z.record(
+        z.string().refine(isRepoPath, REPO_PATH_MESSAGE),
+        z
+          .record(z.string().min(1, RULE_ID_MESSAGE), entry)
+          .refine(
+            (rules) => Object.keys(rules).length > 0,
+            "expected at least one rule; omit the file",
+          ),
+      ),
+    );
+}
+
 const baselineSchema = z
   .strictObject({
-    schema: z.literal(1),
-    counts: z
-      .unknown()
-      // A record parse skips a `__proto__` key without an issue; reject it instead of dropping it.
-      .superRefine((counts, ctx) => {
-        if (typeof counts !== "object" || counts === null) return;
-        for (const [file, rules] of Object.entries(counts as Record<string, unknown>)) {
-          const inRules =
-            typeof rules === "object" && rules !== null && Object.hasOwn(rules, PROTO);
-          if (file === PROTO || inRules) {
-            const path = file === PROTO ? [file] : [file, PROTO];
-            ctx.addIssue({ code: "custom", path, message: `unsupported key ${PROTO}` });
-          }
-        }
-      })
-      .pipe(
-        z.record(
-          z.string().refine(isRepoPath, REPO_PATH_MESSAGE),
-          z
-            .record(
-              z.string().min(1, RULE_ID_MESSAGE),
-              z.number().int().positive("expected a positive integer; zero counts are omitted"),
-            )
-            .refine(
-              (rules) => Object.keys(rules).length > 0,
-              "expected at least one rule; omit the file",
-            ),
-        ),
-      ),
+    schema: z.union([z.literal(1), z.literal(2)]),
+    counts: perFileAndRule(
+      z.number().int().positive("expected a positive integer; zero counts are omitted"),
+    ),
+    values: perFileAndRule(
+      z
+        .array(z.number().int().positive("expected a positive integer"))
+        .min(1, "expected at least one value; omit the rule"),
+    ).optional(),
     cleared: z
       .array(z.string().min(1, RULE_ID_MESSAGE))
       .min(1, "expected at least one rule id; omit the key")
@@ -94,6 +109,17 @@ const baselineSchema = z
       const message = `${rule} still has a count in ${file}; a rule is cleared only when no file has one`;
       ctx.addIssue({ code: "custom", path, message });
     });
+  })
+  // Schema 2 holds one measured value per count of a measured rule; schema 1 holds none.
+  .superRefine(({ schema, counts, values }, ctx) => {
+    if (schema === 1 && values !== undefined) {
+      const message = "a schema 1 baseline holds no measured values; they need schema 2";
+      ctx.addIssue({ code: "custom", path: ["values"], message });
+    }
+    if (schema === 1) return;
+    for (const { path, message } of valuesIssues(counts, values ?? {})) {
+      ctx.addIssue({ code: "custom", path: [...path], message });
+    }
   });
 
 const eslintMessageSchema = z.object({
@@ -145,13 +171,14 @@ function parseWith<T>(schema: z.ZodType<T>, input: unknown): T {
 
 /** Validates parsed JSON against the baseline schema; throws a `RatchetInputError` per key path. */
 export function parseBaseline(input: unknown): Baseline {
-  const { counts, cleared = [] } = parseWith(baselineSchema, input);
+  const { schema, counts, values, cleared = [] } = parseWith(baselineSchema, input);
+  const maps = <T>(record: Record<string, Record<string, T>>) =>
+    new Map(Object.entries(record).map(([file, rules]) => [file, new Map(Object.entries(rules))]));
   return {
-    schema: 1,
-    counts: new Map(
-      Object.entries(counts).map(([file, rules]) => [file, new Map(Object.entries(rules))]),
-    ),
+    schema,
+    counts: maps(counts),
     cleared: new Set(cleared),
+    values: schema === 1 ? null : maps(values ?? {}),
   };
 }
 
@@ -164,33 +191,54 @@ function countedRules(counts: ViolationCounts): Set<string> {
   return rules;
 }
 
+const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number =>
+  a < b ? -1 : a > b ? 1 : 0;
+
+/** The JSON object of `map`, files and rules sorted by code unit, without the entries `render` drops. */
+function block<T>(
+  map: ReadonlyMap<string, ReadonlyMap<string, T>>,
+  render: (value: T) => string | null,
+): string {
+  const files = [...map].sort(byKey).flatMap(([file, rules]) => {
+    const entries = [...rules].sort(byKey).flatMap(([rule, value]) => {
+      const text = render(value);
+      return text === null ? [] : [`      ${JSON.stringify(rule)}: ${text}`];
+    });
+    return entries.length === 0
+      ? []
+      : [`    ${JSON.stringify(file)}: {\n${entries.join(",\n")}\n    }`];
+  });
+  return files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`;
+}
+
 /**
  * The canonical text of a baseline holding `counts` and `cleared`: files and rules sorted by code
  * unit, zero counts and files without counts left out, 2-space JSON with a trailing newline. The
  * `cleared` key follows `counts` only when a cleared rule has no count (sorted, each once), so a
  * baseline without one keeps the bytes it had before the key existed. Equal input gives equal
  * bytes. Written by hand: a JS object would put integer-like keys first, in numeric order.
+ * Without `values` the text is schema 1; with them it is schema 2, the key `values` after `counts`
+ * and each list descending on one line. The caller passes the values of the same lint run as
+ * `counts` (`measureViolations`), so every list is as long as its count.
  */
 export function serializeBaseline(
   counts: ViolationCounts,
   cleared: ReadonlySet<string> = new Set(),
+  values: MeasuredValues | null = null,
 ): string {
-  const files = [...counts.keys()].sort().flatMap((file) => {
-    const rules = counts.get(file) ?? new Map<string, number>();
-    const entries = [...rules.keys()].sort().flatMap((rule) => {
-      const count = rules.get(rule) ?? 0;
-      return count > 0 ? [`      ${JSON.stringify(rule)}: ${String(count)}`] : [];
-    });
-    return entries.length === 0
-      ? []
-      : [`    ${JSON.stringify(file)}: {\n${entries.join(",\n")}\n    }`];
-  });
-  const body = files.length === 0 ? "{}" : `{\n${files.join(",\n")}\n  }`;
+  const body = block(counts, (count) => (count > 0 ? String(count) : null));
+  const lists =
+    values &&
+    block(values, (list) =>
+      list.length > 0 ? `[${[...list].sort((a, b) => b - a).join(", ")}]` : null,
+    );
+  const measured = lists === null ? "" : `,\n  "values": ${lists}`;
   const counted = countedRules(counts);
   const zero = [...cleared].filter((rule) => !counted.has(rule)).sort();
   const list = zero.map((rule) => `    ${JSON.stringify(rule)}`).join(",\n");
   const tail = zero.length === 0 ? "" : `,\n  "cleared": [\n${list}\n  ]`;
-  return `{\n  "schema": 1,\n  "counts": ${body}${tail}\n}\n`;
+  const schema = lists === null ? "1" : "2";
+  return `{\n  "schema": ${schema},\n  "counts": ${body}${measured}${tail}\n}\n`;
 }
 
 /** Validates parsed `eslint -f json` output; throws a `RatchetInputError` per problem. */
