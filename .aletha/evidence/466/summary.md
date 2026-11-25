@@ -22,10 +22,10 @@ none
 - Not in the ticket text: a command that YAML would not read back as written (for example one holding `: ` or a `#` after a space) is printed as a single-quoted YAML scalar instead of a plain one. Without it such a command would be cut or would break the file.
 - The file names `gate run --results` (#465, PR #473 open) and `gate publish` (#467, not built). Until both are merged the printed file does not work in a repository. #467 runs the two printed lines against a stub and may correct the renderer.
 - The ticket's shape is one job, and the reviewer found its limit: the steps share one runner, so the step split keeps the token from what the gate reads, but not from pull-request code that gets to run in the `Install pr/` step or the gate step. Such code could forge the results file or run inside the publishing step with the token (`checks: write`). The file is therefore only as safe as the repository's `protectedPaths` (the install's inputs such as `.npmrc`, `.pnpmfile.cjs`, `package.json` and the lockfile, the static checks' configuration, the workflow files). This is written in `docs/architecture/gate-workflow.md` under "Still exposed". A two-job shape, where the publishing job never checks out the pull request, would close it; it is not built and no ticket was filed.
-- On a pull request from a fork or from Dependabot the publishing step cannot create check runs; whether the job then ends red is decided by `gate publish` in #467.
+- On a pull request from a fork the publishing step cannot create check runs; whether the job then ends red is decided by `gate publish` in #467.
 - The exported type `GateWorkflowOptions` was dropped after the review (no importer); `aletha init` can take the type from the function.
 
 ## Untested until merge
 
-- The rendered workflow has never run on GitHub Actions: that the runner accepts the file, that `checks: write` is enough for `gate publish`, and what a fork's pull request shows are only read from GitHub's documentation.
+- The rendered workflow has never run on GitHub Actions: that the runner accepts the file, that `checks: write` is enough for `gate publish`, what a fork's pull request shows, and that a Dependabot pull request gets `checks: write` through the job's `permissions` are only read from GitHub's documentation.
 - The tests ran on macOS only, once with `CI=true` and without `GH_TOKEN` and `GITHUB_TOKEN`; no Linux runner has run them.
