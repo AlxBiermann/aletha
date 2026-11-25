@@ -78,13 +78,16 @@ status: verified
   one line and exit 1 each: a property that does not match `^-{0,2}[a-z][a-z0-9-]*$`
   (`drive web: style takes a CSS property name such as background-color, got "<value>"`), and a
   target that is empty or starts with `-`
-  (`drive web: style takes a snapshot ref, CSS selector or locator as target, got "<value>"`).
+  (`drive web: style takes a snapshot ref, CSS selector or locator as target, got "<value>"`);
+  both print the refused value as a JSON string, so a control character in it is escaped.
   Refused after it: an empty value, which is what a property the element does not have and an
   unset custom property give (`drive web: <target> has no computed value for "<property>"`); a
-  target that matches nothing (the line that names `snapshot`); an answer that is no JSON string
-  (as `close` names one: `drive web: unexpected answer from`, the call `playwright cli eval` in
-  backticks, the answer's first line in quotes, then `Aletha expects Playwright 1.65.1`). A line
-  break inside a value (a custom property may hold one) is printed as a space.
+  target that matches nothing (the line that names `snapshot`); an answer whose first line is no
+  JSON string (as `close` names one: `drive web: unexpected answer from`, the call
+  `playwright cli eval` in backticks, that first line in quotes, then
+  `Aletha expects Playwright 1.65.1`). Only the first line is read: the child's stderr (a Node
+  warning) follows the value in what Aletha captures. A line break inside a value (a custom
+  property may hold one) is printed as a space.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
   relative to the git top level in POSIX form (absolute when `--out` lies outside it), only once

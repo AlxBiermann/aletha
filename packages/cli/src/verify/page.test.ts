@@ -86,6 +86,13 @@ describe("drive web", () => {
     expect(result).toEqual({ code: 0, out: "a, b c\n" });
   });
 
+  it("drive web style reads the value from the first line: what the child wrote to stderr follows it", () => {
+    const ws = workspace();
+    const out = '"red"\n(node:1) Warning: something is deprecated\n';
+    const result = drive(ws, ["style", "body", "color"], { replies: { eval: { out, code: 0 } } });
+    expect(result).toEqual({ code: 0, out: "red\n" });
+  });
+
   const badProperties = [
     "background color",
     "color;fetch(1)",
@@ -97,14 +104,16 @@ describe("drive web", () => {
     "-",
     "",
     "color\n",
+    "color\r\u001b[2Kok: forged",
   ];
   for (const property of badProperties) {
     it(`drive web style refuses the property ${JSON.stringify(property)} without a Playwright call`, () => {
       const ws = workspace();
       const result = drive(ws, ["style", "--", "body", property], answers("red"));
       expect(result.code).toBe(1);
-      expect(result.out).toBe(
-        `drive web: style takes a CSS property name such as background-color, got "${property.replace(/\s*\n\s*/g, " ")}"\n`,
+      expectOneLine(
+        result.out,
+        `drive web: style takes a CSS property name such as background-color, got ${JSON.stringify(property)}`,
       );
       expect(actions(ws)).toEqual([]);
     });

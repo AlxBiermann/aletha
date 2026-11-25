@@ -228,7 +228,7 @@ const styleRefusal = (label, target, property, line) => ({
 /** What `style` refuses, and that neither its property nor its target runs as script. */
 async function driveStyleRefusals(origin) {
   const noProperty = (value) =>
-    `drive web: style takes a CSS property name such as background-color, got "${value}"\n`;
+    `drive web: style takes a CSS property name such as background-color, got ${JSON.stringify(value)}\n`;
   for (const property of ["background color", "color;fetch(1)", 'color"+alert(1)+"']) {
     const label = `style refuses the property ${JSON.stringify(property)} before Playwright runs`;
     await step(origin, styleRefusal(label, "body", property, noProperty(property)));

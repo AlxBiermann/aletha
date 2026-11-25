@@ -24,22 +24,26 @@ function checkStyle(target: string, property: string): void {
   }
   if (!PROPERTY.test(property)) {
     throw new DriveWebError(
-      `style takes a CSS property name such as background-color, got "${property}"`,
+      `style takes a CSS property name such as background-color, got ${JSON.stringify(property)}`,
     );
   }
 }
 
-/** The string Playwright's `eval` printed as JSON, or a refusal naming its first line. */
+/**
+ * The string in the first line of Playwright's `eval` answer, which is the value as JSON; what
+ * follows it (the child's stderr, a Node warning) is not the answer. Anything else is refused.
+ */
 function evalString(answer: string): string {
+  const [first = ""] = answer.trim().split("\n");
   let value: unknown;
   try {
-    value = JSON.parse(answer);
+    value = JSON.parse(first);
   } catch {
     value = undefined;
   }
   if (typeof value === "string") return value;
   throw new DriveWebError(
-    `unexpected answer from \`playwright cli eval\`: "${answer.trim().split("\n")[0] ?? ""}"; Aletha expects Playwright 1.65.1`,
+    `unexpected answer from \`playwright cli eval\`: "${first}"; Aletha expects Playwright 1.65.1`,
   );
 }
 
