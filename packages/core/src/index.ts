@@ -21,6 +21,7 @@ export type {
 export { CONTEXT_LINES, changeKey, fileHunks, staleReason } from "./change-key.ts";
 export type { ChangeSide, ChangedFile } from "./change-key.ts";
 export { CodeownersError, codeownersDifference, renderCodeowners } from "./codeowners.ts";
+export * from "./init-gate.ts";
 export {
   CORRECTIONS_PATH,
   CorrectionError,
@@ -193,7 +194,6 @@ export {
   withJobs,
 } from "./github-snapshot-api.ts";
 export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
-export * from "./init-gate.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
