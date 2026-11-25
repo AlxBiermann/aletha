@@ -286,7 +286,7 @@ describe("ratchet-baseline", () => {
       ),
     });
 
-  it("is 1 for the three files as init leaves them, with a schema 1 baseline (counts only)", () => {
+  it("is 1 for a schema 1 baseline (counts only), as an older `aletha` wrote it", () => {
     expect(baseline).toContain('"schema": 1');
     expect(ratchet(ready)).toEqual({
       value: 1,
