@@ -1,0 +1,3 @@
+fixtures/verify-generated/vite-react/verify-reference-app/features/counter.md:7 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive counter --record
+fixtures/verify-generated/vite-react/verify-reference-app/features/todos.md:5 status verified without a recorded passing run of these files (changed since the recorded run: app.mjs); run aletha verify drive todos --record
+verify lint: 2 finding(s) in verify-reference-app

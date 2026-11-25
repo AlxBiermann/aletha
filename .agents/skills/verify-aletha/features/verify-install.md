@@ -18,8 +18,9 @@ status: verified
   parent folders are created; other skills in `.agents/skills/` stay as they are.
 - The files are the regular files of the template folder
   `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
-  `SKILL.md`, `references/web.md`, `references/no-driver.md`, and every reference file a later
-  ticket adds there. Dotfiles and links in the template are not copied.
+  `SKILL.md`, `references/web.md`, `references/no-driver.md`, `references/next.md` (#373: what
+  differs for Next.js) and every reference file a later ticket adds there. Dotfiles and links in
+  the template are not copied.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
   refused with
   `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,
@@ -39,7 +40,18 @@ status: verified
   `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
   folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
   A new map is written with `status: draft`; the text never tells the agent to write
-  `status: verified` or to change `status` afterwards: `drive --record` does.
+  `status: verified` or to change `status` afterwards: `drive --record` does. Since the first
+  real run (#372) the text also says which name `<app>` is (the one users know, without
+  organisation and framework), that `SKILL.md` must be complete before the first drive and is
+  corrected after it, that `ctx.fail` does not return, that the driver asserts every bullet under
+  `Sub-features`, that a journey the driver cannot finish fails with its reason and stays a
+  draft instead of being cut down, and that the repository's formatter runs over the skill
+  folder before a run is recorded. `references/web.md` names the session
+  (`verify-<app>-<feature>`, so two drives of one feature never run at once), what no action can
+  do (load the page again, read a colour) and that a second `open` shows only what the server
+  kept, what a snapshot puts in quotes and where it prints a state and the text of a form field,
+  how a driver compares lines read from a call's `out`, and the files a session leaves in its
+  output directory.
 
 ## How to get to it (user POV)
 
