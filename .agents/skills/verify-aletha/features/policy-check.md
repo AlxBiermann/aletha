@@ -2,7 +2,7 @@
 covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -29,6 +29,11 @@ status: verified
   required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
   whose `until` is not after `grantedAt` (`must be after grantedAt`) or more than 14 days after it
   (`must be at most 14 days after grantedAt`). A passed `until` is no error.
+- `autoMerge.override` (`grantedBy`, `grantedAt`, `reason`) is required while `autoMerge.enabled`
+  is `true` and optional while it is `false` (#463): a policy with auto-merge off and no override
+  is valid, one with auto-merge on and no override is invalid, naming `autoMerge.override`. An
+  override that is present is checked either way (an empty `reason` is invalid with auto-merge off
+  too).
 - Valid policy: prints `policy ok: .aletha/policy.json` and exits 0.
 - Invalid policy: prints `policy invalid: .aletha/policy.json`, then one indented line per problem
   starting with the dotted key path (for example `protectedPaths: …`), and exits 1.
@@ -47,8 +52,10 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs policy-check`. It copie
 `aletha-verify-*` temp directories, runs `policy check` in each, and asserts exit 0 with
 `policy ok` for the valid copy and exit 1 naming `protectedPaths` for the invalid one. In the valid
 copy it then checks `fixtures/codeowners/policy.json` (accepted, `policy ok: code-owner.json`) and
-that policy without `agentPaths` (exit 1, `agentPaths: required with codeOwner`). Every transcript
-is printed; the temp directories are removed afterwards.
+that policy without `agentPaths` (exit 1, `agentPaths: required with codeOwner`), then two of the
+shared cases under `fixtures/policy/cases/`: auto-merge off without an override (accepted,
+`policy ok: auto-merge-off.json`) and auto-merge on without one (exit 1, naming
+`autoMerge.override`). Every transcript is printed; the temp directories are removed afterwards.
 
 ## Gotchas
 

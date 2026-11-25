@@ -52,6 +52,32 @@ describe("repo policy", () => {
   });
 });
 
+describe("autoMerge.override", () => {
+  const off = readCase("valid", "auto-merge-off-without-override.json");
+  const override = { grantedBy: "example", grantedAt: "2026-01-01", reason: "Fixture." };
+  const withAutoMerge = (autoMerge) => ({ ...off, autoMerge: { ...off.autoMerge, ...autoMerge } });
+
+  it("is required exactly while auto-merge is on", () => {
+    expect(validatePolicy(off).autoMerge).not.toHaveProperty("override");
+    expect(() => validatePolicy(withAutoMerge({ enabled: true }))).toThrow(
+      '.aletha/policy.json: "autoMerge.override" is missing',
+    );
+    expect(validatePolicy(withAutoMerge({ enabled: true, override })).autoMerge.override).toEqual(
+      override,
+    );
+  });
+
+  it("is accepted while auto-merge is off, and checked like any override", () => {
+    expect(validatePolicy(withAutoMerge({ override })).autoMerge.override).toEqual(override);
+    expect(() => validatePolicy(withAutoMerge({ override: { ...override, reason: "" } }))).toThrow(
+      '"autoMerge.override.reason" must be a non-empty string',
+    );
+    expect(() => validatePolicy(withAutoMerge({ override: null }))).toThrow(
+      '"autoMerge.override" must be an object, got null',
+    );
+  });
+});
+
 describe("loadPolicy", () => {
   it("loads and validates the file under a root", () => {
     const root = mkdtempSync(join(tmpdir(), "aletha-policy-"));

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "issue": 463,
+  "reviewer": "omp task (Ticket463.Review463)",
+  "changedHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/463/criteria.json",
+      "line": null,
+      "summary": "Proof P5 writes fixed names (`aletha-init-policy.json`, `aletha-init-files.txt`) into the shared `${TMPDIR:-/tmp}`, which checklist item 11 forbids because two concurrent runs collide; use a `mktemp -d` directory and change the criterion through `ship --criteria-changed`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/init.md",
+      "line": 12,
+      "summary": "After this merge the section still lists `initialPolicy` (#463) under \"Planners in core, not built yet\" while the new `init-policy.md` links to it; summary.md discloses this as out of Scope, so add the file to Scope and correct the sentence, or file the follow-up before merge.",
+      "resolution": "wontfix: the same sentence still lists the merged planners of #462 and #464 as not built, and it is one shared sentence every planner ticket would edit; named under Risks and deviations in summary.md so the owner decides."
+    },
+    {
+      "severity": "nit",
+      "file": "tools/lib/policy.mjs",
+      "line": 181,
+      "summary": "For an in-memory policy with `enabled: false` and an explicit `override: undefined`, `parsePolicy` accepts and `validatePolicy` refuses (\"must be an object, got undefined\"), the only verdict difference across 286 `enabled`/`override` combinations I ran and unreachable from JSON; test `autoMerge.override !== undefined` instead of `Object.hasOwn` if the readers should agree there too.",
+      "resolution": "wontfix: Stage 0's reader tests every optional key with Object.hasOwn (codeOwner, agentPaths, identity, tracker, overrides) and differs from the product in the same way there; a policy file is JSON and cannot hold undefined."
+    }
+  ]
+}
