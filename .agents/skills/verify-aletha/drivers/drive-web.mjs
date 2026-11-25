@@ -399,12 +399,16 @@ async function devToolsPort(profile) {
   const written = () => /^\d+$/.test(read());
   if (!written()) {
     await new Promise((resolve, reject) => {
-      const watcher = watch(profile, { signal: AbortSignal.timeout(10_000) }, () => {
-        if (written()) resolve();
-      });
+      const watcher = watch(profile, { signal: AbortSignal.timeout(10_000) });
+      const check = () => {
+        if (!written()) return;
+        resolve();
+        watcher.close();
+      };
+      watcher.on("change", check);
       watcher.once("close", () => reject(new DriveFailure("Chromium wrote no DevToolsActivePort")));
       watcher.once("error", reject);
-      if (written()) resolve();
+      check();
     });
   }
   return read();

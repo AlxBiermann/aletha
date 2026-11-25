@@ -70,16 +70,19 @@ describe("drive web attach", () => {
     expect(actions(ws)).toEqual([]);
   });
 
-  it("says at once when nothing answers at the endpoint", async () => {
+  it("says at once when nothing answers at the endpoint, on 127.0.0.1 and on [::1]", async () => {
     const ws = workspace();
     const endpoint = await fakeEndpoint();
+    const { port } = new URL(endpoint.url);
     await endpoint.close();
-    const result = drive(ws, ["attach", endpoint.url]);
-    expect(result.code).toBe(1);
-    expectOneLine(
-      result.out,
-      `drive web: nothing answers at ${endpoint.url}; start the app with --remote-debugging-port=${new URL(endpoint.url).port} first`,
-    );
+    for (const url of [endpoint.url, `http://[::1]:${port}`]) {
+      const result = drive(ws, ["attach", url]);
+      expect(result.code).toBe(1);
+      expectOneLine(
+        result.out,
+        `drive web: nothing answers at ${url}; start the app with --remote-debugging-port=${port} first`,
+      );
+    }
     expect(actions(ws)).toEqual([]);
     expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
@@ -186,15 +189,17 @@ describe("drive web attach", () => {
     expect(code).not.toContain("detach(");
   });
 
-  it("attaches at once to an app whose window is open, closing a stale session of the name first", async () => {
+  it("attaches at once to an app whose window is open, by the name localhost too, closing a stale session first", async () => {
     const ws = workspace();
     const endpoint = await fakeEndpoint({ targets: ["browser", "page"] });
+    const url = `http://localhost:${new URL(endpoint.url).port}`;
     const replies = { close: { out: "Browser 'aletha' closed\n", code: 0 } };
-    expect(await driveAsync(ws, ["attach", endpoint.url], { replies })).toEqual({
+    expect(await driveAsync(ws, ["attach", url], { replies })).toEqual({
       code: 0,
-      out: `drive web: closed stale session "aletha" before opening\nattached: ${endpoint.url} (session aletha)\n`,
+      out: `drive web: closed stale session "aletha" before opening\nattached: ${url} (session aletha)\n`,
     });
     expect(actions(ws)).toEqual(["close", "attach", "run-code"]);
+    expect(calls(ws)[1]?.args).toContain(`--cdp=${url}`);
   });
 
   it("closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails", async () => {

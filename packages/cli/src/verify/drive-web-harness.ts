@@ -219,7 +219,7 @@ const targetCreated = (type: string) =>
 
 /** How a fake endpoint differs from a Chromium-based app that has no window yet. */
 export interface EndpointOptions {
-  /** Status and body of `GET /json/version`, given the endpoint's `<host>:<port>`. */
+  /** Status and body of `GET /json/version`, given the request's `Host` (`<host>:<port>`). */
   version?: (host: string) => { status: number; body: string };
   /** `false`: the DevTools socket answers 404 instead of upgrading. */
   upgrade?: boolean;
@@ -296,8 +296,7 @@ export async function fakeEndpoint(options: EndpointOptions = {}): Promise<FakeE
   const discovering = new Promise<void>((resolve) => (wait.asked = resolve));
   const server = createServer((request, response) => {
     requests.push(request.url ?? "");
-    const { port } = server.address() as AddressInfo;
-    const version = (options.version ?? chromiumVersion)(`127.0.0.1:${String(port)}`);
+    const version = (options.version ?? chromiumVersion)(request.headers.host ?? "");
     const { status, body } = request.url === "/json/version" ? version : { status: 404, body: "" };
     response.writeHead(status).end(body);
   });
