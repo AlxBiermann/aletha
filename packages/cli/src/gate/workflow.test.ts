@@ -202,6 +202,7 @@ describe("the rendered workflow as data", () => {
       with: {
         name: ARTIFACT,
         path: "${{ runner.temp }}/aletha-gate.json",
+        overwrite: "true",
         "retention-days": "1",
       },
     });

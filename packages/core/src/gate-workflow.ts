@@ -2,8 +2,9 @@
 // `aletha/evidence` and `aletha/feature-map` (H-2; docs/architecture/gate-workflow.md). The text
 // is rendered, not copied, because how a repository starts the CLI differs; the shape is fixed
 // here: two jobs. `judge` reads the pull request and has no write permission; `publish` holds
-// `checks: write` and never checks out or installs the pull request. Only a results file crosses,
-// as an artifact. What that closes and what it does not is in the doc's "Still exposed".
+// `checks: write` and never checks out or installs the pull request. Only the artifact crosses,
+// into a directory of its own. What that closes and what it does not is in the doc's "Still
+// exposed".
 
 /** How a repository starts the CLI and installs a checkout. */
 interface GateWorkflowOptions {
@@ -43,7 +44,8 @@ const HEADER = [
   "# request's tree (pr/), static phase only, and publishes the check runs aletha/guardrails,",
   "# aletha/evidence and aletha/feature-map. The repository's tests keep their own job.",
   "# Two jobs: `judge` reads the pull request and cannot write; `publish` can create check runs",
-  "# and never checks out or installs the pull request. Only the results file crosses.",
+  "# and never checks out or installs the pull request. Only the artifact crosses, into a",
+  "# directory of its own.",
   "# A pull request from a fork gets a read-only token whatever this file asks for: `judge` still",
   "# judges it, `publish` cannot create check runs, and none appear.",
   "name: aletha",
@@ -143,6 +145,7 @@ function judgeJob(cli: string, install: string | undefined): string[] {
     "        with:",
     `          name: ${ARTIFACT}`,
     "          path: ${{ runner.temp }}/aletha-gate.json",
+    "          overwrite: true",
     "          retention-days: 1",
     "",
   ];
