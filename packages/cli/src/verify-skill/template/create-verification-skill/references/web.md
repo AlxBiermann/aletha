@@ -80,10 +80,11 @@ shows what a user can reach:
 - status [ref=e5]: Hello, Ada
 ```
 
-A line whose name or text holds a colon is printed in quotes
-(`- 'button "Count: 0" [ref=e5]'`), and a state stands in brackets between the name and the ref
-(`- checkbox "Agree" [checked] [ref=e7]`). `[active]` marks the element that has the focus and
-moves with every action.
+A line whose name holds a colon is printed in single quotes as a whole
+(`- 'button "Count: 0" [ref=e5]'`), and a text that holds one in double quotes
+(`- listitem [ref=e9]: "Note: call back"`). A state stands in brackets between the name and the
+ref (`- checkbox "Agree" [checked] [ref=e7]`). `[active]` marks the element that has the focus
+and moves with every action.
 
 A target is, in this order of preference:
 
@@ -110,7 +111,8 @@ with a line naming `aletha drive web snapshot`.
   cannot say in which order two rows stand. Where the feature promises that, read `out` of what
   the snapshot call resolves to (`{ code, out }`), take the lines of the role with a regular
   expression that skips the ref (`/^\s*- listitem \[ref=\w+\]: (.*)$/gm`), compare them with what
-  must be there, and fail with `ctx.fail`.
+  must be there, and fail with `ctx.fail`. A text that holds a colon arrives with its quotes; keep
+  colons out of the texts a driver types.
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
 - A snapshot shows the page at the moment it is taken, and there is no action that waits. Where a

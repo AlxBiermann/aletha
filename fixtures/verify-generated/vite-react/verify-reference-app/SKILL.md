@@ -48,13 +48,13 @@ Run `aletha verify doctor` first, then `aletha verify drive <feature> [--record]
 `aletha verify list` prints the features and their status.
 
 Each driver opens the address `launch` resolved to with `aletha drive web open` in the run's
-session (`ctx.session`) and uses the page as a user does: `click`, `fill` and `press` on targets
-written as a role with its accessible name (`role=button[name="Add"]`,
-`role=textbox[name="New todo"]`, `role=checkbox[name="Dark mode"]`), as
-`aletha drive web snapshot` prints them. The app has no test ids and no tests of its own. After
-each action the driver takes a snapshot and asserts what must be there and what must be gone; it
-ends with `aletha drive web console error`, which must count `Errors: 0`. There is no account: the
-app has no sign-in.
+session (`ctx.session`) and uses the page as a user does: `click` and `fill` on targets written
+as a role with its accessible name (`role=button[name="Add"]`, `role=textbox[name="New todo"]`,
+`role=checkbox[name="Dark mode"]`), as `aletha drive web snapshot` prints them, and `press Enter`
+to submit. The app has no test ids and no tests of its own. After each action the driver takes a
+snapshot and asserts what must be there and what must be gone; it asks
+`aletha drive web console error` for the errors of the page, which must count `Errors: 0`. There
+is no account: the app has no sign-in.
 
 `counter` and `todos` pass. `dark-mode` is a draft whose driver fails on purpose after the part it
 can drive; its map says what is missing.
@@ -93,7 +93,7 @@ The map format and how to add a feature are in `features/README.md`.
 
 `app.mjs` and the drivers share nothing. Every driver begins with the same local function
 `web(label, args, expect)`, which runs `aletha drive web <args> --session <ctx.session>` through
-`ctx.aletha` and resolves to the call's `{ code, out }`. `drivers/todos.mjs` has two more:
+`ctx.aletha` and resolves to the call's `{ code, out }`. `drivers/todos.mjs` has three more:
 `listItems(snapshot)` and `inputText(snapshot)` read the todos and the text of the input out of a
 snapshot, and `expectState(label, { todos, input })` takes a snapshot and fails unless both are
 exactly as given.

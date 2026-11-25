@@ -25,7 +25,8 @@ Open the app's address. Under the heading `Aletha reference app` the first contr
 `aletha verify drive counter` opens the app, asserts the heading and the button `Count: 0`, clicks
 the button twice and asserts after each click that the button is named `Count: 1`, then
 `Count: 2`, and that the name it had before the click is gone. It saves the screenshot
-`counter.png` and asserts that the page logged no error.
+`counter.png` and asserts that the page logged no error. Then it opens the app's address again
+and asserts that the button is named `Count: 0` and that `Count: 2` is gone.
 
 ## Gotchas
 
@@ -33,3 +34,5 @@ the button twice and asserts after each click that the button is named `Count: 1
   `role=button[name="Count: 0"]`, then `role=button[name="Count: 1"]`.
 - The snapshot puts the button's line in quotes because its name holds a colon:
   `- 'button "Count: 0" [ref=e5]'`. Assert `button "Count: 0"`, which is inside the quotes.
+- The second `open` closes the session's browser and starts a new one, so the messages of the
+  first page are gone from `console`: the driver asks for the errors before it opens again.

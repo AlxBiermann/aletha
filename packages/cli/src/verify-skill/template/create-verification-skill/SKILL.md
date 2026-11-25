@@ -74,9 +74,10 @@ and you improve it instead of replacing it. The skeleton is a draft on purpose:
 `aletha verify lint .agents/skills/verify-<app>` lists every placeholder and every missing file,
 and that list is what is left to write. Replace each placeholder with what the interview found;
 leave none, and write nothing you did not observe. `aletha verify doctor` and `aletha verify drive`
-refuse a skill that the lint still has a finding for, a placeholder included, so `SKILL.md` is
-complete before the first drive: what only a drive shows (what a run leaves behind, and where)
-you write from the surface's reference now and correct in step 4.
+refuse a skill folder the lint still has a finding for (a placeholder, a missing file or
+section; a missing or stale run record does not stop them), so `SKILL.md` is complete before the
+first drive: what only a drive shows (what a run leaves behind, and where) you write from the
+surface's reference now and correct in step 4.
 
 **`SKILL.md`.** The frontmatter keeps `name: verify-<app>`, equal to the folder name. The
 `description` names the app, its surface and when to reach for the skill, and contains `Use when`.
@@ -174,7 +175,10 @@ feature, so a change to them shows that the feature must be driven again), `last
 format needs a date: the day you write the map, which a recorded pass overwrites with its own
 day) and `status: draft`. Body: `Sub-features` (one behaviour per bullet),
 `How to get to it (user POV)`, `Driving it with aletha verify` (what the driver does and which
-end state it asserts) and `Gotchas` (what surprised you while driving it).
+end state it asserts) and `Gotchas` (what surprised you while driving it). Every bullet under
+`Sub-features` is a promise the driver keeps: it asserts each one, or it fails where it cannot
+and the feature stays a draft (below). A behaviour you choose not to drive is no sub-feature:
+say it in `Gotchas`, or leave it out.
 
 **The driver** is `export default async function drive(ctx, app)`; `app` is what `launch`
 resolved to. It passes by returning and fails by a failed expectation, by `ctx.fail(message)` or
@@ -212,9 +216,9 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
 
 1. `aletha verify lint .agents/skills/verify-<app>` until it prints `verify lint ok`. If the
    repository has a formatter or a linter (in its scripts, its commit hooks or its CI), run it
-   over the skill folder now and lint again: a run record holds the hashes of `app.mjs`, the
-   driver and the map, and a formatter that rewrites one of them after the recording makes the
-   record stale.
+   over the skill folder now, over nothing else, and lint again: a run record holds the hashes of
+   `app.mjs`, the driver and the map, and a formatter that rewrites one of them after the
+   recording makes the record stale.
 2. `aletha verify doctor` until it prints `verify doctor ok`. Break one thing on purpose once (move
    the build away) and check that doctor names it with its fix.
 3. `aletha verify drive <feature> --record` for at least one feature, ideally for every one.

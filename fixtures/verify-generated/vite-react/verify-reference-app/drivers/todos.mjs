@@ -1,5 +1,5 @@
-// Driver of features/todos.md: adds todos with Enter and with the Add button, and checks that an
-// empty one is refused.
+// Driver of features/todos.md: adds todos with Enter and with the Add button, checks that an
+// empty one is refused, and opens the page again to see the list start over.
 
 /** The texts of the list items in a snapshot, in the order of the page. */
 function listItems(snapshot) {
@@ -33,12 +33,6 @@ export default async function drive(ctx, app) {
     includes: ["Enter a todo first"],
     excludes: ["listitem"],
   });
-  await web("try a todo of blanks only", ["fill", 'role=textbox[name="New todo"]', "   "]);
-  await web("submit it with Enter", ["press", "Enter"]);
-  await web("blanks are refused as well", ["snapshot"], {
-    includes: ["Enter a todo first"],
-    excludes: ["listitem"],
-  });
 
   await web("name a todo", ["fill", 'role=textbox[name="New todo"]', "Buy milk"]);
   await expectState("the text is in the input, not in the list", {
@@ -52,8 +46,14 @@ export default async function drive(ctx, app) {
     input: "",
   });
 
+  await web("try a todo of blanks only", ["fill", 'role=textbox[name="New todo"]', "   "]);
+  await web("submit it with Enter", ["press", "Enter"]);
+  await web("the app asks for a todo again", ["snapshot"], { includes: ["Enter a todo first"] });
+  await expectState("the blanks were not added", { todos: ["Buy milk"], input: "" });
+
   await web("name a second todo", ["fill", 'role=textbox[name="New todo"]', "Walk the dog"]);
   await web("add it with the button", ["click", 'role=button[name="Add"]']);
+  await web("the message is gone again", ["snapshot"], { excludes: ["Enter a todo first"] });
   await expectState("the second todo comes after the first", {
     todos: ["Buy milk", "Walk the dog"],
     input: "",
@@ -61,4 +61,10 @@ export default async function drive(ctx, app) {
 
   await web("keep the end state as a picture", ["screenshot", "--name", "todos"]);
   await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
+
+  await web("open the page again", ["open", app.url]);
+  await web("the list starts over, empty", ["snapshot"], {
+    includes: ['textbox "New todo"'],
+    excludes: ["listitem", "Buy milk", "Walk the dog"],
+  });
 }
