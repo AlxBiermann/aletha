@@ -98,6 +98,6 @@ instead.
   flat config reads no `.gitignore`, so both would check the build output after a local build.
 - The dark-mode checkbox is unchecked in the server-rendered HTML and reads `localStorage` in an
   effect after hydration (reading it during render would make server and client HTML differ). As
-  in `reference-vite-react`, the setting surviving a reload is not driven: `aletha drive web` has
-  no reload yet (#219).
+  in `reference-vite-react`, this driver does not drive the setting surviving a reload yet;
+  `aletha drive web reload` exists since #219.
 - `next start` spawns no child process; SIGTERM ends it.

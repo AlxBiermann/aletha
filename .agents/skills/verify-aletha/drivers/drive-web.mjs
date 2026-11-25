@@ -119,8 +119,19 @@ async function driveMissingBrowser(origin) {
   if (existsSync(OUT)) throw new DriveFailure("a failed open left its output directory behind");
 }
 
+/** The one line of a session that is not open, with both ways back. */
+const NOT_OPEN =
+  'drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`';
+
 /** Opens twice (the second closes the first), fills, clicks and reads the result. */
 async function driveSession(origin) {
+  await step(origin, {
+    label: "reload on a session that was never opened exits 1 with one line",
+    args: ["reload"],
+    exit: 1,
+    oneLine: true,
+    includes: [NOT_OPEN],
+  });
   await step(origin, {
     label: "open starts a session at the fixture page",
     args: ["open", `${origin}/`],
@@ -154,6 +165,111 @@ async function driveSession(origin) {
     args: ["console"],
     includes: ["[WARNING] fixture loaded", "[LOG] greeted Ada"],
   });
+}
+
+/** `style body background-color`, which must print exactly `value`. */
+const background = (label, value) => ({
+  label,
+  args: ["style", "body", "background-color"],
+  oneLine: true,
+  includes: [`${value}\n`],
+});
+
+/** A counter kept in memory and a setting kept in localStorage, across `reload`; the colour. */
+async function driveReload(origin) {
+  await step(origin, background("style prints the page's background", "rgba(0, 0, 0, 0)"));
+  await step(origin, { label: "one click on the counter", args: ["click", "#count"] });
+  await step(origin, { label: "Dark mode on", args: ["click", "#dark"] });
+  await step(origin, {
+    label: "before the reload: the counter counted and the box is checked",
+    args: ["snapshot"],
+    includes: ['button "Count: 1"', 'checkbox "Dark mode" [checked]'],
+  });
+  await step(origin, background("style prints the dark background", "rgb(17, 17, 17)"));
+  await step(origin, {
+    label: "press F5 is accepted and reloads nothing",
+    args: ["press", "F5"],
+    includes: ["ok: press F5\n"],
+  });
+  await step(origin, {
+    label: "the counter still shows its click",
+    args: ["snapshot"],
+    includes: ['button "Count: 1"'],
+  });
+  await step(origin, {
+    label: "reload",
+    args: ["reload"],
+    oneLine: true,
+    includes: ["ok: reload\n"],
+  });
+  await step(origin, {
+    label: "after the reload: the counter starts again, the box is still checked",
+    args: ["snapshot"],
+    includes: ['button "Count: 0"', 'checkbox "Dark mode" [checked]'],
+  });
+  await step(origin, background("the background is still dark", "rgb(17, 17, 17)"));
+  await step(origin, {
+    label: "style takes a locator as target",
+    args: ["style", 'role=heading[name="Greeter"]', "display"],
+    oneLine: true,
+    includes: ["block\n"],
+  });
+}
+
+/** A refusal of `style`: exit 1 with one line that holds `line`. */
+const styleRefusal = (label, target, property, line) => ({
+  label,
+  args: ["style", target, property],
+  exit: 1,
+  oneLine: true,
+  includes: [line],
+});
+
+/** What `style` refuses, and that neither its property nor its target runs as script. */
+async function driveStyleRefusals(origin) {
+  const noProperty = (value) =>
+    `drive web: style takes a CSS property name such as background-color, got "${value}"\n`;
+  for (const property of ["background color", "color;fetch(1)", 'color"+alert(1)+"']) {
+    const label = `style refuses the property ${JSON.stringify(property)} before Playwright runs`;
+    await step(origin, styleRefusal(label, "body", property, noProperty(property)));
+  }
+  await step(
+    origin,
+    styleRefusal(
+      "style on a missing target names snapshot",
+      "#missing",
+      "color",
+      'drive web: "#missing" does not match any elements; run `aletha drive web snapshot',
+    ),
+  );
+  await step(
+    origin,
+    styleRefusal(
+      "style on a property without a value",
+      "body",
+      "no-such-prop",
+      'drive web: body has no computed value for "no-such-prop"\n',
+    ),
+  );
+  const script = `body'"\`); document.body.dataset.pwned = "1"; ('`;
+  await step(
+    origin,
+    styleRefusal(
+      "a target with quotes and backticks is no target",
+      script,
+      "color",
+      "is not a valid target",
+    ),
+  );
+  await step(
+    origin,
+    styleRefusal(
+      "and it ran as no script: the page's body carries no mark",
+      "body[data-pwned]",
+      "color",
+      'drive web: "body[data-pwned]" does not match any elements; run `aletha drive web snapshot',
+    ),
+  );
 }
 
 /** Screenshot and a missing target. */
@@ -452,6 +568,18 @@ async function driveAttached(origin, { context, page, endpoint }) {
     args: ["snapshot"],
     includes: ['heading "Greeter"'],
   });
+  await step(origin, {
+    label: "style reads the attached app's page",
+    args: ["style", "body", "background-color"],
+    oneLine: true,
+    includes: ["rgba(0, 0, 0, 0)\n"],
+  });
+  await step(origin, {
+    label: "reload in the attached app",
+    args: ["reload"],
+    oneLine: true,
+    includes: ["ok: reload\n"],
+  });
   await step(origin, { label: "fill in the attached app", args: ["fill", "#name", "Ada"] });
   await step(origin, { label: "click in the attached app", args: ["click", "#greet"] });
   await step(origin, {
@@ -489,9 +617,7 @@ async function driveAttachRefusals(origin, { context, endpoint }) {
     args: ["click", "#greet"],
     exit: 1,
     oneLine: true,
-    includes: [
-      'drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`',
-    ],
+    includes: [NOT_OPEN],
   });
   for (const page of context.pages()) await page.close();
   console.log("the driver closed every page of the app: it runs without a window\n");
@@ -540,6 +666,8 @@ export default async function drive() {
   try {
     await driveMissingBrowser(origin);
     await driveSession(origin);
+    await driveReload(origin);
+    await driveStyleRefusals(origin);
     await driveArtifactsAndFailures(origin);
     await driveMediaRefusals(origin);
     await driveVideo(origin);

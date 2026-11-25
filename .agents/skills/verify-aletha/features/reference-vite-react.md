@@ -60,10 +60,10 @@ HTTP smoke instead.
 
 ## Gotchas
 
-- `aletha drive web` has no reload: `press F5` is accepted (`ok: press F5`) but the headless
-  browser does not reload, and a second `open` starts a fresh isolated profile without the
-  `localStorage` entry. So the dark-mode setting surviving a reload is not driven here (#219
-  adds `aletha drive web reload`).
+- This driver does not drive the dark-mode setting surviving a reload yet: `press F5` is accepted
+  (`ok: press F5`) but the headless browser does not reload, and a second `open` starts a fresh
+  isolated profile without the `localStorage` entry. Since #219 `aletha drive web reload` reloads
+  the page and `aletha drive web style <target> <property>` reads a colour.
 - The ARIA snapshot quotes a line whose name contains a colon (`'button "Count: 1" [ref=e13]'`)
   and prints list items as `listitem [ref=e16]: Buy milk`; assert on parts, not on whole lines.
 - Refs stay the same across snapshots of one page in Playwright 1.65.1 (`e9` is the textbox

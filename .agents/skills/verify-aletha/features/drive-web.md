@@ -67,6 +67,24 @@ status: verified
   YAML with refs (`- button "Greet" [ref=e4]`); `console [error|warning|info|debug]` prints
   Playwright's list (`[LOG] greeted Ada @ <url>:<line>`). A target is a snapshot ref, a CSS
   selector or a Playwright locator, passed through.
+- `reload` runs Playwright's `reload` (it waits for the page's `load` event) and prints
+  `ok: reload`: state the page keeps in memory starts again, `localStorage` stays. It takes no
+  argument.
+- `style <target> <property>` prints the computed value of one CSS property of one element on
+  one line without quotes (`rgb(17, 17, 17)`), through
+  `<playwright> cli -s=<session> eval '(element) => getComputedStyle(element).getPropertyValue("<property>")' <target> --raw`.
+  The function is fixed in `packages/cli/src/verify/page.ts`; only the property name varies in
+  it, as a JSON string, and there is no free `eval` action. Refused before any Playwright call,
+  one line and exit 1 each: a property that does not match `^-{0,2}[a-z][a-z0-9-]*$`
+  (`drive web: style takes a CSS property name such as background-color, got "<value>"`), and a
+  target that is empty or starts with `-`
+  (`drive web: style takes a snapshot ref, CSS selector or locator as target, got "<value>"`).
+  Refused after it: an empty value, which is what a property the element does not have and an
+  unset custom property give (`drive web: <target> has no computed value for "<property>"`); a
+  target that matches nothing (the line that names `snapshot`); an answer that is no JSON string
+  (as `close` names one: `drive web: unexpected answer from`, the call `playwright cli eval` in
+  backticks, the answer's first line in quotes, then `Aletha expects Playwright 1.65.1`). A line
+  break inside a value (a custom property may hold one) is printed as a space.
 - `screenshot [--name <n>]` writes `<out>/<n>.png` (default `screenshot-<k>.png`, one above the
   highest existing) through an absolute `--filename`, and prints `artifact: screenshot <path>`,
   relative to the git top level in POSIX form (absolute when `--out` lies outside it), only once
@@ -155,15 +173,29 @@ YAML, the console list, the artifact lines, or one `drive web:` line that names 
 
 Run `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web`. It copies
 `fixtures/drive/web/` (a heading, a labelled input, a Greet button that writes `Hello, <name>` and
-logs `greeted <name>`, a `console.warn` on load) into an `aletha-verify-*` temp directory, serves
+logs `greeted <name>`, a `console.warn` on load, a `Count: <n>` button that counts its clicks in
+memory, and a `Dark mode` checkbox kept under the `localStorage` key `dark-mode` that gives `body`
+the background `rgb(17, 17, 17)`) into an `aletha-verify-*` temp directory, serves
 it with `node:http` on 127.0.0.1 at port 0 and runs the CLI asynchronously from the repo root with
 session `drive-web-<pid>`, printing `<origin>` and `<session>` instead of port and PID. It
 asserts: `open` with `PLAYWRIGHT_BROWSERS_PATH` at an empty temp dir exits 1 with the one install
-line and leaves no output directory; `open` succeeds; a second `open` reports the stale session;
+line and leaves no output directory; `reload` on the session that was never opened exits 1 with
+the not-open line; `open` succeeds; a second `open` reports the stale session;
 `snapshot` shows heading, textbox and button refs; `fill <textbox ref> Ada` and `click #greet`
 succeed and the next snapshot shows `Hello, Ada`; `console` lists the warning and
 `[LOG] greeted Ada`; `screenshot` prints `.aletha/.cache/drive/<session>/screenshot-1.png` and
 the file starts with the PNG signature `89 50 4e 47`; `click #missing` exits 1 with one line.
+Reload and style, before the screenshot: `style body background-color` prints `rgba(0, 0, 0, 0)`;
+after `click #count` and `click #dark` the snapshot shows `button "Count: 1"` and
+`checkbox "Dark mode" [checked]` and `style` prints `rgb(17, 17, 17)`; `press F5` prints
+`ok: press F5` and the snapshot still shows `Count: 1`; `reload` prints `ok: reload`; the snapshot
+shows `button "Count: 0"` and `checkbox "Dark mode" [checked]`; `style` prints `rgb(17, 17, 17)`
+again; `style 'role=heading[name="Greeter"]' display` prints `block`. Exit 1 with one line each:
+the properties `background color`, `color;fetch(1)` and `color"+alert(1)+"` (the property line,
+before Playwright runs); `style "#missing" color` (names `snapshot`); `style body no-such-prop`
+(the no-value line); a target made of quotes, a backtick and a statement that would set
+`data-pwned` on `body` (Playwright's `is not a valid target`), after which
+`style "body[data-pwned]" color` matches no element: nothing ran as script.
 Media: `video chapter`, `video stop` and `trace stop` before any start exit 1 naming the start;
 a blank and a two-line chapter title exit 1 with one line before Playwright runs;
 `video start` prints `video-1.webm`, a second one exits 1 naming `video stop`; chapter `Greeting`,
@@ -188,10 +220,13 @@ shows the heading; `fill #name Ada` and `click #greet` make the next snapshot sh
 with every page of the browser closed, `attach <endpoint> --timeout 1` prints the no-window line;
 `attach <origin>` (the fixture's page server) prints the not-a-DevTools-endpoint line with
 `GET /json/version answered 404`; after the driver closed the browser, `attach <endpoint>` prints
-the nothing-answers line with the port as `<port>`. No durations or byte sizes are printed or
-asserted. A `finally` closes the session and the browser, stops the server and removes the
-session's output directory; the runner removes the temp profile. Unit tests
-(`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, `attach.test.ts`, harness
+the nothing-answers line with the port as `<port>`. In the attached session, before the fill,
+`style body background-color` prints `rgba(0, 0, 0, 0)` and `reload` prints `ok: reload`. No
+durations or byte sizes are printed or asserted. A `finally` closes the session and the browser,
+stops the server and removes the session's output directory; the runner removes the temp profile.
+Unit tests
+(`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, `attach.test.ts`,
+`page.test.ts` for `reload` and `style`, harness
 `drive-web-harness.ts`) use a fake Playwright executable through `ALETHA_PLAYWRIGHT` and, for
 `attach`, a fake DevTools endpoint (`node:http`, the WebSocket upgrade done by hand), and never
 start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
@@ -249,6 +284,23 @@ start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 - `video chapter` blocks while the card shows (about 2 s with Playwright's default duration), and
   `atMs` is measured by Aletha, so offsets are approximate; a short drive's video is about 100 KB
   for 7 s and a trace about 10 KB, all in the git-ignored output directory.
+- `press F5` is accepted (`ok: press F5`, exit 0) and reloads nothing in the headless browser, and
+  a second `open` starts a new empty profile (`isolated: true`), so `localStorage` is gone: only
+  `reload` shows that a setting survives a reload.
+- After a `reload` the snapshot's refs carry a frame prefix (`e4` became `f1e4`, `f2e4` after the
+  second reload) and a ref from before it is refused
+  (`Ref e2 not found in the current page snapshot`): take a new snapshot, or use selectors and
+  locators, which stay.
+- `style` needs `--` before a property or target that starts with `-`, and the options before
+  it: `aletha drive web style --session s -- body --accent`. Without it commander answers
+  `error: unknown option '--accent'`. After `--` a target that starts with `-` reaches Aletha,
+  which refuses it: handed on, Playwright took `--filename=<path>` as `eval`'s own option
+  (measured: with a target besides it, it wrote the value into that file).
+- Measured 2026-11-25 by hand on the hidden Electron 45.4.1 reference fixture through `attach`:
+  `reload` printed `ok: reload`, `Count: 1` became `Count: 0` and `Dark mode` stayed checked;
+  that app paints its root element, so `style body background-color` stayed `rgba(0, 0, 0, 0)`
+  and `style html background-color` printed `rgb(26, 26, 26)` before and after the reload. Read
+  the colour from the element the app's CSS rule names. No driver repeats this.
 - The unit tests (`drive-web*.test.ts`) spawn the CLI and the fake Playwright for every step and
   run under the suite-wide 60 s timeout of `vitest.config.ts` (#200); they took up to 13 s each
   with four gates on one machine under the gate's worker cap, and 31 s without it.

@@ -13,6 +13,7 @@ import {
   videoStop,
 } from "./media.ts";
 import { artifactPath, baseDir, nextName, outDir } from "./paths.ts";
+import { style } from "./page.ts";
 import { childEnv, findPlaywright, sessionConfig } from "./playwright.ts";
 import { closeSession, startSession } from "./session-start.ts";
 import { makeOut, removeCreated, replaceable, run } from "./session.ts";
@@ -25,6 +26,8 @@ export type WebAction =
   | "type"
   | "fill"
   | "press"
+  | "reload"
+  | "style"
   | "snapshot"
   | "screenshot"
   | "console"
@@ -165,6 +168,8 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void | Promise<void>> = {
   type: step("type"),
   fill: step("fill"),
   press: step("press"),
+  reload: step("reload"),
+  style,
   snapshot: read("snapshot"),
   screenshot,
   console: read("console"),
