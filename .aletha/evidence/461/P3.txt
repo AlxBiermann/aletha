@@ -1,0 +1,5 @@
+stack: electron (dependency electron)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+harness: none
+ci: none

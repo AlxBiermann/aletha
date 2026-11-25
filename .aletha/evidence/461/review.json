@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "issue": 461,
+  "reviewer": "omp task Ticket461.Review461 (round 1), Review461b (2), Review461c (3), Review461d (4)",
+  "changedHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 189,
+      "summary": "The fact strings carry repo-controlled text verbatim (the whole `packageManager` field here, a workflow file name at line 108), so `{\"packageManager\":\"pnpm@1\\nci: github-actions (x)\\u001b[31m\"}` or a workflow file named `a\\nharness: omp.yml` exits 0 with forged extra lines and a raw ANSI escape instead of exactly five lines; refuse a `packageManager` value with whitespace or control characters as a problem, escape or refuse such workflow names, and add a rejecting test for each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/detect.ts",
+      "line": 28,
+      "summary": "`readdirSync` of `.github/workflows` (and of the root at line 69) and the `lstatSync` calls are unguarded, so an unreadable folder (reproduced with `chmod 000 .github/workflows`) ends in an uncaught `EACCES` stack trace instead of one `init detect: <problem>` line; catch the error and return it as a problem naming the path, with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 84,
+      "summary": "The harness names are a second hand-kept copy of `HARNESSES` in `packages/cli/src/hook/codecs.ts` and nothing fails when the two differ (checklist 13, admitted in the summary); export the names from core and either let `codecs.ts` take them from core or add a test comparing the two sets, in a follow-up ticket if `codecs.ts` is out of scope.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 65,
+      "summary": "The `yarn` row is Yarn 2+ only and the detection drops the version even when `packageManager` gives it (`yarn@1.22.x`), so #466 would write an install command Yarn 1 does not know although the fact was in hand; keep the field's version in the detection or refuse/branch on `yarn@1`, or open a ticket for it before #466 uses the row.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 196,
+      "summary": "Root entries count by name whatever their kind, so a folder named `yarn.lock` decides the package manager and a dangling symlink `.claude` shows a harness (both reproduced), unlike workflow files which must be regular; documented, but consider passing entry kinds and requiring a regular file for lockfiles and `tsconfig.json`.",
+      "resolution": "wontfix: the ticket defines the facts as the names of the root's entries; nothing is read through them, and summary.md says so under Risks"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/init-detect.mjs",
+      "line": 25,
+      "summary": "`fixtures` declares only `reference/<name>/package.json` although `referenceCopy` copies each whole `reference/<name>/` folder; declare the folders the driver reads, as the driver contract's \"the paths under `fixtures/` it reads\" says.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/init-detect.mjs",
+      "line": 41,
+      "summary": "The \"writes nothing\" check (and the test at `packages/cli/src/init/detect.test.ts:168`) compares path names only, so a rewritten file would pass; compare content as well, for example a hash per file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 12,
+      "summary": "The doc names four planners with function names (`planStopHook`, `initialPolicy`, `initialGateConfig`, `ratchetEslintConfig`, `renderGateWorkflow`) that exist nowhere in `packages/` yet, in the present tense, while the ticket speaks of three planners and the summary lists #462, #463, #464, #468; mark them as planned by their tickets and make the ticket numbers agree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/461/summary.md",
+      "line": null,
+      "summary": "The summary states a check against Yarn 4.13.0's option list and a run with `CI=true` that no proof transcript shows; drop them or word them as unproven.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/init-detect.ts",
+      "line": 105,
+      "summary": "`UNPRINTABLE` covers only `\\p{Cc}`, `\\p{Zl}` and `\\p{Zp}`, so a workflow file name with a bidi override or zero-width character (for example U+202E, U+200B) is printed raw with exit 0, and the same passes in the JSON parser's message, while the same character in `packageManager` is refused; add `\\p{Cf}` to the class with a rejecting test for a workflow name.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/461/evidence.json",
+      "line": null,
+      "summary": "P1–P8 were captured before the fix commit (P7's transcript shows 67 tests, `summary.md` says 81; P8 lacks the two new driver cases) and the gate reports all eight as stale; rerun the proofs before shipping so the summary's numbers rest on them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/detect.ts",
+      "line": 58,
+      "summary": "`unreadable` words every errno error as \"cannot be read (…): make it readable for init\" and names the path of the failed call, so a root without search permission is reported as `<root>/package.json` and a code such as `EIO` or `ELOOP` gets a permission fix; word the fix by code (permission wording only for `EACCES`/`EPERM`) or say \"or its folder\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/detect.test.ts",
+      "line": 152,
+      "summary": "The unreadable-path refusal has one test (`chmod 000` on `.github/workflows`), although an unreadable `package.json` and an unlistable root go through the same catch; add these two as rows of the same skipped-for-root test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/init.md",
+      "line": 78,
+      "summary": "The new claim that nothing a repository holds can \"reorder what is shown\" (also in `.agents/skills/verify-aletha/features/init-detect.md` line 40 and the reader bullet of `.aletha/evidence/461/summary.md`) says more than the code does, because `\\p{Cf}` stops bidi control characters only and a workflow file name with right-to-left letters (`שלום (x.yml`) is still printed raw and reordered by a bidi-aware terminal; word it as \"no control or format character of the repository reaches the terminal\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/detect.ts",
+      "line": 62,
+      "summary": "The new branch of `unreadable` for codes other than `EACCES`/`EPERM` (\"check the path and run init detect again\") has no test, since all three rows in `detect.test.ts` expect `EACCES`; add one row that passes an errno error with another code (for example `EIO`) to `unreadable`, exported for that test.",
+      "resolution": "fixed"
+    }
+  ]
+}
