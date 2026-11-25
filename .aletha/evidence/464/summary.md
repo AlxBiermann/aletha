@@ -27,7 +27,7 @@ none
 - A count below the baseline is not red in the planned row (in this repository's own Stage 0 check it is), and a green row shows only `✔ ratchet`. So after a violation was removed, the same file has room for one new violation of that rule until someone runs the `update` command. Making this red is a change to the row's command; say so if you want it.
 - The ESLint report has one path per repository (`.aletha/.cache/ratchet-eslint.json`). Two gate runs at the same time in one checkout can delete each other's report, and one is then red.
 - In a repository without TypeScript, a CommonJS `.js` file with a top-level `return` is a parse error for ESLint, and the baseline cannot be created until the config gets an entry for such files. The way out is in the section file.
-- `packages/core/src/index.ts` gets `export * from "./init-gate.ts";` on the line where #475 adds `export * from "./init-detect.ts";`. The two PRs conflict there; keep both lines.
+- `packages/core/src/index.ts` gets `export * from "./init-gate.ts";` directly after the `./codeowners.ts` line, not in alphabetical position: the orchestrator gave each PR of this batch its own place in that file, so they merge in any order.
 - The cli test also runs the planned gate in a copy of each reference fixture (`vite-react`, `next`, `electron`). The ticket did not ask for it; the orchestrator did.
 
 ## Untested until merge

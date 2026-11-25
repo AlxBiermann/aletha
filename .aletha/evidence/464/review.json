@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 464,
-  "reviewer": "omp task (Ticket464.Review464; re-review Ticket464.Review464R2)",
-  "changedHash": "06342dbec760a6be84227a70901c80c605a5945fc2f1ffbd2e45b5b76bb8d948",
+  "reviewer": "omp task (Ticket464.Review464; re-reviews Ticket464.Review464R2, Ticket464.Review464R3)",
+  "changedHash": "79ca7d55c1ce0b085b389a64af579df330e4494ecdd295c922b471a4d96ffb49",
   "verdict": "approve",
   "findings": [
     {
@@ -80,6 +80,13 @@
       "file": "packages/core/src/init-gate.ts",
       "line": 12,
       "summary": "The fixed report path `.aletha/.cache/ratchet-eslint.json` is shared by concurrent runs in one tree (stop hook and pre-push), so one run's `rm -f` can delete the other's report and turn it red. This repo's own check uses a `mkdtemp` directory. Fix: note the limit in the doc, or use a per-run file name in the `check` command.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/464/summary.md",
+      "line": 30,
+      "summary": "The truthful sentence about the placement exists only as an uncommitted change, while the committed summary at HEAD still says the line sits where #475 adds `./init-detect.ts` and that the two PRs conflict; commit the updated summary before shipping.",
       "resolution": "fixed"
     }
   ]
