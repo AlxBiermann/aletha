@@ -1,0 +1,5 @@
+stack: node (no dependency electron, next, or vite with react)
+package manager: npm (package-lock.json)
+typescript: no
+harness: claude, codex, cursor, omp (.claude, .codex, .cursor, .omp)
+ci: github-actions (.github/workflows/ci.yml)

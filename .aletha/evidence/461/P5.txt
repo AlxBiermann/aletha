@@ -1,0 +1,1 @@
+init detect: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json
