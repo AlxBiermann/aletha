@@ -13,22 +13,39 @@ const TEXT = 0x1;
 const CLOSE = 0x8;
 /** Opcodes from here on are control frames (close, ping, pong): never part of a message. */
 const CONTROL = 0x8;
+/**
+ * The most bytes an answer may hold: the body of the `GET`, one frame, one message. Chromium's
+ * `/json/version` and its target events are a few hundred bytes; a peer that sends more is
+ * refused instead of buffered.
+ */
+const MAX_BYTES = 4 * 1024 * 1024;
 
-/** Status and body of `GET <url>`; rejects when nothing answers or `signal` aborts. */
+/**
+ * Status and body of `GET <url>`; rejects when nothing answers or `signal` aborts. A body above
+ * `MAX_BYTES` is not read to its end: it counts as empty.
+ */
 export function httpGet(
   url: string,
   signal: AbortSignal,
 ): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const get = request(url, { agent: false, signal }, (response) => {
+      const status = response.statusCode ?? 0;
       const chunks: Buffer[] = [];
-      response.on("data", (chunk: Buffer) => chunks.push(chunk));
+      let held = 0;
+      response.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+        held += chunk.length;
+        if (held <= MAX_BYTES) return;
+        resolve({ status, body: "" });
+        get.destroy();
+      });
       response.on("error", reject);
       response.on("close", () => {
         reject(new Error("the connection closed before the answer was complete"));
       });
       response.on("end", () => {
-        resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString() });
+        resolve({ status, body: Buffer.concat(chunks).toString() });
       });
     });
     get.on("error", reject);
@@ -58,40 +75,69 @@ function payloadLength(buffer: Buffer, short: number): number {
   return short === 126 ? buffer.readUInt16BE(2) : Number(buffer.readBigUInt64BE(2));
 }
 
-/** The first server frame in `buffer`, or null while it is incomplete. */
-function readFrame(buffer: Buffer): Frame | null {
-  if (buffer.length < 2) return null;
+/** What the start of a buffer holds: a whole frame, not enough bytes yet, or too many announced. */
+type Step = { readonly frame: Frame } | "incomplete" | "oversized";
+
+/** The first server frame in `buffer`; a frame that announces more than `MAX_BYTES` is refused. */
+function nextFrame(buffer: Buffer): Step {
+  if (buffer.length < 2) return "incomplete";
   const short = buffer.readUInt8(1) & 0x7f;
   const header = short === 126 ? 4 : short === 127 ? 10 : 2;
-  if (buffer.length < header) return null;
-  const size = header + payloadLength(buffer, short);
-  if (buffer.length < size) return null;
+  if (buffer.length < header) return "incomplete";
+  const length = payloadLength(buffer, short);
+  if (length > MAX_BYTES) return "oversized";
+  const size = header + length;
+  if (buffer.length < size) return "incomplete";
   const first = buffer.readUInt8(0);
-  return {
-    final: (first & 0x80) !== 0,
-    opcode: first & 0x0f,
-    payload: buffer.subarray(header, size),
-    size,
-  };
+  const payload = buffer.subarray(header, size);
+  return { frame: { final: (first & 0x80) !== 0, opcode: first & 0x0f, payload, size } };
 }
+
+/** Why a socket ended: before it could be used, or after it had opened. */
+export type SocketEnd = "failed" | "closed";
+
+/** What a frame reader reports: each complete message, and the one thing that ends reading. */
+interface Reading {
+  readonly message: (text: string) => void;
+  readonly ended: (end: SocketEnd) => void;
+}
+
 /**
  * The handler of a socket's bytes: calls `message` with each complete message (its fragments
- * joined) and `closed` on a close frame; other control frames are skipped.
+ * joined) and skips ping and pong. Reading ends, and later bytes are ignored, with `closed` on a
+ * close frame and with `failed` on a frame or a message above `MAX_BYTES`.
  */
-function frameReader(message: (text: string) => void, closed: () => void) {
+function frameReader({ message, ended }: Reading) {
   let pending: Buffer = Buffer.alloc(0);
   let parts: Buffer[] = [];
+  let done = false;
+  /** Takes one frame; false once the message it belongs to holds too much. */
+  const take = (frame: Frame): boolean => {
+    if (frame.opcode >= CONTROL) return true;
+    parts.push(frame.payload);
+    if (parts.reduce((sum, part) => sum + part.length, 0) > MAX_BYTES) return false;
+    if (!frame.final) return true;
+    message(Buffer.concat(parts).toString());
+    parts = [];
+    return true;
+  };
+  /** Handles the frame at the start of `pending`: more may follow, bytes are missing, or the end. */
+  const advance = (): SocketEnd | "more" | "wait" => {
+    const step = nextFrame(pending);
+    if (step === "incomplete") return "wait";
+    if (step === "oversized") return "failed";
+    pending = pending.subarray(step.frame.size);
+    if (step.frame.opcode === CLOSE) return "closed";
+    return take(step.frame) ? "more" : "failed";
+  };
   return (chunk: Buffer): void => {
+    if (done) return;
     pending = Buffer.concat([pending, chunk]);
-    for (let frame = readFrame(pending); frame !== null; frame = readFrame(pending)) {
-      pending = pending.subarray(frame.size);
-      if (frame.opcode === CLOSE) closed();
-      if (frame.opcode >= CONTROL) continue;
-      parts.push(frame.payload);
-      if (!frame.final) continue;
-      message(Buffer.concat(parts).toString());
-      parts = [];
-    }
+    let state = advance();
+    while (state === "more") state = advance();
+    if (state === "wait") return;
+    done = true;
+    ended(state);
   };
 }
 
@@ -100,8 +146,12 @@ export interface SocketEvents {
   /** The server accepted the upgrade; `send` writes one text message below 126 bytes. */
   readonly opened: (send: (text: string) => void) => void;
   readonly message: (text: string) => void;
-  /** Nothing more will come: a refused upgrade, a close frame, a failed or dropped connection. */
-  readonly ended: () => void;
+  /**
+   * Nothing more will come. `failed`: the upgrade was refused, the connection failed before it
+   * opened, or the peer sent more than `MAX_BYTES` in one message. `closed`: after it had opened,
+   * a close frame came or the connection ended.
+   */
+  readonly ended: (end: SocketEnd) => void;
 }
 
 /**
@@ -124,25 +174,35 @@ export function openSocket(
     "Sec-WebSocket-Version": "13",
   };
   const upgrade = request(url, { agent: false, headers, signal });
-  const live: { socket?: Duplex } = {};
+  const live: { socket?: Duplex; open: boolean } = { open: false };
+  const gone = (): void => {
+    events.ended(live.open ? "closed" : "failed");
+  };
   upgrade.on("upgrade", (response, socket, head) => {
     live.socket = socket;
-    socket.on("error", events.ended);
-    socket.on("close", events.ended);
+    socket.on("error", gone);
+    socket.on("close", gone);
     if (response.headers["sec-websocket-accept"] !== accept) {
       socket.destroy();
       return;
     }
-    const read = frameReader(events.message, () => socket.destroy());
+    const read = frameReader({
+      message: events.message,
+      ended: (end) => {
+        events.ended(end);
+        socket.destroy();
+      },
+    });
     socket.on("data", read);
+    live.open = true;
     events.opened((text) => socket.write(textFrame(text)));
     read(head);
   });
   upgrade.on("response", (response) => {
     response.resume();
-    events.ended();
+    gone();
   });
-  upgrade.on("error", events.ended);
+  upgrade.on("error", gone);
   upgrade.end();
   return () => {
     upgrade.destroy();

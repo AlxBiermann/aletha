@@ -102,8 +102,9 @@ interface Settle {
 
 /**
  * Opens the browser's DevTools socket, asks for target discovery and settles on the first of: a
- * page target, existing or new; `signal` aborting; the socket failing before it opened; a refused
- * discovery; the socket ending (the app quit). Returns the function that drops the socket.
+ * page target, existing or new; `signal` aborting; the socket failing (no upgrade, or more bytes
+ * than a target event holds); a refused discovery; the socket ending after it opened (the app
+ * quit). Returns the function that drops the socket.
  */
 function watchTargets(
   socketUrl: string,
@@ -113,7 +114,6 @@ function watchTargets(
 ): () => void {
   const { endpoint } = app;
   const { resolve, reject } = settle;
-  let open = false;
   const expired = () => {
     reject(noWindow(app));
   };
@@ -121,7 +121,6 @@ function watchTargets(
   signal.addEventListener("abort", expired, { once: true });
   return openSocket(socketUrl, signal, {
     opened: (send) => {
-      open = true;
       send(DISCOVER);
     },
     message: (text) => {
@@ -131,9 +130,9 @@ function watchTargets(
         reject(notDevTools(endpoint, "it refused Target.setDiscoverTargets"));
       }
     },
-    ended: () => {
+    ended: (end) => {
       reject(
-        open
+        end === "closed"
           ? new DriveWebError(
               `the app at ${endpoint} closed its DevTools connection before it opened a window; start it again`,
             )

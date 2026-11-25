@@ -257,6 +257,8 @@ export interface EndpointOptions {
   targets?: readonly string[];
   /** The URL of those targets; one above 64 KiB makes their frames carry a 64-bit length. */
   targetUrl?: string;
+  /** The types of targets reported in the very write that answers the upgrade. */
+  early?: readonly string[];
 }
 
 /** A fake DevTools endpoint on 127.0.0.1 at an ephemeral port. */
@@ -267,10 +269,13 @@ export interface FakeEndpoint {
   requests: string[];
   /** Resolves once a client asked for target discovery: its wait has begun. */
   discovering: Promise<void>;
-  /** Reports a new target of `type` on every open socket, as a fragmented message. */
-  createTarget: (type: string) => void;
-  /** Sends a close frame on every open socket and keeps the connection. */
-  sayClose: () => void;
+  /** Reports a new target of `type` at `url` on every open socket, as a fragmented message. */
+  createTarget: (type: string, url?: string) => void;
+  /**
+   * Sends a close frame on every open socket and keeps the connection; with `then`, a new target
+   * of that type follows in the same write.
+   */
+  sayClose: (then?: string) => void;
   /** Drops every open socket without a close handshake, as an app that quits does. */
   quit: () => void;
   close: () => Promise<void>;
@@ -318,7 +323,10 @@ export async function closeEndpoints(): Promise<void> {
   await Promise.all(endpoints.splice(0).map((endpoint) => endpoint.close()));
 }
 
-/** Completes the WebSocket handshake on `socket`; answers 404 when the endpoint refuses it. */
+/**
+ * Completes the WebSocket handshake on `socket`, the `early` targets in the same write; answers
+ * 404 when the endpoint refuses the upgrade.
+ */
 function upgraded(key: string | undefined, socket: Duplex, options: EndpointOptions): boolean {
   if (options.upgrade === false) {
     socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
@@ -326,9 +334,9 @@ function upgraded(key: string | undefined, socket: Duplex, options: EndpointOpti
   }
   const answered = options.upgrade === "bad-accept" ? "another-key" : (key ?? "");
   const accept = createHash("sha1").update(`${answered}${WEBSOCKET_GUID}`).digest("base64");
-  socket.write(
-    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
-  );
+  const answer = `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`;
+  const early = (options.early ?? []).map((type) => serverFrame(TEXT, targetCreated(type)));
+  socket.write(Buffer.concat([Buffer.from(answer), ...early]));
   return true;
 }
 
@@ -367,11 +375,12 @@ export async function fakeEndpoint(options: EndpointOptions = {}): Promise<FakeE
     url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
     requests,
     discovering,
-    createTarget: (type) => {
-      send(fragmented(targetCreated(type)));
+    createTarget: (type, url) => {
+      send(fragmented(targetCreated(type, url)));
     },
-    sayClose: () => {
-      send(serverFrame(CLOSE));
+    sayClose: (then) => {
+      const after = then === undefined ? [] : [serverFrame(TEXT, targetCreated(then))];
+      send(Buffer.concat([serverFrame(CLOSE), ...after]));
     },
     quit,
     close: () => {

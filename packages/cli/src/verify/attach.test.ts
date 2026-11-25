@@ -23,6 +23,8 @@ const notLoopback = (value: string) =>
 const notDevTools = (url: string, what: string) =>
   `drive web: ${url} is not a DevTools endpoint: ${what}; pass the port the app was started with (--remote-debugging-port)`;
 const answers = (body: unknown) => () => ({ status: 200, body: JSON.stringify(body) });
+/** More than `attach` reads of one answer, frame or message (4 MiB). */
+const TOO_MUCH = "a".repeat(5 * 1024 * 1024);
 
 describe("drive web attach", () => {
   it("refuses every endpoint but http://<loopback host>:<port>, with no connection and no Playwright call", async () => {
@@ -126,6 +128,20 @@ describe("drive web attach", () => {
         () => "it refused Target.setDiscoverTargets",
         ["/json/version", "upgrade"],
       ],
+      [
+        {
+          version: (host) =>
+            answers({ webSocketDebuggerUrl: `ws://${host}/devtools/browser/x`, pad: TOO_MUCH })(),
+          targets: ["page"],
+        },
+        noSocket,
+        ["/json/version"],
+      ],
+      [
+        { targets: ["page"], targetUrl: TOO_MUCH },
+        () => "its DevTools socket failed",
+        ["/json/version", "upgrade"],
+      ],
     ];
     for (const [options, what, requests] of cases) {
       const ws = workspace();
@@ -161,13 +177,16 @@ describe("drive web attach", () => {
     expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
 
-  it("says so when the app quits or closes its DevTools socket before it opened a window", async () => {
-    for (const end of ["quit", "sayClose"] as const) {
+  it("says so when the app quits or closes its DevTools socket before it opened a window, also when a page follows the close frame", async () => {
+    const ends = ["quit", "close", "close-then-page"] as const;
+    for (const end of ends) {
       const ws = workspace();
       const endpoint = await fakeEndpoint();
       const running = driveAsync(ws, ["attach", endpoint.url]);
       await endpoint.discovering;
-      endpoint[end]();
+      if (end === "quit") endpoint.quit();
+      if (end === "close") endpoint.sayClose();
+      if (end === "close-then-page") endpoint.sayClose("page");
       const result = await running;
       expect(result.code).toBe(1);
       expectOneLine(
@@ -176,6 +195,26 @@ describe("drive web attach", () => {
       );
       expect(actions(ws)).toEqual([]);
     }
+  });
+
+  it("refuses a message above 4 MiB that arrives in fragments below it", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint();
+    const running = driveAsync(ws, ["attach", endpoint.url]);
+    await endpoint.discovering;
+    endpoint.createTarget("page", TOO_MUCH);
+    const result = await running;
+    expect(result.code).toBe(1);
+    expectOneLine(result.out, notDevTools(endpoint.url, "its DevTools socket failed"));
+    expect(actions(ws)).toEqual([]);
+  });
+
+  it("reads a target event that arrives in the same chunk as the answer to the upgrade", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint({ early: ["page"] });
+    const result = await driveAsync(ws, ["attach", endpoint.url, "--timeout", "2"]);
+    expect(result).toEqual({ code: 0, out: `attached: ${endpoint.url} (session aletha)\n` });
+    expect(actions(ws)).toEqual(["close", "attach", "run-code"]);
   });
 
   it("waits for a window that opens after the wait began, then hands Playwright the socket it checked, an output-only config and the code that keeps the page rendering", async () => {
