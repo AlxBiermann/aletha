@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "issue": 457,
+  "reviewer": "omp task subagents Ticket457.Review457 (first review at 8e65b8f, changes-requested); re-reviews Ticket457.Review457R2 (9a29e45, approve), R3 (code at 03e3e14, changes-requested), R4 (code at de5b78a, approve)",
+  "changedHash": "628156976b1dd72a080d5a85eaceb5cb7aaec076e868d4fbf7f6c201d4789937",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/verify/attach.ts",
+      "line": 39,
+      "summary": "The loopback gate is bypassed in Playwright's own request: `--cdp=http://…` makes Playwright 1.65.1 fetch `<endpoint>/json/version/` again (trailing slash, redirects followed, `webSocketDebuggerUrl` unchecked), and my repro showed a loopback endpoint that passes Aletha's wait sending Playwright's HTTP request and WebSocket upgrade to a second listener; fix by handing Playwright the socket URL Aletha already validated (`--cdp=ws://<host>:<port>/…`, which `urlToWSEndpoint` uses without fetching), with a rejecting test, and update ticket step 4 to match.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/drive.md",
+      "line": 60,
+      "summary": "The loopback rule (\"an answer cannot lead the connection elsewhere\"), the feature map line 31 and `summary.md` line 8 claim more than the code holds, because only Aletha's pre-check is bound to the endpoint's host and port, not the connection Playwright then makes; correct the three texts or make them true with the blocker's fix.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify/attach.test.ts",
+      "line": 95,
+      "summary": "No test rejects a redirect: the non-200 case is a 404 only, so `redirect: \"manual\"` (attach-wait.ts:57) can be deleted with every test still green; add a case where `/json/version` answers 302 to a second fake endpoint, expecting `GET /json/version answered 302` and no request at the second endpoint.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/attach-wait.ts",
+      "line": 149,
+      "summary": "`--timeout` does not bound the command: after the result line `socket.close()` waits for the peer's close frame, so a peer that never answers it keeps `attach` (and a runner waiting on it) alive; this is disclosed in `summary.md` but not fixed, so end the wait without depending on the peer's close handshake (for example do the DevTools exchange over a `node:net`/`node:http` upgrade socket that can be destroyed).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/attach.ts",
+      "line": 39,
+      "summary": "With `HTTP_PROXY` set and no `NO_PROXY` for loopback, Playwright's `httpRequest` routes its `/json/version/` request through the proxy (`getProxyForUrl`; `childEnv` drops no proxy variable) while Aletha's `fetch` goes direct [inferred from the bundled source, not run]; the blocker's `ws://` fix removes that request.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/457/summary.md",
+      "line": 8,
+      "summary": "The line says \"anything else\" gets the `attach takes a loopback endpoint` refusal before any connection, but a socket on another host is refused after the GET with the not-a-DevTools-endpoint line; split the sentence.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/index.ts",
+      "line": 109,
+      "summary": "The help text hard-codes \"1 to 600 (default: 30)\" beside `DEFAULT_TIMEOUT_SECONDS` and `MAX_TIMEOUT_SECONDS` in `attach-endpoint.ts`; export the constants and build the text from them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 85,
+      "summary": "The frame reader buffers without a limit (`pending` re-concatenated per chunk, `parts` never capped, 64-bit length taken as announced): a loopback peer streaming non-final fragments drove `attach --timeout 6` to 2.3 GB RSS, and one announced 64 GiB frame to 3.2 GB after 47 MB sent; cap the frame and message size (a few MiB) and end the wait with `its DevTools socket failed` above it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 88,
+      "summary": "After a close frame the loop keeps parsing the same chunk, so a close frame followed by a coalesced page `Target.targetCreated` resolves the wait and attaches (reproduced); return from the reader once `closed()` was called.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 139,
+      "summary": "No test covers `read(head)` (frames arriving in the same TCP chunk as the 101 answer): deleting the line leaves all 11 tests green; let the fake endpoint write the 101 answer and a first frame in one `write` in one case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 118,
+      "summary": "The message limit counts payload bytes only and re-sums `parts` on every frame, so a peer that floods zero-length non-final fragments (2 wire bytes each) never reaches `MAX_BYTES`, grows `parts` without bound and starves the event loop so `--timeout` never fires (`attach --timeout 3` was still running at 100 % CPU after more than 390 s); keep a running total that also counts each frame's header bytes (or cap the fragment count) and end with `failed`, with a test that sends such a flood.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/attach.test.ts",
+      "line": 141,
+      "summary": "No test fails when the announced-length check (`attach-http.ts:88`) is removed, because the 5 MiB single-frame case is then caught by the message sum after buffering; add a case where the fake endpoint sends only a frame header announcing more than 4 MiB and expect `its DevTools socket failed` before the timeout.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 124,
+      "summary": "`parts.push(frame.payload)` keeps a view into the whole receive buffer, so 64 one-byte fragments each preceded by a 4 MiB ping pin about 256 MiB (bounded, ends at `--timeout`) although the message is 64 bytes; copy the payload (`Buffer.from(frame.payload)`) before holding it.",
+      "resolution": "wontfix: bounded (at most 64 views of 4 MiB) and released at `--timeout`, only a hostile server on the loopback port sends it; named under Risks in summary.md"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify/attach-http.ts",
+      "line": 160,
+      "summary": "The doc comment of `SocketEvents.ended` still names only \"more than `MAX_BYTES` in one message\" as the `failed` case after opening; add the oversized frame and the message in more than `MAX_FRAGMENTS` frames, as the `frameReader` comment at line 113 does.",
+      "resolution": "wontfix: a comment only; the comment of `frameReader` in the same file holds the full list, and a change here would cost a fifth review round for no behaviour"
+    }
+  ]
+}
