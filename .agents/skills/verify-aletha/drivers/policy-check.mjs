@@ -1,12 +1,17 @@
 // Driver of features/policy-check.md: `aletha policy check`. Contract: ../SKILL.md.
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FIXTURES, expectRun, withFixtures } from "../scripts/drive.mjs";
+
+const AUTO_MERGE_OFF = "policy/cases/valid/auto-merge-off-without-override.json";
+const AUTO_MERGE_ON = "policy/cases/invalid/autoMerge.override--missing-when-enabled.json";
 
 export const fixtures = [
   "policy/valid/.aletha/policy.json",
   "policy/invalid/.aletha/policy.json",
   "codeowners/policy.json",
+  AUTO_MERGE_OFF,
+  AUTO_MERGE_ON,
 ];
 
 export default function drive() {
@@ -42,6 +47,22 @@ export default function drive() {
       cwd: valid,
       exit: 1,
       includes: ["policy invalid: owner-only.json\n", "  agentPaths: required with codeOwner\n"],
+    });
+    copyFileSync(join(FIXTURES, AUTO_MERGE_OFF), join(valid, "auto-merge-off.json"));
+    expectRun({
+      label: "policy with auto-merge off and no override is accepted",
+      args: ["policy", "check", "auto-merge-off.json"],
+      cwd: valid,
+      exit: 0,
+      includes: ["policy ok: auto-merge-off.json"],
+    });
+    copyFileSync(join(FIXTURES, AUTO_MERGE_ON), join(valid, "auto-merge-on.json"));
+    expectRun({
+      label: "policy with auto-merge on and no override is rejected",
+      args: ["policy", "check", "auto-merge-on.json"],
+      cwd: valid,
+      exit: 1,
+      includes: ["policy invalid: auto-merge-on.json\n", "  autoMerge.override: "],
     });
   });
 }
