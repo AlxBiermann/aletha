@@ -109,9 +109,9 @@ repo with a GitHub `origin` and that this repository git-ignores the default pat
 
 ## Gotchas
 
-- `packages/cli/src/metrics/index.ts` exports only the `metrics` command: a reader another
-  module wants (`readSummary` for `aletha level`, #23) is exported there when that module
-  imports it; `gate:dead-code` rejects an unread re-export (#114).
+- `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
+  (`packages/cli/src/level/`) imports: `readSummary` and `MetricsFailure`. Another reader is
+  exported there when a module imports it; `gate:dead-code` rejects an unread re-export (#114).
 - Proofs never see a token and have no network: the driver uses the local stub, the unit tests
   (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
   client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000

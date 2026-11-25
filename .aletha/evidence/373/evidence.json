@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "issue": 373,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The generated skill passes verify lint with --require-verified: 4 features, 3 with a recorded passing run",
+      "command": "node packages/cli/src/bin.ts verify lint fixtures/verify-generated/next/verify-* --require-verified",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-[a-z0-9-]+ \\([3-5] feature\\(s\\), [1-5] verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/373/P1.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P2",
+      "claim": "The generated skill seeds four feature maps",
+      "command": "n=$(ls fixtures/verify-generated/next/verify-*/features/*.md | grep -cv '/README\\.md$'); echo \"$n maps\"; test \"$n\" -ge 3 && test \"$n\" -le 5",
+      "expectExit": 0,
+      "expectOutput": "^[3-5] maps$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/373/P2.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P3",
+      "claim": "app.mjs sets NEXT_TELEMETRY_DISABLED and a feature map covers /api/health",
+      "command": "grep -rl 'NEXT_TELEMETRY_DISABLED' fixtures/verify-generated/next/verify-*/app.mjs && grep -rl '/api/health' fixtures/verify-generated/next/verify-*/features",
+      "expectExit": 0,
+      "expectOutput": "features/[a-z0-9-]+\\.md$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/373/P3.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P4",
+      "claim": "The generated folder names neither this repo's verify skill, its Next.js driver nor the Vite/React output",
+      "command": "! grep -rnE 'verify-aletha|reference-next|drive\\.mjs|verify-generated/vite-react' fixtures/verify-generated/next",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/373/P4.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P5",
+      "claim": "A change to app.mjs after the recorded run is refused by verify lint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'd=$(echo fixtures/verify-generated/next/verify-*); printf \"// changed\\n\" >> $d/app.mjs && node packages/cli/src/bin.ts verify lint $d'",
+      "expectExit": 1,
+      "expectOutput": "status verified without a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/373/P5.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P6",
+      "claim": "Without the fixture's install the generated doctor fails and names the install command",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify doctor --skill fixtures/verify-generated/next/verify-* --root fixtures/reference/next'",
+      "expectExit": 1,
+      "expectOutput": "^✖ doctor: .*install",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/373/P6.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green on this branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/373/P7.txt",
+      "sourceHash": "4c8c0f21ba6b275e251b5d14ea2caf8be4c65742eef7bc88a3b01b9dce2afe17",
+      "changeHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf"
+    }
+  ]
+}

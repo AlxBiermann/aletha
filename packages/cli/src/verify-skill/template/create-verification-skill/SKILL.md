@@ -65,12 +65,19 @@ which holds whatever files the folder contains:
 
 ## 2. Generate the skill
 
-Run `aletha verify new <app>`, with `<app>` the app's name in kebab-case. It writes the skeleton
+Run `aletha verify new <app>`. `<app>` is the name its users know the app by (the title of its
+page or window, the product's name in the docs), in kebab-case and without the name of the
+organisation or of the framework; take the package's or the folder's name only when the app
+shows none. The command writes the skeleton
 `.agents/skills/verify-<app>/` and refuses when that folder exists: then a skill is there already,
 and you improve it instead of replacing it. The skeleton is a draft on purpose:
 `aletha verify lint .agents/skills/verify-<app>` lists every placeholder and every missing file,
 and that list is what is left to write. Replace each placeholder with what the interview found;
-leave none, and write nothing you did not observe.
+leave none, and write nothing you did not observe. `aletha verify doctor` and `aletha verify drive`
+refuse a skill folder the lint still has a finding for (a placeholder, a missing file or
+section; a missing or stale run record does not stop them), so `SKILL.md` is complete before the
+first drive: what only a drive shows (what a run leaves behind, and where) you write from the
+surface's reference now and correct in step 4.
 
 **`SKILL.md`.** The frontmatter keeps `name: verify-<app>`, equal to the folder name. The
 `description` names the app, its surface and when to reach for the skill, and contains `Use when`.
@@ -168,12 +175,16 @@ feature, so a change to them shows that the feature must be driven again), `last
 format needs a date: the day you write the map, which a recorded pass overwrites with its own
 day) and `status: draft`. Body: `Sub-features` (one behaviour per bullet),
 `How to get to it (user POV)`, `Driving it with aletha verify` (what the driver does and which
-end state it asserts) and `Gotchas` (what surprised you while driving it).
+end state it asserts) and `Gotchas` (what surprised you while driving it). Every bullet under
+`Sub-features` is a promise the driver keeps: it asserts each one, or it fails where it cannot
+and the feature stays a draft (below). A behaviour you choose not to drive is no sub-feature:
+say it in `Gotchas`, or leave it out.
 
 **The driver** is `export default async function drive(ctx, app)`; `app` is what `launch`
 resolved to. It passes by returning and fails by a failed expectation, by `ctx.fail(message)` or
-by throwing. It never prints a verdict and never catches a failed expectation: the runner records
-every failure when it happens and decides alone. `ctx.aletha(args, expect)` runs the CLI and
+by throwing. `ctx.fail` does not return, in a driver as in `doctor` and `launch`: nothing after
+it runs. A driver never prints a verdict and never catches a failed expectation: the runner
+records every failure when it happens and decides alone. `ctx.aletha(args, expect)` runs the CLI and
 `ctx.run(command, args, expect)` any other command, both in the app's root; `expect` is
 `{ label, exit, includes, excludes }`, and each call prints its command and output into the run's
 transcript. `ctx.session` is the name of the run's driver session. The reference for the surface
@@ -191,13 +202,23 @@ A journey the seed data cannot satisfy fails. Leave it failing, say in the map's
 missing and how to provide it, and never weaken the journey until it passes: a driver that
 asserts less than the feature promises proves nothing.
 
+The same holds for a journey the driver cannot finish, because the surface's reference has no
+action for one of its steps, or because nothing a driver can read shows the result. The driver
+goes as far as it can and then fails with `ctx.fail`, naming what it could not do; the feature
+stays a draft, and its `Gotchas` say what is missing. Never cut a feature down to the part that
+can be driven and record that part under the feature's name.
+
 ## 4. Prove it
 
 Run the skill's own instructions once, in this order. Fix the skill where a step fails; when the
 app itself is at fault, keep the failing feature as a draft and describe the fault in its
 `Gotchas`.
 
-1. `aletha verify lint .agents/skills/verify-<app>` until it prints `verify lint ok`.
+1. `aletha verify lint .agents/skills/verify-<app>` until it prints `verify lint ok`. If the
+   repository has a formatter or a linter (in its scripts, its commit hooks or its CI), run it
+   over the skill folder now, over nothing else, and lint again: a run record holds the hashes of
+   `app.mjs`, the driver and the map, and a formatter that rewrites one of them after the
+   recording makes the record stale.
 2. `aletha verify doctor` until it prints `verify doctor ok`. Break one thing on purpose once (move
    the build away) and check that doctor names it with its fix.
 3. `aletha verify drive <feature> --record` for at least one feature, ideally for every one.
@@ -205,7 +226,9 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
    map's `status` and `last_verified` itself. After a failure it removes the record and the map
    is a draft again.
 4. Check that the evidence survived the run's cleanup at the place `Evidence` names, and that
-   nothing the launch started still runs.
+   nothing the launch started still runs. Correct `Evidence` and `Cleanup` where the run left
+   something else than they say; `SKILL.md` is no part of a run record, so that needs no new
+   recording.
 5. `aletha verify lint .agents/skills/verify-<app> --require-verified`. It passes once one
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder, the run records `features/*.run.json` included.
@@ -225,8 +248,8 @@ Tell the user, in this order:
 
 - where the skill is, and the output of `aletha verify list`;
 - which features were driven to a recorded pass;
-- which are drafts, each with what is missing: a fault in the app, seed data, a credential, a
-  surface without a driver;
+- which are drafts, each with what is missing: a fault in the app, seed data, a credential, an
+  action the driver lacks, a surface without a driver;
 - what was proved in a stand-in for the real target (a local database in place of the hosted
   one), with every step the stand-in did that the target will not;
 - surfaces and features you found and left out.

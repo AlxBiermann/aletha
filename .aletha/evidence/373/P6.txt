@@ -1,0 +1,2 @@
+✖ doctor: dependencies are not installed; run pnpm install --frozen-lockfile --ignore-scripts in the app's root
+verify doctor failed: verify-reference-app
