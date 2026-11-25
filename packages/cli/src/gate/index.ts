@@ -3,6 +3,7 @@ import { DEFAULT_POLICY_PATH } from "../policy/index.ts";
 import { runCodeowners } from "./codeowners.ts";
 import { checkProtectedPaths } from "./protected-paths.ts";
 import { addRunCommand } from "./run.ts";
+import { addWorkflowCommand } from "./workflow.ts";
 
 export { GateRefusal, readGateConfig } from "./run-config.ts";
 export { runGate } from "./run.ts";
@@ -39,5 +40,6 @@ export function gateCommand(): Command {
       process.exitCode = runCodeowners(policy, check);
     });
   addRunCommand(gate);
+  addWorkflowCommand(gate);
   return gate;
 }

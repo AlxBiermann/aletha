@@ -1,0 +1,1 @@
+gate workflow: install: must not be blank

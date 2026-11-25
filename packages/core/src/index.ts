@@ -129,6 +129,7 @@ export {
   videoChaptersPath,
 } from "./evidence-artifacts.ts";
 export type { ArtifactFileState, EvidenceArtifact } from "./evidence-artifacts.ts";
+export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
 export {
   NO_PAGE,
   SIGNATURE_BYTES,

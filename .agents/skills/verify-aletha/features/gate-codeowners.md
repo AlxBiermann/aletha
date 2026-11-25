@@ -6,7 +6,7 @@ covers:
   - "packages/cli/src/gate/codeowners*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -68,6 +68,9 @@ agentPaths are required`), one with `codeOwner` only exits 1 as an invalid polic
 
 - `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
   re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
+- `aletha gate workflow` (#466) is registered in the same `packages/cli/src/gate/index.ts`
+  through `addWorkflowCommand`; it reads no policy and changes nothing here (feature map
+  `gate-workflow`).
 - CODEOWNERS paths are case sensitive and the policy's `protectedPaths` matching is not: a case
   variant of a protected file inside the allowlist (`packages/cli/TSCONFIG.json` under
   `packages/**`) is unowned in the rendered file while `aletha gate protected-paths` still asks

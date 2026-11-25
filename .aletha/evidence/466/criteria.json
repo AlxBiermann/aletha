@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "issue": 466,
+  "hash": "867371113473a78c32432749ca627527223b77f23c54f9c0f8b930a64734ce0c",
+  "criteria": "- [ ] **P1** The file is printed with both commands from the given CLI: `node packages/cli/src/bin.ts gate workflow --cli \"node tools/vendor/aletha.mjs\" --install \"pnpm install --frozen-lockfile --ignore-scripts\"` exits 0 and its output matches `run: node tools/vendor/aletha\\.mjs gate run --phase static --root \\.\\./pr --results \"\\$RUNNER_TEMP/aletha-gate\\.json\"[\\s\\S]*run: node tools/vendor/aletha\\.mjs gate publish --results \"\\$RUNNER_TEMP/aletha-gate\\.json\" --sha \"\\$HEAD_SHA\"$`.\n- [ ] **P2** An expression in an input is refused: `node packages/cli/src/bin.ts gate workflow --cli 'node x.mjs ${{ github.token }}'` exits 1 (`--expect-exit 1`) and its output matches `^gate workflow: cli: must not contain \\$\\{\\{`.\n- [ ] **P3** A blank install command is refused: `node packages/cli/src/bin.ts gate workflow --cli \"node x.mjs\" --install \" \"` exits 1 (`--expect-exit 1`) and its output matches `^gate workflow: install: must not be blank$`.\n- [ ] **P4** The renderer's refusals and determinism, and the file as data (shape, permissions, the token in the publishing step only, pins, `actions-pinned` grammar, the publishing step runs after a failed step and not after a cancel, with `install` one install step in `base/` and one in `pr/`, none without it): `pnpm exec vitest run --config vitest.config.ts packages/core/src/gate-workflow.test.ts packages/cli/src/gate/workflow.test.ts` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P5** `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow` exits 0.\n- [ ] **P6** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": [
+    {
+      "at": "2026-11-25",
+      "hash": "21762b383884b45024011213580ef01dde369495ea0e4911da5dcf41e881060f",
+      "reason": "P1: the publishing line reads --results \"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json\": the workflow has two jobs (orchestrator's decision), and the publishing job unpacks the artifact into a directory of its own (review finding: unpacked into the temp directory itself, a forged artifact could write beside the runner's files of the job that holds checks: write). The claim and the command are unchanged."
+    }
+  ]
+}

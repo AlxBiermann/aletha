@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "issue": 466,
+  "reviewer": "omp task subagent (Review466, Review466R2, Review466R4)",
+  "changedHash": "51d959f879d0296853ea71ec9fc97d01c64f53f2dc6cc74afc45cee7b3175c62",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 7,
+      "summary": "The doc (and the header comment at `packages/core/src/gate-workflow.ts:4-5`, \"the token reaches one step only\") presents the judge/publish step split as keeping the token from pull-request code, but all steps share one runner, so code from `pr/` started in the install or gate step can rewrite `base/` or append to `$GITHUB_PATH` and then runs inside the publishing step with `GITHUB_TOKEN` (`checks: write`); state under \"Still exposed\" that the split is no boundary against code from `pr/` and narrow the \"Where the token is\" wording, and file a ticket for a two-job shape where the publishing job never checks out or installs `pr/`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 13,
+      "summary": "\"Still exposed\" names only `eslint.config.js` and the lockfile and limits the forged-results case to a tool the gate step starts, but the `Install pr/` step already executes pull-request-controlled input (`.npmrc`, `.pnpmfile.cjs`, `pnpm-workspace.yaml`, `packageManager` in `package.json` through `corepack enable`, a tracked `node_modules`), and the rendered file has no counterpart to `gate.yml`'s \"Repo files, before install\" step; since the publishing step runs on `!cancelled()`, such code can write `$RUNNER_TEMP/aletha-gate.json` and fail, the gate step is skipped and green check runs are still published, so list these files as needing `protectedPaths`, and say that a step before the gate can forge the results file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 11,
+      "summary": "\"The gate step still judges it and decides the job's result\" contradicts #467, where `gate publish` exits 1 on a 403 so the job is red on every fork pull request even with a green gate (the summary correctly leaves this open); reword it to say the job's result on a fork is decided by #467, and note that Dependabot pull requests get the same read-only token.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-workflow.test.ts",
+      "line": 51,
+      "summary": "The quoting rules have rejecting cases only for a leading `\"`, `: `, ` #`, `true` and a trailing space, so dropping `:` from `/[: ]$/` (an `--install` ending in `:` would be invalid YAML) or widening `PLAIN_START` to another indicator would pass every test; add cases for a trailing colon and for leading `-`, `[`, `{`, `&`, `*`, `!`, `|`, `>`, `%`, `@`, a backtick and a digit, read back in `packages/cli/src/gate/workflow.test.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/workflow.test.ts",
+      "line": 165,
+      "summary": "\"No `${{` inside `run:`\" is asserted only for the two fixed inputs and relies on the renderer's refusal otherwise, and nothing asserts that the workflow has no top-level key beyond `name`, `on`, `permissions`, `jobs` (a top-level `env:` or `defaults:` would pass); assert the exact top-level key set.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 142,
+      "summary": "`cli` is concatenated into a shell line unchecked, so `--cli \"node x.mjs #\"` (or a trailing `||`, `;`, `\\`) renders a valid file whose gate and publishing steps run without their arguments (checked by rendering it: `run: 'node x.mjs # gate run …'`); this fails closed because no check runs are published, but note in the feature map's Gotchas that `--cli` must be a command prefix the arguments can follow, or refuse a `#` after a space in `cli`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/index.ts",
+      "line": 160,
+      "summary": "The exported type `GateWorkflowOptions` has no importer (checklist 14); drop the export or use it in `packages/cli/src/gate/workflow.ts`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 11,
+      "summary": "The fix for finding 3 says a Dependabot pull request gets a read-only token \"whatever the workflow asks for\", but GitHub's documentation says the `permissions` key raises a Dependabot-triggered token, so the job-level `checks: write` applies and the check runs are published. Fix: drop Dependabot from the fork sentence, or say the read-only token is only its default and this file's `permissions` raises it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/466/summary.md",
+      "line": 25,
+      "summary": "The line \"On a pull request from a fork or from Dependabot the publishing step cannot create check runs\" repeats the same wrong claim to the owner (checklist item 16: claims more than the proofs or GitHub's documentation support). Fix: remove \"or from Dependabot\" and add Dependabot behaviour to \"Untested until merge\" as read from the documentation only.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 176,
+      "summary": "`publish` unzips the artifact straight into `${{ runner.temp }}`, so code in `judge` that makes `$RUNNER_TEMP/aletha-gate.json` a directory (or a link to one) gets a whole file tree uploaded (upload-artifact v7.0.2 `src/shared/search.ts` takes a directory path as the artifact root) and extracted over the temp directory of the job with `checks: write`, which holds the runner's `_github_workflow/event.json` (`GITHUB_EVENT_PATH`) and `_runner_file_commands/`, making \"one downloaded JSON file\" (`docs/architecture/gate-workflow.md:11`), \"Only the results file crosses\" (header comment) and the summary's wording unproven; download into an empty directory of its own (for example `path: ${{ runner.temp }}/aletha-gate-results` with `--results` pointing there, which needs P1's frozen path changed through `ship --criteria-changed` and #467's driver adjusted), or at least state it under \"Still exposed\" and add to #467 that the publisher reads nothing else under `$RUNNER_TEMP` and never `GITHUB_EVENT_PATH`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 14,
+      "summary": "\"Actions hands a job's token to a step only through `${{ github.token }}` in its `env` or `with`\" is wrong, because the pinned `actions/checkout` and `actions/setup-node` take it through their `token` input default, so three steps of `publish` hold the `checks: write` token and \"no step of it is handed that token\" for `judge` (line 11, `packages/core/src/gate-workflow.ts:116-117` and `:177`, the rendered comments, `summary.md`) is false; reword to \"the only `run:` step, and the only step this file hands it to\" and name the two actions that take it by default.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/gate-workflow.test.ts",
+      "line": 58,
+      "summary": "The `: `, ` #` and trailing-`:` clauses of `yamlScalar` each have no test that fails without them (removing each in a `with-copy` run left all 22 tests green), because every case with `: ` also holds ` #` and the trailing-colon case now starts with `-`; add cases with a plain start and exactly one trigger, such as `echo a: b --ignore-scripts`, `npm ci --ignore-scripts # c` and `npm ci --ignore-scripts x:`, here and in the read-back loop of `packages/cli/src/gate/workflow.test.ts:308`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/check-runs.md",
+      "line": 59,
+      "summary": "The doc merged from main still says \"the run and the publication belong in the same job\" and (lines 17-19, and the comment at `packages/core/src/gate-config.ts:199`) that the job holding the write permission is the one that judges, which contradicts the two-job shape and `gate-workflow.md`; reword both to say the publishing job trusts a file written by the judging job, with a pointer to `gate-workflow.md`, \"Still exposed\" (a scope gain of two files).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 12,
+      "summary": "\"No results file: the download fails and nothing is published\" holds only for a run's first attempt, since upload-artifact deletes the old artifact only when it has a file to upload and download-artifact takes the newest artifact of that name in the run (`getArtifact`, \"returning newest\"), so a re-run whose `judge` writes no file republishes the earlier attempt's verdicts within the one-day retention, and a re-run of `publish` alone after that day fails; say so here and in the summary's \"Untested until merge\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 15,
+      "summary": "The list of what passes the lifecycle-scripts text check omits trivial cases the renderer accepts (`npm ci --mode=skip-build`, `npm ci --ignore-scripts false`, `npm ci --ignore-scripts && npm rebuild`, `npm ci # --ignore-scripts`), and `summary.md`'s Changes line claims the install \"runs no lifecycle scripts\"; add that the check knows neither the package manager nor where in the command the word stands, and soften that summary line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 60,
+      "summary": "`YAML_WORD` and its clause in `yamlScalar` are unreachable since `install` must hold a scripts-off word and `cli` always gets a suffix (removing them left all tests green); delete them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-workflow.ts",
+      "line": 46,
+      "summary": "The rendered header comment still says \"Only the results file crosses\" (and the source comment at line 5 \"Only a results file crosses\"), which the doc no longer claims since `judge` can upload a whole tree; reword both to \"only the artifact crosses, into a directory of its own\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/gate-workflow.md",
+      "line": 14,
+      "summary": "\"`publish` takes only what the `judge` of its own attempt uploaded\" has one exception the doc does not name: code in an earlier attempt's `judge` that gets hold of the runner's runtime token (which `run:` steps are not handed) can upload an artifact under a later attempt's name, and without `overwrite` the later upload no longer removes it; keep `overwrite: true` beside the attempt suffix, or add that half-sentence.",
+      "resolution": "fixed"
+    }
+  ]
+}

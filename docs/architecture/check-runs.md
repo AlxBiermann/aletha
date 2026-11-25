@@ -14,8 +14,8 @@ them as check runs (`aletha gate publish`) and the workflow that does it (`aleth
   its `group` keys in #470: the vendored bundle refuses unknown keys until a promote carries this
   schema.
 - **Only static checks have a group.** `parseGateConfig` refuses a group on a check whose phase
-  is `exec`, which a `run` check without `"phase": "static"` is. The groups are published by the
-  job that holds the permission to write check runs, and that job judges another tree
+  is `exec`, which a `run` check without `"phase": "static"` is. The groups are judged in the job
+  whose results file becomes the check runs, and that job judges another tree
   (`gate run --phase static --root <pr>`, [gate-runner.md](gate-runner.md)): it must never run
   the judged tree's code. Refusing the key in the schema, instead of dropping such a check at run
   time, means no config exists in which a required result depends on a check that job cannot run.
@@ -56,7 +56,9 @@ them as check runs (`aletha gate publish`) and the workflow that does it (`aleth
   that its group does not list, a check of a group with neither a result nor a `missing` entry,
   and an id listed twice. The publishing command reads the file through it, so a file edited
   between the run and the publication is refused where its parts disagree. It is no signature:
-  whoever can write the file can write a consistent one, so the run and the publication belong
-  in the same job.
+  whoever can write the file can write a consistent one. In the workflow a repository installs
+  the run and the publication are two jobs, so that the token that writes check runs never
+  meets the judged tree; the publishing job then trusts a file the judging job wrote
+  ([gate-workflow.md](gate-workflow.md), "Still exposed").
 
 Feature map `gate-run`.

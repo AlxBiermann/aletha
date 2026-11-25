@@ -363,6 +363,10 @@ prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
 
 ## Gotchas
 
+- The workflow `aletha gate workflow` prints (#466) runs `gate run --results` in a job `judge`
+  without write permission and hands the file to a second job as an artifact: the results file
+  is read by a job that did not write it. What that reader may trust is in
+  `docs/architecture/gate-workflow.md`, "Still exposed".
 - A check that cannot start cannot be produced through the CLI, whose working directory always
   exists; `packages/cli/src/gate/run.test.ts` covers it through `runGate` with a missing `cwd`.
   The test file also proves that a timed-out check's background child, a finished check's

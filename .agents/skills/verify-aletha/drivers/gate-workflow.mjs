@@ -1,0 +1,114 @@
+// Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
+import { DriveFailure, aletha, expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
+
+// The command reads no file: its inputs are the two options.
+export const fixtures = [];
+
+const CLI = "node tools/vendor/aletha.mjs";
+const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
+const GATE = `        run: ${CLI} gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"\n`;
+const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"\n`;
+const ARTIFACT = "          name: aletha-gate-results-${{ github.run_attempt }}\n";
+const TOKEN = "        env:\n          GITHUB_TOKEN: ${{ github.token }}\n";
+const INSTALL_BASE = `        working-directory: base\n        run: ${INSTALL}\n`;
+const INSTALL_PR = `        working-directory: pr\n        run: ${INSTALL}\n`;
+const JUDGE = "  judge:\n    name: aletha/judge\n";
+const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    steps:\n";
+const PUBLISH_JOB =
+  "  publish:\n    name: aletha/publish\n    needs: judge\n    if: ${{ !cancelled() }}\n";
+const PUBLISH_PERMISSIONS =
+  "    permissions:\n      contents: read\n      checks: write\n    steps:\n";
+
+/** The two jobs' texts of a rendering: what `publish` holds must not reach the pull request. */
+function jobsApart(args, cwd) {
+  const { code, out } = aletha(args, cwd);
+  const at = out.indexOf("\n  publish:\n");
+  if (code !== 0 || at === -1) throw new DriveFailure("the rendering has no publish job");
+  const [judge, publish] = [out.slice(0, at), out.slice(at)];
+  const problems = [];
+  if (/^ +[a-z-]+: write$/m.test(judge)) problems.push("judge has a write permission");
+  if (judge.includes("github.token")) problems.push("judge is handed the token");
+  if (!/^ {6}checks: write$/m.test(publish)) problems.push("publish lacks checks: write");
+  if (
+    /path: pr$|working-directory: pr$|\.\.\/pr|ref: \$\{\{ github\.event\.pull_request/m.test(
+      publish,
+    )
+  ) {
+    problems.push("publish reaches the pull request's tree");
+  }
+  console.log("## the job with checks: write never checks out, installs or reads pr/");
+  if (problems.length > 0) throw new DriveFailure(problems.join("; "));
+  console.log("ok\n");
+}
+
+export default function drive() {
+  const dir = makeTempDir();
+  const both = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
+  expectRun({
+    label: "prints the two-job workflow for this repo's CLI and install command",
+    args: both,
+    cwd: dir,
+    exit: 0,
+    includes: [
+      "name: aletha\n\non:\n  pull_request:\n\npermissions:\n  contents: read\n",
+      JUDGE,
+      JUDGE_PERMISSIONS,
+      INSTALL_BASE,
+      INSTALL_PR,
+      GATE,
+      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate.json\n`,
+      PUBLISH_JOB,
+      PUBLISH_PERMISSIONS,
+      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate-results\n`,
+      TOKEN,
+      PUBLISH,
+    ],
+  });
+  jobsApart(both, dir);
+  expectRun({
+    label: "without --install the file has the two command lines and no install step",
+    args: ["gate", "workflow", "--cli", CLI],
+    cwd: dir,
+    exit: 0,
+    includes: [
+      `      - name: Gate, static phase\n        working-directory: base\n${GATE}`,
+      PUBLISH,
+    ],
+  });
+  jobsApart(["gate", "workflow", "--cli", CLI], dir);
+  expectExact({
+    label: "an Actions expression in --cli is refused",
+    args: ["gate", "workflow", "--cli", "node x.mjs ${{ github.token }}"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: cli: must not contain ${{ (Actions would evaluate it inside the script)\n",
+  });
+  expectExact({
+    label: "a blank --install is refused",
+    args: ["gate", "workflow", "--cli", "node x.mjs", "--install", " "],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: install: must not be blank\n",
+  });
+  expectExact({
+    label: "an --install that leaves lifecycle scripts on is refused",
+    args: ["gate", "workflow", "--cli", CLI, "--install", "pnpm install --frozen-lockfile"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree\n",
+  });
+  expectExact({
+    label: "a line break in --cli is refused",
+    args: ["gate", "workflow", "--cli", "node x.mjs\n      - run: id"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: cli: must hold printable ASCII only, found \\u000a\n",
+  });
+  expectRun({
+    label: "--cli has no default",
+    args: ["gate", "workflow", "--install", INSTALL],
+    cwd: dir,
+    exit: 1,
+    includes: ["error: required option '--cli <command line>' not specified\n"],
+  });
+}
