@@ -154,6 +154,13 @@ After `init: <a> created, <b> updated, <c> kept` comes `next:` and numbered step
 - A `--cli` that holds a backtick breaks the code spans of the written `AGENTS.md`; it is not
   refused.
 - No test runs `init` from the vendored bundle; the refusal there is `installGenerator`'s (#371).
+- `.gitignore` is kept when one of its lines is the cache folder's pattern; a later line that
+  re-includes the folder (`!.aletha/.cache/`) is not seen.
+- The remote is read from the repository's own config (`remote.origin.url`), so a rewrite in the
+  user's git config (`url.<base>.insteadOf`) does not apply. The parser is core's `githubRepo`.
+- An entry `init` may not read (`EACCES`) is a refusal of its path, `cannot be read (<code>)`, like
+  any other; a `verify-*` folder is named in the next steps only when its name is a skill name
+  (lower-case letters, digits and hyphens), so no other text of a folder name is printed.
 
 Tests: `packages/cli/src/init/setup/run.test.ts` (what is written, merged, kept and printed) and
 `refusals.test.ts` (all or nothing, symlinks, exclusive writes). Feature map: `init`.

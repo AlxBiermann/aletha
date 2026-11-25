@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -11,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { applyPlan } from "./apply.ts";
 import { runInit } from "./run.ts";
@@ -265,5 +267,88 @@ describe("aletha init: writes stay below the root", () => {
     expect(applied.failure).toBe(
       ".agents/skills/create-verification-skill: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)",
     );
+  });
+});
+
+describe("aletha init: what it prints of a repository and what it cannot read", () => {
+  it.each([
+    [{ cli: "npx aletha\nrm -rf ." }, /^init: --cli: must be the one line/],
+    [{ cli: "npx\0aletha" }, /^init: --cli: must be the one line/],
+    [{ harness: "claude," }, /^init: --harness: "" is no harness init wires/],
+    [{ repo: "acme/shop/extra" }, /^init: --repo: must be <owner>\/<repo>/],
+  ])("refuses the options %j", (options, line) => {
+    const dir = repo();
+    const before = tree(dir);
+    const result = runInit({ root: dir, repo: "acme/shop", ...options });
+    expect(result.code).toBe(1);
+    expect(result.err).toHaveLength(1);
+    expect(result.err[0]).toMatch(line);
+    expect(tree(dir)).toBe(before);
+  });
+
+  it("does not take a remote origin that is not on GitHub", () => {
+    const dir = repo();
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+    );
+    for (const args of [
+      ["init", "-q"],
+      ["remote", "add", "origin", "git@gitlab.com:acme/shop.git"],
+    ]) {
+      expect(spawnSync("git", args, { cwd: dir, env }).status).toBe(0);
+    }
+    const result = runInit({ root: dir, harness: "codex" });
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(/^init: \.aletha\/policy\.json: .*pass --repo <owner>\/<repo>$/);
+    expect(readdirSync(dir).sort()).toEqual([".git", "package.json"]);
+  });
+
+  it("names an existing verify skill in the next steps only when its folder name is a skill name", () => {
+    const named = repo({ ".agents/skills/verify-shop/SKILL.md": "" });
+    expect(runInit({ root: named, repo: "acme/shop" }).out.join("\n")).toContain(
+      "npx aletha verify lint .agents/skills/verify-shop --require-verified",
+    );
+    const forged = repo({ ".agents/skills/verify-x\n9. forged; rm -rf ~/SKILL.md": "" });
+    const { out } = runInit({ root: forged, repo: "acme/shop" });
+    expect(out.join("\n")).not.toContain("forged");
+    expect(out).toContain(
+      "   npx aletha verify lint .agents/skills/verify-<app> --require-verified",
+    );
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "refuses a file it may not read with one line, and writes nothing",
+    () => {
+      const dir = repo({ ".aletha/policy.json": "{}" });
+      chmodSync(join(dir, ".aletha/policy.json"), 0o000);
+      try {
+        const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+        expect(result.code).toBe(1);
+        expect(result.err).toEqual([
+          "init: .aletha/policy.json: cannot be read (EACCES): check that init may read it and the folders it is in",
+          "init: nothing was written",
+        ]);
+        expect(readdirSync(dir).sort()).toEqual([".aletha", "package.json"]);
+      } finally {
+        chmodSync(join(dir, ".aletha/policy.json"), 0o644);
+      }
+    },
+  );
+
+  it("keeps --root for `init detect`, before and after the subcommand", () => {
+    const bin = resolve(import.meta.dirname, "../../bin.ts");
+    const dir = repo();
+    for (const args of [
+      ["init", "detect", "--root", dir],
+      ["init", "--root", dir, "detect"],
+    ]) {
+      const result = spawnSync(process.execPath, [bin, ...args], {
+        cwd: SCRATCH,
+        encoding: "utf8",
+      });
+      expect(result.stdout.split("\n")[0]).toBe("stack: electron (dependency electron)");
+      expect(result.status).toBe(0);
+    }
+    expect(readdirSync(dir)).toEqual(["package.json"]);
   });
 });

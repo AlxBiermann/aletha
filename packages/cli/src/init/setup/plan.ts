@@ -19,12 +19,13 @@ import {
   renderGateWorkflow,
 } from "@aletha/core";
 import type { StopHookHarness } from "@aletha/core";
+import { DEFAULT_POLICY_PATH } from "../../policy/index.ts";
 import { agentsMd } from "./agents-text.ts";
 import { inspect } from "./files.ts";
 import type { Entry } from "./files.ts";
 import type { InitInputs } from "./inputs.ts";
 
-const POLICY_PATH = ".aletha/policy.json";
+const POLICY_PATH = DEFAULT_POLICY_PATH;
 export const GENERATOR_PATH = ".agents/skills/create-verification-skill";
 export const CLAUDE_SKILLS_PATH = ".claude/skills";
 export const AGENTS_PATH = "AGENTS.md";

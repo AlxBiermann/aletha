@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { PACKAGE_MANAGERS, STOP_HOOK_HARNESSES } from "@aletha/core";
+import { PACKAGE_MANAGERS, STOP_HOOK_HARNESSES, githubRepo } from "@aletha/core";
 import type { DetectedPackageManager, RepoDetection, StopHookHarness } from "@aletha/core";
 
 /** The options of `aletha init`, as typed. */
@@ -28,15 +28,6 @@ export interface InitInputs {
   readonly detection: RepoDetection;
 }
 
-const GITHUB_REMOTE =
-  /^(?:https:\/\/(?:[^@/\s]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d+)?\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
-
-/** `<owner>/<repo>` of a GitHub remote URL in its https or ssh form; null for any other text. */
-export function githubRepo(url: string): string | null {
-  const match = GITHUB_REMOTE.exec(url.trim());
-  return match === null ? null : `${match[1] ?? ""}/${match[2] ?? ""}`;
-}
-
 /** Runs git in `root` without inherited `GIT_*` variables; its trimmed stdout, null on failure. */
 function git(root: string, args: readonly string[]): string | null {
   const env = Object.fromEntries(
@@ -48,12 +39,14 @@ function git(root: string, args: readonly string[]): string | null {
 
 /**
  * The GitHub repository of the remote `origin`, when `root` is the top folder of a git work tree:
- * the remote of a repository that only contains `root` is not this folder's.
+ * the remote of a repository that only contains `root` is not this folder's. The URL is read as
+ * the repository's own config holds it, without a rewrite (`url.<base>.insteadOf`) of the user's.
  */
 function originRepo(root: string): string | null {
   if (git(root, ["rev-parse", "--show-cdup"]) !== "") return null;
-  const url = git(root, ["remote", "get-url", "origin"]);
-  return url === null ? null : githubRepo(url);
+  const url = git(root, ["config", "--local", "--get", "remote.origin.url"]);
+  const repo = url === null ? null : githubRepo(url);
+  return repo === null ? null : `${repo.owner}/${repo.repo}`;
 }
 
 function isHarness(name: string): name is StopHookHarness {

@@ -8,6 +8,8 @@ import type { Action, Note } from "./plan.ts";
 const SKILLS = ".agents/skills";
 const BASELINE = ".aletha/baseline.json";
 const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
+/** A folder name that is printed and put into a command: a skill's name, nothing else. */
+const VERIFY_SKILL = /^verify-[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** What the next steps are derived from: the root after the run, the inputs, and what the run did. */
 export interface StepsInput {
@@ -40,7 +42,7 @@ function baselineStep({ root, inputs }: StepsInput): Step[] {
 
 /** The `verify-<app>` skill is the generator skill's to write; the CLI checks what it wrote. */
 function verifyStep({ root, inputs }: StepsInput): Step {
-  const [skill] = subfolders(root, SKILLS).filter((name) => name.startsWith("verify-"));
+  const [skill] = subfolders(root, SKILLS).filter((name) => VERIFY_SKILL.test(name));
   const lint = `${inputs.cli} verify lint ${SKILLS}/${skill ?? "verify-<app>"} --require-verified`;
   if (skill !== undefined)
     return [`Check that ${SKILLS}/${skill} has a recorded passing run:`, lint];

@@ -44,8 +44,10 @@ export function initCommand(): Command {
       "name the repository's stack, package manager, TypeScript, harnesses and CI, each with the fact it rests on; writes nothing",
     )
     .option("--root <dir>", "the repository's root folder (default: the working directory)")
-    .action((options: { readonly root?: string }) => {
-      const { code, lines } = initDetect(options.root ?? ".");
+    // `init` has a `--root` of its own, which commander fills also when the flag follows `detect`.
+    .action((_options: unknown, command: Command) => {
+      const { root } = command.optsWithGlobals<{ readonly root?: string }>();
+      const { code, lines } = initDetect(root ?? ".");
       print(code, code === 0 ? lines : [], code === 0 ? [] : lines);
     });
   return init;

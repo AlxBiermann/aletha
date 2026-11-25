@@ -61,16 +61,7 @@ function lastEntry(file: string, path: string, stat: Stats): Entry {
   return { kind: "blocked", problem: `${path} is no regular file, folder or link: move it away` };
 }
 
-/**
- * What is at the repo-relative `path` (segments joined with `/`) below `root`. Every folder on the
- * way must be a real folder: a symlink or a file there blocks the path, as does a path that is
- * absolute or holds `..`. The last segment is reported as it is; a link is not followed.
- */
-export function inspect(root: string, path: string): Entry {
-  const parts = segments(path);
-  if (parts === null) {
-    return { kind: "blocked", problem: `${path} leads out of the root: init does not write it` };
-  }
+function walk(root: string, path: string, parts: readonly string[]): Entry {
   let current = root;
   for (const [index, part] of parts.entries()) {
     current = join(current, part);
@@ -81,6 +72,28 @@ export function inspect(root: string, path: string): Entry {
     if (problem !== null) return { kind: "blocked", problem };
   }
   return ABSENT;
+}
+
+/**
+ * What is at the repo-relative `path` (segments joined with `/`) below `root`. Every folder on the
+ * way must be a real folder: a symlink or a file there blocks the path, as does a path that is
+ * absolute or holds `..`, and an entry the file system does not let `init` read. The last segment
+ * is reported as it is; a link is not followed.
+ */
+export function inspect(root: string, path: string): Entry {
+  const parts = segments(path);
+  if (parts === null) {
+    return { kind: "blocked", problem: `${path} leads out of the root: init does not write it` };
+  }
+  try {
+    return walk(root, path, parts);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    return {
+      kind: "blocked",
+      problem: `cannot be read (${String(error.code)}): check that init may read it and the folders it is in`,
+    };
+  }
 }
 
 /** Creates the file with `text`; fails when anything is at the path already (`wx`). */
@@ -110,11 +123,18 @@ export function createLink(root: string, path: string, target: string): void {
   symlinkSync(target, link);
 }
 
-/** The names of the real folders in the folder at `path`, sorted; none when it is no real folder. */
+/**
+ * The names of the real folders in the folder at `path`, sorted; none when it is no real folder or
+ * cannot be listed.
+ */
 export function subfolders(root: string, path: string): string[] {
   if (inspect(root, path).kind !== "folder") return [];
-  return readdirSync(join(root, path), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
+  try {
+    return readdirSync(join(root, path), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return [];
+  }
 }
