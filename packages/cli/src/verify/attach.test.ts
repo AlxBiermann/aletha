@@ -117,6 +117,11 @@ describe("drive web attach", () => {
       ],
       [{ upgrade: false }, () => "its DevTools socket failed", ["/json/version", "upgrade"]],
       [
+        { upgrade: "bad-accept", targets: ["page"] },
+        () => "its DevTools socket failed",
+        ["/json/version", "upgrade"],
+      ],
+      [
         { discovery: false },
         () => "it refused Target.setDiscoverTargets",
         ["/json/version", "upgrade"],

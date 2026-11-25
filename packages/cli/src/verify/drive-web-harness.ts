@@ -246,8 +246,11 @@ interface VersionAnswer {
 export interface EndpointOptions {
   /** The answer of `GET /json/version`, given the request's `Host` (`<host>:<port>`). */
   version?: (host: string) => VersionAnswer;
-  /** `false`: the DevTools socket answers 404 instead of upgrading. */
-  upgrade?: boolean;
+  /**
+   * `false`: the DevTools socket answers 404 instead of upgrading. `"bad-accept"`: it upgrades
+   * with a `Sec-WebSocket-Accept` that does not belong to the client's key.
+   */
+  upgrade?: boolean | "bad-accept";
   /** `false`: `Target.setDiscoverTargets` is answered with an error. */
   discovery?: boolean;
   /** The types of the targets that exist when discovery is asked for. */
@@ -321,9 +324,8 @@ function upgraded(key: string | undefined, socket: Duplex, options: EndpointOpti
     socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
     return false;
   }
-  const accept = createHash("sha1")
-    .update(`${key ?? ""}${WEBSOCKET_GUID}`)
-    .digest("base64");
+  const answered = options.upgrade === "bad-accept" ? "another-key" : (key ?? "");
+  const accept = createHash("sha1").update(`${answered}${WEBSOCKET_GUID}`).digest("base64");
   socket.write(
     `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
   );
