@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { InitHookError, STOP_HOOK_HARNESSES, planStopHook } from "./index.ts";
+import {
+  InitHookError,
+  STOP_HOOK_HARNESSES,
+  planStopHook,
+  stopHookPath,
+  stopHookWired,
+} from "./index.ts";
 import type { StopHookHarness } from "./index.ts";
 
 const CLI = "npx aletha";
@@ -284,5 +290,126 @@ describe("planStopHook: the CLI command line", () => {
     expect(error).toBeInstanceOf(InitHookError);
     expect((error as InitHookError).name).toBe("InitHookError");
     expect((error as InitHookError).message).toBe((error as InitHookError).issues.join("\n"));
+  });
+});
+
+describe("stopHookPath", () => {
+  it.each(STOP_HOOK_HARNESSES)("%s: the file planStopHook writes", (harness) => {
+    expect(stopHookPath(harness)).toBe(planStopHook({ harness, cli: CLI, existing: null }).path);
+  });
+});
+
+describe.each(JSON_HARNESSES)("stopHookWired: %s", (harness) => {
+  const shape = SHAPES[harness];
+  const command = `${CLI} hook stop --harness ${harness}`;
+
+  it("is true for what planStopHook writes, new or merged, whatever the CLI and the timeout", () => {
+    expect(stopHookWired(harness, plan(harness, null))).toBe(true);
+    expect(stopHookWired(harness, plan(harness, null, 'node "C:\\tools\\aletha.mjs"'))).toBe(true);
+    const foreign = { model: "x", hooks: { [shape.event]: [shape.item("./notify.sh", null)] } };
+    expect(stopHookWired(harness, plan(harness, json(foreign)))).toBe(true);
+    const short = { version: 1, hooks: { [shape.event]: [shape.item(command, 5)] } };
+    expect(stopHookWired(harness, JSON.stringify(short))).toBe(true);
+  });
+
+  it("is false for a stop hook that runs another command", () => {
+    const commands = [
+      `node "$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs" --harness ${harness}`,
+      `${command} --verbose`,
+      `${command}x`,
+      `${CLI} hook stop`,
+      `${CLI} hookstop --harness ${harness}`,
+    ];
+    for (const other of commands) {
+      expect(stopHookWired(harness, json(shape.fresh(other)))).toBe(false);
+    }
+  });
+
+  it("is false for the command of another harness", () => {
+    const other = harness === "cursor" ? "claude" : "cursor";
+    const fresh = shape.fresh(`${CLI} hook stop --harness ${other}`);
+    expect(stopHookWired(harness, json(fresh))).toBe(false);
+  });
+
+  it("is false for the command outside the stop list", () => {
+    const elsewhere = { version: 1, hooks: { PreToolUse: [shape.item(command)] } };
+    expect(stopHookWired(harness, json(elsewhere))).toBe(false);
+    const top = { version: 1, [shape.event]: [shape.item(command)], hooks: {} };
+    expect(stopHookWired(harness, json(top))).toBe(false);
+    const noCommand = { version: 1, hooks: { [shape.event]: [{ note: command }, command] } };
+    expect(stopHookWired(harness, json(noCommand))).toBe(false);
+  });
+
+  it("is false, without throwing, for text that is no JSON object or has another shape", () => {
+    const wired = plan(harness, null);
+    const texts = ["", "{ nope", `// note\n${wired}`, "null", "[]", '"text"', "7", `[${wired}]`];
+    const shapes = [
+      {},
+      { version: 1, hooks: null },
+      { version: 1, hooks: [] },
+      { version: 1, hooks: {} },
+      { version: 1, hooks: { [shape.event]: null } },
+      { version: 1, hooks: { [shape.event]: { command } } },
+      { version: 1, hooks: { [shape.event]: [null, 7, [], { hooks: "x" }, { command: 7 }] } },
+    ];
+    for (const text of [...texts, ...shapes.map(json)]) {
+      expect(stopHookWired(harness, text)).toBe(false);
+    }
+  });
+});
+
+describe("stopHookWired: the harnesses' own layouts", () => {
+  it("claude and codex: a handler directly in the stop list, outside a group, is not wired", () => {
+    for (const harness of ["claude", "codex"] as const) {
+      const command = `${CLI} hook stop --harness ${harness}`;
+      const flat = { hooks: { Stop: [{ type: "command", command }] } };
+      expect(stopHookWired(harness, json(flat))).toBe(false);
+    }
+  });
+
+  it("cursor: a file without the version planStopHook would add is not wired", () => {
+    const command = `${CLI} hook stop --harness cursor`;
+    const unversioned = json({ hooks: { stop: [cursorItem(command)] } });
+    expect(stopHookWired("cursor", unversioned)).toBe(false);
+    expect(stopHookWired("cursor", plan("cursor", unversioned))).toBe(true);
+    const other = json({ version: 2, hooks: { stop: [cursorItem(command)] } });
+    expect(stopHookWired("cursor", other)).toBe(true);
+  });
+
+  it("cursor: the key of Claude Code's stop list is not its own", () => {
+    const command = `${CLI} hook stop --harness cursor`;
+    const capital = { version: 1, hooks: { Stop: [cursorItem(command)] } };
+    expect(stopHookWired("cursor", json(capital))).toBe(false);
+  });
+});
+
+describe("stopHookWired: omp", () => {
+  const planned = plan("omp", null);
+  const line = `const STOP_COMMAND = ${JSON.stringify(`${CLI} hook stop --harness omp`)};`;
+
+  it("is true for the module planStopHook writes, also with CRLF and another CLI", () => {
+    expect(planned).toContain(`\n${line}\n`);
+    expect(stopHookWired("omp", planned)).toBe(true);
+    expect(stopHookWired("omp", planned.replaceAll("\n", "\r\n"))).toBe(true);
+    expect(stopHookWired("omp", plan("omp", null, 'node "C:\\tools\\aletha.mjs"'))).toBe(true);
+  });
+
+  it.each([
+    ["another command", 'const STOP_COMMAND = "node tools/hooks/stop.mjs --harness omp";'],
+    ["another harness's command", 'const STOP_COMMAND = "npx aletha hook stop --harness claude";'],
+    ["a commented line", `// ${line}`],
+    ["an indented line", `  ${line}`],
+    ["another name", line.replace("STOP_COMMAND", "COMMAND")],
+    ["no JSON string", 'const STOP_COMMAND = "npx aletha\\q hook stop --harness omp";'],
+    ["a template string", "const STOP_COMMAND = `npx aletha hook stop --harness omp`;"],
+    ["text after the command", 'const STOP_COMMAND = "npx aletha hook stop --harness omp --dry";'],
+  ])("is false for %s", (_name, replacement) => {
+    expect(stopHookWired("omp", planned.replace(line, replacement))).toBe(false);
+  });
+
+  it("is false, without throwing, for text that is no such module", () => {
+    for (const text of ["", "{}", "export default function other() {}\n", plan("claude", null)]) {
+      expect(stopHookWired("omp", text)).toBe(false);
+    }
   });
 });
