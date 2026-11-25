@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 458,
+  "reviewer": "omp task subagent (Review458R1, Review458R2)",
+  "changedHash": "bef0ee7d00b23889cb3f3c50bd5a9a1a9170f58b5ee631d8c8b271c5a549c6a4",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/level/index.ts",
+      "line": 20,
+      "summary": "The `--window` help text hard-codes `30` while the default comes from `levelTable().windowDays` in `level.ts`, so the help goes stale if the table changes; interpolate `levelTable().windowDays` into the description.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/features/level.md",
+      "line": null,
+      "summary": "With `--window <n>` other than 30 the criterion line still reads `revert rate ≤ 2 % over 30 days` although it is judged on n days (the unit test shows this with `--window 5`); add a Gotcha that `--window` overrides the period named in the criterion text and only the first output line shows the window used.",
+      "resolution": "fixed"
+    }
+  ]
+}
