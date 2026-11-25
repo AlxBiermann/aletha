@@ -186,16 +186,34 @@ export function expectOneLine(text: string, expected: string): void {
 
 /** The value RFC 6455 appends to the client's key to form `Sec-WebSocket-Accept`. */
 const WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+const CONTINUATION = 0x0;
 const TEXT = 0x1;
 const CLOSE = 0x8;
+const PING = 0x9;
+const FINAL = 0x80;
 
-/** One unmasked server frame with a payload below 64 KiB. */
-function serverFrame(opcode: number, text = ""): Buffer {
+/** The header of an unmasked frame: 7, 16 or 64 bits of length, as the payload needs. */
+function frameHead(first: number, length: number): number[] {
+  if (length < 126) return [first, length];
+  if (length < 65536) return [first, 126, length >> 8, length & 255];
+  const low = [length >>> 24, (length >> 16) & 255, (length >> 8) & 255, length & 255];
+  return [first, 127, 0, 0, 0, 0, ...low];
+}
+
+/** One unmasked server frame; `final` is off for a fragment that another frame continues. */
+function serverFrame(opcode: number, text = "", final = FINAL): Buffer {
   const payload = Buffer.from(text);
-  const { length } = payload;
-  const head =
-    length < 126 ? [0x80 | opcode, length] : [0x80 | opcode, 126, length >> 8, length & 255];
-  return Buffer.concat([Buffer.from(head), payload]);
+  return Buffer.concat([Buffer.from(frameHead(final | opcode, payload.length)), payload]);
+}
+
+/** `text` as one message in two fragments with a ping between them, as RFC 6455 allows. */
+function fragmented(text: string): Buffer {
+  const half = Math.floor(text.length / 2);
+  return Buffer.concat([
+    serverFrame(TEXT, text.slice(0, half), 0),
+    serverFrame(PING),
+    serverFrame(CONTINUATION, text.slice(half)),
+  ]);
 }
 
 /** The first client frame in `buffer` (masked, below 64 KiB), or null while it is incomplete. */
@@ -210,23 +228,32 @@ function clientFrame(buffer: Buffer): { opcode: number; text: string; size: numb
   return { opcode: buffer.readUInt8(0) & 0x0f, text: Buffer.from(payload).toString(), size };
 }
 
-/** `Target.targetCreated` for a target of `type`, as Chromium's DevTools send it. */
-const targetCreated = (type: string) =>
+/** `Target.targetCreated` for a target of `type` at `url`, as Chromium's DevTools send it. */
+const targetCreated = (type: string, url = "") =>
   JSON.stringify({
     method: "Target.targetCreated",
-    params: { targetInfo: { targetId: `fake-${type}`, type, title: "", url: "", attached: false } },
+    params: { targetInfo: { targetId: `fake-${type}`, type, title: "", url, attached: false } },
   });
+
+/** What `GET /json/version` answers: status, body, and `Location` for a redirect. */
+interface VersionAnswer {
+  status: number;
+  body: string;
+  location?: string;
+}
 
 /** How a fake endpoint differs from a Chromium-based app that has no window yet. */
 export interface EndpointOptions {
-  /** Status and body of `GET /json/version`, given the request's `Host` (`<host>:<port>`). */
-  version?: (host: string) => { status: number; body: string };
+  /** The answer of `GET /json/version`, given the request's `Host` (`<host>:<port>`). */
+  version?: (host: string) => VersionAnswer;
   /** `false`: the DevTools socket answers 404 instead of upgrading. */
   upgrade?: boolean;
   /** `false`: `Target.setDiscoverTargets` is answered with an error. */
   discovery?: boolean;
   /** The types of the targets that exist when discovery is asked for. */
   targets?: readonly string[];
+  /** The URL of those targets; one above 64 KiB makes their frames carry a 64-bit length. */
+  targetUrl?: string;
 }
 
 /** A fake DevTools endpoint on 127.0.0.1 at an ephemeral port. */
@@ -237,15 +264,17 @@ export interface FakeEndpoint {
   requests: string[];
   /** Resolves once a client asked for target discovery: its wait has begun. */
   discovering: Promise<void>;
-  /** Reports a new target of `type` on every open socket. */
+  /** Reports a new target of `type` on every open socket, as a fragmented message. */
   createTarget: (type: string) => void;
+  /** Sends a close frame on every open socket and keeps the connection. */
+  sayClose: () => void;
   /** Drops every open socket without a close handshake, as an app that quits does. */
   quit: () => void;
   close: () => Promise<void>;
 }
 
 /** What Chromium answers at `/json/version`: its DevTools socket on the same host and port. */
-const chromiumVersion = (host: string) => ({
+const chromiumVersion = (host: string): VersionAnswer => ({
   status: 200,
   body: JSON.stringify({
     Browser: "Chrome/156.0.0.0",
@@ -257,20 +286,21 @@ const chromiumVersion = (host: string) => ({
 /** Answers one text frame, the discovery request: the existing targets, then the reply. */
 function answerDiscovery(socket: Duplex, text: string, options: EndpointOptions): void {
   const { id } = JSON.parse(text) as { id: number };
-  for (const type of options.targets ?? []) socket.write(serverFrame(TEXT, targetCreated(type)));
+  for (const type of options.targets ?? []) {
+    socket.write(serverFrame(TEXT, targetCreated(type, options.targetUrl)));
+  }
   const refused = { code: -32601, message: "'Target.setDiscoverTargets' wasn't found" };
   const reply = options.discovery === false ? { id, error: refused } : { id, result: {} };
   socket.write(serverFrame(TEXT, JSON.stringify(reply)));
 }
 
-/** Serves an upgraded socket: discovery is answered and `asked` called, a close frame returned. */
+/** Serves an upgraded socket: each text frame is a discovery request, answered; then `asked`. */
 function serveSocket(socket: Duplex, options: EndpointOptions, asked: () => void): void {
   let pending = Buffer.alloc(0);
   socket.on("data", (chunk: Buffer) => {
     pending = Buffer.concat([pending, chunk]);
     for (let frame = clientFrame(pending); frame !== null; frame = clientFrame(pending)) {
       pending = pending.subarray(frame.size);
-      if (frame.opcode === CLOSE) socket.end(serverFrame(CLOSE));
       if (frame.opcode !== TEXT) continue;
       answerDiscovery(socket, frame.text, options);
       asked();
@@ -285,6 +315,21 @@ export async function closeEndpoints(): Promise<void> {
   await Promise.all(endpoints.splice(0).map((endpoint) => endpoint.close()));
 }
 
+/** Completes the WebSocket handshake on `socket`; answers 404 when the endpoint refuses it. */
+function upgraded(key: string | undefined, socket: Duplex, options: EndpointOptions): boolean {
+  if (options.upgrade === false) {
+    socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    return false;
+  }
+  const accept = createHash("sha1")
+    .update(`${key ?? ""}${WEBSOCKET_GUID}`)
+    .digest("base64");
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+  );
+  return true;
+}
+
 /**
  * Starts a fake DevTools endpoint: `GET /json/version` and, with the WebSocket upgrade completed
  * by hand, target discovery on its browser socket. Without options it is an app with no window.
@@ -297,25 +342,21 @@ export async function fakeEndpoint(options: EndpointOptions = {}): Promise<FakeE
   const server = createServer((request, response) => {
     requests.push(request.url ?? "");
     const version = (options.version ?? chromiumVersion)(request.headers.host ?? "");
-    const { status, body } = request.url === "/json/version" ? version : { status: 404, body: "" };
-    response.writeHead(status).end(body);
+    const notFound: VersionAnswer = { status: 404, body: "" };
+    const { status, body, location } = request.url === "/json/version" ? version : notFound;
+    response.writeHead(status, location === undefined ? {} : { location }).end(body);
   });
   server.on("upgrade", (request, socket) => {
     requests.push("upgrade");
     socket.on("error", () => sockets.delete(socket));
-    if (options.upgrade === false) {
-      socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
-      return;
-    }
-    const key = request.headers["sec-websocket-key"] ?? "";
-    const accept = createHash("sha1").update(`${key}${WEBSOCKET_GUID}`).digest("base64");
-    socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
-    );
+    if (!upgraded(request.headers["sec-websocket-key"], socket, options)) return;
     sockets.add(socket);
     serveSocket(socket, options, wait.asked);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const send = (frame: Buffer) => {
+    for (const socket of sockets) socket.write(frame);
+  };
   const quit = () => {
     for (const socket of sockets) socket.destroy();
     sockets.clear();
@@ -325,7 +366,10 @@ export async function fakeEndpoint(options: EndpointOptions = {}): Promise<FakeE
     requests,
     discovering,
     createTarget: (type) => {
-      for (const socket of sockets) socket.write(serverFrame(TEXT, targetCreated(type)));
+      send(fragmented(targetCreated(type)));
+    },
+    sayClose: () => {
+      send(serverFrame(CLOSE));
     },
     quit,
     close: () => {

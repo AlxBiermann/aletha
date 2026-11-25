@@ -28,15 +28,17 @@ function attachConfig(out: string): object {
 
 /**
  * Waits until the app at the endpoint has a window, then starts the session like `open` does and
- * attaches Playwright to the app. An attached session never ends by itself in Playwright, so it
- * gets the idle timeout of an opened one.
+ * attaches Playwright to the app. Playwright gets the URL of the DevTools socket that the wait
+ * checked, not the endpoint: given an `http:` URL it asks `/json/version/` again, follows a
+ * redirect there and connects to whatever socket the answer names. An attached session never
+ * ends by itself in Playwright, so it gets the idle timeout of an opened one.
  */
 export async function attach(ctx: Context): Promise<void> {
   const endpoint = ctx.args[0] ?? "";
-  await windowOpened(endpoint, ctx.timeout);
+  const socket = await windowOpened(endpoint, ctx.timeout);
   startSession(ctx, attachConfig(ctx.out), (config) => {
     const idle = `--idle-timeout=${String(IDLE_TIMEOUT_MS)}`;
-    run(ctx, ["attach", `--cdp=${endpoint}`, `--config=${config}`, idle]);
+    run(ctx, ["attach", `--cdp=${socket}`, `--config=${config}`, idle]);
     run(ctx, ["run-code", KEEP_RENDERING]);
   });
   console.log(`attached: ${endpoint} (session ${ctx.session.name})`);

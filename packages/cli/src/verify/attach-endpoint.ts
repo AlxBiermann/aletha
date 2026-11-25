@@ -6,6 +6,9 @@ const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 const DEFAULT_TIMEOUT_SECONDS = 30;
 const MAX_TIMEOUT_SECONDS = 600;
 
+/** What the help of `attach` says about `--timeout`. */
+export const TIMEOUT_HELP = `seconds to wait for the app's window, 1 to ${String(MAX_TIMEOUT_SECONDS)} (default: ${String(DEFAULT_TIMEOUT_SECONDS)})`;
+
 /** Whether `value` is exactly `http://<loopback host>:<port>`, the form of a URL's origin. */
 function isLoopbackEndpoint(value: string): boolean {
   if (!URL.canParse(value)) return false;
@@ -29,7 +32,7 @@ export function checkEndpoint(value: string): void {
   );
 }
 
-/** `--timeout` as whole seconds from 1 to 600; the default when the option is absent. */
+/** `--timeout` as whole seconds from 1 to the maximum; the default when the option is absent. */
 export function timeoutSeconds(value: string | undefined): number {
   if (value === undefined) return DEFAULT_TIMEOUT_SECONDS;
   const seconds = /^[1-9]\d{0,2}$/.test(value) ? Number(value) : 0;

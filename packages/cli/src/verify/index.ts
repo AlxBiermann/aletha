@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { TIMEOUT_HELP } from "./attach-endpoint.ts";
 import { runWebAction } from "./web.ts";
 import type { WebAction, WebOptions } from "./web.ts";
 
@@ -103,12 +104,7 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   if (action === "open") {
     command.option("--allow-origin <origin>", "another origin the page may load from", collect, []);
   }
-  if (action === "attach") {
-    command.option(
-      "--timeout <seconds>",
-      "seconds to wait for the app's window, 1 to 600 (default: 30)",
-    );
-  }
+  if (action === "attach") command.option("--timeout <seconds>", TIMEOUT_HELP);
   if (spec.name !== undefined) command.option("--name <name>", spec.name);
   command.action(async (...params: unknown[]) => {
     const self = params.at(-1) as Command;

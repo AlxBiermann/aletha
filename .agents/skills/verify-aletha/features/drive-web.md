@@ -28,10 +28,12 @@ status: verified
   `--timeout` is whole seconds from 1 to 600 (default 30), else
   `drive web: --timeout takes whole seconds from 1 to 600, got "<value>"`.
 - `attach` waits for a window before Playwright runs, on an event: `GET <endpoint>/json/version`
-  (redirects not followed) names the browser's DevTools socket, which must be `ws:` on the same
-  host and port; on it `Target.setDiscoverTargets` reports existing and new targets, and the
-  first one of type `page` ends the wait. Refusals, one line and exit 1 each, no Playwright call
-  and nothing written:
+  names the browser's DevTools socket, which must be `ws:` on the same host and port; on it
+  `Target.setDiscoverTargets` reports existing and new targets, and the first one of type `page`
+  ends the wait. Both requests go through `node:http` without an agent (`attach-http.ts`, the
+  WebSocket client written by hand): no redirect is followed, no proxy setting applies, and the
+  connection is dropped the moment the wait ends. Refusals, one line and exit 1 each, no
+  Playwright call and nothing written:
   `nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first`;
   `<endpoint> is not a DevTools endpoint: <what>; pass the port the app was started with (--remote-debugging-port)`
   with `<what>` one of `GET /json/version answered <status>`,
@@ -42,7 +44,8 @@ status: verified
   when the app quits meanwhile.
 - Then `attach` goes on like `open` (stale session closed with the same line, unfinished
   recordings discarded) with a config of `outputDir` and `outputMode: "stdout"` only, runs
-  `<playwright> cli -s=<session> attach --cdp=<endpoint> --config=<file> --idle-timeout=900000 --raw`,
+  `<playwright> cli -s=<session> attach --cdp=<socket> --config=<file> --idle-timeout=900000 --raw`
+  with the checked socket URL (`ws://<host>:<port>/devtools/browser/<id>`), never the endpoint,
   then one `run-code` that opens a CDP session on the page, sends
   `Emulation.setFocusEmulationEnabled { enabled: true }`, leaves that CDP session open and waits
   for the page's `load` state, and prints `attached: <endpoint> (session <s>)`. A failure of
@@ -228,11 +231,17 @@ start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
   a multi-line `TimeoutError`, and prints a multi-line `connect ECONNREFUSED` object when nothing
   listens. Chromium listens on `127.0.0.1` only: `http://[::1]:<port>` passes the form check and
   then gets the nothing-answers line; `http://localhost:<port>` works.
-- When the app quits while `attach` waits, the DevTools socket reports an error and closes with
-  code 1006 (SIGTERM and SIGKILL alike). Node's `WebSocket` has no way to drop a connection: a
-  server that completes the handshake and never answers the close frame keeps the `attach`
-  process alive after its result line (measured for 8 s against a hand-written server); Chromium
-  closes at once.
+- Playwright is handed the socket URL because, given the `http:` endpoint, it asks
+  `<endpoint>/json/version/` again, follows a redirect there and connects to whatever socket the
+  answer names (review of #457: a second listener got Playwright's request and upgrade). With
+  the `ws:` URL the endpoint saw one `GET` and two upgrades, the other listener nothing. It also
+  attaches with `HTTP_PROXY` set, where the `http:` form failed after 30 s. Not covered:
+  Playwright follows one redirect on its own WebSocket upgrade (read in its bundled source).
+- When the app quits while `attach` waits, the DevTools socket ends (Node's `WebSocket` saw an
+  error and close code 1006, SIGTERM and SIGKILL alike). Node's `WebSocket` cannot drop a
+  connection: against a server that never answered the close frame a client was still alive after
+  8 s. Hence the hand-written client, which destroys the socket: with `--timeout 2` against such
+  a server `attach` ended 3.3 s after its start.
 - `attach` and `open` share `startSession` (`session-start.ts`); `attach` is the one action that
   waits on an event, so `runWebAction` is async. Its deadline is one `AbortSignal.timeout`: when
   it passes during the HTTP request the line is the no-window line too.

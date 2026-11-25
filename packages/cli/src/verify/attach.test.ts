@@ -133,6 +133,19 @@ describe("drive web attach", () => {
     }
   });
 
+  it("does not follow a redirect of /json/version: the server it points to is never asked", async () => {
+    const ws = workspace();
+    const elsewhere = await fakeEndpoint({ targets: ["page"] });
+    const location = `${elsewhere.url}/json/version`;
+    const endpoint = await fakeEndpoint({ version: () => ({ status: 302, body: "", location }) });
+    const result = await driveAsync(ws, ["attach", endpoint.url]);
+    expect(result.code).toBe(1);
+    expectOneLine(result.out, notDevTools(endpoint.url, "GET /json/version answered 302"));
+    expect(endpoint.requests).toEqual(["/json/version"]);
+    expect(elsewhere.requests).toEqual([]);
+    expect(actions(ws)).toEqual([]);
+  });
+
   it("gives up when the app opened no window within --timeout", async () => {
     const ws = workspace();
     const endpoint = await fakeEndpoint({ targets: ["browser", "service_worker"] });
@@ -143,22 +156,24 @@ describe("drive web attach", () => {
     expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
 
-  it("says so when the app quits before it opened a window", async () => {
-    const ws = workspace();
-    const endpoint = await fakeEndpoint();
-    const running = driveAsync(ws, ["attach", endpoint.url]);
-    await endpoint.discovering;
-    endpoint.quit();
-    const result = await running;
-    expect(result.code).toBe(1);
-    expectOneLine(
-      result.out,
-      `drive web: the app at ${endpoint.url} closed its DevTools connection before it opened a window; start it again`,
-    );
-    expect(actions(ws)).toEqual([]);
+  it("says so when the app quits or closes its DevTools socket before it opened a window", async () => {
+    for (const end of ["quit", "sayClose"] as const) {
+      const ws = workspace();
+      const endpoint = await fakeEndpoint();
+      const running = driveAsync(ws, ["attach", endpoint.url]);
+      await endpoint.discovering;
+      endpoint[end]();
+      const result = await running;
+      expect(result.code).toBe(1);
+      expectOneLine(
+        result.out,
+        `drive web: the app at ${endpoint.url} closed its DevTools connection before it opened a window; start it again`,
+      );
+      expect(actions(ws)).toEqual([]);
+    }
   });
 
-  it("waits for a window that opens after the wait began, then attaches Playwright with an output-only config and keeps the page rendering", async () => {
+  it("waits for a window that opens after the wait began, then hands Playwright the socket it checked, an output-only config and the code that keeps the page rendering", async () => {
     const ws = workspace();
     const endpoint = await fakeEndpoint();
     const running = driveAsync(ws, ["attach", endpoint.url, "--session", "s1"]);
@@ -175,7 +190,7 @@ describe("drive web attach", () => {
       "cli",
       "-s=s1",
       "attach",
-      `--cdp=${endpoint.url}`,
+      `--cdp=ws://${new URL(endpoint.url).host}/devtools/browser/fake`,
       `--config=${configFile}`,
       "--idle-timeout=900000",
       "--raw",
@@ -191,15 +206,17 @@ describe("drive web attach", () => {
 
   it("attaches at once to an app whose window is open, by the name localhost too, closing a stale session first", async () => {
     const ws = workspace();
-    const endpoint = await fakeEndpoint({ targets: ["browser", "page"] });
-    const url = `http://localhost:${new URL(endpoint.url).port}`;
+    const targetUrl = `data:text/plain,${"a".repeat(70_000)}`;
+    const endpoint = await fakeEndpoint({ targets: ["browser", "page"], targetUrl });
+    const { port } = new URL(endpoint.url);
+    const url = `http://localhost:${port}`;
     const replies = { close: { out: "Browser 'aletha' closed\n", code: 0 } };
     expect(await driveAsync(ws, ["attach", url], { replies })).toEqual({
       code: 0,
       out: `drive web: closed stale session "aletha" before opening\nattached: ${url} (session aletha)\n`,
     });
     expect(actions(ws)).toEqual(["close", "attach", "run-code"]);
-    expect(calls(ws)[1]?.args).toContain(`--cdp=${url}`);
+    expect(calls(ws)[1]?.args).toContain(`--cdp=ws://localhost:${port}/devtools/browser/fake`);
   });
 
   it("closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails", async () => {

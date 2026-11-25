@@ -1,3 +1,4 @@
+import { httpGet, openSocket } from "./attach-http.ts";
 import { DriveWebError } from "./failure.ts";
 
 // Waits until a Chromium-based app has a window, over the Chrome DevTools Protocol and on an
@@ -54,8 +55,7 @@ async function versionOf(
 ): Promise<{ status: number; body: string }> {
   const { endpoint } = app;
   try {
-    const response = await fetch(`${endpoint}/json/version`, { redirect: "manual", signal });
-    return { status: response.status, body: await response.text() };
+    return await httpGet(`${endpoint}/json/version`, signal);
   } catch {
     if (signal.aborted) throw noWindow(app);
     throw new DriveWebError(
@@ -85,8 +85,8 @@ async function browserSocket(app: Awaited, signal: AbortSignal): Promise<string>
 type Meaning = "page" | "refused" | "other";
 
 /** A page target that was created, a refused discovery (or no JSON at all), or anything else. */
-function meaningOf(data: unknown): Meaning {
-  const message = typeof data === "string" ? parseJson(data) : undefined;
+function meaningOf(text: string): Meaning {
+  const message = parseJson(text);
   if (typeof message !== "object" || message === null) return "refused";
   if (field(message, "id") === DISCOVER_ID) return "error" in message ? "refused" : "other";
   const created = field(message, "method") === "Target.targetCreated";
@@ -101,63 +101,70 @@ interface Settle {
 }
 
 /**
- * Asks `socket` for target discovery once it is open and settles on the first of: a page target,
- * existing or new; `signal` aborting; the socket failing before it opened; a refused discovery;
- * the socket ending (the app quit).
+ * Opens the browser's DevTools socket, asks for target discovery and settles on the first of: a
+ * page target, existing or new; `signal` aborting; the socket failing before it opened; a refused
+ * discovery; the socket ending (the app quit). Returns the function that drops the socket.
  */
-function watchTargets(socket: WebSocket, app: Awaited, signal: AbortSignal, settle: Settle): void {
+function watchTargets(
+  socketUrl: string,
+  app: Awaited,
+  signal: AbortSignal,
+  settle: Settle,
+): () => void {
   const { endpoint } = app;
   const { resolve, reject } = settle;
-  let opened = false;
-  const ended = () => {
-    reject(
-      opened
-        ? new DriveWebError(
-            `the app at ${endpoint} closed its DevTools connection before it opened a window; start it again`,
-          )
-        : notDevTools(endpoint, "its DevTools socket failed"),
-    );
-  };
+  let open = false;
   const expired = () => {
     reject(noWindow(app));
   };
   if (signal.aborted) expired();
   signal.addEventListener("abort", expired, { once: true });
-  socket.addEventListener("open", () => {
-    opened = true;
-    socket.send(DISCOVER);
+  return openSocket(socketUrl, signal, {
+    opened: (send) => {
+      open = true;
+      send(DISCOVER);
+    },
+    message: (text) => {
+      const meaning = meaningOf(text);
+      if (meaning === "page") resolve();
+      if (meaning === "refused") {
+        reject(notDevTools(endpoint, "it refused Target.setDiscoverTargets"));
+      }
+    },
+    ended: () => {
+      reject(
+        open
+          ? new DriveWebError(
+              `the app at ${endpoint} closed its DevTools connection before it opened a window; start it again`,
+            )
+          : notDevTools(endpoint, "its DevTools socket failed"),
+      );
+    },
   });
-  socket.addEventListener("message", (event: MessageEvent<unknown>) => {
-    const meaning = meaningOf(event.data);
-    if (meaning === "page") resolve();
-    if (meaning === "refused") {
-      reject(notDevTools(endpoint, "it refused Target.setDiscoverTargets"));
-    }
-  });
-  socket.addEventListener("error", ended);
-  socket.addEventListener("close", ended);
 }
 
-/** Resolves when the browser at `socketUrl` reports a page target; closes the socket either way. */
+/** Resolves when the browser at `socketUrl` reports a page target; drops the socket either way. */
 function pageTarget(socketUrl: string, app: Awaited, signal: AbortSignal): Promise<void> {
-  const socket = new WebSocket(socketUrl);
+  const socket = { drop: (): void => undefined };
   // The executor form: `Promise.withResolvers` is ES2024, beyond the packages' `lib`.
   const found = new Promise<void>((resolve, reject) => {
-    watchTargets(socket, app, signal, { resolve, reject });
+    socket.drop = watchTargets(socketUrl, app, signal, { resolve, reject });
   });
   return found.finally(() => {
-    socket.close();
+    socket.drop();
   });
 }
 
 /**
  * Waits until the app at `endpoint` (validated: `http://<loopback host>:<port>`) has a window, at
- * most `seconds`. Playwright's `attach` fails on an app without one
- * (`Target.createTarget: Not supported` in Electron) and leaves a session behind.
+ * most `seconds`, and resolves to the URL of the browser's DevTools socket there. Playwright's
+ * `attach` fails on an app without a window (`Target.createTarget: Not supported` in Electron)
+ * and leaves a session behind.
  */
-export async function windowOpened(endpoint: string, seconds: number): Promise<void> {
+export async function windowOpened(endpoint: string, seconds: number): Promise<string> {
   const app = { endpoint, seconds };
   const signal = AbortSignal.timeout(seconds * 1000);
   const socketUrl = await browserSocket(app, signal);
   await pageTarget(socketUrl, app, signal);
+  return socketUrl;
 }
