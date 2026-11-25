@@ -17,6 +17,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [packages.md](architecture/packages.md): Packages and dependency rules.
 - [repo-contracts.md](architecture/repo-contracts.md): Repo contracts (the table of contract files and schemas), Review records, Evidence artifacts, Merging the correction queue.
 - [verify-skill.md](architecture/verify-skill.md): Verify skill (V-1): the contract of a generated `verify-<app>` skill, `aletha verify lint`, what the later V-1 tickets build on.
+- [init.md](architecture/init.md): `aletha init` (J1): what it is made of (detection, planners in core, the wiring), the detection rules and refusals, `aletha init detect`.
 - [correction-loop.md](architecture/correction-loop.md): Correction loop: signal, `unclassified` entry, class, proposal; Occurrences, Proposal file, Proving the check.
 - [correction-github.md](architecture/correction-github.md): GitHub review signals (`aletha correct fetch`), Collecting the snapshot (`collect --github`).
 - [ticket-tracker.md](architecture/ticket-tracker.md): Ticket tracker: adapters, labels, Ticket `## Scope`, Migration, API cost.
@@ -27,6 +28,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [gate-runner.md](architecture/gate-runner.md): The product runner judging another tree (`aletha gate run --root`).
 - [check-runs.md](architecture/check-runs.md): Check runs (H-2): groups `guardrails`, `evidence`, `feature-map` as data, the results file (`aletha gate run --results`), the conclusion rule.
 - [self-hosting.md](architecture/self-hosting.md): Self-hosting (#25): `.aletha/gate.json`, the stop hook (`aletha hook stop`), the steps to the product runner.
+- [init-hooks.md](architecture/init-hooks.md): Stop-hook files of the harnesses (`planStopHook`, J1): file and entry per harness, merge rules, refusals, what no test shows.
 - [security-checks.md](architecture/security-checks.md): Security checks: gate check or CI job (`gate:secrets`, `gate:actions-pinned`, `workflow-lint`, the root `audit` of `audit.yml`), Required checks, Which event runs which job.
 - [promote.md](architecture/promote.md): Stage 1 (the vendored bundle, `feature-map`, `map-drift`), Promote, Reproducible bundle.
 - [ratchet.md](architecture/ratchet.md): `ratchet` (G-2): thresholds, Limits, The `node` preset, Admitting a new rule.

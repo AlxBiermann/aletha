@@ -1,0 +1,288 @@
+import { describe, expect, it } from "vitest";
+import { InitHookError, STOP_HOOK_HARNESSES, planStopHook } from "./index.ts";
+import type { StopHookHarness } from "./index.ts";
+
+const CLI = "npx aletha";
+/** `DEFAULT_BUDGET_SECONDS` (120) plus 60. */
+const TIMEOUT = 180;
+
+type JsonHarness = Exclude<StopHookHarness, "omp">;
+
+function plan(harness: StopHookHarness, existing: string | null, cli = CLI): string {
+  return planStopHook({ harness, cli, existing }).content;
+}
+
+function issuesOf(harness: StopHookHarness, existing: string | null, cli = CLI): readonly string[] {
+  try {
+    planStopHook({ harness, cli, existing });
+  } catch (error) {
+    if (error instanceof InitHookError) return error.issues;
+    throw error;
+  }
+  throw new Error("expected planStopHook to throw");
+}
+
+const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/** One JSON harness: its file, its stop list's key, and how a command sits in that list. */
+interface Shape {
+  readonly path: string;
+  readonly event: string;
+  /** The stop-list item for `command`, with a timeout unless `timeout` is null. */
+  readonly item: (command: string, timeout?: number | null) => object;
+  /** The file with only that harness's Aletha entry. */
+  readonly fresh: (command: string) => object;
+}
+
+function handler(command: string, timeout: number | null, typed: boolean): object {
+  return {
+    ...(typed ? { type: "command" } : {}),
+    command,
+    ...(timeout === null ? {} : { timeout }),
+  };
+}
+
+function grouped(path: string): Shape {
+  const item = (command: string, timeout: number | null = TIMEOUT) => ({
+    hooks: [handler(command, timeout, true)],
+  });
+  return { path, event: "Stop", item, fresh: (command) => ({ hooks: { Stop: [item(command)] } }) };
+}
+
+const cursorItem = (command: string, timeout: number | null = TIMEOUT) =>
+  handler(command, timeout, false);
+
+const SHAPES: Readonly<Record<JsonHarness, Shape>> = {
+  claude: grouped(".claude/settings.json"),
+  codex: grouped(".codex/hooks.json"),
+  cursor: {
+    path: ".cursor/hooks.json",
+    event: "stop",
+    item: cursorItem,
+    fresh: (command) => ({ version: 1, hooks: { stop: [cursorItem(command)] } }),
+  },
+};
+
+const JSON_HARNESSES = ["claude", "codex", "cursor"] as const;
+
+describe("STOP_HOOK_HARNESSES", () => {
+  it("names the four harnesses hook stop speaks to", () => {
+    expect(STOP_HOOK_HARNESSES).toEqual(["claude", "omp", "cursor", "codex"]);
+  });
+});
+
+describe.each(JSON_HARNESSES)("planStopHook: %s", (harness) => {
+  const shape = SHAPES[harness];
+  const command = `${CLI} hook stop --harness ${harness}`;
+  const foreign = shape.item("./scripts/notify.sh", null);
+
+  it("new file: only the Aletha entry, two-space JSON with a final newline", () => {
+    expect(planStopHook({ harness, cli: CLI, existing: null })).toEqual({
+      path: shape.path,
+      content: json(shape.fresh(command)),
+    });
+  });
+
+  it("same entry: the file comes back byte for byte, whatever its layout", () => {
+    const first = plan(harness, null);
+    expect(plan(harness, first)).toBe(first);
+    const compact = JSON.stringify({ other: [1.5, "x"], ...shape.fresh(command) });
+    expect(plan(harness, compact)).toBe(compact);
+    const tabbed = `${JSON.stringify(shape.fresh(command), null, "\t")}\r\n\r\n`;
+    expect(plan(harness, tabbed)).toBe(tabbed);
+  });
+
+  it("other command line: only the command and the timeout of that entry are replaced", () => {
+    const old = shape.item(`pnpm exec aletha hook stop --harness ${harness}`, 30);
+    const kept = { statusMessage: "Gate", loop_limit: 9 };
+    const [first] = Object.values(old) as unknown[];
+    // The earlier entry carries keys of its own: on the handler, and where grouped on the group.
+    const earlier = Array.isArray(first)
+      ? { matcher: "", hooks: [{ ...(first[0] as object), ...kept }] }
+      : { ...old, ...kept };
+    const existing = json({ hooks: { [shape.event]: [foreign, earlier] }, version: 1 });
+    const expected = existing
+      .replace(`pnpm exec aletha hook stop --harness ${harness}`, command)
+      .replace('"timeout": 30', `"timeout": ${String(TIMEOUT)}`);
+    expect(expected).not.toBe(existing);
+    expect(plan(harness, existing)).toBe(expected);
+    expect(plan(harness, expected)).toBe(expected);
+  });
+
+  it("an earlier entry without a timeout gets one, after its other keys", () => {
+    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
+    const planned = plan(harness, withList([shape.item(command, null)]));
+    expect(planned).toBe(withList([shape.item(command)]));
+  });
+
+  it("a larger timeout set by hand stays, with the same and with another command line", () => {
+    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
+    const raised = withList([shape.item(command, 600)]);
+    expect(plan(harness, raised)).toBe(raised);
+    const earlier = withList([shape.item(`yarn aletha hook stop --harness ${harness}`, 600)]);
+    expect(plan(harness, earlier)).toBe(raised);
+  });
+
+  it("several earlier entries are all set and none is added", () => {
+    const withList = (list: object[]) => json({ version: 1, hooks: { [shape.event]: list } });
+    const old = (cli: string) => shape.item(`${cli} hook stop --harness ${harness}`, 30);
+    const planned = plan(harness, withList([old("yarn aletha"), foreign, old("bunx aletha")]));
+    expect(planned).toBe(withList([shape.item(command), foreign, shape.item(command)]));
+  });
+
+  it("foreign hooks: every key, group and hook stays in its order, ours goes last", () => {
+    const existing = {
+      zeta: { nested: [1, 2, { deep: null }] },
+      hooks: {
+        PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "./guard.sh" }] }],
+        [shape.event]: [foreign, "not an object", { hooks: "not a list" }],
+        afterFileEdit: [{ command: "./format.sh" }],
+      },
+      alpha: true,
+      version: 7,
+    };
+    const expected = structuredClone(existing);
+    (expected.hooks[shape.event] as unknown[]).push(shape.item(command));
+    const planned = plan(harness, JSON.stringify(existing));
+    expect(planned).toBe(json(expected));
+    expect(plan(harness, planned)).toBe(planned);
+  });
+
+  it("a stop hook that calls something else stays and ours is added after it", () => {
+    const stopScript = shape.item(`node tools/hooks/stop.mjs --harness ${harness}`, 180);
+    const planned = plan(harness, json({ version: 1, hooks: { [shape.event]: [stopScript] } }));
+    expect(planned).toBe(
+      json({ version: 1, hooks: { [shape.event]: [stopScript, shape.item(command)] } }),
+    );
+  });
+
+  it("a file without hooks, or without a stop list, gets them after its other keys", () => {
+    const fresh = shape.fresh(command) as { hooks: object };
+    expect(plan(harness, '{"version":1,"model":"x"}')).toBe(
+      json({ version: 1, model: "x", hooks: fresh.hooks }),
+    );
+    expect(plan(harness, '{"version":1,"hooks":{"other":[]}}')).toBe(
+      json({ version: 1, hooks: { other: [], ...fresh.hooks } }),
+    );
+  });
+
+  it.each([
+    ["text that is no JSON", "{ nope", "is not valid JSON ("],
+    ["JSON with a comment", '{\n  // mine\n  "hooks": {}\n}\n', "is not valid JSON ("],
+    ["an empty file", "", "is not valid JSON ("],
+    ["an array", "[]", "holds an array, not a JSON object; "],
+    ["null", "null", "holds null, not a JSON object; "],
+    ["a string", '"x"', "holds a string, not a JSON object; "],
+    ["hooks as a list", '{"hooks":[]}', '"hooks" is an array, not an object; '],
+    ["hooks as null", '{"hooks":null}', '"hooks" is null, not an object; '],
+    [
+      "a stop list that is an object",
+      `{"hooks":{"${shape.event}":{}}}`,
+      `"hooks.${shape.event}" is an object, not a list; `,
+    ],
+    [
+      "a stop list that is a string",
+      `{"hooks":{"${shape.event}":"x"}}`,
+      `"hooks.${shape.event}" is a string, not a list; `,
+    ],
+  ])("refuses %s, naming the file and the fix", (_name, existing, problem) => {
+    const issues = issuesOf(harness, existing);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.startsWith(`${shape.path}: ${problem}`)).toBe(true);
+    expect(issues[0]).toMatch(/, then run again$/);
+  });
+});
+
+describe("planStopHook: cursor", () => {
+  it("adds the required version to a file that has none, and then changes nothing", () => {
+    const command = `${CLI} hook stop --harness cursor`;
+    const existing = json({ hooks: { stop: [cursorItem(command)] } });
+    const planned = plan("cursor", existing);
+    expect(planned).toBe(json({ hooks: { stop: [cursorItem(command)] }, version: 1 }));
+    expect(plan("cursor", planned)).toBe(planned);
+  });
+
+  it("keeps a version other than 1", () => {
+    expect(JSON.parse(plan("cursor", '{"version":2}'))).toMatchObject({ version: 2 });
+  });
+});
+
+describe("planStopHook: omp", () => {
+  const command = `${CLI} hook stop --harness omp`;
+
+  it("new file: the extension module with the command line and the gate's limit", () => {
+    const { path, content } = planStopHook({ harness: "omp", cli: CLI, existing: null });
+    expect(path).toBe(".omp/hooks/pre/aletha.ts");
+    expect(content).toContain(`\nconst STOP_COMMAND = ${JSON.stringify(command)};\n`);
+    expect(content).toContain("\nconst TIMEOUT_MS = 180000;\n");
+    expect(content).toContain('pi.on("session_stop", (event, ctx) => {');
+    expect(content).toContain("stop_hook_active: event.stop_hook_active,");
+    expect(content).toContain("session_id: ctx.sessionManager.getSessionId(),");
+    expect(content).toContain("return { continue: true, additionalContext: verdict.reason };");
+    expect(content).not.toContain("tools/");
+    expect(content).not.toContain("tool_call");
+    expect(content.endsWith("}\n")).toBe(true);
+  });
+
+  it("same entry: planning over its own text changes nothing", () => {
+    const first = plan("omp", null);
+    expect(plan("omp", first)).toBe(first);
+  });
+
+  it("other command line, or any other content: the module is written whole", () => {
+    const fresh = plan("omp", null);
+    expect(plan("omp", plan("omp", null, "pnpm exec aletha"))).toBe(fresh);
+    expect(plan("omp", "export default function other() {}\n")).toBe(fresh);
+    expect(plan("omp", "{ not a module")).toBe(fresh);
+  });
+
+  it("writes a command line with quotes and backslashes as one string literal", () => {
+    const cli = 'node "C:\\tools\\aletha.mjs"';
+    const literal = /^const STOP_COMMAND = (.+);$/m.exec(plan("omp", null, cli))?.[1] ?? "";
+    expect(JSON.parse(literal)).toBe(`${cli} hook stop --harness omp`);
+  });
+});
+
+describe("planStopHook: the CLI command line", () => {
+  it.each(STOP_HOOK_HARNESSES)("%s: refuses a blank or multi-line cli, naming the file", (name) => {
+    const path = name === "omp" ? ".omp/hooks/pre/aletha.ts" : SHAPES[name].path;
+    for (const cli of ["", "  \t\n", "npx aletha\nrm -rf x", "npx\raletha"]) {
+      const issues = issuesOf(name, null, cli);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.startsWith(`${path}: the CLI command line ${JSON.stringify(cli)} `)).toBe(
+        true,
+      );
+      expect(issues[0]).toContain("; pass the one line that runs the CLI");
+    }
+  });
+
+  it("refuses the cli before it reads an existing file", () => {
+    expect(issuesOf("claude", "{ nope", "")[0]).toContain("the CLI command line");
+  });
+
+  it("uses the cli without the blanks around it", () => {
+    expect(plan("cursor", null, "  npx aletha \t")).toBe(plan("cursor", null));
+    expect(plan("omp", null, " npx aletha ")).toBe(plan("omp", null));
+  });
+
+  it.each(["constructor", "__proto__", "vim", ""])("refuses the unknown harness %j", (name) => {
+    const issues = issuesOf(name as StopHookHarness, null);
+    expect(issues).toEqual([
+      `harness: ${JSON.stringify(name)} is not a harness a stop hook is planned for; pass one of claude, omp, cursor, codex`,
+    ]);
+  });
+
+  it("puts the error's issues into its message and names itself", () => {
+    const error = (() => {
+      try {
+        planStopHook({ harness: "codex", cli: CLI, existing: "[]" });
+      } catch (caught) {
+        return caught;
+      }
+      return null;
+    })();
+    expect(error).toBeInstanceOf(InitHookError);
+    expect((error as InitHookError).name).toBe("InitHookError");
+    expect((error as InitHookError).message).toBe((error as InitHookError).issues.join("\n"));
+  });
+});
