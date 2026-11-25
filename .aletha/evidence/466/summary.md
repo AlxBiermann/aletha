@@ -21,8 +21,9 @@ none
 - Scope gained two lines before `start`: the feature maps `gate-codeowners` and `gate-protected-paths`. Their `covers` include `packages/cli/src/gate/index.ts`, so `map-drift` requires them to change with it.
 - Not in the ticket text: a command that YAML would not read back as written (for example one holding `: ` or a `#` after a space) is printed as a single-quoted YAML scalar instead of a plain one. Without it such a command would be cut or would break the file.
 - The file names `gate run --results` (#465, PR #473 open) and `gate publish` (#467, not built). Until both are merged the printed file does not work in a repository. #467 runs the two printed lines against a stub and may correct the renderer.
-- A static check may load configuration from the pull request's tree (for example `eslint.config.js`), as in this repo's `gate` job; a repository must protect such files and its workflow files. The results file lies in `$RUNNER_TEMP`, which a tool the gate step starts could overwrite. Both are written down in `docs/architecture/gate-workflow.md` under "Still exposed"; no ticket was filed.
-- On a fork's pull request the publishing step cannot create check runs; whether the job then ends red is decided by `gate publish` in #467.
+- The ticket's shape is one job, and the reviewer found its limit: the steps share one runner, so the step split keeps the token from what the gate reads, but not from pull-request code that gets to run in the `Install pr/` step or the gate step. Such code could forge the results file or run inside the publishing step with the token (`checks: write`). The file is therefore only as safe as the repository's `protectedPaths` (the install's inputs such as `.npmrc`, `.pnpmfile.cjs`, `package.json` and the lockfile, the static checks' configuration, the workflow files). This is written in `docs/architecture/gate-workflow.md` under "Still exposed". A two-job shape, where the publishing job never checks out the pull request, would close it; it is not built and no ticket was filed.
+- On a pull request from a fork or from Dependabot the publishing step cannot create check runs; whether the job then ends red is decided by `gate publish` in #467.
+- The exported type `GateWorkflowOptions` was dropped after the review (no importer); `aletha init` can take the type from the function.
 
 ## Untested until merge
 

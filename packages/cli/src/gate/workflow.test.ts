@@ -88,6 +88,7 @@ describe("the rendered workflow as data", () => {
   it("runs on pull_request only, as one job with read contents and write checks", () => {
     for (const text of BOTH) {
       const workflow = parse(text);
+      expect(Object.keys(workflow)).toEqual(["name", "on", "permissions", "jobs"]);
       expect(workflow.name).toBe("aletha");
       expect(workflow.on).toEqual({ pull_request: null });
       expect(text).not.toContain("pull_request_target");
@@ -204,17 +205,31 @@ describe("the rendered workflow as data", () => {
   });
 
   it("stays valid and unchanged in meaning for commands YAML would read differently", () => {
-    const cli = '"$NODE" it\'s.mjs';
-    const install = "echo a: b # c";
-    const text = renderGateWorkflow({ cli, install });
-    expect(workflowProblems("aletha.yml", text)).toEqual([]);
-    const steps = stepsOf(parse(text));
-    expect(steps.map((step) => step.run).filter((run) => run !== undefined)).toEqual([
-      install,
-      install,
-      `${cli} gate run --phase static --root ../pr --results ${RESULTS}`,
-      `${cli} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
-    ]);
+    const starts = ["-", "[", "{", "&", "*", "!", "|", ">", "%", "@", "`", "'", '"', "#", "?", "2"];
+    const commands = [
+      ...starts.map((start) => `${start}x it's "a" b`),
+      "echo a: b # c",
+      "make install:",
+      "npm ci ",
+      " npm ci",
+      "null",
+      "~",
+    ];
+    for (const command of commands) {
+      const text = renderGateWorkflow({ cli: command, install: command });
+      expect(workflowProblems("aletha.yml", text)).toEqual([]);
+      const workflow = parse(text);
+      expect(Object.keys(workflow)).toEqual(["name", "on", "permissions", "jobs"]);
+      const steps = stepsOf(workflow);
+      expect(steps).toHaveLength(7);
+      expect(steps.map((step) => step.run).filter((run) => run !== undefined)).toEqual([
+        command,
+        command,
+        `${command} gate run --phase static --root ../pr --results ${RESULTS}`,
+        `${command} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
+      ]);
+      for (const step of steps) expect(step.run ?? "").not.toContain("${{");
+    }
   });
 });
 

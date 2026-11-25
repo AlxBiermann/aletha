@@ -1,11 +1,12 @@
 // The pull-request workflow a repository installs to get the check runs `aletha/guardrails`,
 // `aletha/evidence` and `aletha/feature-map` (H-2; docs/architecture/gate-workflow.md). The text
-// is rendered, not copied, because how a repository starts the CLI differs; everything that makes
-// the job safe is fixed here: the default branch judges, the pull request is data, and the token
-// reaches one step only.
+// is rendered, not copied, because how a repository starts the CLI differs; the shape is fixed
+// here: the default branch judges, the pull request is data, and only the publishing step is
+// handed the token. One job on one runner: what that does not keep out is in the doc's "Still
+// exposed".
 
 /** How a repository starts the CLI and installs a checkout. */
-export interface GateWorkflowOptions {
+interface GateWorkflowOptions {
   /** The command line that runs the aletha CLI from the default branch's checkout. */
   readonly cli: string;
   /** The command that installs a checkout's dependencies without lifecycle scripts. */

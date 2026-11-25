@@ -32,4 +32,5 @@ Run `node .agents/skills/verify-aletha/scripts/drive.mjs gate-workflow`. It need
 - The two pins are constants in `packages/core/src/gate-workflow.ts`; the test requires them to be lines of this repo's `.github/workflows/gate.yml`. A pin update there makes the test red until the constants follow.
 - `gate run --results` comes with #465 and `gate publish` with #467: this command prints both command lines and runs neither, so the file works in a repository only with a CLI that has both.
 - An option value is one shell word: quote the command line (`--cli "node tools/vendor/aletha.mjs"`), or the option parser takes the second word as an unexpected argument.
+- `--cli` must be a command prefix its arguments can follow: the file appends ` gate run …` and ` gate publish …` to it as text. A value ending in a shell comment or operator (`node x.mjs #`, a trailing `;` or `||`) renders a valid file whose steps start the CLI without those arguments; no check runs are published then.
 - `$` is not refused: `"$RUNNER_TEMP"`-style shell variables in a command are the user's own. Only `${{` is, because Actions replaces it before the shell starts.

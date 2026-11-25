@@ -157,7 +157,6 @@ export {
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
 export { GateWorkflowError, renderGateWorkflow } from "./gate-workflow.ts";
-export type { GateWorkflowOptions } from "./gate-workflow.ts";
 export {
   GITHUB_SNAPSHOT_PATH,
   GithubSnapshotError,

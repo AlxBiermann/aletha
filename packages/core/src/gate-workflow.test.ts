@@ -48,6 +48,17 @@ describe("renderGateWorkflow", () => {
     );
   });
 
+  // A plain scalar starting with one of these, or ending in a colon, is not the string written.
+  const AWKWARD = [
+    ...["-", "[", "{", "&", "*", "!", "|", ">", "%", "@", "`", "'", "#", "?", "2", ".", "~"].map(
+      (start) => `${start}x it's b`,
+    ),
+    "make install:",
+    " npm ci",
+    "null",
+    "No",
+  ];
+
   it("single-quotes a command YAML would not read back as written", () => {
     const [install, , gate] = runLines(
       renderGateWorkflow({ cli: '"$NODE" it\'s.mjs', install: "echo a: b # c" }),
@@ -58,6 +69,14 @@ describe("renderGateWorkflow", () => {
     );
     expect(runLines(renderGateWorkflow({ cli: CLI, install: "true" }))[0]).toBe("'true'");
     expect(runLines(renderGateWorkflow({ cli: CLI, install: "npm ci " }))[0]).toBe("'npm ci '");
+    for (const command of AWKWARD) {
+      expect(runLines(renderGateWorkflow({ cli: CLI, install: command }))[0]).toBe(
+        `'${command.replaceAll("'", "''")}'`,
+      );
+    }
+    for (const command of ["./install.sh", "../x", "/usr/bin/env pnpm i", "$PNPM i", "_x"]) {
+      expect(runLines(renderGateWorkflow({ cli: CLI, install: command }))[0]).toBe(command);
+    }
   });
 
   it("refuses a blank input", () => {
