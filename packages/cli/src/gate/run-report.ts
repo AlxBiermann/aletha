@@ -38,9 +38,10 @@ function outputExcerpt(output: string): string[] {
 
 /**
  * The detail lines of a red check: its output excerpt, then the runner's reason, which the
- * 40-line cap never hides; a check with a reason and no output shows only the reason.
+ * 40-line cap never hides; a check with a reason and no output shows only the reason. The report
+ * prints them under `✖ <id>`; the results file (`run-result.ts`) stores them as `lines`.
  */
-function failLines({ output, reason, fix }: FailResult): string[] {
+export function failLines({ output, reason, fix }: FailResult): string[] {
   const lines =
     reason === undefined
       ? outputExcerpt(output)

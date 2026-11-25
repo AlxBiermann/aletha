@@ -1,0 +1,4 @@
+$ node tools/gate/launch.mjs --only skills
+✔ skills
+
+gate: GREEN

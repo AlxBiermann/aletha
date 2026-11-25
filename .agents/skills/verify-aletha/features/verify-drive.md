@@ -17,7 +17,7 @@ covers:
   - "packages/cli/src/verify-skill/target*"
   - "packages/core/src/verify-skill*"
   - "fixtures/verify-skill/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 

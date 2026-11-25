@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "issue": 351,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The template's feature README holds no table line",
+      "command": "! grep -nE '^ *\\|' packages/cli/src/verify-skill/template/verify-app/features/README.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P1.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P2",
+      "claim": "A filled-in scaffold lists both maps as draft with the command its README names",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; s=$r/.agents/skills/verify-demo; o=fixtures/verify-skill/verify-ok; node packages/cli/src/bin.ts verify new demo --root $r > /dev/null && sed -i.bak \"s/[<>]//g\" $s/SKILL.md && rm $s/SKILL.md.bak && for f in counter second; do cp $o/features/counter.md $s/features/$f.md && cp $o/drivers/counter.mjs $s/drivers/$f.mjs; done && grep -n \"aletha verify list\" $s/features/README.md && node packages/cli/src/bin.ts verify list --root $r'",
+      "expectExit": 0,
+      "expectOutput": "^counter\\tdraft\\nsecond\\tdraft$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P2.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P3",
+      "claim": "The scaffold reports the folder and the number of files it wrote",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify new demo --root fixtures/verify-skill/app'",
+      "expectExit": 0,
+      "expectOutput": "^created: \\.agents/skills/verify-demo \\([0-9]+ files\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P3.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P4",
+      "claim": "verify lint refuses the fresh skeleton naming its placeholders",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; node packages/cli/src/bin.ts verify new demo --root $r > /dev/null && node packages/cli/src/bin.ts verify lint $r/.agents/skills/verify-demo'",
+      "expectExit": 1,
+      "expectOutput": "SKILL\\.md:[0-9]+ placeholder",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/351/P4.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P5",
+      "claim": "An existing skill folder is refused, not overwritten",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; node packages/cli/src/bin.ts verify new demo --root $r > /dev/null && node packages/cli/src/bin.ts verify new demo --root $r'",
+      "expectExit": 1,
+      "expectOutput": "\\.agents/skills/verify-demo already exists",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/351/P5.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P6",
+      "claim": "An app name that is not kebab-case is refused",
+      "command": "node packages/cli/src/bin.ts verify new Not_Kebab --root fixtures/verify-skill/app",
+      "expectExit": 1,
+      "expectOutput": "Not_Kebab",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/351/P6.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P7",
+      "claim": "The scaffold's tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/new.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P7.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P8",
+      "claim": "The feature verify-new is driven end to end",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-new",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-new: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P8.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P9",
+      "claim": "The filled-in scaffold passes verify lint as a draft with 0 verified",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; s=$r/.agents/skills/verify-demo; o=fixtures/verify-skill/verify-ok; node packages/cli/src/bin.ts verify new demo --root $r > /dev/null && sed -i.bak \"s/[<>]//g\" $s/SKILL.md && rm $s/SKILL.md.bak && for f in counter second; do cp $o/features/counter.md $s/features/$f.md && cp $o/drivers/counter.mjs $s/drivers/$f.mjs; done && node packages/cli/src/bin.ts verify lint $s'",
+      "expectExit": 0,
+      "expectOutput": "^verify lint ok: verify-demo \\(2 feature\\(s\\), 0 verified\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P9.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P10",
+      "claim": "The filled-in scaffold is refused by --require-verified as a draft",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; s=$r/.agents/skills/verify-demo; o=fixtures/verify-skill/verify-ok; node packages/cli/src/bin.ts verify new demo --root $r > /dev/null && sed -i.bak \"s/[<>]//g\" $s/SKILL.md && rm $s/SKILL.md.bak && for f in counter second; do cp $o/features/counter.md $s/features/$f.md && cp $o/drivers/counter.mjs $s/drivers/$f.mjs; done && node packages/cli/src/bin.ts verify lint $s --require-verified'",
+      "expectExit": 1,
+      "expectOutput": "^verify lint: verify-demo is a draft: no feature has a recorded passing run",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/351/P10.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    },
+    {
+      "id": "P11",
+      "claim": "The static gate is green on the branch",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/351/P11.txt",
+      "sourceHash": "da41d3ee454c753eafdd909a7c9f06d90acebd08dce0de16fbfcf77e40d0c0db",
+      "changeHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+---
+covers:
+  - "packages/cli/src/verify-skill/install*"
+  - "packages/cli/src/verify-skill/template/create-verification-skill/**"
+last_verified: 2026-11-25
+status: verified
+---
+
+# verify install
+
+## Sub-features
+
+- `aletha verify install [--root <dir>]` copies the generator skill `create-verification-skill`
+  (V-1: the repo interview that writes a `verify-<app>` skill) into
+  `<root>/.agents/skills/create-verification-skill/` and prints
+  `installed: .agents/skills/create-verification-skill (<n> files)`, exit 0. `--root` defaults to
+  the working directory; the path in the report is relative to the root either way. Missing
+  parent folders are created; other skills in `.agents/skills/` stay as they are.
+- The files are the regular files of the template folder
+  `packages/cli/src/verify-skill/template/create-verification-skill/`, copied byte for byte:
+  `SKILL.md`, `references/web.md`, `references/no-driver.md`, and every reference file a later
+  ticket adds there. Dotfiles and links in the template are not copied.
+- All or nothing: a folder, file or link of that name (also a link that does not resolve) is
+  refused with
+  `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,
+  exit 1, and left as it is; a copy that fails removes what it wrote and exits 1 with
+  `verify install: cannot install .agents/skills/create-verification-skill: <reason>`.
+- A root that is no folder is refused with `verify install: --root <dir>: no such folder`, or
+  `…: not a folder` when it is a file.
+- The template is read next to the module's source. A build that does not carry it (the bundle
+  under `tools/vendor/`, until #30 ships it) refuses with
+  `verify install: no template at <path>: this build of aletha does not carry the generator skill; run aletha from its sources`.
+- The installed skill passes `aletha skills lint` and Stage 0's `gate:skills`: frontmatter `name`
+  equal to the folder, a one-line `description` with `Use when`, a body under 500 lines.
+- The generator's text: `SKILL.md` has five steps (interview the repo, generate with
+  `aletha verify new`, seed three to five features, prove with `verify lint`, `verify doctor`,
+  `verify drive <feature> --record` and `verify lint --require-verified`, hand over) and sends
+  the agent to its references by rule: `references/web.md` for what `aletha drive web` drives,
+  `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
+  folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
+  A new map is written with `status: draft`; the text never tells the agent to write
+  `status: verified` or to change `status` afterwards: `drive --record` does.
+
+## How to get to it (user POV)
+
+In the repository that should get a verify skill: `aletha verify install`, then ask the coding
+harness to use the skill `create-verification-skill`. During development the command is
+`node packages/cli/src/bin.ts verify install --root <dir>`. A user sees the `installed:` line and
+the new folder, or one `verify install:` line naming why nothing was written.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs verify-install`. It installs into a temp
+copy of `fixtures/verify-skill/app/` from inside it and asserts the exact `installed:` line with
+the count of the template's files, that the installed files are exactly the template's, byte for
+byte, and that every `references/` file `SKILL.md` names by its file name is among them. It
+installs again with `--root app` from the parent folder and checks the files landed under the
+root. In the first copy it replaces the installed `SKILL.md`, installs again and asserts the
+exact refusal, the replaced file untouched and no file added; a root `nope` and a root that is a
+file are refused with their lines. Last, a fresh install passes `aletha skills lint` with
+`skills ok: 1 skill(s)`, and the same folder renamed to `generator` is refused naming the folder:
+the lint reads the installed skill.
+
+## Gotchas
+
+- The file count in the `installed:` line grows with every reference file a ticket adds to the
+  template; the drive and the tests take the count from the template folder, so they need no edit
+  then. This map covers the template, so such a change means driving this feature again.
+- The template is Markdown under `packages/`, not a skill of this repo: `gate:skills` and
+  `aletha skills lint` do not see it until it is installed, so the drive and the ticket's proofs
+  lint an installed copy. Prettier formats it like every other Markdown file, code blocks
+  included.
+- The template must hold nothing with a code extension: `gate:dead-code` judges every `.js`,
+  `.mjs` and `.ts` file under `packages/` as a module no entry point reaches.
+- The template's `SKILL.md` names `references/<framework>.md` only as a rule. A reference file
+  named there by its file name must exist in the template; the drive checks that.
+- From the promoted bundle the command refuses (no template beside the bundle); the drive runs
+  the CLI from sources.
+- A copy that fails halfway is covered by a unit test that makes a template file unreadable; it
+  is skipped when run as the superuser, who can read every file.

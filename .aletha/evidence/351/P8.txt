@@ -1,0 +1,93 @@
+## scaffolds the skeleton into the working directory
+$ aletha verify new demo   (cwd: temp copy)
+created: .agents/skills/verify-demo (3 files)
+exit 0
+ok
+
+## the skeleton's entries
+SKILL.md
+app.mjs
+drivers/
+features/
+features/README.md
+ok
+
+## the fresh skeleton is a draft: lint names the missing map and each placeholder
+$ aletha verify lint .agents/skills/verify-demo   (cwd: temp copy)
+.agents/skills/verify-demo/features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs
+.agents/skills/verify-demo/SKILL.md:3 placeholder "<What this skill drives in the app and what it captures as evidence, in one sentence. Use when verifying the app or capturing evidence for a change to it.>"
+.agents/skills/verify-demo/SKILL.md:13 placeholder "<What launch(ctx) in app.mjs starts with ctx.start, and the output line that says the app is ready.>"
+.agents/skills/verify-demo/SKILL.md:17 placeholder "<What doctor(ctx) in app.mjs checks without changing anything, and the fix it names for each thing that is missing.>"
+.agents/skills/verify-demo/SKILL.md:26 placeholder "<What the drivers do in this app, the tool they drive it with, and what they assert.>"
+.agents/skills/verify-demo/SKILL.md:33 placeholder "<What a drive of this app leaves as evidence besides its transcript, and where.>"
+.agents/skills/verify-demo/SKILL.md:40 placeholder "<What else a run of this app leaves behind and the command that removes it, or that it leaves nothing.>"
+.agents/skills/verify-demo/SKILL.md:46 placeholder "<What app.mjs and the drivers share, and what each helper is for, or that there is none.>"
+verify lint: 8 finding(s) in verify-demo
+exit 1
+ok
+
+## the fresh skeleton cannot be listed: the runner refuses a skill with findings
+$ aletha verify list   (cwd: temp copy)
+verify list: verify-demo has 8 lint finding(s); see aletha verify lint .agents/skills/verify-demo
+exit 1
+ok
+
+## an existing skill folder is refused and kept
+$ aletha verify new demo   (cwd: temp copy)
+verify new: .agents/skills/verify-demo already exists; nothing written (remove the folder or pick another name)
+exit 1
+ok
+
+## the skeleton's entries
+SKILL.md
+app.mjs
+drivers/
+features/
+features/README.md
+ok
+
+## a name that is not kebab-case is refused
+$ aletha verify new Not_Kebab   (cwd: temp copy)
+verify new: "Not_Kebab" is no app name: kebab-case of lowercase letters and digits, at most 57 characters (the skill is verify-<app>)
+exit 1
+ok
+
+## a root that is no folder is refused
+$ aletha verify new other --root nope   (cwd: temp copy)
+verify new: --root nope: no such folder
+exit 1
+ok
+
+## filled in, the skeleton keeps the contract as a draft
+$ aletha verify lint .agents/skills/verify-demo   (cwd: temp copy)
+verify lint ok: verify-demo (2 feature(s), 0 verified)
+exit 0
+ok
+
+## the command its README names lists the maps
+$ aletha verify list   (cwd: temp copy)
+counter	draft
+second	draft
+exit 0
+ok
+
+## a draft is refused where a verified skill is required
+$ aletha verify lint .agents/skills/verify-demo --require-verified   (cwd: temp copy)
+verify lint: verify-demo is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: counter, second)
+exit 1
+ok
+
+## the scaffolded app.mjs loads and says it is not written
+$ aletha verify doctor   (cwd: temp copy)
+✖ doctor: app.mjs is not written yet: write doctor and launch for this app
+verify doctor failed: verify-demo
+exit 1
+ok
+
+## --root scaffolds into another folder, named relative to it
+$ aletha verify new side-app --root .agents   (cwd: temp copy)
+created: .agents/skills/verify-side-app (3 files)
+exit 0
+ok
+
+drive verify-new: ok
