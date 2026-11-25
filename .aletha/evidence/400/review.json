@@ -93,7 +93,7 @@
       "severity": "nit",
       "file": ".agents/skills/verify-aletha/features/gate-run.md",
       "line": 19,
-      "summary": "The config shape example in the first sub-feature lists a `use` row for each of the five older built-ins but none for `aletha/evidence`; add `{ \"id\": \"<kebab-case>\", \"use\": \"aletha/evidence\" }` to the example. The prose at lines 49 to 51 is already complete, so this does not block.",
+      "summary": "The config shape example in the first sub-feature lists a `use` row for each of the five older built-ins but none for `aletha/evidence` (and no `group` key, which is #473's part); add `{ \"id\": \"<kebab-case>\", \"use\": \"aletha/evidence\" }` to the example. The prose at lines 49–51 is already complete, so this does not block.",
       "resolution": "wontfix: the prose below the example names the built-in and its refusal; the example is one long line of the shared map that #465 also wrote, and the nit changes no behaviour"
     }
   ]
