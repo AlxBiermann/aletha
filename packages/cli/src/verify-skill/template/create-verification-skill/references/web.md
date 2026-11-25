@@ -23,7 +23,9 @@ empty profile: no logins, no extensions, nothing of the user's browser.
 
 Every call is a process of its own; what connects them is the session. Use `ctx.session` for all
 calls of a run: the runner closes that session when the run ends, so a driver never calls `close`.
-Options follow the action.
+Its name is `verify-<app>-<feature>`, the same in every run of a feature. So two drives of one
+feature must never run at the same time, even where two instances of the app may: the second
+`open` closes the browser of the first. Options follow the action.
 
 ```js
 export default async function drive(ctx, app) {
@@ -57,6 +59,16 @@ export default async function drive(ctx, app) {
 `fill` is right for a form field. `type` and `press` are for what listens to keys: a shortcut, a
 search box that reacts to each character, submitting with `Enter`.
 
+These actions and the recordings under `Evidence` are all there is. No action loads the page
+again: `press` sends its key to the page, so a shortcut of the browser such as `F5` does nothing,
+and a second `open` starts a new browser with an empty profile, without the cookies and the
+`localStorage` of the first. So a second `open` shows what the server kept and nothing else:
+that a page starts over after it says nothing about the app, since whatever the browser had
+stored is gone as well. And a snapshot holds roles, names, states and text, no styles. What must
+survive a reload or must be gone after one, and what shows only as a colour or a layout, a
+driver cannot assert; a screenshot shows it to a reviewer and proves nothing to the runner. Step
+3 of the generator says what becomes of such a feature.
+
 ## Handles
 
 Run `aletha drive web open <url>` and `aletha drive web snapshot` by hand first, with a session
@@ -69,6 +81,14 @@ shows what a user can reach:
 - button "Greet" [ref=e4]
 - status [ref=e5]: Hello, Ada
 ```
+
+The snapshot is YAML, and it quotes what YAML would read as something else. A line whose name
+holds a colon followed by a blank is printed in single quotes as a whole
+(`- 'button "Count: 0" [ref=e5]'`). A text is printed in double quotes when it holds a colon
+followed by a blank, is a number or a word such as `yes`, `off` or `true`, or starts with a
+bracket (`- listitem [ref=e9]: "Note: call back"`, `"42"`, `"[draft]"`). A state stands in
+brackets between the name and the ref (`- checkbox "Agree" [checked] [ref=e7]`). `[active]` marks
+the element that has the focus and moves with every action.
 
 A target is, in this order of preference:
 
@@ -86,7 +106,17 @@ with a line naming `aletha drive web snapshot`.
 
 - Assert on a snapshot with `includes`. An element's role and name come first on its line and its
   text last, with the ref and its state in between: assert `button "Greet"` or `Hello, Ada`,
-  never a string that holds a ref or spans one.
+  never a string that holds a ref or spans one. A state is asserted with its role and name in one
+  string, `checkbox "Agree" [checked]`, and its absence with the same string in `excludes`; keep
+  `[active]` out of every assertion.
+- `includes` looks at the whole snapshot, not at one element. The text in a form field is printed
+  like the text of any other element (`- textbox "New task" [ref=e3]: Buy milk`), so
+  `includes: ["Buy milk"]` holds as soon as the text is typed, before anything is added, and it
+  cannot say in which order two rows stand. Where the feature promises that, read `out` of what
+  the snapshot call resolves to (`{ code, out }`), take the lines of the role with a regular
+  expression that skips the ref (`/^\s*- listitem \[ref=\w+\]: (.*)$/gm`), compare them with what
+  must be there, and fail with `ctx.fail`. A text that the snapshot quotes arrives with its
+  quotes: have the driver type plain words.
 - Assert the state before the action as well as after it, and what must be gone with `excludes`.
   A check that would also pass on the untouched page proves nothing.
 - A snapshot shows the page at the moment it is taken, and there is no action that waits. Where a
@@ -105,7 +135,9 @@ with a line naming `aletha drive web snapshot`.
 A drive's transcript is on its standard output: each call with its label, command, output and
 exit code, the launch's address shown as `<url>`. Files a driver asks for go to the session's
 output directory, `.aletha/.cache/drive/<session>/` in the app's repository, which the run's
-cleanup leaves in place. Nothing keeps that directory out of git for you. Before the first
+cleanup leaves in place. The calls also leave small files of the browser tool there
+(`page-<time>.yml`, `console-<time>.log`); the directory is the same in every run, so these add
+up until someone removes it. Nothing keeps that directory out of git for you. Before the first
 drive, run `git check-ignore -q .aletha/.cache/probe` in the app's repository: exit 0 means it is
 ignored. Otherwise add the line `.aletha/.cache/` to the repository's `.gitignore` and name that
 change in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
@@ -124,12 +156,15 @@ the session.
 
 ## What goes into the generated skill
 
-- `Launch`: the start command and its ready line, the other origins the page loads from.
+- `Launch`: the start command and its ready line, the other origins the page loads from, and that
+  two drives of one feature never run at the same time.
 - `Doctor`: that the first `open` reports a missing Playwright or browser with the command that
   installs it; `doctor` itself does not check for the browser.
 - `Drive`: where the handles come from (roles and names, or the test ids of the app's own tests)
   and the account the drivers sign in with.
 - `Evidence`: the output directory above, that `.gitignore` keeps `.aletha/.cache/` out of git,
   and which features take screenshots or a video.
+- `Cleanup`: that the output directory stays and grows with every run, and the command that
+  removes it once nobody needs its files.
 - Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
   dialog that steals focus, a list whose order is not fixed).

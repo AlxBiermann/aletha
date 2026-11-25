@@ -51,6 +51,33 @@ row holds it (rates are fractions rounded to four decimals), or it has no measur
 - **Token cost:** no criterion and no demotion trigger reads `tokens_per_change`; the schema
   refuses it. Cost per PR is compute only in the MVP (#256).
 
+## `aletha level`
+
+`aletha level [--ref <ref>] [--until <YYYY-MM-DD>] [--window <days>] [--min-sample <n>] [--github <file>]`
+prints the table judged for one day: per level one line and one line per criterion with its
+status (`met`, `open`, `not measured`) and the measured value, then the reached level and the
+demotion rule. Defaults: ref `main`, until today in UTC, window `windowDays` (30), min-sample 1.
+
+- **Reader:** `packages/cli/src/level/level.ts` calls `readSummary`, the reader of
+  [`metrics summary`](metrics.md), for the one row of `--until` and passes it to
+  `evaluateLevels` and `levelText`. It parses no output of another command, so `level` and
+  `metrics summary` print the same values for the same options. Read-only and offline: git
+  history, and with `--github` a snapshot of `aletha metrics fetch`, which fills the flake rate
+  and whose line the output then starts with. Text is the only format; the PRD row K-1 names no
+  export.
+- **Exit codes:** 0 whenever the levels were printed, whatever they say: the command displays and
+  decides nothing. 1 when the reader refuses (an invalid `--until`, `--window` or
+  `--min-sample`; a missing, invalid or foreign snapshot; outside a repository; a shallow or
+  partial clone; an unknown ref): its lines go to stderr unchanged, starting with
+  `metrics summary:` and naming the shared option, with nothing on stdout.
+- **What is not measured:** the five criteria without a measurement print as
+  `[not measured] …: no measurement defined`. So the command prints
+  `reached: none (level 0 is open)` for every repository, this one included, also when all four
+  measured criteria are met: at `06c3696` on 2026-11-25 this repository has 157 of 158 changes
+  with evidence (`evidence_share 0.9937`) and `revert_rate 0.0000`, and no level. That stays so
+  until those criteria get a measurement (the open owner question on #23); the command invents
+  none.
+
 ## Promotion, demotion, override
 
 - **Promotion:** Aletha proposes it once all criteria hold over the stated period; the tech lead
