@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LevelTableError, levelTable, parseLevelTable } from "./index.ts";
+import { LevelTableError, RATE_SAMPLES, levelTable, parseLevelTable } from "./index.ts";
 
 /** The lines `parseLevelTable` refuses `input` with. */
 function issuesOf(input: unknown): readonly string[] {
@@ -15,9 +15,10 @@ function issuesOf(input: unknown): readonly string[] {
   return [];
 }
 
-/** A measure whose `reads` and `op` are plain strings, so a test can break them. */
+/** A measure whose `reads`, `signal` and `op` are plain strings, so a test can break them. */
 interface PlainMeasure {
-  reads: string;
+  reads?: string;
+  signal?: string;
   op: string;
   threshold: number;
 }
@@ -26,6 +27,7 @@ interface PlainMeasure {
 interface PlainTable {
   schema: number;
   windowDays: number;
+  minSample: number;
   levels: {
     level: number;
     name: string;
@@ -54,11 +56,19 @@ function revertMeasure(table: PlainTable): PlainMeasure {
   return measure;
 }
 
+/** The measure of the built-in table's first criterion, `verified-features >= 1`. */
+function verifyMeasure(table: PlainTable): PlainMeasure {
+  const measure = table.levels[0]?.criteria[0]?.measure;
+  if (!measure) throw new Error("the built-in table has no level 0 measure");
+  return measure;
+}
+
 describe("levelTable", () => {
-  it("holds the five confirmed levels, the 30-day period and the demotion to level 2", () => {
+  it("holds the five confirmed levels, the 30-day period, the minimum sample of 20 and the demotion to level 2", () => {
     const table = levelTable();
     expect(table.schema).toBe(1);
     expect(table.windowDays).toBe(30);
+    expect(table.minSample).toBe(20);
     expect(table.levels.map((level) => `${String(level.level)} ${level.name}`)).toEqual([
       "0 Verified",
       "1 Guarded",
@@ -82,26 +92,42 @@ describe("levelTable", () => {
     });
   });
 
-  it("measures four of the nine criteria and gives level 4 none", () => {
+  it("measures four criteria by a column and five by a signal, and gives level 4 none", () => {
     const measures = levelTable().levels.map((level) =>
       level.criteria.map((criterion) => {
         const measure = criterion.measure;
-        const reads =
-          measure === null ? "none" : `${measure.reads} ${measure.op} ${String(measure.threshold)}`;
-        return `${criterion.id}: ${reads}`;
+        if (measure === null) return `${criterion.id}: none`;
+        const source = "signal" in measure ? `signal ${measure.signal}` : measure.reads;
+        return `${criterion.id}: ${source} ${measure.op} ${String(measure.threshold)}`;
       }),
     );
     expect(measures).toEqual([
-      ["verify-skill-ran: none", "evidence-merged: evidence_changes >= 1"],
-      ["presets-baseline: none", "stop-gate: none", "required-checks: none"],
+      ["verify-skill-ran: signal verified-features >= 1", "evidence-merged: evidence_changes >= 1"],
+      [
+        "presets-baseline: signal ratchet-baseline >= 1",
+        "stop-gate: signal stop-hooks >= 1",
+        "required-checks: signal gate-workflows >= 1",
+      ],
       [
         "evidence-share: evidence_share >= 0.9",
-        "correction-class-enforced: none",
+        "correction-class-enforced: signal enforced-classes >= 1",
         "flake-rate: flake_rate < 0.02",
       ],
       ["revert-rate: revert_rate <= 0.02"],
       [],
     ]);
+  });
+
+  it("gives every rate its sample and no count one", () => {
+    expect(RATE_SAMPLES).toEqual({
+      revert_rate: "changes",
+      evidence_share: "changes",
+      media_evidence_share: "changes",
+      ci_minutes_per_change: "changes",
+      flake_rate: "ci_runs",
+      lead_time_p50_hours: "lead_time_n",
+      lead_time_p90_hours: "lead_time_n",
+    });
   });
 
   it("returns a fresh copy per call", () => {
@@ -116,23 +142,63 @@ describe("parseLevelTable", () => {
     expect(parseLevelTable(plainTable())).toEqual(levelTable());
   });
 
-  it("accepts a measurement in place of a `null` and a different threshold", () => {
+  it("accepts a column in place of a signal, a signal in place of a column, `null` and a different threshold and sample", () => {
     const table = changed((draft) => {
       const first = draft.levels[0]?.criteria[0];
       if (first) first.measure = { reads: "changes", op: ">", threshold: 0 };
+      const second = draft.levels[0]?.criteria[1];
+      if (second) second.measure = { signal: "stop-hooks", op: ">", threshold: 1 };
+      const third = draft.levels[1]?.criteria[0];
+      if (third) third.measure = null;
       revertMeasure(draft).threshold = 0.05;
+      draft.minSample = 1;
     });
     const parsed = parseLevelTable(table);
-    expect(parsed.levels[0]?.criteria[0]?.measure).toEqual({
-      reads: "changes",
-      op: ">",
-      threshold: 0,
-    });
+    expect(parsed.levels[0]?.criteria.map((criterion) => criterion.measure)).toEqual([
+      { reads: "changes", op: ">", threshold: 0 },
+      { signal: "stop-hooks", op: ">", threshold: 1 },
+    ]);
+    expect(parsed.levels[1]?.criteria[0]?.measure).toBeNull();
     expect(parsed.levels[3]?.criteria[0]?.measure?.threshold).toBe(0.05);
+    expect(parsed.minSample).toBe(1);
   });
 
   it.each([
-    ["an unknown key of the table", { ...plainTable(), minSample: 5 }, "minSample: unknown key"],
+    ["an unknown key of the table", { ...plainTable(), maxSample: 5 }, "maxSample: unknown key"],
+    [
+      "a table without `minSample`",
+      Object.fromEntries(Object.entries(plainTable()).filter(([key]) => key !== "minSample")),
+      "minSample: required",
+    ],
+    [
+      "a signal the product does not have",
+      changed((draft) => {
+        verifyMeasure(draft).signal = "ruleset";
+      }),
+      "levels.0.criteria.0.measure.signal: `ruleset` is no repository signal (verified-features, ratchet-baseline, stop-hooks, gate-workflows, enforced-classes)",
+    ],
+    [
+      "a measure with both `reads` and `signal`",
+      changed((draft) => {
+        verifyMeasure(draft).reads = "changes";
+      }),
+      "levels.0.criteria.0.measure: holds both `reads` and `signal`: a criterion is measured by a column or by a repository signal, not by both",
+    ],
+    [
+      "a measure with neither `reads` nor `signal`",
+      changed((draft) => {
+        Reflect.deleteProperty(verifyMeasure(draft), "signal");
+      }),
+      "levels.0.criteria.0.measure: needs `reads` (a column of `metrics summary`) or `signal` (a repository signal)",
+    ],
+    [
+      "a demotion trigger that reads a signal",
+      changed((draft) => {
+        const trigger = draft.demotion.when[0];
+        if (trigger) Object.assign(trigger, { signal: "stop-hooks" });
+      }),
+      "demotion.when.0.signal: unknown key",
+    ],
     [
       "an unknown key of a criterion",
       changed((draft) => {
@@ -319,6 +385,23 @@ describe("parseLevelTable", () => {
       }),
       "levels.3.criteria.0.measure.threshold: ",
     ],
+    [
+      "an unknown op of a signal measure",
+      changed((draft) => {
+        verifyMeasure(draft).op = "=";
+      }),
+      "levels.0.criteria.0.measure.op: ",
+    ],
+    [
+      "a negative threshold of a signal measure",
+      changed((draft) => {
+        verifyMeasure(draft).threshold = -1;
+      }),
+      "levels.0.criteria.0.measure.threshold: ",
+    ],
+    ["`minSample` 0", { ...plainTable(), minSample: 0 }, "minSample: "],
+    ["`minSample` 1.5", { ...plainTable(), minSample: 1.5 }, "minSample: "],
+    ["`minSample` as text", { ...plainTable(), minSample: "20" }, "minSample: "],
     ["`windowDays` 0", { ...plainTable(), windowDays: 0 }, "windowDays: "],
     ["`windowDays` 1.5", { ...plainTable(), windowDays: 1.5 }, "windowDays: "],
     ["`windowDays` 3661", { ...plainTable(), windowDays: 3661 }, "windowDays: "],
