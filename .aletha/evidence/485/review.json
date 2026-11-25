@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 485,
+  "reviewer": "omp task subagent (Review485, Review485b, Review485c, Review485d)",
+  "changedHash": "5905bddecda76afb1f06d4d8695ef71d186825ae5e7119546c763998e9b8435a",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/repo-signals-verify.ts",
+      "line": 80,
+      "summary": "A feature map with frontmatter `status: \"dra\\nft\"` gives a two-line `verified-features` detail, because the status goes into `why` without `oneLine`; pass it (or every detail returned by `repoSignals`) through `oneLine` and add the case to the test \"every detail is one line\", which does not cover it.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals.ts",
+      "line": 169,
+      "summary": "A workflow file named with a line break (`.github/workflows/a\\nb.yml` passes `WORKFLOW_FILE` and `signalPaths`) puts that break into the `gate-workflows` detail here and in the found-list at line 159; apply `oneLine` to the path or use `[^/\\r\\n]+` in `WORKFLOW_FILE` (line 103), with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals-files.ts",
+      "line": 53,
+      "summary": "`oneLine`'s regex `/\\s*[\\r\\n\\u2028\\u2029]+\\s*/g` is quadratic on runs of blanks (30000 blanks: 8.8 s alone; a run record with `\"feature\"` of 40000 blanks stalls `repoSignals` for 10.7 s and returns a 40 KB detail); replace it with a linear form (split on line breaks, trim, join) and cap the length of quoted file content.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals.ts",
+      "line": 83,
+      "summary": "For a hook file that is no JSON object (for example one with a comment), the `stop-hooks` detail says \"no command in its stop list that ends with …\" instead of that the file is not valid JSON, though the ticket wants `detail` to say why for a file unreadable as its format; make `hookProblem` tell that case apart for the three JSON harnesses and assert it in \"rejects a file that is not JSON\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.ts",
+      "line": 339,
+      "summary": "`stopHookWired(\"omp\", …)` is false for the module `planStopHook` itself writes when `cli` holds U+2028 or U+2029, because `.` and the `m` flag treat them as line ends; match per line after `split(/\\r?\\n/)` with `[\\s\\S]*`, or pin the limit in a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/level-signals.md",
+      "line": 36,
+      "summary": "A `const STOP_COMMAND = \"… hook stop --harness omp\";` line inside a `/* … */` block counts as wired, while \"Shows\" says the file makes the harness call the hook; state that the omp module is matched by one line and no TypeScript is parsed, as the doc already does for YAML.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/level-signals.md",
+      "line": 57,
+      "summary": "\"2736 files\" (also in `summary.md`) is the number of tree entries at `e3e8f14` including the symlink `.claude/skills` (mode 120000), so the regular files `RepoFiles.paths` is defined over are 2735; correct the number or say \"tree entries\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/repo-signals.ts",
+      "line": 43,
+      "summary": "`BASELINE_PATH = \".aletha/baseline.json\"` repeats `DEFAULT_BASELINE_PATH` of `packages/cli/src/ratchet/index.ts:4`, and `MAP_FILE` in `repo-signals-verify.ts:17` repeats the unexported `MAP_PATH` of `verify-skill.ts` (checklist 13); export one constant from `baseline.ts` and `verify-skill.ts` when those files are next in scope.",
+      "resolution": "wontfix: sharing them means changing packages/core/src/baseline.ts, packages/core/src/verify-skill.ts and packages/cli/src/ratchet/index.ts, which are outside this ticket's Scope; the finding itself defers it to when those files are next in scope, and summary.md names it under Risks and deviations."
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/repo-signals-files.ts",
+      "line": 57,
+      "summary": "`oneLine` (and so `finish`) treats only CR, LF, U+2028 and U+2029 as line breaks, so a status `\"a\\fb\\u0085c\\vd\\u001b[31m\"` reaches `detail` with form feed, NEL, vertical tab and ESC unchanged although the doc and the test group say \"one line … whatever the files hold\"; replace every C0/C1 control character (at least `\\v`, `\\f`, U+0085, ESC) with a blank in `oneLine` and add the case to that test group.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/repo-signals.ts",
+      "line": 234,
+      "summary": "`line.slice(0, DETAIL_MAX - 1)` cuts by UTF-16 unit, so a detail with an astral character at index 598 ends in a lone high surrogate before `…` (reproduced: 600 long, `isWellFormed()` false, unit 598 is `d83d`); drop a trailing high surrogate before appending `…`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.test.ts",
+      "line": 403,
+      "summary": "the test \"reads the first STOP_COMMAND line only\" also passes on the round-1 code, whose `/m` regex took the first match too, so it pins behaviour but does not guard the fix; no change needed, since the U+2028/U+2029 test before it is the one that fails without the fix.",
+      "resolution": "wontfix: the finding asks for no change; the test pins which line decides and the U+2028/U+2029 test guards the fix."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/repo-signals-files.ts",
+      "line": 55,
+      "summary": "the comment on `oneLine` promises a line \"a terminal prints as it is\", but `CONTROLS` covers only `\\p{Cc}`, U+2028 and U+2029, so format characters such as the bidi override U+202E still reach `detail`; either say \"without control characters\" in the comment or add `\\p{Cf}` to the class. Not blocking, and outside what round 2 asked for.",
+      "resolution": "fixed"
+    }
+  ]
+}
