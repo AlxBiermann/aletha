@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/git.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -77,9 +77,9 @@ status: verified
   `not measured:` line per empty group (flake rate, lead time, CI minutes: needs a GitHub
   snapshot; tokens: no data source; see #256).
 - Text, CSV and JSON render the same computed rows. `readSummary` in
-  `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it once
-  another module imports it (`aletha level`, #23), since `gate:dead-code` rejects an unread
-  re-export (#114).
+  `packages/cli/src/metrics/summary.ts` returns those rows; the module entry exports it, with
+  `MetricsFailure`, for `aletha level` (`level.md`), which judges the row of `--until` against
+  the level table. `gate:dead-code` rejects a re-export nothing reads (#114).
 - Refusals, exit 1 with nothing on stdout, options checked before git is read: `--until` not a
   real date from 1970-01-01 on, `--window` or `--days` not a whole number from 1 to 3660,
   `--min-sample` not a whole number from 1 to 9007199254740991 (each message names the option and the value),
