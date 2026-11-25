@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "issue": 461,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The Vite/React reference fixture is recognised",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/vite-react",
+      "expectExit": 0,
+      "expectOutput": "^stack: vite-react .*\\npackage manager: pnpm \\(packageManager pnpm@",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P1.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P2",
+      "claim": "The Next.js reference fixture is recognised",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/next",
+      "expectExit": 0,
+      "expectOutput": "^stack: next \\(dependency next\\)\\npackage manager: pnpm .*\\ntypescript: no\\nharness: none\\nci: none$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P2.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P3",
+      "claim": "The Electron reference fixture is recognised",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/reference/electron",
+      "expectExit": 0,
+      "expectOutput": "^stack: electron \\(dependency electron\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P3.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P4",
+      "claim": "Harnesses, CI and a lockfile without the packageManager field are found",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/harnesses",
+      "expectExit": 0,
+      "expectOutput": "^package manager: npm \\(package-lock\\.json\\)\\ntypescript: no\\nharness: claude, codex, cursor, omp .*\\nci: github-actions \\(\\.github/workflows/ci\\.yml\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P4.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P5",
+      "claim": "A folder without package.json is refused",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init",
+      "expectExit": 1,
+      "expectOutput": "^init detect: .*package\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/461/P5.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P6",
+      "claim": "Two managers' lockfiles without the field are refused, naming both",
+      "command": "node packages/cli/src/bin.ts init detect --root fixtures/init/detect/two-lockfiles",
+      "expectExit": 1,
+      "expectOutput": "^init detect: .*package-lock\\.json.*yarn\\.lock.*packageManager",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/461/P6.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P7",
+      "claim": "The rule tables and the fixture table pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/init-detect.test.ts packages/cli/src/init/detect.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P7.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P8",
+      "claim": "The feature is driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs init-detect",
+      "expectExit": 0,
+      "expectOutput": "^drive init-detect: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P8.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/461/P9.txt",
+      "sourceHash": "49b8d869d530185ecb5c75069106d6ecf66ae7e8a73ade7e349622f302a2bd9b",
+      "changeHash": "d9a06b2f98bab18e663e0d08e68725c41afe7bfd536ba148b4b5a67c5704f04d"
+    }
+  ]
+}
