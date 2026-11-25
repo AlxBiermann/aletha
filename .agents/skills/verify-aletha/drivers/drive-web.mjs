@@ -1,10 +1,13 @@
 // Driver of features/drive-web.md: `aletha drive web <action>` against a real headless Chromium.
 // Contract: ../SKILL.md. The fixture page is served from a temp copy on 127.0.0.1, port 0; the CLI
-// runs asynchronously so this process can answer the browser's requests.
+// runs asynchronously so this process can answer the browser's requests. The attach part starts
+// its own headless Chromium through the `playwright` package of the root install: the stand-in
+// for an app Aletha did not start.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, rmdirSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, rmdirSync, watch } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
+import { chromium } from "playwright";
 import { BIN, DriveFailure, ENV, ROOT, copyFixture, makeTempDir } from "../scripts/drive.mjs";
 
 export const fixtures = ["drive/web/index.html"];
@@ -58,9 +61,14 @@ function run(command, args, env) {
   });
 }
 
-/** Replaces the run's port and session name, so transcripts are identical between runs. */
+/** What a transcript shows instead of a value of this run; the attach part adds its endpoint. */
+const standIns = [[SESSION, "<session>"]];
+
+/** Replaces the run's ports and session name, so transcripts are identical between runs. */
 const stable = (text, origin) =>
-  text.replaceAll(origin, "<origin>").replaceAll(SESSION, "<session>");
+  [[origin, "<origin>"], ...standIns]
+    .sort(([a], [b]) => b.length - a.length)
+    .reduce((shown, [value, standIn]) => shown.replaceAll(value, standIn), text);
 
 /** What is wrong with a step's result: exit code, missing lines, more than one line. */
 function problemsOf({ code, out }, { exit, includes, oneLine }, origin) {
@@ -384,6 +392,145 @@ async function driveCloseWhileRecording(origin) {
   });
 }
 
+/** Waits on a file system event until Chromium wrote its DevTools port into `profile`. */
+async function devToolsPort(profile) {
+  const file = join(profile, "DevToolsActivePort");
+  const read = () => (existsSync(file) ? readFileSync(file, "utf8").split("\n")[0] : "");
+  const written = () => /^\d+$/.test(read());
+  if (!written()) {
+    await new Promise((resolve, reject) => {
+      const watcher = watch(profile, { signal: AbortSignal.timeout(10_000) }, () => {
+        if (written()) resolve();
+      });
+      watcher.once("close", () => reject(new DriveFailure("Chromium wrote no DevToolsActivePort")));
+      watcher.once("error", reject);
+      if (written()) resolve();
+    });
+  }
+  return read();
+}
+
+/**
+ * Starts Playwright's own headless Chromium with a DevTools port on 127.0.0.1 and the fixture
+ * page in its one page: an app that runs before `attach` and that Aletha does not own.
+ */
+async function launchApp(origin) {
+  const profile = makeTempDir();
+  const context = await chromium.launchPersistentContext(profile, {
+    args: ["--remote-debugging-port=0"],
+  });
+  try {
+    const port = await devToolsPort(profile);
+    const endpoint = `http://127.0.0.1:${port}`;
+    standIns.push(
+      [endpoint, "<endpoint>"],
+      [`--remote-debugging-port=${port}`, "--remote-debugging-port=<port>"],
+    );
+    const [page] = context.pages();
+    await page.goto(`${origin}/`);
+    console.log("a headless Chromium the driver started shows the fixture page at <endpoint>\n");
+    return { context, page, endpoint };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+/** Attaches to the running app, drives its page and closes the session; the app stays. */
+async function driveAttached(origin, { context, page, endpoint }) {
+  await step(origin, {
+    label: "attach drives the app that already runs",
+    args: ["attach", endpoint],
+    includes: ["attached: <endpoint> (session <session>)\n"],
+  });
+  await step(origin, {
+    label: "snapshot shows the app's page",
+    args: ["snapshot"],
+    includes: ['heading "Greeter"'],
+  });
+  await step(origin, { label: "fill in the attached app", args: ["fill", "#name", "Ada"] });
+  await step(origin, { label: "click in the attached app", args: ["click", "#greet"] });
+  await step(origin, {
+    label: "the app shows the greeting",
+    args: ["snapshot"],
+    includes: ["Hello, Ada"],
+  });
+  await step(origin, {
+    label: "console lists the app's messages",
+    args: ["console"],
+    includes: ["[LOG] greeted Ada"],
+  });
+  await step(origin, {
+    label: "screenshot of the attached app",
+    args: ["screenshot", "--name", "attached"],
+    includes: ["artifact: screenshot .aletha/.cache/drive/<session>/attached.png"],
+  });
+  const png = readFileSync(join(OUT, "attached.png")).subarray(0, 4).toString("hex");
+  if (png !== PNG_SIGNATURE) throw new DriveFailure(`attached.png is no PNG (starts with ${png})`);
+  console.log(`attached.png starts with ${png}: PNG\n`);
+  await step(origin, {
+    label: "close ends the session",
+    args: ["close"],
+    includes: ["closed: session <session>\n"],
+  });
+  const greeting = context.browser()?.isConnected() && (await page.textContent("#greeting"));
+  if (greeting !== "Hello, Ada") throw new DriveFailure("close did not leave the app running");
+  console.log("the browser the driver started is still connected; its page shows Hello, Ada\n");
+}
+
+/** What `attach` and a closed session refuse while the app runs: one line each, exit 1. */
+async function driveAttachRefusals(origin, { context, endpoint }) {
+  await step(origin, {
+    label: "an action after close names open and attach",
+    args: ["click", "#greet"],
+    exit: 1,
+    oneLine: true,
+    includes: [
+      'drive web: session "<session>" is not open; run `aletha drive web open <url> --session <session>` or `aletha drive web attach <endpoint> --session <session>`',
+    ],
+  });
+  for (const page of context.pages()) await page.close();
+  console.log("the driver closed every page of the app: it runs without a window\n");
+  await step(origin, {
+    label: "attach to an app that opens no window before the deadline exits 1",
+    args: ["attach", endpoint, "--timeout", "1"],
+    exit: 1,
+    oneLine: true,
+    includes: ["drive web: the app at <endpoint> opened no window within 1 s\n"],
+  });
+  await step(origin, {
+    label: "attach to a server that is no DevTools endpoint (the fixture's page server) exits 1",
+    args: ["attach", origin],
+    exit: 1,
+    oneLine: true,
+    includes: [
+      "drive web: <origin> is not a DevTools endpoint: GET /json/version answered 404; pass the port the app was started with (--remote-debugging-port)\n",
+    ],
+  });
+}
+
+/** `attach` over CDP to a Chromium this driver started, its refusals, and the app gone. */
+async function driveAttach(origin) {
+  const app = await launchApp(origin);
+  try {
+    await driveAttached(origin, app);
+    await driveAttachRefusals(origin, app);
+  } finally {
+    await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION], DRIVE_ENV);
+    await app.context.close();
+  }
+  console.log("the driver closed the browser: nothing listens at <endpoint> any more\n");
+  await step(origin, {
+    label: "attach to an endpoint nothing listens on exits 1 at once",
+    args: ["attach", app.endpoint],
+    exit: 1,
+    oneLine: true,
+    includes: [
+      "drive web: nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first\n",
+    ],
+  });
+}
+
 export default async function drive() {
   const { server, origin } = await serve(copyFixture("drive/web"));
   try {
@@ -394,6 +541,7 @@ export default async function drive() {
     await driveVideo(origin);
     await driveTrace(origin);
     await driveCloseWhileRecording(origin);
+    await driveAttach(origin);
   } finally {
     await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION], DRIVE_ENV);
     server.closeAllConnections();
