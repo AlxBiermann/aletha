@@ -228,10 +228,15 @@ export function signalPaths(paths: readonly string[]): string[] {
 /** The longest `detail`: what a file holds (a status, a name, a message) cannot make it longer. */
 const DETAIL_MAX = 600;
 
-/** A signal's result with its detail on one line of at most `DETAIL_MAX` characters. */
+/**
+ * A signal's result with its detail on one line of at most `DETAIL_MAX` characters; a cut never
+ * leaves half a surrogate pair.
+ */
 function finish({ value, detail }: SignalResult): SignalResult {
   const line = oneLine(detail);
-  return { value, detail: line.length > DETAIL_MAX ? `${line.slice(0, DETAIL_MAX - 1)}…` : line };
+  if (line.length <= DETAIL_MAX) return { value, detail: line };
+  const cut = line.slice(0, DETAIL_MAX - 1).replace(/[\ud800-\udbff]$/, "");
+  return { value, detail: `${cut}…` };
 }
 
 /**

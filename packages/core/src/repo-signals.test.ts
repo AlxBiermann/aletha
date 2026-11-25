@@ -733,4 +733,18 @@ describe("a detail is one line of at most 600 characters, whatever the files hol
     expect(result.detail).toHaveLength(600);
     expect(result.detail).toMatch(/^\.aletha\/corrections\.jsonl: a gate:, ci: or hook: rule on /);
   });
+
+  it("a path with other control characters in it: none reaches the detail", () => {
+    const workflow = ".github/workflows/a\fb\u0085c\vd\u001b[31m\te\u2028f.yml";
+    const { detail } = signal("gate-workflows", { [workflow]: "on: push\n" });
+    expect(detail.startsWith(".github/workflows/a b c d [31m e f.yml: lacks ")).toBe(true);
+    expect(detail).toMatch(/^[^\p{Cc}\u2028\u2029]+$/u);
+  });
+
+  it("a cut inside a surrogate pair leaves no half character", () => {
+    const workflow = `.github/workflows/${"a".repeat(580)}\u{1f600}.yml`;
+    expect(workflow.charCodeAt(598)).toBe(0xd83d);
+    const { detail } = signal("gate-workflows", { [workflow]: "on: push\n" });
+    expect(detail).toBe(`.github/workflows/${"a".repeat(580)}…`);
+  });
 });

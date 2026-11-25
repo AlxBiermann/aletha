@@ -48,15 +48,19 @@ export function noText(tree: Tree, path: string): string {
   return tree.has(path) ? `${path}: its text was not read` : `${path}: missing`;
 }
 
+/** A run of line breaks and other control characters: C0, DEL, C1, U+2028 and U+2029. */
+const CONTROLS = /[\p{Cc}\u2028\u2029]+/u;
+
 /**
- * `text` on one line: its lines without the blanks around them, joined by one blank. Linear in the
+ * `text` on one line a terminal prints as it is: its parts between control characters (line
+ * breaks, tabs, escapes), without the blanks around them, joined by one blank. Linear in the
  * text's length, whatever it holds.
  */
 export function oneLine(text: string): string {
   return text
-    .split(/[\r\n\u2028\u2029]/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
+    .split(CONTROLS)
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
     .join(" ");
 }
 
