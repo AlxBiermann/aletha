@@ -1,5 +1,5 @@
 // Driver of features/gate-workflow.md: `aletha gate workflow`. Contract: ../SKILL.md.
-import { expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
+import { DriveFailure, aletha, expectExact, expectRun, makeTempDir } from "../scripts/drive.mjs";
 
 // The command reads no file: its inputs are the two options.
 export const fixtures = [];
@@ -11,24 +11,59 @@ const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha
 const TOKEN = "        env:\n          GITHUB_TOKEN: ${{ github.token }}\n";
 const INSTALL_BASE = `        working-directory: base\n        run: ${INSTALL}\n`;
 const INSTALL_PR = `        working-directory: pr\n        run: ${INSTALL}\n`;
+const JUDGE = "  judge:\n    name: aletha/judge\n";
+const JUDGE_PERMISSIONS = "    permissions:\n      contents: read\n    steps:\n";
+const PUBLISH_JOB =
+  "  publish:\n    name: aletha/publish\n    needs: judge\n    if: ${{ !cancelled() }}\n";
+const PUBLISH_PERMISSIONS =
+  "    permissions:\n      contents: read\n      checks: write\n    steps:\n";
+
+/** The two jobs' texts of a rendering: what `publish` holds must not reach the pull request. */
+function jobsApart(args, cwd) {
+  const { code, out } = aletha(args, cwd);
+  const at = out.indexOf("\n  publish:\n");
+  if (code !== 0 || at === -1) throw new DriveFailure("the rendering has no publish job");
+  const [judge, publish] = [out.slice(0, at), out.slice(at)];
+  const problems = [];
+  if (/^ +[a-z-]+: write$/m.test(judge)) problems.push("judge has a write permission");
+  if (judge.includes("github.token")) problems.push("judge is handed the token");
+  if (!/^ {6}checks: write$/m.test(publish)) problems.push("publish lacks checks: write");
+  if (
+    /path: pr$|working-directory: pr$|\.\.\/pr|ref: \$\{\{ github\.event\.pull_request/m.test(
+      publish,
+    )
+  ) {
+    problems.push("publish reaches the pull request's tree");
+  }
+  console.log("## the job with checks: write never checks out, installs or reads pr/");
+  if (problems.length > 0) throw new DriveFailure(problems.join("; "));
+  console.log("ok\n");
+}
 
 export default function drive() {
   const dir = makeTempDir();
+  const both = ["gate", "workflow", "--cli", CLI, "--install", INSTALL];
   expectRun({
-    label: "prints the workflow for this repo's CLI and install command",
-    args: ["gate", "workflow", "--cli", CLI, "--install", INSTALL],
+    label: "prints the two-job workflow for this repo's CLI and install command",
+    args: both,
     cwd: dir,
     exit: 0,
     includes: [
       "name: aletha\n\non:\n  pull_request:\n\npermissions:\n  contents: read\n",
-      "    permissions:\n      contents: read\n      checks: write\n    steps:\n",
+      JUDGE,
+      JUDGE_PERMISSIONS,
       INSTALL_BASE,
       INSTALL_PR,
       GATE,
+      "          name: aletha-gate-results\n          path: ${{ runner.temp }}/aletha-gate.json\n",
+      PUBLISH_JOB,
+      PUBLISH_PERMISSIONS,
+      "          name: aletha-gate-results\n          path: ${{ runner.temp }}\n",
       TOKEN,
       PUBLISH,
     ],
   });
+  jobsApart(both, dir);
   expectRun({
     label: "without --install the file has the two command lines and no install step",
     args: ["gate", "workflow", "--cli", CLI],
@@ -39,6 +74,7 @@ export default function drive() {
       PUBLISH,
     ],
   });
+  jobsApart(["gate", "workflow", "--cli", CLI], dir);
   expectExact({
     label: "an Actions expression in --cli is refused",
     args: ["gate", "workflow", "--cli", "node x.mjs ${{ github.token }}"],
@@ -52,6 +88,13 @@ export default function drive() {
     cwd: dir,
     exit: 1,
     out: "gate workflow: install: must not be blank\n",
+  });
+  expectExact({
+    label: "an --install that leaves lifecycle scripts on is refused",
+    args: ["gate", "workflow", "--cli", CLI, "--install", "pnpm install --frozen-lockfile"],
+    cwd: dir,
+    exit: 1,
+    out: "gate workflow: install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree\n",
   });
   expectExact({
     label: "a line break in --cli is refused",

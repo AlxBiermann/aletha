@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { GateWorkflowError, renderGateWorkflow } from "./index.ts";
 
-// The file as data (shape, permissions, pins, conditions) is tested with Stage 0's workflow
+// The file as data (jobs, permissions, pins, conditions) is tested with Stage 0's workflow
 // readers in `packages/cli/src/gate/workflow.test.ts`; core stays pure, so it reads no files.
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
+const GATE_ARGS = 'gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"';
+const PUBLISH_ARGS = 'gate publish --results "$RUNNER_TEMP/aletha-gate.json" --sha "$HEAD_SHA"';
+const SCRIPTS_ON =
+  "install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree";
 
 function issuesOf(input: Parameters<typeof renderGateWorkflow>[0]): readonly string[] {
   try {
@@ -30,14 +34,16 @@ describe("renderGateWorkflow", () => {
     expect(text.endsWith("\n\n")).toBe(false);
   });
 
-  it("prints the two command lines with the given CLI, and install twice only when given", () => {
-    const gate = `${CLI} gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"`;
-    const publish = `${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate.json" --sha "$HEAD_SHA"`;
+  it("prints the two command lines with the given CLI, and the install only when given", () => {
+    const gate = `${CLI} ${GATE_ARGS}`;
+    const publish = `${CLI} ${PUBLISH_ARGS}`;
     expect(runLines(renderGateWorkflow({ cli: CLI }))).toEqual([gate, publish]);
+    // judge: base/, pr/, the gate; publish: base/, the publishing.
     expect(runLines(renderGateWorkflow({ cli: CLI, install: INSTALL }))).toEqual([
       INSTALL,
       INSTALL,
       gate,
+      INSTALL,
       publish,
     ]);
   });
@@ -51,30 +57,26 @@ describe("renderGateWorkflow", () => {
   // A plain scalar starting with one of these, or ending in a colon, is not the string written.
   const AWKWARD = [
     ...["-", "[", "{", "&", "*", "!", "|", ">", "%", "@", "`", "'", "#", "?", "2", ".", "~"].map(
-      (start) => `${start}x it's b`,
+      (start) => `${start}x it's b --ignore-scripts`,
     ),
-    "make install:",
-    " npm ci",
-    "null",
-    "No",
+    "--ignore-scripts make install:",
+    " npm ci --ignore-scripts",
+    "npm ci --ignore-scripts ",
+    "echo a: b --ignore-scripts # c",
+    "--ignore-scripts",
   ];
 
   it("single-quotes a command YAML would not read back as written", () => {
-    const [install, , gate] = runLines(
-      renderGateWorkflow({ cli: '"$NODE" it\'s.mjs', install: "echo a: b # c" }),
+    expect(runLines(renderGateWorkflow({ cli: '"$NODE" it\'s.mjs' }))[0]).toBe(
+      `'"$NODE" it''s.mjs ${GATE_ARGS}'`,
     );
-    expect(install).toBe("'echo a: b # c'");
-    expect(gate).toBe(
-      `'"$NODE" it''s.mjs gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"'`,
-    );
-    expect(runLines(renderGateWorkflow({ cli: CLI, install: "true" }))[0]).toBe("'true'");
-    expect(runLines(renderGateWorkflow({ cli: CLI, install: "npm ci " }))[0]).toBe("'npm ci '");
     for (const command of AWKWARD) {
       expect(runLines(renderGateWorkflow({ cli: CLI, install: command }))[0]).toBe(
         `'${command.replaceAll("'", "''")}'`,
       );
     }
-    for (const command of ["./install.sh", "../x", "/usr/bin/env pnpm i", "$PNPM i", "_x"]) {
+    for (const start of ["./install.sh", "../x", "/usr/bin/env pnpm i", "$PNPM i", "_x"]) {
+      const command = `${start} --ignore-scripts`;
       expect(runLines(renderGateWorkflow({ cli: CLI, install: command }))[0]).toBe(command);
     }
   });
@@ -88,7 +90,7 @@ describe("renderGateWorkflow", () => {
     expect(issuesOf({ cli: "node x.mjs\n      - run: evil" })).toEqual([
       "cli: must hold printable ASCII only, found \\u000a",
     ]);
-    expect(issuesOf({ cli: CLI, install: "pnpm\tinstall" })).toEqual([
+    expect(issuesOf({ cli: CLI, install: "pnpm\tinstall --ignore-scripts" })).toEqual([
       "install: must hold printable ASCII only, found \\u0009",
     ]);
     expect(issuesOf({ cli: "node \u00e4.mjs" })).toEqual([
@@ -100,9 +102,31 @@ describe("renderGateWorkflow", () => {
     expect(issuesOf({ cli: "node x.mjs ${{ github.token }}" })).toEqual([
       "cli: must not contain ${{ (Actions would evaluate it inside the script)",
     ]);
-    expect(issuesOf({ cli: CLI, install: "echo ${{secrets.X}}" })).toEqual([
+    expect(issuesOf({ cli: CLI, install: "echo ${{secrets.X}} --ignore-scripts" })).toEqual([
       "install: must not contain ${{ (Actions would evaluate it inside the script)",
     ]);
+  });
+
+  it("refuses an install command that leaves lifecycle scripts on", () => {
+    for (const install of [
+      "pnpm install --frozen-lockfile",
+      "npm ci --ignore-scripts=false",
+      "npm ci --no-ignore-scripts",
+      "npm ci x--ignore-scripts",
+      "yarn install --mode=update-lockfile",
+    ]) {
+      expect(issuesOf({ cli: CLI, install })).toEqual([SCRIPTS_ON]);
+    }
+    for (const install of [
+      "npm ci --ignore-scripts",
+      "--ignore-scripts",
+      "yarn install --immutable --mode=skip-build",
+      "yarn install --mode skip-build",
+    ]) {
+      expect(runLines(renderGateWorkflow({ cli: CLI, install }))).toHaveLength(5);
+    }
+    // `cli` is the default branch's own command line and carries no such demand.
+    expect(runLines(renderGateWorkflow({ cli: "npx aletha" }))).toHaveLength(2);
   });
 
   it("reports every problem of both inputs, cli first", () => {
@@ -110,6 +134,7 @@ describe("renderGateWorkflow", () => {
       "cli: must not be blank",
       "install: must hold printable ASCII only, found \\u000a",
       "install: must not contain ${{ (Actions would evaluate it inside the script)",
+      SCRIPTS_ON,
     ]);
   });
 });

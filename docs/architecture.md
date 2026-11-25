@@ -33,7 +33,7 @@ A name cited as `docs/architecture.md, "<name>"` is listed with the file that ho
 - [one-command.md](architecture/one-command.md): One command (pre-push, stop hook), the CI jobs `gate` and `gate-exec`, Red main line (`main-red`).
 - [gate-exec-time.md](architecture/gate-exec-time.md): `gate-exec` time (#204): measurements, the test suite once (#226, #229), compile cache (#303).
 - [base-judges-pr.md](architecture/base-judges-pr.md): Base judges PR (Bootstrap), Still exposed.
-- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Where the token is, Static phase only, Fork pull requests, Still exposed.
+- [gate-workflow.md](architecture/gate-workflow.md): the pull-request workflow a repository installs (H-2, #466): What the file does, Why two jobs, The hand-over, Where the token is, Install without lifecycle scripts, Fork pull requests, What the two jobs close, Still exposed.
 - [protected-paths.md](architecture/protected-paths.md): Protected paths: Code-owner model, This repo's lists, Driver files, Where the rule runs.
 - [code-owner-enforcement.md](architecture/code-owner-enforcement.md): Code-owner enforcement (#129): What gets approved, Withdrawal, Who can forge it, Presets, Facts, Transition, Post-merge probes, `ship`, Cancelling auto-merge says so.
 - [merge-queue.md](architecture/merge-queue.md): the owner's merge queue: Catch-up (#157), Keep-current (#326).

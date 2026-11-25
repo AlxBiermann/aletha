@@ -31,7 +31,7 @@ export function addWorkflowCommand(gate: Command): void {
     )
     .option(
       "--install <command>",
-      "installs a checkout's dependencies without lifecycle scripts; run in base/ and in pr/",
+      "installs a checkout's dependencies; must name --ignore-scripts (or --mode=skip-build); run in base/ and in pr/",
     )
     .action(({ cli, install }: { cli: string; install?: string | undefined }) => {
       process.exitCode = runWorkflow(cli, install);

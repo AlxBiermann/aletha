@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { renderGateWorkflow } from "@aletha/core";
@@ -11,6 +11,11 @@ const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
 const HEAD = "${{ github.event.pull_request.head.sha }}";
+const BASE_CHECKOUT = {
+  ref: "${{ github.event.repository.default_branch }}",
+  path: "base",
+  "persist-credentials": "false",
+};
 
 // Stage 0's workflow readers, loaded by URL as `run-builtin.test.ts` loads Stage 0's gate: the
 // product proves its file with the readers this repository proves its own workflows with.
@@ -37,21 +42,36 @@ interface Step {
   env?: Record<string, string>;
   run?: string;
 }
+interface Job {
+  name: string;
+  needs?: string;
+  if?: string;
+  permissions: Record<string, string>;
+  steps: Step[];
+  [key: string]: unknown;
+}
 interface Workflow {
   name: string;
   on: Record<string, unknown>;
   permissions: Record<string, string>;
-  jobs: Record<string, Record<string, unknown> & { steps: Step[] }>;
+  jobs: Record<string, Job>;
 }
 
 const parse = (text: string): Workflow => parseWorkflowYaml(text) as Workflow;
-const stepsOf = (workflow: Workflow): Step[] => workflow.jobs["aletha-gate"]?.steps ?? [];
+
+/** The job `id` of the rendering `text`; a rendering without it fails the test here. */
+function job(text: string, id: "judge" | "publish"): Job {
+  const found = parse(text).jobs[id];
+  if (found === undefined) throw new Error(`the rendering has no job ${id}`);
+  return found;
+}
+
 const WITH_INSTALL = renderGateWorkflow({ cli: CLI, install: INSTALL });
 const WITHOUT_INSTALL = renderGateWorkflow({ cli: CLI });
 const BOTH = [WITH_INSTALL, WITHOUT_INSTALL];
 
-/** Whether a step with this `if` runs, as GitHub decides: without a status function, on success only. */
-function stepRuns(condition: string | undefined, status: "failure" | "cancelled"): boolean {
+/** Whether a job or step with this `if` runs, as GitHub decides: without a status function, on success only. */
+function runs(condition: string | undefined, status: "failure" | "cancelled"): boolean {
   const source = condition === undefined ? "success()" : unwrap(condition);
   return truthy(
     evaluate(
@@ -74,6 +94,18 @@ const usesLines = (text: string): string[] =>
     return match?.[1] === undefined ? [] : [match[1]];
   });
 
+/** What in `steps` reaches the pull request's tree: its checkout, a step in `pr/`, a path into it. */
+function pullRequestReaches(steps: Step[]): string[] {
+  return steps.flatMap((step, index) => {
+    const reaches =
+      step.with?.ref?.includes("pull_request") === true ||
+      step.with?.path === "pr" ||
+      step["working-directory"] === "pr" ||
+      /(?:^|[\s/"'=])pr(?:\/|\s|$)/.test(step.run ?? "");
+    return reaches ? [`step ${String(index)}: ${step.name ?? step.uses ?? ""}`] : [];
+  });
+}
+
 /** Runs `aletha gate workflow <args>` from sources; stdout and stderr apart. */
 function workflowCommand(...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "gate", "workflow", ...args], {
@@ -85,19 +117,28 @@ function workflowCommand(...args: string[]) {
 }
 
 describe("the rendered workflow as data", () => {
-  it("runs on pull_request only, as one job with read contents and write checks", () => {
+  it("runs on pull_request only, as the two jobs judge and publish", () => {
     for (const text of BOTH) {
       const workflow = parse(text);
       expect(Object.keys(workflow)).toEqual(["name", "on", "permissions", "jobs"]);
       expect(workflow.name).toBe("aletha");
       expect(workflow.on).toEqual({ pull_request: null });
       expect(text).not.toContain("pull_request_target");
-      expect(workflow.permissions).toEqual({ contents: "read" });
-      expect(Object.keys(workflow.jobs)).toEqual(["aletha-gate"]);
-      const { steps, ...job } = workflow.jobs["aletha-gate"] ?? { steps: [] };
-      expect(steps.length).toBeGreaterThan(0);
-      expect(job).toEqual({
-        name: "aletha/gate",
+      expect(Object.keys(workflow.jobs)).toEqual(["judge", "publish"]);
+      const { steps: judgeSteps, ...judge } = job(text, "judge");
+      const { steps: publishSteps, ...publish } = job(text, "publish");
+      expect(judgeSteps.length).toBeGreaterThan(0);
+      expect(publishSteps.length).toBeGreaterThan(0);
+      expect(judge).toEqual({
+        name: "aletha/judge",
+        "runs-on": "ubuntu-latest",
+        "timeout-minutes": "10",
+        permissions: { contents: "read" },
+      });
+      expect(publish).toEqual({
+        name: "aletha/publish",
+        needs: "judge",
+        if: "${{ !cancelled() }}",
         "runs-on": "ubuntu-latest",
         "timeout-minutes": "10",
         permissions: { contents: "read", checks: "write" },
@@ -105,84 +146,135 @@ describe("the rendered workflow as data", () => {
     }
   });
 
-  it("checks out the pull request as data and the default branch as judge, without credentials", () => {
+  it("writes minimal permissions at job level: read everywhere, checks: write in publish only", () => {
     for (const text of BOTH) {
-      const [pr, base, node] = stepsOf(parse(text));
-      expect(pr?.with).toEqual({
-        ref: HEAD,
-        path: "pr",
-        "fetch-depth": "0",
-        "persist-credentials": "false",
-      });
-      expect(base?.with).toEqual({
-        ref: "${{ github.event.repository.default_branch }}",
-        path: "base",
-        "persist-credentials": "false",
-      });
-      expect(node?.with).toEqual({ "node-version": "24" });
+      const workflow = parse(text);
+      expect(workflow.permissions).toEqual({ contents: "read" });
+      const writers = Object.entries(workflow.jobs).filter(([, { permissions }]) =>
+        Object.values(permissions).some((level) => level !== "read"),
+      );
+      expect(writers.map(([id]) => id)).toEqual(["publish"]);
+      expect(text.match(/^ *[a-z-]+: write$/gm)).toEqual(["      checks: write"]);
     }
   });
 
-  it("judges from base/ against ../pr and publishes from base/, in separate steps", () => {
-    const steps = stepsOf(parse(WITHOUT_INSTALL));
+  it("gives no job both a write permission and a checkout, install or path of the pull request", () => {
+    for (const text of BOTH) {
+      for (const { permissions, steps } of Object.values(parse(text).jobs)) {
+        const writes = Object.values(permissions).some((level) => level !== "read");
+        if (writes) expect(pullRequestReaches(steps)).toEqual([]);
+      }
+      expect(pullRequestReaches(job(text, "publish").steps)).toEqual([]);
+      // The reader of this test does find the judge's reaches: it is no empty measure.
+      expect(pullRequestReaches(job(text, "judge").steps).length).toBeGreaterThanOrEqual(2);
+    }
+    expect(pullRequestReaches(job(WITH_INSTALL, "judge").steps)).toEqual([
+      "step 0: Check out the pull request into pr/",
+      "step 4: Install pr/",
+      "step 5: Gate, static phase",
+    ]);
+  });
+
+  it("judges from base/ against ../pr with the pull request as data, and hands the results over", () => {
+    const { steps } = job(WITHOUT_INSTALL, "judge");
     expect(steps).toHaveLength(5);
-    expect(steps[3]).toEqual({
+    const [pr, base, node, gate, upload] = steps;
+    expect(pr?.with).toEqual({
+      ref: HEAD,
+      path: "pr",
+      "fetch-depth": "0",
+      "persist-credentials": "false",
+    });
+    expect(base?.with).toEqual(BASE_CHECKOUT);
+    expect(node?.with).toEqual({ "node-version": "24" });
+    expect(gate).toEqual({
       name: "Gate, static phase",
       "working-directory": "base",
       run: `${CLI} gate run --phase static --root ../pr --results ${RESULTS}`,
     });
-    expect(steps[4]).toEqual({
-      name: "Publish the check runs",
+    expect({ ...upload, uses: upload?.uses?.replace(/@.*$/, "") }).toEqual({
+      name: "Hand the results to the publishing job",
       if: "${{ !cancelled() }}",
+      uses: "actions/upload-artifact",
+      with: {
+        name: "aletha-gate-results",
+        path: "${{ runner.temp }}/aletha-gate.json",
+        overwrite: "true",
+        "retention-days": "1",
+      },
+    });
+  });
+
+  it("publishes from the default branch's checkout and the downloaded results only", () => {
+    const { steps } = job(WITHOUT_INSTALL, "publish");
+    expect(steps).toHaveLength(4);
+    const [base, node, download, publish] = steps;
+    expect(base?.with).toEqual(BASE_CHECKOUT);
+    expect(node?.with).toEqual({ "node-version": "24" });
+    expect({ ...download, uses: download?.uses?.replace(/@.*$/, "") }).toEqual({
+      name: "Take the results from the judging job",
+      uses: "actions/download-artifact",
+      with: { name: "aletha-gate-results", path: "${{ runner.temp }}" },
+    });
+    expect(publish).toEqual({
+      name: "Publish the check runs",
       "working-directory": "base",
       env: { GITHUB_TOKEN: "${{ github.token }}", HEAD_SHA: HEAD },
       run: `${CLI} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
     });
   });
 
-  it("installs base/ then pr/ before the gate with install, and nothing without it", () => {
-    const steps = stepsOf(parse(WITH_INSTALL));
-    expect(steps).toHaveLength(7);
-    expect(steps.slice(3, 5)).toEqual([
-      { name: "Install base/", "working-directory": "base", run: INSTALL },
-      { name: "Install pr/", "working-directory": "pr", run: INSTALL },
-    ]);
-    expect(steps[5]?.name).toBe("Gate, static phase");
-    expect(stepsOf(parse(WITHOUT_INSTALL)).some((step) => step.run === INSTALL)).toBe(false);
+  it("installs base/ and pr/ in judge and base/ alone in publish with install, nothing without", () => {
+    const installs = (steps: Step[]) =>
+      steps.flatMap((step) => (step.run === INSTALL ? [step["working-directory"]] : []));
+    expect(installs(job(WITH_INSTALL, "judge").steps)).toEqual(["base", "pr"]);
+    expect(installs(job(WITH_INSTALL, "publish").steps)).toEqual(["base"]);
+    expect(job(WITH_INSTALL, "judge").steps).toHaveLength(7);
+    expect(job(WITH_INSTALL, "publish").steps).toHaveLength(5);
+    expect(job(WITH_INSTALL, "judge").steps[5]?.name).toBe("Gate, static phase");
+    expect(WITHOUT_INSTALL).not.toContain("Install");
   });
 
   it("gives the token to the publishing step only, and no step a secret or an inline expression", () => {
     for (const text of BOTH) {
-      const steps = stepsOf(parse(text));
-      const last = steps.at(-1);
+      const all = [...job(text, "judge").steps, ...job(text, "publish").steps];
+      const last = all.at(-1);
       expect(last?.run).toContain(" gate publish ");
-      for (const step of steps.slice(0, -1)) {
+      for (const step of all.slice(0, -1)) {
         expect(step.env).toBeUndefined();
         expect(Object.keys(step.with ?? {})).not.toContain("token");
-        expect(step["working-directory"] === "pr" && step.run !== INSTALL).toBe(false);
+        expect(Object.keys(step.with ?? {})).not.toContain("github-token");
       }
       expect(text.split("github.token")).toHaveLength(2);
       expect(text).not.toContain("secrets");
-      for (const step of steps) expect(step.run ?? "").not.toContain("${{");
+      for (const step of all) expect(step.run ?? "").not.toContain("${{");
     }
   });
 
-  it("runs the publishing step after a failed step and not after a cancel; the others only on success", () => {
+  it("hands over and publishes after a red gate and not after a cancel; the other steps only on success", () => {
     for (const text of BOTH) {
-      const steps = stepsOf(parse(text));
-      const last = steps.at(-1);
-      expect(stepRuns(last?.if, "failure")).toBe(true);
-      expect(stepRuns(last?.if, "cancelled")).toBe(false);
-      for (const step of steps.slice(0, -1)) {
+      const judge = job(text, "judge");
+      const publish = job(text, "publish");
+      expect(judge.if).toBeUndefined();
+      expect(runs(publish.if, "failure")).toBe(true);
+      expect(runs(publish.if, "cancelled")).toBe(false);
+      const upload = judge.steps.at(-1);
+      expect(runs(upload?.if, "failure")).toBe(true);
+      expect(runs(upload?.if, "cancelled")).toBe(false);
+      // A failed download (no results file: the gate was refused) must stop the publishing.
+      for (const step of [...judge.steps.slice(0, -1), ...publish.steps]) {
         expect(step.if).toBeUndefined();
-        expect(stepRuns(step.if, "failure")).toBe(false);
+        expect(runs(step.if, "failure")).toBe(false);
       }
     }
   });
 
-  it("passes the actions-pinned grammar with the pins of this repository's gate.yml", () => {
+  it("passes the actions-pinned grammar with pins this repository's workflows use", () => {
+    const directory = join(REPO_ROOT, ".github/workflows");
     const own = new Set(
-      usesLines(readFileSync(join(REPO_ROOT, ".github/workflows/gate.yml"), "utf8")),
+      readdirSync(directory).flatMap((file) =>
+        usesLines(readFileSync(join(directory, file), "utf8")),
+      ),
     );
     for (const text of BOTH) {
       expect(workflowProblems("aletha.yml", text)).toEqual([]);
@@ -191,44 +283,54 @@ describe("the rendered workflow as data", () => {
         "actions/checkout",
         "actions/checkout",
         "actions/setup-node",
+        "actions/upload-artifact",
+        "actions/checkout",
+        "actions/setup-node",
+        "actions/download-artifact",
       ]);
       for (const line of uses) {
         expect(line).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
-        expect(own.has(line)).toBe(true);
+        // No workflow of this repository downloads an artifact; its pin is checked by form only.
+        if (!line.startsWith("actions/download-artifact@")) expect(own.has(line)).toBe(true);
       }
     }
-    const moved = WITHOUT_INSTALL.replace(
-      /actions\/setup-node@[0-9a-f]{40}/,
-      "actions/setup-node@v7",
-    );
-    expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+    for (const action of ["setup-node", "upload-artifact", "download-artifact"]) {
+      const moved = WITHOUT_INSTALL.replace(
+        new RegExp(`actions/${action}@[0-9a-f]{40}`),
+        `actions/${action}@v7`,
+      );
+      expect(workflowProblems("aletha.yml", moved)).toHaveLength(1);
+    }
   });
 
   it("stays valid and unchanged in meaning for commands YAML would read differently", () => {
     const starts = ["-", "[", "{", "&", "*", "!", "|", ">", "%", "@", "`", "'", '"', "#", "?", "2"];
     const commands = [
-      ...starts.map((start) => `${start}x it's "a" b`),
-      "echo a: b # c",
-      "make install:",
-      "npm ci ",
-      " npm ci",
-      "null",
-      "~",
+      ...starts.map((start) => `${start}x it's "a" b --ignore-scripts`),
+      "echo a: b --ignore-scripts # c",
+      "--ignore-scripts make install:",
+      "npm ci --ignore-scripts ",
+      " npm ci --ignore-scripts",
+      "--ignore-scripts",
     ];
     for (const command of commands) {
       const text = renderGateWorkflow({ cli: command, install: command });
       expect(workflowProblems("aletha.yml", text)).toEqual([]);
-      const workflow = parse(text);
-      expect(Object.keys(workflow)).toEqual(["name", "on", "permissions", "jobs"]);
-      const steps = stepsOf(workflow);
-      expect(steps).toHaveLength(7);
-      expect(steps.map((step) => step.run).filter((run) => run !== undefined)).toEqual([
+      expect(Object.keys(parse(text))).toEqual(["name", "on", "permissions", "jobs"]);
+      expect(Object.keys(parse(text).jobs)).toEqual(["judge", "publish"]);
+      const scripts = (id: "judge" | "publish") =>
+        job(text, id).steps.flatMap((step) => (step.run === undefined ? [] : [step.run]));
+      expect(scripts("judge")).toEqual([
         command,
         command,
         `${command} gate run --phase static --root ../pr --results ${RESULTS}`,
+      ]);
+      expect(scripts("publish")).toEqual([
+        command,
         `${command} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
       ]);
-      for (const step of steps) expect(step.run ?? "").not.toContain("${{");
+      expect(job(text, "judge").steps).toHaveLength(7);
+      expect(job(text, "publish").steps).toHaveLength(5);
     }
   });
 });
@@ -255,6 +357,12 @@ describe("aletha gate workflow", () => {
       code: 1,
       stdout: "",
       stderr: "gate workflow: cli: must not be blank\n",
+    });
+    expect(workflowCommand("--cli", CLI, "--install", "pnpm install --frozen-lockfile")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "gate workflow: install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree\n",
     });
   });
 
