@@ -395,11 +395,11 @@ describe("stop-hooks", () => {
     expect(hooks({ [CLAUDE]: json(settings) })).toEqual({ value: 0, detail: notWired });
   });
 
-  it("rejects a file that is not JSON, and one whose text was not read", () => {
-    expect(hooks({ [CLAUDE]: `// comment\n${planned("claude").content}` })).toEqual({
-      value: 0,
-      detail: notWired,
-    });
+  it("rejects a file that is not JSON, saying so, and one whose text was not read", () => {
+    const commented = hooks({ [CLAUDE]: `// comment\n${planned("claude").content}` });
+    expect(commented.value).toBe(0);
+    expect(commented.detail).toMatch(/^\.claude\/settings\.json: not valid JSON \([^\n]+\)$/);
+    expect(hooks({ [CLAUDE]: "[]" })).toEqual({ value: 0, detail: notWired });
     expect(hooks({}, [CLAUDE])).toEqual({ value: 0, detail: `${CLAUDE}: its text was not read` });
   });
 
@@ -414,7 +414,7 @@ describe("stop-hooks", () => {
     expect(hooks({ ".omp/hooks/pre/aletha.ts": "export default function other() {}\n" })).toEqual({
       value: 0,
       detail:
-        '.omp/hooks/pre/aletha.ts: no command in its STOP_COMMAND line that ends with " hook stop --harness omp"',
+        '.omp/hooks/pre/aletha.ts: no STOP_COMMAND line whose string ends with " hook stop --harness omp"',
     });
     expect(hooks({ ".omp/hooks/pre/trellis.ts": planned("omp").content }).value).toBe(0);
   });
@@ -684,5 +684,53 @@ describe("the planners and the signals", () => {
     expect(ratchet?.run).toContain(`--config ${RATCHET_ESLINT_CONFIG_PATH} `);
     const texts = { [BASELINE_PATH]: serializeBaseline(new Map()), [GATE_PATH]: json(gate) };
     expect(signal("ratchet-baseline", texts, [RATCHET_ESLINT_CONFIG_PATH]).value).toBe(1);
+  });
+});
+
+describe("a detail is one line of at most 600 characters, whatever the files hold", () => {
+  const MAP = `${SKILL}/features/counter.md`;
+
+  it("a status with a line break in it", () => {
+    const map = '---\nstatus: "dra\\nft"\n---\n';
+    expect(signal("verified-features", { [MAP]: map })).toEqual({
+      value: 0,
+      detail: `${MAP}: status is dra ft, not verified; none of 1 feature map(s) is verified by a run record`,
+    });
+  });
+
+  it("a path with a line break in it", () => {
+    const workflow = ".github/workflows/a\nb.yml";
+    expect(signalPaths([workflow])).toEqual([workflow]);
+    const lacking = signal("gate-workflows", { [workflow]: "on: push\n" });
+    expect(lacking.detail).toMatch(/^\.github\/workflows\/a b\.yml: lacks [^\r\n]+$/);
+    const found = signal("gate-workflows", { [workflow]: renderGateWorkflow({ cli: CLI }) });
+    expect(found.value).toBe(1);
+    expect(found.detail).toMatch(/ in \.github\/workflows\/a b\.yml$/);
+  });
+
+  it("a record that names a feature of 40000 blanks", () => {
+    const texts = skillTexts(SKILL, "counter");
+    const feature = `${" ".repeat(40000)}x`;
+    const record = recordText("counter", mapText("verified"), { feature });
+    const { value, detail } = signal("verified-features", {
+      ...texts,
+      [`${SKILL}/features/counter.run.json`]: record,
+    });
+    expect(value).toBe(0);
+    expect(detail).toHaveLength(600);
+    expect(detail.startsWith(`${MAP}: status verified without a run record that backs it (`)).toBe(
+      true,
+    );
+    expect(detail.endsWith("…")).toBe(true);
+  });
+
+  it("a queue with 40 enforced classes: the count is whole, the list is cut", () => {
+    const lines = Array.from({ length: 40 }, (_unused, index) =>
+      entry(`a-class-with-a-long-name-${String(index)}`, "gate:lint", index),
+    );
+    const result = signal("enforced-classes", { [QUEUE_PATH]: `${lines.join("\n")}\n` });
+    expect(result.value).toBe(40);
+    expect(result.detail).toHaveLength(600);
+    expect(result.detail).toMatch(/^\.aletha\/corrections\.jsonl: a gate:, ci: or hook: rule on /);
   });
 });

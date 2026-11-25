@@ -334,9 +334,18 @@ function stopHandlers(layout: JsonLayout, text: string): JsonObject[] {
   return Array.isArray(list) ? handlers(layout, list) : [];
 }
 
-/** The command line of an omp module, read from the `STOP_COMMAND` line `ompModule` writes. */
+/** The line `ompModule` writes the command line on; the string may hold any character but a line feed. */
+const OMP_COMMAND_LINE = /^const STOP_COMMAND = (".*");$/s;
+
+/**
+ * The command line of an omp module, read from its first `STOP_COMMAND` line. Matched by line: no
+ * TypeScript is parsed, so a line of this form inside a block comment counts too.
+ */
 function ompStopCommand(text: string): string | null {
-  const literal = /^const STOP_COMMAND = (".*");\r?$/m.exec(text)?.[1];
+  const literal = text
+    .split(/\r?\n/)
+    .map((line) => OMP_COMMAND_LINE.exec(line)?.[1])
+    .find((found) => found !== undefined);
   if (literal === undefined) return null;
   try {
     const command: unknown = JSON.parse(literal);

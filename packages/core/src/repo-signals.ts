@@ -9,7 +9,7 @@ import { CORRECTIONS_PATH, isReservedClass, parseCorrectionQueue } from "./corre
 import { GATE_CONFIG_PATH, parseGateConfig } from "./gate-config.ts";
 import { STOP_HOOK_HARNESSES, stopHookPath, stopHookWired } from "./init-hooks.ts";
 import type { StopHookHarness } from "./init-hooks.ts";
-import { noText, none, readJson, readWith, treeOf } from "./repo-signals-files.ts";
+import { noText, none, oneLine, readJson, readWith, treeOf } from "./repo-signals-files.ts";
 import type { RepoFiles, SignalResult, TextHash, Tree } from "./repo-signals-files.ts";
 import { isVerifySignalPath, verifiedFeatures } from "./repo-signals-verify.ts";
 
@@ -79,8 +79,12 @@ function hookProblem(tree: Tree, harness: StopHookHarness): string | null {
   const text = tree.text(path);
   if (text === undefined) return noText(tree, path);
   if (stopHookWired(harness, text)) return null;
-  const where = harness === "omp" ? "STOP_COMMAND line" : "stop list";
-  return `${path}: no command in its ${where} that ends with " hook stop --harness ${harness}"`;
+  if (harness === "omp") {
+    return `${path}: no STOP_COMMAND line whose string ends with " hook stop --harness omp"`;
+  }
+  const json = readJson(tree, path, (value) => value);
+  if (!json.ok) return json.detail;
+  return `${path}: no command in its stop list that ends with " hook stop --harness ${harness}"`;
 }
 
 /**
@@ -221,11 +225,21 @@ export function signalPaths(paths: readonly string[]): string[] {
   );
 }
 
+/** The longest `detail`: what a file holds (a status, a name, a message) cannot make it longer. */
+const DETAIL_MAX = 600;
+
+/** A signal's result with its detail on one line of at most `DETAIL_MAX` characters. */
+function finish({ value, detail }: SignalResult): SignalResult {
+  const line = oneLine(detail);
+  return { value, detail: line.length > DETAIL_MAX ? `${line.slice(0, DETAIL_MAX - 1)}…` : line };
+}
+
 /**
  * The five signals of the tree `files` lists. `sha256` hashes a text as the caller reads it, so a
  * file that is not valid UTF-8 does not match the hash a run record holds. Never throws for a file
  * that is missing, absent from `texts`, unreadable as its format or invalid by its schema: that
- * signal is 0 and its `detail` says why.
+ * signal is 0 and its `detail` says why. Every `detail` is one line, cut after `DETAIL_MAX`
+ * characters, also when a path or a file's content holds a line break.
  */
 export function repoSignals(
   files: RepoFiles,
@@ -233,10 +247,10 @@ export function repoSignals(
 ): Readonly<Record<RepoSignal, SignalResult>> {
   const tree = treeOf(files);
   return {
-    "verified-features": verifiedFeatures(tree, sha256),
-    "ratchet-baseline": ratchetBaseline(tree),
-    "stop-hooks": stopHooks(tree),
-    "gate-workflows": gateWorkflows(tree),
-    "enforced-classes": enforcedClasses(tree),
+    "verified-features": finish(verifiedFeatures(tree, sha256)),
+    "ratchet-baseline": finish(ratchetBaseline(tree)),
+    "stop-hooks": finish(stopHooks(tree)),
+    "gate-workflows": finish(gateWorkflows(tree)),
+    "enforced-classes": finish(enforcedClasses(tree)),
   };
 }

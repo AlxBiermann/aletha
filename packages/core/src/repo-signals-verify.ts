@@ -1,7 +1,7 @@
 // The signal `verified-features` (docs/architecture/level-signals.md): the check `aletha verify
 // lint` makes of a map marked verified against its run record (#370), on the files of one tree.
 import { readFrontmatter } from "./feature-map.ts";
-import { none, oneLine } from "./repo-signals-files.ts";
+import { none } from "./repo-signals-files.ts";
 import type { SignalResult, TextHash, Tree } from "./repo-signals-files.ts";
 import {
   verifyMapPath,
@@ -88,7 +88,7 @@ function judge(tree: Tree, feature: Feature, sha256: TextHash): Judged {
     hashes: hashesOf(tree, feature, sha256),
   });
   if (problem === null) return { map, state: "backed", why: "" };
-  const why = `status verified without a run record that backs it (${oneLine(problem)})`;
+  const why = `status verified without a run record that backs it (${problem})`;
   return { map, state: "unbacked", why };
 }
 

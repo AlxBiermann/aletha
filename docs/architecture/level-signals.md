@@ -5,6 +5,7 @@ Five criteria of the [maturity levels](maturity-levels.md) cannot be read from g
 - **A signal counts files, not settings.** Each signal is a number with one line of `detail`. On a signal, `met` means "the files are there", never "the setting is on": no signal asks GitHub, a harness or a developer's machine anything. `SIGNAL_LIMITS` holds, per signal, the one line that says what it does not show; the command prints it under the levels.
 - **Only the product's own form is recognised.** Each signal looks for exactly what the product's planner or command writes. A repository that reaches the same effect another way (a wrapper script, a hand-written workflow, a hook that calls its own launcher) is not counted, and `detail` says what was looked for and in which file.
 - **Pure.** `repoSignals(files, sha256)` takes `RepoFiles`: `paths`, the repo-relative paths of the regular files of one tree (a commit), and `texts`, the text of the files the signals read. `signalPaths(paths)` names those files, so the caller loads only them. `sha256` is the caller's hash of a text, because core imports no `node:` module. Nothing throws for a file that is missing, absent from `texts`, no JSON or invalid by its schema: that signal is 0 and its `detail` names the file and the first problem.
+- **One line.** Every `detail` is one line of at most 600 characters, also when a path or a file's content holds a line break or is very long: line breaks become blanks and a longer line is cut and ends with `…`. The `value` is never cut.
 
 ## The five signals
 
@@ -35,8 +36,8 @@ Five criteria of the [maturity levels](maturity-levels.md) cannot be read from g
 
 - **Counts** the harnesses of `STOP_HOOK_HARNESSES` whose hook file holds the stop command as `planStopHook` writes it ([init-hooks.md](init-hooks.md)). Two functions beside the planner in `packages/core/src/init-hooks.ts` keep the file layouts in one place: `stopHookPath(harness)` and `stopHookWired(harness, text)`. Wired means: for Claude Code, Cursor and Codex a handler in the file's stop list (`hooks.Stop` or `hooks.stop`, a matcher group around it where the harness has groups) whose `command` ends with ` hook stop --harness <harness>`; for omp a line `const STOP_COMMAND = "…";` in `.omp/hooks/pre/aletha.ts` whose string ends so. What starts the command line (the CLI) is not judged.
 - **Shows:** the repository carries a hook file that makes that harness call `aletha hook stop` when a session ends.
-- **Does not show:** that anyone uses that harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate. A handler's `timeout` is not judged either: one below the gate's budget counts.
-- **Not counted:** a stop hook that runs another command; the command under another event (`PreToolUse`); a file that is no JSON object (one with a comment too); the command for another harness; a Cursor file without `version`, which `planStopHook` would still change.
+- **Does not show:** that anyone uses that harness, that it loads project hooks on a developer's machine (trust prompts, hooks switched off), that the command resolves there, or that a session was ever held by the gate. A handler's `timeout` is not judged either: one below the gate's budget counts. The omp module is matched by its first `STOP_COMMAND` line and no TypeScript is parsed, so that line counts also where it is inside a block comment or the module never uses the constant.
+- **Not counted:** a stop hook that runs another command; the command under another event (`PreToolUse`); a file that is no JSON object (for text that is no JSON at all, one with a comment too, `detail` says `not valid JSON`); the command for another harness; a Cursor file without `version`, which `planStopHook` would still change.
 
 ### `gate-workflows`
 
@@ -54,7 +55,7 @@ Five criteria of the [maturity levels](maturity-levels.md) cannot be read from g
 
 ## This repository, measured
 
-The signals read over this repository's tree at `e3e8f14` (2736 files, 76 of them read) give 0, 0, 0, 0 and 5:
+The signals read over this repository's tree at `e3e8f14` (2735 regular files, 76 of them read) give 0, 0, 0, 0 and 5:
 
 | Signal              | Value | What `detail` names, and why                                                                                                               |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |

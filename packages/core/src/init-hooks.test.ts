@@ -394,6 +394,18 @@ describe("stopHookWired: omp", () => {
     expect(stopHookWired("omp", plan("omp", null, 'node "C:\\tools\\aletha.mjs"'))).toBe(true);
   });
 
+  it("is true when the CLI holds a Unicode line separator, which the planner accepts", () => {
+    for (const cli of ["npx\u2028aletha", "npx\u2029aletha"]) {
+      expect(stopHookWired("omp", plan("omp", null, cli))).toBe(true);
+    }
+  });
+
+  it("reads the first STOP_COMMAND line only", () => {
+    const other = 'const STOP_COMMAND = "node tools/hooks/stop.mjs --harness omp";';
+    expect(stopHookWired("omp", `${other}\n${planned}`)).toBe(false);
+    expect(stopHookWired("omp", `${planned}${other}\n`)).toBe(true);
+  });
+
   it.each([
     ["another command", 'const STOP_COMMAND = "node tools/hooks/stop.mjs --harness omp";'],
     ["another harness's command", 'const STOP_COMMAND = "npx aletha hook stop --harness claude";'],

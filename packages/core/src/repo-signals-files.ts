@@ -48,9 +48,16 @@ export function noText(tree: Tree, path: string): string {
   return tree.has(path) ? `${path}: its text was not read` : `${path}: missing`;
 }
 
-/** `text` on one line: every line break and the blanks around it become one blank. */
+/**
+ * `text` on one line: its lines without the blanks around them, joined by one blank. Linear in the
+ * text's length, whatever it holds.
+ */
 export function oneLine(text: string): string {
-  return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ").trim();
+  return text
+    .split(/[\r\n\u2028\u2029]/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .join(" ");
 }
 
 function messageOf(error: unknown): string {
@@ -72,7 +79,7 @@ export function readJson<T>(tree: Tree, path: string, parse: (input: unknown) =>
   try {
     input = JSON.parse(text);
   } catch (error) {
-    return { ok: false, detail: `${path}: not valid JSON (${oneLine(messageOf(error))})` };
+    return { ok: false, detail: `${path}: not valid JSON (${messageOf(error)})` };
   }
   return readWith(path, () => parse(input));
 }
@@ -83,6 +90,6 @@ export function readWith<T>(path: string, parse: () => T): Parsed<T> {
     return { ok: true, value: parse() };
   } catch (error) {
     const [first = ""] = messageOf(error).split("\n");
-    return { ok: false, detail: `${path}: invalid: ${oneLine(first)}` };
+    return { ok: false, detail: `${path}: invalid: ${first}` };
   }
 }
