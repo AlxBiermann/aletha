@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "issue": 488,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Without any fixture install the test passes",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/488/P1.txt",
+      "sourceHash": "ddd3925e4413dbe2a6490b5ba454496f0c8f8ebe22a42386bb987fa121667ce3",
+      "changeHash": "7bb8524fb9d1c3484d0095ca1075f2818f4a5ca173d1c9a31a1ef735acc6439c"
+    },
+    {
+      "id": "P2",
+      "claim": "With an install and build output present in every reference fixture the test passes",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'for f in electron next vite-react; do mkdir -p fixtures/reference/$f/node_modules/marker fixtures/reference/$f/.next fixtures/reference/$f/dist; done && pnpm exec vitest run --config vitest.config.ts packages/cli/src/init/gate-plan.test.ts'",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/488/P2.txt",
+      "sourceHash": "ddd3925e4413dbe2a6490b5ba454496f0c8f8ebe22a42386bb987fa121667ce3",
+      "changeHash": "7bb8524fb9d1c3484d0095ca1075f2818f4a5ca173d1c9a31a1ef735acc6439c"
+    },
+    {
+      "id": "P3",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/488/P3.txt",
+      "sourceHash": "ddd3925e4413dbe2a6490b5ba454496f0c8f8ebe22a42386bb987fa121667ce3",
+      "changeHash": "7bb8524fb9d1c3484d0095ca1075f2818f4a5ca173d1c9a31a1ef735acc6439c"
+    }
+  ]
+}
