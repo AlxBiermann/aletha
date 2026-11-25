@@ -10,8 +10,8 @@
       "expectOutput": "^attached: <endpoint> \\(session <session>\\)$[^]*^drive web: the app at <endpoint> opened no window within 1 s$[^]*^drive web: <origin> is not a DevTools endpoint: GET /json/version answered 404; pass the port the app was started with \\(--remote-debugging-port\\)$[^]*^drive web: nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/457/P1.txt",
-      "sourceHash": "1154942a616918510f6b1ad81427eab39582d61278d54d58a2a3beaad69d3a4b",
-      "changeHash": "6e25476709b23428bc6141c54eb12f8c347c044fb6206d82f4144989b4382bba"
+      "sourceHash": "00209b2abb0fc3a9d53a14e46a2f73d9af8be89448ca9499cbc966e991f10c7b",
+      "changeHash": "0de9eb8b1c28dc3bef1673e79f0931c0e79813a6294883121fdaab042d6b1365"
     },
     {
       "id": "P2",
@@ -21,8 +21,8 @@
       "expectOutput": "Tests +[1-9][0-9]* passed",
       "exitCode": 0,
       "transcript": ".aletha/evidence/457/P2.txt",
-      "sourceHash": "1154942a616918510f6b1ad81427eab39582d61278d54d58a2a3beaad69d3a4b",
-      "changeHash": "6e25476709b23428bc6141c54eb12f8c347c044fb6206d82f4144989b4382bba"
+      "sourceHash": "00209b2abb0fc3a9d53a14e46a2f73d9af8be89448ca9499cbc966e991f10c7b",
+      "changeHash": "0de9eb8b1c28dc3bef1673e79f0931c0e79813a6294883121fdaab042d6b1365"
     },
     {
       "id": "P3",
@@ -32,8 +32,8 @@
       "expectOutput": "^drive web: attach takes a loopback endpoint such as http://127\\.0\\.0\\.1:9222, got \"http://example\\.com:9222\"$",
       "exitCode": 1,
       "transcript": ".aletha/evidence/457/P3.txt",
-      "sourceHash": "1154942a616918510f6b1ad81427eab39582d61278d54d58a2a3beaad69d3a4b",
-      "changeHash": "6e25476709b23428bc6141c54eb12f8c347c044fb6206d82f4144989b4382bba"
+      "sourceHash": "00209b2abb0fc3a9d53a14e46a2f73d9af8be89448ca9499cbc966e991f10c7b",
+      "changeHash": "0de9eb8b1c28dc3bef1673e79f0931c0e79813a6294883121fdaab042d6b1365"
     }
   ]
 }
