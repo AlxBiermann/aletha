@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "issue": 373,
+  "reviewer": "omp task (Review373, round 2: Review373R2)",
+  "changedHash": "c6497b4f48e6ba82f6eec76d51ec4c4f21a229d0908078658efdddd64f5f3ccf",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/drivers/counter.mjs",
+      "line": 21,
+      "summary": "The recorded `counter` and `todos` runs \"prove\" the bullet \"lives in the page only: a newly loaded page starts at 0 / empty\" with a second `open`, which starts an empty browser profile and so would also pass if the state were kept in `localStorage`. `next.md:85` and #372's `web.md` both say this proves nothing, and the counter gotcha \"the page a user gets in another window\" is false. Fix: regenerate so the bullet is dropped to `Gotchas` or the feature stays a draft, and re-record. (also `drivers/todos.mjs:58`, `features/counter.md:16,36`, `features/todos.md:19`)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".aletha/evidence/373/summary.md",
+      "line": 27,
+      "summary": "The ticket says a gap in the generator's `SKILL.md` / `web.md` means wait for #372 to merge, merge `main` and generate again from step 1. The summary names four such gaps, yet the skill was not regenerated; two were settled from the CLI's source instead. Once #372 merges, the committed skill breaks the generator's own rules: framework in the name, a second `open` as proof, no `ctx.fail` at the undrivable step, `Cleanup` silent on the growing output directory. Fix: after #372 merges, merge `main`, regenerate from step 1, re-record, and update `summary.md` and the docs bullet. (also `SKILL.md:2` of the generated skill)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/373/summary.md",
+      "line": 27,
+      "summary": "The summary says counter and todos \"got a second `open` that asserts the fresh page\" as if that satisfied \"a driver asserts every bullet under `Sub-features`\", which finding 1 shows it does not. Fix: say the bullet is unproven, or remove the claim after regenerating.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/next.md",
+      "line": 46,
+      "summary": "\"The package manager passes them through to a `start` script\" holds for pnpm and yarn only; `npm run start -H 127.0.0.1 -p 0` gives the options to npm. The copyable snippet at line 63 is pnpm-specific without saying so. Fix: say npm needs `--` before the options and that the snippet's command follows the lockfile's package manager.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/app.mjs",
+      "line": 15,
+      "summary": "`newest()` compares only file modification times, so a deleted or renamed source file (for example `git mv` of `route.js`, which keeps its time) leaves a stale build that `doctor` accepts. Fix: have `next.md` tell `doctor` to include each folder's own modification time, then regenerate. (source: `next.md:24`)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/next.md",
+      "line": 85,
+      "summary": "The bullet on a second `open`, the empty profile and \"no action reloads a page\" describes `aletha drive web`, not Next.js. That is `web.md`'s subject, #372 now states it there, and the ticket limits `next.md` to \"what only Next.js needs\". Fix: cut it down to the Next.js part (server default before the effect runs) and point to `web.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/drivers/todos.mjs",
+      "line": 28,
+      "summary": "The spaces-only step asserts a message that is already on the page from the step before. The map's own gotcha admits a snapshot cannot show the field held spaces, so \"spaces only … shows the message\" would pass on an untouched page. Fix: drive the spaces case from a state where the message is gone (after the first add) and assert it reappears with the list unchanged.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/drivers/todos.mjs",
+      "line": 25,
+      "summary": "`includes: [\"alert [\"` is vacuous, because every page holds the route announcer's `alert`. It also contradicts the map's own gotcha (`todos.md:39`) and `web.md`'s rule against strings that span a ref. Fix: drop it and assert only the message text.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/features/health.md",
+      "line": 14,
+      "summary": "The bullet \"rendered on the server for every request\" is not asserted: two identical GETs pass for a prerendered route as well. `includes: [\"405 \"]` is unanchored, and the gotcha's \"no content type and an empty body\" is unasserted. Fix: move the rendering claim to `Gotchas` and assert the whole POST line (`405 null` plus an empty body).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/drivers/dark-mode.mjs",
+      "line": 21,
+      "summary": "The driver presses a key its own map says does nothing, instead of failing with a message naming the missing action. Its final snapshot would also race the effect that applies the stored setting (`dark-mode.md:45`, `next.md:81`), and \"turns the page dark\" is asserted only through the checkbox. Fix on regeneration: `ctx.fail` naming the missing reload, and the snapshot loop for the stored state.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/next/verify-next-reference-app/SKILL.md",
+      "line": 15,
+      "summary": "\"The only switch for Next.js' telemetry\" / \"nothing else turns its telemetry off\" overstates: `next telemetry disable` (per-machine setting) also exists. `next.md:36` has the correct wording (\"no key in `next.config.*`\"); use it. (also `app.mjs:7`)",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/373/summary.md",
+      "line": null,
+      "summary": "The summary says the skill may be stale if #372 changes `SKILL.md` or `web.md` before merging, but gives the owner no way to check this; add to `Untested until merge` the exact command, `git diff fa5627b main -- packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md packages/cli/src/verify-skill/template/create-verification-skill/references/web.md packages/cli/src/verify-skill/template/create-verification-skill/references/no-driver.md` must print nothing after both merges, otherwise generate again from step 1.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/373/summary.md",
+      "line": null,
+      "summary": "The risk \"One sentence of the generator still does not fit\" quotes the sentence without its ending \"(through its package manager, or by path)\", which is on `main` and on #372 and covers the absolute-path call that was used; quote it whole or drop the bullet.",
+      "resolution": "fixed"
+    }
+  ]
+}
