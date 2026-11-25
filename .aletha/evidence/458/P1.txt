@@ -1,0 +1,18 @@
+2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 158 changes
+level 0 Verified: 1 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [met] first PR with evidence merged: evidence_changes 157 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 1 of 3 criteria met
+  [met] evidence share ≥ 90 %: evidence_share 0.9937 (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why

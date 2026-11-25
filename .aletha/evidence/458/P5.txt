@@ -1,0 +1,132 @@
+## a reverted change: met, open and unmeasured criteria each with the value, no level reached, the demotion rule triggered; exit 0
+$ aletha level --until 2026-11-06   (cwd: temp copy)
+2026-11-06: 30 days, 2026-10-08 to 2026-11-06, 3 changes
+level 0 Verified: 1 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 0 of 3 criteria met
+  [open] evidence share ≥ 90 %: evidence_share 0.6667 (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [open] revert rate ≤ 2 % over 30 days: revert_rate 0.3333 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: triggered (revert_rate 0.3333 > 0.02; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why
+exit 0
+ok
+
+## the day of the re-land: the revert rate is met again and the rule is not triggered
+$ aletha level --until 2026-11-07   (cwd: temp copy)
+2026-11-07: 30 days, 2026-10-09 to 2026-11-07, 3 changes
+level 0 Verified: 1 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [met] first PR with evidence merged: evidence_changes 2 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 0 of 3 criteria met
+  [open] evidence share ≥ 90 %: evidence_share 0.6667 (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why
+exit 0
+ok
+
+## --window 1 on a day without changes: the count is open at 0, the rates are empty
+$ aletha level --until 2026-11-08 --window 1   (cwd: temp copy)
+2026-11-08: 1 day, 2026-11-08 to 2026-11-08, 0 changes
+level 0 Verified: 0 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [open] first PR with evidence merged: evidence_changes 0 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 0 of 3 criteria met
+  [not measured] evidence share ≥ 90 %: evidence_share is empty (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 0 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [not measured] revert rate ≤ 2 % over 30 days: revert_rate is empty (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate not measured; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why
+exit 0
+ok
+
+## --github --window 2: the snapshot's line first, the flake rate open at 0.2857, the demotion rule triggered by it
+$ aletha level --until 2026-11-02 --github github.json --window 2   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+
+2026-11-02: 2 days, 2026-11-01 to 2026-11-02, 1 change
+level 0 Verified: 1 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 1 of 3 criteria met
+  [met] evidence share ≥ 90 %: evidence_share 1.0000 (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [open] flake rate < 2 %: flake_rate 0.2857 (needs < 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: triggered (revert_rate 0.0000; flake_rate 0.2857 > 0.02)
+exit 0
+ok
+
+## --github with the table's 30-day window, which starts before the snapshot: the flake rate is empty
+$ aletha level --until 2026-11-02 --github github.json   (cwd: temp copy)
+github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-05T12:00:00Z; not compared: no GitHub origin remote
+
+2026-11-02: 30 days, 2026-10-04 to 2026-11-02, 1 change
+level 0 Verified: 1 of 2 criteria met
+  [not measured] the verify skill ran end to end: no measurement defined
+  [met] first PR with evidence merged: evidence_changes 1 (needs >= 1)
+level 1 Guarded: 0 of 3 criteria met
+  [not measured] presets in baseline mode: no measurement defined
+  [not measured] stop gate active: no measurement defined
+  [not measured] required checks active: no measurement defined
+level 2 Proven: 1 of 3 criteria met
+  [met] evidence share ≥ 90 %: evidence_share 1.0000 (needs >= 0.9)
+  [not measured] ≥ 1 correction class enforced as a check: no measurement defined
+  [not measured] flake rate < 2 %: flake_rate is empty (needs < 0.02)
+level 3 Parallel: 1 of 1 criteria met; unlocks auto-merge on a path allowlist, parallel agents
+  [met] revert rate ≤ 2 % over 30 days: revert_rate 0.0000 (needs <= 0.02)
+level 4 Factory: no criteria defined; unlocks signal automations, release fuzzing
+reached: none (level 0 is open)
+demotion to level 2: not triggered (revert_rate 0.0000; flake_rate not measured)
+empty columns: `aletha metrics summary` with the same options says why
+exit 0
+ok
+
+## an impossible date is refused with the reader's line, naming the option
+$ aletha level --until 2026-02-30   (cwd: temp copy)
+metrics summary: --until must be a real date YYYY-MM-DD from 1970-01-01 on, got "2026-02-30"
+exit 1
+ok
+
+## a --github file that does not exist is refused, naming the file and the fix
+$ aletha level --github missing.json   (cwd: temp copy)
+metrics summary: cannot read --github missing.json: no such file
+fix: write it with `aletha metrics fetch --since <YYYY-MM-DD> --out missing.json`
+exit 1
+ok
+
+drive level: ok
