@@ -51,6 +51,39 @@ share one implementation: `lintMarkdownContract` in `core/src/feature-map.ts` ta
 schema, the required sections and the file kind. A path that is no folder with a `SKILL.md` is
 refused with one line `verify lint: cannot read <dir>: <reason>`.
 
+## `aletha verify new`
+
+`aletha verify new <app> [--root <dir>]` (#351) writes the skeleton the generator skill starts
+from, `<root>/.agents/skills/verify-<app>/`, and prints
+`created: .agents/skills/verify-<app> (<n> files)`. The files are data, not code: the folder
+`cli/src/verify-skill/template/verify-app/` next to the command's source (`new.ts`), copied file
+by file with every `<app>` replaced by the name. A template file that would be code in this repo
+is stored with `.txt` appended (`app.mjs.txt`) and written without it: to the gate's `dead-code`
+check an `app.mjs` under `packages/` that no entry point reaches is an unused file. The command
+adds the empty `drivers/` itself, since git keeps no empty folder.
+
+The skeleton holds `SKILL.md` (`name: verify-<app>`, a placeholder `description`, the six sections
+with one angle-bracket placeholder line each and, in inline code, the commands that are the same
+in every repo), `app.mjs` (its `doctor` and `launch` fail with
+`app.mjs is not written yet: write doctor and launch for this app`) and `features/README.md`: the
+map format, the sentence that the folder is the list, `aletha verify list`, the rule that only
+`aletha verify drive <id> --record` sets `verified`, and "Adding a feature". That README comes
+from the CLI and not from a model, so every repo gets the shape of #294: no table and no line per
+feature, which is what made each new map a merge conflict here.
+
+It is a draft on purpose. `verify lint` on the fresh skeleton exits 1 with the missing feature map
+and one placeholder finding for the description and each section: the list of what the generator
+still has to write. It writes no map and no run record, so nothing can be `verified` before a
+recorded drive; once the placeholders are written out and a map with `status: draft` and its
+driver are added, `verify lint` passes with `0 verified` and `--require-verified` refuses it.
+
+Refusals, one line `verify new: <reason>` each, exit 1, checked before anything is written: an
+`<app>` that is not kebab-case or makes `verify-<app>` longer than a skill name may be (64); a
+`--root` that is no folder; an existing `.agents/skills/verify-<app>` (a broken symlink too); a
+template folder that is missing or empty. The last is what the bundle `tools/vendor/aletha.mjs`
+answers: it does not carry the template, and shipping templates is the publishable build's job
+(#30).
+
 ## `aletha verify doctor|list|drive <feature>`: the runner
 
 The CLI runs a skill; a generated skill has no runner of its own and never prints its own verdict.
