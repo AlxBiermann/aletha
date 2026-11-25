@@ -1,0 +1,1 @@
+installed: .agents/skills/create-verification-skill (3 files)

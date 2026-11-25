@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 371,
+  "reviewer": "omp task (Review371, round 2: Review371R2)",
+  "changedHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 107,
+      "summary": "The text states as fact that \"the repository keeps `.aletha/.cache/` out of git\", but nothing on this branch writes that ignore rule in a user's repository (only this repo's own `.gitignore` has it), so screenshots, videos, traces, `console-*.log` and `cli.config.json` land untracked in the user's tree; replace the claim with a step that checks for `.aletha/.cache/` in `.gitignore` and adds it before the first drive, and have the generated `Evidence` section say so.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 208,
+      "summary": "\"Never write `status` by hand\" contradicts line 164 (and `references/no-driver.md` line 45), which tell the agent to write `status: draft` into each new map, and makes the same claim in `summary.md` and `docs/architecture/verify-skill.md` inaccurate; narrow it to \"never write `status: verified`, and never change `status` after creating the map\" in all three places.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 4,
+      "summary": "\"How to attach is in that framework's reference\" points at a file the folder does not hold (`references/electron.md` comes with #374) and at an `attach` action this branch's `aletha drive web` does not have, so an agent on a Chromium-based desktop app has no instruction; add the rule (here and at `SKILL.md` line 57) that without such a reference the surface is handled by `references/no-driver.md`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 105,
+      "summary": "`timeout` of `ctx.start` appears without unit or default, and the run budget is never mentioned, although `ready` is awaited 60 s by default and a whole run is killed after 300 s unless `--timeout <seconds>` is passed; state both defaults and the option, since `Launch` asks how long a first start takes and a slow start otherwise fails without the text explaining why.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/371/summary.md",
+      "line": null,
+      "summary": "The evidence folder holds `P1.txt` to `P9.txt` but no `P10.txt` (`pnpm gate --phase static`), so that criterion is unproven at `9be03ac`; run it through the evidence command before shipping.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 163,
+      "summary": "`last_verified` is described as \"the day you write the map\", while the map format in the fixture `features/README.md` defines it as the date of the last passing drive; say it is a required placeholder date that `--record` overwrites.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/install.ts",
+      "line": 96,
+      "summary": "Every thrown error is reported as `cannot write .agents/skills/create-verification-skill: …`, including an unreadable template file (the case the rollback test provokes), which misnames the cause; word it neutrally (\"cannot install …\") or distinguish read from write.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/install.ts",
+      "line": 61,
+      "summary": "A `--root` that exists but is a file is refused as \"no such folder\" (where `target.ts` says \"not a folder\"), and line 70 says \"remove the folder\" when the existing entry is a file or link; align the wording with `target.ts` and say \"remove it\".",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/install.test.ts",
+      "line": 175,
+      "summary": "The rollback test returns early as the superuser and is then reported as passed although it checked nothing (checklist item 7); use `it.skipIf(userInfo().uid === 0)` so the run shows it as skipped.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": ".agents/skills/verify-aletha/drivers/verify-install.mjs",
+      "line": 68,
+      "summary": "When `SKILL.md` names no reference file at all (`named.length === 0`), the failure reads \"names reference files the template lacks:\" with an empty list; give that case its own message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 108,
+      "summary": "`git check-ignore -q` exits 128 outside a git repository, which \"Otherwise add the line\" treats like \"not ignored\"; say exit 1 means not ignored and anything else means no git repository, so there is nothing to add.",
+      "resolution": "wontfix: optional nit about an app that is not in a git repository; noted in summary.md for #372, which owns references/web.md and generates from it next"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 224,
+      "summary": "`web.md` tells the agent to name the `.gitignore` change in the hand-over, but the \"Hand over\" list in step 5 and the commit in step 4.6 do not mention it; add one bullet for changes made outside the skill folder and include `.gitignore` in the commit.",
+      "resolution": "wontfix: optional nit; web.md already tells the agent to name the change in the hand-over; noted in summary.md for #372, which owns SKILL.md's general text"
+    }
+  ]
+}

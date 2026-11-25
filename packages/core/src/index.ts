@@ -156,6 +156,10 @@ export {
   planCheck,
 } from "./gate-config.ts";
 export type { GateCheck, GateConfig, GatePhase, PlanContext, ResultLine } from "./gate-config.ts";
+export { GATE_GROUPS, gateGroupName, groupConclusion } from "./gate-group.ts";
+export type { GateGroup, GroupConclusion, MemberStatus } from "./gate-group.ts";
+export { GateResultError, buildGateResult, parseGateResult } from "./gate-result.ts";
+export type { CheckOutcome, GateResult, GateResultInput } from "./gate-result.ts";
 export {
   GITHUB_SNAPSHOT_PATH,
   GithubSnapshotError,

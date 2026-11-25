@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { GateConfigError, parseGateConfig } from "@aletha/core";
@@ -22,16 +23,26 @@ function invalidConfig(configPath: string, problems: readonly string[]): GateRef
   );
 }
 
+/** A gate config as read: the parsed config and the sha256, in hex, of the bytes it was parsed from. */
+export interface GateConfigFile {
+  readonly config: GateConfig;
+  readonly sha256: string;
+}
+
 /**
  * Reads and validates the gate config at `configPath`, resolved against `judge`: the caller's
  * working directory, never the tree a `--root` run judges. The one reader of the config, for
  * `gate run` and `hook stop` alike. Refuses (`GateRefusal`) a missing, unreadable, non-JSON or
- * invalid file.
+ * invalid file. The digest is of the bytes this call parsed, so it names the config a run was
+ * judged with also when the file changes afterwards.
  */
-export function readGateConfig(configPath: string, judge: string): GateConfig {
+export function readGateConfigFile(configPath: string, judge: string): GateConfigFile {
   let input: unknown;
+  let sha256: string;
   try {
-    input = JSON.parse(readFileSync(resolve(judge, configPath), "utf8"));
+    const bytes = readFileSync(resolve(judge, configPath));
+    sha256 = createHash("sha256").update(bytes).digest("hex");
+    input = JSON.parse(bytes.toString("utf8"));
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       throw new GateRefusal(`gate: no config at ${configPath}; create it or pass --config`);
@@ -39,9 +50,14 @@ export function readGateConfig(configPath: string, judge: string): GateConfig {
     throw invalidConfig(configPath, [error instanceof Error ? error.message : String(error)]);
   }
   try {
-    return parseGateConfig(input);
+    return { config: parseGateConfig(input), sha256 };
   } catch (error) {
     if (!(error instanceof GateConfigError)) throw error;
     throw invalidConfig(configPath, error.issues);
   }
+}
+
+/** The parsed config of `readGateConfigFile`, for a caller that needs no digest (`hook stop`). */
+export function readGateConfig(configPath: string, judge: string): GateConfig {
+  return readGateConfigFile(configPath, judge).config;
 }
