@@ -147,6 +147,16 @@ export class GithubApi {
     return this.#mapped(call, () => parse(json));
   }
 
+  /**
+   * POSTs `body` as JSON to the REST `url` and maps the response's JSON with `parse`. Sent once:
+   * a redirect is refused and nothing is retried, since a POST sent twice creates twice.
+   */
+  async post<T>(url: URL, body: object, parse: (json: unknown) => T): Promise<T> {
+    const { response, call } = await this.#send("POST", url, JSON.stringify(body));
+    const json = await this.#read(response, call);
+    return this.#mapped(call, () => parse(json));
+  }
+
   /** Throws a `GithubFailure` of `lines`, each after the command's name. */
   #refuse(...lines: string[]): never {
     throw new GithubFailure(lines.map((line) => `${this.#options.command}: ${line}`));

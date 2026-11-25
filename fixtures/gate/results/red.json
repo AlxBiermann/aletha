@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "head": "1111111111111111111111111111111111111111",
+  "config": {
+    "path": ".aletha/gate.json",
+    "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "green": false,
+  "checks": [
+    { "id": "format", "status": "pass", "seconds": 0.5 },
+    { "id": "lint", "status": "pass", "seconds": 0.5, "group": "guardrails" },
+    { "id": "ratchet", "status": "pass", "seconds": 0.5, "group": "guardrails" },
+    {
+      "id": "proofs",
+      "status": "fail",
+      "seconds": 1.25,
+      "group": "evidence",
+      "lines": ["P1: stale", "fix: run the proofs again"]
+    }
+  ],
+  "groups": [
+    {
+      "group": "guardrails",
+      "name": "aletha/guardrails",
+      "conclusion": "success",
+      "checks": ["lint", "ratchet"],
+      "missing": []
+    },
+    {
+      "group": "evidence",
+      "name": "aletha/evidence",
+      "conclusion": "failure",
+      "checks": ["proofs"],
+      "missing": []
+    },
+    {
+      "group": "feature-map",
+      "name": "aletha/feature-map",
+      "conclusion": "neutral",
+      "checks": [],
+      "missing": []
+    }
+  ]
+}
