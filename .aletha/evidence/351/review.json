@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issue": 351,
+  "reviewer": "omp task (Ticket351.Review351, then Ticket351.Review351R2)",
+  "changedHash": "8254ffde8ffe8059ffad6b1562e48218af878d9c28de0cf41aded86beaedb87f",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/new.ts",
+      "line": 64,
+      "summary": "When `<root>/.agents` (or `.agents/skills`) is a file, `lstatSync` throws ENOTDIR and the command dies with a Node stack trace instead of the one-line `verify new: <reason>` refusal the doc promises; catch the error (or stat the parents) and refuse with one line.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/new.ts",
+      "line": 89,
+      "summary": "A failing `mkdirSync`/`writeFileSync` (EACCES on a read-only `.agents/skills` reproduced; ENOSPC likewise) throws an uncaught stack trace, and a failure after the first file leaves a partial `verify-<app>` folder that the rerun refuses as \"already exists\"; wrap the write loop, remove the folder the command created on failure, and print `verify new: cannot write <path>: <reason>`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/new.test.ts",
+      "line": 213,
+      "summary": "The `files.size === 0` branch of `plan` (template folder exists but is empty, which the doc lists as a refusal) has no rejecting test; add a case that passes an empty folder to `newCommand` and asserts the `no template at` line and that nothing is written.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/new.ts",
+      "line": 44,
+      "summary": "`readTemplate` strips `.txt` from every template file, so a later template file that really is a `.txt` would be silently renamed; strip the suffix only when what remains ends in a code extension (`.js`, `.mjs`, `.ts`), or record the rule in a test.",
+      "resolution": "wontfix: the rule is deliberate and simple (a stored `.txt` suffix is always dropped), written down in the feature map's Gotchas and the architecture section, and the template test pins the stored names."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/new.ts",
+      "line": 53,
+      "summary": "`verify new verify-x` is accepted and creates `.agents/skills/verify-verify-x`; refuse an `<app>` that starts with `verify-`, or say in the argument's help that the prefix is added.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/verify-skill.md",
+      "line": 315,
+      "summary": "The older sentence \"#351's `aletha verify new` writes every map with `status: draft`\" contradicts the new section (the command writes no map); the summary discloses it and the ticket forbids touching that paragraph, so correct it in the follow-up ticket (#371 or the generator).",
+      "resolution": "wontfix: the ticket forbids changing other paragraphs of that shared file; the sentence is disclosed in summary.md under Risks and deviations for the orchestrator to decide."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/new.ts",
+      "line": 121,
+      "summary": "The catch also wraps `plan`, so an error while reading (an unreadable template file, EACCES on `--root`) is printed as `cannot write .agents/skills/verify-<app>` although nothing was being written; catch only around `write` plus the target `lstat`, or word the line neutrally (for example `verify new: <reason>`).",
+      "resolution": "wontfix: the reason that follows is the system's message, which names the call and the path that failed, so the line still says what to fix; the skeleton was not written either way."
+    }
+  ]
+}

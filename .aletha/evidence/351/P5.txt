@@ -1,0 +1,1 @@
+verify new: .agents/skills/verify-demo already exists; nothing written (remove the folder or pick another name)
