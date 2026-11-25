@@ -19,7 +19,8 @@ none
 
 ## Risks and deviations
 
-- Scope gained one file after `start`: `packages/cli/src/policy/policy-cases.test.ts`. The test that Stage 0's reader accepts the planned policy lives there, because a core test may not read files or import `tools/`. The issue's Scope was edited; no criterion changed.
+- Criterion P5 changed after `start` (a review finding): its two temp files now live in a `mktemp -d` directory instead of fixed names in the shared temp directory, so two runs at once cannot collide. Same command otherwise, same expected output.
+- Scope gained one file after `start`: `packages/cli/src/policy/policy-cases.test.ts`. The test that Stage 0's reader accepts the planned policy lives there, because a core test may not read files or import `tools/`. The issue's Scope was edited for it.
 - `fixtures/hook/repo/.aletha/policy.json` keeps its invented override. The ticket does not ask to remove it, the file is outside Scope, and the vendored bundle would refuse that fixture without it until the next promote.
 - The vendored bundle `tools/vendor/aletha.mjs` keeps the stricter rule until the next promote, as the ticket says: until then it refuses a policy with auto-merge off and no override.
 - `docs/architecture/init.md` still calls the `initialPolicy` planner "not built yet"; that file is outside this ticket's Scope.

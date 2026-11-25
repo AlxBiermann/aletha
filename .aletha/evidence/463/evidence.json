@@ -49,7 +49,7 @@
     {
       "id": "P5",
       "claim": "The planned policy sends a hook file, the gate config and an instruction file to a human, and leaves source alone",
-      "command": "node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; console.log(JSON.stringify(initialPolicy({ repo: \"acme/shop\" })));' > \"${TMPDIR:-/tmp}/aletha-init-policy.json\"; printf '%s\\n' .claude/settings.json .aletha/gate.json docs/AGENTS.md src/app.ts > \"${TMPDIR:-/tmp}/aletha-init-files.txt\"; node packages/cli/src/bin.ts gate protected-paths --files-from \"${TMPDIR:-/tmp}/aletha-init-files.txt\" --policy \"${TMPDIR:-/tmp}/aletha-init-policy.json\"; code=$?; rm -f \"${TMPDIR:-/tmp}/aletha-init-policy.json\" \"${TMPDIR:-/tmp}/aletha-init-files.txt\"; exit $code",
+      "command": "dir=$(mktemp -d); node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; console.log(JSON.stringify(initialPolicy({ repo: \"acme/shop\" })));' > \"$dir/policy.json\"; printf '%s\\n' .claude/settings.json .aletha/gate.json docs/AGENTS.md src/app.ts > \"$dir/files.txt\"; node packages/cli/src/bin.ts gate protected-paths --files-from \"$dir/files.txt\" --policy \"$dir/policy.json\"; code=$?; rm -rf \"$dir\"; exit $code",
       "expectExit": 1,
       "expectOutput": "^\\.claude/settings\\.json ← \\.claude/\\*\\*\\n\\.aletha/gate\\.json ← \\.aletha/gate\\.json\\ndocs/AGENTS\\.md ← \\*\\*/AGENTS\\.md$",
       "exitCode": 1,
@@ -76,6 +76,16 @@
       "expectOutput": "^drive evidence: ok$",
       "exitCode": 0,
       "transcript": ".aletha/evidence/463/P7.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P8.txt",
       "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
       "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
     }
