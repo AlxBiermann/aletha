@@ -105,6 +105,11 @@ function reasonOf(error: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+/** Drops a body nobody reads; one that has already failed changes nothing for the caller. */
+async function discard(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
+}
+
 /**
  * The GitHub REST and GraphQL calls of one command, one at a time. The token goes only to the
  * origin of `base`: a redirect or a next page on another origin is refused before anything is
@@ -204,7 +209,7 @@ export class GithubApi {
         redirect: "manual",
       });
       if (response.status < 300 || response.status > 399) return { response, call };
-      await response.body?.cancel();
+      await discard(response);
       url = this.#redirect(response, url, call, method === "GET" && hops < MAX_REDIRECTS);
     }
   }
@@ -247,18 +252,33 @@ export class GithubApi {
     };
   }
 
+  /** Refuses an answer with `first`, then the access the caller needs on 401 and 403. */
+  #refuseAnswer(response: Response, first: string): never {
+    const denied = response.status === 401 || response.status === 403;
+    return this.#refuse(first, ...(denied ? [this.#options.access] : []));
+  }
+
   /** The body of `response`; a connection that ends while it is read is a refusal naming the call. */
   async #body(response: Response, call: string): Promise<string> {
     try {
       return await response.text();
     } catch (error) {
       const status = String(response.status);
-      return this.#refuse(`${call}: ${status} the response ended early: ${reasonOf(error)}`);
+      return this.#refuseAnswer(
+        response,
+        `${call}: ${status} the response ended early: ${reasonOf(error)}`,
+      );
     }
   }
 
   /** The JSON of `response`; a rate limit throws `RateLimited`, any other error a `GithubFailure`. */
   async #read(response: Response, call: string): Promise<unknown> {
+    const status = String(response.status);
+    // Status and headers decide it, so a rate limit is one also when its body never arrives.
+    if (isRateLimit(response)) {
+      await discard(response);
+      throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
+    }
     const text = await this.#body(response, call);
     let json: unknown = undefined;
     try {
@@ -266,15 +286,9 @@ export class GithubApi {
     } catch {
       // Not JSON: an error page or a body this command cannot read; reported below.
     }
-    const status = String(response.status);
     if (response.ok && json !== undefined) return json;
     if (response.ok) this.#refuse(`${call}: ${status} the response is not JSON`);
-    if (isRateLimit(response)) {
-      throw new RateLimited(`${call}: ${status}`, resetAt(response, this.#options.now()));
-    }
     const message = errorMessage(json, this.#options.token) ?? response.statusText;
-    const lines = [`${call}: ${status} ${message}`];
-    if (response.status === 401 || response.status === 403) lines.push(this.#options.access);
-    return this.#refuse(...lines);
+    return this.#refuseAnswer(response, `${call}: ${status} ${message}`);
   }
 }

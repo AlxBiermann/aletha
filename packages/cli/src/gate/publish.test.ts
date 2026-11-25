@@ -48,6 +48,15 @@ function forged(change: (file: GateResult) => void): string {
   return JSON.stringify(file);
 }
 
+/** The fixture with as many more green checks of no group as make `total` checks. */
+function withChecks(total: number): string {
+  return forged((file) => {
+    for (let index = file.checks.length; index < total; index += 1) {
+      file.checks.push({ id: `more-${String(index)}`, status: "pass", seconds: 0 });
+    }
+  });
+}
+
 const created = (): Response => new Response('{"id":7}', { status: 201 });
 const refused = (status: number, message: string, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify({ message }), { status, headers });
@@ -178,6 +187,14 @@ describe("gate publish", () => {
     expect(err[0]).toBe(`gate publish: ${CALL}: 422 ${"y".repeat(190)} ***`);
   });
 
+  it("blanks the token before it cuts a line about a refused request", async () => {
+    // A line of 405 characters with the token at its end: cut at 400 first, a part of it stays.
+    const statusText = `${"y".repeat(335)}${TOKEN}`;
+    const answer = () => new Response("no JSON", { status: 500, statusText });
+    const { err } = await publish({ dir: dirWith({ "results.json": RED }), answer });
+    expect(err[0]).toBe(`gate publish: ${CALL}: 500 ${"y".repeat(335)}***`);
+  });
+
   it("still sends the other groups when a request gets no answer or its answer ends early", async () => {
     const unreachable = (): Response => {
       throw new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED") });
@@ -247,8 +264,8 @@ describe("gate publish", () => {
     ]);
   });
 
-  it("publishes a results file of exactly 1 MiB", async () => {
-    const padded = RED.padEnd(1024 * 1024, " ");
+  it("publishes a results file of exactly 1 MiB with 2000 checks", async () => {
+    const padded = withChecks(2000).padEnd(1024 * 1024, " ");
     const { code, seen } = await publish({ dir: dirWith({ "results.json": padded }) });
     expect([code, seen.length]).toEqual([0, 3]);
   });
@@ -357,6 +374,11 @@ const REFUSALS: Refusal[] = [
       "  groups.2.checks: more than 2000 entries",
       "  groups.2.missing: more than 2000 entries",
     ],
+  },
+  {
+    name: "a consistent file with more checks than are validated",
+    files: { "results.json": withChecks(2001) },
+    err: [INVALID, "  checks: more than 2000 entries"],
   },
   {
     name: "results that judged another commit",

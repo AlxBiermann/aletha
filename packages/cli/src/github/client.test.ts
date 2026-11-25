@@ -200,17 +200,19 @@ describe("GithubApi.post", () => {
     ]);
   });
 
+  /** An answer whose body fails when it is read or cancelled. */
+  const broken = (status: number, headers: Record<string, string> = {}): Response =>
+    new Response(
+      new ReadableStream({
+        start: (controller) => {
+          controller.error(new TypeError("terminated"));
+        },
+      }),
+      { status, headers },
+    );
+
   it("refuses an answer whose body ends before it is read, naming the call", async () => {
-    const cut = () =>
-      new Response(
-        new ReadableStream({
-          start: (controller) => {
-            controller.error(new TypeError("terminated"));
-          },
-        }),
-        { status: 201 },
-      );
-    const api = client(stub(cut).fetch);
+    const api = client(stub(() => broken(201)).fetch);
     expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
       "probe fetch: POST /x: 201 the response ended early: terminated",
     ]);
@@ -219,14 +221,39 @@ describe("GithubApi.post", () => {
     ]);
   });
 
+  it("decides access, rate limit and redirect by status and headers when the body fails", async () => {
+    const denied = client(stub(() => broken(403)).fetch);
+    expect(await failure(denied.post(denied.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 403 the response ended early: terminated",
+      "probe fetch: the token needs read access to Pull requests",
+    ]);
+    const limited = client(stub(() => broken(429, { "retry-after": "60" })).fetch);
+    const error: unknown = await limited
+      .post(limited.url("/x"), {}, parse)
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error).toMatchObject({ call: "POST /x: 429", resetAt: "1970-01-01T00:01:00.000Z" });
+    const moved = client(stub(() => broken(307, { location: `${BASE}/y` })).fetch);
+    expect(await failure(moved.post(moved.url("/x"), {}, parse))).toEqual([
+      "probe fetch: POST /x: 307 redirect not followed (a POST, or more than 3 in a row)",
+    ]);
+  });
+
   it("blanks the token in an error message before the message is cut", async () => {
     // 201 characters: the cut at 199 would fall inside the token `tok-1`.
     const message = `${"y".repeat(195)} tok-1`;
-    const api = client(
+    const shown = `${"y".repeat(195)} ***`;
+    const rest = client(
       stub(() => new Response(JSON.stringify({ message }), { status: 422 })).fetch,
     );
-    expect(await failure(api.post(api.url("/x"), {}, parse))).toEqual([
-      `probe fetch: POST /x: 422 ${"y".repeat(195)} ***`,
+    expect(await failure(rest.post(rest.url("/x"), {}, parse))).toEqual([
+      `probe fetch: POST /x: 422 ${shown}`,
+    ]);
+    const graphql = client(
+      stub(() => new Response(JSON.stringify({ errors: [{ message }] }))).fetch,
+    );
+    expect(await failure(graphql.graphql(graphql.url("/graphql"), {}, parse))).toEqual([
+      `probe fetch: POST /graphql: 200 ${shown}`,
     ]);
   });
 });
