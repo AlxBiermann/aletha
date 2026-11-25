@@ -36,12 +36,12 @@ function templateFiles(template: string): string[] {
   }
 }
 
-/** True when `root` is a folder, or a link to one. */
-function isFolder(root: string): boolean {
+/** Why `root` is no folder to install into (a link to a folder is one), or null when it is. */
+function rootProblem(root: string): string | null {
   try {
-    return statSync(root).isDirectory();
+    return statSync(root).isDirectory() ? null : "not a folder";
   } catch {
-    return false;
+    return "no such folder";
   }
 }
 
@@ -58,7 +58,8 @@ export function installGenerator(root: string, template: string = TEMPLATE): Gen
       refusal: `no template at ${template}: this build of aletha does not carry the generator skill; run aletha from its sources`,
     };
   }
-  if (!isFolder(root)) return { ok: false, refusal: `--root ${root}: no such folder` };
+  const problem = rootProblem(root);
+  if (problem !== null) return { ok: false, refusal: `--root ${root}: ${problem}` };
   const target = join(root, TARGET);
   mkdirSync(dirname(target), { recursive: true });
   try {
@@ -67,7 +68,7 @@ export function installGenerator(root: string, template: string = TEMPLATE): Gen
     if (!hasCode(error, "EEXIST")) throw error;
     return {
       ok: false,
-      refusal: `${TARGET} already exists; nothing written (remove the folder to install the generator again)`,
+      refusal: `${TARGET} already exists; nothing written (remove it to install the generator again)`,
     };
   }
   try {
@@ -93,7 +94,7 @@ function install(options: InstallOptions): number {
     result = installGenerator(options.root ?? ".");
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    result = { ok: false, refusal: `cannot write ${TARGET}: ${reason}` };
+    result = { ok: false, refusal: `cannot install ${TARGET}: ${reason}` };
   }
   if (!result.ok) {
     console.error(`verify install: ${result.refusal}`);

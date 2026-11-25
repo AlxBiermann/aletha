@@ -93,7 +93,7 @@ describe("aletha verify install", () => {
     writeFileSync(join(root, TARGET, "SKILL.md"), "mine\n");
     expect(aletha(REPO_ROOT, "verify", "install", "--root", root)).toEqual({
       code: 1,
-      out: `verify install: ${TARGET} already exists; nothing written (remove the folder to install the generator again)\n`,
+      out: `verify install: ${TARGET} already exists; nothing written (remove it to install the generator again)\n`,
     });
     expect(filesOf(root)).toEqual([`${TARGET}/SKILL.md`]);
     expect(readFileSync(join(root, TARGET, "SKILL.md"), "utf8")).toBe("mine\n");
@@ -111,7 +111,7 @@ describe("aletha verify install", () => {
     symlinkSync("gone", join(asLink, TARGET));
     expect(installGenerator(asLink)).toEqual({
       ok: false,
-      refusal: `${TARGET} already exists; nothing written (remove the folder to install the generator again)`,
+      refusal: `${TARGET} already exists; nothing written (remove it to install the generator again)`,
     });
     expect(lstatSync(join(asLink, TARGET)).isSymbolicLink()).toBe(true);
     expect(existsSync(join(asLink, ".agents/skills/gone"))).toBe(false);
@@ -120,21 +120,24 @@ describe("aletha verify install", () => {
   it("refuses a root that is no folder and creates nothing there", () => {
     const parent = tempDir();
     writeFileSync(join(parent, "file"), "");
-    for (const root of ["nope", "file"]) {
+    for (const [root, problem] of [
+      ["nope", "no such folder"],
+      ["file", "not a folder"],
+    ] as const) {
       expect(aletha(parent, "verify", "install", "--root", root)).toEqual({
         code: 1,
-        out: `verify install: --root ${root}: no such folder\n`,
+        out: `verify install: --root ${root}: ${problem}\n`,
       });
     }
     expect(readdirSync(parent)).toEqual(["file"]);
   });
 
-  it("reports a skills folder it cannot write as one line", () => {
+  it("reports a skills folder it cannot create as one line", () => {
     const root = tempDir();
     writeFileSync(join(root, ".agents"), "a file where the folder belongs\n");
     const { code, out } = aletha(REPO_ROOT, "verify", "install", "--root", root);
     expect(code).toBe(1);
-    expect(out).toMatch(/^verify install: cannot write \.agents\/skills\/[a-z-]+: [^\n]+\n$/);
+    expect(out).toMatch(/^verify install: cannot install \.agents\/skills\/[a-z-]+: [^\n]+\n$/);
     expect(readdirSync(root)).toEqual([".agents"]);
   });
 });
@@ -170,15 +173,17 @@ describe("installGenerator", () => {
     expect(readdirSync(join(root, TARGET)).sort()).toEqual(["SKILL.md", "references"]);
   });
 
-  it("removes what it wrote when a file cannot be copied, so a second run can succeed", () => {
-    // The superuser reads every file, so the copy below would not fail.
-    if (userInfo().uid === 0) return;
-    const root = tempDir();
-    const source = template({ "SKILL.md": "skill\n", "references/web.md": "web\n" });
-    chmodSync(join(source, "references/web.md"), 0o000);
-    expect(() => installGenerator(root, source)).toThrow(/EACCES/);
-    expect(readdirSync(join(root, ".agents/skills"))).toEqual([]);
-    chmodSync(join(source, "references/web.md"), 0o644);
-    expect(installGenerator(root, source).ok).toBe(true);
-  });
+  // The superuser reads every file, so the copy below would not fail.
+  it.skipIf(userInfo().uid === 0)(
+    "removes what it wrote when a file cannot be copied, so a second run can succeed",
+    () => {
+      const root = tempDir();
+      const source = template({ "SKILL.md": "skill\n", "references/web.md": "web\n" });
+      chmodSync(join(source, "references/web.md"), 0o000);
+      expect(() => installGenerator(root, source)).toThrow(/EACCES/);
+      expect(readdirSync(join(root, ".agents/skills"))).toEqual([]);
+      chmodSync(join(source, "references/web.md"), 0o644);
+      expect(installGenerator(root, source).ok).toBe(true);
+    },
+  );
 });

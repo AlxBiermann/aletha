@@ -299,8 +299,9 @@ the checkout does not build or start; generate with `aletha verify new <app>` (#
 every placeholder; seed three to five features, each a map and a driver; prove it with
 `aletha verify lint`, `aletha verify doctor`, `aletha verify drive <feature> --record` on at least
 one feature and `aletha verify lint <dir> --require-verified`, committing the run records with the
-skill; hand over what is verified and what stays a draft. It never tells the agent to write
-`status`: the command does.
+skill; hand over what is verified and what stays a draft. A new map is written with
+`status: draft`; the text never tells the agent to write `status: verified` or to change `status`
+afterwards: the command does.
 
 **References by rule.** Knowledge about a stack or a surface lives only in `references/`, where
 the verifier packages of #273 can take it over, and `SKILL.md` names no fixed list of them:
@@ -308,9 +309,11 @@ the verifier packages of #273 can take it over, and `SKILL.md` names no fixed li
 desktop app once a session is attached), `references/no-driver.md` for a surface it cannot drive
 (the skill is written, `launch` or each driver fails with the reason, the skill stays a draft),
 and `references/<framework>.md` when the folder holds one for the framework the interview found.
-So a ticket adds a framework reference as a new file without editing `SKILL.md` (#373
-`references/next.md`, #374 `references/electron.md`), and `verify install` copies whatever the
-folder holds: its tests and the `verify-install` drive take the file count from the folder.
+How a session is attached to a desktop app is in that framework's reference; while the folder
+holds none for it, the app is a surface without a driver. So a ticket adds a framework reference
+as a new file without editing `SKILL.md` (#373 `references/next.md`, #374
+`references/electron.md`), and `verify install` copies whatever the folder holds: its tests and
+the `verify-install` drive take the file count from the folder.
 
 ## What the later tickets build on
 

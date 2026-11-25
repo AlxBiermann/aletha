@@ -16,7 +16,7 @@ const APP = "verify-skill/app";
 const SKILLS = ".agents/skills";
 const TARGET = `${SKILLS}/create-verification-skill`;
 const TEMPLATE = join(ROOT, "packages/cli/src/verify-skill/template/create-verification-skill");
-const REFUSAL = `verify install: ${TARGET} already exists; nothing written (remove the folder to install the generator again)\n`;
+const REFUSAL = `verify install: ${TARGET} already exists; nothing written (remove it to install the generator again)\n`;
 
 /** Every file under `dir`, relative to it and sorted. */
 function filesOf(dir) {
@@ -65,7 +65,12 @@ function driveInstall(template) {
   console.log("## every reference file SKILL.md names is installed");
   for (const file of named) console.log(file);
   const missing = named.filter((file) => !template.includes(file));
-  if (named.length === 0 || missing.length > 0) {
+  if (named.length === 0) {
+    throw new DriveFailure(
+      "SKILL.md names no reference file; it must name web.md and no-driver.md",
+    );
+  }
+  if (missing.length > 0) {
     throw new DriveFailure(
       `SKILL.md names reference files the template lacks: ${missing.join(", ")}`,
     );
@@ -107,11 +112,18 @@ function driveRefusals(root, template) {
   }
   console.log("ok\n");
   expectExact({
-    label: "a root that is no folder is refused with one line",
+    label: "a root that does not exist is refused with one line",
     args: ["verify", "install", "--root", "nope"],
     cwd: root,
     exit: 1,
     out: "verify install: --root nope: no such folder\n",
+  });
+  expectExact({
+    label: "a root that is a file is refused with one line",
+    args: ["verify", "install", "--root", "index.html"],
+    cwd: root,
+    exit: 1,
+    out: "verify install: --root index.html: not a folder\n",
   });
 }
 

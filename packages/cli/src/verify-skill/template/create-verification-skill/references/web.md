@@ -1,9 +1,10 @@
 # Driving a web surface with `aletha drive web`
 
 For every surface `aletha drive web` drives: a web UI served over http or https, and a desktop app
-built on Chromium once a session is attached to it (how to attach is in that framework's
-reference). The driver opens the page in a headless Chromium of its own, with an empty profile:
-no logins, no extensions, nothing of the user's browser.
+built on Chromium once a session is attached to it. How to attach is written in that framework's
+reference; while this folder holds none for it, the app is a surface without a driver and
+`no-driver.md` applies. The driver opens a web page in a headless Chromium of its own, with an
+empty profile: no logins, no extensions, nothing of the user's browser.
 
 ## What the app must give `launch`
 
@@ -104,8 +105,10 @@ with a line naming `aletha drive web snapshot`.
 A drive's transcript is on its standard output: each call with its label, command, output and
 exit code, the launch's address shown as `<url>`. Files a driver asks for go to the session's
 output directory, `.aletha/.cache/drive/<session>/` in the app's repository, which the run's
-cleanup leaves in place; the repository keeps `.aletha/.cache/` out of git. Give each file a fixed
-`--name`, so the next run replaces it:
+cleanup leaves in place. Nothing keeps that directory out of git for you. Before the first
+drive, run `git check-ignore -q .aletha/.cache/probe` in the app's repository: exit 0 means it is
+ignored. Otherwise add the line `.aletha/.cache/` to the repository's `.gitignore` and name that
+change in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
 
 - `screenshot --name <name>` at the states a reviewer wants to see, after the assertion that
   proves them.
@@ -126,6 +129,7 @@ the session.
   installs it; `doctor` itself does not check for the browser.
 - `Drive`: where the handles come from (roles and names, or the test ids of the app's own tests)
   and the account the drivers sign in with.
-- `Evidence`: the output directory above and which features take screenshots or a video.
+- `Evidence`: the output directory above, that `.gitignore` keeps `.aletha/.cache/` out of git,
+  and which features take screenshots or a video.
 - Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
   dialog that steals focus, a list whose order is not fixed).

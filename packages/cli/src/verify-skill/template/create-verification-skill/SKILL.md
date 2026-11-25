@@ -60,7 +60,8 @@ which holds whatever files the folder contains:
 - `references/<framework>.md` in addition, when the folder holds one for the framework the
   interview found. The file is named after the framework in lower case; list the folder to see
   which exist. It holds only what differs for that framework; without one, the two above are all
-  there is.
+  there is. How a session is attached to a desktop app is written only in its framework's
+  reference: while the folder holds none for it, that app is a surface without a driver.
 
 ## 2. Generate the skill
 
@@ -104,7 +105,10 @@ The body has exactly these six sections, in this order, none empty:
   after the run; run migrations and seed commands with `ctx.run`; start every server with
   `ctx.start(command, args, { cwd, env, ready, timeout })`. `ready` is a regular expression for
   the output line that means usable; the call resolves to `{ match, output, stop }` when that
-  line has arrived, and fails the run when the process ends first or the line does not come.
+  line has arrived, and fails the run when the process ends first or the line does not come
+  within `timeout` seconds (60 unless you set it). A whole run, launch included, has 300 seconds
+  unless `aletha verify drive` gets `--timeout <seconds>`; an app that needs longer gets both
+  numbers written into `Launch`.
   Return the `stop` that `ctx.start` gave you: the runner owns the process and stops it and its
   children however the run ends. Never spawn a server yourself, never start one in the
   background or as a daemon, never wait a fixed time, and never stop a process by name or by a
@@ -161,7 +165,8 @@ with the same id (kebab-case): the map `features/<id>.md` and the driver `driver
 **The map** describes the feature from the user's point of view; its format is in
 `features/README.md`. Frontmatter: `covers` (globs of the source files that implement the
 feature, so a change to them shows that the feature must be driven again), `last_verified` (the
-day you write the map) and `status: draft`. Body: `Sub-features` (one behaviour per bullet),
+format needs a date: the day you write the map, which a recorded pass overwrites with its own
+day) and `status: draft`. Body: `Sub-features` (one behaviour per bullet),
 `How to get to it (user POV)`, `Driving it with aletha verify` (what the driver does and which
 end state it asserts) and `Gotchas` (what surprised you while driving it).
 
@@ -205,10 +210,11 @@ app itself is at fault, keep the failing feature as a draft and describe the fau
    feature has a recorded passing run of the files as they are now.
 6. Commit the skill folder, the run records `features/*.run.json` included.
 
-Never write `status` by hand and never edit a run record: `verified` counts only with the record
-of a passing run of the current `app.mjs`, driver and map, and `aletha verify lint` refuses
-anything else. An edit to one of those three files after the run makes the record stale; drive
-with `--record` again.
+Every map starts as `status: draft`, and that is the only `status` you ever write. Never write
+`status: verified`, never change `status` or `last_verified` of an existing map, and never edit
+a run record: `verified` counts only with the record of a passing run of the current `app.mjs`,
+driver and map, and `aletha verify lint` refuses anything else. An edit to one of those three
+files after the run makes the record stale; drive with `--record` again.
 
 If no feature passes, the skill stays `status: draft`. That is a result to hand over, not to hide:
 commit it as it is, without records.

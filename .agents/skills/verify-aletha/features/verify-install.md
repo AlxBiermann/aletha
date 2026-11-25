@@ -22,10 +22,11 @@ status: verified
   ticket adds there. Dotfiles and links in the template are not copied.
 - All or nothing: a folder, file or link of that name (also a link that does not resolve) is
   refused with
-  `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove the folder to install the generator again)`,
+  `verify install: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)`,
   exit 1, and left as it is; a copy that fails removes what it wrote and exits 1 with
-  `verify install: cannot write .agents/skills/create-verification-skill: <reason>`.
-- A root that is no folder is refused with `verify install: --root <dir>: no such folder`.
+  `verify install: cannot install .agents/skills/create-verification-skill: <reason>`.
+- A root that is no folder is refused with `verify install: --root <dir>: no such folder`, or
+  `…: not a folder` when it is a file.
 - The template is read next to the module's source. A build that does not carry it (the bundle
   under `tools/vendor/`, until #30 ships it) refuses with
   `verify install: no template at <path>: this build of aletha does not carry the generator skill; run aletha from its sources`.
@@ -36,7 +37,9 @@ status: verified
   `verify drive <feature> --record` and `verify lint --require-verified`, hand over) and sends
   the agent to its references by rule: `references/web.md` for what `aletha drive web` drives,
   `references/no-driver.md` for a surface without a driver, `references/<framework>.md` when the
-  folder holds one. It never tells the agent to write `status` by hand.
+  folder holds one, and without one for a desktop app's framework to `references/no-driver.md`.
+  A new map is written with `status: draft`; the text never tells the agent to write
+  `status: verified` or to change `status` afterwards: `drive --record` does.
 
 ## How to get to it (user POV)
 
@@ -53,10 +56,10 @@ the count of the template's files, that the installed files are exactly the temp
 byte, and that every `references/` file `SKILL.md` names by its file name is among them. It
 installs again with `--root app` from the parent folder and checks the files landed under the
 root. In the first copy it replaces the installed `SKILL.md`, installs again and asserts the
-exact refusal, the replaced file untouched and no file added; a root `nope` is refused with its
-line. Last, a fresh install passes `aletha skills lint` with `skills ok: 1 skill(s)`, and the
-same folder renamed to `generator` is refused naming the folder: the lint reads the installed
-skill.
+exact refusal, the replaced file untouched and no file added; a root `nope` and a root that is a
+file are refused with their lines. Last, a fresh install passes `aletha skills lint` with
+`skills ok: 1 skill(s)`, and the same folder renamed to `generator` is refused naming the folder:
+the lint reads the installed skill.
 
 ## Gotchas
 
@@ -74,4 +77,4 @@ skill.
 - From the promoted bundle the command refuses (no template beside the bundle); the drive runs
   the CLI from sources.
 - A copy that fails halfway is covered by a unit test that makes a template file unreadable; it
-  returns early when run as the superuser, who can read every file.
+  is skipped when run as the superuser, who can read every file.
