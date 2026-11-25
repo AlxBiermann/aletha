@@ -271,6 +271,13 @@ describe("evidence check", () => {
     const noPolicy = check(repo, { ...ENV, ALETHA_GATE_JUDGE: tempDir() });
     expect(noPolicy.code).toBe(1);
     expect(noPolicy.out).toContain(".aletha/policy.json, which cannot be used:\n");
+    expect(check(repo, { ...ENV, ALETHA_GATE_JUDGE: "" }).out).toBe(
+      'evidence ok: branch "agent/1-probe" is not zz/<N>-…\n',
+    );
+    expect(check(repo, { ...ENV, ALETHA_GATE_JUDGE: "." })).toEqual({
+      code: 1,
+      out: 'evidence check: ALETHA_GATE_JUDGE must be an absolute path, got "."; aletha gate run sets it, outside the gate unset it\n',
+    });
   });
 });
 

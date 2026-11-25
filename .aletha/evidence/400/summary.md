@@ -26,7 +26,7 @@ none
 - Computing the change key stores blobs in git's object database (`git hash-object -w`), as Stage 0's key does. The working tree and the index are not written.
 - The header comment above `BUILTINS` in `packages/core/src/gate-config.ts` still names only the older built-ins; the new entry carries its own comment, because that file is shared with #465.
 - The driver of the feature `gate-run` does not run the built-in; tests in `packages/cli/src/gate/run-builtin.test.ts` do.
-- A caller can force the check green, as in Stage 0: any non-empty `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, or `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch. The job that judges a PR (H-2, #21) has to set these itself.
+- A caller can force the check green, the first three as in Stage 0: any non-empty `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch, or, when the command is run by hand, an `ALETHA_GATE_JUDGE` that names a directory whose policy has another prefix (`gate run` sets its own over an inherited one). The job that judges a PR (H-2, #21) has to set these itself.
 - Without `--root` the judge and the judged tree are the same directory, so a local `aletha gate run` reads the tree's own policy, as a local `pnpm gate` does.
 - `packages/cli/src/gate/run-builtin.test.ts` now drops `GITHUB_ACTIONS`, `GITHUB_HEAD_REF`, `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_JUDGE` from the environment of all its tests, and the evidence driver takes the last two out of the CLI's environment while it drives: both run inside a proof run, where the marker would make every check pass unread.
 - P8 names `pnpm gate --phase static`; it is captured as written.

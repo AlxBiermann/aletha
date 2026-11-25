@@ -108,12 +108,15 @@
     policy in `ALETHA_GATE_JUDGE` (the caller's directory, set by the runner over any inherited
     value), as Stage 0's check reads the judging tools' policy (`policyRoot`). A judged tree that
     changes `branchPrefix` in its own policy therefore stays a ticket branch for the judge. Run by
-    hand, outside the gate, the command reads the policy of the repository it is in. Without
-    `--root` judge and tree are the same directory, so a local gate believes the tree, as a local
-    `pnpm gate` does.
-  - Greens a caller can force, as in Stage 0: any non-empty `ALETHA_EVIDENCE_RUN`, a detached
-    `HEAD` (no branch, so no ticket branch), and `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF`
-    that is no ticket branch. They are for the caller's own runs; the job that judges a PR (H-2,
-    #21) sets these itself and must not take them from the tree it judges.
+    hand, outside the gate and without that variable, the command reads the policy of the
+    repository it is in; a judge that calls the command outside `gate run` sets the variable
+    itself, to an absolute path (a relative one is refused). Without `--root` judge and tree are
+    the same directory, so a local gate believes the tree, as a local `pnpm gate` does.
+  - Greens a caller can force, the first three as in Stage 0: any non-empty
+    `ALETHA_EVIDENCE_RUN`, a detached `HEAD` (no branch, so no ticket branch),
+    `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch, and, run by hand, an
+    `ALETHA_GATE_JUDGE` naming a directory whose policy has another prefix (`gate run` overrides
+    an inherited one). They are for the caller's own runs; the job that judges a PR (H-2, #21)
+    sets these itself and must not take them from the tree it judges.
   - `evidence check` is on the allow-list of `tools/lib/bundle-callers.test.mjs`: it runs no code
     of the tree it judges. This repository's own row `evidence` switches in #403.

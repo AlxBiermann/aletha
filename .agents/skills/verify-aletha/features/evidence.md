@@ -73,7 +73,8 @@ status: verified
   `evidence ok: inside an evidence run`, both exit 0. Only the branch's own record is read (#229).
   Under the gate (`ALETHA_GATE_JUDGE` set by `gate run`) the branch prefix comes from the policy
   in the judge's directory, not from the judged checkout's own, so a branch cannot rename itself
-  out of the check; a judge without a usable policy is refused naming that file.
+  out of the check; a judge without a usable policy is refused naming that file, and so is a
+  value that is no absolute path (`evidence check: ALETHA_GATE_JUDGE must be an absolute path, got "<value>"; aletha gate run sets it, outside the gate unset it`).
   The pure rule is `evidenceRunProblems` in `packages/core/src/evidence.ts`; the gate's built-in
   `aletha/evidence` runs this command (feature map `gate-run`).
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
@@ -218,9 +219,11 @@ refused naming P3 and the path, and the page is gone.
   verdict per run.
 - `evidence check` needs `refs/remotes/origin/main` like `run` (the change key), and an invalid
   policy is refused; neither is a pass.
-- A caller can force `evidence check` green, as Stage 0's check: any non-empty
-  `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, or `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF`
-  that is no ticket branch. A job that judges someone else's branch sets these itself.
+- A caller can force `evidence check` green, the first three as Stage 0's check: any non-empty
+  `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF`
+  that is no ticket branch, or, run by hand, an `ALETHA_GATE_JUDGE` naming a directory whose
+  policy has another prefix (`gate run` sets its own over an inherited one). A job that judges
+  someone else's branch sets these itself.
 - That both `rerun`s keep and rewrite the same runs is pinned by the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts`: each builds a git history and a record, runs
   Stage 0 in one copy and the product in another, and compares lines, exit codes, which files of

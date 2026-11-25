@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { evidenceBundlePath, evidenceRunProblems } from "@aletha/core";
 import type { EvidenceRun } from "@aletha/core";
@@ -12,6 +13,16 @@ import { EvidenceFailure, ticketBranch } from "./repo.ts";
  * a ticket branch is, as the judging tools' policy does for Stage 0's check.
  */
 const GATE_JUDGE_ENV = "ALETHA_GATE_JUDGE";
+
+/** The judge's directory from `env`, or undefined outside the gate; a relative path is refused. */
+function judgeRoot(env: NodeJS.ProcessEnv): string | undefined {
+  const judge = env[GATE_JUDGE_ENV];
+  if (judge === undefined || judge === "") return undefined;
+  if (isAbsolute(judge)) return judge;
+  throw new EvidenceFailure(
+    `${GATE_JUDGE_ENV} must be an absolute path, got "${judge}"; aletha gate run sets it, outside the gate unset it`,
+  );
+}
 
 /** Prints `lines` and returns `code`. */
 function verdict(code: number, lines: readonly string[]): number {
@@ -41,9 +52,7 @@ function transcriptOf(root: string, run: EvidenceRun): string {
  */
 export function checkBundle(cwd: string, env: NodeJS.ProcessEnv): number {
   if (env[EVIDENCE_RUN_ENV]) return verdict(0, ["evidence ok: inside an evidence run"]);
-  const judge = env[GATE_JUDGE_ENV];
-  const target = ticketBranch(cwd, env, judge === "" ? undefined : judge);
-  const { root, branch, issue, pattern } = target;
+  const { root, branch, issue, pattern } = ticketBranch(cwd, env, judgeRoot(env));
   if (issue === null) return verdict(0, [`evidence ok: branch "${branch}" is not ${pattern}`]);
   const bundle = readBundle(root, issue);
   if (bundle === null) {

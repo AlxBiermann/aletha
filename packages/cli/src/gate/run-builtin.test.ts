@@ -477,10 +477,15 @@ describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
       code: 0,
       out: 'evidence ok: branch "agent/7-probe" is not zz/<N>-…\n',
     });
-    const gate = aletha(judge, ...run, "--root", judged);
-    expect(gate.code).toBe(1);
-    expect(gate.out).toContain("\n.aletha/evidence/7/evidence.json is missing; ");
-    expect(gate.out).toMatch(/\ngate: RED \(evidence\)\n$/);
+    // An inherited judge that names the judged tree changes nothing: the runner sets its own.
+    const gate = spawnSync(process.execPath, [BIN, ...run, "--root", judged], {
+      cwd: judge,
+      env: { ...ENV, NO_COLOR: "1", FORCE_COLOR: "0", ALETHA_GATE_JUDGE: judged },
+      encoding: "utf8",
+    });
+    expect(gate.status).toBe(1);
+    expect(gate.stdout).toContain("\n.aletha/evidence/7/evidence.json is missing; ");
+    expect(gate.stdout).toMatch(/\ngate: RED \(evidence\)\n$/);
   });
 });
 
