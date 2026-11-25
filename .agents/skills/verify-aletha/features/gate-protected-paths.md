@@ -5,7 +5,7 @@ covers:
   - "packages/cli/src/gate/protected-paths*"
   - "packages/cli/src/gate/agent-paths-cases.test.ts"
   - "packages/cli/src/gate/index.ts"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -81,6 +81,9 @@ exits 1 naming `Packages/a.ts` and `.gitignore` as outside `agentPaths` and the 
 
 - `packages/cli/src/gate/index.ts` exports only what another module imports: an unread
   re-export is red in `gate:dead-code` (#114 removed `GateRunOptions`).
+- `aletha gate workflow` (#466) is registered in the same `packages/cli/src/gate/index.ts`
+  through `addWorkflowCommand`; it reads no policy and changes nothing here (feature map
+  `gate-workflow`).
 - Stage 0 always reads this repo's own `.aletha/policy.json`, wherever it runs; the CLI reads the
   policy relative to the working directory. Compare them with the same policy, as the driver does.
 - `.github/**` does not match `.github` itself, only paths below it, in both implementations.
