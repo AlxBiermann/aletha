@@ -148,6 +148,66 @@ describe("parseLevelTable", () => {
       "levels.3.criteria.0.measure.minSample: unknown key",
     ],
     [
+      "an unknown key of a level",
+      changed((draft) => {
+        Object.assign(draft.levels[4] ?? {}, { period: 30 });
+      }),
+      "levels.4.period: unknown key",
+    ],
+    [
+      "an unknown key of the demotion rule",
+      changed((draft) => {
+        Object.assign(draft.demotion, { autoMerge: false });
+      }),
+      "demotion.autoMerge: unknown key",
+    ],
+    [
+      "a negative level number",
+      changed((draft) => {
+        const first = draft.levels[0];
+        if (first) first.level = -1;
+      }),
+      "levels.0.level: must be 0: levels are numbered 0, 1, 2, … in order",
+    ],
+    [
+      "a negative demotion target",
+      changed((draft) => {
+        draft.demotion.to = -1;
+      }),
+      "demotion.to: -1 is no level of the table",
+    ],
+    [
+      "a text of blanks only",
+      changed((draft) => {
+        const criterion = draft.levels[2]?.criteria[1];
+        if (criterion) criterion.text = "  ";
+      }),
+      "levels.2.criteria.1.text: must be one line of text without blanks around it",
+    ],
+    [
+      "a text with a line break",
+      changed((draft) => {
+        const criterion = draft.levels[2]?.criteria[1];
+        if (criterion) criterion.text = "flake rate\n< 2 %";
+      }),
+      "levels.2.criteria.1.text: must be one line of text without blanks around it",
+    ],
+    [
+      "a name with a line break",
+      changed((draft) => {
+        const level = draft.levels[2];
+        if (level) level.name = "Proven\nParallel";
+      }),
+      "levels.2.name: must be one line of text without blanks around it",
+    ],
+    [
+      "an empty unlocks entry",
+      changed((draft) => {
+        draft.levels[3]?.unlocks.push("");
+      }),
+      "levels.3.unlocks.2: must be one line of text without blanks around it",
+    ],
+    [
       "a level number that skips one",
       changed((draft) => {
         const last = draft.levels[4];

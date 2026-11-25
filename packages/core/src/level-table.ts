@@ -8,13 +8,21 @@ import type { SummaryColumn } from "./metrics-summary.ts";
 // `metrics summary` against it. Pure.
 
 /** Columns of `metrics summary` that are no measured value of the repository. */
-const NOT_A_MEASUREMENT: readonly string[] = ["date", "window_days"];
+const NOT_A_MEASUREMENT = ["date", "window_days"] as const;
 
 /** The column of token cost: no level depends on it (#256, cost per PR is compute only). */
 const TOKEN_COST = "tokens_per_change";
 
 /** A column a criterion or a demotion trigger may read. */
-export type LevelColumn = Exclude<SummaryColumn, "date" | "window_days" | "tokens_per_change">;
+export type LevelColumn = Exclude<
+  SummaryColumn,
+  (typeof NOT_A_MEASUREMENT)[number] | typeof TOKEN_COST
+>;
+
+/** A text `levelText` prints on one line: not blank, no line break, no blanks around it. */
+const oneLine = z
+  .string()
+  .regex(/^\S(.*\S)?$/u, "must be one line of text without blanks around it");
 
 const readsSchema = z.string().transform((value, context): LevelColumn => {
   const refuse = (message: string) => {
@@ -22,7 +30,7 @@ const readsSchema = z.string().transform((value, context): LevelColumn => {
     return z.NEVER;
   };
   if (value === TOKEN_COST) return refuse("no level criterion reads token cost (#256)");
-  if (NOT_A_MEASUREMENT.includes(value)) {
+  if ((NOT_A_MEASUREMENT as readonly string[]).includes(value)) {
     return refuse(`\`${value}\` is no measured value of \`metrics summary\``);
   }
   if (!(SUMMARY_COLUMNS as readonly string[]).includes(value)) {
@@ -40,14 +48,14 @@ const measureSchema = z.strictObject({
 
 const criterionSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case"),
-  text: z.string().min(1),
+  text: oneLine,
   measure: measureSchema.nullable(),
 });
 
 const levelSchema = z.strictObject({
-  level: z.number().int().min(0),
-  name: z.string().min(1),
-  unlocks: z.array(z.string().min(1)),
+  level: z.number(),
+  name: oneLine,
+  unlocks: z.array(oneLine),
   criteria: z.array(criterionSchema),
 });
 
@@ -89,7 +97,7 @@ const tableSchema = z
     windowDays: z.number().int().min(1).max(3660),
     levels: z.array(levelSchema).min(1),
     demotion: z.strictObject({
-      to: z.number().int().min(0),
+      to: z.number(),
       when: z.array(measureSchema).min(1),
     }),
   })

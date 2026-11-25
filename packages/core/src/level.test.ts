@@ -13,8 +13,8 @@ function row(extra: Partial<SummaryRow> = {}): SummaryRow {
     revert_rate: 0,
     evidence_changes: 157,
     evidence_share: 0.9937,
-    media_evidence_changes: 3,
-    media_evidence_share: 0.019,
+    media_evidence_changes: 0,
+    media_evidence_share: 0,
     ci_runs: null,
     ci_flaky_runs: null,
     flake_rate: null,
@@ -245,5 +245,16 @@ describe("levelText", () => {
     const capped = levelText(evaluateLevels(measured, hot), hot).split("\n");
     expect(capped.at(-2)).toBe("reached: level 1 Guarded (capped by the demotion rule)");
     expect(capped.at(-1)).toBe("demotion to level 1: triggered (ci_minutes 100.1 > 100)");
+  });
+
+  it("counts one change in the singular and never prints an empty count as zero", () => {
+    const header = (summary: SummaryRow) =>
+      levelText(evaluateLevels(levelTable(), summary), summary).split("\n")[0];
+    expect(header(row({ changes: 1 }))).toBe(
+      "2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 1 change",
+    );
+    expect(header(row({ changes: null }))).toBe(
+      "2026-11-25: 30 days, 2026-10-27 to 2026-11-25, changes not measured",
+    );
   });
 });

@@ -16,8 +16,8 @@ writes them. Derived from the PRD text; the PRD's level graphic is not in this r
 The table is one object literal in `packages/core/src/level-table.ts`, checked by its own schema
 (`parseLevelTable`) and returned by `levelTable()`. `evaluateLevels` in
 `packages/core/src/level.ts` judges one row of `aletha metrics summary` against it and `levelText`
-renders the result; both are pure. A different threshold is a change of one number in that data
-and of the table above, in the same PR.
+renders the result; both are pure. A different threshold is a change of one number in that data.
+No check compares the data with the table above: whoever changes one changes the other by hand.
 
 A criterion is measured by one column of [`metrics summary`](metrics.md), compared as the
 row holds it (rates are fractions rounded to four decimals), or it has no measurement:

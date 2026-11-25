@@ -176,8 +176,12 @@ export function levelText(evaluation: LevelEvaluation, row: SummaryRow): string 
   const emptyColumn = evaluation.levels.some((level) =>
     level.criteria.some((criterion) => criterion.measure !== null && criterion.value === null),
   );
+  const changes =
+    row.changes === null
+      ? "changes not measured"
+      : `${String(row.changes)} ${row.changes === 1 ? "change" : "changes"}`;
   return [
-    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${windowStart(row.date, days)} to ${row.date}, ${String(row.changes ?? 0)} changes`,
+    `${row.date}: ${String(days)} ${days === 1 ? "day" : "days"}, ${windowStart(row.date, days)} to ${row.date}, ${changes}`,
     ...evaluation.levels.flatMap(levelLines),
     reachedLine(evaluation),
     demotionLine(evaluation.demotion),
