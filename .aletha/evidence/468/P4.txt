@@ -1,0 +1,8 @@
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+harness: cursor (.cursor)
+ci: none
+init: .cursor/hooks.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again
+init: nothing was written
+nothing written

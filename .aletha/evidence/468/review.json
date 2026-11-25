@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 468,
+  "reviewer": "omp task (Ticket468.Review468, then Ticket468.Review468R2)",
+  "changedHash": "4ba7831c37e74c4ac8043e8a1193ae4b08ff89ee87b7b02b628afc2fecf9668b",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/index.ts",
+      "line": 24,
+      "summary": "Adding `--root` to the parent `init` command makes commander consume the flag before the `detect` subcommand sees it, so `init detect --root <dir>` silently detects the working directory; fix by calling `.enablePositionalOptions()` on the `init` command or reading the root via `optsWithGlobals()` in the `detect` action, with a test through the command tree.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/init/setup/steps.ts",
+      "line": 43,
+      "summary": "`verifyStep` prints the first `verify-*` folder name from `.agents/skills` raw, in both the prose line and the suggested shell command, so a folder name with a newline, an ANSI escape or shell metacharacters reaches the terminal and a copy-paste command unescaped; pass it through `onOneLine` for the prose and `quote()` for the command (or only accept names matching the skill-name pattern), and add a test like the `.gitignore` \"forged: line\" one.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/files.ts",
+      "line": 47,
+      "summary": "A file system error while planning (an unreadable existing `.aletha/policy.json`, hook file, `.gitignore` or `AGENTS.md`, or a folder that cannot be traversed) is thrown out of `inspect`/`readText` as a Node stack trace instead of `init: <path>: <problem>`; catch errors that carry a `code` in `inspect` and return a `blocked` entry.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/inputs.ts",
+      "line": 35,
+      "summary": "`githubRepo` is a second remote-URL parser with a different pattern from the one `@aletha/core` already exports (`packages/core/src/correction-collect.ts:216`, used by `correct` and `metrics`), and it is exported without an importer; use core's function and format its `{ owner, repo }`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/init/setup/refusals.test.ts",
+      "line": 113,
+      "summary": "Several refusals the map and doc claim have no rejecting test: a multi-line or NUL `--cli`, a blank `--harness` element (`claude,`), and a non-GitHub `origin` (must fall through to `pass --repo`); add one case each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/run.test.ts",
+      "line": 362,
+      "summary": "The remote-origin tests and `originRepo` strip only `GIT_*` variables, so the user's global git config still applies and a `url.<x>.insteadOf` rewrite of `github.com` would change what `git remote get-url origin` returns; set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` in the test's git environment.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 27,
+      "summary": "`.aletha/policy.json`, `.aletha/baseline.json` and `.agents/skills` are hard-coded again here and in `steps.ts:8-9` although `DEFAULT_POLICY_PATH` (`cli/src/policy/index.ts:7`) and `SKILLS_DIR` (`cli/src/skills/lint.ts:15`) are exported; import the existing constants.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/plan.ts",
+      "line": 283,
+      "summary": "`planGitignore` keeps the file when any line equals the cache pattern, even if a later `!.aletha/.cache/` re-includes it; either decide on the last matching line or state the limit in the doc.",
+      "resolution": "wontfix: the limit is stated in docs/architecture/init.md under \"Not covered\", the second option the finding names"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/468/summary.md",
+      "line": null,
+      "summary": "\"Risks and deviations\" omits that the remote is now read with `git config --local --get remote.origin.url` instead of the ticket's `git remote get-url origin`, so an origin reachable only through the user's `url.<base>.insteadOf` now needs `--repo`; add that deviation line (checklist item 16).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/inputs.ts",
+      "line": 47,
+      "summary": "`--get` returns the last value of a multi-valued `remote.origin.url`, while git fetches from the first (which `remote get-url` printed), so a repository with a second URL gets that one in `board.repo`; read `--get-all` and take the first line.",
+      "resolution": "wontfix: several URLs for origin are rare, both would normally name the same repository, the written board.repo is printed in a file the owner commits, and the summary names the limit"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/init/setup/files.ts",
+      "line": 91,
+      "summary": "The catch turns any error carrying a `code` into `cannot be read (<code>)`, which includes Node's own argument errors (`ERR_INVALID_ARG_VALUE` and similar), so a programming error would print as a file-permission refusal; narrow to codes that do not start with `ERR_`.",
+      "resolution": "wontfix: no caller reaches it (a bad root fails in readRepoFacts first, the paths are fixed names), and the refusal still names the code and writes nothing"
+    }
+  ]
+}

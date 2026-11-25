@@ -1,0 +1,7 @@
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+harness: none
+ci: none
+init: .aletha/policy.json: the repository's name on GitHub is not known (the remote origin of this folder names none): pass --repo <owner>/<repo>
+init: nothing was written

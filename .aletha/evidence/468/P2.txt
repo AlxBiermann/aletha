@@ -1,0 +1,26 @@
+stack: next (dependency next)
+package manager: pnpm (packageManager pnpm@11.25.0)
+typescript: no
+harness: none
+ci: none
+created: .agents/skills/create-verification-skill
+created: .claude/skills
+created: .claude/settings.json
+created: .aletha/policy.json
+created: .aletha/gate.json
+created: .aletha/corrections.jsonl
+created: eslint.config.ratchet.mjs
+created: AGENTS.md
+created: .gitignore
+init: 9 created, 0 updated, 0 kept
+next:
+1. Install eslint, @aletha/eslint-plugin as dev dependencies (init changes no manifest), then create the baseline and commit .aletha/baseline.json:
+   mkdir -p .aletha/.cache && rm -f .aletha/.cache/ratchet-eslint.json && { pnpm exec eslint --config eslint.config.ratchet.mjs --format json --output-file .aletha/.cache/ratchet-eslint.json . || [ "$?" -eq 1 ]; } && pnpm exec aletha ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json
+2. Run the `create-verification-skill` skill in your harness: it writes .agents/skills/verify-<app> and drives the app once. Then check the result:
+   pnpm exec aletha verify lint .agents/skills/verify-<app> --require-verified
+3. No GitHub Actions workflow was found, so none was written. The required checks aletha/guardrails, aletha/evidence and aletha/feature-map need this workflow as .github/workflows/aletha.yml:
+   pnpm exec aletha gate workflow --cli 'pnpm exec aletha' --install 'corepack enable && pnpm install --frozen-lockfile --ignore-scripts'
+4. Commit what init wrote:
+   git add .agents/skills/create-verification-skill .claude/skills .claude/settings.json .aletha/policy.json .aletha/gate.json .aletha/corrections.jsonl eslint.config.ratchet.mjs AGENTS.md .gitignore && git commit -m "chore: set up aletha"
+5. Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:
+   pnpm exec aletha gate run
