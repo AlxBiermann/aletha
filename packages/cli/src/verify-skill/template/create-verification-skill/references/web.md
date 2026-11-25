@@ -1,0 +1,135 @@
+# Driving a web surface with `aletha drive web`
+
+For every surface `aletha drive web` drives: a web UI served over http or https, and a desktop app
+built on Chromium once a session is attached to it. How to attach is written in that framework's
+reference; while this folder holds none for it, the app is a surface without a driver and
+`no-driver.md` applies. The driver opens a web page in a headless Chromium of its own, with an
+empty profile: no logins, no extensions, nothing of the user's browser.
+
+## What the app must give `launch`
+
+- A URL. `launch` resolves to `{ url, stop }`, and `url` is what the server printed, captured by
+  the `ready` pattern of `ctx.start`, not a constant: a port that is taken then fails the launch
+  instead of driving someone else's server.
+- A server in the foreground whose ready line ends with a newline. If the start script only
+  prints its address after the first request, or prints nothing, take the line it does print once
+  it is usable.
+- One origin, or the list of the others. `open` lets the page load only from the origin of its
+  URL. An app whose page calls an API on another port, or loads from a CDN, needs each of them as
+  `--allow-origin <origin>` on `open`; a page that stays empty with failed requests in `console`
+  is this.
+
+## The session
+
+Every call is a process of its own; what connects them is the session. Use `ctx.session` for all
+calls of a run: the runner closes that session when the run ends, so a driver never calls `close`.
+Options follow the action.
+
+```js
+export default async function drive(ctx, app) {
+  const web = (label, args, expect = {}) =>
+    ctx.aletha(["drive", "web", ...args, "--session", ctx.session], { label, ...expect });
+  await web("open the app", ["open", app.url]);
+  await web("the list starts empty", ["snapshot"], { includes: ['heading "No tasks yet"'] });
+  await web("name a task", ["fill", 'role=textbox[name="New task"]', "Buy milk"]);
+  await web("add it", ["press", "Enter"]);
+  await web("the task is listed", ["snapshot"], {
+    includes: ["Buy milk"],
+    excludes: ['heading "No tasks yet"'],
+  });
+  await web("nothing was logged as an error", ["console", "error"], { includes: ["Errors: 0"] });
+}
+```
+
+## Actions
+
+| Action                 | What it does                                                              |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `open <url>`           | opens the page; a session of that name that is still open is closed first |
+| `snapshot`             | prints the page's accessibility tree, one line per element                |
+| `click <target>`       | clicks an element                                                         |
+| `fill <target> <text>` | replaces the content of an editable element                               |
+| `type <text>`          | types into the focused element, key by key                                |
+| `press <key>`          | presses a key, for example `Enter`, `Escape`, `ArrowDown`                 |
+| `console [level]`      | lists the console messages (`error`, `warning`, `info`, `debug`)          |
+| `screenshot`           | saves a PNG and prints `artifact: screenshot <path>`                      |
+
+`fill` is right for a form field. `type` and `press` are for what listens to keys: a shortcut, a
+search box that reacts to each character, submitting with `Enter`.
+
+## Handles
+
+Run `aletha drive web open <url>` and `aletha drive web snapshot` by hand first, with a session
+name of your own, and close it with `aletha drive web close` when you are done. The snapshot
+shows what a user can reach:
+
+```text
+- heading "Greeter" [level=1] [ref=e2]
+- textbox "Name" [ref=e3]
+- button "Greet" [ref=e4]
+- status [ref=e5]: Hello, Ada
+```
+
+A target is, in this order of preference:
+
+1. a role with its accessible name, as the snapshot prints them: `role=button[name="Greet"]`;
+2. a label, a test id or another attribute the app's own tests use: `[data-testid="greet"]`, `#greet`;
+3. a Playwright locator when neither says it: `getByRole("row", { name: "Ada" })`.
+
+A ref (`e4`) is a target too, but only for exploring by hand: refs number the elements of the
+page as it is at that moment, so one written into a driver points at another element as soon as
+the page holds one element more. A target that matches several elements is refused; make the
+name more specific instead of picking by position. A target that matches nothing fails at once
+with a line naming `aletha drive web snapshot`.
+
+## Assertions that stay stable
+
+- Assert on a snapshot with `includes`. An element's role and name come first on its line and its
+  text last, with the ref and its state in between: assert `button "Greet"` or `Hello, Ada`,
+  never a string that holds a ref or spans one.
+- Assert the state before the action as well as after it, and what must be gone with `excludes`.
+  A check that would also pass on the untouched page proves nothing.
+- A snapshot shows the page at the moment it is taken, and there is no action that waits. Where a
+  result arrives after a request, take snapshots without `includes` in a loop with a fixed number
+  of rounds, read `out` of what the call resolves to, and stop when the result is there; then
+  assert it with `includes`. Never wait a fixed time.
+- Assert on text the app owns. Dates, generated ids, counts of seeded rows that other features
+  change, and anything translated by the browser's locale differ between runs and machines.
+- `console error` after the journey catches what the page swallowed: a failed request, an
+  exception in a handler. Its first line counts the messages (`Errors: 0`).
+- For a side effect the page does not show, use `ctx.run` against the data directory `launch`
+  made, or a second `open` on the page that lists the result.
+
+## Evidence
+
+A drive's transcript is on its standard output: each call with its label, command, output and
+exit code, the launch's address shown as `<url>`. Files a driver asks for go to the session's
+output directory, `.aletha/.cache/drive/<session>/` in the app's repository, which the run's
+cleanup leaves in place. Nothing keeps that directory out of git for you. Before the first
+drive, run `git check-ignore -q .aletha/.cache/probe` in the app's repository: exit 0 means it is
+ignored. Otherwise add the line `.aletha/.cache/` to the repository's `.gitignore` and name that
+change in the hand-over. Give each file a fixed `--name`, so the next run replaces it:
+
+- `screenshot --name <name>` at the states a reviewer wants to see, after the assertion that
+  proves them.
+- `video start --name <name>`, then `video chapter "<title>"` before each part of the journey,
+  then `video stop`: one WebM with a chapter list beside it. Start it after `open`.
+- `trace start --name <name>` and `trace stop` around the journey for a Playwright trace (DOM
+  snapshots, network, console) that `playwright show-trace` opens. Use it for the feature that is
+  hard to debug, not for all of them.
+
+A video or trace that was started must be stopped by the driver, also on the path where an
+assertion fails afterwards: stop them before the last assertions, or the file is discarded with
+the session.
+
+## What goes into the generated skill
+
+- `Launch`: the start command and its ready line, the other origins the page loads from.
+- `Doctor`: that the first `open` reports a missing Playwright or browser with the command that
+  installs it; `doctor` itself does not check for the browser.
+- `Drive`: where the handles come from (roles and names, or the test ids of the app's own tests)
+  and the account the drivers sign in with.
+- `Evidence`: the output directory above, that `.gitignore` keeps `.aletha/.cache/` out of git,
+  and which features take screenshots or a video.
+- Each map's `Gotchas`: what the page does that a driver must know (a result that arrives late, a
+  dialog that steals focus, a list whose order is not fixed).
