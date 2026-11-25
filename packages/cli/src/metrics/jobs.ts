@@ -1,8 +1,8 @@
-// The jobs side of `trellis metrics fetch`: the earlier snapshot whose finished runs are reused, and
+// The jobs side of `aletha metrics fetch`: the earlier snapshot whose finished runs are reused, and
 // one jobs listing per run, which stops at a rate limit and keeps what it has.
 import { readFileSync } from "node:fs";
-import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@trellis/core";
-import type { CollectedRun, ListedJob, SnapshotRun } from "@trellis/core";
+import { GithubSnapshotError, parseGithubSnapshot, parseJobsPage, withJobs } from "@aletha/core";
+import type { CollectedRun, ListedJob, SnapshotRun } from "@aletha/core";
 import { RateLimited } from "../github/index.ts";
 import type { GithubApi, Reply } from "../github/index.ts";
 

@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "board": { "owner": "AlxBiermann", "number": 1, "repo": "AlxBiermann/aletha" },
+  "branchPrefix": "agent/",
+  "wip": { "maxInProgress": 5 },
+  "identity": { "agent": "app" },
+  "tracker": { "adapter": "github-labels" },
+  "protectedPaths": [
+    ".github/**",
+    ".githooks/**",
+    ".claude/**",
+    ".omp/**",
+    ".aletha/policy.json",
+    ".aletha/gate.json",
+    "tools/**",
+    "**/eslint.config.*",
+    ".prettierrc*",
+    ".prettierignore",
+    ".dependency-cruiser.cjs",
+    "vitest.config.ts",
+    "**/tsconfig*.json",
+    "package.json",
+    "fixtures/reference/*/package.json",
+    "**/pnpm-workspace.yaml",
+    "**/.gitattributes",
+    ".nvmrc",
+    "**/.npmrc",
+    "**/.pnpmfile.*",
+    ".editorconfig",
+    "**/CLAUDE.md",
+    ".mcp.json",
+    "**/AGENTS.md",
+    "**/pnpm-lock.yaml",
+    ".agents/skills/*/SKILL.md",
+    ".agents/skills/review-pr/references/**",
+    "**/scripts/**",
+    "**/CODEOWNERS",
+    "docs/prd.md"
+  ],
+  "codeOwner": "AlxBiermann",
+  "agentPaths": [
+    "packages/**",
+    "fixtures/**",
+    "docs/**",
+    ".agents/skills/*/features/**",
+    ".agents/skills/*/references/**",
+    ".agents/skills/verify-aletha/drivers/*.mjs",
+    ".aletha/evidence/**",
+    ".aletha/corrections.jsonl",
+    ".aletha/baseline.json",
+    "README.md"
+  ],
+  "autoMerge": {
+    "enabled": true,
+    "mode": "native",
+    "method": "squash",
+    "override": {
+      "grantedBy": "AlxBiermann",
+      "grantedAt": "2026-11-17",
+      "reason": "Owner decision at bootstrap: auto-merge for PRs without protected paths from day 1; the PRD would unlock this at level 3."
+    }
+  },
+  "overrides": [
+    {
+      "rule": "The main ruleset's required checks gate, gate-exec and workflow-lint, auto-merge by ship, and CI's main-red issue: merges go through the owner's pull-request admin bypass after a local stand-in for those checks.",
+      "grantedBy": "AlxBiermann",
+      "grantedAt": "2026-11-23",
+      "until": "2026-12-01",
+      "reason": "GitHub Actions starts no job for this repository since about 19:38Z on 2026-11-23 (the month's included minutes are used up); the owner decided not to raise the budget until the minutes reset on 2026-12-01.",
+      "see": "docs/architecture.md, \"This repo vs. the product\", \"Actions out of minutes\""
+    }
+  ]
+}

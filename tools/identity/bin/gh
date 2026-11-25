@@ -1,6 +1,6 @@
 #!/bin/sh
-# `gh` of a Trellis agent session (#126, tier "convention"), first on the session's PATH. Every call
-# runs the real gh ($TRELLIS_REAL_GH, set by tools/identity/agent-session.mjs) through
+# `gh` of a Aletha agent session (#126, tier "convention"), first on the session's PATH. Every call
+# runs the real gh ($ALETHA_REAL_GH, set by tools/identity/agent-session.mjs) through
 # `tools/identity/app-token.mjs exec`, which mints an installation token of the GitHub App for this
 # one call and puts it into that child's GH_TOKEN only: no stored login and no long-lived token is
 # used. Without an App config the call fails; it never falls back. `gh auth` subcommands that
@@ -9,7 +9,7 @@
 set -u
 
 say() {
-  printf 'gh (Trellis agent session): %s\n' "$*" >&2
+  printf 'gh (Aletha agent session): %s\n' "$*" >&2
 }
 
 # A jq filter that reads the environment (`env`, `$ENV`; not a `.env` field) would print the token
@@ -91,13 +91,13 @@ if [ "$group" = auth ]; then
 fi
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
-real=${TRELLIS_REAL_GH-}
+real=${ALETHA_REAL_GH-}
 if [ -z "$real" ] || [ ! -f "$real" ] || [ ! -x "$real" ]; then
-  say "TRELLIS_REAL_GH is not an executable file; start the session with node tools/identity/agent-session.mjs -- <harness>"
+  say "ALETHA_REAL_GH is not an executable file; start the session with node tools/identity/agent-session.mjs -- <harness>"
   exit 1
 fi
 if [ "$(CDPATH='' cd -- "$(dirname -- "$real")" && pwd -P)" = "$here" ]; then
-  say "TRELLIS_REAL_GH names this wrapper; it must name the real gh"
+  say "ALETHA_REAL_GH names this wrapper; it must name the real gh"
   exit 1
 fi
 exec node "$here/../app-token.mjs" exec -- "$real" "$@"

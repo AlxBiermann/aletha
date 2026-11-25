@@ -95,7 +95,7 @@ process.stderr.write("stub gh: unexpected call: " + args.join(" ") + "\\n");
 process.exit(1);
 `;
 
-// A stub product bundle (`tools/vendor/trellis.mjs`) for the real launcher in a scratch repo: logs
+// A stub product bundle (`tools/vendor/aletha.mjs`) for the real launcher in a scratch repo: logs
 // its arguments to `gate-calls.log` and answers with `gate-stub.json` (`{ stdout, code }`), both in
 // the scratch directory, outside the repo, so switching answers leaves the tree clean.
 const STUB_BUNDLE = `import { appendFileSync, readFileSync } from "node:fs";
@@ -115,7 +115,7 @@ process.exitCode = code;
  * bundle the real launcher runs. Git reads no global or system config.
  */
 function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-scratch-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-scratch-"));
   const repo = join(dir, "repo");
   const bin = join(dir, "bin");
   mkdirSync(bin);
@@ -127,15 +127,15 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   });
   // This repo's policy with the identity and tracker the stub gh models (the shared login, Project
   // items), whatever this repo itself selects.
-  const repoPolicy = JSON.parse(readFileSync(join(source, ".trellis", "policy.json"), "utf8"));
+  const repoPolicy = JSON.parse(readFileSync(join(source, ".aletha", "policy.json"), "utf8"));
   const scratchPolicy = {
     ...repoPolicy,
     identity: { agent: "shared" },
     tracker: { adapter: "github-project" },
   };
-  mkdirSync(join(repo, ".trellis"), { recursive: true });
+  mkdirSync(join(repo, ".aletha"), { recursive: true });
   writeFileSync(
-    join(repo, ".trellis", "policy.json"),
+    join(repo, ".aletha", "policy.json"),
     `${JSON.stringify(scratchPolicy, null, 2)}\n`,
   );
   const policy = loadPolicy(repo);
@@ -146,7 +146,7 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     // Never the owner's App config: a scratch policy that says "app" must refuse, not mint.
-    TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
+    ALETHA_APP_CONFIG: "/nonexistent/agent-app.json",
   };
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env });
   git("init", "-q", "-b", "main");
@@ -162,7 +162,7 @@ function scratchRepo({ oldJudge = false, pnpm = false, bundle = false } = {}) {
   }
   if (bundle) {
     mkdirSync(join(repo, "tools", "vendor"));
-    writeFileSync(join(repo, "tools", "vendor", "trellis.mjs"), STUB_BUNDLE);
+    writeFileSync(join(repo, "tools", "vendor", "aletha.mjs"), STUB_BUNDLE);
   }
   git("add", "-A");
   git("commit", "-qm", "main");
@@ -271,7 +271,7 @@ describe("start and ship against a stub gh", () => {
     const scratch = scratchRepo();
     const { git, ticket, prefix } = scratch;
     const criteriaFile = (n) =>
-      join(scratch.repo, ".trellis", "evidence", String(n), "criteria.json");
+      join(scratch.repo, ".aletha", "evidence", String(n), "criteria.json");
     try {
       // A branch of #8 that exists only on origin, with two commits and no criteria.json.
       git("checkout", "-qb", `${prefix}8-old`);
@@ -381,12 +381,12 @@ describe("start and ship against a stub gh", () => {
       const reason = "P1 names the link check";
       const shipped = ticket("ship", "--criteria-changed", reason);
       expect(shipped.stdout).toContain(
-        `ship: criteria change recorded in .trellis/evidence/7/criteria.json: ${reason}`,
+        `ship: criteria change recorded in .aletha/evidence/7/criteria.json: ${reason}`,
       );
       // No pre-push hook in the scratch repo: ship runs the gate itself, which is red there.
       expect(shipped.stderr).toContain("ticket ship: gate is red");
       expect(git("show", "--name-only", "--format=%s", "HEAD")).toContain(
-        "chore(evidence): #7\n\n.trellis/evidence/7/criteria.json\n",
+        "chore(evidence): #7\n\n.aletha/evidence/7/criteria.json\n",
       );
       const record = JSON.parse(readFileSync(criteriaFile(7), "utf8"));
       expect(record.changes).toEqual([
@@ -403,11 +403,11 @@ describe("start and ship against a stub gh", () => {
       expect(covered.status).toBe(0);
 
       // A frozen record deleted on the branch is never frozen again from the edited issue.
-      git("rm", "-q", ".trellis/evidence/7/criteria.json");
+      git("rm", "-q", ".aletha/evidence/7/criteria.json");
       git("commit", "-qm", "chore: drop the frozen criteria");
       const refrozen = ticket("start", "7");
       expect(refrozen.stderr).toContain(
-        ".trellis/evidence/7/criteria.json was frozen on this branch and deleted in",
+        ".aletha/evidence/7/criteria.json was frozen on this branch and deleted in",
       );
       expect(refrozen.stderr).toContain("restore it: git checkout ");
       expect(refrozen.status).toBe(1);
@@ -598,7 +598,7 @@ describe("start identity against a stub gh", () => {
           NO_COLOR: "1",
           GIT_CONFIG_GLOBAL: "/dev/null",
           GIT_CONFIG_NOSYSTEM: "1",
-          TRELLIS_APP_CONFIG: "/nonexistent/agent-app.json",
+          ALETHA_APP_CONFIG: "/nonexistent/agent-app.json",
           ...extra,
         },
       });
@@ -610,15 +610,15 @@ describe("start identity against a stub gh", () => {
       const shared = scratch.ticket("start", "7");
       expect(shared.stderr).toBe("");
       expect(shared.stdout.split("\n")[0]).toBe(
-        'start: acting as the shared login (identity.agent is "shared" in .trellis/policy.json)',
+        'start: acting as the shared login (identity.agent is "shared" in .aletha/policy.json)',
       );
       expect(shared.status).toBe(0);
 
-      const bad = ticketWith({ TRELLIS_IDENTITY: "bot" }, "start", "7");
-      expect(bad.stderr).toContain('TRELLIS_IDENTITY="bot" is not a valid override');
+      const bad = ticketWith({ ALETHA_IDENTITY: "bot" }, "start", "7");
+      expect(bad.stderr).toContain('ALETHA_IDENTITY="bot" is not a valid override');
       expect(bad.status).toBe(1);
 
-      const policyFile = join(scratch.repo, ".trellis", "policy.json");
+      const policyFile = join(scratch.repo, ".aletha", "policy.json");
       const policy = JSON.parse(readFileSync(policyFile, "utf8"));
       writeFileSync(policyFile, JSON.stringify({ ...policy, identity: { agent: "app" } }));
       scratch.git("commit", "-qam", "chore: act as the App");
@@ -627,13 +627,13 @@ describe("start identity against a stub gh", () => {
       expect(app.stderr).toContain(
         'ticket start: identity.agent is "app", but there is no App config at /nonexistent/agent-app.json',
       );
-      expect(app.stderr).toContain("roll back for this invocation with TRELLIS_IDENTITY=shared");
+      expect(app.stderr).toContain("roll back for this invocation with ALETHA_IDENTITY=shared");
       expect(app.status).toBe(1);
 
-      const rollback = ticketWith({ TRELLIS_IDENTITY: "shared" }, "start", "7");
+      const rollback = ticketWith({ ALETHA_IDENTITY: "shared" }, "start", "7");
       expect(rollback.stderr).toBe("");
       expect(rollback.stdout.split("\n")[0]).toBe(
-        'start: acting as the shared login (TRELLIS_IDENTITY=shared overrides identity.agent "app")',
+        'start: acting as the shared login (ALETHA_IDENTITY=shared overrides identity.agent "app")',
       );
       expect(rollback.status).toBe(0);
 

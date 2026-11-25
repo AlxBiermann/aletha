@@ -231,7 +231,7 @@ afterAll(async () => {
 let dir;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "trellis-metrics-fetch-"));
+  dir = mkdtempSync(join(tmpdir(), "aletha-metrics-fetch-"));
   stub.state.answer = fixtureAnswer;
   stub.state.requests.length = 0;
 });
@@ -240,10 +240,10 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** This process's environment without git, GitHub or Trellis variables. */
+/** This process's environment without git, GitHub or Aletha variables. */
 function cleanEnv() {
   return Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(GIT_|GH_|GITHUB_|TRELLIS_)/.test(key)),
+    Object.entries(process.env).filter(([key]) => !/^(GIT_|GH_|GITHUB_|ALETHA_)/.test(key)),
   );
 }
 

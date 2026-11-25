@@ -1,5 +1,5 @@
 // The tracker of the ticket tools (#127): where a ticket's Status, Priority and Size live.
-// `tracker.adapter` in `.trellis/policy.json` names the adapter (default `github-labels`); this
+// `tracker.adapter` in `.aletha/policy.json` names the adapter (default `github-labels`); this
 // registry is the only place that knows the adapters, and nothing outside this folder imports one.
 // A further adapter is a file here, an entry in `ADAPTERS`, and its name in both policy validators.
 //
@@ -38,7 +38,7 @@ export function trackerFor(policy, name = adapterName(policy)) {
   if (Adapter === undefined) {
     throw new Refusal(
       `tracker.adapter "${name}" is not known; known: ${[...ADAPTERS.keys()].join(", ")}`,
-      "fix .trellis/policy.json (node packages/cli/src/bin.ts policy check names the key)",
+      "fix .aletha/policy.json (node packages/cli/src/bin.ts policy check names the key)",
     );
   }
   return new Adapter(policy);

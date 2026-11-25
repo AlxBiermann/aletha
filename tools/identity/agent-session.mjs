@@ -59,7 +59,7 @@ import {
 import { RENEW_MARGIN_MS, startTokenFile } from "./token-file.mjs";
 
 /** The real `gh` the wrapper runs; set by the launcher only. */
-const REAL_GH_ENV = "TRELLIS_REAL_GH";
+const REAL_GH_ENV = "ALETHA_REAL_GH";
 /** Variables the session never inherits besides the token variables. */
 const DROPPED = new Set(["GIT_CONFIG_PARAMETERS", "SSH_AUTH_SOCK"]);
 const API_TIMEOUT_MS = 30_000;
@@ -73,7 +73,7 @@ class UsageError extends Error {}
 
 /** The session's `gh` config dir under `home`: empty, so `gh` finds no stored login. */
 export function agentConfigDir(home) {
-  return join(home, ".config", "trellis", "gh-agent");
+  return join(home, ".config", "aletha", "gh-agent");
 }
 
 function shellQuote(word) {
@@ -297,7 +297,7 @@ async function openSession(io, basics, create) {
 /** The warning under `identity.agent: shared`, or null. */
 function sharedWarning(policy) {
   if (policy.identity?.agent === "app") return null;
-  return 'agent session: identity.agent is not "app" in .trellis/policy.json: tools/ticket.mjs board calls need the owner\'s login until #127 and #130; start agent sessions through this launcher after the cutover';
+  return 'agent session: identity.agent is not "app" in .aletha/policy.json: tools/ticket.mjs board calls need the owner\'s login until #127 and #130; start agent sessions through this launcher after the cutover';
 }
 
 /**

@@ -9,7 +9,7 @@
       "expectExit": 0,
       "expectOuptut": "^ok$",
       "exitCode": 0,
-      "transcript": ".trellis/evidence/7/P1.txt",
+      "transcript": ".aletha/evidence/7/P1.txt",
       "sourceHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   ]

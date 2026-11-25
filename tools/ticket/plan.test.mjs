@@ -74,7 +74,7 @@ describe("ship plan", () => {
     const autoMerge = { enabled: false, mode: "native" };
     expect(shipPlan({ ...green, autoMerge })).toEqual({
       ...human,
-      reason: "autoMerge.enabled is false in .trellis/policy.json",
+      reason: "autoMerge.enabled is false in .aletha/policy.json",
     });
   });
 
@@ -380,7 +380,7 @@ describe("ruleset read as the App", () => {
    * App (its token minted by `tokens`, no config).
    */
   function actAsAppAgainstStub() {
-    const bin = mkdtempSync(join(tmpdir(), "trellis-ruleset-"));
+    const bin = mkdtempSync(join(tmpdir(), "aletha-ruleset-"));
     writeFileSync(join(bin, "rules.json"), JSON.stringify(liveRules()));
     const script = [
       "#!/usr/bin/env node",
@@ -432,14 +432,14 @@ describe("ruleset read as the App", () => {
 });
 
 describe("shipProtectedHits: base policy and head policy", () => {
-  const base = { protectedPaths: [".github/**", "tools/**", ".trellis/policy.json"] };
+  const base = { protectedPaths: [".github/**", "tools/**", ".aletha/policy.json"] };
 
   it("a head policy without tools/** still hits tools/x.mjs when the base policy lists it", () => {
-    const head = { protectedPaths: [".github/**", ".trellis/policy.json"] };
-    const files = ["tools/x.mjs", ".trellis/policy.json", "README.md"];
+    const head = { protectedPaths: [".github/**", ".aletha/policy.json"] };
+    const files = ["tools/x.mjs", ".aletha/policy.json", "README.md"];
     expect(shipProtectedHits(files, base, head)).toEqual([
       { file: "tools/x.mjs", pattern: "tools/**" },
-      { file: ".trellis/policy.json", pattern: ".trellis/policy.json" },
+      { file: ".aletha/policy.json", pattern: ".aletha/policy.json" },
     ]);
   });
 

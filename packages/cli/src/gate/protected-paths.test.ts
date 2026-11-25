@@ -22,7 +22,7 @@ const { lists: sharedLists } = JSON.parse(
 // every test here leaves nothing behind.
 let listDir = "";
 beforeAll(() => {
-  listDir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-"));
+  listDir = mkdtempSync(join(tmpdir(), "aletha-protected-paths-"));
 });
 afterAll(() => {
   rmSync(listDir, { recursive: true, force: true });
@@ -37,7 +37,7 @@ function run(script: string[], args: string[]) {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** Runs `trellis gate protected-paths <args>` in the repo root. */
+/** Runs `aletha gate protected-paths <args>` in the repo root. */
 function protectedPaths(args: string[]) {
   return run([BIN, "gate", "protected-paths"], args);
 }
@@ -56,7 +56,7 @@ function check(list: string, ...args: string[]) {
   return protectedPaths(["--files-from", listFile(list), ...args]);
 }
 
-describe("trellis gate protected-paths", () => {
+describe("aletha gate protected-paths", () => {
   it("lists each protected file with its first matching pattern and exits 1", () => {
     const list = ".github/workflows/x.yml\npackages/core/src/a.ts\nTools/hooks/stop.mjs\n";
     expect(check(list)).toEqual({
@@ -83,7 +83,7 @@ describe("trellis gate protected-paths", () => {
   });
 
   it("rejects a policy without protectedPaths and names the key", () => {
-    const policy = "fixtures/policy/invalid/.trellis/policy.json";
+    const policy = "fixtures/policy/invalid/.aletha/policy.json";
     const { code, stdout, stderr } = check("README.md\n", "--policy", policy);
     expect({ code, stdout }).toEqual({ code: 1, stdout: "" });
     expect(stderr).toContain(`policy invalid: ${policy}`);
@@ -135,7 +135,7 @@ describe("trellis gate protected-paths", () => {
   });
 });
 
-describe("trellis gate protected-paths -z", () => {
+describe("aletha gate protected-paths -z", () => {
   it("keeps a newline inside a name and prints the name JSON-quoted on one line", () => {
     expect(check(".agents/skills/a\nb/SKILL.md\0README.md\0", "-z")).toEqual({
       code: 1,

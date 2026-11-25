@@ -12,12 +12,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { serializeEvidenceBundle } from "@trellis/core";
-import type { EvidenceRun } from "@trellis/core";
+import { serializeEvidenceBundle } from "@aletha/core";
+import type { EvidenceRun } from "@aletha/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { branchChangeKey } from "./change-key.ts";
 
-// Stage 0's `node tools/evidence.mjs rerun` and the product's `trellis evidence rerun` on the same
+// Stage 0's `node tools/evidence.mjs rerun` and the product's `aletha evidence rerun` on the same
 // record and tree. Each case builds a small git history and a record at test time, copies the
 // repo, runs Stage 0 in one copy and the product in the other, and asserts that both print the
 // same lines and exit code and write the same files of the record folder (a file is written when
@@ -29,7 +29,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const ORIGIN_MAIN = "refs/remotes/origin/main";
 const BRANCH = "agent/7-probe";
-const DIR = ".trellis/evidence/7/";
+const DIR = ".aletha/evidence/7/";
 const NOTES = "notes.txt";
 
 const transcript = (id: string) => `${DIR}${id}.txt`;
@@ -85,7 +85,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-rerun-case-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-rerun-case-"));
   dirs.push(dir);
   return dir;
 }
@@ -130,8 +130,8 @@ function buildTemplate(): string {
       return !path.endsWith(".test.mjs") && path !== "vendor" && !path.startsWith("vendor/");
     },
   });
-  mkdirSync(join(dir, ".trellis"));
-  cpSync(join(REPO_ROOT, ".trellis/policy.json"), join(dir, ".trellis/policy.json"));
+  mkdirSync(join(dir, ".aletha"));
+  cpSync(join(REPO_ROOT, ".aletha/policy.json"), join(dir, ".aletha/policy.json"));
   writeFileSync(join(dir, ".gitignore"), "ignored/\n");
   writeFileSync(join(dir, NOTES), notes());
   git(dir, "init", "-q", "-b", "main");
@@ -423,7 +423,7 @@ const CASES: Case[] = [
 
 beforeAll(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_|^GITHUB_(HEAD_REF|ACTIONS)$/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_|^GITHUB_(HEAD_REF|ACTIONS)$/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");

@@ -1,19 +1,19 @@
 import { z } from "zod";
 
 /**
- * What a `trellis verify doctor|drive` run leaves in each of its temp dirs, so that
- * `trellis verify cleanup` can later tell whether the run still runs and which process groups it
+ * What a `aletha verify doctor|drive` run leaves in each of its temp dirs, so that
+ * `aletha verify cleanup` can later tell whether the run still runs and which process groups it
  * started, and the rule that decides what cleanup may stop and remove. A process is identified by
  * its PID together with its start time (`ps` `lstart`), never by its PID alone: a PID is reused
  * once its process is gone.
  */
 
 /** The prefix of every temp dir of a run (and of `drive.mjs`'s own dirs). */
-export const VERIFY_TEMP_PREFIX = "trellis-verify-";
+export const VERIFY_TEMP_PREFIX = "aletha-verify-";
 /** File in each temp dir holding the PID of the process that owns it (as in `drive.mjs`). */
-export const VERIFY_OWNER_MARKER = ".trellis-verify-pid";
+export const VERIFY_OWNER_MARKER = ".aletha-verify-pid";
 /** The run's process record next to the marker: owner, skill and the process groups it started. */
-export const VERIFY_PROCESS_RECORD = ".trellis-verify-processes.json";
+export const VERIFY_PROCESS_RECORD = ".aletha-verify-processes.json";
 
 const pidSchema = z.number().int().positive();
 /** `ps` `lstart` with blanks collapsed; null when `ps` could not tell, which never matches. */
@@ -65,7 +65,7 @@ export function parseVerifyProcessTable(text: string): Map<number, VerifyProcess
   return table;
 }
 
-/** A `trellis-verify-*` folder directly in the temp dir, with the texts cleanup reads. */
+/** A `aletha-verify-*` folder directly in the temp dir, with the texts cleanup reads. */
 export interface VerifyLeftoverCandidate {
   /** The folder's name in the temp dir. */
   readonly name: string;
@@ -75,7 +75,7 @@ export interface VerifyLeftoverCandidate {
   readonly record: string | null;
 }
 
-/** What `trellis verify cleanup` stops and removes, sorted by folder, then group. */
+/** What `aletha verify cleanup` stops and removes, sorted by folder, then group. */
 interface VerifyCleanupPlan {
   readonly stop: readonly { dir: string; pgid: number; command: string }[];
   readonly remove: readonly string[];

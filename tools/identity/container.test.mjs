@@ -17,17 +17,17 @@ import { main } from "./agent-session.mjs";
 import { API_KEY_VARS, checkClone, imageSource, imageTag } from "./container.mjs";
 
 const FIXTURE_CONFIG = join(ROOT, "tools", "fixtures", "identity", "agent-app.json");
-const KEY_PATH = "/nonexistent/trellis-agent-app.pem";
+const KEY_PATH = "/nonexistent/aletha-agent-app.pem";
 // Not token-shaped on purpose: gate:secrets scans this file too.
 const OWNER_SECRET = "owner-secret-value";
 const API_SECRET = "api-key-value";
 const APP_SECRET = "stub-installation-value";
-const IMAGE = "trellis-agent:test";
+const IMAGE = "aletha-agent:test";
 const USER = { uid: 501, gid: 20 };
 
 let scratch;
 beforeAll(() => {
-  scratch = realpathSync(mkdtempSync(join(tmpdir(), "trellis-container-")));
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), "aletha-container-")));
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -83,8 +83,8 @@ function hostEnv(home) {
     DOCKER_HOST: `unix://${join(home, ".docker", "run", "docker.sock")}`,
     GIT_CONFIG_PARAMETERS: "'credential.helper'='osxkeychain'",
     ANTHROPIC_API_KEY: API_SECRET,
-    TRELLIS_APP_CONFIG: FIXTURE_CONFIG,
-    TRELLIS_IDENTITY: "shared",
+    ALETHA_APP_CONFIG: FIXTURE_CONFIG,
+    ALETHA_IDENTITY: "shared",
   };
 }
 
@@ -128,7 +128,7 @@ async function launchContainer(dir, exit = 0, { answers = () => 0, image = IMAGE
     tokenSource: () => async () => ({
       token: APP_SECRET,
       expiresAt: Date.now() + 60 * 60_000,
-      slug: "trellis-test",
+      slug: "aletha-test",
       installationId: 9,
       repo: "o/r",
       appId: 7,
@@ -155,7 +155,7 @@ describe("container", () => {
       `type=bind,source=${dir},target=${dir}`,
     ]);
     expect(mounts[1]).toMatch(
-      /^type=bind,source=.*trellis-agent-token-[^,]*,target=\/run\/trellis,readonly$/,
+      /^type=bind,source=.*aletha-agent-token-[^,]*,target=\/run\/aletha,readonly$/,
     );
     expect(run.launched.tokenDirExisted).toBe(true);
     expect(valuesOf(args, "--tmpfs")).toEqual([
@@ -184,7 +184,7 @@ describe("container", () => {
       API_SECRET,
       APP_SECRET,
       "osxkeychain",
-      "TRELLIS_IDENTITY",
+      "ALETHA_IDENTITY",
     ]) {
       expect(text).not.toContain(forbidden);
     }
@@ -208,11 +208,11 @@ describe("container", () => {
       TERM: "xterm-256color",
       LANG: "en_US.UTF-8",
       HOME: "/home/agent",
-      TRELLIS_AGENT_SESSION: "isolated",
-      TRELLIS_APP_CONFIG: "/run/trellis/agent-app.json",
-      TRELLIS_REAL_GH: "/usr/bin/gh",
-      GH_CONFIG_DIR: "/home/agent/.config/trellis/gh-agent",
-      GIT_AUTHOR_EMAIL: "4242+trellis-test[bot]@users.noreply.github.com",
+      ALETHA_AGENT_SESSION: "isolated",
+      ALETHA_APP_CONFIG: "/run/aletha/agent-app.json",
+      ALETHA_REAL_GH: "/usr/bin/gh",
+      GH_CONFIG_DIR: "/home/agent/.config/aletha/gh-agent",
+      GIT_AUTHOR_EMAIL: "4242+aletha-test[bot]@users.noreply.github.com",
     });
     expect(session.PATH).toBe(
       `${join(dir, "tools", "identity", "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
@@ -239,7 +239,7 @@ describe("container", () => {
       ["image", "inspect", IMAGE],
     ]);
     expect(run.err).toContain(
-      `agent session: tier isolated: gh and git act as trellis-test[bot] (GitHub App 7); starting claude in ${IMAGE}`,
+      `agent session: tier isolated: gh and git act as aletha-test[bot] (GitHub App 7); starting claude in ${IMAGE}`,
     );
   });
 
@@ -313,7 +313,7 @@ describe("container", () => {
   });
 
   it("container: the image tag follows the Dockerfile's content; its pnpm is package.json's", () => {
-    expect(imageTag("FROM a")).toMatch(/^trellis-agent:[0-9a-f]{12}$/);
+    expect(imageTag("FROM a")).toMatch(/^aletha-agent:[0-9a-f]{12}$/);
     expect(imageTag("FROM a")).not.toBe(imageTag("FROM b"));
     const dockerfile = readFileSync(imageSource(ROOT).file, "utf8");
     const pinned = /^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1];

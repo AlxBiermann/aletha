@@ -34,7 +34,7 @@ const dirs = [];
 
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
@@ -56,7 +56,7 @@ const key = () => changeKey(root);
 
 /** A repo whose `main` holds `files` (path → content), on the ticket branch, nothing changed yet. */
 function repo(files) {
-  root = mkdtempSync(join(tmpdir(), "trellis-change-key-"));
+  root = mkdtempSync(join(tmpdir(), "aletha-change-key-"));
   dirs.push(root);
   git("init", "-q", "-b", "main");
   mkdirSync(join(root, "docs"));
@@ -267,7 +267,7 @@ describe("branch change key", () => {
     expect(mergeMain()).toBe(true);
     const head = git("rev-parse", "HEAD").trim();
     const main = git("rev-parse", "main");
-    const ciDir = mkdtempSync(join(tmpdir(), "trellis-change-key-ci-"));
+    const ciDir = mkdtempSync(join(tmpdir(), "aletha-change-key-ci-"));
     dirs.push(ciDir);
     git("clone", "-q", "--no-local", root, join(ciDir, "repo"));
     root = join(ciDir, "repo");

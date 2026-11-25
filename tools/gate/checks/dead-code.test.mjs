@@ -71,7 +71,7 @@ describe("dead-code: entry data", () => {
 
 describe("dead-code: the judged tree", () => {
   function tree(files) {
-    const root = mkdtempSync(join(tmpdir(), "trellis-dead-code-"));
+    const root = mkdtempSync(join(tmpdir(), "aletha-dead-code-"));
     temps.push(root);
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(root, path)), { recursive: true });

@@ -86,7 +86,7 @@ const jobKeys = (job) => block(LINES, `  ${job}:`).filter((l) => indentOf(l) ===
 
 let temp;
 beforeEach(() => {
-  temp = mkdtempSync(join(tmpdir(), "trellis-evidence-workflow-"));
+  temp = mkdtempSync(join(tmpdir(), "aletha-evidence-workflow-"));
 });
 afterEach(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -179,10 +179,10 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
   });
 
   it("hands a printed page's path and file name to the upload", () => {
-    const result = runPage("page: .trellis/.cache/evidence/241/evidence-241.html\n", 0);
+    const result = runPage("page: .aletha/.cache/evidence/241/evidence-241.html\n", 0);
     expect(result.code).toBe(0);
     expect(result.outputs).toBe(
-      "path=.trellis/.cache/evidence/241/evidence-241.html\nname=evidence-241.html\n",
+      "path=.aletha/.cache/evidence/241/evidence-241.html\nname=evidence-241.html\n",
     );
   });
 
@@ -207,12 +207,12 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
       "evidence page: P1 video a.webm is 30.0 MiB, over 25 MiB\n",
       1,
     ],
-    ["a path outside .trellis/.cache/evidence/", "page: /etc/passwd\n", 0],
-    ["a path with a parent segment", "page: .trellis/.cache/evidence/1/../../../x.html\n", 0],
-    ["a second line after the path", "page: .trellis/.cache/evidence/1/evidence-1.html\nx\n", 0],
+    ["a path outside .aletha/.cache/evidence/", "page: /etc/passwd\n", 0],
+    ["a path with a parent segment", "page: .aletha/.cache/evidence/1/../../../x.html\n", 0],
+    ["a second line after the path", "page: .aletha/.cache/evidence/1/evidence-1.html\nx\n", 0],
     ["exit 0 with another last line", "done\n", 0],
     ["exit 0 with no output", "", 0],
-    ["a page line with a non-zero exit", "page: .trellis/.cache/evidence/1/evidence-1.html\n", 2],
+    ["a page line with a non-zero exit", "page: .aletha/.cache/evidence/1/evidence-1.html\n", 2],
     ["the branch refusal with exit 2", "evidence page: not on a ticket branch (agent/<N>-…)\n", 2],
   ])("fails closed on %s", (_name, out, exit) => {
     const result = runPage(out, exit);
@@ -222,7 +222,7 @@ describe(`${PATH}: gate-exec builds and uploads the evidence page`, () => {
   });
 });
 
-const REPO = "AlxBiermann/trellis";
+const REPO = "AlxBiermann/aletha";
 const RUN = "45210000001";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const URL = `https://github.com/${REPO}/actions/runs/${RUN}/artifacts/4815162342`;

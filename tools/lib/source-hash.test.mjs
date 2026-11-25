@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function tempRepo() {
-  const root = mkdtempSync(join(tmpdir(), "trellis-hash-"));
+  const root = mkdtempSync(join(tmpdir(), "aletha-hash-"));
   tempDirs.push(root);
   expect(run("git", ["init", "-q"], { cwd: root }).code).toBe(0);
   writeFileSync(join(root, ".gitignore"), "ignored/\n");
@@ -44,8 +44,8 @@ describe("sourceHash", () => {
   it("ignores evidence, ignored files, and deleted tracked files", () => {
     const root = tempRepo();
     const before = sourceHash(root);
-    mkdirSync(join(root, ".trellis/evidence/7"), { recursive: true });
-    writeFileSync(join(root, ".trellis/evidence/7/P1.txt"), "transcript\n");
+    mkdirSync(join(root, ".aletha/evidence/7"), { recursive: true });
+    writeFileSync(join(root, ".aletha/evidence/7/P1.txt"), "transcript\n");
     mkdirSync(join(root, "ignored"));
     writeFileSync(join(root, "ignored/x.txt"), "x\n");
     expect(sourceHash(root)).toBe(before);
@@ -69,7 +69,7 @@ describe("sourceHash", () => {
   it.skipIf(process.getuid?.() === 0)("is the same when git warns on stderr", () => {
     const root = tempRepo();
     const before = sourceHash(root);
-    const xdg = mkdtempSync(join(tmpdir(), "trellis-xdg-"));
+    const xdg = mkdtempSync(join(tmpdir(), "aletha-xdg-"));
     tempDirs.push(xdg);
     const saved = process.env.XDG_CONFIG_HOME;
     try {
@@ -115,7 +115,7 @@ describe("branchHash", () => {
    * last line of the doc, as #172's branch changed `docs/architecture.md`.
    */
   function branchRepo() {
-    root = mkdtempSync(join(tmpdir(), "trellis-branch-hash-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-branch-hash-"));
     tempDirs.push(root);
     git("init", "-q", "-b", "main");
     mkdirSync(join(root, "docs"));
@@ -166,11 +166,11 @@ describe("branchHash", () => {
     expect(branchHash(root)).not.toBe(uncommitted);
   });
 
-  it("excludes .trellis/evidence/, written or committed", () => {
+  it("excludes .aletha/evidence/, written or committed", () => {
     branchRepo();
     const before = branchHash(root);
-    mkdirSync(join(root, ".trellis/evidence/1"), { recursive: true });
-    write(".trellis/evidence/1/P1.txt", "transcript\n");
+    mkdirSync(join(root, ".aletha/evidence/1"), { recursive: true });
+    write(".aletha/evidence/1/P1.txt", "transcript\n");
     expect(branchHash(root)).toBe(before);
     git("add", "-A");
     git("commit", "-q", "-m", "evidence");

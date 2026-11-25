@@ -1,4 +1,4 @@
-# Daily K-2 metrics (docs/architecture.md, "Daily metrics run"): the CSVs of `trellis metrics` for
+# Daily K-2 metrics (docs/architecture.md, "Daily metrics run"): the CSVs of `aletha metrics` for
 # main, kept as this run's artifact; nothing is committed. Scheduled workflows run only from the
 # default branch, and the job runs only on main, so only merged code runs here: the checkout names
 # main too, and every command runs from that checkout's source CLI.

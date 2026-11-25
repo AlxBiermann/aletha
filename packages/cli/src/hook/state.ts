@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { STOP_STATE_PATH, parseStopState } from "@trellis/core";
-import type { StopState } from "@trellis/core";
+import { STOP_STATE_PATH, parseStopState } from "@aletha/core";
+import type { StopState } from "@aletha/core";
 
 /** The loop guard's state of the work tree at `root`; unreadable or invalid state counts as none. */
 export function readStopState(root: string): StopState | null {

@@ -15,7 +15,7 @@ const policy = {
     ".githooks/**",
     ".claude/**",
     ".omp/**",
-    ".trellis/policy.json",
+    ".aletha/policy.json",
     "tools/**",
     "eslint.config.js",
     ".prettierrc.json",
@@ -50,7 +50,7 @@ describe("protectedFiles", () => {
 
   it("flags exact files but not lookalikes", () => {
     const hits = protectedFiles(
-      ["packages/cli/package.json", "package.json", ".trellis/corrections.jsonl"],
+      ["packages/cli/package.json", "package.json", ".aletha/corrections.jsonl"],
       policy,
     );
     expect(hits).toEqual([{ file: "package.json", pattern: "package.json" }]);
@@ -67,7 +67,7 @@ describe("policy floor", () => {
     ".claude/**",
     ".omp/**",
     // The product gate config (#245): the checks a stop hook runs.
-    ".trellis/gate.json",
+    ".aletha/gate.json",
     // Agent instructions (at any depth, #128), skill entry files and scripts, and every pnpm
     // lockfile (#55, at any depth since #216: reference fixtures bring their own).
     "**/AGENTS.md",
@@ -76,13 +76,13 @@ describe("policy floor", () => {
     "**/scripts/**",
   ];
 
-  it("the real .trellis/policy.json keeps the floor patterns", () => {
+  it("the real .aletha/policy.json keeps the floor patterns", () => {
     const { protectedPaths } = loadPolicy();
-    const missing = [...FLOOR, ".trellis/policy.json"].filter((p) => !protectedPaths.includes(p));
-    expect(missing, "patterns missing from .trellis/policy.json protectedPaths").toEqual([]);
+    const missing = [...FLOOR, ".aletha/policy.json"].filter((p) => !protectedPaths.includes(p));
+    expect(missing, "patterns missing from .aletha/policy.json protectedPaths").toEqual([]);
   });
 
-  it("the real .trellis/policy.json protects runtime and discovered config, ignoring case", () => {
+  it("the real .aletha/policy.json protects runtime and discovered config, ignoring case", () => {
     const policy = loadPolicy();
     const mustHit = [
       ".nvmrc",
@@ -118,7 +118,7 @@ describe("instruction surface", () => {
   // Reads the real policy: agent instructions, skill entry files and scripts, the reviewer's
   // checklist (#344) and every lockfile need a human merge; the rest of the skill tree, fixture
   // source and the workspace `packages/*/package.json` files do not yet (#55, #29, #216).
-  it("the real .trellis/policy.json protects instructions, skill entries, scripts, lockfile", () => {
+  it("the real .aletha/policy.json protects instructions, skill entries, scripts, lockfile", () => {
     const mustHit = [
       "AGENTS.md",
       "packages/cli/AGENTS.md",
@@ -126,7 +126,7 @@ describe("instruction surface", () => {
       "fixtures/reference/vite-react/pnpm-lock.yaml",
       ".agents/skills/work-ticket/SKILL.md",
       ".agents/skills/review-pr/references/checklist.md",
-      ".agents/skills/verify-trellis/scripts/drive.mjs",
+      ".agents/skills/verify-aletha/scripts/drive.mjs",
       "packages/cli/scripts/build.mjs",
     ];
     const hit = new Set(protectedFiles(mustHit, loadPolicy()).map((h) => h.file));
@@ -136,9 +136,9 @@ describe("instruction surface", () => {
     ).toEqual([]);
   });
 
-  it("the real .trellis/policy.json leaves skill references, feature maps, manifests, docs", () => {
+  it("the real .aletha/policy.json leaves skill references, feature maps, manifests, docs", () => {
     const mustMiss = [
-      ".agents/skills/verify-trellis/features/x.md",
+      ".agents/skills/verify-aletha/features/x.md",
       ".agents/skills/work-ticket/references/feature.md",
       "packages/cli/package.json",
       "fixtures/reference/vite-react/src/App.jsx",
@@ -147,10 +147,10 @@ describe("instruction surface", () => {
     expect(protectedFiles(mustMiss, loadPolicy())).toEqual([]);
   });
 
-  it("the real .trellis/policy.json lets a verify-trellis driver merge alone, not its runner (#154)", () => {
-    const runner = ".agents/skills/verify-trellis/scripts/drive.mjs";
+  it("the real .aletha/policy.json lets a verify-aletha driver merge alone, not its runner (#154)", () => {
+    const runner = ".agents/skills/verify-aletha/scripts/drive.mjs";
     expect(
-      humanMergeFiles([".agents/skills/verify-trellis/drivers/ratchet.mjs", runner], loadPolicy()),
+      humanMergeFiles([".agents/skills/verify-aletha/drivers/ratchet.mjs", runner], loadPolicy()),
     ).toEqual([{ file: runner, pattern: "**/scripts/**" }]);
   });
 });
@@ -181,7 +181,7 @@ describe("shared agent-paths cases", () => {
     );
   });
 
-  it("the real .trellis/policy.json has the fixture's lists, so the cases pin this repo too", () => {
+  it("the real .aletha/policy.json has the fixture's lists, so the cases pin this repo too", () => {
     const real = loadPolicy();
     expect(real.codeOwner).toBe("AlxBiermann");
     expect({ protectedPaths: real.protectedPaths, agentPaths: real.agentPaths }).toEqual({
@@ -202,7 +202,7 @@ describe("CLI --files-from", () => {
   // Created in beforeAll, so a filtered run that skips every test here leaves nothing behind.
   let dir;
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "trellis-stage0-protected-paths-"));
+    dir = mkdtempSync(join(tmpdir(), "aletha-stage0-protected-paths-"));
   });
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -302,7 +302,7 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
   let bin;
   let silentNode;
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "trellis-protected-paths-job-"));
+    dir = mkdtempSync(join(tmpdir(), "aletha-protected-paths-job-"));
     bin = join(dir, "bin");
     silentNode = join(dir, "silent-node");
     mkdirSync(bin);
@@ -590,7 +590,7 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
       [
         [
           { filename: ".github/workflows/protected-paths.yml" },
-          { filename: ".trellis/policy.json" },
+          { filename: ".aletha/policy.json" },
           { filename: "tools/x.mjs" },
           { filename: ".github/CODEOWNERS" },
         ],
@@ -607,7 +607,7 @@ describe("the protected-paths job in .github/workflows/protected-paths.yml", () 
     );
     expect(result.check.code).toBe(1);
     expect(result.check.out).toContain(".github/workflows/protected-paths.yml ← .github/**\n");
-    expect(result.check.out).toContain(".trellis/policy.json ← .trellis/policy.json\n");
+    expect(result.check.out).toContain(".aletha/policy.json ← .aletha/policy.json\n");
     expect(result.check.out).toContain("tools/x.mjs ← tools/**\n");
     expect(result.check.out).toContain(".github/CODEOWNERS ← .github/**\n");
     expect(result.approve).toBeNull();

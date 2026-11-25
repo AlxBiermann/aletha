@@ -1,10 +1,10 @@
 // Stage 1 check `ratchet` (PRD G-2, G-1): size and complexity thresholds and the `node` preset of
-// `@trellis/eslint-plugin`. The judged tree's ESLint runs with the protected config
+// `@aletha/eslint-plugin`. The judged tree's ESLint runs with the protected config
 // `eslint.config.ratchet.js` over `packages/` and `tools/`; the config loads the plugin from
-// TRELLIS_ESLINT_PLUGIN, which this check sets to the judging checkout's promoted plugin bundle
+// ALETHA_ESLINT_PLUGIN, which this check sets to the judging checkout's promoted plugin bundle
 // (`PLUGIN_BUNDLE`), so the judged tree's plugin sources never run. The judging checkout's
-// promoted CLI bundle (tools/lib/bundle.mjs) runs `trellis ratchet check --base`, which compares
-// the violation counts per file and rule with the judged tree's `.trellis/baseline.json`, and that
+// promoted CLI bundle (tools/lib/bundle.mjs) runs `aletha ratchet check --base`, which compares
+// the violation counts per file and rule with the judged tree's `.aletha/baseline.json`, and that
 // baseline with the one at `refs/remotes/origin/main`. A branch can neither add a violation to a
 // file nor raise its own baseline, and a count below the baseline is red until the baseline is
 // lowered. Only a branch whose threshold config differs from its merge base with
@@ -27,9 +27,9 @@ import { BUNDLE, PLUGIN_BUNDLE } from "../../promote.mjs";
 /** The threshold config, relative to the judged tree; protected by `**\/eslint.config.*`. */
 export const RATCHET_CONFIG = "eslint.config.ratchet.js";
 /** The baseline, relative to the judged tree. */
-export const BASELINE = ".trellis/baseline.json";
+export const BASELINE = ".aletha/baseline.json";
 /** The variable naming the plugin bundle `eslint.config.ratchet.js` imports. */
-const PLUGIN_ENV = "TRELLIS_ESLINT_PLUGIN";
+const PLUGIN_ENV = "ALETHA_ESLINT_PLUGIN";
 const ADMIT = "--admit-new-rules";
 const LINTED = ["packages", "tools"];
 const OK =
@@ -78,7 +78,7 @@ function lintInto(out, root, toolsRoot) {
  * output names the scratch file `<eslint json>`: it is gone once this returns.
  */
 function withEslintJson(root, toolsRoot, use) {
-  const scratch = mkdtempSync(join(tmpdir(), "trellis-ratchet-"));
+  const scratch = mkdtempSync(join(tmpdir(), "aletha-ratchet-"));
   try {
     const out = join(scratch, "eslint.json");
     const result = lintInto(out, root, toolsRoot) ?? use(out);

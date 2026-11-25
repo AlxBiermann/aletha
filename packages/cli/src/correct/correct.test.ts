@@ -16,13 +16,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EVIDENCE_ROOT, WORKAROUND_TAGS, newCorrections } from "@trellis/core";
+import { EVIDENCE_ROOT, WORKAROUND_TAGS, newCorrections } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectFromHistory } from "./correct.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const QUEUE = ".trellis/corrections.jsonl";
+const QUEUE = ".aletha/corrections.jsonl";
 const [HACK, WORKAROUND, XXX, FIXME] = WORKAROUND_TAGS;
 
 // Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
@@ -37,7 +37,7 @@ afterEach(() => {
 
 /** A fresh temp dir (symlinks resolved, so git's `--show-toplevel` equals it). */
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-correct-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-correct-")));
   temps.push(dir);
   return dir;
 }
@@ -56,10 +56,10 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 /** Runs git in `cwd`, committer and author date `date` when given; returns trimmed stdout. */
@@ -101,7 +101,7 @@ function revert(dir: string, sha: string, date: string): string {
   return git(dir, ["rev-parse", "HEAD"]);
 }
 
-function trellis(cwd: string, ...args: string[]) {
+function aletha(cwd: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
     cwd,
     encoding: "utf8",
@@ -136,14 +136,14 @@ function localToday(): string {
  */
 function add(cwd: string, ...args: string[]) {
   const before = localToday();
-  const result = trellis(cwd, "add", ...args);
+  const result = aletha(cwd, "add", ...args);
   const after = localToday();
   return { result, date: result.stdout.includes(`(${after})`) ? after : before };
 }
 
-const SOURCE = "https://github.com/AlxBiermann/trellis/issues/1";
+const SOURCE = "https://github.com/AlxBiermann/aletha/issues/1";
 
-describe("trellis correct add", () => {
+describe("aletha correct add", () => {
   it("P1: appends a line Stage 0 accepts, after the existing ones, with today's date and rule null", () => {
     const dir = tempDir();
     const existing = entry("missing-evidence", "https://github.com/o/r/pull/1");
@@ -170,10 +170,10 @@ describe("trellis correct add", () => {
 
   it("P1: creates a missing queue and its directory", () => {
     const dir = tempDir();
-    const result = trellis(dir, "add", "--file", "a/b/q.jsonl", "--class", "x", "--source", "s");
+    const result = aletha(dir, "add", "--file", "a/b/q.jsonl", "--class", "x", "--source", "s");
     expect(result.code).toBe(1); // --note is required
     expect(existsSync(join(dir, "a"))).toBe(false);
-    const ok = trellis(
+    const ok = aletha(
       dir,
       "add",
       "--file",
@@ -191,7 +191,7 @@ describe("trellis correct add", () => {
     expect(stage0.lintCorrections(queue)).toEqual([]);
   });
 
-  it("P1: without --file writes .trellis/corrections.jsonl at the repo root, also from a subdirectory", () => {
+  it("P1: without --file writes .aletha/corrections.jsonl at the repo root, also from a subdirectory", () => {
     const repo = tempRepo();
     mkdirSync(join(repo, "src/deep"), { recursive: true });
     const { result, date } = add(
@@ -249,7 +249,7 @@ describe("trellis correct add", () => {
   });
 });
 
-describe("trellis correct collect: reverts", () => {
+describe("aletha correct collect: reverts", () => {
   /** base and change in 2020, their revert in 2020; change and its revert in 2026. */
   function revertRepo() {
     const repo = tempRepo();
@@ -263,7 +263,7 @@ describe("trellis correct collect: reverts", () => {
 
   it("P2: adds exactly one entry for the revert since the date, and none on a second run", () => {
     const { repo, oldRevert, newRevert } = revertRepo();
-    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    const first = aletha(repo, "collect", "--since", "2026-01-01");
     expect(first).toEqual({
       code: 0,
       stdout: [
@@ -286,7 +286,7 @@ describe("trellis correct collect: reverts", () => {
     expect(queue).not.toContain(oldRevert);
     expect(stage0.lintCorrections(queue)).toEqual([]);
 
-    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    const second = aletha(repo, "collect", "--since", "2026-01-01");
     expect(second.code).toBe(0);
     expect(second.stdout).toBe(
       `correct collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround comment, 0 review finding), 1 already queued; main since 2026-01-01\n`,
@@ -312,7 +312,7 @@ describe("trellis correct collect: reverts", () => {
     });
     for (const line of [legacy, dismissed]) {
       writeFileSync(join(repo, "q.jsonl"), `${line}\n`);
-      expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "q.jsonl").stdout).toBe(
+      expect(aletha(repo, "collect", "--since", "2026-01-01", "--file", "q.jsonl").stdout).toBe(
         `correct collect: 0 entries added to q.jsonl (0 revert, 0 workaround comment, 0 review finding), 1 already queued; main since 2026-01-01\n`,
       );
       expect(read(join(repo, "q.jsonl"))).toBe(`${line}\n`);
@@ -330,7 +330,7 @@ describe("trellis correct collect: reverts", () => {
       {},
     );
     commit(repo, 'docs: how to Revert "x"', "2026-11-04T10:00:00Z", {});
-    expect(trellis(repo, "collect", "--since", "2026-11-01").code).toBe(0);
+    expect(aletha(repo, "collect", "--since", "2026-11-01").code).toBe(0);
     expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.note])).toEqual([
       [bySubject, 'revert: Revert "feat: x (#12)" (#13)'],
       [byBody, "revert: undo the cache"],
@@ -344,7 +344,7 @@ describe("trellis correct collect: reverts", () => {
     const early = commit(repo, 'Revert "a"', "2026-01-01T00:30:00+14:00", {});
     // 2025-12-31 in UTC−12, i.e. 2026-01-01 in UTC: before the date.
     commit(repo, 'Revert "b"', "2025-12-31T23:30:00-12:00", {});
-    expect(trellis(repo, "collect", "--since", "2026-01-01").code).toBe(0);
+    expect(aletha(repo, "collect", "--since", "2026-01-01").code).toBe(0);
     expect(entries(join(repo, QUEUE)).map((e) => [e.source, e.date])).toEqual([
       [early, "2026-01-01"],
     ]);
@@ -360,7 +360,7 @@ describe("trellis correct collect: reverts", () => {
       ["2020-01-01", "skew.jsonl"],
       ["1970-01-01", "all.jsonl"],
     ] as const) {
-      expect(trellis(repo, "collect", "--since", since, "--file", file).code).toBe(0);
+      expect(aletha(repo, "collect", "--since", since, "--file", file).code).toBe(0);
       expect(
         entries(join(repo, file)).map((e) => e.source),
         since,
@@ -369,7 +369,7 @@ describe("trellis correct collect: reverts", () => {
   });
 });
 
-describe("trellis correct report", () => {
+describe("aletha correct report", () => {
   it("P3: lists the class with two unenforced entries, not enforced, mixed, or single classes", () => {
     const dir = tempDir();
     const queue = [
@@ -382,7 +382,7 @@ describe("trellis correct report", () => {
       entry("d", "s7"),
     ];
     writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
-    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+    expect(aletha(dir, "report", "--file", "q.jsonl")).toEqual({
       code: 0,
       stdout: "a 2\n",
       stderr: "",
@@ -393,18 +393,18 @@ describe("trellis correct report", () => {
     const dir = tempDir();
     const queue = ["z", "z", "z", "b", "b", "a", "a"].map((cls, i) => entry(cls, `s${String(i)}`));
     writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
-    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+    expect(aletha(dir, "report", "--file", "q.jsonl")).toEqual({
       code: 0,
       stdout: "z 3\na 2\nb 2\n",
       stderr: "",
     });
     writeFileSync(join(dir, "single.jsonl"), `${entry("a", "s")}\n`);
-    expect(trellis(dir, "report", "--file", "single.jsonl")).toEqual({
+    expect(aletha(dir, "report", "--file", "single.jsonl")).toEqual({
       code: 0,
       stdout: "",
       stderr: "",
     });
-    expect(trellis(dir, "report", "--file", "missing.jsonl")).toEqual({
+    expect(aletha(dir, "report", "--file", "missing.jsonl")).toEqual({
       code: 0,
       stdout: "",
       stderr: "",
@@ -417,22 +417,22 @@ describe("trellis correct report", () => {
     const queue = [...reserved, "a", "a"].map((cls, i) => entry(cls, `s${String(i)}`));
     writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
     const guide = ".agents/skills/correct/references/triage.md";
-    expect(trellis(dir, "report", "--file", "q.jsonl")).toEqual({
+    expect(aletha(dir, "report", "--file", "q.jsonl")).toEqual({
       code: 0,
       stdout: `a 2\ntriage: 3 entries are unclassified; give each a class or dismissed (${guide})\n`,
       stderr: "",
     });
     writeFileSync(join(dir, "one.jsonl"), `${entry("unclassified", "s")}\n`);
-    expect(trellis(dir, "report", "--file", "one.jsonl").stdout).toBe(
+    expect(aletha(dir, "report", "--file", "one.jsonl").stdout).toBe(
       `triage: 1 entry is unclassified; give each a class or dismissed (${guide})\n`,
     );
     const dismissed = reserved.slice(3).map((cls, i) => entry(cls, `d${String(i)}`));
     writeFileSync(join(dir, "dismissed.jsonl"), `${dismissed.join("\n")}\n`);
-    expect(trellis(dir, "report", "--file", "dismissed.jsonl").stdout).toBe("");
+    expect(aletha(dir, "report", "--file", "dismissed.jsonl").stdout).toBe("");
   });
 });
 
-describe("trellis correct collect: workaround comments", () => {
+describe("aletha correct collect: workaround comments", () => {
   /**
    * base (2020) holds a tagged line; the 2026 commit removes it and adds four tagged comment lines
    * (one trailing code) and a line that only mentions a tag; then a reverted unrelated change.
@@ -461,7 +461,7 @@ describe("trellis correct collect: workaround comments", () => {
 
   it("P4: adds one entry per added tagged comment line, sources <sha>:<path>:<line>, and none on a second run", () => {
     const { repo, added, reverted } = commentRepo();
-    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    const first = aletha(repo, "collect", "--since", "2026-01-01");
     expect(first.code).toBe(0);
     expect(first.stdout).toContain(
       `5 entries added to ${QUEUE} (1 revert, 4 workaround comment, 0 review finding), 0 already queued`,
@@ -491,7 +491,7 @@ describe("trellis correct collect: workaround comments", () => {
       ["unclassified", reverted, 'revert: Revert "feat: other"'],
     ]);
     const queue = read(join(repo, QUEUE));
-    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    const second = aletha(repo, "collect", "--since", "2026-01-01");
     expect(second.stdout).toContain("0 entries added");
     expect(read(join(repo, QUEUE))).toBe(queue);
   });
@@ -499,7 +499,7 @@ describe("trellis correct collect: workaround comments", () => {
   it("P4: with a GitHub origin the sources are commit and blob URLs", () => {
     const { repo, added, reverted } = commentRepo();
     git(repo, ["remote", "add", "origin", "git@github.com:acme/widgets.git"]);
-    expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
+    expect(aletha(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
     const blob = `https://github.com/acme/widgets/blob/${added}`;
     expect(entries(join(repo, "gh.jsonl")).map((e) => e.source)).toEqual([
       `${blob}/docs/read%20me.md#L2`,
@@ -508,23 +508,23 @@ describe("trellis correct collect: workaround comments", () => {
       `${blob}/src/app.js#L3`,
       `https://github.com/acme/widgets/commit/${reverted}`,
     ]);
-    expect(
-      trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
-    ).toContain("0 entries added");
+    expect(aletha(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout).toContain(
+      "0 entries added",
+    );
   });
 
   it("P4: a committed queue and a moved file add nothing new", () => {
     const { repo } = commentRepo();
-    expect(trellis(repo, "collect", "--since", "2026-01-01").stdout).toContain("5 entries added");
+    expect(aletha(repo, "collect", "--since", "2026-01-01").stdout).toContain("5 entries added");
     expect(
-      trellis(repo, "collect", "--since", "2026-01-01", "--file", "notes/q.jsonl").stdout,
+      aletha(repo, "collect", "--since", "2026-01-01", "--file", "notes/q.jsonl").stdout,
     ).toContain("5 entries added");
     commit(repo, "chore: record corrections", "2026-11-04T10:00:00Z", {});
     git(repo, ["mv", "src/app.js", "src/main.js"]);
     commit(repo, "refactor: rename app", "2026-11-05T10:00:00Z", {});
     for (const file of [QUEUE, "notes/q.jsonl"]) {
       const before = read(join(repo, file));
-      const again = trellis(repo, "collect", "--since", "2026-01-01", "--file", file);
+      const again = aletha(repo, "collect", "--since", "2026-01-01", "--file", file);
       expect(again.stdout, file).toContain("0 entries added");
       expect(read(join(repo, file)), file).toBe(before);
     }
@@ -537,11 +537,11 @@ describe("trellis correct collect: workaround comments", () => {
     const note = `x(); // ${HACK}: y`;
     for (const file of [QUEUE, "notes/q.jsonl"]) {
       const args = ["--file", file, "--class", "a", "--source", file, "--note", note];
-      expect(trellis(repo, "add", ...args).code).toBe(0);
+      expect(aletha(repo, "add", ...args).code).toBe(0);
     }
     const queued = commit(repo, "chore: record corrections", "2026-11-04T10:00:00Z", {});
     const collect = (cwd: string, file: string) =>
-      trellis(cwd, "collect", "--since", "2026-01-01", "--file", file).stdout;
+      aletha(cwd, "collect", "--since", "2026-01-01", "--file", file).stdout;
     // The default queue skips its own lines, not those of notes/q.jsonl.
     expect(collect(repo, QUEUE)).toContain("1 entry added");
     expect(entries(join(repo, QUEUE)).at(-1)?.source).toBe(`${queued}:notes/q.jsonl:1`);
@@ -550,8 +550,8 @@ describe("trellis correct collect: workaround comments", () => {
   });
 });
 
-describe("trellis correct collect: review record", () => {
-  const RECORD = ".trellis/evidence/7/review.json";
+describe("aletha correct collect: review record", () => {
+  const RECORD = ".aletha/evidence/7/review.json";
   const review = (issue: number, findings: unknown[]) =>
     `${JSON.stringify(
       {
@@ -590,16 +590,16 @@ describe("trellis correct collect: review record", () => {
     commit(repo, "base", "2020-01-01T10:00:00Z", { "src/a.ts": "a\n" });
     const added = commit(repo, "feat: a (#7)", "2026-11-22T10:00:00Z", {
       [RECORD]: review(7, [major, nit, blocker]),
-      ".trellis/evidence/8/review.json": review(8, [unresolved]),
-      ".trellis/evidence/7/P1.txt": `x(); // ${HACK}: quoted in a transcript\n`,
+      ".aletha/evidence/8/review.json": review(8, [unresolved]),
+      ".aletha/evidence/7/P1.txt": `x(); // ${HACK}: quoted in a transcript\n`,
     });
     return { repo, added };
   }
 
   it("P3 review record: adds the blocker and major findings, skips an unparsable record naming it, nothing from evidence transcripts, and none on a second run", () => {
     const { repo, added } = reviewRepo();
-    const skipped = `skipped .trellis/evidence/8/review.json at ${added.slice(0, 7)}: ${UNRESOLVED_PROBLEM}`;
-    const first = trellis(repo, "collect", "--since", "2026-01-01");
+    const skipped = `skipped .aletha/evidence/8/review.json at ${added.slice(0, 7)}: ${UNRESOLVED_PROBLEM}`;
+    const first = aletha(repo, "collect", "--since", "2026-01-01");
     expect(first).toEqual({
       code: 0,
       stdout: [
@@ -629,7 +629,7 @@ describe("trellis correct collect: review record", () => {
       },
     ]);
     expect(stage0.lintCorrections(queue)).toEqual([]);
-    const second = trellis(repo, "collect", "--since", "2026-01-01");
+    const second = aletha(repo, "collect", "--since", "2026-01-01");
     expect(second.stdout).toBe(
       `${skipped}\ncorrect collect: 0 entries added to ${QUEUE} (0 revert, 0 workaround comment, 0 review finding), 2 already queued; main since 2026-01-01\n`,
     );
@@ -638,27 +638,27 @@ describe("trellis correct collect: review record", () => {
 
   it("P3 review record: a record edited later is not read again, one added later is; --since cuts on the adding commit", () => {
     const { repo } = reviewRepo();
-    expect(trellis(repo, "collect", "--since", "2026-01-01").code).toBe(0);
+    expect(aletha(repo, "collect", "--since", "2026-01-01").code).toBe(0);
     commit(repo, "fix: review round 2", "2026-11-23T10:00:00Z", {
       [RECORD]: review(7, [{ ...major, summary: "Reworded." }, nit, blocker, major]),
-      ".trellis/evidence/8/review.json": review(8, [{ ...unresolved, resolution: "fixed" }]),
+      ".aletha/evidence/8/review.json": review(8, [{ ...unresolved, resolution: "fixed" }]),
     });
     const later = commit(repo, "feat: b (#9)", "2026-11-24T10:00:00Z", {
-      ".trellis/evidence/9/review.json": review(9, [
+      ".aletha/evidence/9/review.json": review(9, [
         nit,
         { ...major, resolution: "wontfix: by design" },
       ]),
     });
-    expect(trellis(repo, "collect", "--since", "2026-01-01").stdout).toContain(
-      `+ unclassified ${later}:.trellis/evidence/9/review.json#finding-2\ncorrect collect: 1 entry added to ${QUEUE} (0 revert, 0 workaround comment, 1 review finding), 2 already queued;`,
+    expect(aletha(repo, "collect", "--since", "2026-01-01").stdout).toContain(
+      `+ unclassified ${later}:.aletha/evidence/9/review.json#finding-2\ncorrect collect: 1 entry added to ${QUEUE} (0 revert, 0 workaround comment, 1 review finding), 2 already queued;`,
     );
     expect(entries(join(repo, QUEUE)).at(-1)?.note).toBe(
       "review finding: major, wontfix on #9 at src/a.ts:4: The retry loop never ends.",
     );
-    const since = trellis(repo, "collect", "--since", "2026-11-23", "--file", "later.jsonl");
+    const since = aletha(repo, "collect", "--since", "2026-11-23", "--file", "later.jsonl");
     expect(since.stdout).toBe(
       [
-        `+ unclassified ${later}:.trellis/evidence/9/review.json#finding-2`,
+        `+ unclassified ${later}:.aletha/evidence/9/review.json#finding-2`,
         `correct collect: 1 entry added to later.jsonl (0 revert, 0 workaround comment, 1 review finding), 0 already queued; main since 2026-11-23`,
         "",
       ].join("\n"),
@@ -668,20 +668,20 @@ describe("trellis correct collect: review record", () => {
   it("P3 review record: with a GitHub origin the sources are blob URLs of the record at the adding commit", () => {
     const { repo, added } = reviewRepo();
     git(repo, ["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
-    expect(trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
+    expect(aletha(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").code).toBe(0);
     const blob = `https://github.com/acme/widgets/blob/${added}/${RECORD}`;
     expect(entries(join(repo, "gh.jsonl")).map((e) => e.source)).toEqual([
       `${blob}#finding-1`,
       `${blob}#finding-3`,
     ]);
-    expect(
-      trellis(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout,
-    ).toContain("0 entries added");
+    expect(aletha(repo, "collect", "--since", "2026-01-01", "--file", "gh.jsonl").stdout).toContain(
+      "0 entries added",
+    );
   });
 });
 
-describe("trellis correct collect: former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+describe("aletha correct collect: former evidence root", () => {
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
   const BOTH = [EVIDENCE_ROOT, FORMER];
   const SINCE = "2026-11-01";
@@ -775,7 +775,7 @@ describe("trellis correct collect: former evidence root", () => {
   });
 });
 
-describe("trellis correct: rejected input", () => {
+describe("aletha correct: rejected input", () => {
   const invalidQueue = `${entry("a", "s1")}\n${JSON.stringify({ date: "2026-11-01", class: "Bad Class", source: "s", note: "n", rule: null })}\n`;
 
   it("P5: every command refuses an invalid existing line, naming line and key, and writes nothing", () => {
@@ -788,7 +788,7 @@ describe("trellis correct: rejected input", () => {
       ["collect", "--since", "2026-01-01"],
       ["report"],
     ]) {
-      const result = trellis(repo, ...args, "--file", "q.jsonl");
+      const result = aletha(repo, ...args, "--file", "q.jsonl");
       expect(result.code, args[0]).toBe(1);
       expect(result.stdout, args[0]).toBe("");
       expect(result.stderr, args[0]).toContain("correct: q.jsonl is invalid; nothing written\n");
@@ -799,7 +799,7 @@ describe("trellis correct: rejected input", () => {
 
   it("P5: add refuses a non-kebab-case class and a blank note, naming the key", () => {
     const dir = tempDir();
-    const bad = trellis(
+    const bad = aletha(
       dir,
       "add",
       "--file",
@@ -817,7 +817,7 @@ describe("trellis correct: rejected input", () => {
       stderr:
         "correct add: invalid entry; nothing written\n  class: must be kebab-case (a-z, 0-9, -)\n",
     });
-    const blank = trellis(
+    const blank = aletha(
       dir,
       "add",
       "--file",
@@ -841,7 +841,7 @@ describe("trellis correct: rejected input", () => {
       const dir = tempDir();
       mkdirSync(join(dir, "locked"), { mode: 0o555 });
       const args = ["--file", "locked/q.jsonl", "--class", "a", "--source", "s", "--note", "n"];
-      const result = trellis(dir, "add", ...args);
+      const result = aletha(dir, "add", ...args);
       expect(result.code).toBe(1);
       expect(result.stdout).toBe("");
       expect(result.stderr).toMatch(/^correct: cannot write locked\/q\.jsonl: EACCES\b.*\n$/);
@@ -853,7 +853,7 @@ describe("trellis correct: rejected input", () => {
     const repo = tempRepo();
     commit(repo, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
     for (const since of ["2026-02-30", "yesterday", "2026-1-1"]) {
-      const result = trellis(repo, "collect", "--since", since);
+      const result = aletha(repo, "collect", "--since", since);
       expect(result.code, since).toBe(1);
       expect(result.stderr, since).toBe(
         `correct collect: --since must be a YYYY-MM-DD date, got ${JSON.stringify(since)}\n`,
@@ -863,14 +863,14 @@ describe("trellis correct: rejected input", () => {
   });
 
   it("P5: collect refuses a directory outside a git repository and a repository without main", () => {
-    const outside = trellis(tempDir(), "collect", "--since", "2026-01-01");
+    const outside = aletha(tempDir(), "collect", "--since", "2026-01-01");
     expect(outside.code).toBe(1);
     expect(outside.stderr).toBe(
       "correct: not inside a git repository; collect reads the history of a repository's main branch\n",
     );
     const trunk = tempRepo("trunk");
     commit(trunk, 'Revert "x"', "2026-11-01T10:00:00Z", { "a.txt": "a\n" });
-    const noMain = trellis(trunk, "collect", "--since", "2026-01-01");
+    const noMain = aletha(trunk, "collect", "--since", "2026-01-01");
     expect(noMain).toEqual({
       code: 1,
       stdout: "",
@@ -880,10 +880,10 @@ describe("trellis correct: rejected input", () => {
   });
 });
 
-describe("trellis correct collect --github", () => {
+describe("aletha correct collect --github", () => {
   const FIXTURE = join(REPO_ROOT, "fixtures/corrections/github");
   const SNAPSHOT = "snapshot.json";
-  const POLICY = ".trellis/policy.json";
+  const POLICY = ".aletha/policy.json";
   const WIDGETS = "https://github.com/acme/widgets/pull";
   const SNAPSHOT_LINE =
     "github snapshot: acme/widgets from 2026-11-01, fetched 2026-11-23T12:00:00Z";
@@ -915,7 +915,7 @@ describe("trellis correct collect --github", () => {
 
   it("github: adds the closed agent PR, the human change request and the human thread start after the git signals, in one write, and nothing on a second run", () => {
     const { repo, reverted } = fixtureRepo();
-    const first = trellis(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    const first = aletha(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
     const url = `https://github.com/acme/widgets/commit/${reverted}`;
     expect(first).toEqual({
       code: 0,
@@ -966,12 +966,9 @@ describe("trellis correct collect --github", () => {
       },
     ]);
     expect(stage0.lintCorrections(queue)).toEqual([]);
-    expect(readdirSync(join(repo, ".trellis")).sort()).toEqual([
-      "corrections.jsonl",
-      "policy.json",
-    ]);
+    expect(readdirSync(join(repo, ".aletha")).sort()).toEqual(["corrections.jsonl", "policy.json"]);
 
-    const second = trellis(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    const second = aletha(repo, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
     expect(second.code).toBe(0);
     expect(second.stdout).toBe(
       `${SNAPSHOT_LINE}\n${summary("0 revert, 0 workaround comment, 0 review finding, 0 closed agent PR, 0 changes requested, 0 review comment", 0, 4)}\n`,
@@ -981,12 +978,12 @@ describe("trellis correct collect --github", () => {
 
   it("github: without --github the output is byte-identical to before, also with a snapshot and policy present", () => {
     const { repo, reverted } = fixtureRepo();
-    const result = trellis(repo, "collect", "--since", "2026-11-10");
+    const result = aletha(repo, "collect", "--since", "2026-11-10");
     expect(result).toEqual({
       code: 0,
       stdout: [
         `+ unclassified https://github.com/acme/widgets/commit/${reverted}`,
-        "correct collect: 1 entry added to .trellis/corrections.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-10",
+        "correct collect: 1 entry added to .aletha/corrections.jsonl (1 revert, 0 workaround comment, 0 review finding), 0 already queued; main since 2026-11-10",
         "",
       ].join("\n"),
       stderr: "",
@@ -1003,7 +1000,7 @@ describe("trellis correct collect --github", () => {
       rule: null,
     });
     writeFileSync(join(repo, QUEUE), `${dismissed}\n`);
-    const result = trellis(repo, "collect", "--since", "2026-11-13", "--github", SNAPSHOT);
+    const result = aletha(repo, "collect", "--since", "2026-11-13", "--github", SNAPSHOT);
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
       [
@@ -1023,11 +1020,11 @@ describe("trellis correct collect --github", () => {
 
   it("github: compares the origin case-insensitively and takes a snapshot without a GitHub origin", () => {
     const upper = fixtureRepo("https://github.com/ACME/Widgets.git").repo;
-    const shouting = trellis(upper, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    const shouting = aletha(upper, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
     expect(shouting.code).toBe(0);
     expect(lines(shouting.stdout)[0]).toBe(SNAPSHOT_LINE);
     const local = fixtureRepo("/srv/git/widgets.git").repo;
-    const result = trellis(local, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
+    const result = aletha(local, "collect", "--since", "2026-11-10", "--github", SNAPSHOT);
     expect(result.code).toBe(0);
     expect(lines(result.stdout)[0]).toBe(`${SNAPSHOT_LINE}; not compared: no GitHub origin remote`);
     expect(entries(join(local, QUEUE)).map((e) => e.source)).toContain(`${WIDGETS}/7`);
@@ -1048,7 +1045,7 @@ describe("trellis correct collect --github", () => {
 
   /** Runs `collect --github` in `repo`: exit 1, nothing on stdout, the queue unchanged. */
   function refused(repo: string, ...args: string[]): string {
-    const result = trellis(repo, "collect", "--since", "2026-11-10", "--github", ...args);
+    const result = aletha(repo, "collect", "--since", "2026-11-10", "--github", ...args);
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
     expect(read(join(repo, QUEUE))).toBe(`${entry("flaky-test", SOURCE)}\n`);
@@ -1075,17 +1072,17 @@ describe("trellis correct collect --github", () => {
     expect(invalid.some((line) => line.startsWith("  pulls.2.reviews.2.author: "))).toBe(true);
     expect(invalid).toContain("  pulls.2.threads.1.body: unknown key");
     expect(invalid).toContain(
-      "fix: write it again with `trellis correct fetch --since 2026-11-10 --out bad.json`",
+      "fix: write it again with `aletha correct fetch --since 2026-11-10 --out bad.json`",
     );
     expect(refused(repo, "missing.json")).toBe(
       [
         "correct collect: cannot read --github missing.json: no such file; nothing written",
-        "fix: write it with `trellis correct fetch --since 2026-11-10 --out missing.json`",
+        "fix: write it with `aletha correct fetch --since 2026-11-10 --out missing.json`",
         "",
       ].join("\n"),
     );
     expect(refused(repo, "text.json")).toMatch(
-      /^correct collect: --github text\.json is not JSON: SyntaxError: .*; nothing written\nfix: write it again with `trellis correct fetch --since 2026-11-10 --out text\.json`\n$/,
+      /^correct collect: --github text\.json is not JSON: SyntaxError: .*; nothing written\nfix: write it again with `aletha correct fetch --since 2026-11-10 --out text\.json`\n$/,
     );
   });
 
@@ -1094,7 +1091,7 @@ describe("trellis correct collect --github", () => {
     expect(refused(repo, SNAPSHOT)).toBe(
       [
         "correct collect: the snapshot is of acme/widgets, but the origin remote is acme/gadgets; nothing written",
-        "fix: fetch one of this repository with `trellis correct fetch --since 2026-11-10`",
+        "fix: fetch one of this repository with `aletha correct fetch --since 2026-11-10`",
         "",
       ].join("\n"),
     );
@@ -1102,13 +1099,13 @@ describe("trellis correct collect --github", () => {
 
   it("github refuses a --since before the snapshot's since, naming both", () => {
     const repo = refusingRepo(() => undefined);
-    const result = trellis(repo, "collect", "--since", "2026-10-31", "--github", SNAPSHOT);
+    const result = aletha(repo, "collect", "--since", "2026-10-31", "--github", SNAPSHOT);
     expect(result).toEqual({
       code: 1,
       stdout: "",
       stderr: [
         "correct collect: --since 2026-10-31 is before the snapshot's since 2026-11-01; it holds no signals from before then; nothing written",
-        "fix: collect --since 2026-11-01 or later, or fetch again with `trellis correct fetch --since 2026-10-31`",
+        "fix: collect --since 2026-11-01 or later, or fetch again with `aletha correct fetch --since 2026-10-31`",
         "",
       ].join("\n"),
     });
@@ -1117,8 +1114,8 @@ describe("trellis correct collect --github", () => {
 
   it("github refuses a missing or invalid policy, naming the file and key", () => {
     const head =
-      "correct collect: agent pull requests are those on branchPrefix of .trellis/policy.json, which cannot be used; nothing written:";
-    const fix = "fix: write a valid policy, then check it from the repo root: trellis policy check";
+      "correct collect: agent pull requests are those on branchPrefix of .aletha/policy.json, which cannot be used; nothing written:";
+    const fix = "fix: write a valid policy, then check it from the repo root: aletha policy check";
     const missing = refusingRepo((dir) => {
       rmSync(join(dir, POLICY));
     });

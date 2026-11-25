@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseCorrectionSnapshot, serializeCorrectionSnapshot } from "@trellis/core";
+import { parseCorrectionSnapshot, serializeCorrectionSnapshot } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCorrectFetch } from "./fetch.ts";
 import type { CorrectFetchContext, CorrectFetchOptions } from "./fetch.ts";
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-correct-fetch-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-correct-fetch-")));
   temps.push(dir);
   return dir;
 }
@@ -126,7 +126,7 @@ describe("correct fetch", () => {
     for (const request of result.seen) {
       expect(request.url.href).toBe("https://api.github.com/graphql");
       expect(request.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
-      expect(request.headers.get("user-agent")).toBe("trellis-correct-fetch");
+      expect(request.headers.get("user-agent")).toBe("aletha-correct-fetch");
       expect(request.query).not.toMatch(/\b(body\w*|title)\b/);
     }
   });

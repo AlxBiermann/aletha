@@ -1,27 +1,27 @@
 # Repo contracts
 
 Each contract file has one owning module and one zod schema in `core`. The CLI is promoted
-(`tools/vendor/trellis.mjs`, #92), but this repo's gate and workflows still run Stage 0 (#25):
+(`tools/vendor/aletha.mjs`, #92), but this repo's gate and workflows still run Stage 0 (#25):
 until they run the bundle, a Stage 0 script under `tools/` validates the file.
 
-| File                                                | Owning module                   | Schema                               | Stage 0 check                                                                   |
-| --------------------------------------------------- | ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
-| `.agents/skills/verify-<app>/`                      | Verify (`cli/src/verify-skill`) | `core/src/verify-skill.ts`           | none (`trellis verify lint`; contract in `verify-skill.md`)                     |
-| `.agents/skills/verify-<app>/features/*.md`         | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
-| `.agents/skills/verify-<app>/features/*.run.json`   | Verify (`cli/src/verify-skill`) | `core/src/verify-skill-record.ts`    | none (`trellis verify lint`; written by `verify drive --record`)                |
-| `.github/CODEOWNERS`                                | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
-| `.github/repo-settings.json`                        | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
-| `.github/ruleset-main.json`                         | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
-| `.trellis/.cache/corrections/github.json`           | Loop (`cli/src/correct`)        | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
-| `.trellis/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `trellis metrics fetch`)                                       |
-| `.trellis/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
-| `.trellis/corrections.jsonl`                        | Loop (`cli/src/correct`)        | `core/src/correction.ts`             | `gate:corrections`                                                              |
-| `.trellis/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
-| `.trellis/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)          | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
-| `.trellis/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; stop hooks read it (#246) |
-| `.trellis/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
-| `.trellis/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`trellis correct propose`; outside `agentPaths`)                          |
-| `AGENTS.md` (rule table)                            | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                            |
+| File                                               | Owning module                   | Schema                               | Stage 0 check                                                                   |
+| -------------------------------------------------- | ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `.agents/skills/verify-<app>/`                     | Verify (`cli/src/verify-skill`) | `core/src/verify-skill.ts`           | none (`aletha verify lint`; contract in `verify-skill.md`)                      |
+| `.agents/skills/verify-<app>/features/*.md`        | Verify (`cli/src/map`)          | `core/src/feature-map.ts`            | Stage 1: `gate:feature-map`, `gate:map-drift`                                   |
+| `.agents/skills/verify-<app>/features/*.run.json`  | Verify (`cli/src/verify-skill`) | `core/src/verify-skill-record.ts`    | none (`aletha verify lint`; written by `verify drive --record`)                 |
+| `.github/CODEOWNERS`                               | Gates (`cli/src/gate`)          | rendered by `core/src/codeowners.ts` | `gate:codeowners`                                                               |
+| `.github/repo-settings.json`                       | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/setup/github.mjs`                                                        |
+| `.github/ruleset-main.json`                        | Gates (`cli/src/gate`)          | none yet (Stage 0 only)              | `tools/lib/ruleset.mjs`                                                         |
+| `.aletha/.cache/corrections/github.json`           | Loop (`cli/src/correct`)        | `core/src/correction-github.ts`      | none (git-ignored; by `correct fetch`)                                          |
+| `.aletha/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `aletha metrics fetch`)                                        |
+| `.aletha/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
+| `.aletha/corrections.jsonl`                        | Loop (`cli/src/correct`)        | `core/src/correction.ts`             | `gate:corrections`                                                              |
+| `.aletha/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
+| `.aletha/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)          | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
+| `.aletha/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; stop hooks read it (#246) |
+| `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |
+| `.aletha/proposals/<class>.json`                   | Loop (`cli/src/correct`)        | `core/src/correction-proposal.ts`    | none (`aletha correct propose`; outside `agentPaths`)                           |
+| `AGENTS.md` (rule table)                           | Loop (`cli/src/correct`)        | none yet (Stage 0 only)              | `gate:agents-md` (`tools/gate/checks/agents-md.mjs`)                            |
 
 JSON contracts carry a `schema` version; a breaking change raises it.
 
@@ -32,29 +32,29 @@ unknown key is an error in both. Whether `changedHash` matches the branch's chan
 with Stage 0, which the gate check `review` and `ship` still run. `fixtures/review/cases.json`
 drives both validators in `cli/src/correct/review-cases.test.ts`, which asserts the same named
 keys on every case and that both accept every `review.json` in this repository; a change to
-either side (#186, #249) changes the cases with it. Today `trellis correct collect` is the only
+either side (#186, #249) changes the cases with it. Today `aletha correct collect` is the only
 product reader.
 
 **Evidence artifacts.** A run's optional `artifacts[]` in `evidence.json` (`kind`: `screenshot`,
 `video` or `trace`, and a repo-relative `path`; `chapter` is reserved and stays unset) is filled
-only by `trellis evidence artifacts <P-id>` (V-5, #239), from the `artifact: <kind> <path>` lines
+only by `aletha evidence artifacts <P-id>` (V-5, #239), from the `artifact: <kind> <path>` lines
 of that run's transcript; `evidence run` registers nothing and a new `run` of the same id drops the
 list. Both writers keep the key: Stage 0's reader ignores it and `rerun` of either writer carries
 the stored run over. The paths point into git-ignored files inside the repository (by default
-`.trellis/.cache/drive/<session>/` of `trellis drive web`; the command does not check the
-ignore rules), never into `.trellis/evidence/`, whose folder allowlist holds no media: no binary
+`.aletha/.cache/drive/<session>/` of `aletha drive web`; the command does not check the
+ignore rules), never into `.aletha/evidence/`, whose folder allowlist holds no media: no binary
 is committed, and the proof writes the files again at the same paths on every re-run, including
 `gate-exec`'s, which is why auto-numbered names are refused. At registration each path
 is a regular file of at most 25 MiB (`ARTIFACT_MAX_BYTES`) with the kind's extension (`.png`,
 `.webm`, `.zip`); a video has a valid chapter file `<stem>.chapters.json` beside it that names
-it. `trellis evidence page` (#240) reads the list and checks every one of these guarantees again
+it. `aletha evidence page` (#240) reads the list and checks every one of these guarantees again
 (plus each kind's first bytes and 50 MiB of raw bytes per page), because it runs later and possibly
 on another machine: a reader of `artifacts[]` must expect a missing file until the proof has run
 in its checkout. The page is one self-contained HTML file under
-`.trellis/.cache/evidence/<N>/evidence-<N>.html` with the media as `data:` URIs, no script and a
+`.aletha/.cache/evidence/<N>/evidence-<N>.html` with the media as `data:` URIs, no script and a
 CSP that allows nothing else; it is never committed.
 
-**Merging the correction queue.** Parallel PRs append to the end of `.trellis/corrections.jsonl`,
+**Merging the correction queue.** Parallel PRs append to the end of `.aletha/corrections.jsonl`,
 so without help every pair of them conflicted (#58, #67, #69). `.gitattributes` marks the file
 `merge=union`: a local merge or rebase (such as the `git merge origin/main` that `ship` runs when
 `main` moved) keeps the lines of both sides instead of stopping on a conflict. Git reads the

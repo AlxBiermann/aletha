@@ -1,4 +1,4 @@
-// A consumer's dependency-cruiser config with the `electronBoundaries` preset of `@trellis/core`,
+// A consumer's dependency-cruiser config with the `electronBoundaries` preset of `@aletha/core`,
 // loaded from its `.ts` sources through Node's type stripping, for an electron-vite style layout
 // (`src/main/`, `src/preload/`, `src/renderer/`, `src/shared/`) in `good/` and `bad/`. Paths are
 // the ones dependency-cruiser reports from the repo root. `tsPreCompilationDeps` is on, as

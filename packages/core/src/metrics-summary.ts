@@ -9,7 +9,7 @@ import type { ChangeLeadTime, ChangeRow, ChangesLeadTime } from "./metrics.ts";
 // and JSON are all rendered from the rows `summaryRows` returns, so they cannot disagree.
 
 /**
- * The CSV header of `trellis metrics summary`, a contract: columns are never renamed, reordered
+ * The CSV header of `aletha metrics summary`, a contract: columns are never renamed, reordered
  * or removed, only appended. An empty cell (JSON `null`) means "not measured", never zero.
  */
 export const SUMMARY_COLUMNS = [
@@ -287,7 +287,7 @@ function cell(row: SummaryRow, column: SummaryColumn): string {
   return decimals === undefined ? String(value) : value.toFixed(decimals);
 }
 
-/** `trellis metrics summary --format csv`: the header, then one line per row. */
+/** `aletha metrics summary --format csv`: the header, then one line per row. */
 export function summaryCsv(rows: readonly SummaryRow[]): string {
   return formatCsv([
     SUMMARY_COLUMNS,
@@ -296,7 +296,7 @@ export function summaryCsv(rows: readonly SummaryRow[]): string {
 }
 
 /**
- * `trellis metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
+ * `aletha metrics summary --format json`: `{schema, ref, min_sample, rows}`, two-space indent,
  * each row's keys in CSV column order.
  */
 export function summaryJson(ref: string, spec: SummarySpec, rows: readonly SummaryRow[]): string {
@@ -446,7 +446,7 @@ function rowLines(row: SummaryRow, spec: SummarySpec, ci: Coverage | null): stri
 }
 
 /**
- * `trellis metrics summary --format text`: a block per row, oldest first, blank-line separated.
+ * `aletha metrics summary --format text`: a block per row, oldest first, blank-line separated.
  * `ci`, the coverage of the GitHub snapshot the rows were computed with, words the flake rate.
  */
 export function summaryText(

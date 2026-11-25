@@ -59,7 +59,7 @@ function git(cwd, ...args) {
 const temps = [];
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
@@ -80,7 +80,7 @@ afterEach(() => {
  * that moves main (`seed`). `ops`: the command's git, logged.
  */
 function world() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-keep-current-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-keep-current-"));
   temps.push(dir);
   const origin = join(dir, "origin.git");
   git(dir, "init", "-q", "--bare", "-b", "main", origin);
@@ -211,8 +211,8 @@ describe("qualifies: approved and armed by the code owner", () => {
     const key = w.keyOf("agent/12-probe");
     const head = w.branch("agent/12-probe", {
       "a.txt": lineOne("ONE"),
-      ".trellis/evidence/12/evidence.json": JSON.stringify({ runs: [{ changeHash: key }] }),
-      ".trellis/evidence/12/review.json": JSON.stringify({ changedHash: key }),
+      ".aletha/evidence/12/evidence.json": JSON.stringify({ runs: [{ changeHash: key }] }),
+      ".aletha/evidence/12/review.json": JSON.stringify({ changedHash: key }),
     });
     w.moveMain("a.txt", lineAt(9, "TEN"));
     expect(behindVerdict(w, "agent/12-probe", head).reason).toBe("behind main: would update");
@@ -222,7 +222,7 @@ describe("qualifies: approved and armed by the code owner", () => {
     const w = world();
     const head = w.branch("agent/12-probe", {
       "a.txt": lineOne("ONE"),
-      ".trellis/evidence/12/review.json": JSON.stringify({ changedHash: "f".repeat(64) }),
+      ".aletha/evidence/12/review.json": JSON.stringify({ changedHash: "f".repeat(64) }),
     });
     w.moveMain("a.txt", lineAt(9, "TEN"));
     expect(behindVerdict(w, "agent/12-probe", head)).toEqual({
@@ -480,9 +480,9 @@ describe("refuses before it reads a PR", () => {
     const policy = { board: { repo: REPO }, branchPrefix: PREFIX };
     const { said, error } = command(w, ["--dry-run"], policy);
     expect(error.message).toBe(
-      "keep-current acts only on the code owner's approvals, and .trellis/policy.json names no codeOwner",
+      "keep-current acts only on the code owner's approvals, and .aletha/policy.json names no codeOwner",
     );
-    expect(error.next).toBe("set codeOwner in .trellis/policy.json");
+    expect(error.next).toBe("set codeOwner in .aletha/policy.json");
     expect(said).toEqual([]);
     expect(read().calls).toEqual([]);
   });

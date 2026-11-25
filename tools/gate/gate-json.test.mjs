@@ -1,8 +1,8 @@
-// Drift guard for this repo's `.trellis/gate.json` (#245): the product gate config must mirror
+// Drift guard for this repo's `.aletha/gate.json` (#245): the product gate config must mirror
 // Stage 0's `CHECKS`, one row per check that only names it, so a gate run over the config can never
 // lose a check `pnpm gate` has or run it in the other phase. Since #381 a row runs the judge's
 // Stage 0 runner against the judged tree (`rowCommand`): never `tools/` of its working directory,
-// which under `trellis gate run --root` is the judged tree.
+// which under `aletha gate run --root` is the judged tree.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { CHECKS, runGate } from "./run.mjs";
 import { ROOT } from "../lib/sh.mjs";
 
-const CONFIG_FILE = ".trellis/gate.json";
+const CONFIG_FILE = ".aletha/gate.json";
 // Pinned here: the values of Stage 0's stop hook, whose logic #246 replaced with the product's.
 /** Stage 0's stop-hook limit for the whole gate, in seconds (`GATE_TIMEOUT_MS` before #246). */
 const BUDGET_SECONDS = 150;
@@ -31,7 +31,7 @@ const ROW_KEYS = ["id", "phase", "run", "fix", "autofix"];
 /**
  * The commands Stage 0's `pnpm gate --fix` (`runGate` in `run.mjs`) runs in the judged tree before
  * the checks, as a shell command each: the `autofix` of the `format` and `lint` rows, which
- * `trellis gate run --fix` runs instead (#385). No other row carries one. The test "the autofix
+ * `aletha gate run --fix` runs instead (#385). No other row carries one. The test "the autofix
  * commands are the ones Stage 0's --fix runs" holds these strings to `runGate`.
  */
 const AUTOFIX = {
@@ -41,12 +41,12 @@ const AUTOFIX = {
 };
 
 /**
- * The command of check `id`'s row: the judge's runner (`TRELLIS_GATE_JUDGE`, the directory the
- * product runs from) prints that check's own output for the judged tree (`TRELLIS_GATE_ROOT`).
+ * The command of check `id`'s row: the judge's runner (`ALETHA_GATE_JUDGE`, the directory the
+ * product runs from) prints that check's own output for the judged tree (`ALETHA_GATE_ROOT`).
  * Without `--root` both are the working directory, so the stop hook judges what it judged before.
  */
 const rowCommand = (id) =>
-  `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row ${id} --root "$TRELLIS_GATE_ROOT"`;
+  `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row ${id} --root "$ALETHA_GATE_ROOT"`;
 
 const show = (value) => (value === undefined ? "(none)" : String(value));
 
@@ -157,7 +157,7 @@ describe(`${CONFIG_FILE} mirrors Stage 0's CHECKS`, () => {
 
   it("the autofix commands are the ones Stage 0's --fix runs, in its order", () => {
     // A tree whose Prettier and ESLint only log their arguments: what `pnpm gate --fix` ran.
-    const tree = mkdtempSync(join(tmpdir(), "trellis-gate-json-"));
+    const tree = mkdtempSync(join(tmpdir(), "aletha-gate-json-"));
     try {
       const bin = join(tree, "node_modules", ".bin");
       mkdirSync(bin, { recursive: true });
@@ -251,7 +251,7 @@ describe("rejecting cases", () => {
   });
 
   it("a row that runs tools/ relative to its working directory, the judged tree under --root", () => {
-    const relative = 'node tools/gate/run.mjs --row lint --root "$TRELLIS_GATE_ROOT"';
+    const relative = 'node tools/gate/run.mjs --row lint --root "$ALETHA_GATE_ROOT"';
     const config = withRow("lint", (row) => ({ ...row, run: relative }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
       `row lint: run ${relative}, Stage 0 has ${rowCommand("lint")}`,
@@ -259,7 +259,7 @@ describe("rejecting cases", () => {
   });
 
   it("a row that runs the judge's runner without --root, which judges the judge's own tree", () => {
-    const own = 'node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row lint';
+    const own = 'node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row lint';
     const config = withRow("lint", (row) => ({ ...row, run: own }));
     expect(gateJsonProblems(config, CHECKS)).toEqual([
       `row lint: run ${own}, Stage 0 has ${rowCommand("lint")}`,

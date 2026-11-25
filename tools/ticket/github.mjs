@@ -24,7 +24,7 @@ export function tail(text, n) {
 }
 
 export function withTempFile(content, fn) {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-ticket-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-ticket-"));
   try {
     const file = join(dir, "body.md");
     writeFileSync(file, content);

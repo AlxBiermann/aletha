@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { GateConfigError, parseGateConfig } from "@trellis/core";
-import type { GateConfig } from "@trellis/core";
+import { GateConfigError, parseGateConfig } from "@aletha/core";
+import type { GateConfig } from "@aletha/core";
 
 /**
  * The gate ran nothing: no config, an invalid one, an `--only` list naming no known check, an

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { SUMMARY_DECIMALS } from "@trellis/core";
-import type { SummaryColumn } from "@trellis/core";
+import { SUMMARY_DECIMALS } from "@aletha/core";
+import type { SummaryColumn } from "@aletha/core";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
@@ -20,7 +20,7 @@ afterEach(() => {
 
 /** A fresh temp dir (symlinks resolved). */
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-summary-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-summary-")));
   temps.push(dir);
   return dir;
 }
@@ -34,10 +34,10 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 /** Runs git in `cwd` at `date` (author and committer); returns trimmed stdout. */
@@ -64,7 +64,7 @@ function commit(dir: string, message: string, date: string, files: Record<string
 
 /** The files of a passing bundle for `issue` with one run. */
 function bundle(issue: number) {
-  const dir = `.trellis/evidence/${String(issue)}/`;
+  const dir = `.aletha/evidence/${String(issue)}/`;
   const json = {
     schema: 1,
     issue,
@@ -129,7 +129,7 @@ process.stdout.write(JSON.stringify(readSummary(${JSON.stringify(ref)}, ${JSON.s
 
 const RANGE = ["--until", "2026-11-08", "--window", "5", "--days", "5"];
 
-describe("trellis metrics summary", () => {
+describe("aletha metrics summary", () => {
   it("prints the rolling window per day: revert from its day on, re-land, unresolved revert", () => {
     const dir = history();
     const { code, stdout, stderr } = summary(dir, [...RANGE, "--format", "csv"]);
@@ -313,7 +313,7 @@ const csvCells = (stdout: string) =>
     .slice(1)
     .map((line) => line.split(","));
 
-describe("trellis metrics summary --github", () => {
+describe("aletha metrics summary --github", () => {
   const range = ["--until", "2026-11-04", "--window", "2", "--days", "3"];
 
   it("fills the flake-rate and lead-time columns and leaves every git column as it was", () => {

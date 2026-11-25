@@ -25,8 +25,8 @@
   `tools/gate/checks/dead-code.json` (protected) lists the analysed globs, the skipped ones
   (`tools/vendor/**`), and the entries by kind: `public` (exports read from outside the graph and
   not judged: each package's `src/index.ts`, #292; the tracker tests' stub `gh`), `script` (the
-  `trellis` bin, every `tools/` file a command, hook or workflow runs), `test`, `support` (test
-  helpers), `importer` (files outside the analysed globs whose imports count: the verify-trellis
+  `aletha` bin, every `tools/` file a command, hook or workflow runs), `test`, `support` (test
+  helpers), `importer` (files outside the analysed globs whose imports count: the verify-aletha
   helper scripts and drivers, the omp hook, root configs). A glob of the file that matches no file
   is red too. A false positive is fixed in that file, never by a comment in the code. About 0.4 to
   1 s on this repo; `--changed` never skips it (its row has no `files`: a change anywhere can make
@@ -38,10 +38,10 @@
   rejected). `--root <dir>` judges another tree: every check, tool binary
   (`<dir>/node_modules/.bin`), config path and git command uses `<dir>` instead of the checkout the
   script lives in. The one thing taken from the script's own checkout is judge code: its Stage 0
-  scripts and its Stage 1 bundle. The product config (`.trellis/gate.json`, `trellis gate run`)
+  scripts and its Stage 1 bundle. The product config (`.aletha/gate.json`, `aletha gate run`)
   carries the same split: a `run` check may set `"phase": "static"` or `"exec"`, and one without
   `phase` counts as `exec`, so a check nobody classified never runs in a static (judging) job;
-  built-ins (`use`) are static. `trellis gate run --phase static|exec` selects like Stage 0 (an
+  built-ins (`use`) are static. `aletha gate run --phase static|exec` selects like Stage 0 (an
   empty selection is refused, with or without `--only`); without it every check runs, as in the
   stop hook. Feature map `gate-run`; this repo's stop hooks run it without `--phase` (#246),
   `pnpm gate`, pre-push and CI switch in #247.
@@ -59,7 +59,7 @@
   does not set `"disableAllHooks": true`, and has an entry `hooks.<Event>[].hooks[]` with
   `"type": "command"` that runs it (a simple command without redirection, pipe, list, substitution,
   `${…}` expansion or unclosed quote; `node` as the program and the script as the very next word,
-  optionally after `$CLAUDE_PROJECT_DIR/`); and `.omp/hooks/pre/trellis.ts` names it in a string
+  optionally after `$CLAUDE_PROJECT_DIR/`); and `.omp/hooks/pre/aletha.ts` names it in a string
   literal outside comments (an import specifier or a spawned path ending in
   `/tools/hooks/<name>.mjs`). A mention
   in a comment, another JSON key or an argument of another hook's command does not count; each

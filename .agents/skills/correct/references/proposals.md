@@ -1,38 +1,38 @@
 # Propose a class and file its correction ticket
 
-For each class `trellis correct report` prints, write a proposal, prove it with
-`trellis correct propose`, and file one `correction` ticket. The CLI validates the file, counts the
+For each class `aletha correct report` prints, write a proposal, prove it with
+`aletha correct propose`, and file one `correction` ticket. The CLI validates the file, counts the
 occurrences and runs the check; the class, the level, the commit and the check are your judgment.
 Worked examples from a real triage of this repository: `fixtures/corrections/walkthrough/`.
 
 ## Write the proposal
 
-Write `.trellis/proposals/<class>.json` (format: `docs/architecture/correction-loop.md`):
+Write `.aletha/proposals/<class>.json` (format: `docs/architecture/correction-loop.md`):
 
     {
       "schema": 1,
       "class": "test-timeout-under-load",
       "level": "ci",
-      "sources": ["https://github.com/AlxBiermann/trellis/issues/167", "https://github.com/AlxBiermann/trellis/issues/200"],
-      "failsAt": { "commit": "e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb", "source": "https://github.com/AlxBiermann/trellis/issues/167" },
+      "sources": ["https://github.com/AlxBiermann/aletha/issues/167", "https://github.com/AlxBiermann/aletha/issues/200"],
+      "failsAt": { "commit": "e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb", "source": "https://github.com/AlxBiermann/aletha/issues/167" },
       "check": { "command": "grep -Eq 'testTimeout: *[A-Za-z0-9_]+' vitest.config.ts", "files": [], "setup": null },
       "rule": "vitest.config.ts"
     }
 
-- **Sources**: the queue entries of the class the proposal rests on, by their `source` (`jq -r 'select(.class == "<class>") | .source' .trellis/corrections.jsonl`).
+- **Sources**: the queue entries of the class the proposal rests on, by their `source` (`jq -r 'select(.class == "<class>") | .source' .aletha/corrections.jsonl`).
 - **Commit to cite** (`failsAt.commit`, the full SHA): a commit where the mistake is in the tree.
   `failsAt.source` is the occurrence it belongs to. On `main`: usually the merge of the branch
   where the mistake was made, or the parent of the commit that fixed it (`git rev-parse <fix>^`).
 - **A finding fixed before merge**: a review finding resolved `fixed` was corrected on its
   ticket's branch, so no commit of `main` holds it. Cite the branch commit the review saw, with
-  `"pullRequest": { "number": <n>, "bundle": ".trellis/proposals/<class>.bundle" }`. GitHub keeps
+  `"pullRequest": { "number": <n>, "bundle": ".aletha/proposals/<class>.bundle" }`. GitHub keeps
   `refs/pull/<n>/head` after the branch is deleted; CI cannot fetch it, so the proposal carries a
   git bundle of the pull request's commits (at most 1 MiB). Make it in a temporary bare
   repository, never in the worktree's `.git`:
 
       t=$(mktemp -d); git init -q --bare "$t"
       git -C "$t" fetch -q https://github.com/<owner>/<repo>.git main:base refs/pull/<n>/head:refs/pull/<n>/head
-      git -C "$t" bundle create "$PWD/.trellis/proposals/<class>.bundle" refs/pull/<n>/head ^base
+      git -C "$t" bundle create "$PWD/.aletha/proposals/<class>.bundle" refs/pull/<n>/head ^base
       rm -rf "$t"
 
   `^base` leaves out everything on `main`: the bundle holds the pull request's own commits, and
@@ -66,7 +66,7 @@ Write `.trellis/proposals/<class>.json` (format: `docs/architecture/correction-l
 
 ## Prove it
 
-    node packages/cli/src/bin.ts correct propose .trellis/proposals/<class>.json
+    node packages/cli/src/bin.ts correct propose .aletha/proposals/<class>.json
 
 It prints `fails at <commit>: exit <n>`, `passes on the working tree: exit 0` and
 `correct propose: <class>: valid`. Every refusal names the cause, shows the last 40 lines of the
@@ -95,17 +95,17 @@ in Backlog). Its body:
 - **Goal**: the class, its occurrences (the keys `propose` printed), the level, the commit cited,
   what the check enforces from then on, and the content of the proposal and of every file in
   `check.files`.
-- **Scope**: `.trellis/proposals/<class>.json`, its `<class>.bundle` when it cites a pull request
+- **Scope**: `.aletha/proposals/<class>.json`, its `<class>.bundle` when it cites a pull request
   commit, every file in `check.files` and where the check is wired in (gate config, lint config,
-  test), and `.trellis/corrections.jsonl` (the entries' `rule`).
+  test), and `.aletha/corrections.jsonl` (the entries' `rule`).
 - **First proof criterion**:
-  `node packages/cli/src/bin.ts correct propose .trellis/proposals/<class>.json` exits 0 with
+  `node packages/cli/src/bin.ts correct propose .aletha/proposals/<class>.json` exits 0 with
   output matching `fails at <commit>: exit [1-9]`.
 - **Blocked by**: the triage ticket that classified the entries, while its queue is not on
   `main`: `propose` reads the sources from the queue.
 
 The correction ticket commits the proposal, its bundle and its check files: remove them from your
-triage worktree before `ship`, or the triage PR waits for the owner too. `.trellis/proposals/` is
+triage worktree before `ship`, or the triage PR waits for the owner too. `.aletha/proposals/` is
 outside `agentPaths`, so the correction PR waits for the owner: merging it accepts the proposal,
 closing it rejects it. For a pull request commit, the owner first runs the two `compare:` lines
 `propose` printed; both must print the same commit.

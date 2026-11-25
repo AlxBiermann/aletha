@@ -1,6 +1,6 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { VerifyRecordsLint, VerifySkillLint } from "@trellis/core";
+import type { VerifyRecordsLint, VerifySkillLint } from "@aletha/core";
 import type { Command } from "commander";
 import { loadVerifySkill } from "./lint.ts";
 
@@ -26,7 +26,7 @@ export interface VerifyTarget {
 
 type Resolved<T> = { ok: true; value: T } | { ok: false; refusal: string };
 
-/** Adds `--skill <dir>` and `--root <dir>` to a `trellis verify` subcommand. */
+/** Adds `--skill <dir>` and `--root <dir>` to a `aletha verify` subcommand. */
 export function targetOptions(command: Command): Command {
   return command
     .option(
@@ -81,7 +81,7 @@ function defaultSkill(root: string, typedRoot: string | undefined): Resolved<str
 }
 
 /**
- * The skill folder a `trellis verify` subcommand works on as the user named it (`--skill`, or the
+ * The skill folder a `aletha verify` subcommand works on as the user named it (`--skill`, or the
  * root's only verify skill), and the real path of the root; nothing read yet.
  */
 export function locateSkill(
@@ -98,8 +98,8 @@ export function locateSkill(
 }
 
 /**
- * The skill and app a `trellis verify` subcommand works on: the root, the skill (`locateSkill`),
- * read and linted with `loadVerifySkill`, the same function as `trellis verify lint`. A skill with
+ * The skill and app a `aletha verify` subcommand works on: the root, the skill (`locateSkill`),
+ * read and linted with `loadVerifySkill`, the same function as `aletha verify lint`. A skill with
  * findings is refused, naming that command.
  */
 export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
@@ -113,7 +113,7 @@ export function resolveTarget(options: TargetOptions): Resolved<VerifyTarget> {
     const count = String(lint.findings.length);
     return {
       ok: false,
-      refusal: `${lint.name} has ${count} lint finding(s); see trellis verify lint ${shown(skillDir)}`,
+      refusal: `${lint.name} has ${count} lint finding(s); see aletha verify lint ${shown(skillDir)}`,
     };
   }
   return { ok: true, value: { skill: loaded.root, root, lint, records: loaded.records } };

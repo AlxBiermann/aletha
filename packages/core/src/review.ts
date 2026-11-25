@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EVIDENCE_ROOTS, evidenceDir } from "./evidence.ts";
 
-// The review record of an issue: `.trellis/evidence/<N>/review.json`, written by the author from
+// The review record of an issue: `.aletha/evidence/<N>/review.json`, written by the author from
 // the findings of a second agent (skill `review-pr`). The reference is Stage 0's `validateReview`
 // in `tools/review.mjs`, which the gate check `review` and `ship` still run: the same keys and
 // structure rules here, with the same verdict and the same named key on every case of

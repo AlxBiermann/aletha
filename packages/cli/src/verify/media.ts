@@ -1,7 +1,7 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_CHAPTERS_SUFFIX, parseVideoChapters } from "@trellis/core";
-import type { MediaState } from "@trellis/core";
+import { VIDEO_CHAPTERS_SUFFIX, parseVideoChapters } from "@aletha/core";
+import type { MediaState } from "@aletha/core";
 import { DriveWebError, failureLine, isNotOpen } from "./failure.ts";
 import { readState, takeState, writeState } from "./media-state.ts";
 import { artifactPath, nextName } from "./paths.ts";
@@ -9,21 +9,21 @@ import { playwright } from "./playwright.ts";
 import { makeOut, reasonOf, removeCreated, replaceable, suggest } from "./session.ts";
 import type { Context } from "./session.ts";
 
-// `trellis drive web video start|chapter|stop` and `trace start|stop`. Playwright CLI 1.65.1
+// `aletha drive web video start|chapter|stop` and `trace start|stop`. Playwright CLI 1.65.1
 // answers `video-chapter` and `video-stop` without a recording with exit 0 and loses a recording
-// when the session closes, so Trellis decides from its own state (media-state.ts) whether a
+// when the session closes, so Aletha decides from its own state (media-state.ts) whether a
 // recording runs, and drops it when Playwright's answer shows it is gone.
 
 type Kind = "video" | "trace";
 
 const KINDS: readonly Kind[] = ["video", "trace"];
 const EXTENSION: Record<Kind, string> = { video: ".webm", trace: ".zip" };
-/** Playwright 1.65.1's answers to a stop when the recording Trellis started is not there. */
+/** Playwright 1.65.1's answers to a stop when the recording Aletha started is not there. */
 const GONE: Record<Kind, RegExp> = {
   video: /^No videos were recorded\./m,
   trace: /Must start tracing before stopping/,
 };
-/** Playwright 1.65.1's answers to a start while it already records, unknown to Trellis's state. */
+/** Playwright 1.65.1's answers to a start while it already records, unknown to Aletha's state. */
 const UNTRACKED: Record<Kind, RegExp> = {
   video: /Video recording has already been started/,
   trace: /Tracing has (?:been already|already been) started/,
@@ -73,13 +73,13 @@ function runRecording(ctx: Context, state: MediaState, kind: Kind, args: readonl
   if (code !== 0) throw new DriveWebError(failureLine(out, ctx.session.name));
 }
 
-/** Runs the start call of `kind`; a recording Trellis has no state for names `close`. */
+/** Runs the start call of `kind`; a recording Aletha has no state for names `close`. */
 function runStart(ctx: Context, kind: Kind, args: readonly string[]): void {
   const { code, out } = playwright(ctx.session, args);
   if (code === 0) return;
   if (!UNTRACKED[kind].test(out)) throw new DriveWebError(failureLine(out, ctx.session.name));
   throw new DriveWebError(
-    `session "${ctx.session.name}" already records a ${kind} that Trellis has no state for (another --out, or its state file was removed); run \`${suggest(ctx, "close")}\` and open the session again`,
+    `session "${ctx.session.name}" already records a ${kind} that Aletha has no state for (another --out, or its state file was removed); run \`${suggest(ctx, "close")}\` and open the session again`,
   );
 }
 

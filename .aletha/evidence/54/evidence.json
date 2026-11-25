@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "issue": 54,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a new over-complex function turns ratchet red, naming file, rule and counts",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf '\\''export function f(a) {\\n'\\'' >> tools/lib/probe.mjs && for i in $(seq 12); do printf '\\''  if (a === %s) return %s;\\n'\\'' \"$i\" \"$i\" >> tools/lib/probe.mjs; done && printf '\\''  return 0;\\n}\\n'\\'' >> tools/lib/probe.mjs && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/probe\\.mjs: complexity 1 > 0 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/54/P1.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P2",
+      "claim": "a branch cannot raise its own baseline above origin/main's",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf '\\''export function f(a) {\\n'\\'' >> tools/lib/probe.mjs && for i in $(seq 12); do printf '\\''  if (a === %s) return %s;\\n'\\'' \"$i\" \"$i\" >> tools/lib/probe.mjs; done && printf '\\''  return 0;\\n}\\n'\\'' >> tools/lib/probe.mjs && node -e '\\''const fs=require(\"fs\");const p=\".trellis/baseline.json\";const b=JSON.parse(fs.readFileSync(p,\"utf8\"));b.counts[\"tools/lib/probe.mjs\"]={complexity:1};fs.writeFileSync(p,JSON.stringify(b))'\\'' && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "^tools/lib/probe\\.mjs: complexity 1 > 0 allowed on refs/remotes/origin/main$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/54/P2.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P3",
+      "claim": "an eslint-disable comment does not hide a violation",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf '\\''// eslint-disable-next-line complexity\\n'\\'' > tools/lib/probe.mjs && printf '\\''export function f(a) {\\n'\\'' >> tools/lib/probe.mjs && for i in $(seq 12); do printf '\\''  if (a === %s) return %s;\\n'\\'' \"$i\" \"$i\" >> tools/lib/probe.mjs; done && printf '\\''  return 0;\\n}\\n'\\'' >> tools/lib/probe.mjs && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "no rule id: .*eslint-disable-next-line complexity",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/54/P3.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P4",
+      "claim": "after a fix, ratchet.mjs update lowers the baseline and the check is green",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf '\\''export function f(a) {\\n'\\'' >> tools/lib/probe.mjs && for i in $(seq 12); do printf '\\''  if (a === %s) return %s;\\n'\\'' \"$i\" \"$i\" >> tools/lib/probe.mjs; done && printf '\\''  return 0;\\n}\\n'\\'' >> tools/lib/probe.mjs && node -e '\\''const fs=require(\"fs\");const p=\".trellis/baseline.json\";const b=JSON.parse(fs.readFileSync(p,\"utf8\"));b.counts[\"tools/lib/probe.mjs\"]={complexity:1};fs.writeFileSync(p,JSON.stringify(b))'\\'' && git add -A && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm probe && git update-ref refs/remotes/origin/main HEAD && printf '\\''export function f(a) {\\n  return a;\\n}\\n'\\'' > tools/lib/probe.mjs && node tools/gate/checks/ratchet.mjs update && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "lowered: tools/lib/probe\\.mjs: complexity 1 → 0[\\s\\S]*✔ ratchet[\\s\\S]*gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/54/P4.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P5",
+      "claim": "a tree without the baseline is red and says to merge origin/main",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'rm .trellis/baseline.json && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "\\.trellis/baseline\\.json is missing; refs/remotes/origin/main has one: merge it \\(git merge origin/main\\)",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/54/P5.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P6",
+      "claim": "the baseline holds entries and the regular lint check stays green",
+      "command": "jq -e '.schema == 1 and (.counts | length) > 0' .trellis/baseline.json && pnpm gate --only lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/54/P6.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P7",
+      "claim": "the committed bundle is the build of the sources and has ratchet check --base",
+      "command": "pnpm promote --check && node tools/vendor/trellis.mjs ratchet check --help",
+      "expectExit": 0,
+      "expectOutput": "--base <ref>",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/54/P7.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P8",
+      "claim": "the gate check tests pass (ratchet, run, feature-map)",
+      "command": "pnpm exec vitest run tools/gate/checks/ratchet.test.mjs tools/gate/run.test.mjs tools/gate/checks/feature-map.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Test Files  3 passed \\(3\\)",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/54/P8.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    },
+    {
+      "id": "P9",
+      "claim": "the whole gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/54/P9.txt",
+      "sourceHash": "8ff4d3ec35ca0c9b4d7e7a341e16114bcdfdd7a3b9a32a0ede29c3d4ba8fb96d"
+    }
+  ]
+}

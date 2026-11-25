@@ -56,14 +56,14 @@
   `gh workflow run gate --ref main`, the tests and workflow lint on the merged tree.
   `sourceHash` (the whole tree) is still written and format-checked but
   compared by no Stage 0 check; `packages/core/src/evidence.ts` requires it and accepts an
-  optional `changeHash`. **The product's key (#192):** `trellis evidence run` and `rerun` write the
+  optional `changeHash`. **The product's key (#192):** `aletha evidence run` and `rerun` write the
   change key as `changeHash`, byte for byte the string Stage 0's `changeKey` computes on the same
   checkout: the hashing is pure in `packages/core/src/change-key.ts` (sha256 handed in), the git
   calls with the same pinned options in `packages/cli/src/evidence/change-key.ts`, and since
   `tools/` cannot import `packages/` the two implementations are pinned to each other by the
   cases in `packages/cli/src/evidence/change-key.test.ts`, which build small git histories and
   assert both strings and the current or stale verdict after each merge of `main` (Stage 0's
-  trial merge included). `trellis evidence rerun --check` judges a run stale when its
+  trial merge included). `aletha evidence rerun --check` judges a run stale when its
   `changeHash` is missing or not the change key now; the product computes no content key, so a
   record that still holds one is stale there (#269 drops it from Stage 0). Stage 0's `rerun`
   keeps a run byte-identical while its `changeHash` is current and the key a new record gets, its
@@ -91,8 +91,8 @@
   in CI once its next push is judged by the new tools, until its next `ship`, which merges `main`
   and rewrites every run without `changeHash`. Every proof command, local or
   in CI, runs in one normalised environment (`proofEnv` in `tools/evidence.mjs`): the caller's
-  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `TRELLIS_EVIDENCE_RUN=1` and
-  `TRELLIS_APP_CONFIG=/dev/null/trellis-agent-app.json` (a path that cannot exist, so no proof
+  environment plus `NO_COLOR=1`, `FORCE_COLOR=0`, `CI=1`, `ALETHA_EVIDENCE_RUN=1` and
+  `ALETHA_APP_CONFIG=/dev/null/aletha-agent-app.json` (a path that cannot exist, so no proof
   mints an App token, not even from the default config under `HOME`), minus `GH_TOKEN`,
   `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`; the CI checkout
   keeps no credentials (`persist-credentials: false`) and the re-run step gets no token. A run
@@ -104,15 +104,15 @@
   again at the registered paths, `gate-exec`'s step `Evidence page` runs
   `node packages/cli/src/bin.ts evidence page` (#240) wherever the job runs (pull requests and
   dispatched runs, never a push to `main`) and fails closed: it passes on exactly three outcomes,
-  exit 0 with `page: <path>` under `.trellis/.cache/evidence/<N>/`, exit 0 with `page: none (…)`
+  exit 0 with `page: <path>` under `.aletha/.cache/evidence/<N>/`, exit 0 with `page: none (…)`
   (no proof registered media, the common case), and the not-on-a-ticket-branch refusal (a PR from
   another branch, or a dispatch on `main`, which the re-run passes the same way). Any other output
   fails `gate-exec`, so the caps of the two earlier slices hold through the product command's own
-  refusal: 25 MiB per registered file (`trellis evidence artifacts`, #239, checked again at build
+  refusal: 25 MiB per registered file (`aletha evidence artifacts`, #239, checked again at build
   time) and 50 MiB of embedded files per page (#240), counted before base64. Only when a path was
   printed, `actions/upload-artifact` (v7, pinned) uploads that one HTML file unzipped
   (`archive: false`, so the artifact is named after the file), kept 30 days, with
-  `include-hidden-files` (the path lies under `.trellis/.cache/`) and `overwrite` (a re-run
+  `include-hidden-files` (the path lies under `.aletha/.cache/`) and `overwrite` (a re-run
   attempt replaces its first attempt's page); a failed upload turns `gate-exec` red. A dispatched
   run of a ticket branch keeps the page in that run's artifacts. The job's output `page-url` is
   the upload's `artifact-url`, empty without a page. The job keeps `contents: read` and no token
@@ -126,7 +126,7 @@
   evidence anyway, trusted by nobody. **The PR comment.** On a pull request of this repository the
   job `evidence-link` (permissions and trust in [Which event runs which job](security-checks.md))
   keeps one comment of `github-actions[bot]` that starts with the marker
-  `<!-- trellis:evidence-page -->` and links the artifact with the head's short SHA and the
+  `<!-- aletha:evidence-page -->` and links the artifact with the head's short SHA and the
   retention; it is found by marker and author and updated in place on every run, created only
   when there is a page, so a PR without media never gets one; with no page an existing comment
   is edited to say that `gate-exec` uploaded none for that head. A comment, not the PR body:
@@ -138,7 +138,7 @@
   2026-12-01 ([Actions out of minutes](actions-out-of-minutes.md)). The owner records the count
   here on the first one.
 - **Frozen proof criteria.** The agent that must meet the criteria may not change them silently.
-  `ticket.mjs start` writes `.trellis/evidence/<N>/criteria.json` (`schema`, `issue`, `criteria`:
+  `ticket.mjs start` writes `.aletha/evidence/<N>/criteria.json` (`schema`, `issue`, `criteria`:
   the `## Proof criteria` section with LF endings, trailing spaces trimmed and boxes unticked;
   `hash`: its sha256; `frozenAt`; `changes`) and commits it; it never overwrites one. `coverage`
   (local, in `ship`, and in `gate` with the base's tools) refuses unless the live issue hashes to

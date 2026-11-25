@@ -27,7 +27,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const TOKEN = "test-installation-token-1";
 
 // Keys are generated at run time and written only to a temp directory outside the repo.
-const scratch = mkdtempSync(join(tmpdir(), "trellis-app-token-"));
+const scratch = mkdtempSync(join(tmpdir(), "aletha-app-token-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 function keyPair(type) {
@@ -66,7 +66,7 @@ function stubApi(overrides = {}) {
       status: 200,
       json: { id: 183612285, account: ACCOUNT, repository_selection: "selected" },
     },
-    "GET /app": { status: 200, json: { slug: "trellis-test-app" } },
+    "GET /app": { status: 200, json: { slug: "aletha-test-app" } },
     "POST /app/installations/7/access_tokens": {
       status: 201,
       json: { token: TOKEN, expires_at: new Date(NOW * 1000 + HOUR_MS).toISOString() },
@@ -124,12 +124,12 @@ describe("parseAppConfig", () => {
   });
 
   it("accepts a tokenFile instead of a key: an isolated session's config", () => {
-    const value = { appId: 7, tokenFile: "/run/trellis/token.json" };
+    const value = { appId: 7, tokenFile: "/run/aletha/token.json" };
     expect(parseAppConfig(JSON.stringify(value))).toEqual(value);
   });
 
   it.each([
-    ["both", { ...config, tokenFile: "/run/trellis/token.json" }],
+    ["both", { ...config, tokenFile: "/run/aletha/token.json" }],
     ["neither", { appId: 1 }],
   ])("rejects %s of privateKeyFile and tokenFile", (_, value) => {
     expect(() => parseAppConfig(JSON.stringify(value))).toThrow(
@@ -213,7 +213,7 @@ describe("mintToken", () => {
     expect(minted).toEqual({
       token: TOKEN,
       expiresAt: NOW * 1000 + HOUR_MS,
-      slug: "trellis-test-app",
+      slug: "aletha-test-app",
       installationId: 7,
       repo: REPO,
     });
@@ -223,7 +223,7 @@ describe("mintToken", () => {
       "POST https://api.github.com/app/installations/7/access_tokens",
     ]);
     expect(JSON.parse(requests[2].body)).toEqual({ repositories: [REPO_NAME] });
-    expect(REPO_NAME).toBe("trellis");
+    expect(REPO_NAME).toBe("aletha");
     const jwt = requests[0].headers.Authorization.replace(/^Bearer /, "");
     expect(decode(jwt.split(".")[1]).iss).toBe(5830059);
   });
@@ -377,7 +377,7 @@ describe("CLI", () => {
     expect(result).toEqual({
       code: 0,
       stdout:
-        `app token ok: trellis-test-app[bot], installation 7, repository ${REPO} (selected), ` +
+        `app token ok: aletha-test-app[bot], installation 7, repository ${REPO} (selected), ` +
         `expires ${new Date(NOW * 1000 + HOUR_MS).toISOString()}\n`,
       stderr: "",
     });

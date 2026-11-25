@@ -25,7 +25,7 @@ import type { Correction } from "./index.ts";
 const valid: Correction = {
   date: "2026-11-17",
   class: "missing-evidence",
-  source: "https://github.com/AlxBiermann/trellis/pull/1",
+  source: "https://github.com/AlxBiermann/aletha/pull/1",
   note: "Shipped without a proof run.",
   rule: null,
 };
@@ -70,14 +70,14 @@ describe("parseCorrectionQueue", () => {
     const line = JSON.stringify(valid);
     const other = JSON.stringify({
       ...valid,
-      source: "https://github.com/AlxBiermann/trellis/pull/2",
+      source: "https://github.com/AlxBiermann/aletha/pull/2",
     });
     expect(issuesOf(() => parseCorrectionQueue(`${line}\n${other}\n${line}\n`))).toEqual([
       "line 3: duplicate of line 1; delete one of them",
     ]);
     expect(parseCorrectionQueue(`${line}\n${other}\n`)).toEqual([
       valid,
-      { ...valid, source: "https://github.com/AlxBiermann/trellis/pull/2" },
+      { ...valid, source: "https://github.com/AlxBiermann/aletha/pull/2" },
     ]);
   });
 });
@@ -92,7 +92,7 @@ describe("serializeCorrection and queueAppendix", () => {
       date: valid.date,
     };
     expect(serializeCorrection(shuffled)).toBe(
-      '{"date":"2026-11-17","class":"missing-evidence","source":"https://github.com/AlxBiermann/trellis/pull/1","note":"Shipped without a proof run.","rule":null}\n',
+      '{"date":"2026-11-17","class":"missing-evidence","source":"https://github.com/AlxBiermann/aletha/pull/1","note":"Shipped without a proof run.","rule":null}\n',
     );
   });
 
@@ -118,19 +118,19 @@ describe("newCorrections", () => {
 describe("occurrenceOf", () => {
   const sha = "0123456789abcdef0123456789abcdef01234567";
   const sha256 = `${sha}${"89abcdef".repeat(3)}`;
-  const gh = "https://github.com/AlxBiermann/trellis";
+  const gh = "https://github.com/AlxBiermann/aletha";
   it.each([
-    [`${gh}/issues/167`, "AlxBiermann/trellis#167"],
-    [`${gh}/pull/202`, "AlxBiermann/trellis#202"],
-    [`${gh}/pull/202/files`, "AlxBiermann/trellis#202"],
-    [`${gh}/pull/202#discussion_r123`, "AlxBiermann/trellis#202"],
-    [`${gh}/pull/202#pullrequestreview-456`, "AlxBiermann/trellis#202"],
-    [`${gh}/issues/167#issuecomment-789`, "AlxBiermann/trellis#167"],
+    [`${gh}/issues/167`, "AlxBiermann/aletha#167"],
+    [`${gh}/pull/202`, "AlxBiermann/aletha#202"],
+    [`${gh}/pull/202/files`, "AlxBiermann/aletha#202"],
+    [`${gh}/pull/202#discussion_r123`, "AlxBiermann/aletha#202"],
+    [`${gh}/pull/202#pullrequestreview-456`, "AlxBiermann/aletha#202"],
+    [`${gh}/issues/167#issuecomment-789`, "AlxBiermann/aletha#167"],
     [`http://www.github.com/acme/widgets.js/issues/7?x=1`, "acme/widgets.js#7"],
-    [`${gh}/blob/${sha}/.trellis/evidence/173/review.json#finding-2`, "AlxBiermann/trellis#173"],
-    [`${sha}:.trellis/evidence/173/review.json#finding-1`, "#173"],
-    [`${gh}/commit/${sha.toUpperCase()}`, `AlxBiermann/trellis@${sha}`],
-    [`${gh}/blob/${sha}/src/app.js#L2`, `AlxBiermann/trellis@${sha}`],
+    [`${gh}/blob/${sha}/.aletha/evidence/173/review.json#finding-2`, "AlxBiermann/aletha#173"],
+    [`${sha}:.aletha/evidence/173/review.json#finding-1`, "#173"],
+    [`${gh}/commit/${sha.toUpperCase()}`, `AlxBiermann/aletha@${sha}`],
+    [`${gh}/blob/${sha}/src/app.js#L2`, `AlxBiermann/aletha@${sha}`],
     [sha, `@${sha}`],
     [sha256, `@${sha256}`],
     [`${sha}:src/app.js:2`, `@${sha}`],
@@ -142,16 +142,16 @@ describe("occurrenceOf", () => {
   });
 
   it("compares owner, repository and SHA case-insensitively, the label keeps the source's case", () => {
-    const upper = occurrenceOf("https://github.com/AlxBiermann/Trellis/issues/1");
-    const lower = occurrenceOf("https://github.com/alxbiermann/trellis/pull/1#discussion_r9");
+    const upper = occurrenceOf("https://github.com/AlxBiermann/Aletha/issues/1");
+    const lower = occurrenceOf("https://github.com/alxbiermann/aletha/pull/1#discussion_r9");
     expect(upper.key).toBe(lower.key);
-    expect(upper.label).toBe("AlxBiermann/Trellis#1");
+    expect(upper.label).toBe("AlxBiermann/Aletha#1");
     expect(occurrenceOf("Foo").key).not.toBe(occurrenceOf("foo").key);
   });
 });
 
 describe("former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
   const BOTH = [EVIDENCE_ROOT, FORMER];
   const sha = "0123456789abcdef0123456789abcdef01234567";
@@ -206,7 +206,7 @@ describe("distinctOccurrences", () => {
   });
 
   it("ignores dates and notes: #167 and #200 of one day stay two occurrences", () => {
-    const gh = "https://github.com/AlxBiermann/trellis/issues";
+    const gh = "https://github.com/AlxBiermann/aletha/issues";
     expect(distinctOccurrences([`${gh}/167`, `${gh}/200`])).toHaveLength(MIN_OCCURRENCES);
   });
 });

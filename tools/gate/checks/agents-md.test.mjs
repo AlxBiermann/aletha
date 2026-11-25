@@ -25,7 +25,7 @@ const context = {
           ],
         },
       }),
-      ".omp/hooks/pre/trellis.ts":
+      ".omp/hooks/pre/aletha.ts":
         'import "../../../tools/hooks/command-guard.mjs"; spawnSync("tools/hooks/stop.mjs")',
     },
   },
@@ -34,7 +34,7 @@ const context = {
 
 function agentsMd(rows, padding = 0) {
   return [
-    "# Trellis",
+    "# Aletha",
     "",
     "## Rules and what enforces them",
     "",
@@ -92,7 +92,7 @@ describe("lintAgentsMd", () => {
     expect(errors.slice(2, 5)).toEqual([
       "AGENTS.md:11: hook:pre-edit: tools/hooks/pre-edit.mjs does not exist; fix: add the script or drop the token",
       expect.stringMatching(/^AGENTS\.md:11: hook:pre-edit: \.claude\/settings\.json has no hook/),
-      expect.stringMatching(/^AGENTS\.md:11: hook:pre-edit: \.omp\/hooks\/pre\/trellis\.ts names/),
+      expect.stringMatching(/^AGENTS\.md:11: hook:pre-edit: \.omp\/hooks\/pre\/aletha\.ts names/),
     ]);
     expect(errors[5]).toContain("`nope.js`");
   });
@@ -102,7 +102,7 @@ describe("lintAgentsMd", () => {
       ...context.hooks,
       contents: {
         ".claude/settings.json": JSON.stringify({ note: "node tools/hooks/stop.mjs" }),
-        ".omp/hooks/pre/trellis.ts":
+        ".omp/hooks/pre/aletha.ts":
           "// spawnSync(\"tools/hooks/stop.mjs\")\nimport '../../../tools/hooks/command-guard.mjs';\n",
       },
     };
@@ -110,12 +110,12 @@ describe("lintAgentsMd", () => {
     expect(errors).toEqual([
       'AGENTS.md:13: hook:command-guard: .claude/settings.json has no hook entry whose command runs tools/hooks/command-guard.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/command-guard.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
       'AGENTS.md:13: hook:stop: .claude/settings.json has no hook entry whose command runs tools/hooks/stop.mjs; fix: add {"type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/hooks/stop.mjs\\" …"} with the arguments the script\'s usage names to a "hooks" event\'s "hooks" list, or drop the token',
-      'AGENTS.md:13: hook:stop: .omp/hooks/pre/trellis.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
+      'AGENTS.md:13: hook:stop: .omp/hooks/pre/aletha.ts names tools/hooks/stop.mjs in no string literal outside comments; fix: import it or spawn "../../../tools/hooks/stop.mjs" from a pi.on(…) handler there, or drop the token',
     ]);
   });
 
   it("requires the rules heading and table", () => {
-    expect(lintAgentsMd({ content: "# Trellis\n", ...context })[0]).toContain("missing heading");
+    expect(lintAgentsMd({ content: "# Aletha\n", ...context })[0]).toContain("missing heading");
     const noTable = "## Rules and what enforces them\n\nprose\n\n## Next\n| a | `gate:lint` |\n";
     expect(lintAgentsMd({ content: noTable, ...context })[0]).toContain("no table");
   });

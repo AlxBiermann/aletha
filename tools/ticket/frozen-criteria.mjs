@@ -1,5 +1,5 @@
 // A ticket's proof criteria as `start`, `coverage` and `ship` read them: live from the issue body,
-// frozen from `.trellis/evidence/<N>/criteria.json`.
+// frozen from `.aletha/evidence/<N>/criteria.json`.
 import { criteriaPath, readCriteria, textHash } from "../lib/evidence-bundle.mjs";
 import { ROOT } from "../lib/sh.mjs";
 import { normaliseCriteria } from "./criteria.mjs";

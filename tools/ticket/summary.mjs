@@ -1,4 +1,4 @@
-// The agent's summary for the owner (`.trellis/evidence/<N>/summary.md`) and the top of the PR body
+// The agent's summary for the owner (`.aletha/evidence/<N>/summary.md`) and the top of the PR body
 // `ship` builds from it: lint, parse, the owner's to-dos, the transition, and the one-line heads of
 // the evidence and review sections. Pure; no IO.
 import { SUMMARY_FILE, summaryPath } from "../lib/evidence-bundle.mjs";

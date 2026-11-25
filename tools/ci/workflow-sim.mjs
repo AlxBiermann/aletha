@@ -14,7 +14,7 @@ import { evaluate, templates, truthy, unwrap } from "./workflow-expr.mjs";
 const STATUS = /\b(?:success|failure|always|cancelled)\s*\(/i;
 const SHA = (digit) => digit.repeat(40);
 
-const REPO = "AlxBiermann/trellis";
+const REPO = "AlxBiermann/aletha";
 
 /**
  * The `github` context of an event: `pull_request`, `push` (to `ref`), `workflow_dispatch` (on
@@ -56,7 +56,7 @@ function pullRequestContext(
   const pullRequest = {
     number: 7,
     draft,
-    head: { sha: SHA("b"), ref: headRef, repo: { full_name: fork ? "someone/trellis" : REPO } },
+    head: { sha: SHA("b"), ref: headRef, repo: { full_name: fork ? "someone/aletha" : REPO } },
     base: { sha: SHA("c"), ref: "main" },
   };
   return {

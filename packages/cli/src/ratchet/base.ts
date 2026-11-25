@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@trellis/core";
-import type { CountChange, KnownCounts } from "@trellis/core";
+import { admitNewRules, compareCounts, forgottenRules, knownRules } from "@aletha/core";
+import type { CountChange, KnownCounts } from "@aletha/core";
 import { RatchetFailure, newRuleNote, parseBaselineText } from "./failure.ts";
 
 const FIX_BASE =
@@ -10,7 +10,7 @@ const FIX_BASE =
   "instead; raising the baseline is an owner decision";
 const FIX_FORGOTTEN =
   'fix: keep every rule the base knows; a rule without counts stays under "cleared", where ' +
-  "`trellis ratchet update` puts it";
+  "`aletha ratchet update` puts it";
 const REGULAR_FILE = ["100644", "100755"];
 
 /** Runs git in the working directory; `{ ok, stdout, stderr }`, or a refusal if git cannot run. */

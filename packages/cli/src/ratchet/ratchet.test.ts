@@ -32,7 +32,7 @@ afterEach(() => {
 
 /** A fresh temp dir holding a copy of every `fixtures/ratchet/` file. */
 function workspace(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-ratchet-"));
   temps.push(dir);
   for (const name of readdirSync(FIXTURES)) copyFileSync(join(FIXTURES, name), join(dir, name));
   return dir;
@@ -100,7 +100,7 @@ const C_MESSAGE = "  src/c.ts:2:5 'total' is never reassigned. Use 'const' inste
 /** The line after a refusal over `prefer-const`, a rule the working baseline does not know. */
 const NEW_NOTE =
   "new rule(s) unknown to the baseline: prefer-const; a rule just turned on enters it only with " +
-  "`trellis ratchet update --admit-new-rules`, in a change the owner merges\n";
+  "`aletha ratchet update --admit-new-rules`, in a change the owner merges\n";
 
 /** The line after a base refusal over `prefer-const`, a rule the base's baseline does not know. */
 const BASE_NOTE =
@@ -120,7 +120,7 @@ function writeResults(dir: string, name: string, results: [string, Message[]][])
   writeFileSync(join(dir, name), JSON.stringify(json));
 }
 
-describe("trellis ratchet", () => {
+describe("aletha ratchet", () => {
   it("P1: update --init writes the baseline of the two-violation fixture, which check accepts", () => {
     const dir = workspace();
     const init = ratchet(dir, "update", TWO, "--init");
@@ -169,7 +169,7 @@ describe("trellis ratchet", () => {
       code: 0,
       out:
         `ratchet ok: 3 file(s) linted, 1 violation(s) within the baseline ${BASELINE}; ` +
-        "1 count(s) below it, run `trellis ratchet update` to lower it\n",
+        "1 count(s) below it, run `aletha ratchet update` to lower it\n",
     });
     expect(ratchet(dir, "update", ONE)).toEqual({
       code: 0,
@@ -224,7 +224,7 @@ describe("trellis ratchet", () => {
       const before = read(dir);
       expect(ratchet(dir, "update", ONE, "--init")).toEqual({
         code: 1,
-        out: `ratchet update --init: ${BASELINE} exists; run \`trellis ratchet update\` to lower it\n`,
+        out: `ratchet update --init: ${BASELINE} exists; run \`aletha ratchet update\` to lower it\n`,
       });
       expect(read(dir)).toBe(before);
     });
@@ -263,7 +263,7 @@ describe("trellis ratchet", () => {
       for (const action of ["check", "update"]) {
         expect(ratchet(dir, action, TWO)).toEqual({
           code: 1,
-          out: `ratchet: no baseline at ${BASELINE}; create it with \`trellis ratchet update --init --eslint-json <file>\`\n`,
+          out: `ratchet: no baseline at ${BASELINE}; create it with \`aletha ratchet update --init --eslint-json <file>\`\n`,
         });
       }
       expect(existsSync(join(dir, BASELINE))).toBe(false);
@@ -296,7 +296,7 @@ describe("trellis ratchet", () => {
         const { code, out } = ratchet(dir, action, "outside.json");
         expect(code).toBe(1);
         expect(out).toBe(
-          "eslint json invalid: outside.json: file(s) outside the working directory; run trellis " +
+          "eslint json invalid: outside.json: file(s) outside the working directory; run aletha " +
             'from the directory ESLint ran in\n  "/elsewhere/src/x.ts"\n  "../sibling/y.ts"\n',
         );
       }
@@ -316,7 +316,7 @@ describe("trellis ratchet", () => {
     }
 
     function project(): string {
-      const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-eslint-"));
+      const dir = mkdtempSync(join(tmpdir(), "aletha-ratchet-eslint-"));
       temps.push(dir);
       mkdirSync(join(dir, "src"));
       const source = [
@@ -355,7 +355,7 @@ describe("trellis ratchet", () => {
 
     it("P6: the same holds when the directory is reached through a symlink", () => {
       const dir = project();
-      const links = mkdtempSync(join(tmpdir(), "trellis-ratchet-link-"));
+      const links = mkdtempSync(join(tmpdir(), "aletha-ratchet-link-"));
       temps.push(links);
       const link = join(links, "repo");
       symlinkSync(dir, link, "dir");
@@ -601,7 +601,7 @@ describe("trellis ratchet", () => {
 
     it("P2: accepts an absolute baseline path through a symlink above the repo", () => {
       const dir = based();
-      const links = mkdtempSync(join(tmpdir(), "trellis-ratchet-link-"));
+      const links = mkdtempSync(join(tmpdir(), "aletha-ratchet-link-"));
       temps.push(links);
       symlinkSync(dir, join(links, "repo"), "dir");
       const absolute = join(links, "repo", BASELINE);
@@ -615,7 +615,7 @@ describe("trellis ratchet", () => {
     });
 
     it("P2: finds the base file from a subdirectory of the repo", () => {
-      const root = mkdtempSync(join(tmpdir(), "trellis-ratchet-repo-"));
+      const root = mkdtempSync(join(tmpdir(), "aletha-ratchet-repo-"));
       temps.push(root);
       const sub = join(root, "sub");
       mkdirSync(sub);
@@ -700,7 +700,7 @@ describe("trellis ratchet", () => {
 
     it("P4: rejects a baseline outside the repository", () => {
       const dir = based();
-      const elsewhere = mkdtempSync(join(tmpdir(), "trellis-ratchet-outside-"));
+      const elsewhere = mkdtempSync(join(tmpdir(), "aletha-ratchet-outside-"));
       temps.push(elsewhere);
       const outside = join(elsewhere, BASELINE);
       writeFileSync(outside, read(dir));
@@ -772,7 +772,7 @@ describe("trellis ratchet", () => {
       ratchet(dir, "check", eslintJson, "--base", BASE, ...extra);
     const NO_NEW =
       `ratchet update --admit-new-rules: no new rule: every rule in ${THREE} is known to ` +
-      `${BASELINE}; nothing written (\`trellis ratchet update\` lowers counts)\n`;
+      `${BASELINE}; nothing written (\`aletha ratchet update\` lowers counts)\n`;
 
     it("admit: update writes a new rule's counts and names the rule and how many it admitted", () => {
       const dir = initialised();
@@ -873,7 +873,7 @@ describe("trellis ratchet", () => {
         code: 1,
         out:
           "ratchet check: --admit-new-rules needs --base <ref>; check alone compares with the " +
-          "working baseline, which `trellis ratchet update --admit-new-rules` writes\n",
+          "working baseline, which `aletha ratchet update --admit-new-rules` writes\n",
       });
     });
 
@@ -938,7 +938,7 @@ describe("trellis ratchet", () => {
         `prefer-const: known to ${BASE}:${BASELINE}, missing from ${BASELINE}\n` +
         `ratchet check failed: 1 rule(s) known to ${BASE}:${BASELINE} missing from ${BASELINE}\n` +
         'fix: keep every rule the base knows; a rule without counts stays under "cleared", where ' +
-        "`trellis ratchet update` puts it\n";
+        "`aletha ratchet update` puts it\n";
       expect(checkBase(dir, TWO)).toEqual({ code: 1, out: lost });
       expect(checkBase(dir, TWO, ADMIT)).toEqual({ code: 1, out: lost });
     });

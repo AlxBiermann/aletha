@@ -9,10 +9,10 @@ import type { ArtifactFileState, ArtifactKind, EvidenceArtifact } from "./eviden
 import { VideoChaptersError } from "./video-chapters.ts";
 import type { VideoChapter } from "./video-chapters.ts";
 
-// `trellis evidence page` (V-5): one self-contained, script-free HTML page with the media the runs
+// `aletha evidence page` (V-5): one self-contained, script-free HTML page with the media the runs
 // of a bundle registered. The page is built later than the registration, possibly on another
 // machine (CI re-runs the proofs and builds it there), so every guarantee of
-// `trellis evidence artifacts` is checked again here. The rules, the refusal texts
+// `aletha evidence artifacts` is checked again here. The rules, the refusal texts
 // (`<run> <kind> <path> <cause>; <fix>`, one line) and the rendering need no file system; the
 // command reads the files through a `PageProbe` and base64-encodes them (`cli/src/evidence`).
 
@@ -24,9 +24,9 @@ const PAGE_MAX_BYTES = 50 * MIB;
 /** What the command prints when no run registered artifacts; it writes no page then. */
 export const NO_PAGE = "page: none (no run registered artifacts)";
 
-/** Where the page of `issue` is written, repo-relative; `.trellis/.cache/` is git-ignored. */
+/** Where the page of `issue` is written, repo-relative; `.aletha/.cache/` is git-ignored. */
 export function evidencePagePath(issue: number): string {
-  return `.trellis/.cache/evidence/${String(issue)}/evidence-${String(issue)}.html`;
+  return `.aletha/.cache/evidence/${String(issue)}/evidence-${String(issue)}.html`;
 }
 
 /** The MIME type of each kind's `data:` URI. */
@@ -103,7 +103,7 @@ function sizeText(bytes: number): string {
 const LIMIT_TEXT = `${String(ARTIFACT_MAX_BYTES / MIB)} MiB (${String(ARTIFACT_MAX_BYTES)} bytes)`;
 const RERUN = "re-run the proof (node tools/evidence.mjs rerun), which must write the same path";
 const CHAPTERS_FIX =
-  "record the video with trellis drive web video start|stop, which writes the chapter file beside it, and re-run the proof";
+  "record the video with aletha drive web video start|stop, which writes the chapter file beside it, and re-run the proof";
 
 function where({ run, artifact }: PlannedMedia): string {
   return `${run.id} ${artifact.kind} ${artifact.path}`;
@@ -119,12 +119,12 @@ function nameRefusal(media: PlannedMedia, earlier: readonly PlannedMedia[]): str
   const { kind, path } = media.artifact;
   const extension = ARTIFACT_EXTENSIONS[kind];
   if (!path.endsWith(extension) || fileName(path) === extension) {
-    return `${where(media)} does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (trellis evidence artifacts ${media.run.id})`;
+    return `${where(media)} does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: register the files the proof wrote again (aletha evidence artifacts ${media.run.id})`;
   }
   const first = earlier.find((m) => m.artifact.path === path);
   if (first === undefined) return null;
   if (first.run === media.run) {
-    return `${where(media)} is listed twice in ${media.run.id}; register the files the proof wrote again (trellis evidence artifacts ${media.run.id})`;
+    return `${where(media)} is listed twice in ${media.run.id}; register the files the proof wrote again (aletha evidence artifacts ${media.run.id})`;
   }
   return `${where(media)} is registered by ${first.run.id} too; each run registers its own files: let one proof write it under another --name and register again`;
 }
@@ -194,7 +194,7 @@ function signatureRefusal(media: PlannedMedia, head: Uint8Array | null): string 
   if (head === null) return unreadableRefusal(media);
   const fits = SIGNATURES[kind].some((signature) => signature.every((b, i) => head[i] === b));
   if (fits) return null;
-  return `${where(media)} is not ${SIGNATURE_NAMES[kind]}; ${RERUN}, so that it writes the file trellis drive web wrote`;
+  return `${where(media)} is not ${SIGNATURE_NAMES[kind]}; ${RERUN}, so that it writes the file aletha drive web wrote`;
 }
 
 /** The chapters of the video `media` from its chapter file, or the refusal. */
@@ -310,7 +310,7 @@ function chapterList(chapters: readonly VideoChapter[]): string {
     (c) => `<li><code>${chapterTime(c.atMs)}</code> ${escapeHtml(c.title)}</li>`,
   );
   return [
-    `<p class="note">Chapters (times approximate: measured by Trellis, not the video clock; the titles are also shown in the video). Drag the timeline to a time; the page has no script to jump there.</p>`,
+    `<p class="note">Chapters (times approximate: measured by Aletha, not the video clock; the titles are also shown in the video). Drag the timeline to a time; the page has no script to jump there.</p>`,
     `<ol>${items.join("")}</ol>`,
   ].join("\n");
 }
@@ -367,7 +367,7 @@ export function renderEvidencePage(input: PageInput): string {
     "</head>",
     "<body>",
     `<header><h1>Evidence for #${issue}</h1>`,
-    `<p class="note">Commit <code>${escapeHtml(input.commit)}</code>, built by <code>trellis evidence page</code>.</p>`,
+    `<p class="note">Commit <code>${escapeHtml(input.commit)}</code>, built by <code>aletha evidence page</code>.</p>`,
     `${without}</header>`,
     ...input.runs.map(runHtml),
     "</body>",

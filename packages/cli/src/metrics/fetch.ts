@@ -17,7 +17,7 @@ import {
   pullsEndBefore,
   reusableRun,
   serializeGithubSnapshot,
-} from "@trellis/core";
+} from "@aletha/core";
 import type {
   CollectedRun,
   GithubSnapshot,
@@ -25,7 +25,7 @@ import type {
   PullsPage,
   SnapshotPull,
   SnapshotRun,
-} from "@trellis/core";
+} from "@aletha/core";
 import { MetricsFailure, originUrl, repoRoot } from "./git.ts";
 import { GithubApi, GithubFailure, RateLimited, githubToken } from "../github/index.ts";
 import type { FetchFn, GithubCaller, Reply } from "../github/index.ts";
@@ -37,7 +37,7 @@ const RESULT_CAP = 1000;
 /** The client's settings for this command: what its messages start with, the access it needs. */
 const CALLER: GithubCaller = {
   command: "metrics fetch",
-  userAgent: "trellis-metrics-fetch",
+  userAgent: "aletha-metrics-fetch",
   access:
     "the token needs read access to Pull requests, Actions and Contents (in a workflow: `permissions: { contents: read, pull-requests: read, actions: read }`)",
 };
@@ -314,7 +314,7 @@ function defaultContext(): FetchContext {
 }
 
 /**
- * `trellis metrics fetch`: writes the snapshot and prints its counts; a refusal goes to `error`,
+ * `aletha metrics fetch`: writes the snapshot and prints its counts; a refusal goes to `error`,
  * with the token blanked out. Returns the exit code.
  */
 export async function runFetch(

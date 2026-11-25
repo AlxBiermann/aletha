@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { lintSkills } from "./lint.ts";
 
-// `trellis skills lint` must give Stage 0's verdict and words on every shared case while the gate
+// `aletha skills lint` must give Stage 0's verdict and words on every shared case while the gate
 // check `skills` still runs Stage 0 (#248): each case runs through Stage 0's `check` and through
 // the product, and both outputs are pinned, so neither side drifts. See the cases README.
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -33,7 +33,7 @@ afterAll(() => {
 
 /** A fresh temp dir, removed after the file's tests. */
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-skills-cases-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-skills-cases-"));
   temps.push(dir);
   return dir;
 }

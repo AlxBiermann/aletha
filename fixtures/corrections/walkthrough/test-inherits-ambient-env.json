@@ -3,15 +3,15 @@
   "class": "test-inherits-ambient-env",
   "level": "test",
   "sources": [
-    "https://github.com/AlxBiermann/trellis/issues/147",
-    "https://github.com/AlxBiermann/trellis/blob/9dce4abeaa95115baada98fae6482b080f720772/.trellis/evidence/49/review.json#finding-2"
+    "https://github.com/AlxBiermann/aletha/issues/147",
+    "https://github.com/AlxBiermann/aletha/blob/9dce4abeaa95115baada98fae6482b080f720772/.aletha/evidence/49/review.json#finding-2"
   ],
   "failsAt": {
     "commit": "d6a3de13872a71f31c4967973cdb400bd486a065",
-    "source": "https://github.com/AlxBiermann/trellis/issues/147"
+    "source": "https://github.com/AlxBiermann/aletha/issues/147"
   },
   "check": {
-    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=ambient pnpm exec vitest run tools/ticket/identity.test.mjs && jq '.branchPrefix = \"bot/\"' .trellis/policy.json > policy.tmp && mv policy.tmp .trellis/policy.json && pnpm exec vitest run tools/gate/checks/evidence.test.mjs tools/review.test.mjs tools/ticket.test.mjs",
+    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=ambient pnpm exec vitest run tools/ticket/identity.test.mjs && jq '.branchPrefix = \"bot/\"' .aletha/policy.json > policy.tmp && mv policy.tmp .aletha/policy.json && pnpm exec vitest run tools/gate/checks/evidence.test.mjs tools/review.test.mjs tools/ticket.test.mjs",
     "files": [],
     "setup": "pnpm install --frozen-lockfile --offline --ignore-scripts --trust-lockfile"
   },

@@ -25,11 +25,11 @@ function isExecutableFile(path: string): boolean {
 }
 
 /**
- * The Playwright executable: `TRELLIS_PLAYWRIGHT` when set (the only candidate then), else
+ * The Playwright executable: `ALETHA_PLAYWRIGHT` when set (the only candidate then), else
  * `node_modules/.bin/playwright` in `cwd` or an ancestor, else in an ancestor of `cliDir`.
  */
 export function findPlaywright(cwd: string, env: NodeJS.ProcessEnv, cliDir: string): string {
-  const override = env.TRELLIS_PLAYWRIGHT;
+  const override = env.ALETHA_PLAYWRIGHT;
   const candidates =
     override !== undefined && override !== ""
       ? [resolve(cwd, override)]

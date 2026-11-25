@@ -11,8 +11,8 @@ import {
 } from "./evidence-artifacts.ts";
 import type { EvidenceArtifact } from "./evidence-artifacts.ts";
 
-const DIR = ".trellis/.cache/drive/demo";
-const TRANSCRIPT = ".trellis/evidence/1/P1.txt";
+const DIR = ".aletha/.cache/drive/demo";
+const TRANSCRIPT = ".aletha/evidence/1/P1.txt";
 
 // `core` has no Node builtins; the CLI injects `stripVTControlCharacters`. SGR colours suffice here.
 const SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
@@ -25,7 +25,7 @@ function run(id: string, artifacts?: EvidenceArtifact[]): EvidenceRun {
     command: "true",
     expectExit: 0,
     exitCode: 0,
-    transcript: `.trellis/evidence/1/${id}.txt`,
+    transcript: `.aletha/evidence/1/${id}.txt`,
     sourceHash: "a".repeat(64),
     ...(artifacts === undefined ? {} : { artifacts }),
   };
@@ -121,7 +121,7 @@ describe("plannedArtifacts", () => {
 
   it("refuses a transcript without artifact lines", () => {
     expect(refusal([])).toBe(
-      `P1's transcript ${TRANSCRIPT} names no artifact (no line "artifact: screenshot|video|trace <path>"); capture a proof that prints them, as trellis drive web does, then register again`,
+      `P1's transcript ${TRANSCRIPT} names no artifact (no line "artifact: screenshot|video|trace <path>"); capture a proof that prints them, as aletha drive web does, then register again`,
     );
   });
 
@@ -147,7 +147,7 @@ describe("plannedArtifacts", () => {
     ["screenshot", `${DIR}/.png`, ".png"],
   ] as const)("refuses %s %s, which does not end in %s", (kind, path, extension) => {
     expect(refusal([{ kind, path }])).toBe(
-      `P1 prints ${kind} ${path}, which does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: print the file trellis drive web wrote`,
+      `P1 prints ${kind} ${path}, which does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: print the file aletha drive web wrote`,
     );
   });
 
@@ -157,7 +157,7 @@ describe("plannedArtifacts", () => {
     ["trace", "trace-3.zip"],
   ] as const)("refuses the auto-numbered %s %s", (kind, name) => {
     expect(refusal([{ kind, path: `${DIR}/${name}` }])).toBe(
-      `P1 prints ${kind} ${DIR}/${name}, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (trellis drive web screenshot|video start|trace start --name <name>)`,
+      `P1 prints ${kind} ${DIR}/${name}, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; give it a fixed name with --name (aletha drive web screenshot|video start|trace start --name <name>)`,
     );
   });
 
@@ -216,7 +216,7 @@ describe("chapterFileRefusal", () => {
   ] as const)("refuses %j", (state, cause) => {
     const text = chapterFileRefusal("P1", path, state);
     expect(text).toContain(cause);
-    expect(text).toMatch(/^[^\n]+; record the video with trellis drive web video start\|stop/);
+    expect(text).toMatch(/^[^\n]+; record the video with aletha drive web video start\|stop/);
   });
 });
 describe("videoChapters", () => {
@@ -244,7 +244,7 @@ describe("videoChapters", () => {
     const refusal = "refusal" in result ? result.refusal : "";
     expect(refusal).toContain(cause);
     expect(refusal).toMatch(
-      /; record the video with trellis drive web video start\|stop, which writes the chapter file beside it$/,
+      /; record the video with aletha drive web video start\|stop, which writes the chapter file beside it$/,
     );
     expect(refusal).not.toContain("\n");
   });

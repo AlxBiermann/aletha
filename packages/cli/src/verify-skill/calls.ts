@@ -4,8 +4,8 @@ import {
   verifyCommandLine,
   verifyExpectProblems,
   verifyOneLine,
-} from "@trellis/core";
-import type { VerifyCall } from "@trellis/core";
+} from "@aletha/core";
+import type { VerifyCall } from "@aletha/core";
 import type { HostReply } from "./host.ts";
 import { killGroup, superviseGroup } from "./process.ts";
 import { record } from "./scope.ts";
@@ -61,21 +61,21 @@ export function ending(result: CommandResult): string {
   return `exit ${String(result.code)}`;
 }
 
-/** `ctx.trellis` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
+/** `ctx.aletha` and `ctx.run`: runs, prints the transcript block, checks `expect`. */
 async function commandCall(
   scope: CallScope,
   step: string,
-  call: Extract<VerifyCall, { kind: "trellis" | "run" }>,
+  call: Extract<VerifyCall, { kind: "aletha" | "run" }>,
 ): Promise<Omit<HostReply, "type" | "id">> {
-  const isTrellis = call.kind === "trellis";
-  const shown = isTrellis ? "trellis" : call.command;
-  if (isTrellis && call.args[0] === "drive" && call.args[1] === "web") {
+  const isAletha = call.kind === "aletha";
+  const shown = isAletha ? "aletha" : call.command;
+  if (isAletha && call.args[0] === "drive" && call.args[1] === "web") {
     scope.state.usedDriveWeb = true;
   }
   const line = verifyCommandLine(shown, call.args);
   const expect = call.expect ?? {};
   const label = verifyOneLine(expect.label ?? line);
-  const result = isTrellis
+  const result = isAletha
     ? await runCommand(scope, scope.cli.node, [scope.cli.script, ...call.args])
     : await runCommand(scope, call.command, call.args);
   scope.output.block(label, line, result.out, ending(result));
@@ -108,7 +108,7 @@ export async function answerCall(
       return { ok: false, message: record(scope.state, step, call.message) };
     case "tempDir":
       return { ok: true, value: scope.dirs.make() };
-    case "trellis":
+    case "aletha":
     case "run":
       return commandCall(scope, step, call);
     case "start":

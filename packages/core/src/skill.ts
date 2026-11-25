@@ -2,8 +2,8 @@ import { readFrontmatter } from "./feature-map.ts";
 
 /**
  * The Agent Skills rules a skill folder keeps, in the words of Stage 0's `gate:skills`
- * (`tools/gate/checks/skills.mjs`), defined once for `trellis skills lint` and, for `name` and
- * `description`, `trellis verify lint`. Stage 0 and this module are pinned to each other by the
+ * (`tools/gate/checks/skills.mjs`), defined once for `aletha skills lint` and, for `name` and
+ * `description`, `aletha verify lint`. Stage 0 and this module are pinned to each other by the
  * shared cases under `fixtures/skills/cases/`.
  */
 
@@ -19,7 +19,7 @@ export const SKILL_NAME_MAX = 64;
 /** The longest `description` the Agent Skills spec allows. */
 export const SKILL_DESCRIPTION_MAX = 1024;
 
-/** What a `description` must say: when to use the skill (a Trellis rule beyond the spec, #248). */
+/** What a `description` must say: when to use the skill (a Aletha rule beyond the spec, #248). */
 export const SKILL_USE_WHEN = "Use when";
 
 /** The most body lines a `SKILL.md` may have; detail belongs in `references/`. */

@@ -2,7 +2,7 @@
 //
 // Bundles each product package the gate runs into a single ESM file under `tools/vendor/`, every
 // dependency inlined, which the gate loads instead of the `packages/` sources it judges: the CLI
-// (`packages/cli/src/bin.ts` into `tools/vendor/trellis.mjs`) and the ESLint plugin
+// (`packages/cli/src/bin.ts` into `tools/vendor/aletha.mjs`) and the ESLint plugin
 // (`packages/eslint-plugin/src/index.ts` into `tools/vendor/eslint-plugin.mjs`). The bundler is the
 // rolldown that `pnpm-lock.yaml` pins, run through its binary with every option on the command line:
 // no bundler config file is read, and each tsconfig is named explicitly (protected) instead of being
@@ -25,7 +25,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { ROOT, run } from "./lib/sh.mjs";
 
 /** Repo-relative path of the promoted CLI; the gate's Stage 1 checks run it. */
-export const BUNDLE = "tools/vendor/trellis.mjs";
+export const BUNDLE = "tools/vendor/aletha.mjs";
 /** Repo-relative path of the promoted ESLint plugin; a static check's ESLint config loads it. */
 export const PLUGIN_BUNDLE = "tools/vendor/eslint-plugin.mjs";
 /** Every bundle `promote` builds, in this order: `{ path, entry, tsconfig }`, repo-relative. */
@@ -44,7 +44,7 @@ const DYNAMIC_LOAD = /\b(import|require|__require)\s*\(\s*(?:(["'`])([^"'`\n]*)\
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
- * The one dynamic import a bundle may hold: `trellis verify host` loading a verify skill's
+ * The one dynamic import a bundle may hold: `aletha verify host` loading a verify skill's
  * `app.mjs` and drivers (docs/architecture/promote.md, "The one admitted import"). It is admitted
  * only on a line that rolldown's source map attributes to `source` alone, only with exactly this
  * text, and only when it is the one dynamic load from `source` in the whole bundle. The source map
@@ -306,7 +306,7 @@ export function main(argv, root = ROOT) {
     console.error(`promote: unknown argument "${unknown[0]}"; ${USAGE}`);
     return 1;
   }
-  const scratch = mkdtempSync(join(tmpdir(), "trellis-promote-"));
+  const scratch = mkdtempSync(join(tmpdir(), "aletha-promote-"));
   try {
     const { built, errors } = buildAll(scratch, root);
     if (errors) {

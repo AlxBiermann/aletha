@@ -87,7 +87,7 @@ describe("drive web", () => {
     const printed = shots.map((args) => drive(ws, args).out);
     expect(printed).toEqual(
       ["screenshot-1", "screenshot-2", "home"].map(
-        (name) => `artifact: screenshot .trellis/.cache/drive/trellis/${name}.png\n`,
+        (name) => `artifact: screenshot .aletha/.cache/drive/aletha/${name}.png\n`,
       ),
     );
     const files = calls(ws).map((call) => call.args[3]?.slice("--filename=".length) ?? "");
@@ -112,7 +112,7 @@ describe("drive web", () => {
     mkdirSync(join(ws.top, "node_modules/.bin"), { recursive: true });
     copyFileSync(ws.fake, join(ws.top, "node_modules/.bin/playwright"));
     const result = drive(ws, ["snapshot", "--session", "lookup"], {
-      env: { TRELLIS_PLAYWRIGHT: "" },
+      env: { ALETHA_PLAYWRIGHT: "" },
     });
     expect(result.code).toBe(0);
     expect(actions(ws)).toEqual(["snapshot"]);
@@ -163,20 +163,20 @@ describe("drive web refuses", () => {
       expect(result.code).toBe(1);
       expect(result.out).toContain(message);
       expect(existsSync(ws.log)).toBe(false);
-      expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
+      expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
     });
   }
 
   it("a missing Playwright, naming the path tried and the install commands, writing nothing", () => {
     const ws = workspace();
-    const env = { TRELLIS_PLAYWRIGHT: "/nonexistent/playwright" };
+    const env = { ALETHA_PLAYWRIGHT: "/nonexistent/playwright" };
     const result = drive(ws, ["open", "http://127.0.0.1:9/"], { env });
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
       "drive web: Playwright not found (tried /nonexistent/playwright); install it: `pnpm add -D playwright@1.65.1`, then `pnpm exec playwright install --only-shell --no-remove chromium`",
     );
-    expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
+    expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
 });
 
@@ -190,10 +190,10 @@ Error: Browser "chromium" is not installed; expected executable at /tmp/pw/chrom
 describe("drive web session", () => {
   it("open closes a session that is still open first and says so", () => {
     const ws = workspace();
-    const replies = { close: { out: "Browser 'trellis' closed\n\n", code: 0 } };
+    const replies = { close: { out: "Browser 'aletha' closed\n\n", code: 0 } };
     const result = drive(ws, ["open", "http://localhost:8080/"], { replies });
     expect(result.out).toBe(
-      'drive web: closed stale session "trellis" before opening\nopened: http://localhost:8080/ (session trellis)\n',
+      'drive web: closed stale session "aletha" before opening\nopened: http://localhost:8080/ (session aletha)\n',
     );
     expect(actions(ws)).toEqual(["close", "open"]);
   });
@@ -207,15 +207,15 @@ describe("drive web session", () => {
     expect(result.code).toBe(1);
     expectOneLine(result.out, "drive web: net::ERR_CONNECTION_REFUSED at http://localhost:1/");
     expect(actions(ws)).toEqual(["close", "open", "close"]);
-    expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
+    expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
 
   it("close of a session that is not open succeeds and says so", () => {
     const ws = workspace();
-    const replies = { close: { out: "Browser 'trellis' is not open.\n", code: 0 } };
+    const replies = { close: { out: "Browser 'aletha' is not open.\n", code: 0 } };
     expect(drive(ws, ["close"], { replies })).toEqual({
       code: 0,
-      out: "closed: session trellis was not open\n",
+      out: "closed: session aletha was not open\n",
     });
   });
 
@@ -225,7 +225,7 @@ describe("drive web session", () => {
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
-      'drive web: unexpected answer from `playwright cli close`: "garbage"; Trellis expects Playwright 1.65.1',
+      'drive web: unexpected answer from `playwright cli close`: "garbage"; Aletha expects Playwright 1.65.1',
     );
   });
 
@@ -246,14 +246,14 @@ describe("drive web session", () => {
     expect(missing.code).toBe(1);
     expectOneLine(
       missing.out,
-      "drive web: Playwright reported .trellis/.cache/drive/trellis/screenshot-1.png but wrote no file",
+      "drive web: Playwright reported .aletha/.cache/drive/aletha/screenshot-1.png but wrote no file",
     );
-    const notOpen = "The browser 'trellis' is not open, please run open first\n";
+    const notOpen = "The browser 'aletha' is not open, please run open first\n";
     const refused = drive(ws, ["screenshot"], {
       replies: { screenshot: { out: notOpen, code: 1 } },
     });
     expect(refused.code).toBe(1);
-    expect(existsSync(join(ws.top, ".trellis"))).toBe(false);
+    expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
   });
 
   it("an older screenshot of the same name never passes, and one that cannot be replaced is one line", () => {
@@ -264,14 +264,14 @@ describe("drive web session", () => {
     expect(stale.code).toBe(1);
     expectOneLine(
       stale.out,
-      "drive web: Playwright reported .trellis/.cache/drive/trellis/home.png but wrote no file",
+      "drive web: Playwright reported .aletha/.cache/drive/aletha/home.png but wrote no file",
     );
     mkdirSync(join(out(ws), "dir.png"));
     writeFileSync(join(out(ws), "dir.png", "x"), "");
     const blocked = drive(ws, ["screenshot", "--name", "dir"]);
     expect(blocked.code).toBe(1);
     expect(blocked.out).toMatch(
-      /^drive web: cannot replace \.trellis\/\.cache\/drive\/trellis\/dir\.png \(/,
+      /^drive web: cannot replace \.aletha\/\.cache\/drive\/aletha\/dir\.png \(/,
     );
     expect(blocked.out.trimEnd().split("\n")).toHaveLength(1);
   });
@@ -281,22 +281,22 @@ describe("drive web session", () => {
       "an action on a session that is not open",
       "click",
       {
-        out: "The browser 'trellis' is not open, please run open first\n\n  playwright-cli -s=trellis open [params]\n",
+        out: "The browser 'aletha' is not open, please run open first\n\n  playwright-cli -s=aletha open [params]\n",
         code: 1,
       },
-      'drive web: session "trellis" is not open; run `trellis drive web open <url> --session trellis`',
+      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha`',
     ],
     [
       "a target whose text reads like a closed session",
       "click",
       { out: '### Error\nError: "text=Shop is not open" does not match any elements.\n', code: 1 },
-      'drive web: "text=Shop is not open" does not match any elements; run `trellis drive web snapshot --session trellis` and use a ref or selector from it',
+      'drive web: "text=Shop is not open" does not match any elements; run `aletha drive web snapshot --session aletha` and use a ref or selector from it',
     ],
     [
       "a target that matches nothing",
       "click",
       { out: '### Error\nError: "#missing" does not match any elements.\n', code: 1 },
-      'drive web: "#missing" does not match any elements; run `trellis drive web snapshot --session trellis` and use a ref or selector from it',
+      'drive web: "#missing" does not match any elements; run `aletha drive web snapshot --session aletha` and use a ref or selector from it',
     ],
     [
       "a ref that is not in the snapshot",
@@ -305,7 +305,7 @@ describe("drive web session", () => {
         out: "### Error\nError: Ref e99 not found in the current page snapshot. Try capturing new snapshot.\n",
         code: 1,
       },
-      "drive web: Ref e99 not found in the current page snapshot; run `trellis drive web snapshot --session trellis` and use a ref or selector from it",
+      "drive web: Ref e99 not found in the current page snapshot; run `aletha drive web snapshot --session aletha` and use a ref or selector from it",
     ],
     [
       "a missing browser",
@@ -317,10 +317,10 @@ describe("drive web session", () => {
       "a session of another Playwright version",
       "snapshot",
       {
-        out: "Error: Client is v1.65.1, session 'trellis' is v1.66.0. Run\n\n  playwright-cli open\n\nto restart the browser session.\n",
+        out: "Error: Client is v1.65.1, session 'aletha' is v1.66.0. Run\n\n  playwright-cli open\n\nto restart the browser session.\n",
         code: 1,
       },
-      'drive web: session "trellis" was opened by Playwright v1.66.0, this is v1.65.1; run `trellis drive web open <url> --session trellis`',
+      'drive web: session "aletha" was opened by Playwright v1.66.0, this is v1.65.1; run `aletha drive web open <url> --session aletha`',
     ],
     [
       "an unknown error with a stack trace",

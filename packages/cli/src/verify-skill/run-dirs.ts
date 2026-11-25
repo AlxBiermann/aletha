@@ -6,8 +6,8 @@ import {
   VERIFY_PROCESS_RECORD,
   VERIFY_TEMP_PREFIX,
   verifyProcessRecord,
-} from "@trellis/core";
-import type { VerifyProcessRecord, VerifyRecordedGroup } from "@trellis/core";
+} from "@aletha/core";
+import type { VerifyProcessRecord, VerifyRecordedGroup } from "@aletha/core";
 import type { RunResources } from "./process.ts";
 import { startTime } from "./ps.ts";
 
@@ -15,7 +15,7 @@ import { startTime } from "./ps.ts";
  * The temp dirs of one run and its process record. Every dir gets the record (the skill, the
  * owner: this process with its start time) and then the owner marker; the first dir made for a
  * process group also lists every group the run started, rewritten as each one is spawned, so
- * `trellis verify cleanup` can stop them after the CLI was killed. All are removed at the run's end
+ * `aletha verify cleanup` can stop them after the CLI was killed. All are removed at the run's end
  * (`RunResources.removeTempDirs`).
  */
 export class RunDirs {
@@ -33,8 +33,8 @@ export class RunDirs {
   }
 
   /**
-   * A new `trellis-verify-*` dir with the process record and the owner marker, both readable and
-   * writable by this user only, as `trellis verify cleanup` requires.
+   * A new `aletha-verify-*` dir with the process record and the owner marker, both readable and
+   * writable by this user only, as `aletha verify cleanup` requires.
    */
   make(): string {
     const dir = mkdtempSync(join(tmpdir(), VERIFY_TEMP_PREFIX));
@@ -59,7 +59,7 @@ export class RunDirs {
       if (this.#unrecorded) return null;
       this.#unrecorded = true;
       const reason = error instanceof Error ? error.message : String(error);
-      return `the runner could not record ${command} for trellis verify cleanup after a killed run: ${reason}`;
+      return `the runner could not record ${command} for aletha verify cleanup after a killed run: ${reason}`;
     }
   }
 

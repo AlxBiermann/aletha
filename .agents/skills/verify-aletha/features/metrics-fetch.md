@@ -1,0 +1,141 @@
+---
+covers:
+  - "packages/core/src/github-snapshot*"
+  - "packages/cli/src/metrics/fetch*"
+  - "packages/cli/src/github/**"
+  - "packages/cli/src/metrics/index.ts"
+  - "packages/cli/src/metrics/git.ts"
+  - "packages/cli/src/metrics/jobs.ts"
+  - "fixtures/metrics/api/**"
+last_verified: 2026-11-24
+status: verified
+---
+
+# metrics fetch
+
+## Sub-features
+
+- `aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+  is the only metrics command that goes online. It writes one snapshot file of the merged PRs and
+  the Actions workflow runs of a GitHub repository from `--since` (00:00 UTC) on; every
+  computation reads that file, offline. `--repo` defaults to the `origin` remote's GitHub
+  repository, `--out` to `.aletha/.cache/metrics/github.json` at the repository root (git
+  ignores `.aletha/.cache/`), `--api-url` to `https://api.github.com`.
+- The token comes from `GITHUB_TOKEN`, else `GH_TOKEN`, in the environment, and goes only into
+  the `Authorization` header of requests to the origin of `--api-url`. The command never runs
+  `gh`, never creates a token, never prints or writes one (an API message that echoes it is
+  printed with `***`).
+- Calls, one at a time, with Node's built-in `fetch` and `redirect: "manual"`: GraphQL
+  `pullRequests(states: MERGED, orderBy: UPDATED_AT DESC, first: 100)` paged until a page's last
+  PR was updated before `--since`; `GET /repos/{o}/{r}/actions/runs?created=>=<since>T00:00:00Z&per_page=100`
+  paged by the `Link` header; above 1000 runs (GitHub's cap per query) one listing per UTC day,
+  newest first; `GET …/runs/{id}/attempts/{k}` for every earlier attempt of a re-run; then
+  `GET …/runs/{id}/jobs?filter=all&per_page=100` (paged by `Link`) for every finished run (every
+  attempt has a conclusion) that has no jobs yet, newest run first. GitHub Enterprise Server:
+  `--api-url https://<host>/api/v3` puts GraphQL at `/api/graphql`.
+- Reuse: when `--out` already holds a valid snapshot of the same repository (compared
+  case-insensitively), a run that was finished there with jobs and that the listing names at the
+  same latest attempt, finished, is taken from there with its attempts and jobs: no attempts call,
+  no jobs call. Fetched again: a new run, one unfinished there, one without jobs there (an older
+  snapshot, or a rate limit), one re-run since. A file at `--out` that is not JSON, breaks the
+  schema or is of another repository gives nothing to reuse and is replaced, with a note.
+- Snapshot schema 1 (`parseGithubSnapshot` in `packages/core/src/github-snapshot.ts`): `repo`,
+  `since`, `fetchedAt`, `pulls` (`number`, `headRefName`, `headSha`, `createdAt`, `mergedAt`,
+  `mergeCommit`, `firstCommitAt`) and `runs` (`id`, `workflow` (the file path), `event`,
+  `headSha`, `headBranch`, `createdAt`, `attempts` 1 to n with `conclusion`, `startedAt` and the
+  optional `jobs`: `name`, `startedAt`, `completedAt`). A run has `jobs` on every attempt or on
+  none, and only once every attempt has finished; a snapshot without any `jobs` (written before
+  #257) still parses. A job listing that is not final (a job without a start or end, a job of an
+  attempt the listing did not name) adds no jobs to that run at all; a job listed again with the
+  same name, start and end (one a "re-run failed jobs" attempt took over) is kept once, at its
+  first attempt. Any other error of a jobs call exits 1 and writes nothing, as for every call.
+  Sorted (jobs by start, then end, then name), keys in that order: two fetches of the same data
+  differ only in `fetchedAt`.
+  Written to a temp file and renamed.
+- Output:
+  `fetched <p> merged PRs and <r> workflow runs (<a> attempts, jobs of <j> runs) of <repo> since <date>: <file>`,
+  `reused <n> runs` (plus `(<file> <why>)` when the file at `--out` could not be reused) and
+  `<n> API calls`.
+- Refusals, exit 1, before any request: an impossible or future `--since`, a `--repo` that is not
+  `<owner>/<name>` (or none and no GitHub `origin`), an `--api-url` that is not https or plain
+  http on `127.0.0.1`, `localhost` or `[::1]` (`refusing to send a token over plain http …`), no
+  token (naming both variables and the read access needed), no `--out` outside a git
+  repository. During the fetch: an HTTP error (`metrics fetch: <METHOD> <path>: <status> <message>`,
+  plus the needed access on 401 and 403), a response without the expected fields (naming call and
+  key path), a redirect or a next page on another host, a host that does not answer, a single day
+  above 1000 runs. None of them touches an existing snapshot.
+- A rate limit (429; 403 with no requests left or `retry-after`; GraphQL `RATE_LIMITED`) on the
+  PR list, a runs listing or an attempt stops at once, without retry, naming the call, the calls
+  made and the reset time, and exits 1. When whole UTC days were complete (only in the per-day
+  mode), it writes them as a snapshot with a later `since` and says so; otherwise nothing is
+  written. A rate limit on a jobs call stops only the jobs calls: the snapshot is written with
+  every run, those not reached without `jobs`, the last line is
+  `rate limit reached: <n> runs without jobs; fetch again after <reset, UTC>`, and the exit code
+  is 0. The next fetch into the same file reuses what it got and asks only for the rest.
+
+## How to get to it (user POV)
+
+With a token that can read the repository's pull requests, Actions and contents:
+`GITHUB_TOKEN=… aletha metrics fetch --since 2026-11-17` in a clone prints the counts and writes
+`.aletha/.cache/metrics/github.json`. In a workflow, give the job
+`permissions: { contents: read, pull-requests: read, actions: read }` and pass
+`GITHUB_TOKEN: ${{ github.token }}` in its `env`. During development the command is
+`node packages/cli/src/bin.ts metrics fetch …`. The file is then read offline by
+`aletha metrics summary --github .aletha/.cache/metrics/github.json` (windows that start on or
+after `--since`; a shorter `--window` for a recent one) and `aletha metrics changes --github …`
+(flake rate, lead time, CI minutes: `metrics-summary.md`, `metrics-changes.md`). Run it daily
+into the same file: only new runs, and those unfinished or without jobs before, cost a jobs call.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs metrics-fetch`. It starts a `node:http`
+stub on `127.0.0.1` on a port the OS picks (printed as `<stub>`) that serves
+`fixtures/metrics/api/`: two GraphQL pages (the second ends before `--since`, so the third is
+never asked for, and holds a PR merged before it), one runs page with a run on its second
+attempt and a push run, the first attempt of the re-run, and the jobs of both runs (two
+attempts with a parallel `gate` and `lint` job on the second). The CLI runs with a dummy token
+in its environment. It asserts the exact output (`reused 0 runs`, `6 API calls`), the six
+requests in order with the token on each (the jobs of run 501, then 500) and the GraphQL
+cursors, the snapshot against `fixtures/metrics/api/expected-snapshot.json` but for `fetchedAt`,
+no token and no login (`octocat` is in the fixture's `actor`) in output or file; a second fetch
+into the same file (`reused 2 runs`, `3 API calls`: no attempts or jobs call); that a 401, a
+runs response without `workflow_runs` and a redirect to another host each exit 1 with their
+exact message and leave the snapshot byte-identical; a 403 rate limit on the jobs of run 500 in
+a fresh directory (exit 0, `jobs of 1 runs`,
+`rate limit reached: 1 runs without jobs; fetch again after 2026-11-23T13:00:00.000Z`, run 500
+without jobs in the file) followed by a fetch that reuses run 501 and asks only for the jobs of
+run 500 (`reused 1 runs`, `4 API calls`, the expected snapshot); finally the defaults in a temp
+repo with a GitHub `origin` and that this repository git-ignores the default path.
+
+## Gotchas
+
+- `packages/cli/src/metrics/index.ts` exports only the `metrics` command: a reader another
+  module wants (`readSummary` for `aletha level`, #23) is exported there when that module
+  imports it; `gate:dead-code` rejects an unread re-export (#114).
+- Proofs never see a token and have no network: the driver uses the local stub, the unit tests
+  (`packages/cli/src/metrics/fetch.test.ts`, and `packages/cli/src/github/client.test.ts` for the
+  client alone) a stub `fetch`. They cover the per-day split with `Link` pages, a day above 1000
+  runs, a same-host redirect (followed and counted), a next page on another host, the rate limits
+  and the partial write, `GH_TOKEN` and GitHub Enterprise Server.
+- GitHub clears a run's `pull_requests` once the PR's branch is deleted, so runs are matched to
+  PRs by `headBranch`/`headSha` against `headRefName`/`headSha`, never by `pull_requests`.
+- The snapshot holds no logins, names or e-mail addresses; it does hold branch names, SHAs and
+  when commits and runs happened, which is why it lives under the git-ignored `.aletha/.cache/`.
+- `--since` is a UTC day; the newest day of the per-day mode is the fetch's own UTC day.
+- PRs are paged by update time: one on a later page that is updated during the fetch jumps to
+  the first page and is missed by that fetch (the next one has it). Blank token variables count
+  as unset; `--repo` refuses a name of dots only (`acme/..` would change the API path).
+- Jobs cost one call per run (more above 100 jobs), the bulk of a fetch: this repository starts
+  about 70 runs a day, and the Actions `GITHUB_TOKEN` allows 1000 requests per hour per
+  repository, so a first fetch over 30 days (about 2100 runs) takes about three runs of the
+  command an hour apart; a daily fetch into the same file needs about 70 jobs calls. The unit
+  tests cover reuse, the jobs rate limit, a 429, `Link` pages of jobs, an unfinished run (no
+  jobs call) and a job still running (no jobs kept).
+- The jobs give runner time (`completedAt − startedAt`), not billed minutes: GitHub bills
+  private repositories per job rounded up to the whole minute and weighted by the runner's OS,
+  and the jobs listing carries no billed figure, so billed minutes are not available from this
+  data.
+- `packages/cli/src/metrics/git.ts` reads the environment on each git call (with
+  `GIT_NO_LAZY_FETCH=1`), so an in-process test that clears inherited `GIT_*` variables steers it;
+  its bundle reader takes the bundle folder (`<root><N>/`), since history keeps the evidence root
+  of its time (#448).

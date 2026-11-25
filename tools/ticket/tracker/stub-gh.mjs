@@ -183,7 +183,7 @@ export function runStub(args, dir) {
  * now), `edit(fn)`, `calls()` and `restore()`.
  */
 export function installStubGh(world) {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-stub-gh-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-stub-gh-"));
   const file = join(dir, "state.json");
   writeFileSync(file, JSON.stringify({ calls: [], ...world }));
   const self = new URL(import.meta.url).href;

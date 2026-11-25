@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } fr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { evidenceBundlePath, evidenceDir } from "@trellis/core";
+import { evidenceBundlePath, evidenceDir } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { readBundle } from "./bundle.ts";
 import { EvidenceFailure } from "./repo.ts";
@@ -58,9 +58,9 @@ function caseIssue(json: unknown): number {
     : DEFAULT_ISSUE;
 }
 
-const IN_FOLDER = /^\.trellis\/evidence\/\d+\/([^:/]+): unexpected /;
+const IN_FOLDER = /^\.aletha\/evidence\/\d+\/([^:/]+): unexpected /;
 const MISSING_TRANSCRIPT = /: transcript \S+\/(P\d+\.txt) is missing$/;
-const IN_BUNDLE = /^\.trellis\/evidence\/\d+\/evidence\.json: ([^:]+): /;
+const IN_BUNDLE = /^\.aletha\/evidence\/\d+\/evidence\.json: ([^:]+): /;
 
 /** The key path (`bundle` for the whole document) or folder entry a product issue names. */
 function keyPathOf(issue: string): string {
@@ -100,12 +100,12 @@ describe("evidence cases", () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  /** Copies a case to `.trellis/evidence/<issue>/` of a temp root, where `readBundle` reads it. */
+  /** Copies a case to `.aletha/evidence/<issue>/` of a temp root, where `readBundle` reads it. */
   function loadCase(kind: "valid" | "invalid", name: string) {
     const dir = join(CASES, kind, name);
     const json = JSON.parse(readFileSync(join(dir, "evidence.json"), "utf8")) as unknown;
     const issue = caseIssue(json);
-    const root = mkdtempSync(join(tmpdir(), "trellis-bundle-case-"));
+    const root = mkdtempSync(join(tmpdir(), "aletha-bundle-case-"));
     roots.push(root);
     cpSync(dir, join(root, evidenceDir(issue)), { recursive: true });
     return { root, issue, json };
@@ -134,7 +134,7 @@ describe("evidence cases", () => {
   });
 });
 
-const RECORDS = readdirSync(join(REPO_ROOT, ".trellis/evidence"), { withFileTypes: true })
+const RECORDS = readdirSync(join(REPO_ROOT, ".aletha/evidence"), { withFileTypes: true })
   .filter((e) => e.isDirectory() && /^\d+$/.test(e.name))
   .map((e) => Number(e.name))
   .filter((issue) => existsSync(join(REPO_ROOT, evidenceBundlePath(issue))))

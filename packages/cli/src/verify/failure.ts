@@ -1,9 +1,9 @@
 import { stripVTControlCharacters } from "node:util";
 
-/** A refusal of `trellis drive web`: printed as one line `drive web: <message>`, exit 1. */
+/** A refusal of `aletha drive web`: printed as one line `drive web: <message>`, exit 1. */
 export class DriveWebError extends Error {}
 
-/** The command that installs the browser `trellis drive web` launches. */
+/** The command that installs the browser `aletha drive web` launches. */
 export const INSTALL_BROWSER = "pnpm exec playwright install --only-shell --no-remove chromium";
 
 /** A stack frame line of a Node error (`    at fn (file:1:2)`). */
@@ -43,10 +43,10 @@ function knownCause(text: string, session: string): string | null {
     /does not match any elements|^Ref \S+ not found/.test(line),
   );
   if (target !== undefined) {
-    const snapshot = `trellis drive web snapshot --session ${session}`;
+    const snapshot = `aletha drive web snapshot --session ${session}`;
     return `${firstSentence(target)}; run \`${snapshot}\` and use a ref or selector from it`;
   }
-  const reopen = `run \`trellis drive web open <url> --session ${session}\``;
+  const reopen = `run \`aletha drive web open <url> --session ${session}\``;
   const browser = /^(?:Error: )?Browser "([^"]+)" is not installed/m.exec(text);
   if (browser !== null) {
     return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;

@@ -1,17 +1,17 @@
 import { z } from "zod";
 
-// The chapter file of a video that `trellis drive web video stop` writes next to it:
+// The chapter file of a video that `aletha drive web video stop` writes next to it:
 // `<out>/<name>.chapters.json` beside `<out>/<name>.webm`. Playwright burns each chapter into the
 // frames as a title card but stores no chapter metadata, so this file is the only machine-readable
 // record of them; V-5 reads it for `artifacts[].chapter` in `evidence.json`. `atMs` comes from
-// the clock of the machine running Trellis, measured from `video start`: approximate, not the
+// the clock of the machine running Aletha, measured from `video start`: approximate, not the
 // video's frame clock. Also here: the recording state the file is built from, which
-// `trellis drive web` keeps between calls in `<out>/media-state.json`.
+// `aletha drive web` keeps between calls in `<out>/media-state.json`.
 
 /** What follows a video's name in its chapter file name: `video-1.webm` → `video-1.chapters.json`. */
 export const VIDEO_CHAPTERS_SUFFIX = ".chapters.json";
 
-/** A drive name (`--session`, `--name` of `trellis drive web`): lower-case letters, digits, inner dashes. */
+/** A drive name (`--session`, `--name` of `aletha drive web`): lower-case letters, digits, inner dashes. */
 export const DRIVE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /** A video file name `video stop` writes: a drive name plus `.webm`. */
 const VIDEO_FILE = new RegExp(`${DRIVE_NAME.source.slice(0, -1)}\\.webm$`);
@@ -45,7 +45,7 @@ const driveName = z.string().regex(DRIVE_NAME, "expected a drive name ([a-z0-9-]
 
 /**
  * Schema of `<out>/media-state.json`: the running video (name, start time in ms since the epoch,
- * chapters so far) and the running trace (name) of one `trellis drive web` session.
+ * chapters so far) and the running trace (name) of one `aletha drive web` session.
  */
 const mediaStateSchema = z.strictObject({
   video: z

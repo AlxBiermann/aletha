@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 286,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule rejects every unsafe value and import form and accepts the secure ones, JS and TS",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/rules/no-unsafe-web-preferences.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/286/P1.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P2",
+      "claim": "The preset is pinned, composes with node and react, and passes the message contract",
+      "command": "NO_COLOR=1 pnpm exec vitest run --config vitest.config.ts packages/eslint-plugin/src/plugin.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/286/P2.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P3",
+      "claim": "The preset rejects a window that turns Node on, with the fix in its message",
+      "command": "pnpm exec eslint --config fixtures/eslint-plugin/electron-preset.config.mjs fixtures/eslint-plugin/electron/main.ts",
+      "expectExit": 1,
+      "expectOutput": "webPreferences\\.nodeIntegration.*Fix: .*trellis/no-unsafe-web-preferences",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/286/P3.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P4",
+      "claim": "The preset passes the reference app's main process, and the file is really linted",
+      "command": "pnpm exec eslint --max-warnings 0 --config fixtures/eslint-plugin/electron-preset.config.mjs fixtures/reference/electron/main.js",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/286/P4.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P5",
+      "claim": "A seeded violation in the reference app's main process is reported",
+      "command": "sed 's/sandbox: true/sandbox: false/' fixtures/reference/electron/main.js | pnpm exec eslint --config fixtures/eslint-plugin/electron-preset.config.mjs --stdin --stdin-filename fixtures/reference/electron/main.js",
+      "expectExit": 1,
+      "expectOutput": "webPreferences\\.sandbox. is not .true.*trellis/no-unsafe-web-preferences",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/286/P5.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P6",
+      "claim": "The driver asserts every fixture report and the reference file",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs eslint-electron-preset",
+      "expectExit": 0,
+      "expectOutput": "drive eslint-electron-preset: ok",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/286/P6.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    },
+    {
+      "id": "P7",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/286/P7.txt",
+      "sourceHash": "817dee2fdef672a3a8a49e0f04d3b49919abab8cd5f39088c1667956e63e4805",
+      "changeHash": "8f290e77a2ec826795334de978f48134aaa41e73af5a1b87d65b6d82b540f5db"
+    }
+  ]
+}

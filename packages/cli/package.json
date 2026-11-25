@@ -1,5 +1,5 @@
 {
-  "name": "@trellis/cli",
+  "name": "@aletha/cli",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,10 +7,10 @@
     ".": "./src/index.ts"
   },
   "bin": {
-    "trellis": "./src/bin.ts"
+    "aletha": "./src/bin.ts"
   },
   "dependencies": {
-    "@trellis/core": "workspace:*",
+    "@aletha/core": "workspace:*",
     "commander": "^15.1.0"
   }
 }

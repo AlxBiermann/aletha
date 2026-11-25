@@ -9,12 +9,12 @@ const BIN = resolve(import.meta.dirname, "../bin.ts");
 const POLICY = "fixtures/codeowners/policy.json";
 const EXPECTED = readFileSync(join(REPO_ROOT, "fixtures/codeowners/CODEOWNERS"), "utf8");
 
-const SCRATCH = mkdtempSync(join(tmpdir(), "trellis-codeowners-"));
+const SCRATCH = mkdtempSync(join(tmpdir(), "aletha-codeowners-"));
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-/** Runs `trellis gate codeowners <args>` in the repo root. */
+/** Runs `aletha gate codeowners <args>` in the repo root. */
 function codeowners(args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "gate", "codeowners", ...args], {
     cwd: REPO_ROOT,
@@ -30,7 +30,7 @@ function scratch(name: string, content: string): string {
   return file;
 }
 
-describe("trellis gate codeowners", () => {
+describe("aletha gate codeowners", () => {
   it("prints the rendering of the policy", () => {
     expect(codeowners(["--policy", POLICY])).toEqual({ code: 0, stdout: EXPECTED, stderr: "" });
   });
@@ -54,7 +54,7 @@ describe("trellis gate codeowners", () => {
         `codeowners: ${file} differs from the rendering of ${POLICY} at line ${String(line)}`,
         '  expected: "/docs/**"',
         '  found:    "/docs/** @someone"',
-        `  fix: trellis gate codeowners --policy ${POLICY} > ${file}`,
+        `  fix: aletha gate codeowners --policy ${POLICY} > ${file}`,
         "",
       ].join("\n"),
     });
@@ -75,11 +75,11 @@ describe("trellis gate codeowners", () => {
   });
 
   it("refuses a policy without the code-owner keys", () => {
-    expect(codeowners(["--policy", "fixtures/protected-paths/repo/.trellis/policy.json"])).toEqual({
+    expect(codeowners(["--policy", "fixtures/protected-paths/repo/.aletha/policy.json"])).toEqual({
       code: 1,
       stdout: "",
       stderr:
-        "codeowners: cannot render fixtures/protected-paths/repo/.trellis/policy.json\n" +
+        "codeowners: cannot render fixtures/protected-paths/repo/.aletha/policy.json\n" +
         "  (root): codeOwner and agentPaths are required to render CODEOWNERS\n",
     });
   });

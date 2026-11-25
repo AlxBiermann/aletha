@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "issue": 132,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The tier classification: isolated/no, convention/yes, owner token yes, installation token no, none, and a false isolated claim exits 1 naming the gap",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/doctor.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P1.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P2",
+      "claim": "The docker run argument list: one writable bind mount (the clone), the token dir read-only, nothing of the owner's, API keys by name, a linked worktree and the launcher's own checkout refused",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/container.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P2.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P3",
+      "claim": "The dry run for a standalone clone prints the token directory read-only and nothing to build or mint",
+      "command": "d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && git init -q \"$d/clone\" && TRELLIS_APP_CONFIG=tools/fixtures/identity/agent-app.json node tools/identity/agent-session.mjs --container --clone \"$d/clone\" --dry-run -- true 2>&1 | sed \"s#$(cd \"$d\" && pwd -P)#TMP#g\"; exit ${PIPESTATUS[0]}",
+      "expectExit": 0,
+      "expectOutput": "target=/run/trellis,readonly",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P3.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P4",
+      "claim": "Container mode refuses without an App config",
+      "command": "TRELLIS_APP_CONFIG=/nonexistent/agent-app.json node tools/identity/agent-session.mjs --container --clone /nonexistent/clone --dry-run -- true",
+      "expectExit": 1,
+      "expectOutput": "no App config",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/132/P4.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P5",
+      "claim": "Container mode refuses a linked worktree as the clone",
+      "command": "d=$(mktemp -d) && trap 'rm -rf \"$d\"' EXIT && git init -q \"$d/c\" && git -C \"$d/c\" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m x && git -C \"$d/c\" worktree add -q --detach \"$d/wt\" && TRELLIS_APP_CONFIG=tools/fixtures/identity/agent-app.json node tools/identity/agent-session.mjs --container --clone \"$d/wt\" --dry-run -- true 2>&1 | sed \"s#$(cd \"$d\" && pwd -P)#TMP#g\"; exit ${PIPESTATUS[0]}",
+      "expectExit": 1,
+      "expectOutput": "linked worktree",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/132/P5.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P6",
+      "claim": "Tokens come from the launcher's file, never from a key inside",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/identity/token-file.test.mjs tools/identity/app-token.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P6.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P7",
+      "claim": "The doctor refuses a false isolated claim on a real machine",
+      "command": "TRELLIS_AGENT_SESSION=isolated node tools/identity/agent-session.mjs doctor",
+      "expectExit": 1,
+      "expectOutput": "claimed tier isolated does not hold",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/132/P7.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P8",
+      "claim": "The Dockerfile pins its base image by digest",
+      "command": "grep -Eq '^FROM [^ ]+@sha256:[0-9a-f]{64}' tools/identity/container/Dockerfile",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P8.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P9",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/132/P9.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    },
+    {
+      "id": "P10",
+      "claim": "Container mode refuses the launcher's own checkout as the clone",
+      "command": "TRELLIS_APP_CONFIG=tools/fixtures/identity/agent-app.json node tools/identity/agent-session.mjs --container --clone . --dry-run -- true",
+      "expectExit": 1,
+      "expectOutput": "lies in the launcher's own checkout",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/132/P10.txt",
+      "sourceHash": "4734ace0f627ec5b45448957b927a44eae786eb36389246f4fc7a7a813333379",
+      "changeHash": "eb027d5795d694713429dfcc4b5b4bd80e2e399270bf4126928ecb2eb41a0cd0"
+    }
+  ]
+}

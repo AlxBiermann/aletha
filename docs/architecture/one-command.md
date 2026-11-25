@@ -3,8 +3,8 @@
 - **One command.** `pnpm gate` (`node tools/gate/launch.mjs`, #385) without flags runs every check
   of both phases. It runs that way in `.githooks/pre-push` and locally, and as
   `pnpm gate --phase exec --durations` in `gate-exec`. The launcher keeps no gate logic: it runs
-  `node tools/vendor/trellis.mjs gate run <flags>` of its own checkout, with that checkout's top
-  level as working directory, so bundle, `.trellis/gate.json` and the Stage 0 scripts the rows
+  `node tools/vendor/aletha.mjs gate run <flags>` of its own checkout, with that checkout's top
+  level as working directory, so bundle, `.aletha/gate.json` and the Stage 0 scripts the rows
   call all come from the judge; `--root <dir>` is resolved against the caller's directory and
   passed on absolute (`node base/tools/gate/launch.mjs --phase static --root pr` judges `pr/` with
   `base/`'s bundle, config and rows). It passes `--budget 1200` unless the caller gives
@@ -15,7 +15,7 @@
   `gate: GREEN`; a red report (`gate: RED (<ids>)`, exit 1) and a refused flag or config (the
   bundle's message on stderr, exit 1) pass through unchanged; a missing bundle, a crash, another
   exit code or an exit 0 without that line exits 1 with the cause and
-  `restore it with git checkout origin/main -- tools/vendor/trellis.mjs`. `--help` runs no gate:
+  `restore it with git checkout origin/main -- tools/vendor/aletha.mjs`. `--help` runs no gate:
   the bundle's usage passes through with exit 0 (it names the config's budget as the default;
   through the launcher it is 1200 s), anything else it prints is judged as above. What the switch
   from Stage 0 changed for a caller: a check Stage 0 skips
@@ -32,16 +32,16 @@
   report line, the last line and the streams (report on stdout, refusals on stderr) are Stage
   0's. The Claude Code and omp stop hooks run the same checks of both phases through the
   product (#246):
-  `tools/hooks/stop.mjs` launches `node tools/vendor/trellis.mjs hook stop`, which runs
-  `gate run --changed` over `.trellis/gate.json` (no row sets `files`, so every row runs; each row
-  is `node "$TRELLIS_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$TRELLIS_GATE_ROOT"`,
+  `tools/hooks/stop.mjs` launches `node tools/vendor/aletha.mjs hook stop`, which runs
+  `gate run --changed` over `.aletha/gate.json` (no row sets `files`, so every row runs; each row
+  is `node "$ALETHA_GATE_JUDGE/tools/gate/run.mjs" --row <id> --root "$ALETHA_GATE_ROOT"`,
   which without `--root` is the checkout's own runner on the checkout;
   [Self-hosting](self-hosting.md)) one check after another within the config's `budgetSeconds`
   of 150; a spent budget shows the checks that ran, the one that timed out and the ones not run.
   The judging job `gate` still runs Stage 0 (`node base/tools/gate/run.mjs`) with the same checks
   until #387. CI splits it into two jobs of `.github/workflows/gate.yml`:
   - **`gate`**, a required status check on `main`, checks out the PR head into `pr/` and the
-    default branch's current tip (`tools/`, `.nvmrc` and `.trellis/policy.json`, sparse) into
+    default branch's current tip (`tools/`, `.nvmrc` and `.aletha/policy.json`, sparse) into
     `base/`. Not `pull_request.base.sha`, which stays at the commit the PR was opened or last
     pushed against, and not the PR's target branch, which any pushed branch can be. It runs
     `node base/tools/gate/run.mjs --phase static --only repo-files --root pr` before anything is

@@ -16,8 +16,8 @@ import { createServer } from "node:net";
 import type { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { verifyProcessRecord } from "@trellis/core";
-import type { VerifyRecordedGroup } from "@trellis/core";
+import { verifyProcessRecord } from "@aletha/core";
+import type { VerifyRecordedGroup } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupLeftovers } from "./cleanup.ts";
 import { processTable, startTime } from "./ps.ts";
@@ -112,8 +112,8 @@ function runDir(
   const dir = join(root, name);
   mkdirSync(dir, { mode: 0o700 });
   const record = verifyProcessRecord(skill, owner, groups);
-  writeFileSync(join(dir, ".trellis-verify-processes.json"), record, { mode: 0o600 });
-  writeFileSync(join(dir, ".trellis-verify-pid"), String(owner.pid), { mode: 0o600 });
+  writeFileSync(join(dir, ".aletha-verify-processes.json"), record, { mode: 0o600 });
+  writeFileSync(join(dir, ".aletha-verify-pid"), String(owner.pid), { mode: 0o600 });
   return dir;
 }
 
@@ -125,20 +125,20 @@ function cleanup(tempRoot: string, dryRun: boolean): string[] {
 
 describe("cleanupLeftovers: what earlier runs left behind, and only that", () => {
   it("lists in a dry run, then stops the recorded group and removes the dir of a gone owner", async () => {
-    const root = tempDir("trellis-cleanup-test-");
+    const root = tempDir("aletha-cleanup-test-");
     const server = await leader();
     const group = { pgid: server.pid, started: startTime(server.pid), command: "node" };
-    const dir = runDir(root, "trellis-verify-a", { pid: deadPid(), started: LONG_AGO }, [group]);
-    const stop = `process group ${String(server.pid)} (node) of trellis-verify-a`;
+    const dir = runDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, [group]);
+    const stop = `process group ${String(server.pid)} (node) of aletha-verify-a`;
     expect(cleanup(root, true)).toEqual([
       `would stop ${stop}`,
-      "would remove trellis-verify-a",
+      "would remove aletha-verify-a",
       "verify cleanup --dry-run: would stop 1 process group(s), would remove 1 temp dir(s)",
     ]);
     expect([running(server.pid), existsSync(dir)]).toEqual([true, true]);
     expect(cleanup(root, false)).toEqual([
       `stopped ${stop}`,
-      "removed trellis-verify-a",
+      "removed aletha-verify-a",
       "verify cleanup: stopped 1 process group(s), removed 1 temp dir(s)",
     ]);
     expect(await server.ended).toBe("SIGKILL");
@@ -146,23 +146,23 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
   });
 
   it("never stops a process by its PID alone: another start time keeps it running", async () => {
-    const root = tempDir("trellis-cleanup-test-");
+    const root = tempDir("aletha-cleanup-test-");
     const server = await leader();
     const group = { pgid: server.pid, started: LONG_AGO, command: "node" };
-    runDir(root, "trellis-verify-a", { pid: deadPid(), started: LONG_AGO }, [group]);
+    runDir(root, "aletha-verify-a", { pid: deadPid(), started: LONG_AGO }, [group]);
     expect(cleanup(root, false)).toEqual([
-      "removed trellis-verify-a",
+      "removed aletha-verify-a",
       "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
     ]);
     expect(running(server.pid)).toBe(true);
   });
 
   it("keeps the dirs and processes of a run whose owner still runs", async () => {
-    const root = tempDir("trellis-cleanup-test-");
+    const root = tempDir("aletha-cleanup-test-");
     const server = await leader();
     const group = { pgid: server.pid, started: startTime(server.pid), command: "node" };
     const owner = { pid: process.pid, started: startTime(process.pid) };
-    const dir = runDir(root, "trellis-verify-a", owner, [group]);
+    const dir = runDir(root, "aletha-verify-a", owner, [group]);
     expect(cleanup(root, false)).toEqual([
       "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
     ]);
@@ -170,56 +170,56 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
   });
 
   it("touches no dir without the marker or record, of another skill, or reached through a symlink", () => {
-    const root = tempDir("trellis-cleanup-test-");
-    const outside = tempDir("trellis-cleanup-outside-");
+    const root = tempDir("aletha-cleanup-test-");
+    const outside = tempDir("aletha-cleanup-outside-");
     const gone = { pid: deadPid(), started: LONG_AGO };
     const kept = [
-      runDir(root, "trellis-verify-other-skill", gone, [], "/skills/verify-other"),
-      runDir(outside, "trellis-verify-outside", gone),
-      join(root, "trellis-verify-no-marker"),
-      join(root, "trellis-verify-no-record"),
+      runDir(root, "aletha-verify-other-skill", gone, [], "/skills/verify-other"),
+      runDir(outside, "aletha-verify-outside", gone),
+      join(root, "aletha-verify-no-marker"),
+      join(root, "aletha-verify-no-record"),
       runDir(root, "not-a-run", gone),
     ];
-    mkdirSync(join(root, "trellis-verify-no-marker"));
-    writeFileSync(join(root, "trellis-verify-no-marker/.trellis-verify-processes.json"), "{}");
-    mkdirSync(join(root, "trellis-verify-no-record"));
-    writeFileSync(join(root, "trellis-verify-no-record/.trellis-verify-pid"), String(gone.pid));
-    symlinkSync(join(outside, "trellis-verify-outside"), join(root, "trellis-verify-link"));
+    mkdirSync(join(root, "aletha-verify-no-marker"));
+    writeFileSync(join(root, "aletha-verify-no-marker/.aletha-verify-processes.json"), "{}");
+    mkdirSync(join(root, "aletha-verify-no-record"));
+    writeFileSync(join(root, "aletha-verify-no-record/.aletha-verify-pid"), String(gone.pid));
+    symlinkSync(join(outside, "aletha-verify-outside"), join(root, "aletha-verify-link"));
     expect(cleanup(root, false)).toEqual([
       "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
     ]);
     expect(kept.filter((dir) => !existsSync(dir))).toEqual([]);
-    expect(existsSync(join(root, "trellis-verify-link"))).toBe(true);
+    expect(existsSync(join(root, "aletha-verify-link"))).toBe(true);
   });
 
   it("reports in the order of the folder names", () => {
-    const root = tempDir("trellis-cleanup-test-");
+    const root = tempDir("aletha-cleanup-test-");
     const gone = { pid: deadPid(), started: LONG_AGO };
-    runDir(root, "trellis-verify-b", gone);
-    runDir(root, "trellis-verify-a", gone);
+    runDir(root, "aletha-verify-b", gone);
+    runDir(root, "aletha-verify-a", gone);
     expect(cleanup(root, false)).toEqual([
-      "removed trellis-verify-a",
-      "removed trellis-verify-b",
+      "removed aletha-verify-a",
+      "removed aletha-verify-b",
       "verify cleanup: stopped 0 process group(s), removed 2 temp dir(s)",
     ]);
     expect(readdirSync(root)).toEqual([]);
   });
 
   it("trusts no folder or file another user owns or others may write", () => {
-    const root = tempDir("trellis-cleanup-test-");
+    const root = tempDir("aletha-cleanup-test-");
     const gone = { pid: deadPid(), started: LONG_AGO };
-    const open = runDir(root, "trellis-verify-open-folder", gone);
+    const open = runDir(root, "aletha-verify-open-folder", gone);
     chmodSync(open, 0o777);
-    const record = runDir(root, "trellis-verify-open-record", gone);
-    chmodSync(join(record, ".trellis-verify-processes.json"), 0o666);
-    const mine = runDir(root, "trellis-verify-mine", gone);
+    const record = runDir(root, "aletha-verify-open-record", gone);
+    chmodSync(join(record, ".aletha-verify-processes.json"), 0o666);
+    const mine = runDir(root, "aletha-verify-mine", gone);
     const table = processTable() ?? new Map();
     const asOther = { tempRoot: root, skill: SKILL, table, dryRun: false };
     expect(cleanupLeftovers({ ...asOther, uid: (process.getuid?.() ?? 0) + 1 })).toEqual([
       "verify cleanup: stopped 0 process group(s), removed 0 temp dir(s)",
     ]);
     expect(cleanup(root, false)).toEqual([
-      "removed trellis-verify-mine",
+      "removed aletha-verify-mine",
       "verify cleanup: stopped 0 process group(s), removed 1 temp dir(s)",
     ]);
     expect([existsSync(open), existsSync(record), existsSync(mine)]).toEqual([true, true, false]);
@@ -238,9 +238,9 @@ describe("cleanupLeftovers: what earlier runs left behind, and only that", () =>
   });
 });
 
-describe("trellis verify cleanup after a run killed with SIGKILL", () => {
+describe("aletha verify cleanup after a run killed with SIGKILL", () => {
   it("lists, then stops the started server, which then holds nothing (its held connection closed by the kernel, its port free), and removes the run's dir", async () => {
-    const parent = tempDir("trellis-cleanup-test-");
+    const parent = tempDir("aletha-cleanup-test-");
     const holder = createServer();
     holders.push(holder);
     const held = new Promise<void>((done) => {
@@ -315,13 +315,13 @@ describe("trellis verify cleanup after a run killed with SIGKILL", () => {
       });
       return { code: result.status, out: result.stdout + result.stderr };
     };
-    const group = `process group ${String(pid)} (node) of trellis-verify-`;
+    const group = `process group ${String(pid)} (node) of aletha-verify-`;
     const lineStarting = (out: string, start: string) =>
       out.split("\n").some((line) => line.startsWith(start));
     const dryRun = verify(["--dry-run"]);
     expect(dryRun.code).toBe(0);
     expect(lineStarting(dryRun.out, `would stop ${group}`)).toBe(true);
-    expect(dryRun.out).toMatch(/^would remove trellis-verify-\w+$/m);
+    expect(dryRun.out).toMatch(/^would remove aletha-verify-\w+$/m);
     expect(readdirSync(temp)).toHaveLength(1);
     expect([running(pid), await portFree(port)]).toEqual([true, false]);
 

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "issue": 290,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The client has moved: the old file is gone, the new module entry exists",
+      "command": "test ! -e packages/cli/src/metrics/github-api.ts && test -e packages/cli/src/github/index.ts",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/290/P1.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    },
+    {
+      "id": "P2",
+      "claim": "metrics fetch behaves as before against the recorded stub",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-fetch",
+      "expectExit": 0,
+      "expectOutput": "reused 2 runs\\n3 API calls",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/290/P2.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    },
+    {
+      "id": "P3",
+      "claim": "Plain http to another host is refused before the token is read",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://example.invalid",
+      "expectExit": 1,
+      "expectOutput": "plain http",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/290/P3.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    },
+    {
+      "id": "P4",
+      "claim": "Without a token nothing is sent, with the same message as before",
+      "command": "node packages/cli/src/bin.ts metrics fetch --repo acme/widgets --since 2026-11-01 --api-url http://127.0.0.1:9",
+      "expectExit": 1,
+      "expectOutput": "GITHUB_TOKEN[\\s\\S]*GH_TOKEN",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/290/P4.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    },
+    {
+      "id": "P5",
+      "claim": "The fetch tests pass unchanged apart from their imports",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/metrics/fetch.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/290/P5.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/290/P6.txt",
+      "sourceHash": "b315e84be80d29b7465ac2567cc2ab8d6e213a43a1889f3e0580b3515cace8b2",
+      "changeHash": "f2ef75f356c356ff6828a196f655e036961e9cc626ff2da73eab2ccc4fd6f5bc"
+    }
+  ]
+}

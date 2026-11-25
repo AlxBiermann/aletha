@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "issue": 171,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The repo passes the ratchet with the preset on",
+      "command": "pnpm gate --only ratchet",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P1.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P2",
+      "claim": "A new timer turns ratchet red and shows the rule's fix",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/core/src/policy.ts && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "policy\\.ts: trellis/no-imperative-timers 1 > 0 allowed\\n  packages/core/src/policy\\.ts:[0-9]+:[0-9]+ .*Fix: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/171/P2.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P3",
+      "claim": "The judged tree's plugin sources never run",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"throw new Error(\\\"plugin source executed\\\");\\n\" >> packages/eslint-plugin/src/index.ts && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P3.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P4",
+      "claim": "The check uses the judge's bundle, not the judged tree's; admission only on a config change",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/gate/checks/ratchet.test.mjs -t \"plugin bundle|admit\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P4.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P5",
+      "claim": "Turning a rule on in the config admits its existing violations",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'sed -i.bak \"s#\\\"trellis/no-comments\\\": \\\"off\\\"#\\\"trellis/no-comments\\\": \\\"error\\\"#\" eslint.config.ratchet.js && rm eslint.config.ratchet.js.bak && node tools/gate/checks/ratchet.mjs update && pnpm gate --only ratchet'",
+      "expectExit": 0,
+      "expectOutput": "admitted: trellis/no-comments [1-9][0-9]* count\\(s\\)[\\s\\S]*gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P5.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P6",
+      "claim": "Without a config change a hand-raised baseline is refused",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'printf \"export const later = () => setTimeout(() => undefined, 10);\\n\" >> packages/core/src/policy.ts && jq \".counts[\\\"packages/core/src/policy.ts\\\"][\\\"trellis/no-imperative-timers\\\"] = 1\" .trellis/baseline.json > b.json && mv b.json .trellis/baseline.json && pnpm gate --only ratchet'",
+      "expectExit": 1,
+      "expectOutput": "trellis/no-imperative-timers 1 > 0 allowed on refs/remotes/origin/main",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/171/P6.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P7",
+      "claim": "The judge's bundles on this branch carry both rules and the admission flag",
+      "command": "node --input-type=module -e \"const { default: p } = await import('./tools/vendor/eslint-plugin.mjs'); console.log(JSON.stringify(p.configs.node.rules))\" && node tools/vendor/trellis.mjs ratchet check --help",
+      "expectExit": 0,
+      "expectOutput": "\"trellis/no-comments\":\"error\",\"trellis/no-imperative-timers\":\"error\"[\\s\\S]*--admit-new-rules",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P7.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P8",
+      "claim": "The ratchet check's tests pass",
+      "command": "NO_COLOR=1 pnpm exec vitest run tools/gate/checks/ratchet.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P8.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P9",
+      "claim": "The admission is one step and a second run refuses",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'sed -i.bak \"s#\\\"trellis/no-comments\\\": \\\"off\\\"#\\\"trellis/no-comments\\\": \\\"error\\\"#\" eslint.config.ratchet.js && rm eslint.config.ratchet.js.bak && node tools/gate/checks/ratchet.mjs update && node tools/gate/checks/ratchet.mjs update'",
+      "expectExit": 1,
+      "expectOutput": "admitted: trellis/no-comments [1-9][0-9]* count\\(s\\) in [1-9][0-9]* file\\(s\\)[\\s\\S]*no new rule",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/171/P9.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    },
+    {
+      "id": "P10",
+      "claim": "Last: the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/171/P10.txt",
+      "sourceHash": "9a4f989376847072483467833f5e84bef8c1bb12d1399bf4768cbbf0babe4d91",
+      "changeHash": "06cec468448175e5cc1d9c500a3156008fd79351c9d0ca9781284b85400445b7"
+    }
+  ]
+}

@@ -1,11 +1,11 @@
-import { verifyOneLine, verifyShowUrl } from "@trellis/core";
-import type { VerifyRunFailure } from "@trellis/core";
+import { verifyOneLine, verifyShowUrl } from "@aletha/core";
+import type { VerifyRunFailure } from "@aletha/core";
 import type { RunOutput } from "./output.ts";
 import type { Clock, RunResources } from "./process.ts";
 import type { RunDirs } from "./run-dirs.ts";
 
-/** The CLI that runs the runner: `node` with its entry script, also for `ctx.trellis`. */
-export interface TrellisCli {
+/** The CLI that runs the runner: `node` with its entry script, also for `ctx.aletha`. */
+export interface AlethaCli {
   readonly node: string;
   readonly script: string;
 }
@@ -19,7 +19,7 @@ export interface RunState {
   done: boolean;
   /** The URL `launch` resolved to, shown as `<url>`. */
   url: string | null;
-  /** A `ctx.trellis` call ran `drive web`: the session is closed at the end. */
+  /** A `ctx.aletha` call ran `drive web`: the session is closed at the end. */
   usedDriveWeb: boolean;
 }
 
@@ -28,7 +28,7 @@ export interface RunState {
  * run's temp dirs and process record, and the clock its waits run on.
  */
 export interface CallScope {
-  readonly cli: TrellisCli;
+  readonly cli: AlethaCli;
   readonly root: string;
   readonly env: NodeJS.ProcessEnv;
   readonly state: RunState;

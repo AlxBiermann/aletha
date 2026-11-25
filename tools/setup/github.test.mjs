@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ROOT } from "../lib/sh.mjs";
 import { SETTINGS_FILE, parseRepoSettings, readExpected, rulesetBody, setup } from "./github.mjs";
 
-const REPO = "AlxBiermann/trellis";
+const REPO = "AlxBiermann/aletha";
 const RULESET_ID = 27491537;
 const SETTINGS = JSON.parse(readFileSync(join(ROOT, SETTINGS_FILE), "utf8"));
 // The live state once #129 is applied: its rules (with the expected bypass actor and settings

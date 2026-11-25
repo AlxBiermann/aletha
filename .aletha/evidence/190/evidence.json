@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issue": 190,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A dying watch or list call is not a failed check; a failed check still refuses and disarms; at the deadline ship keeps auto-merge armed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs -t \"watch call failure\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/190/P1.txt",
+      "sourceHash": "feed98530e097480ded79ea44b4ebd5568e9bf8e8f4272833ff954f6182e7008",
+      "changeHash": "514a0c156e50190a332ca888d8c3a3781d8d840bf96c40b1434336b146233283"
+    },
+    {
+      "id": "P2",
+      "claim": "A failed gh pr view or check-runs read in the head, protected-paths, new-head and merge waits is read again; at the merge deadline auto-merge stays armed",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/checks.test.mjs tools/ticket/catch-up.test.mjs -t \"read failure\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/190/P2.txt",
+      "sourceHash": "feed98530e097480ded79ea44b4ebd5568e9bf8e8f4272833ff954f6182e7008",
+      "changeHash": "514a0c156e50190a332ca888d8c3a3781d8d840bf96c40b1434336b146233283"
+    },
+    {
+      "id": "P3",
+      "claim": "pnpm gate exits 0",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/190/P3.txt",
+      "sourceHash": "feed98530e097480ded79ea44b4ebd5568e9bf8e8f4272833ff954f6182e7008",
+      "changeHash": "514a0c156e50190a332ca888d8c3a3781d8d840bf96c40b1434336b146233283"
+    }
+  ]
+}

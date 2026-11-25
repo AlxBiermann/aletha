@@ -1,6 +1,6 @@
 # GitHub snapshot
 
-`trellis metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
+`aletha metrics fetch [--repo <owner/name>] --since <YYYY-MM-DD> [--out <file>] [--api-url <url>]`
 (core: `packages/core/src/github-snapshot.ts`, the schema, and `github-snapshot-api.ts`, the
 mapping of API responses, both pure; HTTP: the client in `packages/cli/src/github/`, the only
 product code that talks to the network). Flake rate, lead time and CI minutes need data git does
@@ -87,5 +87,5 @@ the numbers stay reproducible offline and in proofs.
 
 - **Personal data**: no logins, names or e-mail addresses are requested or stored. The file does
   hold branch names, commit SHAs and when commits and runs happened, so by default it is written
-  to `.trellis/.cache/metrics/github.json` at the repository root, which git ignores; share or
+  to `.aletha/.cache/metrics/github.json` at the repository root, which git ignores; share or
   commit it only on purpose.

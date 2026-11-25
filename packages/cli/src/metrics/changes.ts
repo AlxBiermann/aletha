@@ -5,8 +5,8 @@ import {
   changesCsv,
   changesLeadTime,
   changesText,
-} from "@trellis/core";
-import type { ChangeRow } from "@trellis/core";
+} from "@aletha/core";
+import type { ChangeRow } from "@aletha/core";
 import { MetricsFailure, readBundleAt, readFirstParentLog, resolveRef } from "./git.ts";
 import { readSnapshot } from "./snapshot.ts";
 
@@ -55,7 +55,7 @@ function render(options: ChangesOptions, cwd: string): string {
   return snapshot === null ? text : `${snapshot.line}\n${text}`;
 }
 
-/** `trellis metrics changes`: prints the rows; a refusal goes to stderr. Returns the exit code. */
+/** `aletha metrics changes`: prints the rows; a refusal goes to stderr. Returns the exit code. */
 export function runChanges(options: ChangesOptions, cwd = process.cwd()): number {
   try {
     process.stdout.write(render(options, cwd));

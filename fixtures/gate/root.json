@@ -4,7 +4,7 @@
     { "id": "judged-tree", "run": "test -f judged-tree.txt" },
     {
       "id": "variables",
-      "run": "test -f \"$TRELLIS_GATE_ROOT/judged-tree.txt\" && test -f \"$TRELLIS_GATE_JUDGE/fixtures/gate/root.json\""
+      "run": "test -f \"$ALETHA_GATE_ROOT/judged-tree.txt\" && test -f \"$ALETHA_GATE_JUDGE/fixtures/gate/root.json\""
     }
   ]
 }

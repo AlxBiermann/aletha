@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The evidence bundle of an issue: `.trellis/evidence/<N>/evidence.json`, one `P<n>.txt`
+// The evidence bundle of an issue: `.aletha/evidence/<N>/evidence.json`, one `P<n>.txt`
 // transcript per run, the optional `review.json` of the `review-pr` skill, the `criteria.json`
 // that `tools/ticket.mjs start` freezes and the agent's `summary.md` for the owner (both
 // validated by Stage 0 only). The reference
@@ -12,7 +12,7 @@ import { z } from "zod";
  * Repo-relative POSIX path of the folder that holds every issue's bundle, with a trailing slash:
  * the only root anything writes to, and the only one a reader of the current tree looks at.
  */
-export const EVIDENCE_ROOT = ".trellis/evidence/";
+export const EVIDENCE_ROOT = ".aletha/evidence/";
 
 /**
  * Every root a bundle was ever committed under: the current root first, then former roots, oldest

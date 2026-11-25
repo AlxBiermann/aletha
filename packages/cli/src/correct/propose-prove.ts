@@ -1,6 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CorrectionProposal } from "@trellis/core";
+import type { CorrectionProposal } from "@aletha/core";
 import {
   copyWorkingTree,
   extractCommit,

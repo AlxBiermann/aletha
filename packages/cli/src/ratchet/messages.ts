@@ -1,4 +1,4 @@
-import type { CountChange } from "@trellis/core";
+import type { CountChange } from "@aletha/core";
 
 /** At most this many messages are printed under one offender line. */
 const MESSAGE_CAP = 5;

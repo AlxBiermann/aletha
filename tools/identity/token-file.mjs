@@ -1,6 +1,6 @@
 // The App's installation token for an isolated agent session (#132): the launcher on the host, the
 // only process that reads the App key, mints tokens and keeps them in `token.json` in a private
-// directory that the container mounts read-only at /run/trellis; inside, `app-token.mjs` reads the
+// directory that the container mounts read-only at /run/aletha; inside, `app-token.mjs` reads the
 // token from there (`tokenFile` in the App config) and never needs the key. The token is the App's,
 // narrowed to one repository and valid for at most an hour; it is never printed, and the directory
 // is removed when the session ends. Node builtins only. See docs/architecture.md, "Agent sessions".
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** Where the container sees the token directory. */
-export const CONTAINER_TOKEN_DIR = "/run/trellis";
+export const CONTAINER_TOKEN_DIR = "/run/aletha";
 export const TOKEN_FILE = "token.json";
 /** The App config inside the container: `{ appId, tokenFile }`, no key. */
 export const CONTAINER_CONFIG_FILE = "agent-app.json";
@@ -125,7 +125,7 @@ export async function startTokenFile({
   retryMs = RETRY_MS,
 }) {
   let current = await tokens();
-  const dir = mkdtempSync(join(parent, "trellis-agent-token-"));
+  const dir = mkdtempSync(join(parent, "aletha-agent-token-"));
   try {
     chmodSync(dir, 0o700);
     writeTokenFile(dir, current);

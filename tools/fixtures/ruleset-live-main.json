@@ -2,19 +2,19 @@
   {
     "type": "deletion",
     "ruleset_source_type": "Repository",
-    "ruleset_source": "AlxBiermann/trellis",
+    "ruleset_source": "AlxBiermann/aletha",
     "ruleset_id": 27491537
   },
   {
     "type": "non_fast_forward",
     "ruleset_source_type": "Repository",
-    "ruleset_source": "AlxBiermann/trellis",
+    "ruleset_source": "AlxBiermann/aletha",
     "ruleset_id": 27491537
   },
   {
     "type": "required_linear_history",
     "ruleset_source_type": "Repository",
-    "ruleset_source": "AlxBiermann/trellis",
+    "ruleset_source": "AlxBiermann/aletha",
     "ruleset_id": 27491537
   },
   {
@@ -30,7 +30,7 @@
       "allowed_merge_methods": ["squash"]
     },
     "ruleset_source_type": "Repository",
-    "ruleset_source": "AlxBiermann/trellis",
+    "ruleset_source": "AlxBiermann/aletha",
     "ruleset_id": 27491537
   },
   {
@@ -54,7 +54,7 @@
       ]
     },
     "ruleset_source_type": "Repository",
-    "ruleset_source": "AlxBiermann/trellis",
+    "ruleset_source": "AlxBiermann/aletha",
     "ruleset_id": 27491537
   }
 ]

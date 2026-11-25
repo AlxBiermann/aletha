@@ -1,5 +1,5 @@
 {
-  "name": "@trellis/eslint-plugin",
+  "name": "@aletha/eslint-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",

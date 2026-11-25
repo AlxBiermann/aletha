@@ -49,7 +49,7 @@
     merged `main` newly protects is owned in `main`'s CODEOWNERS too (`gate:codeowners`), so the
     code-owner review still holds the PR (not the case variant above, which no CODEOWNERS line
     owns).
-  - **Who can forge it.** A PR that edits the workflow, `.trellis/policy.json`, `tools/` or any
+  - **Who can forge it.** A PR that edits the workflow, `.aletha/policy.json`, `tools/` or any
     `CODEOWNERS` is judged by `main`'s copies, is protected, and is owned in `main`'s CODEOWNERS:
     it cannot approve itself (a job test holds the verdict on exactly that list). Any workflow
     with `pull-requests: write` approves as the same bot once the setting is on, so whoever can

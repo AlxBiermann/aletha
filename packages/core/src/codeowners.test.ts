@@ -30,8 +30,8 @@ describe("renderCodeowners", () => {
       "**/tsconfig*.json @example-owner",
       "",
     ]);
-    expect(lines[0]).toContain(".trellis/policy.json");
-    expect(lines.some((line) => line.startsWith("# Regenerate: trellis gate codeowners"))).toBe(
+    expect(lines[0]).toContain(".aletha/policy.json");
+    expect(lines.some((line) => line.startsWith("# Regenerate: aletha gate codeowners"))).toBe(
       true,
     );
   });

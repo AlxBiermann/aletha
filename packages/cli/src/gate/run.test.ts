@@ -22,7 +22,7 @@ import { GateRefusal, runGate } from "./index.ts";
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = resolve(import.meta.dirname, "../bin.ts");
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "trellis-gate-run-")));
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-gate-run-")));
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
@@ -41,7 +41,7 @@ const ENV: NodeJS.ProcessEnv = {
 const BUDGET_FIX =
   'fix: make the check faster, narrow it with "files" and "changed", or raise "budgetSeconds" (or pass --budget <s>)';
 
-/** Runs `trellis gate run <args>` in `cwd` (default: the repo root). */
+/** Runs `aletha gate run <args>` in `cwd` (default: the repo root). */
 function gateRun(args: string[], cwd = REPO_ROOT) {
   const result = spawnSync(process.execPath, [BIN, "gate", "run", ...args], {
     cwd,
@@ -158,7 +158,7 @@ async function gone(pid: number, held: Promise<string>): Promise<void> {
   awaited.delete(pid);
 }
 
-describe("trellis gate run", () => {
+describe("aletha gate run", () => {
   it("prints the green report and exits 0", () => {
     expect(gateRun(["--config", "fixtures/gate/green.json"])).toEqual({
       code: 0,
@@ -205,11 +205,11 @@ describe("trellis gate run", () => {
     );
   });
 
-  it("reads .trellis/gate.json in the working directory by default", () => {
+  it("reads .aletha/gate.json in the working directory by default", () => {
     const dir = join(SCRATCH, "default");
-    mkdirSync(join(dir, ".trellis"), { recursive: true });
+    mkdirSync(join(dir, ".aletha"), { recursive: true });
     writeFileSync(
-      join(dir, ".trellis/gate.json"),
+      join(dir, ".aletha/gate.json"),
       JSON.stringify({ schema: 1, checks: [nodeCheck("cwd", "process.exit(0)")] }),
     );
     expect(gateRun([], dir)).toEqual({ code: 0, stdout: "✔ cwd\n\ngate: GREEN\n", stderr: "" });
@@ -219,7 +219,7 @@ describe("trellis gate run", () => {
     expect(gateRun([], SCRATCH)).toEqual({
       code: 1,
       stdout: "",
-      stderr: "gate: no config at .trellis/gate.json; create it or pass --config\n",
+      stderr: "gate: no config at .aletha/gate.json; create it or pass --config\n",
     });
     expect(gateRun(["--config", "nope.json"], SCRATCH).stderr).toBe(
       "gate: no config at nope.json; create it or pass --config\n",
@@ -294,8 +294,8 @@ describe("trellis gate run", () => {
       "--phase exec with --only selects no check (reads is static, reads is static)\n",
     );
     const builtinOnly = config("phase-builtin", [
-      { id: "feature-map", use: "trellis/map-lint" },
-      { id: "map-drift", use: "trellis/map-drift" },
+      { id: "feature-map", use: "aletha/map-lint" },
+      { id: "map-drift", use: "aletha/map-drift" },
     ]);
     expect(gateRun(["--config", builtinOnly, "--phase", "exec"], SCRATCH)).toEqual({
       code: 1,
@@ -405,7 +405,7 @@ describe("runGate", () => {
 
   it("needs the CLI entry script only when the phase selects a built-in", async () => {
     const file = config("phase-entry", [
-      { id: "feature-map", use: "trellis/map-lint" },
+      { id: "feature-map", use: "aletha/map-lint" },
       { id: "unit", run: "exit 0" },
     ]);
     const argv = process.argv;
@@ -416,7 +416,7 @@ describe("runGate", () => {
         green: true,
       });
       expect(await refusalOf(file, { cwd: SCRATCH, phase: "static" })).toBe(
-        "gate: check feature-map runs the trellis CLI, but no entry script is known; pass cliEntry",
+        "gate: check feature-map runs the aletha CLI, but no entry script is known; pass cliEntry",
       );
     } finally {
       process.argv = argv;
@@ -577,12 +577,12 @@ describe("--root", () => {
   writeFiles(tree, {
     "judged-tree.txt": "tree\n",
     // A permissive config of the judged tree's own: never read.
-    ".trellis/gate.json": JSON.stringify({ schema: 1, checks: [{ id: "own", run: "exit 0" }] }),
+    ".aletha/gate.json": JSON.stringify({ schema: 1, checks: [{ id: "own", run: "exit 0" }] }),
   });
   /** Prints the working directory and both variables, one per line, and exits 1. */
   const WHERE = {
     id: "where",
-    run: 'pwd -P; echo "$TRELLIS_GATE_ROOT"; echo "$TRELLIS_GATE_JUDGE"; exit 1',
+    run: 'pwd -P; echo "$ALETHA_GATE_ROOT"; echo "$ALETHA_GATE_JUDGE"; exit 1',
   };
   /** The report of `WHERE` (after `before`): its working directory, then both variables. */
   const shown = (dir: string, variables: [string, string], before = "") =>
@@ -602,8 +602,8 @@ describe("--root", () => {
     expect(result.report).toBe(shown(judge, [judge, judge]));
   });
 
-  it("root: inherited TRELLIS_GATE_ROOT and TRELLIS_GATE_JUDGE are overridden, with and without --root", async () => {
-    const env = { ...ENV, TRELLIS_GATE_ROOT: "/nowhere", TRELLIS_GATE_JUDGE: "/nowhere" };
+  it("root: inherited ALETHA_GATE_ROOT and ALETHA_GATE_JUDGE are overridden, with and without --root", async () => {
+    const env = { ...ENV, ALETHA_GATE_ROOT: "/nowhere", ALETHA_GATE_JUDGE: "/nowhere" };
     const file = config("root-inherited", [WHERE]);
     expect((await runGate(file, { cwd: judge, root: tree, env })).report).toBe(
       shown(tree, [tree, judge]),
@@ -612,13 +612,13 @@ describe("--root", () => {
   });
 
   it("root: the config comes from the caller's directory, never from the root", async () => {
-    expect(await refusalOf(".trellis/gate.json", { cwd: judge, root: tree, env: ENV })).toBe(
-      "gate: no config at .trellis/gate.json; create it or pass --config",
+    expect(await refusalOf(".aletha/gate.json", { cwd: judge, root: tree, env: ENV })).toBe(
+      "gate: no config at .aletha/gate.json; create it or pass --config",
     );
     expect(gateRun(["--root", "../root-tree"], judge)).toEqual({
       code: 1,
       stdout: "",
-      stderr: "gate: no config at .trellis/gate.json; create it or pass --config\n",
+      stderr: "gate: no config at .aletha/gate.json; create it or pass --config\n",
     });
   });
 
@@ -713,7 +713,7 @@ describe("--root", () => {
   });
 
   it(
-    "root: trellis/map-lint lints the root's maps and trellis/map-drift measures the root's history",
+    "root: aletha/map-lint lints the root's maps and aletha/map-drift measures the root's history",
     { timeout: 60_000 },
     () => {
       const map = ".agents/skills/verify-demo/features/greet.md";
@@ -725,8 +725,8 @@ describe("--root", () => {
       git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
       git(repo, "switch", "-q", "-c", "feature");
       const file = config("root-maps", [
-        { id: "feature-map", use: "trellis/map-lint" },
-        { id: "map-drift", use: "trellis/map-drift" },
+        { id: "feature-map", use: "aletha/map-lint" },
+        { id: "map-drift", use: "aletha/map-drift" },
       ]);
       const run = () => gateRun(["--config", file, "--root", "../root-maps"], judge);
       expect(run()).toEqual({
@@ -1019,7 +1019,7 @@ describe("--fix", () => {
       {
         id: "env",
         run: "exit 0",
-        autofix: 'echo "$TRELLIS_GATE_ROOT $TRELLIS_GATE_JUDGE $NO_COLOR" > env.txt',
+        autofix: 'echo "$ALETHA_GATE_ROOT $ALETHA_GATE_JUDGE $NO_COLOR" > env.txt',
       },
     ]);
     expect(await runGate(file, { cwd, env: ENV, fix: true })).toEqual({
@@ -1061,7 +1061,7 @@ describe("--fix", () => {
   });
 
   it("--fix: without it no autofix runs and the report is byte for byte the one without autofix, also with --durations", async () => {
-    const red = { id: "red", run: "test -f red.fixed", fix: "trellis gate run --fix" };
+    const red = { id: "red", run: "test -f red.fixed", fix: "aletha gate run --fix" };
     const zero = { id: "zero", run: "exit 0" };
     const plain = config("fix-plain", [red, zero]);
     const unused = config("fix-unused", [
@@ -1080,7 +1080,7 @@ describe("--fix", () => {
     const cli = gateRun(["--config", unused], cwd);
     expect(cli).toEqual(gateRun(["--config", plain], cwd));
     expect(cli.stdout).toBe(
-      "✖ red\n✔ zero\n\n✖ red\n(no output)\nfix: trellis gate run --fix\n\ngate: RED (red)\n",
+      "✖ red\n✔ zero\n\n✖ red\n(no output)\nfix: aletha gate run --fix\n\ngate: RED (red)\n",
     );
   });
 

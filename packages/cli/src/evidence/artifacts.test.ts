@@ -11,15 +11,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { serializeEvidenceBundle } from "@trellis/core";
-import type { EvidenceArtifact, EvidenceRun } from "@trellis/core";
+import { serializeEvidenceBundle } from "@aletha/core";
+import type { EvidenceArtifact, EvidenceRun } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { readBundle } from "./bundle.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const BUNDLE = ".trellis/evidence/1/evidence.json";
-const DIR = ".trellis/.cache/drive/demo";
+const BUNDLE = ".aletha/evidence/1/evidence.json";
+const DIR = ".aletha/.cache/drive/demo";
 const CHAPTERS = { schema: 1, video: "walk.webm", chapters: [{ title: "open", atMs: 0 }] };
 
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo, and inside
@@ -30,10 +30,10 @@ const ENV = {
       ([key]) => !key.startsWith("GIT_") && key !== "GITHUB_HEAD_REF" && key !== "GITHUB_ACTIONS",
     ),
   ),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 const dirs: string[] = [];
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-artifacts-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-artifacts-"));
   dirs.push(dir);
   return dir;
 }
@@ -56,16 +56,16 @@ function git(cwd: string, ...args: string[]): void {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
-/** A repo with this repo's policy (`branchPrefix` `agent/`) ignoring `.trellis/.cache/`, on `branch`. */
+/** A repo with this repo's policy (`branchPrefix` `agent/`) ignoring `.aletha/.cache/`, on `branch`. */
 function tempRepo(branch = "agent/1-probe"): string {
   const dir = tempDir();
-  mkdirSync(join(dir, ".trellis"));
+  mkdirSync(join(dir, ".aletha"));
   writeFileSync(
-    join(dir, ".trellis/policy.json"),
-    readFileSync(join(REPO_ROOT, ".trellis/policy.json")),
+    join(dir, ".aletha/policy.json"),
+    readFileSync(join(REPO_ROOT, ".aletha/policy.json")),
   );
   git(dir, "init", "-q", "-b", "main");
-  appendFileSync(join(dir, ".git/info/exclude"), "/.trellis/.cache/\n");
+  appendFileSync(join(dir, ".git/info/exclude"), "/.aletha/.cache/\n");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "base");
   if (branch !== "main") git(dir, "switch", "-q", "-c", branch);
@@ -86,7 +86,7 @@ function seed(
   artifacts: Record<string, EvidenceArtifact[]> = {},
 ): string {
   const runs = Object.entries(transcripts).map(([id, text]): EvidenceRun => {
-    const transcript = put(repo, `.trellis/evidence/1/${id}.txt`, text);
+    const transcript = put(repo, `.aletha/evidence/1/${id}.txt`, text);
     const listed = artifacts[id];
     return {
       id,
@@ -181,14 +181,14 @@ describe("evidence artifacts: refusals leave evidence.json byte-identical", () =
   it("refuses an unknown id", () => {
     const repo = printedRepo([], true);
     expect(expectRefusal(repo, "P9")).toBe(
-      `evidence artifacts: no run P9 in ${BUNDLE}; capture it first (node tools/evidence.mjs run P9 "<claim>" -- <command>, or trellis evidence run), then register its artifacts\n`,
+      `evidence artifacts: no run P9 in ${BUNDLE}; capture it first (node tools/evidence.mjs run P9 "<claim>" -- <command>, or aletha evidence run), then register its artifacts\n`,
     );
   });
 
   it("refuses a transcript without artifact lines", () => {
     const repo = printedRepo([`  ${line("screenshot", `${DIR}/home.png`)}`, "chapters: x"]);
     expect(expectRefusal(repo, "P1")).toContain(
-      "P1's transcript .trellis/evidence/1/P1.txt names no artifact",
+      "P1's transcript .aletha/evidence/1/P1.txt names no artifact",
     );
   });
 
@@ -215,7 +215,7 @@ describe("evidence artifacts: refusals leave evidence.json byte-identical", () =
   });
 
   it("refuses a backslash path", () => {
-    const repo = printedRepo([line("screenshot", ".trellis\\.cache\\home.png")]);
+    const repo = printedRepo([line("screenshot", ".aletha\\.cache\\home.png")]);
     expect(expectRefusal(repo, "P1")).toContain("not a repo-relative POSIX path");
   });
 

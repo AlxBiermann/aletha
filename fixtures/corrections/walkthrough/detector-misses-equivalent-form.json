@@ -3,12 +3,12 @@
   "class": "detector-misses-equivalent-form",
   "level": "test",
   "sources": [
-    "https://github.com/AlxBiermann/trellis/blob/9dce4abeaa95115baada98fae6482b080f720772/.trellis/evidence/49/review.json#finding-1",
-    "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1"
+    "https://github.com/AlxBiermann/aletha/blob/9dce4abeaa95115baada98fae6482b080f720772/.aletha/evidence/49/review.json#finding-1",
+    "https://github.com/AlxBiermann/aletha/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.aletha/evidence/53/review.json#finding-1"
   ],
   "failsAt": {
     "commit": "59ccd5a83702fdf0e5259c0489c7e755094f5fb0",
-    "source": "https://github.com/AlxBiermann/trellis/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.trellis/evidence/53/review.json#finding-1",
+    "source": "https://github.com/AlxBiermann/aletha/blob/de8b0b4a58cfe5ca8ca7dc22a2cb54ccb587acbc/.aletha/evidence/53/review.json#finding-1",
     "pullRequest": {
       "number": 100,
       "bundle": "fixtures/corrections/walkthrough/pr-100.bundle"

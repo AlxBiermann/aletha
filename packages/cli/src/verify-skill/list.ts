@@ -4,7 +4,7 @@ import { targetOptions } from "./target.ts";
 import type { TargetOptions } from "./target.ts";
 
 /**
- * `trellis verify list`: one line `<id>\t<status>` per feature map, sorted by id; a map marked
+ * `aletha verify list`: one line `<id>\t<status>` per feature map, sorted by id; a map marked
  * `verified` without a matching run record shows as `unrecorded`.
  */
 export function listCommand(): Command {

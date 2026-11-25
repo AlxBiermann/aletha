@@ -18,7 +18,7 @@ import type { GitRunner } from "./propose-git.ts";
 import type { Guard } from "./propose-run.ts";
 
 /** Prefix of the temp directory holding both copies (`fails-at/`, `working-tree/`). */
-export const COPY_PREFIX = "trellis-propose-";
+export const COPY_PREFIX = "aletha-propose-";
 
 /**
  * Makes the temp directory for the copies and hands it to `guard` before anything is written

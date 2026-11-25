@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "issue": 381,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a green static gate reports the same through both runners, except Stage 0's two skip lines",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'git switch -q main && t=$(mktemp) && trap \"rm -f $t\" EXIT && node tools/gate/run.mjs --phase static > \"$t\"; node tools/vendor/trellis.mjs gate run --phase static | diff <(sed -E \"s/^– (evidence|review) \\(.*\\)\\$/✔ \\1/\" \"$t\") -'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/381/P1.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P2",
+      "claim": "a red static gate reports the same through both runners, no nested report",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'git switch -q main && printf \"export  const x=1\\n\" >> packages/core/src/index.ts && t=$(mktemp) && trap \"rm -f $t\" EXIT && node tools/gate/run.mjs --phase static > \"$t\"; node tools/vendor/trellis.mjs gate run --phase static | diff <(sed -E \"s/^– (evidence|review) \\(.*\\)\\$/✔ \\1/\" \"$t\") -'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/381/P2.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P3",
+      "claim": "a judged tree whose own corrections.mjs always passes is red with a broken queue line",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'j=$(mktemp -d) && trap \"rm -rf $j\" EXIT && git worktree add -q \"$j/pr\" HEAD && printf \"export function check() { return { status: \\\"pass\\\" }; }\\n\" > \"$j/pr/tools/gate/checks/corrections.mjs\" && printf \"not json\\n\" >> \"$j/pr/.trellis/corrections.jsonl\" && node tools/vendor/trellis.mjs gate run --root \"$j/pr\" --only corrections'",
+      "expectExit": 1,
+      "expectOutput": "^gate: RED \\(corrections\\)$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/381/P3.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P4",
+      "claim": "--row refuses a second selection",
+      "command": "node tools/gate/run.mjs --row corrections --only lint",
+      "expectExit": 1,
+      "expectOutput": "^-{2}row takes one check id and no --only, --phase, --fix or --durations$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/381/P4.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P5",
+      "claim": "--row refuses an unknown id",
+      "command": "node tools/gate/run.mjs --row nope",
+      "expectExit": 1,
+      "expectOutput": "^unknown check id\\(s\\): nope; valid: format, lint, ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/381/P5.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P6",
+      "claim": "the rows have the new form and --row is tested, including a row in the old form",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/gate-json.test.mjs tools/gate/run.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/381/P6.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/381/P7.txt",
+      "sourceHash": "2e172bf1ef6607fe347c1d634aae26d5777944b209919224c606695b2e719f9c",
+      "changeHash": "afa9f8b496a14ea783b23211bcd8935dec05befb289c2fb06d1be1f72bb3594b"
+    }
+  ]
+}

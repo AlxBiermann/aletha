@@ -23,7 +23,7 @@ describe("coverage --root", () => {
     });
 
   it("rejects a root that is not a directory", () => {
-    const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
+    const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
       writeFileSync(join(dir, "file"), "");
       for (const root of [join(dir, "missing"), join(dir, "file")]) {
@@ -37,7 +37,7 @@ describe("coverage --root", () => {
   });
 
   it("reads the branch of the root, not of the cwd", () => {
-    const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
+    const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
       execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
       const result = coverage(["--root", dir]);
@@ -50,7 +50,7 @@ describe("coverage --root", () => {
   });
 
   it("checks the bundle of the root's <prefix><N>-… branch against issue N", () => {
-    const dir = mkdtempSync(join(tmpdir(), "trellis-coverage-"));
+    const dir = mkdtempSync(join(tmpdir(), "aletha-coverage-"));
     try {
       execFileSync("git", ["init", "-q", "-b", `${PREFIX}7-probe`], { cwd: dir });
       // A stub `gh` that answers `issue view 7` with two proof criteria.
@@ -78,10 +78,10 @@ describe("coverage --root", () => {
         command: "true",
         expectExit: 0,
         exitCode: 0,
-        transcript: `.trellis/evidence/7/${id}.txt`,
+        transcript: `.aletha/evidence/7/${id}.txt`,
         sourceHash: "a".repeat(64),
       });
-      const evidenceDir = join(dir, ".trellis", "evidence", "7");
+      const evidenceDir = join(dir, ".aletha", "evidence", "7");
       const bundle = (runs) => {
         for (const r of runs) writeFileSync(join(dir, r.transcript), "");
         writeFileSync(

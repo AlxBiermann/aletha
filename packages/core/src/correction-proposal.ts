@@ -11,11 +11,11 @@ import { EVIDENCE_ROOTS } from "./evidence.ts";
 import type { Correction, Occurrence } from "./correction.ts";
 
 /**
- * Where proposal files live by convention, one per class: `.trellis/proposals/<class>.json`. The
- * folder is outside the agent paths of `.trellis/policy.json`, so the owner's merge of the PR
+ * Where proposal files live by convention, one per class: `.aletha/proposals/<class>.json`. The
+ * folder is outside the agent paths of `.aletha/policy.json`, so the owner's merge of the PR
  * that adds a proposal is the acceptance of the class and its check (PRD J3 step 5).
  */
-export const PROPOSALS_DIR = ".trellis/proposals";
+export const PROPOSALS_DIR = ".aletha/proposals";
 
 /**
  * Where the check of a class sits, highest first. No `doc`: a proposal needs a check that fails at
@@ -85,7 +85,7 @@ const proposalSchema = z.strictObject({
   rule: nonBlank,
 });
 
-/** A class proposal, `.trellis/proposals/<class>.json`, schema 1. */
+/** A class proposal, `.aletha/proposals/<class>.json`, schema 1. */
 export type CorrectionProposal = z.infer<typeof proposalSchema>;
 
 /**

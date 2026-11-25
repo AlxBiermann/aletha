@@ -14,10 +14,10 @@ import { skillsCommand } from "./skills/index.ts";
 import { verifyCommand } from "./verify-skill/index.ts";
 import { driveCommand } from "./verify/index.ts";
 
-/** Builds the `trellis` command tree. Options are positional, so `evidence run` gets `--` as is. */
+/** Builds the `aletha` command tree. Options are positional, so `evidence run` gets `--` as is. */
 export function createProgram(): Command {
   const { version } = packageJson;
-  return new Command("trellis")
+  return new Command("aletha")
     .description("Trust layer between coding harness and merge button")
     .version(version)
     .enablePositionalOptions()

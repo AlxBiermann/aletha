@@ -1,4 +1,4 @@
-// The Stage 1 runner: the promoted product CLI (`tools/vendor/trellis.mjs`, built by
+// The Stage 1 runner: the promoted product CLI (`tools/vendor/aletha.mjs`, built by
 // `pnpm promote`) of a judging checkout, run against a judged tree. The bundle is the judging
 // checkout's (in CI the default branch's `base/tools/`), never the judged tree's: a PR cannot
 // change the code that judges it, and a `packages/cli` change reaches the gate only through a

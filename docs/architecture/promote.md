@@ -1,9 +1,9 @@
 # Stage 1 and promote
 
 - **Stage 1.** `pnpm promote` (`tools/promote.mjs`) bundles `packages/cli` (entry `src/bin.ts`;
-  `@trellis/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
-  through a JSON import) into one ESM file, `tools/vendor/trellis.mjs`, that loads only Node
-  builtins, plus a verify skill's own code under `trellis verify` (the one admitted import, below).
+  `@aletha/core`, `commander` and `zod` inlined; the version from `packages/cli/package.json`
+  through a JSON import) into one ESM file, `tools/vendor/aletha.mjs`, that loads only Node
+  builtins, plus a verify skill's own code under `aletha verify` (the one admitted import, below).
   The bundler is rolldown, a root devDependency pinned to the exact version vite already
   pulls in (so the lockfile gains no package and no install script), run through its binary with
   every option on the command line: no bundler config file is read, and the tsconfig is named
@@ -11,7 +11,7 @@
   discovered. Gate checks backed by the product call only the bundle of the checkout that holds the
   running `tools/gate/run.mjs`: never the `packages/` sources of the tree under test, never the
   judged tree's bundle; the runner is `tools/lib/bundle.mjs`. Today these are `feature-map`
-  (`trellis map lint`) and `map-drift` (`trellis map drift --base refs/remotes/origin/main`), in
+  (`aletha map lint`) and `map-drift` (`aletha map drift --base refs/remotes/origin/main`), in
   `tools/gate/checks/feature-map.mjs`, and `ratchet` ([Ratchet](ratchet.md)). The first two are phase `static`:
   the only code that runs is the judge's bundle and `git`, with the judged tree as working
   directory, reading its map files and history as data; they need nothing from its
@@ -54,8 +54,8 @@
   `packages/*/package.json`, as in CI), or the PR's re-run of that proof in `gate-exec`, which
   counts only while the PR leaves `tools/promote.mjs` unchanged, since `gate-exec` runs PR code.
   The module comments map every hunk of the bundle to a source file.
-- **The one admitted import.** `trellis verify host`, the child process of
-  `trellis verify doctor|drive`, loads a verify skill's `app.mjs` and drivers with
+- **The one admitted import.** `aletha verify host`, the child process of
+  `aletha verify doctor|drive`, loads a verify skill's `app.mjs` and drivers with
   `await import(pathToFileURL(join(spec.skill, file)).href)` in
   `packages/cli/src/verify-skill/host.ts` (#368): the skill's code is the input of that command, so
   it cannot be inlined. `foreignImports` admits this one load (`ADMITTED_IMPORT` in
@@ -83,10 +83,10 @@
     each function the arguments pass through, or of the module's head, and how often a name
     occurs. The call must occur once, inside its function. Any change there fails until someone
     looks at it and updates the pin. Any other argument is unreadable and fails.
-    - The test also covers every command line in `.trellis/gate.json`, `package.json`,
+    - The test also covers every command line in `.aletha/gate.json`, `package.json`,
       `.claude/settings.json`, `.githooks/`, `.github/workflows/` and `.omp/` that names
-      `tools/vendor/trellis.mjs` or runs `trellis verify`, and every `use` row of
-      `.trellis/gate.json`.
+      `tools/vendor/aletha.mjs` or runs `aletha verify`, and every `use` row of
+      `.aletha/gate.json`.
     - `gate run` runs a `use` row by starting itself with that built-in's `args` from `BUILTINS`
       in `packages/core/src/gate-config.ts`. Each built-in's `args` line is pinned verbatim, the
       whole table is pinned by its sha256, and so is how often `BUILTINS` occurs in the module.

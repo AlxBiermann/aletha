@@ -2,7 +2,7 @@ import type { ControlStripper, EvidenceRun } from "./evidence.ts";
 import { VIDEO_CHAPTERS_SUFFIX, VideoChaptersError, parseVideoChapters } from "./video-chapters.ts";
 import type { VideoChapters } from "./video-chapters.ts";
 
-// `trellis evidence artifacts <P-id>` (V-5): the media a proof printed become its run's
+// `aletha evidence artifacts <P-id>` (V-5): the media a proof printed become its run's
 // `artifacts[]`. The rules that need no file system live here: which transcript lines count, how
 // a printed path is normalised and checked, and every refusal text (`<cause>; <fix>`, one line).
 // The command reads the transcript, the files and the chapter files (`cli/src/evidence`).
@@ -14,19 +14,19 @@ export type ArtifactKind = EvidenceArtifact["kind"];
 /** The largest file a run may register: 25 MiB (a 7-second drive video is about 100 KB). */
 export const ARTIFACT_MAX_BYTES = 25 * 1024 * 1024;
 
-/** The file extension each kind needs: what `trellis drive web` writes. */
+/** The file extension each kind needs: what `aletha drive web` writes. */
 export const ARTIFACT_EXTENSIONS: Readonly<Record<ArtifactKind, string>> = {
   screenshot: ".png",
   video: ".webm",
   trace: ".zip",
 };
 
-/** A line `trellis drive web` prints for a file it wrote; the path neither starts nor ends blank. */
+/** A line `aletha drive web` prints for a file it wrote; the path neither starts nor ends blank. */
 const ARTIFACT_LINE = /^artifact: (screenshot|video|trace) (\S(?:.*\S)?)$/;
-/** The stem of a name `trellis drive web` numbered itself because no `--name` was given. */
+/** The stem of a name `aletha drive web` numbered itself because no `--name` was given. */
 const AUTO_NUMBERED = /^(?:screenshot|video|trace)-\d+$/;
 const DRIVE_NAME_HINT =
-  "give it a fixed name with --name (trellis drive web screenshot|video start|trace start --name <name>)";
+  "give it a fixed name with --name (aletha drive web screenshot|video start|trace start --name <name>)";
 
 /**
  * The artifacts `transcript` names, in transcript order: every line that is exactly
@@ -63,7 +63,7 @@ function normalizedPath(id: string, path: string): { path: string } | { refusal:
   const segments = path.split("/");
   if (segments.includes("..")) {
     return {
-      refusal: `${where}, a path with a .. segment; write the file inside the repository (trellis drive web writes to .trellis/.cache/drive/<session>/ by default)`,
+      refusal: `${where}, a path with a .. segment; write the file inside the repository (aletha drive web writes to .aletha/.cache/drive/<session>/ by default)`,
     };
   }
   const kept = segments.filter((s) => s !== "" && s !== ".");
@@ -80,7 +80,7 @@ function nameRefusal(id: string, { kind, path }: EvidenceArtifact): string | nul
   const extension = ARTIFACT_EXTENSIONS[kind];
   const name = path.slice(path.lastIndexOf("/") + 1);
   if (!name.endsWith(extension) || name.length === extension.length) {
-    return `${id} prints ${kind} ${path}, which does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: print the file trellis drive web wrote`;
+    return `${id} prints ${kind} ${path}, which does not end in ${extension}; a screenshot is a .png, a video a .webm, a trace a .zip: print the file aletha drive web wrote`;
   }
   if (AUTO_NUMBERED.test(name.slice(0, -extension.length))) {
     return `${id} prints ${kind} ${path}, an auto-numbered name whose number depends on what earlier drives left, so a clean CI re-run may write another name; ${DRIVE_NAME_HINT}`;
@@ -107,7 +107,7 @@ export function plannedArtifacts(
 ): { artifacts: EvidenceArtifact[] } | { refusal: string } {
   if (printed.length === 0) {
     return {
-      refusal: `${id}'s transcript ${transcript} names no artifact (no line "artifact: screenshot|video|trace <path>"); capture a proof that prints them, as trellis drive web does, then register again`,
+      refusal: `${id}'s transcript ${transcript} names no artifact (no line "artifact: screenshot|video|trace <path>"); capture a proof that prints them, as aletha drive web does, then register again`,
     };
   }
   const artifacts: EvidenceArtifact[] = [];
@@ -131,7 +131,7 @@ export function plannedArtifacts(
 
 /** The refusal for run `id` without a run of that id in the bundle at `bundle`. */
 export function noRunRefusal(id: string, bundle: string): string {
-  return `no run ${id} in ${bundle}; capture it first (node tools/evidence.mjs run ${id} "<claim>" -- <command>, or trellis evidence run), then register its artifacts`;
+  return `no run ${id} in ${bundle}; capture it first (node tools/evidence.mjs run ${id} "<claim>" -- <command>, or aletha evidence run), then register its artifacts`;
 }
 
 /** What the file system says about an artifact's path, as the command found it. */
@@ -172,7 +172,7 @@ export function videoChaptersPath(videoPath: string): string {
 }
 
 const CHAPTERS_FIX =
-  "record the video with trellis drive web video start|stop, which writes the chapter file beside it";
+  "record the video with aletha drive web video start|stop, which writes the chapter file beside it";
 
 /**
  * The refusal for the chapter file of the video at `videoPath` of run `id` given its file
@@ -203,7 +203,7 @@ export function chapterFileRefusal(
 
 /**
  * `text` parsed as a chapter file; throws a `VideoChaptersError` with one line per problem. Also
- * read by `trellis evidence page` (`evidence-page.ts`), which checks the file again at build time.
+ * read by `aletha evidence page` (`evidence-page.ts`), which checks the file again at build time.
  */
 export function parseChapterText(text: string): VideoChapters {
   let input: unknown;

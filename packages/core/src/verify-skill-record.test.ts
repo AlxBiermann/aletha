@@ -42,7 +42,7 @@ const RECORD: VerifyRunRecord = {
   feature: "counter",
   verdict: "ok",
   date: "2026-11-24",
-  trellis: "0.0.0",
+  aletha: "0.0.0",
   files: HASHES,
 };
 
@@ -70,7 +70,7 @@ describe("verifyRunRecordSchema", () => {
     ["a hash one digit short", { files: { "app.mjs": "a".repeat(63) } }],
     ["a date that is not ISO", { date: "24.11.2026" }],
     ["another schema version", { schema: 2 }],
-    ["an empty CLI version", { trellis: "" }],
+    ["an empty CLI version", { aletha: "" }],
     ["a missing feature", { feature: undefined }],
   ])("refuses %s", (_label, change) => {
     expect(verifyRunRecordSchema.safeParse({ ...RECORD, ...change }).success).toBe(false);
@@ -224,7 +224,7 @@ describe("lintVerifyRecords", () => {
           file: "features/counter.md",
           line: 5,
           message:
-            "status verified without a recorded passing run of these files (no record features/counter.run.json); run trellis verify drive counter --record",
+            "status verified without a recorded passing run of these files (no record features/counter.run.json); run aletha verify drive counter --record",
         },
         {
           file: "features/gone.run.json",

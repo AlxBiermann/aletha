@@ -71,7 +71,7 @@ describe("codeownersDifference", () => {
 });
 
 describe("the repo's .github/CODEOWNERS", () => {
-  it("is the rendering of .trellis/policy.json", () => {
+  it("is the rendering of .aletha/policy.json", () => {
     expect(readFileSync(join(ROOT, CODEOWNERS_FILE), "utf8")).toBe(renderCodeowners(loadPolicy()));
     expect(check(ROOT)).toEqual({ status: "pass" });
   });
@@ -82,7 +82,7 @@ describe("gate check and CLI on a scratch tree", () => {
   let dir;
   let trees = 0;
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "trellis-codeowners-"));
+    dir = mkdtempSync(join(tmpdir(), "aletha-codeowners-"));
   });
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -91,11 +91,11 @@ describe("gate check and CLI on a scratch tree", () => {
   /** A tree with the repo's policy (`policy` overrides keys) and `codeowners` as its file. */
   function tree({ policy = {}, codeowners } = {}) {
     const root = join(dir, `tree-${++trees}`);
-    mkdirSync(join(root, ".trellis"), { recursive: true });
+    mkdirSync(join(root, ".aletha"), { recursive: true });
     mkdirSync(join(root, ".github"));
     const merged = { ...loadPolicy(), ...policy };
     for (const [key, value] of Object.entries(policy)) if (value === undefined) delete merged[key];
-    writeFileSync(join(root, ".trellis/policy.json"), JSON.stringify(merged));
+    writeFileSync(join(root, ".aletha/policy.json"), JSON.stringify(merged));
     if (codeowners !== undefined) writeFileSync(join(root, CODEOWNERS_FILE), codeowners);
     return root;
   }
@@ -127,7 +127,7 @@ describe("gate check and CLI on a scratch tree", () => {
     const line = current().split("\n").length;
     expect(result.output).toBe(
       [
-        `.github/CODEOWNERS differs from the rendering of .trellis/policy.json at line ${line}`,
+        `.github/CODEOWNERS differs from the rendering of .aletha/policy.json at line ${line}`,
         '  expected: ""',
         '  found:    "/tools/"',
       ].join("\n"),
@@ -168,7 +168,7 @@ describe("gate check and CLI on a scratch tree", () => {
     expect(check(root)).toEqual({
       status: "fail",
       output:
-        "cannot render .github/CODEOWNERS from .trellis/policy.json:\n" +
+        "cannot render .github/CODEOWNERS from .aletha/policy.json:\n" +
         "  (root): codeOwner and agentPaths are required to render CODEOWNERS",
     });
   });
@@ -209,7 +209,7 @@ describe("gate check and CLI on a scratch tree", () => {
     const root = tree({ codeowners: "x\n" });
     const result = cli(root);
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain("differs from the rendering of .trellis/policy.json at line 1");
+    expect(result.stderr).toContain("differs from the rendering of .aletha/policy.json at line 1");
     expect(cli(root, "--check")).toEqual({
       code: 1,
       stdout: "",

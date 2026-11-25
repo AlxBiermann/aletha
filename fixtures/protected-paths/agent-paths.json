@@ -52,32 +52,32 @@
       "why": "a case variant of a protected directory"
     },
     {
-      "file": ".agents/skills/verify-trellis/features/x.md",
+      "file": ".agents/skills/verify-aletha/features/x.md",
       "needs": null,
       "why": "a skill reference"
     },
     {
-      "file": ".agents/skills/verify-trellis/SKILL.md",
+      "file": ".agents/skills/verify-aletha/SKILL.md",
       "needs": ".agents/skills/*/SKILL.md",
       "why": "a skill entry file"
     },
     {
-      "file": ".agents/skills/verify-trellis/scripts/drive.mjs",
+      "file": ".agents/skills/verify-aletha/scripts/drive.mjs",
       "needs": "**/scripts/**",
       "why": "a skill script: the drive.mjs runner stays protected (#154)"
     },
     {
-      "file": ".agents/skills/verify-trellis/drivers/ratchet.mjs",
+      "file": ".agents/skills/verify-aletha/drivers/ratchet.mjs",
       "needs": null,
-      "why": "a verify-trellis driver file, which drive.mjs loads by name (#154)"
+      "why": "a verify-aletha driver file, which drive.mjs loads by name (#154)"
     },
     {
-      "file": ".agents/skills/verify-trellis/drivers/sub/x.mjs",
+      "file": ".agents/skills/verify-aletha/drivers/sub/x.mjs",
       "needs": "(outside agentPaths)",
       "why": "a nested file below drivers/: the runner loads only drivers/<feature>.mjs"
     },
     {
-      "file": ".agents/skills/verify-trellis/drivers/x.js",
+      "file": ".agents/skills/verify-aletha/drivers/x.js",
       "needs": "(outside agentPaths)",
       "why": "a driver folder file that is not .mjs"
     },
@@ -87,12 +87,12 @@
       "why": "drivers/ of another skill"
     },
     {
-      "file": ".agents/skills/verify-trellis/Drivers/x.mjs",
+      "file": ".agents/skills/verify-aletha/Drivers/x.mjs",
       "needs": "(outside agentPaths)",
       "why": "a case variant of the driver folder"
     },
     {
-      "file": ".agents/skills/verify-trellis/drivers/scripts/x.mjs",
+      "file": ".agents/skills/verify-aletha/drivers/scripts/x.mjs",
       "needs": "**/scripts/**",
       "why": "a protected folder name below drivers/"
     },
@@ -127,29 +127,29 @@
       "why": "the directory name itself is not below docs/"
     },
     {
-      "file": ".trellis/evidence/124/evidence.json",
+      "file": ".aletha/evidence/124/evidence.json",
       "needs": null,
       "why": "evidence"
     },
     {
-      "file": ".trellis/policy.json",
-      "needs": ".trellis/policy.json",
+      "file": ".aletha/policy.json",
+      "needs": ".aletha/policy.json",
       "why": "the policy"
     },
     {
-      "file": ".trellis/gate.json",
-      "needs": ".trellis/gate.json",
+      "file": ".aletha/gate.json",
+      "needs": ".aletha/gate.json",
       "why": "the gate config, protected by name although it is outside agentPaths anyway"
     },
     {
-      "file": ".trellis/corrections.jsonl",
+      "file": ".aletha/corrections.jsonl",
       "needs": null,
       "why": "the correction queue"
     },
     {
-      "file": ".trellis/.cache/x",
+      "file": ".aletha/.cache/x",
       "needs": "(outside agentPaths)",
-      "why": "another file under .trellis/"
+      "why": "another file under .aletha/"
     },
     {
       "file": "packages/core/src/a\nb.ts",
@@ -232,7 +232,7 @@
       "why": "a case variant of the checklist: protected patterns ignore case; CODEOWNERS leaves it unowned (#141)"
     },
     {
-      "file": ".agents/skills/verify-trellis/assets/x.png",
+      "file": ".agents/skills/verify-aletha/assets/x.png",
       "needs": "(outside agentPaths)",
       "why": "a skill file outside features/ and references/"
     },
@@ -242,7 +242,7 @@
       "why": ".agents/ outside a skill"
     },
     {
-      "file": ".trellis/baseline.json",
+      "file": ".aletha/baseline.json",
       "needs": null,
       "why": "the ratchet baseline: the gate refuses a raise, so an agent can only lower it"
     },

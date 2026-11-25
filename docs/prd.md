@@ -1,14 +1,14 @@
-# PRD: Trellis – agentische Entwicklung nach dem „Trust first, then parallel“-Prinzip
+# PRD: Aletha – agentische Entwicklung nach dem „Trust first, then parallel“-Prinzip
 
 Nov 17, 2026 · @Alexander Biermann · Status: Entwurf · Arbeitstitel
 
 ## Überblick
 
-Trellis macht ein bestehendes Repo in einem Tag zu einer Umgebung, in der Coding-Agenten ihre Arbeit selbst belegen. Mehr Autonomie wie Parallelität und Auto-Merge gibt es erst, wenn die Messwerte sie rechtfertigen.
+Aletha macht ein bestehendes Repo in einem Tag zu einer Umgebung, in der Coding-Agenten ihre Arbeit selbst belegen. Mehr Autonomie wie Parallelität und Auto-Merge gibt es erst, wenn die Messwerte sie rechtfertigen.
 
 Viele Teams starten Agenten parallel, bevor deren Arbeit prüfbar ist. Die Folge sind mehr Review-Last, mehr Reverts und eine Codebasis, die mit jedem Workaround schlechter wird. Lauren Tan und das Grok-Bot-Team bei SpaceXAI gehen umgekehrt vor: erst Verifikation und deterministische Leitplanken, dann Parallelität. Laut ihrem Talk vom 11.11.2026 kamen so im Oktober rund 11.000 PRs bei etwa 0,5 % Revert-Rate zusammen. Die Zahlen sind selbst berichtet.
 
-Trellis verpackt diese Reihenfolge als Produkt. Dazu gehören ein Verifikations-Skill mit Feature Map, Guardrail-Presets, ein Korrektur-Loop und Gates in Harness und CI. Eine Factory für autonome Läufe wird stufenweise freigeschaltet. Ein Cockpit zeigt Stufe, Kennzahlen und Belege.
+Aletha verpackt diese Reihenfolge als Produkt. Dazu gehören ein Verifikations-Skill mit Feature Map, Guardrail-Presets, ein Korrektur-Loop und Gates in Harness und CI. Eine Factory für autonome Läufe wird stufenweise freigeschaltet. Ein Cockpit zeigt Stufe, Kennzahlen und Belege.
 
 **Zielgruppe:** Produktteams mit 3 bis 50 Entwicklerinnen und Entwicklern, die Claude Code, Cursor oder Codex schon nutzen. Den Anfang machen TypeScript/React-Web- und Electron-Apps.
 
@@ -30,11 +30,11 @@ Tan fasst es selbst zusammen: „if your inner coding loop produces slop, then a
 
 ## Ziele und Nicht-Ziele
 
-Trellis ist erfolgreich, wenn ein Team am ersten Tag einen belegten Agenten-PR merged. Danach darf die Autonomie nur wachsen, solange die Revert-Rate stabil bleibt.
+Aletha ist erfolgreich, wenn ein Team am ersten Tag einen belegten Agenten-PR merged. Danach darf die Autonomie nur wachsen, solange die Revert-Rate stabil bleibt.
 
 | Ziel | Messgröße | Zielwert (Vorschlag) |
 | --- | --- | --- |
-| Schneller Einstieg | Zeit von `trellis init` bis zum ersten gemergten PR mit Beleg | ≤ 1 Arbeitstag |
+| Schneller Einstieg | Zeit von `aletha init` bis zum ersten gemergten PR mit Beleg | ≤ 1 Arbeitstag |
 | Belegte Arbeit | Anteil der UI-PRs mit Video- oder Screenshot-Beleg | ≥ 90 % ab Stufe 2 |
 | Korrekturen werden Struktur | Median-Zeit von der zweiten gleichen Korrektur bis zum Check in CI | ≤ 7 Tage |
 | Qualität hält bei mehr Autonomie | Revert-Rate gemergter PRs, rollierend über 30 Tage | ≤ 2 % ab Stufe 3 |
@@ -42,15 +42,15 @@ Trellis ist erfolgreich, wenn ein Team am ersten Tag einen belegten Agenten-PR m
 
 **Nicht-Ziele**
 
-- Kein eigener Coding-Agent und kein eigenes Modell. Trellis arbeitet mit den Harnesses, die das Team schon nutzt.
-- Kein App-Framework wie Dune. Trellis liefert Leitplanken und Migrationshilfe, über die Architektur entscheidet das Team.
+- Kein eigener Coding-Agent und kein eigenes Modell. Aletha arbeitet mit den Harnesses, die das Team schon nutzt.
+- Kein App-Framework wie Dune. Aletha liefert Leitplanken und Migrationshilfe, über die Architektur entscheidet das Team.
 - PR-Volumen ist kein Ziel. Es wird angezeigt, aber nie als Erfolg ausgewiesen.
 - Kein eigener Cloud-Compute für Agenten in v1. Die Läufe nutzen Cursor Cloud Agents, GitHub Actions oder lokale Harnesses.
 - Kein Auto-Merge für Infrastruktur, Migrationen, Auth, Deploy und CI-Konfiguration, auch nicht auf der höchsten Stufe.
 
 ## Zielgruppen und Personas
 
-Die Engineering-Leitung kauft Trellis. Die Tech Lead, die den „Garten“ der Codebasis pflegt, nutzt es täglich.
+Die Engineering-Leitung kauft Aletha. Die Tech Lead, die den „Garten“ der Codebasis pflegt, nutzt es täglich.
 
 | Persona | Rolle | Job-to-be-done | Größter Schmerz heute |
 | --- | --- | --- | --- |
@@ -65,18 +65,18 @@ Sekundäres Segment sind Solo-Entwickler und kleine Agenturen. Sie nutzen den Op
 
 Die Prinzipien folgen Tans umgekehrter Vertrauenspyramide: Korrekturen landen so weit unten wie möglich, also in Architektur, Typen und Lint, und Prosa sowie menschliches Review kommen zuletzt.
 
-1. **Struktur vor Prosa.** Jede Regel braucht eine Durchsetzung durch Typ, Lint, Test oder CI-Check. Trellis markiert AGENTS.md-Einträge ohne Durchsetzung und legt sie in die Korrektur-Queue.
+1. **Struktur vor Prosa.** Jede Regel braucht eine Durchsetzung durch Typ, Lint, Test oder CI-Check. Aletha markiert AGENTS.md-Einträge ohne Durchsetzung und legt sie in die Korrektur-Queue.
 2. **Fertig heißt belegt.** Ein Agent ist erst fertig, wenn die Checks grün sind und ein Laufzeit-Beleg vorliegt.
-3. **Vertrauen wird verdient, nicht eingestellt.** Messwerte schalten Parallelität und Auto-Merge frei. Verschlechtern sich die Werte, entzieht Trellis die Freigabe wieder.
+3. **Vertrauen wird verdient, nicht eingestellt.** Messwerte schalten Parallelität und Auto-Merge frei. Verschlechtern sich die Werte, entzieht Aletha die Freigabe wieder.
 4. **Das Repo ist die Quelle der Wahrheit.** Skills, Feature Map, Regeln und Merge-Politik liegen als Dateien im Repo und sind harness-neutral.
-5. **Bring your own agent.** Trellis ersetzt keinen Harness, sondern macht jeden vorhandenen verlässlicher.
+5. **Bring your own agent.** Aletha ersetzt keinen Harness, sondern macht jeden vorhandenen verlässlicher.
 6. **Nur bei Irreversiblem fragen.** Agenten warten nicht auf Menschen. Ausnahmen sind Migrationen, Löschungen, Deploys und Geheimnisse.
-7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Trellis-Politik sind geschützte Pfade. CI urteilt mit dem Stand des Default-Branch, nicht mit dem des PR.
-8. **Weniger, aber besserer Code.** Trellis belohnt Löschen und Ursachen-Fixes, nicht Volumen.
+7. **Agenten ändern ihre eigenen Gates nicht.** Hooks, Workflows, Lint-Konfiguration und Aletha-Politik sind geschützte Pfade. CI urteilt mit dem Stand des Default-Branch, nicht mit dem des PR.
+8. **Weniger, aber besserer Code.** Aletha belohnt Löschen und Ursachen-Fixes, nicht Volumen.
 
 ## Lösung: Produktaufbau
 
-Trellis besteht aus sechs Modulen. Drei liegen als Dateien im Repo, drei laufen in Harness, CI und Cockpit.
+Aletha besteht aus sechs Modulen. Drei liegen als Dateien im Repo, drei laufen in Harness, CI und Cockpit.
 
 &#91;embedded content: Architektur · 6 Module, Factory gesperrt bis Stufe 3\]
 
@@ -86,12 +86,12 @@ Der Agent liest Skills und Regeln aus dem Repo, und die Gates prüfen jeden PR. 
 | --- | --- | --- |
 | Verify | Open Source: CLI und Skills | Ein Repo-Interview erzeugt den Verifikations-Skill. Treiber sind Playwright CLI sowie Chrome DevTools und CDP. Dazu kommen Feature Map mit Schema und Beleg-Bundle |
 | Guardrails | Open Source: Lint-Pakete und Konfigurationen | Presets für React, Electron und Node mit Ursachen-Meldungen, Baseline-Ratchet und dependency-cruiser-Regeln |
-| Loop | Open Source und Cockpit | Korrektur-Queue, `trellis correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
+| Loop | Open Source und Cockpit | Korrektur-Queue, `aletha correct`, Durchsetzungstabelle in AGENTS.md, Reflexion am Ende langer Sessions |
 | Gates | Open-Source-Hooks und GitHub App | Stop-Gate je Harness, Required Checks, geschützte Pfade, PR-Vorlage mit Belegpflicht |
 | Cockpit | SaaS oder Self-Hosting | Stufen und Gate-Status, Kennzahlen, Artefakt-Review, Stichproben nach dem Merge |
 | Factory | GitHub App mit Cursor Automations oder GitHub Actions | Auto-Merge mit Allowlist, Auto-Revert, Signal-Automationen, Release-Fuzzing |
 
-Der Einstieg ist `npx trellis init`. Danach nutzen Teams `trellis verify`, `trellis correct`, `trellis level` und `trellis metrics`.
+Der Einstieg ist `npx aletha init`. Danach nutzen Teams `aletha verify`, `aletha correct`, `aletha level` und `aletha metrics`.
 
 ## Kern-User-Journeys
 
@@ -99,10 +99,10 @@ Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der W
 
 ### J1 Einstieg: erster belegter PR an Tag 1
 
-1. Die Tech Lead führt `npx trellis init` im Repo aus. Trellis erkennt Stack, Paketmanager, Harness und CI.
-2. Trellis legt die Skills unter `.agents/skills/` ab, verlinkt sie für Claude Code und Cursor und schreibt eine kurze AGENTS.md.
+1. Die Tech Lead führt `npx aletha init` im Repo aus. Aletha erkennt Stack, Paketmanager, Harness und CI.
+2. Aletha legt die Skills unter `.agents/skills/` ab, verlinkt sie für Claude Code und Cursor und schreibt eine kurze AGENTS.md.
 3. Der Verifikations-Generator befragt das Repo, nicht die Nutzerin. Er erzeugt `verify-<app>` mit Launch, Doctor, Drive, Evidence, Cleanup und drei bis fünf Feature-Map-Dateien.
-4. Trellis führt den Skill einmal Ende-zu-Ende aus. Scheitert der Lauf, gilt der Skill als Entwurf, und Trellis zeigt, was fehlt.
+4. Aletha führt den Skill einmal Ende-zu-Ende aus. Scheitert der Lauf, gilt der Skill als Entwurf, und Aletha zeigt, was fehlt.
 5. Die Guardrail-Presets starten im Baseline-Modus. Neuer Code muss die Regeln erfüllen, der Altbestand steht auf einer Liste, die nur schrumpfen darf.
 6. Die erste Aufgabe geht an den Agenten. Das Stop-Gate erzwingt Checks und Beleg, und der PR enthält das Video. Damit ist Stufe 0 erreicht.
 
@@ -117,9 +117,9 @@ Vier Abläufe tragen das Produkt: Einstieg an Tag 1, die einzelne Aufgabe, der W
 
 ### J3 Korrektur-Loop: aus Review wird Regel
 
-1. Trellis sammelt Korrektursignale: Review-Kommentare, Reverts, Workaround-Kommentare, abgelehnte Agenten-PRs und manuelle Einträge.
-2. Einmal pro Woche gruppiert `trellis correct` sie in Fehlerklassen. Eine Klasse zählt ab zwei Vorkommen.
-3. Für jede Klasse schlägt Trellis die höchste wirksame Ebene vor: Architektur, dann Typ, Lint, Test und zuletzt Doku.
+1. Aletha sammelt Korrektursignale: Review-Kommentare, Reverts, Workaround-Kommentare, abgelehnte Agenten-PRs und manuelle Einträge.
+2. Einmal pro Woche gruppiert `aletha correct` sie in Fehlerklassen. Eine Klasse zählt ab zwei Vorkommen.
+3. Für jede Klasse schlägt Aletha die höchste wirksame Ebene vor: Architektur, dann Typ, Lint, Test und zuletzt Doku.
 4. Der neue Check muss an einem echten früheren Fehler anschlagen. Ohne diesen Nachweis wird er nicht gemergt.
 5. Die Tech Lead nimmt den Vorschlag an oder verwirft ihn. Angenommene Regeln landen in der Durchsetzungstabelle, und Agenten bauen den Altbestand ab.
 
@@ -156,7 +156,7 @@ Das MVP braucht 15 P0-Anforderungen. Sie decken Verify, Guardrails, den Basis-Ko
 | L-4 | Transkript-Analyse für wiederkehrende Agentenfehler | P2 · GA | Opt-in, die Auswertung läuft lokal |
 | H-1 | Stop-Gate für Claude Code, Gegenstück für Cursor und Codex. Nach drei roten Runden in Folge hört der Agent auf zu reparieren und übergibt an einen Menschen | P0 · MVP | Der Agent kann bei rotem Gate nicht als fertig enden. Das Stop-Gate gibt eine rote Session erst frei, nachdem es die Übergabe verlangt hat. Am Merge wird nie durchgelassen |
 | H-2 | GitHub App mit Required Checks für Guardrails, Verify-Belege und Feature-Map-Lint | P0 · MVP | Die Checks sind in der Branch Protection auswählbar |
-| H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Trellis-Konfiguration und die Regeln des Reviewers. CI urteilt mit den Gate-Werkzeugen und der Politik des Default-Branch, nie mit denen aus dem PR | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe. Ein PR, der ein Gate-Werkzeug oder die Politik lockert, wird noch nach dem Stand des Default-Branch geprüft |
+| H-3 | Geschützte Pfade: Hooks, Workflows, Lint- und Aletha-Konfiguration und die Regeln des Reviewers. CI urteilt mit den Gate-Werkzeugen und der Politik des Default-Branch, nie mit denen aus dem PR | P0 · MVP | Agenten-PRs auf diesen Pfaden brauchen eine CODEOWNERS-Freigabe. Ein PR, der ein Gate-Werkzeug oder die Politik lockert, wird noch nach dem Stand des Default-Branch geprüft |
 | F-1 | Auto-Merge mit Pfad-Allowlist, erst ab Stufe 3 | P1 · Beta | Freischaltung nur bei erfüllten Gates, jede Aktion steht im Audit-Log |
 | F-2 | Auto-Revert bei roter Hauptlinie oder Smoke-Fehler nach dem Merge | P1 · Beta | Revert in höchstens 10 Minuten, der PR geht zurück an den Autor-Agenten |
 | F-3 | Signal-Automationen: Slack, Sentry, Linear → Triage → Repro → Fix | P2 · GA | Nur kuratierte Quellen, ohne Repro kein Fix-PR |
@@ -170,13 +170,13 @@ Die Präfixe stehen für V Verify, G Guardrails, L Loop, H Gates, F Factory und 
 
 ## Reifegradmodell und Freischaltlogik
 
-Trellis kennt fünf Stufen. Jede Stufe schaltet mehr Autonomie frei, aber nur, wenn die vorige ihre Kriterien erfüllt. Das Stufenmodell ist der eigentliche Kern des Produkts.
+Aletha kennt fünf Stufen. Jede Stufe schaltet mehr Autonomie frei, aber nur, wenn die vorige ihre Kriterien erfüllt. Das Stufenmodell ist der eigentliche Kern des Produkts.
 
 &#91;embedded content: Reifegradmodell · 5 Stufen, 4 Gates, Rückstufung\]
 
 Die Stufen 0 bis 2 bauen Vertrauen auf, erst Stufe 3 parallelisiert. Steigt die Revert-Rate, fällt das Repo auf Stufe 2 zurück.
 
-- **Aufstieg:** Trellis schlägt den Aufstieg vor, sobald alle Kriterien über den genannten Zeitraum erfüllt sind. Die Tech Lead bestätigt ihn.
+- **Aufstieg:** Aletha schlägt den Aufstieg vor, sobald alle Kriterien über den genannten Zeitraum erfüllt sind. Die Tech Lead bestätigt ihn.
 - **Rückstufung:** Sie greift automatisch, wenn die Revert-Rate über 30 Tage die Schwelle überschreitet oder die Flake-Rate über 2 % steigt. Auto-Merge wird sofort abgeschaltet.
 - **Override:** Nur Admins dürfen eine Stufe überspringen. Jeder Override steht im Audit-Log und läuft nach 14 Tagen ab.
 - **Geltungsbereich:** Die Stufe gilt je Repo und nicht je Organisation. Geschützte Pfade bleiben auf jeder Stufe bei Menschen.
@@ -184,12 +184,12 @@ Die Stufen 0 bis 2 bauen Vertrauen auf, erst Stufe 3 parallelisiert. Steigt die 
 
 ## Nicht-funktionale Anforderungen
 
-Trellis schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Kostenkontrolle sind deshalb Teil des Kerns und kein Zusatz.
+Aletha schreibt Code in fremde Repos und schaltet Merges frei. Sicherheit und Kostenkontrolle sind deshalb Teil des Kerns und kein Zusatz.
 
 | Bereich | Anforderung |
 | --- | --- |
 | Sicherheit | Tokens mit minimalen Rechten, keine Geheimnisse in Agenten-Umgebungen. Code-ändernde Automationen starten nur aus kuratierten Quellen, weil Texte aus Slack, Sentry oder Webhooks Prompt-Injection tragen können. |
-| Selbstschutz | Agenten dürfen Hooks, Workflows, Lint-Konfiguration und Trellis-Politik nicht ändern. Jeder Override einer Stufe braucht eine Admin-Freigabe und steht im Audit-Log. |
+| Selbstschutz | Agenten dürfen Hooks, Workflows, Lint-Konfiguration und Aletha-Politik nicht ändern. Jeder Override einer Stufe braucht eine Admin-Freigabe und steht im Audit-Log. |
 | Datenschutz | Das Cockpit speichert Metadaten, Kennzahlen und Belege, aber keinen Quellcode. Transkripte verlassen die Maschine nur per Opt-in. Telemetrie von Fremdtools ist standardmäßig aus, bei Chrome DevTools MCP etwa per `--no-usage-statistics` und `--no-performance-crux`. Es gibt eine EU-Hosting-Option. |
 | Browser-Isolation | Verifikationsläufe nutzen ein eigenes Browserprofil ohne echte Logins und Seed-Daten statt Produktionsdaten. |
 | Kosten | Token-Budget je Automation und je Tag, harte Abschaltung bei Überschreitung. Kosten je gemergtem PR sind sichtbar. Laut Tan geht der Großteil der Tokens in die Verifikation. |
@@ -223,14 +223,14 @@ PR-Volumen und Agenten-Anteil zeigt das Cockpit als Kontext an. Beides ist bewus
 
 ## Positionierung und Abgrenzung
 
-Trellis ist die Vertrauensschicht zwischen Harness und Merge-Button. Die vorhandenen Angebote liefern jeweils Einzelteile, aber keines erzwingt die Reihenfolge oder misst, wann mehr Autonomie sicher ist.
+Aletha ist die Vertrauensschicht zwischen Harness und Merge-Button. Die vorhandenen Angebote liefern jeweils Einzelteile, aber keines erzwingt die Reihenfolge oder misst, wann mehr Autonomie sicher ist.
 
-| Angebot | Was es liefert | Was für den Tan-Prozess fehlt | Verhältnis zu Trellis |
+| Angebot | Was es liefert | Was für den Tan-Prozess fehlt | Verhältnis zu Aletha |
 | --- | --- | --- | --- |
-| [pstack](https://github.com/cursor/plugins/blob/main/pstack/README.md) (MIT) | Skills und Playbooks, `/create-verification-skill`, `/correct` | Keine Gates, keine Kennzahlen, keine Freischaltlogik. Tan selbst sagt, die Installation reproduziere ihr Setup nicht | Wird integriert: Trellis bündelt oder installiert pstack-Skills als Grundlage |
+| [pstack](https://github.com/cursor/plugins/blob/main/pstack/README.md) (MIT) | Skills und Playbooks, `/create-verification-skill`, `/correct` | Keine Gates, keine Kennzahlen, keine Freischaltlogik. Tan selbst sagt, die Installation reproduziere ihr Setup nicht | Wird integriert: Aletha bündelt oder installiert pstack-Skills als Grundlage |
 | [Cursor Automations](https://cursor.com/docs/cloud-agent/automations) und Cloud Agents | Trigger aus Slack, Sentry, Linear, GitHub und Zeitplänen, Ausführung in der Cloud | Keine Vertrauensstufen, nur in Cursor nutzbar | Dient als Ausführungs-Backend der Factory |
-| Cursor Bugbot | KI-Review von PRs | Prüft auf Diff-Ebene, liefert keine Laufzeitbelege | Ergänzt Trellis, seine Funde fließen in die Korrektur-Queue |
-| Claude Code (Hooks, Subagents, GitHub Actions) | Stop-Hooks und Agentenläufe in CI | Keine Feature Map, keine Kennzahlen | Ist ein Harness, Trellis liefert die Hook-Skripte |
+| Cursor Bugbot | KI-Review von PRs | Prüft auf Diff-Ebene, liefert keine Laufzeitbelege | Ergänzt Aletha, seine Funde fließen in die Korrektur-Queue |
+| Claude Code (Hooks, Subagents, GitHub Actions) | Stop-Hooks und Agentenläufe in CI | Keine Feature Map, keine Kennzahlen | Ist ein Harness, Aletha liefert die Hook-Skripte |
 | Grok Bot (SpaceXAI) | Always-on-Agenten mit Routinen und Konnektoren | Arbeitet auf Produktebene, ohne repo-eigene Verifikation | Möglicher Harness für den äußeren Loop, Integration offen |
 | [Playwright CLI](https://playwright.dev/docs/getting-started-cli) und Chrome DevTools MCP | Treiber für Klicks, Snapshots, Videos und Traces | Kein Skill-Format, keine Feature Map | Sind als Treiber eingebaut |
 
@@ -238,7 +238,7 @@ Trellis ist die Vertrauensschicht zwischen Harness und Merge-Button. Die vorhand
 
 ## Release-Plan
 
-Trellis kommt in drei Phasen. Jede endet mit einem Gate, das an echten Teams gemessen wird und nicht an einem Datum. Die Termine legt das Team fest, sobald die Design-Partner ausgewählt sind.
+Aletha kommt in drei Phasen. Jede endet mit einem Gate, das an echten Teams gemessen wird und nicht an einem Datum. Die Termine legt das Team fest, sobald die Design-Partner ausgewählt sind.
 
 &#91;embedded content: Release-Plan · 3 Phasen, 2 Gates\]
 
@@ -267,11 +267,11 @@ Das größte Risiko ist, dass Harness-Anbieter Stufen und Gates selbst einbauen.
 
 **Offene Fragen**
 
-- [ ] Soll Trellis pstack bündeln oder nur als Abhängigkeit installieren? Die MIT-Lizenz erlaubt beides. Klären mit den Maintainern.
+- [ ] Soll Aletha pstack bündeln oder nur als Abhängigkeit installieren? Die MIT-Lizenz erlaubt beides. Klären mit den Maintainern.
 - [ ] Welches Preismodell passt: je Repo, je Seat oder je gemergtem PR?
 - [ ] Welche Schwellen für Stufenwechsel sind richtig? In der Beta mit 10 oder mehr Teams kalibrieren.
 - [ ] Braucht das MVP schon Self-Hosting für regulierte Kunden?
-- [ ] Ist der Name „Trellis“ markenrechtlich frei?
+- [ ] Ist der Name „Aletha“ markenrechtlich frei?
 
 ## Quellen
 

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "issue": 399,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rewrite rule gives Stage 0's reason in every case where Stage 0 writes the change key, and both reruns print the same lines on the shared cases",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence -t \"rewrite reason\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/399/P1.txt",
+      "sourceHash": "de189de1f255c39099392327d7c4ae84394382c28acd917dfe83c16ac8f3cd3c",
+      "changeHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0"
+    },
+    {
+      "id": "P2",
+      "claim": "A rerun of an unchanged run writes nothing, although its output differs on every run",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"date\" -- date && git add -A && git commit -qm proof && sleep 1 && node packages/cli/src/bin.ts evidence rerun && echo \"changed: $(git status --porcelain -- .trellis/evidence | wc -l | tr -d \" \")\"'",
+      "expectExit": 0,
+      "expectOutput": "^changed: 0$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/399/P2.txt",
+      "sourceHash": "de189de1f255c39099392327d7c4ae84394382c28acd917dfe83c16ac8f3cd3c",
+      "changeHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0"
+    },
+    {
+      "id": "P3",
+      "claim": "--refresh and --check exclude each other",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && node packages/cli/src/bin.ts evidence rerun --check --refresh'",
+      "expectExit": 1,
+      "expectOutput": "--refresh rewrites transcripts and --check writes nothing; pass one",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/399/P3.txt",
+      "sourceHash": "de189de1f255c39099392327d7c4ae84394382c28acd917dfe83c16ac8f3cd3c",
+      "changeHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0"
+    },
+    {
+      "id": "P4",
+      "claim": "The evidence feature drives green",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/399/P4.txt",
+      "sourceHash": "de189de1f255c39099392327d7c4ae84394382c28acd917dfe83c16ac8f3cd3c",
+      "changeHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0"
+    },
+    {
+      "id": "P5",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/399/P5.txt",
+      "sourceHash": "de189de1f255c39099392327d7c4ae84394382c28acd917dfe83c16ac8f3cd3c",
+      "changeHash": "8e323e5c44e846462ab41c0af1be53145c1c670cf6030042bca6e79d455213d0"
+    }
+  ]
+}

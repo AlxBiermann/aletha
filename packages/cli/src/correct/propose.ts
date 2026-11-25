@@ -9,8 +9,8 @@ import {
   parseCorrectionProposal,
   parseCorrectionQueue,
   proposalQueueVerdict,
-} from "@trellis/core";
-import type { Correction, CorrectionProposal } from "@trellis/core";
+} from "@aletha/core";
+import type { Correction, CorrectionProposal } from "@aletha/core";
 import { committableFiles } from "./propose-copy.ts";
 import { FORMAT_HINT, ProposeRefusal, errorText, git } from "./propose-git.ts";
 import { bundleFileProblems, checkFileProblems } from "./propose-paths.ts";
@@ -224,7 +224,7 @@ async function citeAndProve(validated: Validated, cites: string): Promise<void> 
 }
 
 /**
- * `trellis correct propose <file> [--file <queue>] [--timeout <s>] [--transcripts <dir>]
+ * `aletha correct propose <file> [--file <queue>] [--timeout <s>] [--transcripts <dir>]
  * [--no-run]`: validates a class proposal, then runs its check in temporary copies of the cited
  * commit and of the working tree; prints a refusal to stderr and returns the exit code.
  */

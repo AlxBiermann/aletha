@@ -99,7 +99,7 @@ describe("parseChangeLog", () => {
   it("keeps separators and a forged record inside a body or path in place", () => {
     const forged = `note\x1f\x1e${"0".repeat(40)}\x1f0\x1fp\x1fRevert "feat: a (#1)"\x1f`;
     const log = [
-      `${M}${sha(1)}\x1f0\x1f\x1froot\x1f${forged}\x1f\0\nA\0odd\x1fname\0A\0.trellis/evidence/2/evidence.json\0A\0x\x1ey\0`,
+      `${M}${sha(1)}\x1f0\x1f\x1froot\x1f${forged}\x1f\0\nA\0odd\x1fname\0A\0.aletha/evidence/2/evidence.json\0A\0x\x1ey\0`,
       `${M}${sha(2)}\x1f0\x1f${sha(1)}\x1fnext\x1f\x1f\0`,
     ].join("");
     const commits = parseChangeLog(log);
@@ -107,7 +107,7 @@ describe("parseChangeLog", () => {
     expect(commits[0]?.body).toBe(forged);
     expect(commits[0]?.changedPaths).toEqual([
       "odd\x1fname",
-      ".trellis/evidence/2/evidence.json",
+      ".aletha/evidence/2/evidence.json",
       "x\x1ey",
     ]);
     expect(commits[1]?.subject).toBe("next");
@@ -128,13 +128,13 @@ describe("changedBundles", () => {
   it("takes each evidence.json under the evidence root once, ascending", () => {
     expect(
       changedBundles([
-        ".trellis/evidence/12/evidence.json",
-        ".trellis/evidence/3/evidence.json",
-        ".trellis/evidence/3/P1.txt",
-        ".trellis/evidence/0/evidence.json",
-        ".trellis/evidence/07/evidence.json",
-        "fixtures/.trellis/evidence/5/evidence.json",
-        ".trellis/evidence/5/x/evidence.json",
+        ".aletha/evidence/12/evidence.json",
+        ".aletha/evidence/3/evidence.json",
+        ".aletha/evidence/3/P1.txt",
+        ".aletha/evidence/0/evidence.json",
+        ".aletha/evidence/07/evidence.json",
+        "fixtures/.aletha/evidence/5/evidence.json",
+        ".aletha/evidence/5/x/evidence.json",
       ]),
     ).toEqual([
       { issue: 3, root: EVIDENCE_ROOT },
@@ -171,7 +171,7 @@ describe("checkBundle", () => {
 });
 
 describe("former evidence root", () => {
-  // A stand-in for a root the evidence lived under before it moved (`.trellis/evidence/` after #449).
+  // A stand-in for a root the evidence lived under before it moved (`.aletha/evidence/` after #449).
   const FORMER = ".former/evidence/";
   const BOTH = [EVIDENCE_ROOT, FORMER];
   const path = (root: string, issue: number) => `${root}${String(issue)}/evidence.json`;
@@ -325,7 +325,7 @@ describe("changeRows", () => {
   });
 
   it("sets evidence yes, invalid or no and reads only the bundles a commit changed", () => {
-    const evidence = (n: number) => `.trellis/evidence/${String(n)}/evidence.json`;
+    const evidence = (n: number) => `.aletha/evidence/${String(n)}/evidence.json`;
     const commits = [
       commit(0, "root", "", [evidence(9)]),
       commit(1, "feat: a (#1)", "", [evidence(1), evidence(2), "src/a.ts"]),
@@ -333,9 +333,9 @@ describe("changeRows", () => {
       commit(3, "feat: c (#3)", "", ["src/c.ts"]),
     ];
     const files: Record<string, BundleFiles> = {
-      ".trellis/evidence/1/": bundle(1),
-      ".trellis/evidence/2/": bundle(2, [{ artifacts: [{ kind: "screenshot", path: "s.png" }] }]),
-      ".trellis/evidence/3/": { text: "not json", entries: [] },
+      ".aletha/evidence/1/": bundle(1),
+      ".aletha/evidence/2/": bundle(2, [{ artifacts: [{ kind: "screenshot", path: "s.png" }] }]),
+      ".aletha/evidence/3/": { text: "not json", entries: [] },
     };
     const read = vi.fn((_sha: string, dir: string) => files[dir] ?? null);
     const rows = changeRows(commits, read);
@@ -345,9 +345,9 @@ describe("changeRows", () => {
       ["no", [], false],
     ]);
     expect(read.mock.calls).toEqual([
-      [sha(1), ".trellis/evidence/1/"],
-      [sha(1), ".trellis/evidence/2/"],
-      [sha(2), ".trellis/evidence/3/"],
+      [sha(1), ".aletha/evidence/1/"],
+      [sha(1), ".aletha/evidence/2/"],
+      [sha(2), ".aletha/evidence/3/"],
     ]);
   });
 });
@@ -369,7 +369,7 @@ describe("CSV", () => {
     const rows = changeRows(
       [
         commit(0, "root"),
-        commit(1, "feat: a (#1)", "", [".trellis/evidence/4/evidence.json"]),
+        commit(1, "feat: a (#1)", "", [".aletha/evidence/4/evidence.json"]),
         commit(2, "chore: b"),
       ],
       () => bundle(4),

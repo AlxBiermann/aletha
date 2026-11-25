@@ -3,13 +3,13 @@
   "class": "decision-from-pr-side-input",
   "level": "ci",
   "sources": [
-    "https://github.com/AlxBiermann/trellis/issues/42",
-    "https://github.com/AlxBiermann/trellis/blob/6ceaed1ab1397ca14b3796282902bca8c00bc3f5/.trellis/evidence/64/review.json#finding-3",
-    "https://github.com/AlxBiermann/trellis/blob/6ceaed1ab1397ca14b3796282902bca8c00bc3f5/.trellis/evidence/64/review.json#finding-4"
+    "https://github.com/AlxBiermann/aletha/issues/42",
+    "https://github.com/AlxBiermann/aletha/blob/6ceaed1ab1397ca14b3796282902bca8c00bc3f5/.aletha/evidence/64/review.json#finding-3",
+    "https://github.com/AlxBiermann/aletha/blob/6ceaed1ab1397ca14b3796282902bca8c00bc3f5/.aletha/evidence/64/review.json#finding-4"
   ],
   "failsAt": {
     "commit": "3d18d5a5ec957f2451dafc8dc1a6732f0a48a67e",
-    "source": "https://github.com/AlxBiermann/trellis/issues/42"
+    "source": "https://github.com/AlxBiermann/aletha/issues/42"
   },
   "check": {
     "command": "grep -Eq \"shipProtectedHits\\\\([^)]*basePolicy\\\\(\\\\)\" tools/ticket.mjs",

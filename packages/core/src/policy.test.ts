@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PolicyError, parsePolicy } from "./index.ts";
 
-// Acceptance and rejection per constraint, and the real `.trellis/policy.json`, are pinned by the
+// Acceptance and rejection per constraint, and the real `.aletha/policy.json`, are pinned by the
 // shared cases in `fixtures/policy/cases/` (`packages/cli/src/policy/policy-cases.test.ts`; core
 // stays pure, so it reads no files). This file covers how issues are reported.
 const policy = {

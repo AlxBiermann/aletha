@@ -1,6 +1,6 @@
 node_modules/
 dist/
 coverage/
-.trellis/.cache/
+.aletha/.cache/
 .DS_Store
 .playwright-cli/

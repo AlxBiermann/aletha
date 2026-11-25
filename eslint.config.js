@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", ".trellis/evidence/**", ".omp/**", "tools/vendor/**"],
+    ignores: ["**/dist/**", ".aletha/evidence/**", ".omp/**", "tools/vendor/**"],
   },
   {
     linterOptions: {
@@ -33,7 +33,7 @@ export default tseslint.config(
     files: ["*.ts"],
     extends: [...tseslint.configs.recommended],
   },
-  // A branch prefix written into code drifts from `.trellis/policy.json` (#49, #86): string,
+  // A branch prefix written into code drifts from `.aletha/policy.json` (#49, #86): string,
   // template and regular expression literals (`/^agent\/(\d+)-/` was the original). Tests may name
   // branches. Each place gets the helpers that read the prefix there.
   ...[
@@ -43,7 +43,7 @@ export default tseslint.config(
     },
     {
       files: ["packages/**/*.ts"],
-      read: "parsePolicy, then issueFromBranch and branchPattern of @trellis/core",
+      read: "parsePolicy, then issueFromBranch and branchPattern of @aletha/core",
     },
     {
       files: [

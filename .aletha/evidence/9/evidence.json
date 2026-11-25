@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 9,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "update --init writes the two-violation baseline, which check accepts",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P1:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P1.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P2",
+      "claim": "check rejects a new violation and a count above a non-zero entry, naming file, rule and counts",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P2:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P2.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P3",
+      "claim": "check accepts the one-violation fixture; update drops the fixed entry",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P3:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P3.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P4",
+      "claim": "update refuses a grown count and leaves the baseline byte-identical",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P4:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P4.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P5",
+      "claim": "parse errors, an existing baseline on --init, invalid or missing baselines, invalid ESLint JSON and paths outside the working directory are rejected",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P5:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+14 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P5.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P6",
+      "claim": "real eslint -f json output (absolute paths, also through a symlink) gives repo-relative POSIX keys",
+      "command": "pnpm exec vitest run packages/cli/src/ratchet -t P6:",
+      "expectExit": 0,
+      "expectOutput": "^\\s+Tests\\s+2 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P6.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P7",
+      "claim": "verify-trellis drives the ratchet end to end",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "^drive ratchet: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P7.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    },
+    {
+      "id": "P8",
+      "claim": "format, lint, typecheck, test, boundaries and feature-map are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries,feature-map",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/9/P8.txt",
+      "sourceHash": "98a5382b9578fd27ea2fd72d7857e7844389fec5837e8596612549a992f4b771"
+    }
+  ]
+}

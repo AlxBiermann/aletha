@@ -1,5 +1,5 @@
 #!/bin/sh
-# Trellis pre-push: no direct push to main; every push that publishes commits must pass the gate.
+# Aletha pre-push: no direct push to main; every push that publishes commits must pass the gate.
 publishes=0
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then

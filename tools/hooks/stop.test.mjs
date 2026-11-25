@@ -16,17 +16,17 @@ import { BUNDLE } from "../promote.mjs";
 import { BUNDLE_TIMEOUT_MS, failClosed, readVerdict, render, stopHookActive } from "./stop.mjs";
 
 const BLOCK = { block: true, reason: "red\n\nnext" };
-const COMMAND = "`node tools/vendor/trellis.mjs hook stop --harness omp`";
+const COMMAND = "`node tools/vendor/aletha.mjs hook stop --harness omp`";
 const RESTORE =
-  "restore it with `git checkout origin/main -- tools/vendor/trellis.mjs` " +
+  "restore it with `git checkout origin/main -- tools/vendor/aletha.mjs` " +
   "(`pnpm promote --check` says whether it is the build of this checkout's source)";
 
 describe("BUNDLE_TIMEOUT_MS", () => {
   it("lies above the gate's budget and below both harnesses' hook timeouts", () => {
     const read = (file) => readFileSync(join(ROOT, file), "utf8");
-    const budget = JSON.parse(read(".trellis/gate.json")).budgetSeconds * 1000;
+    const budget = JSON.parse(read(".aletha/gate.json")).budgetSeconds * 1000;
     const claude = JSON.parse(read(".claude/settings.json")).hooks.Stop[0].hooks[0].timeout * 1000;
-    const omp = /timeout: ([\d_]+)/.exec(read(".omp/hooks/pre/trellis.ts"))[1];
+    const omp = /timeout: ([\d_]+)/.exec(read(".omp/hooks/pre/aletha.ts"))[1];
     expect(budget).toBeLessThan(BUNDLE_TIMEOUT_MS);
     expect(BUNDLE_TIMEOUT_MS).toBeLessThan(claude);
     expect(BUNDLE_TIMEOUT_MS).toBeLessThan(Number(omp.replaceAll("_", "")));
@@ -79,7 +79,7 @@ describe("readVerdict", () => {
     );
     expect(readVerdict({ code: 124, stdout: "", out: "✔ format\n✖ test" }).problem).toBe(
       `${COMMAND} did not finish within 170 s:\n✔ format\n✖ test\n` +
-        "find the check that hangs with `node tools/vendor/trellis.mjs gate run --changed`",
+        "find the check that hangs with `node tools/vendor/aletha.mjs gate run --changed`",
     );
   });
 });
@@ -120,7 +120,7 @@ describe("the launcher in a checkout", () => {
   /** A checkout with the launcher and, unless `bundle` is null, that source as its bundle. */
   function checkout(bundle) {
     if (root) rmSync(root, { recursive: true, force: true });
-    root = mkdtempSync(join(tmpdir(), "trellis-stop-"));
+    root = mkdtempSync(join(tmpdir(), "aletha-stop-"));
     const files = ["tools/hooks/stop.mjs", "tools/lib/bundle.mjs", "tools/lib/sh.mjs"];
     for (const file of [...files, "tools/promote.mjs"]) {
       mkdirSync(join(root, dirname(file)), { recursive: true });
@@ -174,7 +174,7 @@ describe("the launcher in a checkout", () => {
   it("holds a fresh stop when the bundle is missing, crashes or exits 0 without a verdict", () => {
     checkout(null);
     expect(JSON.parse(hook("omp", '{"stop_hook_active":false}')).reason).toContain(
-      `tools/vendor/trellis.mjs is missing; ${RESTORE}`,
+      `tools/vendor/aletha.mjs is missing; ${RESTORE}`,
     );
     checkout("throw new Error('bundle broke');");
     const reason = JSON.parse(hook("claude", "{}")).reason;

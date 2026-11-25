@@ -1,4 +1,4 @@
 {
   "schema": 1,
-  "checks": [{ "id": "feature-map", "use": "trellis/map-lint", "autofix": "true" }]
+  "checks": [{ "id": "feature-map", "use": "aletha/map-lint", "autofix": "true" }]
 }

@@ -60,7 +60,7 @@
     their parameters (required checks with `integration_id`, the `pull_request` parameters, the
     rest of the file), never asks for the bypass actors, and prints
     `ship: bypass actors not visible to the App token; checked by the owner with node tools/setup/github.mjs`;
-    as the shared login (or with `TRELLIS_IDENTITY=shared`) it also reads each ruleset the rules
+    as the shared login (or with `ALETHA_IDENTITY=shared`) it also reads each ruleset the rules
     come from, and a live bypass actor the file does not list is a difference. Otherwise, or when
     anything cannot be read, it prints and takes the human path with
     `ruleset on main differs from .github/ruleset-main.json: <problems>` or
@@ -88,7 +88,7 @@
     `delete_branch_on_merge`, squash commit title and message) and the Actions settings of the
     workflow token (`default_workflow_permissions`, `can_approve_pull_request_reviews`); every key
     is required and no other is allowed. `node tools/setup/github.mjs` (Stage 0, Node builtins;
-    later `trellis setup github`) reads the live state over REST with the caller's `gh` login
+    later `aletha setup github`) reads the live state over REST with the caller's `gh` login
     (`repos/{repo}`, `actions/permissions/workflow`, `rules/branches/main`, the rulesets) and
     prints one line per difference (`ruleset: …` from `tools/lib/ruleset.mjs`, plus each expected
     bypass actor missing live; `repository.<key>: …`, `actions.<key>: …`; hidden bypass actors

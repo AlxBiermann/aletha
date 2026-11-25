@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { CorrectionError, parseCorrectionQueue } from "@trellis/core";
+import { CorrectionError, parseCorrectionQueue } from "@aletha/core";
 import { CorrectFailure, NotInRepository, queueAt } from "./correct.ts";
 import type { Queue } from "./correct.ts";
 
@@ -59,7 +59,7 @@ function checkedQueue(file: string | undefined): Queue {
 }
 
 /**
- * `trellis correct check [--file <path>]`: prints the result line and returns 0, or prints each
+ * `aletha correct check [--file <path>]`: prints the result line and returns 0, or prints each
  * problem to stderr and returns 1. Never writes.
  */
 export function runCorrectCheck({ file }: { readonly file?: string | undefined }): number {

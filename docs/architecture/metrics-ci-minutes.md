@@ -26,7 +26,7 @@ compute part, and only the compute that ran on GitHub Actions. Tokens have no da
   appends `ci_minutes=<m>` and the line
   `ci minutes: <m> of <n> changes; <p> without their runs in the snapshot, <j> with a run without job data`;
   for a snapshot without any job data
-  ``not measured: ci_minutes (the snapshot holds no job data; write it again with `trellis metrics fetch`)``.
+  ``not measured: ci_minutes (the snapshot holds no job data; write it again with `aletha metrics fetch`)``.
 - **Summary**: `ci_minutes` sums every job of the snapshot that started in the window (by the UTC
   day of its `startedAt`), whatever its branch, event or workflow, so the compute of PRs that
   were never merged, of `main` and of scheduled runs is part of the cost; `ci_minutes_per_change`

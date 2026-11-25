@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { staleReason } from "@trellis/core";
+import { staleReason } from "@aletha/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { branchChangeKey } from "./change-key.ts";
 
@@ -44,7 +44,7 @@ const dirs: string[] = [];
 
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
@@ -92,7 +92,7 @@ function replace(path: string, at: number, row: string): void {
 
 /** A repo whose `main` holds `files` (path → content), on the ticket branch, nothing changed. */
 function repo(files: Record<string, string | Buffer>): void {
-  root = mkdtempSync(join(tmpdir(), "trellis-change-key-"));
+  root = mkdtempSync(join(tmpdir(), "aletha-change-key-"));
   dirs.push(root);
   gitOk("init", "-q", "-b", "main");
   for (const [path, content] of Object.entries(files)) write(path, content);

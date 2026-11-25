@@ -1,6 +1,6 @@
-import type { StopInput } from "@trellis/core";
+import type { StopInput } from "@aletha/core";
 
-/** The harnesses `trellis hook stop --harness` speaks to. */
+/** The harnesses `aletha hook stop --harness` speaks to. */
 export const HARNESSES = ["claude", "omp", "cursor", "codex"] as const;
 export type Harness = (typeof HARNESSES)[number];
 
@@ -85,7 +85,7 @@ const claude: StopCodec = {
 
 /**
  * omp, through the extension that calls the hook from its `session_stop` handler (in this repo
- * `.omp/hooks/pre/trellis.ts`, through its launcher `tools/hooks/stop.mjs --harness omp`):
+ * `.omp/hooks/pre/aletha.ts`, through its launcher `tools/hooks/stop.mjs --harness omp`):
  * `{"block":true,"reason":…}` or `{"block":false}`.
  */
 const omp: StopCodec = {

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 263,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The change key ignores unrelated edits in the same file and sees related ones",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/change-key.test.mjs -t \"branch change key\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P1.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    },
+    {
+      "id": "P2",
+      "claim": "The three collisions of 2026-11-22/23 come out as in the Goal's table",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/change-key.test.mjs -t \"collisions\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +3 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P2.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    },
+    {
+      "id": "P3",
+      "claim": "Review and evidence judge and write the same keys through the transition",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs tools/evidence.test.mjs tools/gate/checks/evidence.test.mjs -t \"branch change key\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P3.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    },
+    {
+      "id": "P4",
+      "claim": "An edit of main right above the branch's new table row makes the review stale",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/review.test.mjs -t \"adjacent edit\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +1 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P4.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    },
+    {
+      "id": "P5",
+      "claim": "Catch-up updates a PR whose shared file main changed elsewhere, and merges here otherwise",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket/catch-up.test.mjs tools/ticket/wait.test.mjs -t \"clean merge in a shared file\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P5.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/263/P6.txt",
+      "sourceHash": "ac8e141c7d27cd35e24c904ffb3140f6b4c4f362a662868d53b09588482809f3",
+      "changeHash": "2d80bed0e663762e811b8bdb0d7f902667a6a9757d27fe25e3bce3110ae9c0a1"
+    }
+  ]
+}

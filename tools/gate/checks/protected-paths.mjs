@@ -4,7 +4,7 @@
 // CLI: node tools/gate/checks/protected-paths.mjs --files-from <file> [-z]
 //   default: one path per line, trimmed, blank lines skipped (for hand use)
 //   -z: NUL-separated, each name verbatim (what CI passes; git allows a newline in a name)
-// The product command `trellis gate protected-paths` (packages/cli/src/gate) must give the same
+// The product command `aletha gate protected-paths` (packages/cli/src/gate) must give the same
 // output and exit code on the same input; fixtures/protected-paths/lists.json pins both, and
 // fixtures/protected-paths/agent-paths.json pins the verdicts of both `humanMergeFiles`.
 import { readFileSync } from "node:fs";

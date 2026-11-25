@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "issue": 4,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "map lint exits 0 on the repo's feature map",
+      "command": "node packages/cli/src/bin.ts map lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/4/P1.txt",
+      "sourceHash": "6ffb75dfddc0bfc56b9b40f3eb3dc047bf826a5caab79e42066e5c7df7703950"
+    },
+    {
+      "id": "P2",
+      "claim": "map lint on fixtures/feature-map/missing-section exits 1 and names the file and the missing section",
+      "command": "out=$(node packages/cli/src/bin.ts map lint fixtures/feature-map/missing-section 2>&1); code=$?; printf \"%s\\nexit %s\\n\" \"$out\" \"$code\"; printf \"%s\" \"$out\" | grep -q \"^fixtures/feature-map/missing-section/no-gotchas.md:[0-9]* missing section \\\"## Gotchas\\\"\" || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/4/P2.txt",
+      "sourceHash": "6ffb75dfddc0bfc56b9b40f3eb3dc047bf826a5caab79e42066e5c7df7703950"
+    },
+    {
+      "id": "P3",
+      "claim": "map lint on fixtures/feature-map/placeholder exits 1 and names the line of the placeholder",
+      "command": "out=$(node packages/cli/src/bin.ts map lint fixtures/feature-map/placeholder 2>&1); code=$?; printf \"%s\\nexit %s\\n\" \"$out\" \"$code\"; printf \"%s\" \"$out\" | grep -q \"^fixtures/feature-map/placeholder/todo.md:13 placeholder \\\"TODO\\\"\" || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/4/P3.txt",
+      "sourceHash": "6ffb75dfddc0bfc56b9b40f3eb3dc047bf826a5caab79e42066e5c7df7703950"
+    },
+    {
+      "id": "P4",
+      "claim": "map lint on fixtures/feature-map/bad-status exits 1 and names the key status",
+      "command": "out=$(node packages/cli/src/bin.ts map lint fixtures/feature-map/bad-status 2>&1); code=$?; printf \"%s\\nexit %s\\n\" \"$out\" \"$code\"; printf \"%s\" \"$out\" | grep -q \"^fixtures/feature-map/bad-status/bad-status.md:5 status: \" || exit 3; exit $code",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/4/P4.txt",
+      "sourceHash": "6ffb75dfddc0bfc56b9b40f3eb3dc047bf826a5caab79e42066e5c7df7703950"
+    },
+    {
+      "id": "P5",
+      "claim": "the verify-trellis drive of map-lint accepts the valid map and names each rejecting fixture's finding",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs map-lint",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/4/P5.txt",
+      "sourceHash": "6ffb75dfddc0bfc56b9b40f3eb3dc047bf826a5caab79e42066e5c7df7703950"
+    }
+  ]
+}

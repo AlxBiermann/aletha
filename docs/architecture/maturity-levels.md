@@ -10,12 +10,12 @@ Assumed, confirm in K-1. Derived from the PRD text; the PRD's level graphic is n
 | 3     | Parallel | revert rate ≤ 2 % over 30 days                                                    | auto-merge on a path allowlist, parallel agents |
 | 4     | Factory  | –                                                                                 | signal automations, release fuzzing             |
 
-- **Promotion:** Trellis proposes it once all criteria hold over the stated period; the tech lead
+- **Promotion:** Aletha proposes it once all criteria hold over the stated period; the tech lead
   confirms.
 - **Demotion:** back to level 2 when the revert rate over 30 days exceeds the threshold or the flake
   rate rises above 2 %. Auto-merge switches off immediately.
 - **Override:** admins only, recorded in the audit log, expires after 14 days. This repo records an
-  override as an entry of `overrides` in `.trellis/policy.json`: `rule` (what it overrides),
+  override as an entry of `overrides` in `.aletha/policy.json`: `rule` (what it overrides),
   `grantedBy`, `grantedAt`, `until`, `reason` and `see` (where the procedure that replaces the rule
   is written). Both policy readers (`parsePolicy` in `core/src/policy.ts` and Stage 0's
   `tools/lib/policy.mjs`, pinned together by `fixtures/policy/cases/`) refuse an entry without

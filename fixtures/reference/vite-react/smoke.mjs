@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const DIR = dirname(fileURLToPath(import.meta.url));
 const NAME = basename(DIR);
 const VITE = join(DIR, "node_modules/vite/bin/vite.js");
-const TITLE = "Trellis reference app";
+const TITLE = "Aletha reference app";
 const TIMEOUT_MS = 60_000;
 const POLL_MS = 250;
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "checks": [
-    { "id": "feature-map", "use": "trellis/map-lint", "phase": "static" },
+    { "id": "feature-map", "use": "aletha/map-lint", "phase": "static" },
     { "id": "later", "phase": "later", "run": "node -e \"process.exit(0)\"" }
   ]
 }

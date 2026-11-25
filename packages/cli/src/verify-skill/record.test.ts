@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { verifyRecordMapText, verifyRunRecordSchema } from "@trellis/core";
+import { verifyRecordMapText, verifyRunRecordSchema } from "@aletha/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -45,7 +45,7 @@ afterEach(() => {
 
 /** A temp folder with `verify-ok/` (the fixture skill with the passing driver) and `app/`. */
 function setup(skill = join(FIXTURES, "verify-ok")): string {
-  const parent = mkdtempSync(join(tmpdir(), "trellis-verify-record-test-"));
+  const parent = mkdtempSync(join(tmpdir(), "aletha-verify-record-test-"));
   temps.push(parent);
   cpSync(skill, join(parent, "verify-ok"), { recursive: true });
   cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
@@ -59,7 +59,7 @@ function write(parent: string, file: string, text: string): void {
   writeFileSync(path(parent, file), text);
 }
 
-/** Runs `trellis verify <args>` in `cwd`; the whole output, stdout then stderr. */
+/** Runs `aletha verify <args>` in `cwd`; the whole output, stdout then stderr. */
 function verify(cwd: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "verify", ...args], { cwd, encoding: "utf8" });
   return { code: result.status, out: result.stdout + result.stderr };
@@ -81,7 +81,7 @@ const statusLine = (parent: string): string | undefined =>
 let recorded = "";
 
 beforeAll(() => {
-  const parent = mkdtempSync(join(tmpdir(), "trellis-verify-record-test-"));
+  const parent = mkdtempSync(join(tmpdir(), "aletha-verify-record-test-"));
   cpSync(join(FIXTURES, "verify-ok"), join(parent, "verify-ok"), { recursive: true });
   cpSync(join(FIXTURES, "app"), join(parent, "app"), { recursive: true });
   write(parent, "drivers/counter.mjs", PASSING);
@@ -94,7 +94,7 @@ afterAll(() => {
   rmSync(recorded, { recursive: true, force: true });
 });
 
-describe("trellis verify drive --record", () => {
+describe("aletha verify drive --record", () => {
   it("after a pass writes the record and sets only the map's status and last_verified", () => {
     const parent = setup();
     const before = read(parent, MAP);
@@ -111,7 +111,7 @@ describe("trellis verify drive --record", () => {
       feature: "counter",
       verdict: "ok",
       date: record.date,
-      trellis: packageJson.version,
+      aletha: packageJson.version,
       files: {
         "app.mjs": sha256(readFileSync(path(parent, "app.mjs"))),
         "drivers/counter.mjs": sha256(PASSING),
@@ -199,7 +199,7 @@ function lintChanged(change: (parent: string) => void) {
 
 const refusal = (reason: string): string =>
   [
-    `verify-ok/${MAP}:5 status verified without a recorded passing run of these files (${reason}); run trellis verify drive counter --record`,
+    `verify-ok/${MAP}:5 status verified without a recorded passing run of these files (${reason}); run aletha verify drive counter --record`,
     "verify lint: 1 finding(s) in verify-ok",
     "",
   ].join("\n");
@@ -208,7 +208,7 @@ const editRecord = (parent: string, change: Record<string, unknown>): void => {
   write(parent, RECORD, JSON.stringify({ ...JSON.parse(read(parent, RECORD)), ...change }));
 };
 
-describe("trellis verify lint: a verified map needs its recorded passing run", () => {
+describe("aletha verify lint: a verified map needs its recorded passing run", () => {
   it("refuses a hand-set verified without a record, and list shows it unrecorded", () => {
     const parent = setup();
     write(parent, MAP, read(parent, MAP).replace("status: draft", "status: verified"));
@@ -280,7 +280,7 @@ describe("trellis verify lint: a verified map needs its recorded passing run", (
     });
     expect(verify(parent, "lint", "verify-ok", "--require-verified")).toEqual({
       code: 1,
-      out: "verify lint: verify-ok is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: counter)\n",
+      out: "verify lint: verify-ok is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: counter)\n",
     });
   });
 

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "issue": 226,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The rule's case table: refused and accepted proof commands",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/proof-command.test.mjs",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/226/P1.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    },
+    {
+      "id": "P2",
+      "claim": "Capture refuses a whole-gate proof before it runs, writes nothing and names pnpm gate --phase static",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"probe\" -- pnpm gate; code=$?; test ! -e .trellis/evidence/999 || exit 9; exit $code'",
+      "expectExit": 1,
+      "expectOutput": "pnpm gate --phase static",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/226/P2.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    },
+    {
+      "id": "P3",
+      "claim": "Capture accepts a gate subset without test",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"probe\" -- pnpm gate --only format && test -f .trellis/evidence/999/evidence.json'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/226/P3.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    },
+    {
+      "id": "P4",
+      "claim": "Template, skills, main-red body and AGENTS.md name the static gate",
+      "command": "for f in .github/ISSUE_TEMPLATE/ticket.md .agents/skills/work-ticket/SKILL.md .agents/skills/groom-ticket/SKILL.md .github/workflows/gate.yml AGENTS.md; do grep -q 'pnpm gate --phase static' \"$f\" || { echo \"missing in $f\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/226/P4.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    },
+    {
+      "id": "P5",
+      "claim": "work-ticket no longer asks for a whole-gate proof",
+      "command": "grep -n 'runs the whole .pnpm gate.' .agents/skills/work-ticket/SKILL.md",
+      "expectExit": 1,
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/226/P5.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    },
+    {
+      "id": "P6",
+      "claim": "The branch's static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/226/P6.txt",
+      "sourceHash": "9374406997ccf00b2464f91c1cbd7225a4be0fbc299e3330606a34e04351515c",
+      "changeHash": "1a810c41014c48d48dfb129ca0a7311d4bb0f3e098b1334397f3c163eb6a438b"
+    }
+  ]
+}

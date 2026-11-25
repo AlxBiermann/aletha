@@ -10,11 +10,11 @@ export const DEFAULT_STOP_ROUNDS = 3;
 export const MAX_STOP_ROUNDS = 8;
 
 /** The loop guard's state file, relative to the git work tree's top level (git-ignored). */
-export const STOP_STATE_PATH = ".trellis/.cache/stop-state.json";
+export const STOP_STATE_PATH = ".aletha/.cache/stop-state.json";
 
 /** The marker that lets the session of ticket `issue` stop: a human decision is pending. */
 export function blockedMarkerPath(issue: number): string {
-  return `.trellis/.cache/blocked-${String(issue)}`;
+  return `.aletha/.cache/blocked-${String(issue)}`;
 }
 
 /** A `{name}` in a `stop` text: a placeholder it may hold, or a misspelt one the schema refuses. */
@@ -45,7 +45,7 @@ function stopText(placeholders: readonly string[]) {
 const ROUNDS = `must be a whole number from 1 to ${String(MAX_STOP_ROUNDS)}`;
 
 /**
- * `stop` of `.trellis/gate.json`: what `trellis hook stop` says after a red gate of a ticket branch
+ * `stop` of `.aletha/gate.json`: what `aletha hook stop` says after a red gate of a ticket branch
  * and how many rounds it gives. `next`: the next step of every round but the last (`{issue}`).
  * `rounds`: the blocks in a row a session gets, 1 to 8. `handoff`: the last round's step, which
  * tells the agent to stop fixing and hand over (`{issue}`, `{rounds}`).

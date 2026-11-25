@@ -5,7 +5,7 @@ import { BASE_REF } from "./bundle.mjs";
 import { changedFiles } from "./git.mjs";
 import { ROOT, run } from "./sh.mjs";
 
-const EXCLUDED_PREFIX = ".trellis/evidence/";
+const EXCLUDED_PREFIX = ".aletha/evidence/";
 const OID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 /** Paths per `git hash-object` call, well below any argument-length limit. */
 const HASH_BATCH = 200;
@@ -31,7 +31,7 @@ function entryKind(path) {
 
 /**
  * The whole-tree hash, a run's `sourceHash`: sha256 over `path\0oid\n` for every tracked or
- * untracked-but-not-ignored file that exists, excluding `.trellis/evidence/**`, sorted by path.
+ * untracked-but-not-ignored file that exists, excluding `.aletha/evidence/**`, sorted by path.
  * `oid` is the git blob id of the file as git would store it (filters applied); for symlinks, the
  * blob id of the link target. Still written and format-checked, but no Stage 0 check compares it:
  * a run is current by its `changeHash` (`branchKeys` of `tools/lib/change-key.mjs`, #155, #263).
@@ -142,14 +142,14 @@ export function worktreeObjects(paths, root = ROOT, how = { options: [], write: 
   return objects;
 }
 
-/** `paths` without `.trellis/evidence/`, which no key covers. Pure. */
+/** `paths` without `.aletha/evidence/`, which no key covers. Pure. */
 export function keyedFiles(paths) {
   return paths.filter((path) => !path.startsWith(EXCLUDED_PREFIX));
 }
 
 /**
  * The files the branch at `root` changes: every file changed since the merge base with origin/main
- * (`changedFiles`: committed, uncommitted and untracked), minus `.trellis/evidence/`.
+ * (`changedFiles`: committed, uncommitted and untracked), minus `.aletha/evidence/`.
  */
 export function branchFiles(root = ROOT) {
   return keyedFiles(changedFiles(BASE_REF, root));

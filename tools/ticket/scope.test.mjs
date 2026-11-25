@@ -40,10 +40,10 @@ describe("parseScope", () => {
   });
 
   it("reads a shared: bullet and strips the marker from the note", () => {
-    const { entries, errors } = parseScope("- `.trellis/baseline.json` shared: only lowered");
+    const { entries, errors } = parseScope("- `.aletha/baseline.json` shared: only lowered");
     expect(errors).toEqual([]);
     expect(entries).toEqual([
-      { glob: ".trellis/baseline.json", shared: true, note: "only lowered" },
+      { glob: ".aletha/baseline.json", shared: true, note: "only lowered" },
     ]);
   });
 
@@ -200,7 +200,7 @@ describe("scopeOverlap", () => {
     ["docs/**", "docs/architecture.md", true],
     ["tools/ticket/*.mjs", "tools/ticket/scope.test.mjs", true],
     ["packages/core/src/policy*", "packages/core/src/policy-paths.ts", true],
-    ["**/scripts/**", ".agents/skills/verify-trellis/scripts/drive.mjs", true],
+    ["**/scripts/**", ".agents/skills/verify-aletha/scripts/drive.mjs", true],
     ["Tools/x.mjs", "tools/**", true],
     ["tools/*/scope.mjs", "tools/ticket/*.mjs", true],
     ["src/*-a.ts", "src/b-*.ts", true],

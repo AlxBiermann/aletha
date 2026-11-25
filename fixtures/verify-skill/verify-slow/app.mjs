@@ -1,6 +1,6 @@
 // The app entry of the verify-slow fixture skill: its launch waits for a ready line the app's
 // server never prints, so every drive fails in `launch` when the wait of 3 seconds is over (or
-// earlier at the run's `--timeout`). Node builtins only, nothing from Trellis.
+// earlier at the run's `--timeout`). Node builtins only, nothing from Aletha.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 

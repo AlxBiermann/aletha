@@ -8,7 +8,7 @@
       "command": "node dial.mjs",
       "expectExit": 0,
       "exitCode": 0,
-      "transcript": ".trellis/evidence/4/P1.txt",
+      "transcript": ".aletha/evidence/4/P1.txt",
       "sourceHash": "4444444444444444444444444444444444444444444444444444444444444444",
       "artifacts": [{ "kind": "screenshot", "path": "media/dial.png" }]
     }

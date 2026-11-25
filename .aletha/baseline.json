@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "counts": {
+    "packages/cli/src/evidence/args.ts": {
+      "complexity": 1
+    },
+    "packages/cli/src/gate/protected-paths.ts": {
+      "complexity": 1
+    },
+    "packages/cli/src/ratchet/ratchet.ts": {
+      "complexity": 1
+    },
+    "packages/core/src/baseline.ts": {
+      "complexity": 1
+    },
+    "packages/core/src/correction-collect.ts": {
+      "complexity": 1,
+      "max-depth": 1
+    },
+    "packages/core/src/feature-map.ts": {
+      "complexity": 1
+    },
+    "packages/core/src/policy-paths.ts": {
+      "complexity": 1
+    },
+    "tools/evidence.mjs": {
+      "complexity": 1
+    },
+    "tools/gate/checks/actions-pinned.mjs": {
+      "complexity": 4,
+      "max-depth": 1
+    },
+    "tools/gate/checks/agents-md.mjs": {
+      "complexity": 1
+    },
+    "tools/gate/checks/corrections.mjs": {
+      "complexity": 1
+    },
+    "tools/gate/checks/protected-paths.mjs": {
+      "max-depth": 1
+    },
+    "tools/gate/checks/skills.mjs": {
+      "complexity": 1
+    },
+    "tools/gate/run.mjs": {
+      "complexity": 1
+    },
+    "tools/hooks/command-guard.mjs": {
+      "complexity": 6,
+      "max-depth": 9,
+      "max-lines": 1,
+      "max-lines-per-function": 1
+    },
+    "tools/identity/token-file.test.mjs": {
+      "aletha/no-imperative-timers": 1
+    },
+    "tools/lib/evidence-bundle.mjs": {
+      "complexity": 2
+    },
+    "tools/lib/glob.mjs": {
+      "complexity": 1
+    },
+    "tools/lib/sh.mjs": {
+      "complexity": 1
+    },
+    "tools/review.mjs": {
+      "complexity": 2
+    },
+    "tools/ticket/body.mjs": {
+      "complexity": 2
+    },
+    "tools/ticket/github.mjs": {
+      "max-depth": 1
+    }
+  },
+  "cleared": ["max-params"]
+}

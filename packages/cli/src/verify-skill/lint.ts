@@ -1,5 +1,5 @@
-import { lintVerifySkill } from "@trellis/core";
-import type { VerifyRecordsLint, VerifySkillLint } from "@trellis/core";
+import { lintVerifySkill } from "@aletha/core";
+import type { VerifyRecordsLint, VerifySkillLint } from "@aletha/core";
 import { Command } from "commander";
 import { checkRecords } from "./record.ts";
 import { readSkillDir } from "./skill-dir.ts";
@@ -19,7 +19,7 @@ function shown(dir: string): string {
 
 /**
  * Reads the skill folder `dir` and checks it against the verify-skill contract without running any
- * of its code; the entry point for every `trellis verify` command that needs a valid skill.
+ * of its code; the entry point for every `aletha verify` command that needs a valid skill.
  */
 export function loadVerifySkill(dir: string): LoadedVerifySkill {
   try {
@@ -58,7 +58,7 @@ function lintSkill(dir: string, options: LintOptions): number {
   if (options.requireVerified === true && verified === 0) {
     const ids = features.map(({ id }) => id).join(", ");
     console.error(
-      `verify lint: ${name} is a draft: no feature has a recorded passing run; run trellis verify drive <feature> --record (features: ${ids})`,
+      `verify lint: ${name} is a draft: no feature has a recorded passing run; run aletha verify drive <feature> --record (features: ${ids})`,
     );
     return 1;
   }
@@ -67,7 +67,7 @@ function lintSkill(dir: string, options: LintOptions): number {
   return 0;
 }
 
-/** `trellis verify lint <skill-dir> [--require-verified]`. */
+/** `aletha verify lint <skill-dir> [--require-verified]`. */
 export function lintCommand(): Command {
   return new Command("lint")
     .description(

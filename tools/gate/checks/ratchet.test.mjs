@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function tempDir() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-ratchet-check-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-ratchet-check-"));
   dirs.push(dir);
   return dir;
 }
@@ -147,7 +147,7 @@ describe("ratchet (Stage 1, promoted bundle)", () => {
       "tools/a.test.mjs": COMPLEX,
       "packages/x/src/a.ts": SIMPLE,
       "packages/x/src/a.test.ts": COMPLEX,
-      "tools/vendor/trellis.mjs": COMPLEX,
+      "tools/vendor/aletha.mjs": COMPLEX,
     };
     expect(check(judged({ files }))).toEqual({ status: "pass" });
   });
@@ -273,7 +273,7 @@ describe("ratchet.mjs update", () => {
 describe("ratchet: the node preset from the judge's plugin bundle", () => {
   const TIMER = "export const later = () => setTimeout(() => undefined, 10);\n";
   const THROWS = 'throw new Error("judged plugin executed");\n';
-  const timerBaseline = baselineWith({ "tools/a.mjs": { "trellis/no-imperative-timers": 1 } });
+  const timerBaseline = baselineWith({ "tools/a.mjs": { "aletha/no-imperative-timers": 1 } });
   const changeConfig = (root) => appendFileSync(join(root, RATCHET_CONFIG), "// changed\n");
 
   it("plugin bundle: a new timer is red with the rule's message and fix", () => {
@@ -282,11 +282,11 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     const result = check(root);
     expect(result.status).toBe("fail");
     expect(result.output).toMatch(
-      /^tools\/a\.mjs: trellis\/no-imperative-timers 1 > 0 allowed\n {2}tools\/a\.mjs:1:\d+ .*`setTimeout`.*Fix: /m,
+      /^tools\/a\.mjs: aletha\/no-imperative-timers 1 > 0 allowed\n {2}tools\/a\.mjs:1:\d+ .*`setTimeout`.*Fix: /m,
     );
   });
 
-  it("plugin bundle: trellis/no-comments stays off", () => {
+  it("plugin bundle: aletha/no-comments stays off", () => {
     const files = { "tools/a.mjs": `// a comment\n/** a doc comment */\n${SIMPLE}` };
     expect(check(judged({ files }))).toEqual({ status: "pass" });
   });
@@ -321,7 +321,7 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     const result = check(root);
     expect(result.status).toBe("fail");
     expect(result.output).toContain(
-      `tools/a.mjs: trellis/no-imperative-timers 1 > 0 allowed on ${BASE_REF}\n`,
+      `tools/a.mjs: aletha/no-imperative-timers 1 > 0 allowed on ${BASE_REF}\n`,
     );
     expect(result.output).toContain("is admitted only with `--admit-new-rules`");
   });
@@ -333,7 +333,7 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     expect(main(["update"], root)).toBe(0);
     expect(log.mock.calls.join("\n")).toContain(
-      "admitted: trellis/no-imperative-timers 1 count(s) in 1 file(s)",
+      "admitted: aletha/no-imperative-timers 1 count(s) in 1 file(s)",
     );
     expect(JSON.parse(readFileSync(join(root, BASELINE), "utf8"))).toEqual(
       JSON.parse(timerBaseline),
@@ -342,7 +342,7 @@ describe("ratchet: the node preset from the judge's plugin bundle", () => {
     log.mockClear();
     expect(main(["update"], root)).toBe(1);
     expect(log.mock.calls.join("\n")).toContain(
-      "no new rule: every rule in <eslint json> is known to .trellis/baseline.json",
+      "no new rule: every rule in <eslint json> is known to .aletha/baseline.json",
     );
   });
 

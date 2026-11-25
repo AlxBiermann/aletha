@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 229,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The evidence check refuses a stored suite-running run naming id and pnpm gate --phase static, accepts a static gate, a with-copy gate and an expected failure, and judges only the branch's record",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/gate/checks/evidence.test.mjs -t \"suite-running proof\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/229/P1.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    },
+    {
+      "id": "P2",
+      "claim": "The real gate refuses a record whose run was edited to pnpm gate, naming P1 and pnpm gate --phase static",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"probe\" -- true >/dev/null && node -e \"const fs = require(\\\"node:fs\\\"); const f = \\\".trellis/evidence/999/evidence.json\\\"; const b = JSON.parse(fs.readFileSync(f, \\\"utf8\\\")); b.runs[0].command = \\\"pnpm gate\\\"; fs.writeFileSync(f, JSON.stringify(b, null, 2))\" && pnpm gate --only evidence'",
+      "expectExit": 1,
+      "expectOutput": "P1: .*pnpm gate --phase static",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/229/P2.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    },
+    {
+      "id": "P3",
+      "claim": "rerun --check and rerun refuse a bundle edited to pnpm gate before any proof executes, naming the run id and pnpm gate --phase static",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/evidence.test.mjs -t \"suite-running proof\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/229/P3.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    },
+    {
+      "id": "P4",
+      "claim": "Older records exist that the rule refuses",
+      "command": "node --input-type=module -e 'import { existsSync, readdirSync, readFileSync } from \"node:fs\"; import { proofRefusal } from \"./tools/lib/proof-command.mjs\"; const file = (d) => \".trellis/evidence/\" + d + \"/evidence.json\"; const all = readdirSync(\".trellis/evidence\").filter((d) => existsSync(file(d))); const refused = all.filter((d) => JSON.parse(readFileSync(file(d), \"utf8\")).runs.some((r) => proofRefusal(r.command, r.expectExit) !== null)); console.log(\"records with a run the rule refuses: \" + refused.length + \" of \" + all.length); process.exit(refused.length > 0 ? 0 : 1)'",
+      "expectExit": 0,
+      "expectOutput": "refuses: [1-9][0-9]* of [0-9]+",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/229/P4.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    },
+    {
+      "id": "P5",
+      "claim": "In a copy of this tree on a ticket branch, with all older records, the evidence check is green",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs --git -- 'node tools/evidence.mjs run P1 \"probe\" -- true >/dev/null && pnpm gate --only evidence'",
+      "expectExit": 0,
+      "expectOutput": "^✔ evidence$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/229/P5.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/229/P6.txt",
+      "sourceHash": "882cb5efa8cf1f0482079378de149f84a6eda415fbec22a39143e11efa68cdcc",
+      "changeHash": "b128495816ed6872c49015ecdc2470312f97652597e81b4bb49aaae147960df3"
+    }
+  ]
+}

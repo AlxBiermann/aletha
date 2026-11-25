@@ -86,7 +86,7 @@ const LINES = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
 
 /** A fresh world: main with `a.txt` and `docs.txt`, the ticket branch changing line 1 of `a.txt`, pushed. */
 function world() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-catch-up-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-catch-up-"));
   const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   const origin = join(dir, "origin.git");
   git(dir, "init", "-q", "--bare", "-b", "main", origin);
@@ -194,7 +194,7 @@ function thrown(fn) {
 let w;
 beforeEach(() => {
   for (const key of Object.keys(process.env)) {
-    if (/^(GIT|GH|TRELLIS)_/.test(key)) vi.stubEnv(key, undefined);
+    if (/^(GIT|GH|ALETHA)_/.test(key)) vi.stubEnv(key, undefined);
   }
   vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");

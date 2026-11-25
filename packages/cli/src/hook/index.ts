@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@trellis/core";
+import { DEFAULT_BASE, GATE_CONFIG_PATH } from "@aletha/core";
 import { Command, Option } from "commander";
 import { HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
@@ -24,7 +24,7 @@ interface StopFlags {
 }
 
 /**
- * `trellis hook stop --harness claude|omp|cursor|codex [--config <path>] [--base <ref>]`: the stop
+ * `aletha hook stop --harness claude|omp|cursor|codex [--config <path>] [--base <ref>]`: the stop
  * gate a harness calls when a session wants to end. Exit 0; the verdict is on stdout in the
  * harness's format. A missing or unknown `--harness` is a usage error (exit 1): no verdict can be
  * rendered.

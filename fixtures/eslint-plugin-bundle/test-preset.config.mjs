@@ -6,9 +6,9 @@
 // `eslint-plugin-bundle` driver and by
 // `pnpm exec eslint --config fixtures/eslint-plugin-bundle/test-preset.config.mjs <file>`.
 import tseslint from "typescript-eslint";
-import trellis from "../../tools/vendor/eslint-plugin.mjs";
+import aletha from "../../tools/vendor/eslint-plugin.mjs";
 
 export default [
   { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
-  trellis.configs.test,
+  aletha.configs.test,
 ];

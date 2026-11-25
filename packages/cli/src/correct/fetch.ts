@@ -1,4 +1,4 @@
-// `trellis correct fetch`: the pull requests of a GitHub repository with their reviews and review
+// `aletha correct fetch`: the pull requests of a GitHub repository with their reviews and review
 // threads, as links and metadata, into a git-ignored snapshot that `collect --github` (#298) is to
 // read offline. Talks to GitHub only through `../github/`.
 import { spawnSync } from "node:child_process";
@@ -22,20 +22,20 @@ import {
   parseReviewsPage,
   parseThreadsPage,
   serializeCorrectionSnapshot,
-} from "@trellis/core";
+} from "@aletha/core";
 import type {
   CollectedPull,
   CorrectionPullsPage,
   CorrectionSnapshot,
   PagedPull,
-} from "@trellis/core";
+} from "@aletha/core";
 import { GithubApi, GithubFailure, RateLimited, githubToken } from "../github/index.ts";
 import type { FetchFn, GithubCaller } from "../github/index.ts";
 
 /** The client's settings for this command: what its messages start with, the access it needs. */
 const CALLER: GithubCaller = {
   command: "correct fetch",
-  userAgent: "trellis-correct-fetch",
+  userAgent: "aletha-correct-fetch",
   access:
     "the token needs read access to Pull requests and Contents (in a workflow: `permissions: { contents: read, pull-requests: read }`)",
 };
@@ -258,7 +258,7 @@ function defaultContext(): CorrectFetchContext {
 }
 
 /**
- * `trellis correct fetch`: writes the snapshot and prints its counts; a refusal goes to `error`,
+ * `aletha correct fetch`: writes the snapshot and prints its counts; a refusal goes to `error`,
  * with the token blanked out. Returns the exit code.
  */
 export async function runCorrectFetch(

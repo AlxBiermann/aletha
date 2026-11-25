@@ -6,9 +6,9 @@ What no tool tells you, by the step of `SKILL.md` where it bites.
 
 - `## Scope` is a list of bullets, one backticked glob each plus an optional note. List every file
   the goal needs: tests, fixtures, drivers, and each feature map under
-  `.agents/skills/verify-trellis/features/` whose `covers` match a file you change. Such a map
+  `.agents/skills/verify-aletha/features/` whose `covers` match a file you change. Such a map
   changes with that file even when the ticket forgets it: update it, drive the feature again
-  (`node .agents/skills/verify-trellis/scripts/drive.mjs <feature>`) and set `last_verified`;
+  (`node .agents/skills/verify-aletha/scripts/drive.mjs <feature>`) and set `last_verified`;
   `gate:map-drift` fails until you do.
 - List nothing as a precaution: while your ticket is in flight, `start` refuses every ticket whose
   Scope overlaps yours, for hours when your PR waits for the owner. Drop a line for a file you will
@@ -42,7 +42,7 @@ whoever gave you the ticket.
 - A proof runs with colour off, `CI=1` and no GitHub token, and again in CI without one, so it must
   not need the network: no `gh`, no `rg` (use `grep`). A proof that writes files or needs its own
   git branch runs in a scratch copy:
-  `node .agents/skills/verify-trellis/scripts/with-copy.mjs [--git] -- '<command>'`, never in a
+  `node .agents/skills/verify-aletha/scripts/with-copy.mjs [--git] -- '<command>'`, never in a
   copy you build by hand (a `pnpm` command there rewrites this repo's install, #102).
 - Several words after `--` are quoted and joined; a single argument is run by bash as written. Pass
   a compound command (`&&`, `|`, `$`, quotes) as one argument; when it holds single quotes, through
@@ -64,7 +64,7 @@ whoever gave you the ticket.
 
 ## Ship
 
-- `.trellis/evidence/<N>/` may be committed with your work or left to `ship`, which commits what is
+- `.aletha/evidence/<N>/` may be committed with your work or left to `ship`, which commits what is
   left as `chore(evidence): #<N>`. A proof that changes any other file makes `ship` refuse.
 - `ship` merges `origin/main` first and stops on a conflict: resolve it by hand, keeping both
   sides' content in shared files, commit the merge, do a re-review round (`review-pr` skill: the

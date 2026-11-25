@@ -8,7 +8,7 @@
       "command": "node widget.mjs",
       "expectExit": 0,
       "exitCode": 0,
-      "transcript": ".trellis/evidence/1/P1.txt",
+      "transcript": ".aletha/evidence/1/P1.txt",
       "sourceHash": "1111111111111111111111111111111111111111111111111111111111111111"
     },
     {
@@ -17,7 +17,7 @@
       "command": "node widget.mjs --bad",
       "expectExit": 1,
       "exitCode": 1,
-      "transcript": ".trellis/evidence/1/P2.txt",
+      "transcript": ".aletha/evidence/1/P2.txt",
       "sourceHash": "1111111111111111111111111111111111111111111111111111111111111111"
     }
   ]

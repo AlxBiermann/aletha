@@ -455,8 +455,8 @@ export function keepCurrentSetup(ctx, ops) {
   const codeOwner = policy.codeOwner;
   if (typeof codeOwner !== "string" || codeOwner === "") {
     throw new Refusal(
-      "keep-current acts only on the code owner's approvals, and .trellis/policy.json names no codeOwner",
-      "set codeOwner in .trellis/policy.json",
+      "keep-current acts only on the code owner's approvals, and .aletha/policy.json names no codeOwner",
+      "set codeOwner in .aletha/policy.json",
     );
   }
   const facts = announceIdentity("keep-current", ctx.identity, ops.say);

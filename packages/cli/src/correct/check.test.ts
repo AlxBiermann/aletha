@@ -15,12 +15,12 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkQueueFile } from "./check.ts";
 
-// `trellis correct check` must give Stage 0's verdict and words on every shared case of
+// `aletha correct check` must give Stage 0's verdict and words on every shared case of
 // `fixtures/corrections/cases.json`: the gate check `corrections` still runs Stage 0, and #397
-// swaps it for this command. Both run each case on a queue file `.trellis/corrections.jsonl`.
+// swaps it for this command. Both run each case on a queue file `.aletha/corrections.jsonl`.
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
-const QUEUE = ".trellis/corrections.jsonl";
+const QUEUE = ".aletha/corrections.jsonl";
 const STAGE0 = join(REPO_ROOT, "tools/gate/checks/corrections.mjs");
 
 interface LineCase {
@@ -52,7 +52,7 @@ afterEach(() => {
 
 /** A fresh temp dir (symlinks resolved, so git's `--show-toplevel` equals it). */
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-correct-check-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-correct-check-")));
   temps.push(dir);
   return dir;
 }
@@ -131,9 +131,9 @@ describe("correct check: the shared cases", () => {
 });
 
 /** Every refusal Stage 0's check has: a whole-queue one, then one per queue line. */
-const AT_LINE = String.raw`^\.trellis/corrections\.jsonl:\d+: `;
+const AT_LINE = String.raw`^\.aletha/corrections\.jsonl:\d+: `;
 const REFUSALS: readonly RegExp[] = [
-  /^\.trellis\/corrections\.jsonl is missing; create it empty$/,
+  /^\.aletha\/corrections\.jsonl is missing; create it empty$/,
   ...[
     String.raw`"date" must be a YYYY-MM-DD date`,
     String.raw`"class" must be kebab-case \(a-z, 0-9, -\)`,
@@ -267,7 +267,7 @@ describe("correct check: which queue the command reads", () => {
     const dir = repoWithQueue(null);
     const stderr = cases.missing.output.map((output) => `${output}\n`).join("");
     expect(check(dir)).toEqual({ code: 1, stdout: "", stderr });
-    expect(existsSync(join(dir, ".trellis"))).toBe(false);
+    expect(existsSync(join(dir, ".aletha"))).toBe(false);
   });
 
   it("correct check --file reads and names the queue as given, from the working directory", () => {
@@ -296,7 +296,7 @@ describe("correct check: which queue the command reads", () => {
     mkdirSync(join(dir, QUEUE), { recursive: true });
     const result = check(dir);
     expect(result.code).toBe(1);
-    expect(result.stderr).toMatch(/^correct check: cannot read \.trellis\/corrections\.jsonl: /);
+    expect(result.stderr).toMatch(/^correct check: cannot read \.aletha\/corrections\.jsonl: /);
   });
 
   it("correct check refuses when git cannot run, instead of reading the working directory", () => {

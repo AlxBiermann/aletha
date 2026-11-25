@@ -54,12 +54,12 @@ describe("repo policy", () => {
 
 describe("loadPolicy", () => {
   it("loads and validates the file under a root", () => {
-    const root = mkdtempSync(join(tmpdir(), "trellis-policy-"));
+    const root = mkdtempSync(join(tmpdir(), "aletha-policy-"));
     tempDirs.push(root);
-    mkdirSync(join(root, ".trellis"));
-    copyFileSync(join(CASES, "valid/native-squash.json"), join(root, ".trellis/policy.json"));
+    mkdirSync(join(root, ".aletha"));
+    copyFileSync(join(CASES, "valid/native-squash.json"), join(root, ".aletha/policy.json"));
     expect(loadPolicy(root).board.number).toBe(1);
-    writeFileSync(join(root, ".trellis/policy.json"), "{");
+    writeFileSync(join(root, ".aletha/policy.json"), "{");
     expect(() => loadPolicy(root)).toThrow("invalid JSON");
   });
 

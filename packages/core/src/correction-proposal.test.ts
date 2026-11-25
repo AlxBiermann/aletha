@@ -241,13 +241,11 @@ describe("squashMergeOf", () => {
 describe("squashCloseProblem", () => {
   const merge = { number: 7, merge: "c2", message: "feat: two (#7)\n\nCloses #5\n\nmore\n" };
   const record = (ticket: number) =>
-    `https://github.com/acme/widgets/blob/${SHA}/.trellis/evidence/${String(ticket)}/review.json#finding-1`;
+    `https://github.com/acme/widgets/blob/${SHA}/.aletha/evidence/${String(ticket)}/review.json#finding-1`;
 
   it("ties a review record finding to the squash merge that closes its ticket", () => {
     expect(squashCloseProblem(merge, record(5))).toBeNull();
-    expect(
-      squashCloseProblem(merge, `${SHA}:.trellis/evidence/5/review.json#finding-2`),
-    ).toBeNull();
+    expect(squashCloseProblem(merge, `${SHA}:.aletha/evidence/5/review.json#finding-2`)).toBeNull();
   });
 
   it("refuses a squash merge that closes another ticket than the review record's", () => {

@@ -42,12 +42,12 @@ const NO_CONFIG = "/nonexistent/agent-app.json";
 const OWNER_SECRET = "owner-secret-value";
 const APP_SECRET = "stub-installation-value";
 const NODE = process.execPath;
-const IDENTITY = { login: "trellis-test[bot]", id: 4242 };
-const BOT_EMAIL = "4242+trellis-test[bot]@users.noreply.github.com";
+const IDENTITY = { login: "aletha-test[bot]", id: 4242 };
+const BOT_EMAIL = "4242+aletha-test[bot]@users.noreply.github.com";
 
 let scratch;
 beforeAll(() => {
-  scratch = mkdtempSync(join(tmpdir(), "trellis-agent-session-"));
+  scratch = mkdtempSync(join(tmpdir(), "aletha-agent-session-"));
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -105,8 +105,8 @@ function checkout(name, url) {
   const root = dir(name);
   git(["init", "-q", root]);
   git(["remote", "add", "origin", url], { cwd: root });
-  mkdirSync(join(root, ".trellis"), { recursive: true });
-  copyFileSync(join(ROOT, ".trellis", "policy.json"), join(root, ".trellis", "policy.json"));
+  mkdirSync(join(root, ".aletha"), { recursive: true });
+  copyFileSync(join(ROOT, ".aletha", "policy.json"), join(root, ".aletha", "policy.json"));
   return root;
 }
 
@@ -116,7 +116,7 @@ function collector() {
 }
 
 describe("sessionEnv", () => {
-  const root = "/work/trellis";
+  const root = "/work/aletha";
   const bin = join(root, BIN_DIR);
   const origin = "https://github.com/o/r.git";
   const env = sessionEnv({
@@ -140,12 +140,12 @@ describe("sessionEnv", () => {
     home: "/home/a",
     identity: IDENTITY,
     gh: "/opt/homebrew/bin/gh",
-    config: "/home/a/.config/trellis/agent-app.json",
+    config: "/home/a/.config/aletha/agent-app.json",
     headerUrls: [origin],
     node: "/usr/local/bin/node",
   });
   const helper =
-    "!'/usr/local/bin/node' '/work/trellis/tools/identity/app-token.mjs' git-credential";
+    "!'/usr/local/bin/node' '/work/aletha/tools/identity/app-token.mjs' git-credential";
 
   it("puts the wrapper directory first on PATH, once, without empty entries", () => {
     expect(env.PATH.split(delimiter)).toEqual([bin, "/usr/bin", "/bin"]);
@@ -164,15 +164,15 @@ describe("sessionEnv", () => {
       HOME: "/home/a",
       TERM: "xterm",
       GH_PAGER: "cat",
-      TRELLIS_REAL_GH: "/opt/homebrew/bin/gh",
-      GH_CONFIG_DIR: "/home/a/.config/trellis/gh-agent",
-      TRELLIS_APP_CONFIG: "/home/a/.config/trellis/agent-app.json",
-      TRELLIS_AGENT_SESSION: "convention",
+      ALETHA_REAL_GH: "/opt/homebrew/bin/gh",
+      GH_CONFIG_DIR: "/home/a/.config/aletha/gh-agent",
+      ALETHA_APP_CONFIG: "/home/a/.config/aletha/agent-app.json",
+      ALETHA_AGENT_SESSION: "convention",
       GIT_TERMINAL_PROMPT: "0",
       GIT_ASKPASS: "",
-      GIT_AUTHOR_NAME: "trellis-test[bot]",
+      GIT_AUTHOR_NAME: "aletha-test[bot]",
       GIT_AUTHOR_EMAIL: BOT_EMAIL,
-      GIT_COMMITTER_NAME: "trellis-test[bot]",
+      GIT_COMMITTER_NAME: "aletha-test[bot]",
       GIT_COMMITTER_EMAIL: BOT_EMAIL,
       GIT_CONFIG_COUNT: "6",
       GIT_CONFIG_KEY_0: "core.editor",
@@ -285,7 +285,7 @@ describe("gh wrapper", () => {
     const env = {
       PATH: process.env.PATH,
       HOME: dir("wrapper-home"),
-      TRELLIS_REAL_GH: join(real, "gh"),
+      ALETHA_REAL_GH: join(real, "gh"),
       ...extra,
     };
     const result = spawnSync(WRAPPER, args, { encoding: "utf8", env });
@@ -356,7 +356,7 @@ describe("gh wrapper", () => {
     [["api", "repos/o/r/deployments", "--jq", ".[].environment"]],
     [["api", "x", "--jq", ".env | length"]],
   ])("passes %j on to the token source", (args) => {
-    const result = wrapper(args, { TRELLIS_APP_CONFIG: NO_CONFIG });
+    const result = wrapper(args, { ALETHA_APP_CONFIG: NO_CONFIG });
     expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
   });
 
@@ -366,18 +366,18 @@ describe("gh wrapper", () => {
       ["auth", "status"],
       ["auth", "-h", "github.com", "status"],
     ]) {
-      const result = wrapper(args, { TRELLIS_APP_CONFIG: NO_CONFIG });
+      const result = wrapper(args, { ALETHA_APP_CONFIG: NO_CONFIG });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
       expect(result.ran).toBe(false);
     }
   });
 
-  it("refuses without TRELLIS_REAL_GH, or when it names the wrapper", () => {
-    const unset = wrapper(["api", "user"], { TRELLIS_REAL_GH: "" });
+  it("refuses without ALETHA_REAL_GH, or when it names the wrapper", () => {
+    const unset = wrapper(["api", "user"], { ALETHA_REAL_GH: "" });
     expect(unset.status).toBe(1);
-    expect(unset.stderr).toContain("TRELLIS_REAL_GH is not an executable file");
-    const self = wrapper(["api", "user"], { TRELLIS_REAL_GH: WRAPPER });
+    expect(unset.stderr).toContain("ALETHA_REAL_GH is not an executable file");
+    const self = wrapper(["api", "user"], { ALETHA_REAL_GH: WRAPPER });
     expect(self.status).toBe(1);
     expect(self.stderr).toContain("names this wrapper");
   });
@@ -410,7 +410,7 @@ async function launchWith({
     root,
     tokenSource: () => async () => {
       minted++;
-      return { token: APP_SECRET, slug: "trellis-test", appId: 7 };
+      return { token: APP_SECRET, slug: "aletha-test", appId: 7 };
     },
     launch: (command, env) => {
       launched = { command, env };
@@ -434,7 +434,7 @@ describe("main", () => {
   it("fails closed without an App config", () => {
     const result = spawnSync(NODE, [CLI, "--check"], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: dir("cli-home"), TRELLIS_APP_CONFIG: NO_CONFIG },
+      env: { PATH: process.env.PATH, HOME: dir("cli-home"), ALETHA_APP_CONFIG: NO_CONFIG },
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(`no App config at ${NO_CONFIG}`);
@@ -469,11 +469,11 @@ describe("main", () => {
     const { env } = run.launched;
     expect(Object.values(env).join("\n")).not.toMatch(new RegExp(`${APP_SECRET}|${OWNER_SECRET}`));
     expect(env.GIT_AUTHOR_EMAIL).toBe(BOT_EMAIL);
-    expect(env.TRELLIS_REAL_GH).toBe(join(run.real, "gh"));
+    expect(env.ALETHA_REAL_GH).toBe(join(run.real, "gh"));
     expect(env.PATH.split(delimiter)[0]).toBe(join(run.root, BIN_DIR));
     expect(statSync(agentConfigDir(run.home)).mode & 0o777).toBe(0o700);
     expect(run.err).toContain(TIER_LINE);
-    expect(run.err).toContain("agent session: gh and git act as trellis-test[bot] (GitHub App 7)");
+    expect(run.err).toContain("agent session: gh and git act as aletha-test[bot] (GitHub App 7)");
   });
 
   it("refuses an SSH origin before it mints", async () => {
@@ -647,14 +647,14 @@ describe("--check: owner credential", () => {
     });
     expect(run.code).toBe(0);
     expect(run.launched).toBe(null);
-    expect(observedEnv.TRELLIS_AGENT_SESSION).toBe("convention");
+    expect(observedEnv.ALETHA_AGENT_SESSION).toBe("convention");
     expect(existsSync(agentConfigDir(run.home))).toBe(false);
     expect(run.out.split("\n")[0]).toBe(TIER_LINE);
     expect(run.out).toContain(
       "owner credential: token variables in the launcher's environment: yes (GH_TOKEN; removed inside)",
     );
     expect(run.out.trim().split("\n").at(-1)).toBe(
-      "agent session ok: trellis-test[bot]; gh and git act as the App; tier convention; owner-capable credential reachable: yes",
+      "agent session ok: aletha-test[bot]; gh and git act as the App; tier convention; owner-capable credential reachable: yes",
     );
     expect(`${run.out}${run.err}`).not.toMatch(new RegExp(`${APP_SECRET}|${OWNER_SECRET}`));
   });

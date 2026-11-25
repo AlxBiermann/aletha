@@ -21,7 +21,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const BIN = join(resolve(import.meta.dirname, "../../../.."), "packages/cli/src/bin.ts");
-const QUEUE = ".trellis/corrections.jsonl";
+const QUEUE = ".aletha/corrections.jsonl";
 const PR = "https://github.com/acme/widgets/pull";
 
 const temps: string[] = [];
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-propose-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-propose-")));
   temps.push(dir);
   return dir;
 }
@@ -50,10 +50,10 @@ const ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CEILING_DIRECTORIES: dirname(realpathSync(tmpdir())),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
   GIT_AUTHOR_DATE: "2026-11-01T10:00:00Z",
   GIT_COMMITTER_DATE: "2026-11-01T10:00:00Z",
 };
@@ -68,12 +68,12 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-function trellis(cwd: string, ...args: string[]) {
-  return trellisWith({}, cwd, ...args);
+function aletha(cwd: string, ...args: string[]) {
+  return alethaWith({}, cwd, ...args);
 }
 
-/** `trellis correct <args>` with `extra` on top of `ENV` (a `TMPDIR` for the copies, tokens). */
-function trellisWith(extra: NodeJS.ProcessEnv, cwd: string, ...args: string[]) {
+/** `aletha correct <args>` with `extra` on top of `ENV` (a `TMPDIR` for the copies, tokens). */
+function alethaWith(extra: NodeJS.ProcessEnv, cwd: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, "correct", ...args], {
     cwd,
     encoding: "utf8",
@@ -149,7 +149,7 @@ const refusal = (path: string, problems: readonly string[]) =>
     "",
   ].join("\n");
 
-describe("trellis correct propose", () => {
+describe("aletha correct propose", () => {
   it("--no-run validates a proposal, names its occurrences, and copies, runs and writes nothing", () => {
     const { dir, base, head } = repo();
     const outside = tempDir();
@@ -158,7 +158,7 @@ describe("trellis correct propose", () => {
     const file = proposalFile(proposal(base, { check: { ...proposal(base).check, command } }));
     const copies = tempDir();
     const transcripts = join(outside, "transcripts");
-    expect(trellisWith({ TMPDIR: copies }, dir, "propose", file, "--no-run")).toEqual({
+    expect(alethaWith({ TMPDIR: copies }, dir, "propose", file, "--no-run")).toEqual({
       code: 0,
       stdout: [
         `correct propose: missing-evidence: 2 occurrences (acme/widgets#3, acme/widgets#6); cites ${base}, an ancestor of HEAD`,
@@ -168,7 +168,7 @@ describe("trellis correct propose", () => {
       stderr: "",
     });
     const args = ["propose", file, "--no-run", "--transcripts", transcripts];
-    expect(trellisWith({ TMPDIR: copies }, dir, ...args)).toEqual({
+    expect(alethaWith({ TMPDIR: copies }, dir, ...args)).toEqual({
       code: 1,
       stdout: "",
       stderr: "correct propose: --transcripts needs a run; drop --no-run or --transcripts\n",
@@ -194,7 +194,7 @@ describe("trellis correct propose", () => {
     ];
     for (const [commit, problem] of cases) {
       const file = proposalFile(proposal(commit));
-      expect(trellis(dir, "propose", file)).toEqual({
+      expect(aletha(dir, "propose", file)).toEqual({
         code: 1,
         stdout: "",
         stderr: refusal(file, [`failsAt.commit: ${problem}`]),
@@ -228,7 +228,7 @@ describe("trellis correct propose", () => {
     ];
     const file = proposalFile(proposal(base, { check: { command: "true", files, setup: null } }));
     const through = "is reached through a symlink or in another case than on disk";
-    expect(trellis(dir, "propose", file)).toEqual({
+    expect(aletha(dir, "propose", file)).toEqual({
       code: 1,
       stdout: "",
       stderr: refusal(file, [
@@ -253,7 +253,7 @@ describe("trellis correct propose", () => {
     const { dir, base } = repo();
     const files = ["Checks/evidence.mjs"];
     const file = proposalFile(proposal(base, { check: { command: "true", files, setup: null } }));
-    const { code, stderr } = trellis(dir, "propose", file);
+    const { code, stderr } = aletha(dir, "propose", file);
     // Case-sensitive (Linux): no such file; case-insensitive (macOS): found in another case.
     expect([code, stderr.split("\n")[1]]).toEqual([
       1,
@@ -277,7 +277,7 @@ describe("trellis correct propose", () => {
     const file = proposalFile(
       proposal(base, { sources, failsAt: { commit: base, source: `${PR}/8` } }),
     );
-    expect(trellis(dir, "propose", file, "--file", "q.jsonl")).toEqual({
+    expect(aletha(dir, "propose", file, "--file", "q.jsonl")).toEqual({
       code: 1,
       stdout: "",
       stderr: refusal(file, [
@@ -291,13 +291,13 @@ describe("trellis correct propose", () => {
 
   it("refuses a missing, non-JSON or invalid proposal and an invalid queue, before git", () => {
     const outside = tempDir();
-    expect(trellis(outside, "propose", "nope.json")).toEqual({
+    expect(aletha(outside, "propose", "nope.json")).toEqual({
       code: 1,
       stdout: "",
       stderr: "correct propose: cannot read nope.json: no such file\n",
     });
     writeFileSync(join(outside, "bad.json"), "{");
-    const bad = trellis(outside, "propose", "bad.json");
+    const bad = aletha(outside, "propose", "bad.json");
     expect([
       bad.code,
       bad.stderr.startsWith("correct propose: bad.json is not valid JSON ("),
@@ -306,7 +306,7 @@ describe("trellis correct propose", () => {
       join(outside, "doc.json"),
       JSON.stringify(proposal("a".repeat(40), { level: "doc", class: "dismissed" })),
     );
-    expect(trellis(outside, "propose", "doc.json")).toEqual({
+    expect(aletha(outside, "propose", "doc.json")).toEqual({
       code: 1,
       stdout: "",
       stderr: [
@@ -318,12 +318,12 @@ describe("trellis correct propose", () => {
       ].join("\n"),
     });
     writeFileSync(join(outside, "ok.json"), JSON.stringify(proposal("a".repeat(40))));
-    expect(trellis(outside, "propose", "ok.json").stderr).toBe(
+    expect(aletha(outside, "propose", "ok.json").stderr).toBe(
       "correct propose: not inside a git repository; run it in the repository whose history the proposal cites\n",
     );
     const { dir, base } = repo();
     writeFileSync(join(dir, QUEUE), `${line("Bad Class", "s")}\n`);
-    expect(trellis(dir, "propose", proposalFile(proposal(base))).stderr).toBe(
+    expect(aletha(dir, "propose", proposalFile(proposal(base))).stderr).toBe(
       [
         `correct propose: ${QUEUE} is invalid; check not run`,
         `  ${QUEUE}:1: class: must be kebab-case (a-z, 0-9, -)`,
@@ -344,14 +344,14 @@ describe("trellis correct propose", () => {
       line("one-commit", `https://github.com/acme/widgets/commit/${sha}`),
       line("one-commit", `https://github.com/acme/widgets/blob/${sha}/a.js#L3`),
       line("three", "https://github.com/acme/widgets/issues/1"),
-      line("three", `${sha}:.trellis/evidence/2/review.json#finding-1`),
-      line("three", `${sha}:.trellis/evidence/2/review.json#finding-4`),
+      line("three", `${sha}:.aletha/evidence/2/review.json#finding-1`),
+      line("three", `${sha}:.aletha/evidence/2/review.json#finding-4`),
       line("three", "s-3"),
       line("single", `${PR}/8`),
     ];
     writeFileSync(join(dir, "q.jsonl"), `${queue.join("\n")}\n`);
     const reported = new Map(
-      trellis(dir, "report", "--file", "q.jsonl")
+      aletha(dir, "report", "--file", "q.jsonl")
         .stdout.trim()
         .split("\n")
         .map((row) => row.split(" ") as [string, string]),
@@ -366,7 +366,7 @@ describe("trellis correct propose", () => {
         proposal(base, { class: cls, sources, failsAt: { commit: base, source: sources[0] } }),
       );
       const args = ["propose", file, "--file", "q.jsonl", "--no-run"];
-      const { code, stdout, stderr } = trellis(dir, ...args);
+      const { code, stdout, stderr } = aletha(dir, ...args);
       const count = /: (\d+) occurrences? /.exec(stdout + stderr)?.[1];
       expect([cls, code === 0, count]).toEqual([
         cls,
@@ -423,7 +423,7 @@ interface CheckSpec {
 function prove(dir: string, base: string, check: CheckSpec, ...args: string[]) {
   const copies = tempDir();
   const file = proposalFile(proposal(base, { check: { files: [], setup: null, ...check } }));
-  const result = trellisWith({ TMPDIR: copies }, dir, "propose", file, ...args);
+  const result = alethaWith({ TMPDIR: copies }, dir, "propose", file, ...args);
   return { ...result, file, copies, left: readdirSync(copies) };
 }
 
@@ -442,7 +442,7 @@ function repoState(dir: string): string[] {
 
 const FIXED = "grep -q fixed app.txt";
 
-describe("trellis correct propose runs the check", () => {
+describe("aletha correct propose runs the check", () => {
   it("accepts a check that fails at the cited commit and passes on the working tree, in copies", () => {
     const { dir, base } = runRepo();
     writeFileSync(join(dir, "secret.log"), "ignored\n");
@@ -486,13 +486,13 @@ describe("trellis correct propose runs the check", () => {
     );
     expect([result.code, result.left]).toEqual([0, []]);
     expect(readFileSync(join(transcripts, "fails-at.txt"), "utf8")).toBe(
-      [`$ ${command}`, ".gitignore", ".trellis", "app.txt", "checks", "exit 1", ""].join("\n"),
+      [`$ ${command}`, ".gitignore", ".aletha", "app.txt", "checks", "exit 1", ""].join("\n"),
     );
     expect(readFileSync(join(transcripts, "working-tree.txt"), "utf8")).toBe(
       [
         `$ ${command}`,
         ".gitignore",
-        ".trellis",
+        ".aletha",
         "app.txt",
         "checks",
         "other.txt",
@@ -575,7 +575,7 @@ describe("trellis correct propose runs the check", () => {
     const env = {
       GH_TOKEN: "t1",
       GITHUB_TOKEN: "t2",
-      TRELLIS_APP_CONFIG: "/x",
+      ALETHA_APP_CONFIG: "/x",
       GIT_ASKPASS: "/x",
       npm_config__authToken: "t3",
       MY_VARIABLE: "1",
@@ -589,7 +589,7 @@ describe("trellis correct propose runs the check", () => {
       }),
     );
     const args = ["propose", file, "--transcripts", transcripts];
-    expect(trellisWith({ ...env, TMPDIR: copies }, dir, ...args).code).toBe(0);
+    expect(alethaWith({ ...env, TMPDIR: copies }, dir, ...args).code).toBe(0);
     const names = readFileSync(join(transcripts, "fails-at.txt"), "utf8").split("\n").slice(1, -2);
     const allowed =
       /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TZ|TERM|LANG|CI|PNPM_HOME|COREPACK_HOME|LC_\w+|XDG_[A-Z]+_HOME|NO_COLOR|FORCE_COLOR|PWD|OLDPWD|SHLVL|_)$/;
@@ -609,7 +609,7 @@ describe("trellis correct propose runs the check", () => {
     const command = `case ":$PATH:" in *":${inRepo}:"*|*":${link}:"*) exit 7;; esac; ${FIXED}`;
     const copies = tempDir();
     const file = proposalFile(proposal(base, { check: { command, files: [], setup: null } }));
-    expect(trellisWith({ PATH, TMPDIR: copies }, dir, "propose", file)).toMatchObject({
+    expect(alethaWith({ PATH, TMPDIR: copies }, dir, "propose", file)).toMatchObject({
       code: 0,
       stderr: "",
     });

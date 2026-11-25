@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { isIsoDate } from "./correction.ts";
 
-/** The `schema` version of the snapshot `trellis metrics fetch` writes. */
+/** The `schema` version of the snapshot `aletha metrics fetch` writes. */
 export const GITHUB_SNAPSHOT_SCHEMA = 1;
 
 /** Where `metrics fetch` writes the snapshot by default, from the repository root; git-ignored. */
-export const GITHUB_SNAPSHOT_PATH = ".trellis/.cache/metrics/github.json";
+export const GITHUB_SNAPSHOT_PATH = ".aletha/.cache/metrics/github.json";
 
 /** `<owner>/<name>` as GitHub allows them; a name of dots only (`.`, `..`) would change the path. */
 export const REPO_NAME = /^[A-Za-z0-9-]+\/(?!\.+$)[A-Za-z0-9._-]+$/;
@@ -91,7 +91,7 @@ const snapshotSchema = z.strictObject({
   ),
 });
 
-/** A snapshot file of `trellis metrics fetch`: merged PRs and Actions runs of one repository. */
+/** A snapshot file of `aletha metrics fetch`: merged PRs and Actions runs of one repository. */
 export type GithubSnapshot = z.infer<typeof snapshotSchema>;
 /** A merged PR of the snapshot. */
 export type SnapshotPull = z.infer<typeof pullSchema>;

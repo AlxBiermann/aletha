@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "issue": 188,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Under the App the gh pr merge arguments carry no --author-email in native and poll mode; under shared they are unchanged",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket -t \"merge flags by identity\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/188/P1.txt",
+      "sourceHash": "649490217bede4bea53165c21b1e9c9aee5d9ba1120dc9d862da891ccde5a9a1"
+    },
+    {
+      "id": "P2",
+      "claim": "A refused merge call names GitHub's message and app-token.mjs check under the App (never gh auth), and the ship plan keeps the ticket In review",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/ticket -t \"refused merge call\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/188/P2.txt",
+      "sourceHash": "649490217bede4bea53165c21b1e9c9aee5d9ba1120dc9d862da891ccde5a9a1"
+    },
+    {
+      "id": "P3",
+      "claim": "docs/architecture.md no longer names --author-email; AGENTS.md has no 'once #154 lands'",
+      "command": "! grep -q -- '--author-email' docs/architecture.md && ! grep -q 'once #154 lands' AGENTS.md",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/188/P3.txt",
+      "sourceHash": "649490217bede4bea53165c21b1e9c9aee5d9ba1120dc9d862da891ccde5a9a1"
+    },
+    {
+      "id": "P4",
+      "claim": "The whole gate is green",
+      "command": "pnpm gate",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/188/P4.txt",
+      "sourceHash": "649490217bede4bea53165c21b1e9c9aee5d9ba1120dc9d862da891ccde5a9a1"
+    }
+  ]
+}

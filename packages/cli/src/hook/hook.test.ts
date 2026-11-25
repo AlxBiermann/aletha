@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { STOP_STATE_PATH, normalizeReport } from "@trellis/core";
+import { STOP_STATE_PATH, normalizeReport } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { CODECS, HARNESSES } from "./codecs.ts";
 import type { Harness } from "./codecs.ts";
@@ -29,10 +29,10 @@ const SLOW = { timeout: 30_000 };
 // Inherited GIT_* variables (a calling hook's GIT_DIR) would point git at this repo.
 const ENV = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-  GIT_AUTHOR_NAME: "trellis-test",
-  GIT_AUTHOR_EMAIL: "trellis-test@example.invalid",
-  GIT_COMMITTER_NAME: "trellis-test",
-  GIT_COMMITTER_EMAIL: "trellis-test@example.invalid",
+  GIT_AUTHOR_NAME: "aletha-test",
+  GIT_AUTHOR_EMAIL: "aletha-test@example.invalid",
+  GIT_COMMITTER_NAME: "aletha-test",
+  GIT_COMMITTER_EMAIL: "aletha-test@example.invalid",
 };
 
 const dirs: string[] = [];
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-hook-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-hook-"));
   dirs.push(dir);
   return dir;
 }
@@ -187,7 +187,7 @@ describe("hook stop: the case table", () => {
     SLOW,
     async () => {
       const dir = repo("main");
-      mkdirSync(join(dir, ".trellis/.cache"));
+      mkdirSync(join(dir, ".aletha/.cache"));
       writeFileSync(statePath(dir), "kept");
       expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
       git(dir, "switch", "-q", "-c", "bot/x-7");
@@ -200,10 +200,10 @@ describe("hook stop: the case table", () => {
 
   it("allows a ticket whose blocked-<N> marker exists, and only that ticket", SLOW, async () => {
     const dir = repo();
-    mkdirSync(join(dir, ".trellis/.cache"));
-    writeFileSync(join(dir, ".trellis/.cache/blocked-8"), "");
+    mkdirSync(join(dir, ".aletha/.cache"));
+    writeFileSync(join(dir, ".aletha/.cache/blocked-8"), "");
     expect((await stop(dir, FRESH, red)).reason).toContain("gate: RED (x)");
-    writeFileSync(join(dir, ".trellis/.cache/blocked-7"), "");
+    writeFileSync(join(dir, ".aletha/.cache/blocked-7"), "");
     expect((await stop(dir, FRESH, unreachable)).stdout).toBe("");
   });
 
@@ -222,7 +222,7 @@ describe("hook stop: the case table", () => {
       const dir = repo();
       const { reason } = await stop(dir, FRESH, red);
       expect(reason).toBe(`${RED_REPORT}\n\n${ticketNext(7)}`);
-      expect(reason).toContain("`.trellis/.cache/blocked-7` lets the session stop");
+      expect(reason).toContain("`.aletha/.cache/blocked-7` lets the session stop");
       expect(readState(dir)).toEqual({ session: null, hash: null, blocks: 1, handoff: false });
     },
   );
@@ -283,16 +283,16 @@ describe("hook stop: the case table", () => {
     SLOW,
     async () => {
       const dir = repo("main");
-      const policy = join(dir, ".trellis/policy.json");
+      const policy = join(dir, ".aletha/policy.json");
       const invalid = JSON.parse(readFileSync(policy, "utf8")) as Record<string, unknown>;
       delete invalid.branchPrefix;
       writeFileSync(policy, JSON.stringify(invalid));
       const { reason } = await stop(dir, FRESH, unreachable);
-      expect(reason).toContain("hook stop: .trellis/policy.json cannot be used:\n  branchPrefix: ");
+      expect(reason).toContain("hook stop: .aletha/policy.json cannot be used:\n  branchPrefix: ");
       expect(reason?.endsWith(POLICY_NEXT)).toBe(true);
       rmSync(policy);
       expect((await stop(dir, FRESH, unreachable)).reason).toBe(
-        `hook stop: .trellis/policy.json is missing\n\n${POLICY_NEXT}`,
+        `hook stop: .aletha/policy.json is missing\n\n${POLICY_NEXT}`,
       );
     },
   );
@@ -331,7 +331,7 @@ describe("hook stop: the case table", () => {
 
   it("counts an unreadable or invalid state file as none", SLOW, async () => {
     const dir = repo();
-    mkdirSync(join(dir, ".trellis/.cache"));
+    mkdirSync(join(dir, ".aletha/.cache"));
     for (const content of ["garbage", '{"session":null,"hash":"h","blocks":-1}']) {
       writeFileSync(statePath(dir), content);
       expect((await stop(dir, "{}", red)).reason).toContain("gate: RED (x)");
@@ -341,16 +341,16 @@ describe("hook stop: the case table", () => {
 
   it("holds only a fresh stop when the state cannot be saved, and says so", SLOW, async () => {
     const dir = repo();
-    writeFileSync(join(dir, ".trellis/.cache"), "a file where the cache directory belongs");
+    writeFileSync(join(dir, ".aletha/.cache"), "a file where the cache directory belongs");
     const fresh = await stop(dir, FRESH, red);
     expect(fresh.reason).toMatch(
-      /\n\nThe stop hook holds only this fresh stop: the loop guard cannot save \.trellis\/\.cache\/stop-state\.json \(E[A-Z]+\)\.$/,
+      /\n\nThe stop hook holds only this fresh stop: the loop guard cannot save \.aletha\/\.cache\/stop-state\.json \(E[A-Z]+\)\.$/,
     );
     for (const stdin of [ACTIVE, "{}"]) {
       const other = await stop(dir, stdin, red);
       expect(other.stdout).toBe("");
       expect(other.stderr).toMatch(
-        /^hook stop: the gate is red, but the loop guard cannot save \.trellis\/\.cache\/stop-state\.json \(E[A-Z]+\), so the session may stop\n$/,
+        /^hook stop: the gate is red, but the loop guard cannot save \.aletha\/\.cache\/stop-state\.json \(E[A-Z]+\), so the session may stop\n$/,
       );
     }
   });
@@ -421,7 +421,7 @@ describe("hook stop: cursor and codex", () => {
       expect(await out("cursor", dir, cursorStop({ loop_count: 2 }), red)).toBe(followup);
       // Outside a git work tree the user's stop is not held either; the state there is removed.
       const elsewhere = tempDir();
-      mkdirSync(join(elsewhere, ".trellis/.cache"), { recursive: true });
+      mkdirSync(join(elsewhere, ".aletha/.cache"), { recursive: true });
       writeFileSync(statePath(elsewhere), "{}");
       expect(await out("cursor", elsewhere, aborted, unreachable)).toBe("{}\n");
       expect(existsSync(statePath(elsewhere))).toBe(false);
@@ -652,7 +652,7 @@ describe("hook stop: rounds and the hand-over round", () => {
     SLOW,
     async () => {
       const dir = repo();
-      mkdirSync(join(dir, ".trellis/.cache"));
+      mkdirSync(join(dir, ".aletha/.cache"));
       writeFileSync(statePath(dir), JSON.stringify({ session: null, hash: RED_HASH, blocks: 2 }));
       expect((await stop(dir, ACTIVE, red)).reason).toBe(handoff(3));
       expect((await stop(dir, ACTIVE, red)).stdout).toBe("");
@@ -667,12 +667,12 @@ describe("hook stop: rounds and the hand-over round", () => {
     SLOW,
     async () => {
       const dir = repo("main");
-      rmSync(join(dir, ".trellis/policy.json"));
+      rmSync(join(dir, ".aletha/policy.json"));
       const reasons: (string | null)[] = [];
       for (const stdin of [FRESH, ACTIVE, ACTIVE]) {
         reasons.push((await stop(dir, stdin, unreachable)).reason);
       }
-      const missing = "hook stop: .trellis/policy.json is missing";
+      const missing = "hook stop: .aletha/policy.json is missing";
       expect(reasons).toEqual([
         `${missing}\n\n${POLICY_NEXT}`,
         `${missing}\n\n${POLICY_NEXT}`,
@@ -699,8 +699,8 @@ describe("hook stop: rounds and the hand-over round", () => {
       expect((await cursor('{"status":"aborted","loop_count":1}')).stdout).toBe("{}\n");
       expect(existsSync(statePath(dir))).toBe(false);
 
-      rmSync(join(dir, ".trellis/.cache"), { recursive: true, force: true });
-      writeFileSync(join(dir, ".trellis/.cache"), "a file where the cache directory belongs");
+      rmSync(join(dir, ".aletha/.cache"), { recursive: true, force: true });
+      writeFileSync(join(dir, ".aletha/.cache"), "a file where the cache directory belongs");
       const fresh = await stop(dir, FRESH, red, { config });
       const step = rounds === 1 ? handoff(1) : NEXT;
       expect(

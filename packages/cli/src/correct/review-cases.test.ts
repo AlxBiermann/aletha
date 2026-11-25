@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ReviewError, parseReviewRecord } from "@trellis/core";
+import { ReviewError, parseReviewRecord } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 
 // The product schema of a review record must give Stage 0's verdict on every record: the gate
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 // records with the product schema. The shared cases pin both to the expected keys; this repo's
 // records pin them to each other. core stays pure, so the file IO lives here.
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const EVIDENCE = join(REPO_ROOT, ".trellis/evidence");
+const EVIDENCE = join(REPO_ROOT, ".aletha/evidence");
 const WHOLE_RECORD = "(root)";
 
 interface ReviewCase {
@@ -55,7 +55,7 @@ function stage0Keys(record: unknown, recordIssue: number): string[] {
     .validateReview(record, { issue: recordIssue, keys })
     .map((error) => {
       const match =
-        /^\.trellis\/evidence\/\d+\/review\.json(?: is missing|: (?:findings\[(\d+)\]: )?(.*))/s.exec(
+        /^\.aletha\/evidence\/\d+\/review\.json(?: is missing|: (?:findings\[(\d+)\]: )?(.*))/s.exec(
           error,
         );
       if (match === null) throw new Error(`unexpected Stage 0 error: ${error}`);
@@ -82,7 +82,7 @@ function productKeys(record: unknown, recordIssue: number): string[] {
   }
 }
 
-/** Every `review.json` under this repo's `.trellis/evidence/`, with the issue of its folder. */
+/** Every `review.json` under this repo's `.aletha/evidence/`, with the issue of its folder. */
 function repoRecords(): { issue: number; record: unknown }[] {
   return readdirSync(EVIDENCE)
     .filter((name) => /^[1-9]\d*$/.test(name) && existsSync(join(EVIDENCE, name, "review.json")))

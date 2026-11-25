@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "issue": 102,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "pnpm install and pnpm exec in a nested shell with install-before-run back on, inside a with-copy copy, leave the repo's @trellis/core link and install state unchanged",
+      "command": "state() { readlink packages/cli/node_modules/@trellis/core; cat node_modules/.pnpm-workspace-state-v1.json node_modules/.modules.yaml node_modules/.package-map.json 2>/dev/null | cksum; }\nbefore=$(state)\nnode .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'bash -c \"unset pnpm_config_verify_deps_before_run; pnpm install --offline --frozen-lockfile --ignore-scripts --config.optimistic-repeat-install=false && pnpm exec tsc --version\"' || exit $?\nafter=$(state)\nif [ \"$before\" != \"$after\" ]; then printf 'link or install state changed:\\n%s\\n->\\n%s\\n' \"$before\" \"$after\"; exit 1; fi\necho \"link unchanged: $(readlink packages/cli/node_modules/@trellis/core)\"",
+      "expectExit": 0,
+      "expectOutput": "link unchanged",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P1.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P2",
+      "claim": "pnpm exec and a pnpm script inside a with-copy copy leave the repo's @trellis/core link and install state unchanged",
+      "command": "state() { readlink packages/cli/node_modules/@trellis/core; cat node_modules/.pnpm-workspace-state-v1.json node_modules/.modules.yaml node_modules/.package-map.json 2>/dev/null | cksum; }\nbefore=$(state)\nnode .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'pnpm exec tsc --version && pnpm gate --only format' || exit $?\nafter=$(state)\nif [ \"$before\" != \"$after\" ]; then printf 'link or install state changed:\\n%s\\n->\\n%s\\n' \"$before\" \"$after\"; exit 1; fi\necho \"link unchanged: $(readlink packages/cli/node_modules/@trellis/core)\"",
+      "expectExit": 0,
+      "expectOutput": "link unchanged",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P2.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P3",
+      "claim": "doctor rejects a workspace link outside the repo or into a deleted copy and prints the repair; accepts a link into the repo and files in packages/",
+      "command": "pnpm exec vitest run --root .agents/skills/verify-trellis/scripts -t \"P3:\"",
+      "expectExit": 0,
+      "expectOutput": "Tests  5 passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P3.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P4",
+      "claim": "drive.mjs doctor exits 0 on this repo",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs doctor",
+      "expectExit": 0,
+      "expectOutput": "doctor: ready",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P4.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P5",
+      "claim": "format, lint, skills, corrections and feature-map are green",
+      "command": "pnpm gate --only format,lint,skills,corrections,feature-map",
+      "expectExit": 0,
+      "expectOutput": "gate: GREEN\\s*(?![\\s\\S])",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P5.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P6",
+      "claim": "with-copy fails closed with exit 125 and names the pnpm install that refills the store when the offline install into the copy fails (empty store)",
+      "command": "store=$(mktemp -d) || exit 2\npnpm_config_store_dir=\"$store\" node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'echo command ran'\ncode=$?\nrm -rf \"$store\"\nexit $code",
+      "expectExit": 125,
+      "expectOutput": "Run `pnpm install --frozen-lockfile --force --config\\.optimistic-repeat-install=false` in this repo first",
+      "exitCode": 125,
+      "transcript": ".aletha/evidence/102/P6.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    },
+    {
+      "id": "P7",
+      "claim": "the copy's node_modules are its own, not links, and @trellis/core resolves to the copy's packages/core",
+      "command": "node .agents/skills/verify-trellis/scripts/with-copy.mjs -- 'test ! -L node_modules && test ! -L packages/cli/node_modules && test \"$(cd packages/cli/node_modules/@trellis/core && pwd -P)\" = \"$(cd packages/core && pwd -P)\"'",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/102/P7.txt",
+      "sourceHash": "e895d2e6d1e327034c9ca11cd9dc65214c433430dbd18545a8b86a16ac331803"
+    }
+  ]
+}

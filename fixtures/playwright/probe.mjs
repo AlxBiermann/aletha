@@ -104,7 +104,7 @@ function firstBytesHex(file, count) {
 }
 
 async function video() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-playwright-probe-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-playwright-probe-"));
   try {
     const head = firstBytesHex(await withBrowser((browser) => recordPage(browser, dir)), 4);
     if (head !== EBML) {

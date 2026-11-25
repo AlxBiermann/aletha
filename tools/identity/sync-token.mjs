@@ -11,7 +11,7 @@ import {
   workerData,
 } from "node:worker_threads";
 
-const ROLE = "trellis-sync-token";
+const ROLE = "aletha-sync-token";
 /** Longest wait for one answer: a mint is three HTTPS requests of at most 30 s each. */
 const ANSWER_TIMEOUT_MS = 100_000;
 

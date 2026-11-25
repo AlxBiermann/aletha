@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { PolicyError, parsePolicy } from "@trellis/core";
-import type { Policy } from "@trellis/core";
+import { PolicyError, parsePolicy } from "@aletha/core";
+import type { Policy } from "@aletha/core";
 import { Command } from "commander";
 
-export const DEFAULT_POLICY_PATH = ".trellis/policy.json";
+export const DEFAULT_POLICY_PATH = ".aletha/policy.json";
 
 /**
  * Reads and validates the policy file at `path` (relative to the cwd). On failure, `problems` holds
@@ -31,9 +31,9 @@ export function reportInvalidPolicy(path: string, problems: readonly string[]): 
   for (const problem of problems) console.error(`  ${problem}`);
 }
 
-/** `trellis policy check [path]`. */
+/** `aletha policy check [path]`. */
 export function policyCommand(): Command {
-  const policy = new Command("policy").description("inspect .trellis/policy.json");
+  const policy = new Command("policy").description("inspect .aletha/policy.json");
   policy
     .command("check")
     .description("validate the policy file against the schema")

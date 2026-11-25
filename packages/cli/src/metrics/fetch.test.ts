@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { PULLS_QUERY, parseGithubSnapshot, serializeGithubSnapshot } from "@trellis/core";
+import { PULLS_QUERY, parseGithubSnapshot, serializeGithubSnapshot } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { runFetch } from "./fetch.ts";
 import type { FetchContext, FetchOptions } from "./fetch.ts";
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "trellis-fetch-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-fetch-")));
   temps.push(dir);
   return dir;
 }

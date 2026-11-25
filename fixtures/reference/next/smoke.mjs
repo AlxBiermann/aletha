@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const DIR = dirname(fileURLToPath(import.meta.url));
 const NAME = basename(DIR);
 const NEXT = join(DIR, "node_modules/next/dist/bin/next");
-const TITLE = "Trellis reference app";
+const TITLE = "Aletha reference app";
 const HEALTH = '{"ok":true}';
 const TIMEOUT_MS = 60_000;
 const POLL_MS = 250;

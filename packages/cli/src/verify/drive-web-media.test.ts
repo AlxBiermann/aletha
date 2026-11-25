@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { parseVideoChapters } from "@trellis/core";
+import { parseVideoChapters } from "@aletha/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   actions,
@@ -36,7 +36,7 @@ describe("drive web media", () => {
       ["video", "chapter", "Two words"],
       ["video", "stop"],
     ]);
-    const dir = ".trellis/.cache/drive/trellis";
+    const dir = ".aletha/.cache/drive/aletha";
     expect(printed).toEqual([
       `recording: video ${dir}/video-1.webm\n`,
       "ok: video chapter Greeting\n",
@@ -86,7 +86,7 @@ describe("drive web media", () => {
       ["video", "stop"],
       ["video", "start"],
     ]);
-    const dir = ".trellis/.cache/drive/trellis";
+    const dir = ".aletha/.cache/drive/aletha";
     expect(printed[1]).toBe(`artifact: trace ${dir}/login.zip\n`);
     expect(printed[3]).toBe(`artifact: trace ${dir}/trace-1.zip\n`);
     expect(printed[7]).toMatch(new RegExp(`^artifact: video ${dir}/demo\\.webm\\n`));
@@ -116,7 +116,7 @@ describe("drive web media", () => {
     const ws = workspace();
     steps(ws, [["trace", "start"]]);
     writeFileSync(join(out(ws), STATE), "{ half");
-    expect(drive(ws, ["close"]).out).toBe("closed: session trellis was not open\n");
+    expect(drive(ws, ["close"]).out).toBe("closed: session aletha was not open\n");
     expect(existsSync(join(out(ws), STATE))).toBe(false);
   });
 
@@ -126,7 +126,7 @@ describe("drive web media", () => {
     const refused = drive(ws, ["video", "start"]);
     expect(refused.code).toBe(1);
     expect(refused.out).toMatch(
-      /^drive web: cannot read .*media-state\.json \(.*\); run `trellis drive web open <url> --session trellis` to start over\n$/,
+      /^drive web: cannot read .*media-state\.json \(.*\); run `aletha drive web open <url> --session aletha` to start over\n$/,
     );
     const kept = drive(ws, ["open", "http://localhost:8080/"]);
     expect(kept.code).toBe(1);
@@ -155,7 +155,7 @@ describe("drive web media refuses", () => {
       const start = `${args[0] ?? ""} start`;
       expectOneLine(
         result.out,
-        `drive web: ${cause} in session "trellis"; run \`trellis drive web ${start} --session trellis\` first`,
+        `drive web: ${cause} in session "aletha"; run \`aletha drive web ${start} --session aletha\` first`,
       );
       expect(existsSync(ws.log)).toBe(false);
     });
@@ -169,7 +169,7 @@ describe("drive web media refuses", () => {
       expect(result.code).toBe(1);
       expectOneLine(
         result.out,
-        `drive web: ${kind} "${kind}-1" is already recording in session "s"; run \`trellis drive web ${kind} stop --session s\` first`,
+        `drive web: ${kind} "${kind}-1" is already recording in session "s"; run \`aletha drive web ${kind} stop --session s\` first`,
       );
       expect(calls(ws)).toHaveLength(1);
       expect(existsSync(join(out(ws, "s"), `other.${kind === "video" ? "webm" : "zip"}`))).toBe(
@@ -200,7 +200,7 @@ describe("drive web media refuses", () => {
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
-      'drive web: video "video-1" is gone: session "trellis" was restarted since video start; run `trellis drive web video start --session trellis` again',
+      'drive web: video "video-1" is gone: session "aletha" was restarted since video start; run `aletha drive web video start --session aletha` again',
     );
     expect(existsSync(join(out(ws), STATE))).toBe(false);
     expect(drive(ws, ["video", "start"]).code).toBe(0);
@@ -216,7 +216,7 @@ describe("drive web media refuses", () => {
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
-      'drive web: trace "trace-1" is gone: session "trellis" was restarted since trace start; run `trellis drive web trace start --session trellis` again',
+      'drive web: trace "trace-1" is gone: session "aletha" was restarted since trace start; run `aletha drive web trace start --session aletha` again',
     );
     expect(existsSync(join(out(ws), STATE))).toBe(false);
   });
@@ -224,14 +224,14 @@ describe("drive web media refuses", () => {
   it("a session that closed while recording, naming open and dropping the recording", () => {
     const ws = workspace();
     steps(ws, [["video", "start"]]);
-    const notOpen = "The browser 'trellis' is not open, please run open first\n";
+    const notOpen = "The browser 'aletha' is not open, please run open first\n";
     const result = drive(ws, ["video", "chapter", "Intro"], {
       replies: { "video-chapter": { out: notOpen, code: 1 } },
     });
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
-      'drive web: session "trellis" is not open; run `trellis drive web open <url> --session trellis`',
+      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha`',
     );
     expect(existsSync(join(out(ws), STATE))).toBe(false);
   });
@@ -243,13 +243,13 @@ describe("drive web media refuses", () => {
     expect(missing.code).toBe(1);
     expectOneLine(
       missing.out,
-      "drive web: Playwright reported .trellis/.cache/drive/trellis/video-1.webm but wrote no file",
+      "drive web: Playwright reported .aletha/.cache/drive/aletha/video-1.webm but wrote no file",
     );
     writeFileSync(join(out(ws), STATE), '{"video":{"name":"../x"}}');
     const unreadable = drive(ws, ["video", "start"]);
     expect(unreadable.code).toBe(1);
     expect(unreadable.out).toMatch(
-      /^drive web: cannot read .*media-state\.json \(video\.name: .*\); run `trellis drive web open <url> --session trellis` to start over\n$/,
+      /^drive web: cannot read .*media-state\.json \(video\.name: .*\); run `aletha drive web open <url> --session aletha` to start over\n$/,
     );
   });
 
@@ -270,7 +270,7 @@ describe("drive web media refuses", () => {
       expect(result.code).toBe(1);
       expectOneLine(
         result.out,
-        `drive web: session "trellis" already records a ${kind} that Trellis has no state for (another --out, or its state file was removed); run \`trellis drive web close --session trellis\` and open the session again`,
+        `drive web: session "aletha" already records a ${kind} that Aletha has no state for (another --out, or its state file was removed); run \`aletha drive web close --session aletha\` and open the session again`,
       );
       expect(existsSync(join(out(ws), STATE))).toBe(false);
     }
@@ -280,11 +280,11 @@ describe("drive web media refuses", () => {
     const ws = workspace();
     const plain = tempDir();
     expect(drive(ws, ["video", "stop", "--out", plain]).out).toContain(
-      `run \`trellis drive web video start --session trellis --out ${plain}\` first`,
+      `run \`aletha drive web video start --session aletha --out ${plain}\` first`,
     );
     const spaced = join(tempDir(), "it's here");
     expect(drive(ws, ["trace", "stop", "--out", spaced]).out).toContain(
-      `run \`trellis drive web trace start --session trellis --out '${spaced.replace("'", "'\\''")}'\` first`,
+      `run \`aletha drive web trace start --session aletha --out '${spaced.replace("'", "'\\''")}'\` first`,
     );
   });
 
@@ -297,7 +297,7 @@ describe("drive web media refuses", () => {
       const result = drive(ws, ["video", "chapter", "Intro"]);
       expect(result.code).toBe(1);
       expect(result.out).toMatch(
-        /^drive web: cannot write .*media-state\.json \(.*\); run `trellis drive web close --session trellis` to discard the recording\n$/,
+        /^drive web: cannot write .*media-state\.json \(.*\); run `aletha drive web close --session aletha` to discard the recording\n$/,
       );
     } finally {
       chmodSync(out(ws), 0o755);
@@ -312,7 +312,7 @@ describe("drive web media refuses", () => {
     expect(stop.code).toBe(1);
     expectOneLine(
       stop.out.replace(/ \(EISDIR[^)]*\)/, " (EISDIR)"),
-      "drive web: cannot write .trellis/.cache/drive/trellis/video-1.chapters.json (EISDIR); the video is at .trellis/.cache/drive/trellis/video-1.webm, its chapters are lost",
+      "drive web: cannot write .aletha/.cache/drive/aletha/video-1.chapters.json (EISDIR); the video is at .aletha/.cache/drive/aletha/video-1.webm, its chapters are lost",
     );
   });
 });

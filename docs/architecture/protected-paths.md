@@ -2,13 +2,13 @@
 
 - **Protected paths.** The `protected-paths` workflow runs on `pull_request_target` and checks out
   the base branch only. It reads the PR's file list from the API and matches it against
-  `protectedPaths` in `.trellis/policy.json`; PR code is never executed. Matching ignores case,
+  `protectedPaths` in `.aletha/policy.json`; PR code is never executed. Matching ignores case,
   because a case-insensitive checkout maps `Tools/x` onto `tools/x`. Patterns support only `*`,
   `?` and `**`; both policy validators reject an empty list and `{`, `}`, `[`, `]`, `!`. The
-  product command `trellis gate protected-paths` (`cli/src/gate`, matcher `core/src/policy-paths.ts`)
+  product command `aletha gate protected-paths` (`cli/src/gate`, matcher `core/src/policy-paths.ts`)
   gives the same verdicts and output as Stage 0's `tools/gate/checks/protected-paths.mjs`; the
   shared cases in `fixtures/protected-paths/cases.json` pin both. The CLI is promoted
-  (`tools/vendor/trellis.mjs`, #92), but the workflow keeps running Stage 0 until this repo's gate
+  (`tools/vendor/aletha.mjs`, #92), but the workflow keeps running Stage 0 until this repo's gate
   and workflows run the bundle (#25).
   - **Code-owner model (product #124, Stage 0 and this repo's policy #128).** The optional policy
     pair `codeOwner` (a GitHub login) and `agentPaths` (an allowlist of globs) turns the protected
@@ -25,28 +25,28 @@
     `* @<codeOwner>`, then each agent path unowned, then each protected pattern owned again (the
     last matching line wins); a pattern starting with `**/` is kept, any other is anchored with
     `/`, and whitespace, control characters, `#`, `\` and a trailing `/` are refused.
-    `trellis gate codeowners` prints it or checks a file against it (`--check`).
+    `aletha gate codeowners` prints it or checks a file against it (`--check`).
     `fixtures/protected-paths/agent-paths.json`, `fixtures/codeowners/` and the code-owner cases
     under `fixtures/policy/cases/` are the shared cases for both implementations; the product tests
     also compare Stage 0's `humanMergeFiles` and renderer with the product's on the repo policy,
     and run both `protected-paths` commands byte for byte on the shared lists with it.
   - **This repo's lists (#128).** `agentPaths`: `packages/**`, `fixtures/**`, `docs/**`,
-    `.agents/skills/*/features/**`, `.agents/skills/*/references/**`, `.trellis/evidence/**`,
-    `.trellis/corrections.jsonl`, `.trellis/baseline.json`, `README.md`; `protectedPaths` gained
+    `.agents/skills/*/features/**`, `.agents/skills/*/references/**`, `.aletha/evidence/**`,
+    `.aletha/corrections.jsonl`, `.aletha/baseline.json`, `README.md`; `protectedPaths` gained
     `**/CODEOWNERS` (GitHub also reads `docs/CODEOWNERS` and a root one), `docs/prd.md` (the
     owner's spec) and `**/AGENTS.md` (nested instructions harnesses read). Evidence: every path
     the first 40 squash commits on `main` changed outside the old `protectedPaths` falls into
     these classes, except the bootstrap's `.gitignore` and `docs/prd.md` and #124's renderer
     fixture `fixtures/codeowners/CODEOWNERS` (all in PRs a human merged anyway); both PRs that
-    auto-merged (#33, #115) still would. `.trellis/baseline.json` can be listed because
+    auto-merged (#33, #115) still would. `.aletha/baseline.json` can be listed because
     `gate:ratchet` (required, judged by `main`'s code) refuses any count above `origin/main`'s, so
     an agent alone can only lower it. Newly with a human: `.gitignore` and every other unlisted
-    root file, new top-level directories, other `.trellis/` files, skill files outside
+    root file, new top-level directories, other `.aletha/` files, skill files outside
     `features/` and `references/`, every case variant of an agent path, and, through the new
     protected patterns, `docs/prd.md`, any `CODEOWNERS` (also the renderer fixture
     `fixtures/codeowners/CODEOWNERS`) and any nested `AGENTS.md` (`**/AGENTS.md` replaced the
     root-only `AGENTS.md`, as `**/CLAUDE.md` already did for Claude Code's file). `protectedPaths`
-    also names `.trellis/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
+    also names `.aletha/gate.json` (#245), the gate config: outside `agentPaths` it needs a human
     anyway, but listed by name it stays protected if the allowlist ever grows.
     `fixtures/protected-paths/agent-paths-policy.json` mirrors both lists, and a Stage 0 test
     holds the repo policy to it, so the shared cases pin this repo's verdicts too. Since #344
@@ -57,8 +57,8 @@
     GitHub's last-match rule gives the same answer. A case variant (`.agents/skills/Review-pr/…`)
     needs a human under the policy (protected patterns ignore case) but is unowned in CODEOWNERS
     (case sensitive): the class #141 tracks.
-  - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-trellis/drivers/*.mjs`,
-    one driver per feature of the `verify-trellis` skill, which the protected runner
+  - **Driver files (#154).** `agentPaths` also lists `.agents/skills/verify-aletha/drivers/*.mjs`,
+    one driver per feature of the `verify-aletha` skill, which the protected runner
     `scripts/drive.mjs` loads by name (contract in the skill's `SKILL.md`, "Drive"). Only that:
     a nested file, another extension, another skill's `drivers/` and a case variant stay with the
     owner, and so does the runner with its shared helpers (`**/scripts/**`). So a ticket that adds a

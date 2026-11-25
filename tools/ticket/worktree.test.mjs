@@ -46,7 +46,7 @@ function branches() {
 }
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "trellis-worktree-")));
+  base = realpathSync(mkdtempSync(join(tmpdir(), "aletha-worktree-")));
   repo = join(base, "repo");
   mkdirSync(repo);
   env = {
@@ -116,9 +116,7 @@ describe("worktree list", () => {
   });
 
   it("worktreeDir is the issue number under <name>-worktrees beside the main checkout", () => {
-    expect(worktreeDir("/home/u/Develop/trellis", 163)).toBe(
-      "/home/u/Develop/trellis-worktrees/163",
-    );
+    expect(worktreeDir("/home/u/Develop/aletha", 163)).toBe("/home/u/Develop/aletha-worktrees/163");
     expect(worktreeDir(repo, 7)).toBe(join(base, "repo-worktrees", "7"));
   });
 
@@ -210,8 +208,8 @@ describe("worktree list", () => {
   });
 
   it("the worktree session line goes through the launcher under the App, quoting the path", () => {
-    expect(sessionLine("/w/trellis-worktrees/7", "app")).toBe(
-      "next: cd /w/trellis-worktrees/7 && node tools/identity/agent-session.mjs -- <omp|claude>",
+    expect(sessionLine("/w/aletha-worktrees/7", "app")).toBe(
+      "next: cd /w/aletha-worktrees/7 && node tools/identity/agent-session.mjs -- <omp|claude>",
     );
     expect(sessionLine("/w/my trees/7", "shared")).toBe("next: cd '/w/my trees/7' && <omp|claude>");
     expect(shellQuote("it's")).toBe("'it'\\''s'");
@@ -292,15 +290,15 @@ describe("finish plan", () => {
 
   it("the human path keeps the worktree and says how to remove it after the merge", () => {
     const lines = keptLines({
-      main: "/w/trellis",
-      dir: "/w/trellis-worktrees/7",
+      main: "/w/aletha",
+      dir: "/w/aletha-worktrees/7",
       branch: "agent/7-x",
       n: 7,
     });
     expect(lines).toEqual([
-      "worktree kept: /w/trellis-worktrees/7",
+      "worktree kept: /w/aletha-worktrees/7",
       "  after the merge, run node tools/ticket.mjs ship there again: it marks #7 Done and removes the worktree and agent/7-x",
-      "  or by hand: git -C /w/trellis worktree remove /w/trellis-worktrees/7 && git -C /w/trellis branch -D agent/7-x",
+      "  or by hand: git -C /w/aletha worktree remove /w/aletha-worktrees/7 && git -C /w/aletha branch -D agent/7-x",
     ]);
   });
 });

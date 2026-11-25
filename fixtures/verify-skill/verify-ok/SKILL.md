@@ -6,7 +6,7 @@ description: Drive the counter page of the verify-skill fixture app end to end a
 # Verify the counter app
 
 The app is one static page with a `Count: 0` button. This skill keeps the contract of
-`trellis verify lint`; `trellis verify doctor`, `list` and `drive` run it.
+`aletha verify lint`; `aletha verify doctor`, `list` and `drive` run it.
 
 ## Launch
 
@@ -15,23 +15,23 @@ for the line naming its URL and resolves to the URL and the `stop()` of that pro
 
 ## Doctor
 
-Run `trellis verify doctor`. It imports `app.mjs` and every driver and calls `doctor(ctx)`, which
+Run `aletha verify doctor`. It imports `app.mjs` and every driver and calls `doctor(ctx)`, which
 only reads: it checks that the page and its server exist and names the fix for anything missing.
 
 ## Drive
 
-Run `trellis verify drive counter`. The runner calls `launch`, then the driver
+Run `aletha verify drive counter`. The runner calls `launch`, then the driver
 `drivers/counter.mjs`, then `stop()`, and prints the verdict; the driver never prints its own.
 
 ## Evidence
 
-Capture a drive as a proof with `trellis evidence run P1 "the counter counts" -- trellis verify drive counter`.
+Capture a drive as a proof with `aletha evidence run P1 "the counter counts" -- aletha verify drive counter`.
 
 ## Cleanup
 
 The runner stops the server, removes its temp folders and closes the browser session when a drive
-ends, however it ends; run `trellis verify cleanup` after a run that was killed.
+ends, however it ends; run `aletha verify cleanup` after a run that was killed.
 
 ## Helpers
 
-The features and their status: `trellis verify list`. The map format is in `features/README.md`.
+The features and their status: `aletha verify list`. The map format is in `features/README.md`.

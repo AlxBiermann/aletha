@@ -1,10 +1,10 @@
 // Stage 0 gate:
 // `node tools/gate/run.mjs [--only a,b] [--phase static|exec] [--root <dir>] [--fix] [--durations]`.
 // Without flags it runs every check. Since #385 `pnpm gate` and pre-push run the product
-// (`tools/gate/launch.mjs`), whose `.trellis/gate.json` rows run this file's checks one by one
+// (`tools/gate/launch.mjs`), whose `.aletha/gate.json` rows run this file's checks one by one
 // (`--row`, below). The required CI job `gate` (.github/workflows/gate.yml) still runs the default
 // branch's copy of this file with `--phase static --root pr` until #387.
-// `--row <id> [--root <dir>]` runs one check for a row of `.trellis/gate.json` and prints only
+// `--row <id> [--root <dir>]` runs one check for a row of `.aletha/gate.json` and prints only
 // that check's own output, so the product runner's report of the row is Stage 0's (#381).
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -183,13 +183,13 @@ export const CHECKS = [
   {
     id: "feature-map",
     phase: "static",
-    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md",
+    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md",
     run: ({ root }) => featureMap.lint(root),
   },
   {
     id: "map-drift",
     phase: "static",
-    fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
+    fix: "update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change",
     run: ({ root }) => featureMap.drift(root),
   },
   // Stage 1 too: thresholds of eslint.config.ratchet.js, baseline only shrinks (checks/ratchet.mjs).
@@ -374,7 +374,7 @@ export function runGate({
 }
 
 /**
- * Runs `check` for a row of `.trellis/gate.json` against the tree at `root`: `{ output, green }`.
+ * Runs `check` for a row of `.aletha/gate.json` against the tree at `root`: `{ output, green }`.
  * `output` is only the check's own: a red check's output, a skipped check's reason, nothing for a
  * pass. No status, `fix:` or `gate:` line: the product runner prints those for the row, so its
  * report of the row is the one `runGate` prints for the check.

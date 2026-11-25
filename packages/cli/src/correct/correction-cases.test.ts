@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CorrectionError, parseCorrectionQueue } from "@trellis/core";
+import { CorrectionError, parseCorrectionQueue } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 
 // The product schema must give Stage 0's verdict on every queue: the gate check `corrections`
@@ -100,7 +100,7 @@ describe("correction queue cases", () => {
   });
 
   it("P6: product and Stage 0 accept every line of this repo's queue", () => {
-    const queue = readFileSync(join(REPO_ROOT, ".trellis/corrections.jsonl"), "utf8");
+    const queue = readFileSync(join(REPO_ROOT, ".aletha/corrections.jsonl"), "utf8");
     expect(queue.trim(), "the repo queue has entries").not.toBe("");
     expect(productIssues(queue)).toEqual([]);
     expect(stage0Issues(queue)).toEqual([]);

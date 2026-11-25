@@ -4,7 +4,7 @@
 // another hook's command) does not count.
 
 const CLAUDE_SETTINGS = ".claude/settings.json";
-const OMP_HOOK = ".omp/hooks/pre/trellis.ts";
+const OMP_HOOK = ".omp/hooks/pre/aletha.ts";
 /** A shell word: double-quoted (backslash escapes), single-quoted, or bare. */
 const SHELL_WORD = /"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+)/g;
 /**
@@ -144,7 +144,7 @@ export function codeStrings(source) {
 }
 
 /**
- * The `tools/hooks/<name>.mjs` scripts the omp extension `.omp/hooks/pre/trellis.ts` names in a
+ * The `tools/hooks/<name>.mjs` scripts the omp extension `.omp/hooks/pre/aletha.ts` names in a
  * string literal outside comments (an import specifier or a path it spawns). It cannot see
  * whether a `pi.on(…)` handler reaches that literal.
  */

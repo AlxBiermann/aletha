@@ -8,7 +8,7 @@
       "command": "node gadget.mjs",
       "expectExit": 0,
       "exitCode": 1,
-      "transcript": ".trellis/evidence/2/P1.txt",
+      "transcript": ".aletha/evidence/2/P1.txt",
       "sourceHash": "2222222222222222222222222222222222222222222222222222222222222222"
     }
   ]

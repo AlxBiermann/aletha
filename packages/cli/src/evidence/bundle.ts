@@ -6,8 +6,8 @@ import {
   evidenceDir,
   parseEvidenceBundle,
   serializeEvidenceBundle,
-} from "@trellis/core";
-import type { EvidenceBundle, EvidenceRun } from "@trellis/core";
+} from "@aletha/core";
+import type { EvidenceBundle, EvidenceRun } from "@aletha/core";
 import { EvidenceFailure } from "./repo.ts";
 
 function invalid(issues: readonly string[]): EvidenceFailure {

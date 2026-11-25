@@ -1,0 +1,64 @@
+---
+covers:
+  - "packages/core/src/policy.*"
+  - "packages/cli/src/policy/**"
+last_verified: 2026-11-24
+status: verified
+---
+
+# policy check
+
+## Sub-features
+
+- Validates `.aletha/policy.json` in the working directory against schema version 1.
+- Takes an optional path argument to validate another policy file.
+- The code-owner keys are optional and come as a pair: `codeOwner` (a GitHub login: 1 to 39
+  letters, digits or inner single hyphens) and `agentPaths` (a non-empty list of globs with the
+  restrictions of `protectedPaths`). One without the other is invalid, naming the missing key
+  (`agentPaths: required with codeOwner`).
+- The optional `identity` key (#125) holds `agent`: `"shared"` (the ticket tools act as the
+  ambient login, also when the key is absent) or `"app"` (they act as the agent GitHub App). Any
+  other value is invalid, naming `identity.agent`; a non-object `identity` names `identity`.
+- The optional `tracker` key (#127) holds `adapter`: `"github-labels"` (issue labels; also when
+  the key is absent) or `"github-project"` (a GitHub Project). Any other value is invalid, naming
+  `tracker.adapter`; a non-object `tracker` names `tracker`. `board.owner` and `board.number` are
+  checked when present and required only with `"github-project"`, naming the missing key
+  (`board.owner: required with tracker.adapter "github-project"`).
+- The optional `overrides` key (#356) is a list of dated overrides of a rule, each with `rule`,
+  `grantedBy`, `grantedAt` and `until` (real `YYYY-MM-DD` dates), `reason` and `see`, all
+  required. An entry without `until` is invalid, naming its index (`overrides.0.until`); so is one
+  whose `until` is not after `grantedAt` (`must be after grantedAt`) or more than 14 days after it
+  (`must be at most 14 days after grantedAt`). A passed `until` is no error.
+- Valid policy: prints `policy ok: .aletha/policy.json` and exits 0.
+- Invalid policy: prints `policy invalid: .aletha/policy.json`, then one indented line per problem
+  starting with the dotted key path (for example `protectedPaths: …`), and exits 1.
+- Missing file or malformed JSON: prints `policy invalid` with the read or parse error and exits 1.
+
+## How to get to it (user POV)
+
+From the root of a repo that has a `.aletha/policy.json`, run `aletha policy check`. During
+development the command is `node packages/cli/src/bin.ts policy check`, run inside the repo being
+checked. A user sees a single `policy ok` line, or `policy invalid` followed by the keys to fix.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs policy-check`. It copies
+`fixtures/policy/valid/` and `fixtures/policy/invalid/` (the second lacks `protectedPaths`) into
+`aletha-verify-*` temp directories, runs `policy check` in each, and asserts exit 0 with
+`policy ok` for the valid copy and exit 1 naming `protectedPaths` for the invalid one. In the valid
+copy it then checks `fixtures/codeowners/policy.json` (accepted, `policy ok: code-owner.json`) and
+that policy without `agentPaths` (exit 1, `agentPaths: required with codeOwner`). Every transcript
+is printed; the temp directories are removed afterwards.
+
+## Gotchas
+
+- The default path is relative to the working directory, not the repo root: run the command from
+  the repo you want to check.
+- Error lines come from zod, so the text after the key path (for example
+  `Invalid input: expected array, received undefined`) can change with a zod upgrade; assert on the
+  key path only.
+- The CLI resolves its dependencies relative to `packages/cli`, so `pnpm install` must have run in
+  this checkout even when the working directory is a temp copy.
+- `aletha gate protected-paths` reads the policy through the same `readPolicyFile` and prints the
+  same `policy invalid` lines: a change to the reading or the report shows in both features, so
+  drive both.

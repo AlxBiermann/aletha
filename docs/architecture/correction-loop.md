@@ -1,27 +1,27 @@
 # Correction loop
 
 The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all on the one queue
-`.trellis/corrections.jsonl` with its one dedupe rule (an exact `source`):
+`.aletha/corrections.jsonl` with its one dedupe rule (an exact `source`):
 
-1. **Signal.** `trellis correct collect --since <date>` reads `main` for revert commits and added
+1. **Signal.** `aletha correct collect --since <date>` reads `main` for revert commits and added
    workaround comments (#10), and for the review records each commit added (#293): every
-   `blocker` or `major` finding of a `.trellis/evidence/<N>/review.json`, whatever its resolution,
+   `blocker` or `major` finding of a `.aletha/evidence/<N>/review.json`, whatever its resolution,
    is one entry dated with that commit's committer date, `source`
    `<blob URL of the record at that commit>#finding-<i>` (`<sha>:<path>#finding-<i>` without a
    GitHub `origin`), note `review finding: <severity>, <fixed|ticket|wontfix> on #<N> at <file>[:<line>]: <summary>`
    on one line, clipped and cut like a workaround remark. The record is read at the commit that
    added it and never again, so a later edit of the record adds nothing; a record that does not
    parse with `core/src/review.ts` is skipped with a `skipped <path> at <sha7>: <problem>` line.
-   `minor` and `nit` findings are left out. The workaround-comment scan skips `.trellis/evidence/`,
+   `minor` and `nit` findings are left out. The workaround-comment scan skips `.aletha/evidence/`,
    whose transcripts and review summaries quote code. History is read under every root of
    `EVIDENCE_ROOTS` (`core/src/evidence.ts`): review records count and comments are skipped under
    each, a record moved from one root to another pairs as a rename and is not new, and a finding's
    `source` keeps the path its commit used while the queue's duplicate check and `occurrenceOf`
    read it with the current root, so a finding queued before a move is not queued again after it.
    GitHub signals exist only in the API:
-   `trellis correct fetch` copies them into a snapshot first (see [GitHub review signals](correction-github.md)),
+   `aletha correct fetch` copies them into a snapshot first (see [GitHub review signals](correction-github.md)),
    and `collect --github <snapshot>` (#298) reads them from it offline (see [Collecting the
-   snapshot](correction-github.md)). A human or agent records a correction directly with `trellis correct add`.
+   snapshot](correction-github.md)). A human or agent records a correction directly with `aletha correct add`.
 2. **`unclassified` entry.** Every collected signal enters the queue with the class
    `unclassified` (#289). The class says nothing about where it came from: the note starts with
    the kind (`revert: `, `workaround comment: `, `review finding: `, and from a snapshot
@@ -33,15 +33,15 @@ The loop (PRD L-1, L-2) turns signals into enforced structure in four steps, all
    (`.agents/skills/correct/references/triage.md`): an existing class for the same kind of
    mistake, a new kebab-case class, or `dismissed` (not a correction). The line stays in the queue
    either way, so the next `collect` skips its `source` and a dismissed signal stays dismissed.
-4. **Proposal.** `trellis correct report` prints `<class> <count>` for every class with at least
+4. **Proposal.** `aletha correct report` prints `<class> <count>` for every class with at least
    two distinct occurrences and no `rule`, then `triage: <n> entries are unclassified; …` while
    any wait. The `correct` skill forms the class, chooses the level and writes the check into a
    proposal file (`.agents/skills/correct/references/proposals.md`);
-   `trellis correct propose <file>` validates it (L-2, #299) and proves the check: it fails at the
+   `aletha correct propose <file>` validates it (L-2, #299) and proves the check: it fails at the
    cited past mistake and passes on the working tree (#301). A valid proposal becomes a correction
    ticket.
 
-**Checking the queue.** `trellis correct check [--file <path>]` (#388) is the product twin of
+**Checking the queue.** `aletha correct check [--file <path>]` (#388) is the product twin of
 Stage 0's `gate:corrections`: the parser of `core/src/correction.ts` with Stage 0's output, one
 `<file>:<line>: "<key>" <message>` line per problem in file order and exit 1, else
 `corrections ok: <n> line(s)` and exit 0. A missing queue is red with Stage 0's
@@ -50,8 +50,8 @@ default queue is the one at the git repository root, outside a repository the on
 directory: a judged tree need not be a repository, and Stage 0 needs no git either.
 `fixtures/corrections/cases.json` holds every refusal Stage 0 has, the missing file included, and
 `cli/src/correct/check.test.ts` requires the same verdict and the same lines from both on every
-case. The gate runs Stage 0 until the built-in `trellis/corrections` (#390) wraps the command and
-the `corrections` row of `.trellis/gate.json` moves to it (#397).
+case. The gate runs Stage 0 until the built-in `aletha/corrections` (#390) wraps the command and
+the `corrections` row of `.aletha/gate.json` moves to it (#397).
 
 Two classes are reserved (`UNCLASSIFIED` and `DISMISSED` in `core/src/correction.ts`):
 `unclassified` (waiting for triage) and `dismissed` (judged not a correction). `report` never
@@ -64,7 +64,7 @@ like `unclassified` lines.
 count once. `occurrenceOf(source)` (`core/src/correction.ts`) maps a source to the incident it
 names, from its text alone: a GitHub issue or pull request URL with any path or fragment after the
 number (a review comment `#discussion_r…`, a requested change `#pullrequestreview-…`) is
-`<owner>/<repo>#<n>`; a review record finding (`…/.trellis/evidence/<N>/review.json#finding-<i>`,
+`<owner>/<repo>#<n>`; a review record finding (`…/.aletha/evidence/<N>/review.json#finding-<i>`,
 blob URL or `<sha>:` form) is its ticket `<owner>/<repo>#<N>` (`#<N>` without GitHub); a commit or
 blob URL, a bare SHA or `<sha>:<path>:<line>` is the commit `<owner>/<repo>@<sha>` (`@<sha>`); any
 other source is itself. A SHA has 40 or 64 hex digits; owner, repository and SHA compare
@@ -74,14 +74,14 @@ one. `distinctOccurrences` is the one count: `report` (`unenforcedClasses`) and 
 it, so `report` never lists a class whose full source list `propose` would refuse as too few. The
 key cannot tell a pull request from the issue it fixes or from its merge commit: those stay two.
 
-**Proposal file.** `.trellis/proposals/<class>.json`, schema 1 (`parseCorrectionProposal` in
+**Proposal file.** `.aletha/proposals/<class>.json`, schema 1 (`parseCorrectionProposal` in
 `core/src/correction-proposal.ts`, strict at every level, errors name the key path): `class`
 (kebab-case, not a reserved class), `level` (`architecture`, `type`, `lint`, `ci`, `test`; no
 `doc`, since prose cannot fail at a commit and a class only prose can address stays in the
 queue), `sources` (queue entry `source` values), `failsAt` (`commit`, a full SHA, `source`, the
 occurrence it belongs to, and optionally `pullRequest`, below), `check` (`command`, `files` the
 check needs on top of the old commit, `setup` or null) and `rule` (what the entries' `rule`
-becomes once the check ships). `trellis correct propose <file> [--file <queue>]` refuses, naming
+becomes once the check ships). `aletha correct propose <file> [--file <queue>]` refuses, naming
 every problem: a source that is not the `source` of an entry of the class; an entry of the class
 with a `rule` other than null or the proposal's; fewer than two distinct occurrences among the
 sources; `failsAt.source` outside the sources; without `pullRequest`, `failsAt.commit` not a
@@ -90,7 +90,7 @@ commit here (an annotated tag included), `HEAD` itself, or not an ancestor of `H
 reached through a symlink or in another case than on disk, repeats an earlier path, is not a
 regular file in the working tree, or is ignored by git (the PR would not ship it).
 `--no-run` stops there and prints `check not run (--no-run)`. The folder is outside
-`agentPaths` in `.trellis/policy.json`, so the PR that adds a proposal waits for the owner: that
+`agentPaths` in `.aletha/policy.json`, so the PR that adds a proposal waits for the owner: that
 merge is the tech lead's acceptance of the class (PRD J3 step 5). No proposal is checked in yet;
 `fixtures/corrections/proposals/` holds the worked example `test-timeout-under-load` (#167 and
 #200, failing at `e9d98eb`, PR #202, before the fix `e5c5d8c`), the misfiled #210
@@ -126,7 +126,7 @@ proposal, and they must print the same commit. The walk-through's
 #100 from `pr-100.bundle` next to it.
 
 **Proving the check** (#301; `cli/src/correct/propose-*.ts`). A valid file's check runs twice, in
-copies under one `trellis-propose-*` temp directory, never in the repository: no worktree,
+copies under one `aletha-propose-*` temp directory, never in the repository: no worktree,
 checkout, stash or index change, so the working tree, the index and `.git` stay as they were.
 `fails-at/` holds the files of `failsAt.commit` from `git archive` (for a pull request commit, run
 in the temporary repository its bundle was read into; its `export-ignore` and
@@ -144,7 +144,7 @@ the check run with `/bin/sh -c` in their own process group, stdin `/dev/null`, e
 after the shell exits, and beyond 64 MiB of output. The environment passes only `PATH`, `HOME`,
 `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TZ`, `TERM`, `LANG`, `CI`, `PNPM_HOME`, `COREPACK_HOME`,
 `LC_*` and `XDG_*_HOME`, plus `NO_COLOR=1` and `FORCE_COLOR=0`: no `GITHUB_TOKEN`, `GH_TOKEN`,
-`TRELLIS_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
+`ALETHA_*` (the App), `GIT_*` (a hook's `GIT_DIR` would reach the repository) or
 `npm_config_*`; `PATH` loses its absolute entries inside the repository (under pnpm the
 repository's `node_modules/.bin` comes first). No network or file-system policy is promised: the
 check is the proposer's code and runs with the user's rights, and the owner's merge of the

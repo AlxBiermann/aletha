@@ -3,8 +3,8 @@ import { CORRECTIONS_PATH } from "./correction.ts";
 import { matchingFiles } from "./policy-paths.ts";
 import { stopConfigSchema } from "./stop-guard.ts";
 
-/** Where `trellis gate run` looks for its config, relative to the working directory. */
-export const GATE_CONFIG_PATH = ".trellis/gate.json";
+/** Where `aletha gate run` looks for its config, relative to the working directory. */
+export const GATE_CONFIG_PATH = ".aletha/gate.json";
 
 /** The whole run's time budget when the config sets no `budgetSeconds` (PRD: stop gate ≤ 2 min). */
 export const DEFAULT_BUDGET_SECONDS = 120;
@@ -13,7 +13,7 @@ export const DEFAULT_BUDGET_SECONDS = 120;
 const FILES_PLACEHOLDER = "{files}";
 
 /**
- * The ref `--changed` measures from and `trellis/map-drift` compares with when neither `--base`
+ * The ref `--changed` measures from and `aletha/map-drift` compares with when neither `--base`
  * nor the check's `base` names one; a full ref, so no tag shadows it (Stage 0's `BASE_REF`).
  */
 export const DEFAULT_BASE = "refs/remotes/origin/main";
@@ -36,7 +36,7 @@ const glob = z
 /**
  * The phases of a check, in Stage 0's order (`PHASES` in `tools/gate/run.mjs`). `static`: reads
  * the judged tree as data and runs none of its code. `exec`: runs the judged tree's code (tests).
- * A CI job that judges a PR runs only the `static` phase; `trellis gate run --phase` selects one.
+ * A CI job that judges a PR runs only the `static` phase; `aletha gate run --phase` selects one.
  */
 export const GATE_PHASES = ["static", "exec"] as const;
 
@@ -51,7 +51,7 @@ export interface RunCheck {
   readonly id: string;
   readonly run: string;
   readonly fix?: string | undefined;
-  /** The shell command `trellis gate run --fix` runs before the checks to repair what this one reports. */
+  /** The shell command `aletha gate run --fix` runs before the checks to repair what this one reports. */
   readonly autofix?: string | undefined;
   readonly files?: readonly string[] | undefined;
   readonly changed?: string | undefined;
@@ -101,35 +101,35 @@ interface Builtin {
  * `tools/gate/checks/`); `codeowners` fixes with the product's own regeneration command. Each
  * reads the tree it runs in (the judged tree): `correct check` gets that tree's queue as `--file`
  * rather than the one at the git root around it, and `gate codeowners` reads that tree's
- * `CODEOWNERS` and `.trellis/policy.json`, as Stage 0's `codeowners` check does.
+ * `CODEOWNERS` and `.aletha/policy.json`, as Stage 0's `codeowners` check does.
  */
 const BUILTINS = {
-  "trellis/map-lint": {
+  "aletha/map-lint": {
     args: (check) => ["map", "lint", ...(check.dir === undefined ? [] : [check.dir])],
     resultLine: /^map lint ok: [1-9]\d* file\(s\)$/m,
-    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md",
+    fix: "repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md",
   },
-  "trellis/map-drift": {
+  "aletha/map-drift": {
     args: (_check, base) => ["map", "drift", "--base", base],
     resultLine: /^map drift ok: [1-9]\d* map file\(s\), /m,
-    fix: "update each named map file, drive the feature again (verify-trellis skill), set last_verified; commit the map with the change",
+    fix: "update each named map file, drive the feature again (verify-aletha skill), set last_verified; commit the map with the change",
   },
-  "trellis/corrections": {
+  "aletha/corrections": {
     args: () => ["correct", "check", "--file", CORRECTIONS_PATH],
     resultLine: /^corrections ok: [0-9]+ line\(s\)$/m,
     fix: "line format: see the `correct` skill",
   },
-  "trellis/skills": {
+  "aletha/skills": {
     args: () => ["skills", "lint"],
     resultLine: /^skills ok: /m,
     fix: "correct the SKILL.md frontmatter",
     omit: /^skills lint: [0-9]+ finding\(s\) in [0-9]+ skill\(s\)$/,
   },
-  "trellis/codeowners": {
+  "aletha/codeowners": {
     args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],
     resultLine: /^codeowners ok: \.github\/CODEOWNERS$/m,
-    fix: "trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS",
-    omit: /^ {2}fix: trellis gate codeowners /,
+    fix: "aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS",
+    omit: /^ {2}fix: aletha gate codeowners /,
   },
 } satisfies Record<string, Builtin>;
 
@@ -158,8 +158,8 @@ interface ParsedCheck {
 
 /** The option keys a built-in takes, each allowed with that `use` only. */
 const OPTION_OF: Record<"dir" | "base", BuiltinName> = {
-  dir: "trellis/map-lint",
-  base: "trellis/map-drift",
+  dir: "aletha/map-lint",
+  base: "aletha/map-drift",
 };
 
 /** `[key, message]` for each option key `check` carries without the built-in that takes it. */
@@ -228,9 +228,9 @@ const checkSchema = z
         message: `must contain the placeholder ${FILES_PLACEHOLDER}`,
       })
       .optional(),
-    // `trellis/map-lint`: the `[dir]` of `trellis map lint`.
+    // `aletha/map-lint`: the `[dir]` of `aletha map lint`.
     dir: option.optional(),
-    // `trellis/map-drift`: the `--base` of `trellis map drift`.
+    // `aletha/map-drift`: the `--base` of `aletha map drift`.
     base: option.optional(),
     // Whether a `run` check only reads the tree (`static`) or runs its code (`exec`, the default).
     phase: z.enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
@@ -243,8 +243,8 @@ const checkSchema = z
   .transform(toCheck);
 
 /**
- * Schema of `.trellis/gate.json`, schema version 1: the checks `trellis gate run` runs, and what
- * `trellis hook stop` says and how many rounds it gives after a red gate (`stop`, `stop-guard.ts`;
+ * Schema of `.aletha/gate.json`, schema version 1: the checks `aletha gate run` runs, and what
+ * `aletha hook stop` says and how many rounds it gives after a red gate (`stop`, `stop-guard.ts`;
  * ignored by `gate run`).
  */
 const gateConfigSchema = z
@@ -320,7 +320,7 @@ export interface PlanContext {
   readonly changedFiles?: readonly string[] | undefined;
   /** The command line that starts the running CLI (`[process.execPath, entry]`); built-ins need it. */
   readonly cli?: readonly string[] | undefined;
-  /** The run's `--base`, which overrides a `trellis/map-drift` check's `base`. */
+  /** The run's `--base`, which overrides a `aletha/map-drift` check's `base`. */
   readonly base?: string | undefined;
 }
 
@@ -345,7 +345,7 @@ function planBuiltin(check: BuiltinCheck, { cli, base }: PlanContext): CheckPlan
   }
   const builtin: Builtin = BUILTINS[check.use];
   const args = builtin.args(check, base ?? check.base ?? DEFAULT_BASE);
-  const name = `trellis ${args.slice(0, 2).join(" ")}`;
+  const name = `aletha ${args.slice(0, 2).join(" ")}`;
   const missing = `${name} exited 0 without its result line (${builtin.resultLine.source})`;
   return {
     command: [...cli, ...args].map(shellQuote).join(" "),

@@ -128,13 +128,13 @@ function commandWords(words) {
 }
 
 /** The product gate's config; a `--config` naming another file runs another gate. */
-const GATE_CONFIG = ".trellis/gate.json";
+const GATE_CONFIG = ".aletha/gate.json";
 /** Scripts that take the gate's flags directly: Stage 0's runner and the launcher (#385). */
 const GATE_SCRIPT = /^(\.\/)?tools\/gate\/(run|launch)\.mjs$/;
-/** Scripts of the product CLI, whose `gate run` runs this checkout's `.trellis/gate.json`. */
-const CLI_SCRIPT = /^(\.\/)?(tools\/vendor\/trellis\.mjs|packages\/cli\/src\/bin\.ts)$/;
-/** The product CLI's bin, by name or path (`node_modules/.bin/trellis`). */
-const CLI_BIN = /(^|\/)trellis$/;
+/** Scripts of the product CLI, whose `gate run` runs this checkout's `.aletha/gate.json`. */
+const CLI_SCRIPT = /^(\.\/)?(tools\/vendor\/aletha\.mjs|packages\/cli\/src\/bin\.ts)$/;
+/** The product CLI's bin, by name or path (`node_modules/.bin/aletha`). */
+const CLI_BIN = /(^|\/)aletha$/;
 const NODE_VALUES = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
 /** pnpm options that run the script in another directory or package: not this checkout's gate. */
 const PNPM_ELSEWHERE = ["-C", "--dir", "-F", "--filter", "-r", "--recursive"];
@@ -168,7 +168,7 @@ function nodeGateArgs(rest) {
 
 /**
  * The gate arguments of a command run directly, `words` from its name on: `node <script> …`, or
- * the product CLI's bin (`trellis gate run …`) or script path (`packages/cli/src/bin.ts` is
+ * the product CLI's bin (`aletha gate run …`) or script path (`packages/cli/src/bin.ts` is
  * executable), or null.
  */
 function directGateArgs(words) {
@@ -188,7 +188,7 @@ function pnpmGateArgs(rest) {
 /**
  * The arguments of a run of this checkout's gate, or null for anything else: `pnpm gate` (the
  * launcher), `node tools/gate/launch.mjs`, Stage 0's `node tools/gate/run.mjs`, and the product
- * CLI's `gate run` (the vendored bundle, the sources, or the `trellis` bin), each also through
+ * CLI's `gate run` (the vendored bundle, the sources, or the `aletha` bin), each also through
  * `pnpm exec` or `npx`.
  */
 function gateArgs(words) {
@@ -219,7 +219,7 @@ const plainPath = (path) => posix.normalize(path).replace(/(.)\/+$/, "$1");
 /**
  * The gate's selection as both runners parse it: the last `--only`, `--row`, `--phase`, `--root`
  * and `--config` win; `elsewhere` when `--root` names another tree than the working directory or
- * `--config` another gate than `.trellis/gate.json`.
+ * `--config` another gate than `.aletha/gate.json`.
  */
 export function gateSelection(args) {
   let selection = { only: null, phase: null, root: null, config: null };

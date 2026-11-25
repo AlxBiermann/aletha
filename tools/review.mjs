@@ -1,4 +1,4 @@
-// Independent review record: `.trellis/evidence/<N>/review.json`, written by the author from the
+// Independent review record: `.aletha/evidence/<N>/review.json`, written by the author from the
 // findings of a second agent (skill `review-pr`). This module is the one implementation: the
 // `review` gate check, `ticket.mjs ship` and the CLI below all use it.
 //
@@ -28,7 +28,7 @@ const FINDING_KEYS = ["severity", "file", "line", "summary", "resolution"];
 /** Next step for every review problem: gate `fix:` line, `check` and `ship` refusals. */
 export const REVIEW_HINT = "follow the review-pr skill (.agents/skills/review-pr/SKILL.md)";
 
-/** Changed files that a review covers: everything outside `.trellis/evidence/`. Pure. */
+/** Changed files that a review covers: everything outside `.aletha/evidence/`. Pure. */
 export function reviewedFiles(files) {
   return files.filter((file) => !file.startsWith(EVIDENCE_ROOT));
 }

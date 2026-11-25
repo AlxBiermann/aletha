@@ -1,8 +1,8 @@
 // Gate check `codeowners` (phase `static`): `.github/CODEOWNERS` of the judged tree must equal the
-// rendering of that tree's `.trellis/policy.json`. Both are read as data; the renderer is this
+// rendering of that tree's `.aletha/policy.json`. Both are read as data; the renderer is this
 // file (Node builtins only), so the judge never loads PR code and needs no promoted bundle. It is
 // byte for byte the product's `renderCodeowners` (`packages/core/src/codeowners.ts`, printed by
-// `trellis gate codeowners`): `fixtures/codeowners/` pins the text and the refusal lines of both.
+// `aletha gate codeowners`): `fixtures/codeowners/` pins the text and the refusal lines of both.
 //
 // The file fails closed (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners):
 // everything is owned, the `agentPaths` allowlist is unowned, and the protected patterns are owned
@@ -24,8 +24,8 @@ const USAGE = "usage: node tools/gate/checks/codeowners.mjs [--write]";
 
 /** The rendered file's header; the product renders the same three lines. */
 const HEADER = [
-  "# Generated from .trellis/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.",
-  "# Regenerate: trellis gate codeowners > .github/CODEOWNERS",
+  "# Generated from .aletha/policy.json (codeOwner, agentPaths, protectedPaths); do not edit.",
+  "# Regenerate: aletha gate codeowners > .github/CODEOWNERS",
   "# Everything is owned, agentPaths are not, protectedPaths are again: the last match wins.",
 ];
 

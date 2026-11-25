@@ -15,10 +15,10 @@ status: draft
 
 Open the app's start page; the button is the only control on it.
 
-## Driving it with trellis verify
+## Driving it with aletha verify
 
-`trellis verify drive counter` launches the app, opens it with `trellis drive web`, clicks the button once and expects `Count: 1`.
+`aletha verify drive counter` launches the app, opens it with `aletha drive web`, clicks the button once and expects `Count: 1`.
 
 ## Gotchas
 
-- A draft: `trellis verify drive counter --record` would record a pass and set `verified`, but the committed fixture stays a draft (proofs record in a copy); `--root` is the app folder.
+- A draft: `aletha verify drive counter --record` would record a pass and set `verified`, but the committed fixture stays a draft (proofs record in a copy); `--root` is the app folder.

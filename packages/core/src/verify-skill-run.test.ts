@@ -75,12 +75,12 @@ describe("verifyVerdict", () => {
 
 describe("parseVerifyCall and verifyExpectProblems", () => {
   it("parses a call and refuses a malformed one naming the ctx function", () => {
-    const call = { kind: "trellis", args: ["drive", "web"], expect: { includes: ["x"] } };
+    const call = { kind: "aletha", args: ["drive", "web"], expect: { includes: ["x"] } };
     expect(parseVerifyCall(call)).toEqual({ ok: true, call });
     const bad = parseVerifyCall({ kind: "run", command: "node", args: "-v" });
     expect(bad.ok ? "" : bad.message).toMatch(/^ctx\.run: args: /);
-    const extra = parseVerifyCall({ kind: "trellis", args: [], expect: { include: ["x"] } });
-    expect(extra.ok ? "" : extra.message).toMatch(/^ctx\.trellis: expect: .*include/);
+    const extra = parseVerifyCall({ kind: "aletha", args: [], expect: { include: ["x"] } });
+    expect(extra.ok ? "" : extra.message).toMatch(/^ctx\.aletha: expect: .*include/);
   });
 
   it("checks the exit code, the texts that must and must not be there", () => {
@@ -106,8 +106,8 @@ describe("transcript text", () => {
   });
 
   it("quotes words with blanks, quotes or controls in a command line", () => {
-    expect(verifyCommandLine("trellis", ["drive", "web", "type", "a b", "", 'say "hi"'])).toBe(
-      'trellis drive web type "a b" "" "say \\"hi\\""',
+    expect(verifyCommandLine("aletha", ["drive", "web", "type", "a b", "", 'say "hi"'])).toBe(
+      'aletha drive web type "a b" "" "say \\"hi\\""',
     );
   });
 

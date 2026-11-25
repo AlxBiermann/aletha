@@ -200,7 +200,7 @@ describe("actions-pinned: check", () => {
   });
 
   function repo(files) {
-    dir = mkdtempSync(join(tmpdir(), "trellis-actions-"));
+    dir = mkdtempSync(join(tmpdir(), "aletha-actions-"));
     expect(run("git", ["init", "-q"], { cwd: dir }).code).toBe(0);
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(join(dir, path, ".."), { recursive: true });

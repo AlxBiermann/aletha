@@ -1,6 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DRIVE_NAME } from "@trellis/core";
+import { DRIVE_NAME } from "@aletha/core";
 import { DriveWebError, failureLine } from "./failure.ts";
 import {
   discardRecordings,
@@ -109,7 +109,7 @@ function closeSession(ctx: Context): boolean {
   if (answer === `Browser '${name}' closed`) return true;
   if (answer === `Browser '${name}' is not open.`) return false;
   throw new DriveWebError(
-    `unexpected answer from \`playwright cli close\`: "${answer.split("\n")[0] ?? ""}"; Trellis expects Playwright 1.65.1`,
+    `unexpected answer from \`playwright cli close\`: "${answer.split("\n")[0] ?? ""}"; Aletha expects Playwright 1.65.1`,
   );
 }
 
@@ -205,7 +205,7 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void> = {
 };
 
 /**
- * `trellis drive web <action> <args…>`: validates, finds Playwright (`cliDir` is the CLI's own
+ * `aletha drive web <action> <args…>`: validates, finds Playwright (`cliDir` is the CLI's own
  * directory), and runs the action. A refusal prints one line `drive web: …` and returns 1.
  */
 export function runWebAction(

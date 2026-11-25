@@ -4,7 +4,7 @@
   work two tickets on one machine without sharing a working tree, and the main checkout (the
   owner's) stays on `main` and clean. `node tools/ticket.mjs start <N> --worktree`, run in any
   checkout (normally the main one), uses `<parent>/<name>-worktrees/<N>` beside the main checkout
-  (`~/Develop/trellis` → `~/Develop/trellis-worktrees/163`). It refuses, before the identity
+  (`~/Develop/aletha` → `~/Develop/aletha-worktrees/163`). It refuses, before the identity
   mints and before any network call, when #N's branch is checked out in another worktree (also
   the current checkout) or that directory belongs to something else (a plain directory, a
   worktree on another branch, a registered worktree whose directory is gone), naming it; a
@@ -21,7 +21,7 @@
     `.githooks`, which git resolves in the root of the worktree a hook runs in, so each worktree
     runs its own `pre-push`. Per worktree: `node_modules` (without it every gate check that needs
     a tool is red with `<root>/node_modules/.bin/<tool> not found; run pnpm install in <root>`),
-    `.trellis/.cache/` (the stop hook's `stop-state.json` and `blocked-<N>`; `block <N>` writes its
+    `.aletha/.cache/` (the stop hook's `stop-state.json` and `blocked-<N>`; `block <N>` writes its
     marker into the worktree that holds #N's branch), and other ignored files. Every tool takes
     `ROOT` from its own file, so evidence, `with-copy.mjs`, the stop hook and the launcher act on
     the worktree they run from.

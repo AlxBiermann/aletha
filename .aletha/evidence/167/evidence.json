@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "issue": 167,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "A count above the baseline shows the ESLint message under it",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/three-violations.json --baseline fixtures/ratchet/baseline-two.json",
+      "expectExit": 1,
+      "expectOutput": "^src/c\\.ts: prefer-const 1 > 0 allowed\\n  src/c\\.ts:2:5 'total' is never reassigned\\. Use 'const' instead\\.$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/167/P1.txt",
+      "sourceHash": "e9d7da0713f2cbf6d02d3fbe945c9fbd9994211107b30370b5646536e878258f",
+      "changeHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd"
+    },
+    {
+      "id": "P2",
+      "claim": "A passing check prints no message lines",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/two-violations.json --baseline fixtures/ratchet/baseline-two.json",
+      "expectExit": 0,
+      "expectOutput": "^ratchet ok: 3 file\\(s\\) linted, 2 violation\\(s\\) within the baseline fixtures/ratchet/baseline-two\\.json$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/167/P2.txt",
+      "sourceHash": "e9d7da0713f2cbf6d02d3fbe945c9fbd9994211107b30370b5646536e878258f",
+      "changeHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd"
+    },
+    {
+      "id": "P3",
+      "claim": "The cap and the order of the messages are tested",
+      "command": "NO_COLOR=1 pnpm exec vitest run packages/cli/src/ratchet/ratchet.test.ts -t \"messages\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/167/P3.txt",
+      "sourceHash": "e9d7da0713f2cbf6d02d3fbe945c9fbd9994211107b30370b5646536e878258f",
+      "changeHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd"
+    },
+    {
+      "id": "P4",
+      "claim": "The ratchet driver passes and drives the messages",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "^  src/c\\.ts:2:5 'total' is never reassigned\\. Use 'const' instead\\.$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/167/P4.txt",
+      "sourceHash": "e9d7da0713f2cbf6d02d3fbe945c9fbd9994211107b30370b5646536e878258f",
+      "changeHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd"
+    },
+    {
+      "id": "P5",
+      "claim": "format, lint, typecheck, test and boundaries are green",
+      "command": "pnpm gate --only format,lint,typecheck,test,boundaries",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/167/P5.txt",
+      "sourceHash": "e9d7da0713f2cbf6d02d3fbe945c9fbd9994211107b30370b5646536e878258f",
+      "changeHash": "63515fedbf96d9508a44f0304a6c05ec226afc44823df803dd53704082b33fdd"
+    }
+  ]
+}

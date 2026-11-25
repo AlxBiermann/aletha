@@ -63,21 +63,21 @@ describe("proof environment", () => {
     expect(parent.GH_TOKEN).toBe("secret");
   });
 
-  it("replaces TRELLIS_APP_CONFIG with a path that cannot exist, so a proof cannot mint", () => {
-    const parent = { PATH: "/usr/bin", TRELLIS_APP_CONFIG: "/home/a/.config/trellis/app.json" };
+  it("replaces ALETHA_APP_CONFIG with a path that cannot exist, so a proof cannot mint", () => {
+    const parent = { PATH: "/usr/bin", ALETHA_APP_CONFIG: "/home/a/.config/aletha/app.json" };
     const env = proofEnv(parent);
-    expect(env.TRELLIS_APP_CONFIG).toBe(NO_APP_CONFIG);
+    expect(env.ALETHA_APP_CONFIG).toBe(NO_APP_CONFIG);
     expect(env.PATH).toBe("/usr/bin");
-    expect(proofEnv({ PATH: "/usr/bin" }).TRELLIS_APP_CONFIG).toBe(NO_APP_CONFIG);
+    expect(proofEnv({ PATH: "/usr/bin" }).ALETHA_APP_CONFIG).toBe(NO_APP_CONFIG);
   });
 
   it("keeps app-token.mjs from the default config under HOME and from the parent's", () => {
-    const home = mkdtempSync(join(tmpdir(), "trellis-proof-home-"));
+    const home = mkdtempSync(join(tmpdir(), "aletha-proof-home-"));
     try {
-      const config = join(home, ".config", "trellis", "agent-app.json");
+      const config = join(home, ".config", "aletha", "agent-app.json");
       mkdirSync(join(config, ".."), { recursive: true });
       writeFileSync(config, JSON.stringify({ appId: 1, privateKeyFile: join(home, "k.pem") }));
-      const parent = { PATH: process.env.PATH, HOME: home, TRELLIS_APP_CONFIG: config };
+      const parent = { PATH: process.env.PATH, HOME: home, ALETHA_APP_CONFIG: config };
       const script = fileURLToPath(new URL("./identity/app-token.mjs", import.meta.url));
       const result = spawnSync(process.execPath, [script, "check"], {
         encoding: "utf8",
@@ -141,7 +141,7 @@ describe("renderSummary", () => {
     const text = renderSummary([run], () => long);
     expect(text).toContain(`line ${SUMMARY_LINES - 1}\n`);
     expect(text).not.toContain(`line ${SUMMARY_LINES}\n`);
-    expect(text).toContain("… 5 more lines in `.trellis/evidence/7/P1.txt`");
+    expect(text).toContain("… 5 more lines in `.aletha/evidence/7/P1.txt`");
   });
 
   it("marks a missing transcript", () => {
@@ -159,7 +159,7 @@ const VOLATILE = `n=$(cat "$COUNTER"); echo $((n + 1)) > "$COUNTER"; echo "Durat
  * config; the environment is minimal, so CI's GITHUB_HEAD_REF never names the branch.
  */
 function scratchBundle() {
-  const dir = mkdtempSync(join(tmpdir(), "trellis-rerun-"));
+  const dir = mkdtempSync(join(tmpdir(), "aletha-rerun-"));
   const repo = join(dir, "repo");
   const source = join(import.meta.dirname, "..");
   const skip = /[\\/](vendor|fixtures)$|\.test\.mjs$/;
@@ -240,7 +240,7 @@ describe("rerun keeps unchanged runs", () => {
 describe("capture and rerun refuse a suite-running proof", () => {
   it("refuses `pnpm gate` before it runs and writes nothing; a static gate is captured; rerun --check and rerun refuse a bundle edited to a whole-gate run before any proof runs", () => {
     const scratch = scratchBundle();
-    const bin = mkdtempSync(join(tmpdir(), "trellis-fake-pnpm-"));
+    const bin = mkdtempSync(join(tmpdir(), "aletha-fake-pnpm-"));
     try {
       const ran = join(bin, "ran");
       const fake = `#!/bin/sh\necho "pnpm $*" >> '${ran}'\necho ok\n`;
@@ -269,7 +269,7 @@ describe("capture and rerun refuse a suite-running proof", () => {
         expect(rerun.status).toBe(1);
         expect(rerun.stdout).toBe("");
         expect(rerun.stderr).toContain(
-          "evidence rerun: refused, nothing re-run:\n.trellis/evidence/7/evidence.json: P3: runs the test suite on this tree (`pnpm gate`)",
+          "evidence rerun: refused, nothing re-run:\n.aletha/evidence/7/evidence.json: P3: runs the test suite on this tree (`pnpm gate`)",
         );
         expect(rerun.stderr).toContain(
           're-capture it with node tools/evidence.mjs run P3 "<claim>" -- <command>, the command: `pnpm gate --phase static` (every static check) or specific tests by path',

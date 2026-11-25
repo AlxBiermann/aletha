@@ -8,7 +8,7 @@ import { GATE_LAUNCHER, gateVerdict, launchGate } from "./ship-evidence.mjs";
 import { LOCAL_CHECKS } from "./ship-merge.mjs";
 
 /**
- * The rows of `.trellis/gate.json` the catch-up leaves to CI: a merge of `main` that keeps the
+ * The rows of `.aletha/gate.json` the catch-up leaves to CI: a merge of `main` that keeps the
  * branch's hunks cannot make them red here in a way only this checkout would see. A new row must
  * be added here or to `LOCAL_CHECKS`.
  */
@@ -76,7 +76,7 @@ describe("ship reads the product gate's verdict from its last line", () => {
   });
 
   it("does not read a verdict from the launcher's own message on stderr", () => {
-    const stderr = "gate: tools/vendor/trellis.mjs is missing; restore it\n";
+    const stderr = "gate: tools/vendor/aletha.mjs is missing; restore it\n";
     const verdict = gateVerdict({ code: 1, stdout: "", stderr, out: stderr });
     expect(verdict).toEqual({ green: false, failed: ["gate"], line: null });
   });
@@ -105,7 +105,7 @@ describe("ship runs the product gate through the launcher", () => {
 });
 
 describe("local checks are tied to the gate's rows", () => {
-  const rows = JSON.parse(readFileSync(join(ROOT, ".trellis", "gate.json"), "utf8")).checks;
+  const rows = JSON.parse(readFileSync(join(ROOT, ".aletha", "gate.json"), "utf8")).checks;
 
   it("every row is a local check or left to CI, none both", () => {
     expect(LOCAL_CHECKS.filter((id) => LEFT_TO_CI.includes(id))).toEqual([]);

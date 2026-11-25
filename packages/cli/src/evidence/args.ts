@@ -1,4 +1,4 @@
-import { isProofId, outputPatternError } from "@trellis/core";
+import { isProofId, outputPatternError } from "@aletha/core";
 
 /** Wrong command-line arguments; the command prints the message with its usage and exits 1. */
 export class UsageError extends Error {}

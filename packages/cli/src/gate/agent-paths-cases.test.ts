@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Policy, ProtectedFile } from "@trellis/core";
+import type { Policy, ProtectedFile } from "@aletha/core";
 import {
   CodeownersError,
   humanMergeFiles,
   parsePolicy,
   protectedFiles,
   renderCodeowners,
-} from "@trellis/core";
+} from "@aletha/core";
 import { describe, expect, it } from "vitest";
 
 // The code-owner model on the shared fixtures that Stage 0 reads too (#128): the human-merge
@@ -36,7 +36,7 @@ const { policy: policyFile, cases } = readJson("protected-paths/agent-paths.json
 };
 const policy = parsePolicy(readJson(join("protected-paths", policyFile)));
 const repoPolicy = parsePolicy(
-  JSON.parse(readFileSync(join(REPO_ROOT, ".trellis/policy.json"), "utf8")),
+  JSON.parse(readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8")),
 );
 
 describe("Stage 0 against the product", () => {

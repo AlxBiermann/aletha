@@ -20,7 +20,7 @@ const BIN = resolve(import.meta.dirname, "../bin.ts");
 const MAP = ".agents/skills/verify-demo/features/greet.md";
 const COVERED = "src/greet/index.js";
 
-const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "trellis-gate-builtin-")));
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-gate-builtin-")));
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
@@ -39,8 +39,8 @@ const ENV: NodeJS.ProcessEnv = {
 /** Every test here starts the CLI as a child process, some several times. */
 const SPAWNS = { timeout: 60_000 };
 
-const MAP_LINT = { id: "feature-map", use: "trellis/map-lint" };
-const MAP_DRIFT = { id: "map-drift", use: "trellis/map-drift" };
+const MAP_LINT = { id: "feature-map", use: "aletha/map-lint" };
+const MAP_DRIFT = { id: "map-drift", use: "aletha/map-drift" };
 const CHECKS = [MAP_LINT, MAP_DRIFT];
 
 function git(dir: string, ...args: string[]): void {
@@ -64,8 +64,8 @@ function demoRepo(name: string, checks: object[] = CHECKS): string {
   return dir;
 }
 
-/** Runs `trellis <args>` from sources in `dir`: exit code and stdout and stderr in order. */
-function trellis(dir: string, ...args: string[]) {
+/** Runs `aletha <args>` from sources in `dir`: exit code and stdout and stderr in order. */
+function aletha(dir: string, ...args: string[]) {
   const result = spawnSync(
     "/bin/sh",
     ["-c", 'exec 2>&1; exec "$@"', "sh", process.execPath, BIN, ...args],
@@ -99,10 +99,10 @@ const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/gate/run.mjs")
   };
 };
 
-describe("built-in checks through trellis gate run", SPAWNS, () => {
+describe("built-in checks through aletha gate run", SPAWNS, () => {
   it("built-in map lint and map drift are green on a clean repo, run by the running CLI", () => {
     const dir = demoRepo("green");
-    expect(trellis(dir, "gate", "run", "--config", "gate.json")).toEqual({
+    expect(aletha(dir, "gate", "run", "--config", "gate.json")).toEqual({
       code: 0,
       out: "✔ feature-map\n✔ map-drift\n\ngate: GREEN\n",
     });
@@ -111,16 +111,16 @@ describe("built-in checks through trellis gate run", SPAWNS, () => {
   it("a red built-in map lint shows what the standalone command prints, with Stage 0's fix", () => {
     const dir = demoRepo("lint-red", [MAP_LINT]);
     appendFileSync(join(dir, MAP), "\nTODO\n");
-    const standalone = trellis(dir, "map", "lint");
+    const standalone = aletha(dir, "map", "lint");
     expect(standalone.code).toBe(1);
-    expect(trellis(dir, "gate", "run", "--config", "gate.json")).toEqual({
+    expect(aletha(dir, "gate", "run", "--config", "gate.json")).toEqual({
       code: 1,
       out: [
         "✖ feature-map",
         "",
         "✖ feature-map",
         standalone.out.trim(),
-        "fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-trellis/features/README.md",
+        "fix: repair what each finding names in the map file: frontmatter (covers, last_verified, status), the four H2 sections in order, no placeholders; format: .agents/skills/verify-aletha/features/README.md",
         "",
         "gate: RED (feature-map)",
         "",
@@ -132,9 +132,9 @@ describe("built-in checks through trellis gate run", SPAWNS, () => {
     const dir = demoRepo("drift-red", [{ ...MAP_DRIFT, fix: "own fix" }]);
     appendFileSync(join(dir, COVERED), "// changed\n");
     git(dir, "commit", "-qam", "covered only");
-    const standalone = trellis(dir, "map", "drift", "--base", "refs/remotes/origin/main");
+    const standalone = aletha(dir, "map", "drift", "--base", "refs/remotes/origin/main");
     expect(standalone.code).toBe(1);
-    const gate = trellis(dir, "gate", "run", "--config", "gate.json");
+    const gate = aletha(dir, "gate", "run", "--config", "gate.json");
     expect(gate).toEqual({
       code: 1,
       out: `✖ map-drift\n\n✖ map-drift\n${standalone.out.trim()}\nfix: own fix\n\ngate: RED (map-drift)\n`,
@@ -146,11 +146,11 @@ describe("built-in checks through trellis gate run", SPAWNS, () => {
     const dir = demoRepo("drift-base", [{ ...MAP_DRIFT, base: "main" }]);
     appendFileSync(join(dir, COVERED), "// changed\n");
     git(dir, "commit", "-qam", "covered only");
-    expect(trellis(dir, "gate", "run", "--config", "gate.json").out).toContain(
+    expect(aletha(dir, "gate", "run", "--config", "gate.json").out).toContain(
       `${MAP}: covered files changed since main`,
     );
     git(dir, "branch", "later");
-    const changed = trellis(
+    const changed = aletha(
       dir,
       "gate",
       "run",
@@ -166,12 +166,12 @@ describe("built-in checks through trellis gate run", SPAWNS, () => {
   it("built-in checks run under --changed although no changed file matters to them", () => {
     const dir = demoRepo("changed");
     writeFileSync(join(dir, "notes.txt"), "untracked\n");
-    expect(trellis(dir, "gate", "run", "--config", "gate.json", "--changed")).toEqual({
+    expect(aletha(dir, "gate", "run", "--config", "gate.json", "--changed")).toEqual({
       code: 0,
       out: "✔ feature-map\n✔ map-drift\n\ngate: GREEN\n",
     });
     appendFileSync(join(dir, MAP), "\nTBD\n");
-    const red = trellis(dir, "gate", "run", "--config", "gate.json", "--changed");
+    const red = aletha(dir, "gate", "run", "--config", "gate.json", "--changed");
     expect(red.code).toBe(1);
     expect(red.out).toMatch(/^✖ feature-map\n✔ map-drift\n/);
   });
@@ -179,7 +179,7 @@ describe("built-in checks through trellis gate run", SPAWNS, () => {
   it("built-in map lint takes its dir", () => {
     const dir = demoRepo("lint-dir", [{ ...MAP_LINT, dir: "docs" }]);
     mkdirSync(join(dir, "docs"));
-    const gate = trellis(dir, "gate", "run", "--config", "gate.json");
+    const gate = aletha(dir, "gate", "run", "--config", "gate.json");
     expect(gate.code).toBe(1);
     expect(gate.out).toContain("map lint: no feature-map files in docs\n");
   });
@@ -192,10 +192,10 @@ describe("built-in checks through runGate", SPAWNS, () => {
     const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry });
     expect(result.green).toBe(false);
     expect(result.report).toContain(
-      "✖ feature-map\nall fine, honestly\ntrellis map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)\nfix: repair",
+      "✖ feature-map\nall fine, honestly\naletha map lint exited 0 without its result line (^map lint ok: [1-9]\\d* file\\(s\\)$)\nfix: repair",
     );
     expect(result.report).toContain(
-      "✖ map-drift\nall fine, honestly\ntrellis map drift exited 0 without its result line (^map drift ok: [1-9]\\d* map file\\(s\\), )\nfix: update",
+      "✖ map-drift\nall fine, honestly\naletha map drift exited 0 without its result line (^map drift ok: [1-9]\\d* map file\\(s\\), )\nfix: update",
     );
   });
 
@@ -237,7 +237,7 @@ describe("built-in checks through runGate", SPAWNS, () => {
     try {
       await expect(runGate("gate.json", { cwd: dir, env: ENV })).rejects.toThrow(
         new GateRefusal(
-          "gate: check feature-map runs the trellis CLI, but no entry script is known; pass cliEntry",
+          "gate: check feature-map runs the aletha CLI, but no entry script is known; pass cliEntry",
         ),
       );
     } finally {
@@ -274,20 +274,20 @@ describe("built-in checks render like Stage 0's feature-map and map-drift", SPAW
 
 // The built-ins corrections, skills and codeowners, on copies of this repo's own files.
 const SELF_HOST = [
-  { id: "corrections", use: "trellis/corrections" },
-  { id: "skills", use: "trellis/skills" },
-  { id: "codeowners", use: "trellis/codeowners" },
+  { id: "corrections", use: "aletha/corrections" },
+  { id: "skills", use: "aletha/skills" },
+  { id: "codeowners", use: "aletha/codeowners" },
 ];
 const SELF_HOST_FILES = [
   ".agents/skills",
-  ".trellis/corrections.jsonl",
-  ".trellis/policy.json",
+  ".aletha/corrections.jsonl",
+  ".aletha/policy.json",
   ".github/CODEOWNERS",
 ];
 const CORRECTIONS_FIX = "fix: line format: see the `correct` skill";
 const SKILLS_FIX = "fix: correct the SKILL.md frontmatter";
 const CODEOWNERS_FIX =
-  "fix: trellis gate codeowners --policy .trellis/policy.json > .github/CODEOWNERS";
+  "fix: aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS";
 const SELF_HOST_GREEN = "✔ corrections\n✔ skills\n✔ codeowners\n\ngate: GREEN\n";
 
 /** A scratch tree with this repo's skills, queue, policy and CODEOWNERS, and `gate.json`. */
@@ -302,7 +302,7 @@ function selfHostTree(name: string, checks: object[] = SELF_HOST): string {
 
 /** Breaks all three: a line that is no JSON, a skill whose name is not its folder, a hand edit. */
 function breakTree(dir: string): void {
-  appendFileSync(join(dir, ".trellis/corrections.jsonl"), "not json\n");
+  appendFileSync(join(dir, ".aletha/corrections.jsonl"), "not json\n");
   mkdirSync(join(dir, ".agents/skills/bad-skill"));
   writeFileSync(
     join(dir, ".agents/skills/bad-skill/SKILL.md"),
@@ -319,10 +319,10 @@ function withoutLine(out: string, line: RegExp): string {
   return lines.filter((_candidate, at) => at !== index).join("\n");
 }
 
-describe("built-ins corrections, skills and codeowners through trellis gate run", SPAWNS, () => {
+describe("built-ins corrections, skills and codeowners through aletha gate run", SPAWNS, () => {
   it("are green on this repo's files", () => {
     const dir = selfHostTree("self-green");
-    expect(trellis(dir, "gate", "run", "--config", "gate.json")).toEqual({
+    expect(aletha(dir, "gate", "run", "--config", "gate.json")).toEqual({
       code: 0,
       out: SELF_HOST_GREEN,
     });
@@ -331,13 +331,13 @@ describe("built-ins corrections, skills and codeowners through trellis gate run"
   it("a red one shows its command's lines once: no count line, no second fix line", () => {
     const dir = selfHostTree("self-red");
     breakTree(dir);
-    const corrections = trellis(dir, "correct", "check", "--file", ".trellis/corrections.jsonl");
-    const skills = trellis(dir, "skills", "lint");
-    const codeowners = trellis(dir, "gate", "codeowners", "--check", ".github/CODEOWNERS");
+    const corrections = aletha(dir, "correct", "check", "--file", ".aletha/corrections.jsonl");
+    const skills = aletha(dir, "skills", "lint");
+    const codeowners = aletha(dir, "gate", "codeowners", "--check", ".github/CODEOWNERS");
     expect([corrections.code, skills.code, codeowners.code]).toEqual([1, 1, 1]);
     const skillsLines = withoutLine(skills.out, /^skills lint: 1 finding\(s\) in \d+ skill\(s\)$/);
-    const codeownersLines = withoutLine(codeowners.out, /^ {2}fix: trellis gate codeowners /);
-    const gate = trellis(dir, "gate", "run", "--config", "gate.json");
+    const codeownersLines = withoutLine(codeowners.out, /^ {2}fix: aletha gate codeowners /);
+    const gate = aletha(dir, "gate", "run", "--config", "gate.json");
     expect(gate).toEqual({
       code: 1,
       out: [
@@ -369,7 +369,7 @@ describe("built-ins corrections, skills and codeowners through trellis gate run"
   it("a row's own fix replaces the built-in's", () => {
     const dir = selfHostTree("self-own-fix", [{ ...SELF_HOST[2], fix: "regenerate it" }]);
     appendFileSync(join(dir, ".github/CODEOWNERS"), "/extra @someone\n");
-    const gate = trellis(dir, "gate", "run", "--config", "gate.json");
+    const gate = aletha(dir, "gate", "run", "--config", "gate.json");
     expect(gate.code).toBe(1);
     expect(gate.out).toMatch(/\nfix: regenerate it\n\ngate: RED \(codeowners\)\n$/);
   });
@@ -379,24 +379,24 @@ describe("built-ins corrections, skills and codeowners through trellis gate run"
     breakTree(judge);
     const clean = selfHostTree("judged-clean");
     const run = ["gate", "run", "--config", "gate.json", "--root"];
-    expect(trellis(judge, ...run, clean)).toEqual({ code: 0, out: SELF_HOST_GREEN });
+    expect(aletha(judge, ...run, clean)).toEqual({ code: 0, out: SELF_HOST_GREEN });
     const cleanJudge = selfHostTree("judge-clean");
     const broken = selfHostTree("judged-broken");
     breakTree(broken);
-    const red = trellis(cleanJudge, ...run, broken);
+    const red = aletha(cleanJudge, ...run, broken);
     expect(red.code).toBe(1);
     expect(red.out).toMatch(/^✖ corrections\n✖ skills\n✖ codeowners\n/);
-    expect(red.out).toContain("\n.trellis/corrections.jsonl:");
+    expect(red.out).toContain("\n.aletha/corrections.jsonl:");
   });
 
   it("--root: codeowners renders the judged tree's policy, not the judge's", () => {
     const judge = selfHostTree("policy-judge");
     const moved = selfHostTree("policy-moved");
-    const policyFile = join(moved, ".trellis/policy.json");
+    const policyFile = join(moved, ".aletha/policy.json");
     const policy = JSON.parse(readFileSync(policyFile, "utf8")) as Record<string, unknown>;
     writeFileSync(policyFile, JSON.stringify({ ...policy, codeOwner: "someone-else" }));
     const run = ["gate", "run", "--config", "gate.json", "--root", moved, "--only", "codeowners"];
-    const stale = trellis(judge, ...run);
+    const stale = aletha(judge, ...run);
     expect(stale.code).toBe(1);
     expect(stale.out).toContain('expected: "* @someone-else"');
     const rendered = spawnSync(process.execPath, [BIN, "gate", "codeowners"], {
@@ -406,7 +406,7 @@ describe("built-ins corrections, skills and codeowners through trellis gate run"
     });
     expect(rendered.status).toBe(0);
     writeFileSync(join(moved, ".github/CODEOWNERS"), rendered.stdout);
-    expect(trellis(judge, ...run)).toEqual({ code: 0, out: "✔ codeowners\n\ngate: GREEN\n" });
+    expect(aletha(judge, ...run)).toEqual({ code: 0, out: "✔ codeowners\n\ngate: GREEN\n" });
   });
 });
 
@@ -420,10 +420,10 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
     const decoyBin = join(SCRATCH, "decoy-bin");
     mkdirSync(decoyBin);
     for (const file of [
-      join(decoyBin, "trellis"),
+      join(decoyBin, "aletha"),
       join(decoyBin, "node"),
-      join(judged, "node_modules/.bin/trellis"),
-      join(judged, "tools/vendor/trellis.mjs"),
+      join(judged, "node_modules/.bin/aletha"),
+      join(judged, "tools/vendor/aletha.mjs"),
       join(judged, "packages/cli/src/bin.ts"),
     ]) {
       mkdirSync(resolve(file, ".."), { recursive: true });
@@ -448,7 +448,7 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
       cwd: judged,
     });
     expect(runs).toEqual([
-      run(["correct", "check", "--file", ".trellis/corrections.jsonl"]),
+      run(["correct", "check", "--file", ".aletha/corrections.jsonl"]),
       run(["skills", "lint"]),
       run(["gate", "codeowners", "--check", ".github/CODEOWNERS"]),
     ]);
@@ -460,13 +460,13 @@ describe("built-ins corrections, skills and codeowners through runGate", SPAWNS,
     const result = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry });
     expect(result.green).toBe(false);
     expect(result.report).toContain(
-      `✖ corrections\nall fine, honestly\ntrellis correct check exited 0 without its result line (^corrections ok: [0-9]+ line\\(s\\)$)\n${CORRECTIONS_FIX}\n`,
+      `✖ corrections\nall fine, honestly\naletha correct check exited 0 without its result line (^corrections ok: [0-9]+ line\\(s\\)$)\n${CORRECTIONS_FIX}\n`,
     );
     expect(result.report).toContain(
-      `✖ skills\nall fine, honestly\ntrellis skills lint exited 0 without its result line (^skills ok: )\n${SKILLS_FIX}\n`,
+      `✖ skills\nall fine, honestly\naletha skills lint exited 0 without its result line (^skills ok: )\n${SKILLS_FIX}\n`,
     );
     expect(result.report).toContain(
-      `✖ codeowners\nall fine, honestly\ntrellis gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)\n${CODEOWNERS_FIX}\n`,
+      `✖ codeowners\nall fine, honestly\naletha gate codeowners exited 0 without its result line (^codeowners ok: \\.github\\/CODEOWNERS$)\n${CODEOWNERS_FIX}\n`,
     );
   });
 });
@@ -479,7 +479,7 @@ describe("built-ins corrections, skills and codeowners judge like Stage 0's chec
     if (check === undefined) throw new Error(`Stage 0 has no check ${id}`);
     return check;
   });
-  const checks = ids.map((id) => ({ id, use: `trellis/${id}` }));
+  const checks = ids.map((id) => ({ id, use: `aletha/${id}` }));
 
   async function both(dir: string) {
     const product = await runGate("gate.json", { cwd: dir, env: ENV, cliEntry: BIN });

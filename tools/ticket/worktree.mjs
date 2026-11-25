@@ -90,7 +90,7 @@ export function linkedWorktree(revParse) {
 
 /**
  * Where ticket `n`'s worktree lives: `<parent>/<name>-worktrees/<n>` beside the main checkout
- * `mainCheckout` (`~/Develop/trellis` → `~/Develop/trellis-worktrees/163`).
+ * `mainCheckout` (`~/Develop/aletha` → `~/Develop/aletha-worktrees/163`).
  */
 export function worktreeDir(mainCheckout, n) {
   return join(dirname(mainCheckout), `${basename(mainCheckout)}-worktrees`, String(n));

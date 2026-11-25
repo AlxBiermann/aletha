@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "issue": 253,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The summary driver runs --github over the fixture snapshot and asserts ci_runs, ci_flaky_runs and flake_rate in CSV, text and JSON",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-summary",
+      "expectExit": 0,
+      "expectOutput": "flake_rate",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/253/P1.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    },
+    {
+      "id": "P2",
+      "claim": "The changes driver asserts the per-change ci_runs and ci_flaky_runs from the fixture snapshot",
+      "command": "node .agents/skills/verify-trellis/scripts/drive.mjs metrics-changes",
+      "expectExit": 0,
+      "expectOutput": "ci_flaky_runs",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/253/P2.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    },
+    {
+      "id": "P3",
+      "claim": "An invalid snapshot is refused with its key path",
+      "command": "node packages/cli/src/bin.ts metrics summary --github fixtures/metrics/github/invalid-attempts.json",
+      "expectExit": 1,
+      "expectOutput": "runs\\.0\\.attempts",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/253/P3.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    },
+    {
+      "id": "P4",
+      "claim": "A missing snapshot file is refused, naming it",
+      "command": "node packages/cli/src/bin.ts metrics changes --github fixtures/metrics/github/no-such-file.json",
+      "expectExit": 1,
+      "expectOutput": "no-such-file\\.json",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/253/P4.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    },
+    {
+      "id": "P5",
+      "claim": "The flake rule and the --github CLI paths are unit-tested, incl. another repository (exit 1) and a window before since (empty)",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/metrics-ci.test.ts packages/cli/src/metrics",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/253/P5.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    },
+    {
+      "id": "P6",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/253/P6.txt",
+      "sourceHash": "a799346463056b793ea2f68bb549c1bfc3fb28405b9009ed1bde914970e28d03",
+      "changeHash": "b7ac86946527d21228c5f701596b15bf4f2b24b2ee87d5c4610e32a4cbc9e05e"
+    }
+  ]
+}

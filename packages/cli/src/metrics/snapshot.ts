@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { GithubSnapshotError, ciData, githubRepo, parseGithubSnapshot } from "@trellis/core";
-import type { CiData, GithubSnapshot } from "@trellis/core";
+import { GithubSnapshotError, ciData, githubRepo, parseGithubSnapshot } from "@aletha/core";
+import type { CiData, GithubSnapshot } from "@aletha/core";
 import { MetricsFailure, originUrl } from "./git.ts";
 
 /** A checked `--github` snapshot: its CI data and the line text output starts with. */
@@ -20,7 +20,7 @@ function readJson(command: string, file: string, cwd: string): unknown {
       (error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : String(error);
     throw new MetricsFailure([
       `${command}: cannot read --github ${file}: ${reason}`,
-      `fix: write it with \`trellis metrics fetch --since <YYYY-MM-DD> --out ${file}\``,
+      `fix: write it with \`aletha metrics fetch --since <YYYY-MM-DD> --out ${file}\``,
     ]);
   }
   try {
@@ -39,7 +39,7 @@ function parseSnapshot(command: string, file: string, input: unknown): GithubSna
     throw new MetricsFailure([
       `${command}: --github ${file} is not a valid snapshot; nothing computed:`,
       ...error.issues,
-      `fix: write it again with \`trellis metrics fetch --since <YYYY-MM-DD> --out ${file}\``,
+      `fix: write it again with \`aletha metrics fetch --since <YYYY-MM-DD> --out ${file}\``,
     ]);
   }
 }
@@ -58,7 +58,7 @@ function checkRepo(command: string, snapshot: GithubSnapshot, cwd: string): stri
   if (name.toLowerCase() === snapshot.repo.toLowerCase()) return line;
   throw new MetricsFailure([
     `${command}: the snapshot is of ${snapshot.repo}, but the origin remote is ${name}`,
-    "fix: fetch one of this repository with `trellis metrics fetch --since <YYYY-MM-DD>`",
+    "fix: fetch one of this repository with `aletha metrics fetch --since <YYYY-MM-DD>`",
   ]);
 }
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { UNSUPPORTED_GLOB } from "./glob.mjs";
 import { ROOT } from "./sh.mjs";
 
-export const POLICY_FILE = ".trellis/policy.json";
+export const POLICY_FILE = ".aletha/policy.json";
 
 // Mirrors `parsePolicy` in `packages/core/src/policy.ts` constraint for constraint; the shared
 // cases under `fixtures/policy/cases/` pin both (`tools/lib/policy.test.mjs`,
@@ -144,7 +144,7 @@ function overridesModel(policy) {
   });
 }
 
-/** Expected shape of `.trellis/policy.json`: nested objects of key → check. */
+/** Expected shape of `.aletha/policy.json`: nested objects of key → check. */
 const SHAPE = {
   schema: oneOf(1),
   board: {
@@ -193,7 +193,7 @@ export function validatePolicy(policy) {
   return policy;
 }
 
-/** Reads and validates `.trellis/policy.json` under `root`. */
+/** Reads and validates `.aletha/policy.json` under `root`. */
 export function loadPolicy(root = ROOT) {
   let text;
   try {

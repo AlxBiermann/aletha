@@ -3,12 +3,12 @@
   "class": "test-timeout-under-load",
   "level": "doc",
   "sources": [
-    "https://github.com/AlxBiermann/trellis/issues/167",
-    "https://github.com/AlxBiermann/trellis/issues/200"
+    "https://github.com/AlxBiermann/aletha/issues/167",
+    "https://github.com/AlxBiermann/aletha/issues/200"
   ],
   "failsAt": {
     "commit": "e9d98ebcfe3adbb1d8aa9a404d562adddcfcc4eb",
-    "source": "https://github.com/AlxBiermann/trellis/issues/167"
+    "source": "https://github.com/AlxBiermann/aletha/issues/167"
   },
   "check": {
     "command": "grep -Eq 'testTimeout: *[A-Za-z0-9_]+' vitest.config.ts",

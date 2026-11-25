@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { squashCloseProblem, squashMergeOf } from "@trellis/core";
-import type { CorrectionProposal, HistorySubject, ProposalPullRequest } from "@trellis/core";
+import { squashCloseProblem, squashMergeOf } from "@aletha/core";
+import type { CorrectionProposal, HistorySubject, ProposalPullRequest } from "@aletha/core";
 import { makeCopyRoot } from "./propose-copy.ts";
 import { FORMAT_HINT, ProposeRefusal, bareGit, git } from "./propose-git.ts";
 import type { GitRunner } from "./propose-git.ts";

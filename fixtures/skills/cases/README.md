@@ -1,7 +1,7 @@
 # Skill folder cases
 
 Shared by Stage 0's `gate:skills` (`check` in `tools/gate/checks/skills.mjs`) and the product's
-`trellis skills lint` (`packages/cli/src/skills/`): `packages/cli/src/skills/skills-cases.test.ts`
+`aletha skills lint` (`packages/cli/src/skills/`): `packages/cli/src/skills/skills-cases.test.ts`
 runs every case through both, so a case added here is run by both without an edit.
 
 - A case is one skills directory: one or more skill folders, each with its `SKILL.md` (or without
@@ -21,7 +21,7 @@ An unclosed frontmatter is built by the test itself: Prettier rewrites a lone op
 ## Differences
 
 Cases where Stage 0 and the product disagree today, with the side that is right. The product reads
-the frontmatter with the parser `trellis map lint` and `trellis verify lint` use (a YAML subset);
+the frontmatter with the parser `aletha map lint` and `aletha verify lint` use (a YAML subset);
 Stage 0 has its own line reader. The differences end when #398 makes the `skills` row run the
 product, or earlier when the named ticket fixes Stage 0.
 

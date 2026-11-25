@@ -7,44 +7,44 @@ const PACKAGE_DIR = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(PACKAGE_DIR, "../..");
 const BIN = join(PACKAGE_DIR, "src/bin.ts");
 
-function trellis(...args: string[]) {
+function aletha(...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, ...args], { cwd: REPO_ROOT, encoding: "utf8" });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
-describe("trellis", () => {
+describe("aletha", () => {
   it("prints the package version", () => {
     const { version } = JSON.parse(readFileSync(join(PACKAGE_DIR, "package.json"), "utf8")) as {
       version: string;
     };
-    expect(trellis("--version")).toEqual({ code: 0, out: `${version}\n` });
+    expect(aletha("--version")).toEqual({ code: 0, out: `${version}\n` });
   });
 
   it("rejects an unknown command", () => {
-    const { code, out } = trellis("nope");
+    const { code, out } = aletha("nope");
     expect(code).toBe(1);
     expect(out).toContain("unknown command");
   });
 });
 
-describe("trellis policy check", () => {
+describe("aletha policy check", () => {
   it("accepts the repo policy by default", () => {
-    expect(trellis("policy", "check")).toEqual({
+    expect(aletha("policy", "check")).toEqual({
       code: 0,
-      out: "policy ok: .trellis/policy.json\n",
+      out: "policy ok: .aletha/policy.json\n",
     });
   });
 
   it("rejects a policy without protectedPaths and names the key", () => {
-    const fixture = "fixtures/policy/invalid/.trellis/policy.json";
-    const { code, out } = trellis("policy", "check", fixture);
+    const fixture = "fixtures/policy/invalid/.aletha/policy.json";
+    const { code, out } = aletha("policy", "check", fixture);
     expect(code).toBe(1);
     expect(out).toContain(`policy invalid: ${fixture}`);
     expect(out).toMatch(/^ {2}protectedPaths: /m);
   });
 
   it("rejects a missing file", () => {
-    const { code, out } = trellis("policy", "check", "does-not-exist.json");
+    const { code, out } = aletha("policy", "check", "does-not-exist.json");
     expect(code).toBe(1);
     expect(out).toContain("policy invalid: does-not-exist.json");
   });

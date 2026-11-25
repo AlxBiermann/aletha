@@ -2,7 +2,7 @@
 
 The ticket tools (`tools/ticket.mjs`: `new`, `next`, `start`, `ship`, `block`, `migrate-labels`)
 keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
-`.trellis/policy.json` names (#127, owner decision D1 on #29). Both validators accept exactly
+`.aletha/policy.json` names (#127, owner decision D1 on #29). Both validators accept exactly
 `github-labels` (also when the key is absent) and `github-project`, and require `board.owner` and
 `board.number` only for `github-project`.
 
@@ -67,7 +67,7 @@ keep a ticket's Status, Priority and Size in a tracker that `tracker.adapter` in
   subset (`*` and `?` within a segment, `**` as a whole segment; `UNSUPPORTED_GLOB` in
   `tools/lib/glob.mjs` is the one definition of what both reject) and has no whitespace, leading
   `/`, empty segment, or `.` or `..` segment. At least one bullet is required; a bare `none` is
-  refused, since every ticket ships a PR that changes files (`.trellis/evidence/<N>/**` is
+  refused, since every ticket ships a PR that changes files (`.aletha/evidence/<N>/**` is
   implicit). Protected paths may be listed; the lint says nothing about them. `parseScope` in
   `tools/ticket/scope.mjs` reads it, `lintTicketBody` reports each bad line, and the lint runs
   where it always did: `new --status Ready`, `lint <N>` and `start`. `ship` and `coverage` never

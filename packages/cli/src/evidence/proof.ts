@@ -1,20 +1,20 @@
 import { spawnSync } from "node:child_process";
 
 /** Set for every proof command, so a gate run inside a proof skips its own evidence check. */
-const EVIDENCE_RUN_ENV = "TRELLIS_EVIDENCE_RUN";
+const EVIDENCE_RUN_ENV = "ALETHA_EVIDENCE_RUN";
 
 /** Credentials a proof command never sees: proofs are re-run in CI and must not reach GitHub. */
 const TOKEN_VARS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
 
 /** The variable naming the GitHub App's config file, read by `tools/identity/app-token.mjs`. */
-const APP_CONFIG_ENV = "TRELLIS_APP_CONFIG";
+const APP_CONFIG_ENV = "ALETHA_APP_CONFIG";
 
 /**
  * The App config of every proof command: a path below `/dev/null`, which can never hold a file.
  * Dropping the variable is not enough: `tools/identity/app-token.mjs` would fall back to the
  * default config under `HOME` and mint an installation token.
  */
-export const NO_APP_CONFIG = "/dev/null/trellis-agent-app.json";
+export const NO_APP_CONFIG = "/dev/null/aletha-agent-app.json";
 
 /**
  * The exact environment of a proof command: `parentEnv` without the GitHub token variables (exact,

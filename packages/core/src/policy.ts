@@ -18,7 +18,7 @@ const DAY_MS = 86_400_000;
 const isoDate = z.iso.date();
 
 /**
- * One dated override of a rule (`overrides` in `.trellis/policy.json`): what it overrides, who
+ * One dated override of a rule (`overrides` in `.aletha/policy.json`): what it overrides, who
  * granted it, when, until when, why, and where the procedure that replaces the rule is written.
  */
 const overrideEntry = z
@@ -43,7 +43,7 @@ const overrideEntry = z
     }
   });
 
-/** Schema of `.trellis/policy.json`, schema version 1. */
+/** Schema of `.aletha/policy.json`, schema version 1. */
 const policySchema = z
   .object({
     schema: z.literal(1),

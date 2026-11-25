@@ -9,7 +9,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const BIN = join(REPO_ROOT, "packages/cli/src/bin.ts");
 const FIXTURE = join(REPO_ROOT, "fixtures/verify-skill/verify-ok");
 
-function trellis(cwd: string, ...args: string[]) {
+function aletha(cwd: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
   return { code: result.status, out: result.stdout + result.stderr };
 }
@@ -18,7 +18,7 @@ const temps: string[] = [];
 
 /** A temp folder holding a copy of the fixture as `verify-ok/`; removed after the test. */
 function copy(): string {
-  const parent = mkdtempSync(join(tmpdir(), "trellis-verify-lint-"));
+  const parent = mkdtempSync(join(tmpdir(), "aletha-verify-lint-"));
   temps.push(parent);
   cpSync(FIXTURE, join(parent, "verify-ok"), { recursive: true });
   return parent;
@@ -28,9 +28,9 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("trellis verify lint", () => {
+describe("aletha verify lint", () => {
   it("accepts the fixture skill", () => {
-    expect(trellis(REPO_ROOT, "verify", "lint", "fixtures/verify-skill/verify-ok/")).toEqual({
+    expect(aletha(REPO_ROOT, "verify", "lint", "fixtures/verify-skill/verify-ok/")).toEqual({
       code: 0,
       out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
     });
@@ -41,7 +41,7 @@ describe("trellis verify lint", () => {
     ["fixtures/verify-skill/verify-ok/SKILL.md", "not a folder"],
     ["fixtures/verify-skill", "no SKILL.md, so it is no skill folder"],
   ])("refuses %s with one line", (dir, reason) => {
-    expect(trellis(REPO_ROOT, "verify", "lint", dir)).toEqual({
+    expect(aletha(REPO_ROOT, "verify", "lint", dir)).toEqual({
       code: 1,
       out: `verify lint: cannot read ${dir}: ${reason}\n`,
     });
@@ -59,7 +59,7 @@ describe("trellis verify lint", () => {
     mkdirSync(join(skill, "scripts"));
     writeFileSync(join(skill, "scripts/helper.mjs"), "export {};\n");
     writeFileSync(join(skill, "package.json"), "{}\n");
-    expect(trellis(parent, "verify", "lint", "verify-ok")).toEqual({
+    expect(aletha(parent, "verify", "lint", "verify-ok")).toEqual({
       code: 1,
       out: [
         "verify-ok/features/extra.md: symlink to ../../outside/extra.md points out of the skill folder and is not followed; put the file itself here",
@@ -75,7 +75,7 @@ describe("trellis verify lint", () => {
   it("names the skill's real folder when reached through a symlink", () => {
     const parent = copy();
     symlinkSync("verify-ok", join(parent, "linked"));
-    expect(trellis(parent, "verify", "lint", "linked")).toEqual({
+    expect(aletha(parent, "verify", "lint", "linked")).toEqual({
       code: 0,
       out: "verify lint ok: verify-ok (1 feature(s), 0 verified)\n",
     });

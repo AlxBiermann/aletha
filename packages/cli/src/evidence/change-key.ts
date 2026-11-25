@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { lstatSync, readlinkSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT_LINES, DEFAULT_BASE, EVIDENCE_ROOT, changeKey, fileHunks } from "@trellis/core";
-import type { ChangeSide, ChangedFile } from "@trellis/core";
+import { CONTEXT_LINES, DEFAULT_BASE, EVIDENCE_ROOT, changeKey, fileHunks } from "@aletha/core";
+import type { ChangeSide, ChangedFile } from "@aletha/core";
 import { EvidenceFailure } from "./repo.ts";
 
-// The git side of the change key (`changeKey` in `@trellis/core`): which files the branch changes,
+// The git side of the change key (`changeKey` in `@aletha/core`): which files the branch changes,
 // their sides at the merge base and in the working tree, their blobs and diffs. Every git call and
 // option mirrors Stage 0's `tools/lib/change-key.mjs` and `tools/lib/git.mjs` (`changedFiles`), so
 // both compute the same key on the same checkout (`change-key.test.ts` pins it).
@@ -101,7 +101,7 @@ export function mergeBase(root: string): string {
 
 /**
  * The files the branch changes: every file changed since `base` (committed, uncommitted, deleted)
- * and every untracked file, without `.trellis/evidence/`; renames count as delete and add. Sorted.
+ * and every untracked file, without `.aletha/evidence/`; renames count as delete and add. Sorted.
  */
 function branchFiles(root: string, base: string): string[] {
   const plain = { pinned: false };
@@ -187,7 +187,7 @@ function worktreeSides(root: string, paths: readonly string[]): Map<string, Chan
 /**
  * The change key of the branch checked out at `root`: each file it changes against its merge base
  * with origin/main, as the working tree holds it (untracked files included, whatever the index
- * says), hashed by `changeKey` of `@trellis/core`. Equal to `changeKey(root)` of Stage 0's
+ * says), hashed by `changeKey` of `@aletha/core`. Equal to `changeKey(root)` of Stage 0's
  * `tools/lib/change-key.mjs`.
  */
 export function branchChangeKey(root: string): string {

@@ -15,9 +15,9 @@ status: draft
 
 Open the app's start page; the button is the only control on it.
 
-## Driving it with trellis verify
+## Driving it with aletha verify
 
-`trellis verify drive counter` launches the app and would open it with `trellis drive web`; the launch never gets ready, so the driver never runs.
+`aletha verify drive counter` launches the app and would open it with `aletha drive web`; the launch never gets ready, so the driver never runs.
 
 ## Gotchas
 
