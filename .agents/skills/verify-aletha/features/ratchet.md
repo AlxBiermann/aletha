@@ -34,8 +34,10 @@ status: verified
   `update` and `--init`:
   `ratchet: cannot read the measured value of <rule> in <file>:<line>: "<message>"`.
 - Schema 1 (counts only) stays valid: `check` judges it by counts and prints, before
-  `ratchet ok:`,
-  ``ratchet: <path> is schema 1 and holds no measured values: an existing violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure` ``;
+  `ratchet ok:`, a notice that starts with
+  `ratchet: <path> is schema 1 and holds no measured values: an existing violation can still grow`
+  and ends with the command that writes them,
+  `aletha ratchet update --eslint-json <file> --measure`;
   plain `update` keeps it schema 1. `update --measure` writes schema 2 with the values of the
   lint run (`…, <k> measured value(s) written (schema 2), …`), refusing a grown count as plain
   `update` does; on a schema 2 baseline it says
