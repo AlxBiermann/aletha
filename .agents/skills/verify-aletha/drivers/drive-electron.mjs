@@ -35,6 +35,8 @@ const DRIVE_ENV = Object.fromEntries(
 );
 /** How long the app may take to print its DevTools line, and to end after SIGTERM. */
 const APP_WAIT_MS = 30_000;
+/** How long one CLI call may take before the driver kills it. */
+const STEP_TIMEOUT_MS = 120_000;
 const OUTPUT_LINES = 40;
 const PNG_SIGNATURE = "89504e47";
 const WEBM_SIGNATURE = "1a45dfa3";
@@ -52,7 +54,7 @@ function checkInstall() {
   }
   const pathFile = join(ELECTRON, "path.txt");
   const binary = existsSync(pathFile) && join(ELECTRON, "dist", readFileSync(pathFile, "utf8"));
-  if (!binary || !existsSync(binary)) {
+  if (!binary || !statSync(binary, { throwIfNoEntry: false })?.isFile()) {
     throw new DriveFailure(`Electron's binary is missing: run \`${DOWNLOAD}\` first`);
   }
   return binary;
@@ -96,7 +98,11 @@ function launch(binary) {
   const child = spawn(command, argv, { cwd: APP, env, stdio: ["ignore", "pipe", "pipe"] });
   const app = { child, binary, profile, headless, output: "" };
   app.exited = new Promise((resolve) => {
-    child.once("error", (error) => resolve(`error: ${error.message}`));
+    child.once("error", (error) => {
+      const fix = headless ? "; install it (Debian, Ubuntu: `sudo apt-get install xvfb`)" : "";
+      app.spawnError = `could not start ${headless ? "xvfb-run" : "Electron"}: ${error.message}${fix}`;
+      resolve("not started");
+    });
     child.once("exit", (code, signal) => resolve(code ?? signal));
   });
   app.closed = new Promise((resolve) => {
@@ -129,6 +135,7 @@ async function devToolsEndpoint(app) {
     app.exited.then((code) => ({ failure: `Electron ended (${code}) before DevTools listened` })),
     deadline(APP_WAIT_MS, { failure: `no "DevTools listening" line in ${APP_WAIT_MS / 1000} s` }),
   ]);
+  if (app.spawnError !== undefined) throw new DriveFailure(app.spawnError);
   if (typeof port !== "string") throw new DriveFailure(`${port.failure}\n${tail(app)}`);
   const endpoint = `http://127.0.0.1:${port}`;
   standIns.push(
@@ -138,16 +145,25 @@ async function devToolsEndpoint(app) {
   return { endpoint, port };
 }
 
-/** Runs `command args` in ROOT without blocking the app's output; resolves to `{ code, out }`. */
+/**
+ * Runs `command args` in ROOT without blocking the app's output; resolves to `{ code, out }`. A
+ * command still running after STEP_TIMEOUT_MS is killed and counts as failed (exit 1 and a line
+ * that says so), so that a step that hangs ends the drive and the clean-up runs.
+ */
 function run(command, args, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: ROOT, env });
+    const options = { cwd: ROOT, env, timeout: STEP_TIMEOUT_MS, killSignal: "SIGKILL" };
+    const child = spawn(command, args, options);
     let out = "";
     let err = "";
     child.stdout.on("data", (chunk) => (out += chunk));
     child.stderr.on("data", (chunk) => (err += chunk));
     child.once("error", reject);
-    child.once("close", (code) => resolve({ code: code ?? 1, out: out + err }));
+    child.once("close", (code, signal) => {
+      const killed =
+        signal === null ? "" : `killed (${signal}) after ${STEP_TIMEOUT_MS / 1000} s\n`;
+      resolve({ code: code ?? 1, out: out + err + killed });
+    });
   });
 }
 
@@ -166,10 +182,11 @@ function problemsOf({ code, out }, { exit, includes, oneLine }) {
 
 /**
  * Runs `aletha drive web <args> --session <session>`, prints the stable transcript and asserts
- * the exit code, the lines in `includes`, and with `oneLine` that the output is one line without a
- * stack frame. A transcript that still names the run's port or profile fails the step.
+ * the exit code, the lines in `includes`, the patterns in `matches`, and with `oneLine` that the
+ * output is one line without a stack frame. A transcript that still names the run's port or
+ * profile fails the step.
  */
-async function step(app, { label, args, exit = 0, includes = [], oneLine = false }) {
+async function step(app, { label, args, exit = 0, includes = [], matches = [], oneLine = false }) {
   const argv = ["drive", "web", ...args, "--session", SESSION];
   const result = await run(process.execPath, [BIN, ...argv], DRIVE_ENV);
   const shown = argv.map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg));
@@ -180,6 +197,9 @@ async function step(app, { label, args, exit = 0, includes = [], oneLine = false
   process.stdout.write(transcript);
   console.log(`exit ${code}`);
   const problems = problemsOf(result, { exit, includes, oneLine });
+  for (const pattern of matches) {
+    if (!pattern.test(transcript)) problems.push(`expected output to match ${pattern}`);
+  }
   if ([`:${app.port}`, basename(app.profile)].some((value) => transcript.includes(value))) {
     problems.push("the transcript names the run's port or profile");
   }
@@ -215,9 +235,9 @@ async function drivePage(app) {
   await step(app, { label: "type goes to the focused input", args: ["type", "Walk the dog"] });
   await step(app, { label: "press Enter adds the second todo", args: ["press", "Enter"] });
   await step(app, {
-    label: "the list shows both todos",
+    label: "the list shows both todos, one list item each",
     args: ["snapshot"],
-    includes: ["listitem", "Buy milk", "Walk the dog"],
+    matches: [/- listitem \[ref=e\d+\]: Buy milk\n\s+- listitem \[ref=e\d+\]: Walk the dog\n/],
   });
   await step(app, {
     label: "console lists the message the page logged before the attach",
@@ -434,41 +454,75 @@ async function driveQuit(app) {
   });
 }
 
-/** Ends what the drive left: the session, the app's processes (by PID), the output directory. */
-async function cleanUp(app) {
-  await run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION], DRIVE_ENV);
-  app.child.kill("SIGKILL");
-  for (const { pid } of profileProcesses(app)) {
+/** Kills (SIGKILL, by PID) every process with this run's profile that `wanted` accepts. */
+function killProfileProcesses(app, wanted) {
+  for (const { pid } of profileProcesses(app).filter(wanted)) {
     try {
       process.kill(pid, "SIGKILL");
     } catch {
       // Ended between `ps` and the kill.
     }
   }
-  await Promise.race([app.closed, deadline(APP_WAIT_MS)]);
-  rmSync(app.profile, { recursive: true, force: true });
-  rmSync(OUT, { recursive: true, force: true });
-  try {
-    rmdirSync(dirname(OUT));
-  } catch {
-    // Another session's files are still there.
-  }
 }
 
+/**
+ * The steps that end what the drive left, in order: the session, the app's processes (by PID),
+ * the profile and the output directory. Under `xvfb-run` Electron's processes go first and the
+ * wrapper gets the time to end by itself, so that it stops its display server; it is killed only
+ * when it is still there after that.
+ */
+const cleanUpSteps = (app) => [
+  () => run(process.execPath, [BIN, "drive", "web", "close", "--session", SESSION], DRIVE_ENV),
+  () => killProfileProcesses(app, ({ pid }) => !app.headless || pid !== app.child.pid),
+  () => Promise.race([app.closed, deadline(app.headless ? APP_WAIT_MS : 0)]),
+  () => app.child.kill("SIGKILL"),
+  () => killProfileProcesses(app, () => true),
+  () => Promise.race([app.closed, deadline(APP_WAIT_MS)]),
+  () => rmSync(app.profile, { recursive: true, force: true }),
+  () => rmSync(OUT, { recursive: true, force: true }),
+  () => {
+    try {
+      rmdirSync(dirname(OUT));
+    } catch {
+      // Another session's files are still there, or no session wrote any.
+    }
+  },
+];
+
+/** Runs every clean-up step, also after one failed; returns the first error, or undefined. */
+async function cleanUp(app) {
+  const errors = [];
+  for (const step of cleanUpSteps(app)) {
+    try {
+      await step();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  return errors[0];
+}
+
+async function driveApp(app) {
+  Object.assign(app, await devToolsEndpoint(app));
+  console.log(
+    "the driver started the Electron reference fixture hidden with --remote-debugging-port=0; it listens at <endpoint>\n",
+  );
+  await drivePage(app);
+  await driveScreenshot(app);
+  await driveVideo(app);
+  await driveTrace(app);
+  await driveClose(app);
+  await driveQuit(app);
+}
+
+/** The drive's own failure comes first; a failed clean-up fails a drive that passed. */
 export default async function drive() {
   const app = launch(checkInstall());
-  try {
-    Object.assign(app, await devToolsEndpoint(app));
-    console.log(
-      "the driver started the Electron reference fixture hidden with --remote-debugging-port=0; it listens at <endpoint>\n",
-    );
-    await drivePage(app);
-    await driveScreenshot(app);
-    await driveVideo(app);
-    await driveTrace(app);
-    await driveClose(app);
-    await driveQuit(app);
-  } finally {
-    await cleanUp(app);
-  }
+  const failure = await driveApp(app).then(
+    () => undefined,
+    (error) => error ?? new DriveFailure("the drive failed without an error"),
+  );
+  const leftover = await cleanUp(app);
+  if (failure !== undefined) throw failure;
+  if (leftover !== undefined) throw leftover;
 }

@@ -70,7 +70,8 @@ in this order:
 - `snapshot` shows `heading "Aletha reference app"`, `Electron 45.4.1` and `button "Count: 0"`.
 - `click #counter`, then the snapshot shows `button "Count: 1"`.
 - `fill #new-todo "Buy milk"` and `press Enter`; `click #new-todo`, `type "Walk the dog"` and
-  `press Enter`; the snapshot lists both todos as list items.
+  `press Enter`; the snapshot shows two list items in this order, `Buy milk` and `Walk the dog`,
+  each on its own line.
 - `console` lists `[INFO] reference app ready`.
 - `screenshot` writes `screenshot-1.png`, which starts with the PNG signature `89 50 4e 47`. It
   comes before video and trace on purpose.
@@ -91,8 +92,14 @@ in this order:
 The transcript shows `<endpoint>`, `<port>`, `<session>` and `<repo>` (in the console line's
 `file:` URL) instead of the run's values and no PID, temp path, duration or byte size; a step
 whose output still names the port or the profile fails. Three runs in a row printed the same
-bytes. A `finally` closes the session, kills the started process and every process that still
-carries the profile (by PID), and removes the profile and the session's output directory.
+bytes. A CLI call that still runs after 120 s is killed and fails its step. After the drive,
+passed or failed, every clean-up step runs even when an earlier one failed: `close` on the
+session, SIGKILL by PID to every process that still carries the profile and to the started
+process, removal of the profile and of the session's output directory. Under `xvfb-run`
+Electron's processes are killed first and the wrapper gets 30 s to end by itself, so that it
+stops its display server. The drive's own failure is reported first; a failed clean-up step fails
+a drive that passed. A start that fails (no `xvfb-run`, for example) is reported as
+`could not start` with the cause.
 
 ## Gotchas
 
