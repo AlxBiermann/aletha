@@ -6,6 +6,7 @@ import { correctCommand } from "./correct/index.ts";
 import { evidenceCommand } from "./evidence/index.ts";
 import { gateCommand } from "./gate/index.ts";
 import { hookCommand } from "./hook/index.ts";
+import { initCommand } from "./init/index.ts";
 import { mapCommand } from "./map/index.ts";
 import { metricsCommand } from "./metrics/index.ts";
 import { policyCommand } from "./policy/index.ts";
@@ -26,6 +27,7 @@ export function createProgram(): Command {
     .addCommand(evidenceCommand())
     .addCommand(gateCommand())
     .addCommand(hookCommand())
+    .addCommand(initCommand())
     .addCommand(mapCommand())
     .addCommand(metricsCommand())
     .addCommand(policyCommand())

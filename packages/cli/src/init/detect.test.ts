@@ -1,0 +1,177 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { initDetect, readRepoFacts } from "./detect.ts";
+
+const FIXTURES = resolve(import.meta.dirname, "../../../../fixtures");
+const NO_HARNESS_NO_CI = ["typescript: no", "harness: none", "ci: none"];
+
+let temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+  temps = [];
+});
+
+/** A temp root holding `files` (path to content). */
+function root(files: Record<string, string> = {}): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-detect-")));
+  temps.push(dir);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  }
+  return dir;
+}
+
+/** The `package manager` line a reference fixture must give: its own `packageManager` field. */
+function managerLine(fixture: string): string {
+  const manifest = JSON.parse(readFileSync(join(FIXTURES, fixture, "package.json"), "utf8")) as {
+    packageManager: string;
+  };
+  expect(manifest.packageManager).toMatch(/^pnpm@\d/);
+  return `package manager: pnpm (packageManager ${manifest.packageManager})`;
+}
+
+describe("initDetect on the reference fixtures", () => {
+  it.each([
+    ["reference/vite-react", "stack: vite-react (dependencies vite and react)"],
+    ["reference/next", "stack: next (dependency next)"],
+    ["reference/electron", "stack: electron (dependency electron)"],
+  ])("reads %s as a plain folder", (fixture, stack) => {
+    expect(initDetect(join(FIXTURES, fixture))).toEqual({
+      code: 0,
+      lines: [stack, managerLine(fixture), ...NO_HARNESS_NO_CI],
+    });
+  });
+});
+
+describe("initDetect on the init fixtures", () => {
+  it("finds every harness, the workflow file and npm by its lockfile", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/harnesses"))).toEqual({
+      code: 0,
+      lines: [
+        "stack: node (no dependency electron, next, or vite with react)",
+        "package manager: npm (package-lock.json)",
+        "typescript: no",
+        "harness: claude, codex, cursor, omp (.claude, .codex, .cursor, .omp)",
+        "ci: github-actions (.github/workflows/ci.yml)",
+      ],
+    });
+  });
+
+  it("refuses lockfiles of two managers, naming both and the field", () => {
+    expect(initDetect(join(FIXTURES, "init/detect/two-lockfiles"))).toEqual({
+      code: 1,
+      lines: [
+        "init detect: package-lock.json (npm) and yarn.lock (yarn) are lockfiles of 2 package managers: delete the stale ones, or name the manager in the packageManager field of package.json",
+      ],
+    });
+  });
+
+  it("refuses a folder without package.json", () => {
+    expect(initDetect(join(FIXTURES, "init"))).toEqual({
+      code: 1,
+      lines: [
+        "init detect: no package.json at the root: init sets up JavaScript and TypeScript repositories; run it in the folder that holds the package.json",
+      ],
+    });
+  });
+});
+
+describe("readRepoFacts", () => {
+  it("hands over the root's entry names, the workflow files and the parsed manifest", () => {
+    const dir = root({
+      "package.json": '{"name":"app"}',
+      "src/index.js": "",
+      ".github/workflows/ci.yml": "",
+      ".github/workflows/nested/deep.yml": "",
+    });
+    const reading = readRepoFacts(dir);
+    if (!("facts" in reading)) throw new Error(reading.problems.join("\n"));
+    expect([...reading.facts.entries].sort()).toEqual([".github", "package.json", "src"]);
+    expect(reading.facts.workflows).toEqual(["ci.yml"]);
+    expect(reading.facts.packageJson).toEqual({ json: { name: "app" } });
+  });
+
+  it("refuses a root that is missing, a file, or below a file", () => {
+    const dir = root({ "package.json": "{}" });
+    for (const path of ["missing", "package.json", "package.json/below"]) {
+      const typed = join(dir, path);
+      expect(readRepoFacts(typed)).toEqual({
+        problems: [`${typed} is no folder: name the repository's root folder with --root`],
+      });
+    }
+  });
+
+  it("reads a root that is itself a symlink to a folder", () => {
+    const dir = root({ "app/package.json": '{"dependencies":{"next":"16.4.6"}}' });
+    symlinkSync("app", join(dir, "link"));
+    expect(initDetect(join(dir, "link")).lines[0]).toBe("stack: next (dependency next)");
+  });
+
+  it("refuses a package.json that is a symlink or a folder, and never reads through it", () => {
+    const dir = root({ "elsewhere/package.json": '{"dependencies":{"next":"16.4.6"}}' });
+    symlinkSync("elsewhere/package.json", join(dir, "package.json"));
+    expect(initDetect(dir)).toEqual({
+      code: 1,
+      lines: [
+        "init detect: package.json is a symlink: init reads the manifest only from a regular file; put the file itself at the root",
+      ],
+    });
+    rmSync(join(dir, "package.json"));
+    mkdirSync(join(dir, "package.json"));
+    expect(initDetect(dir).lines).toEqual([
+      "init detect: package.json is no file: init reads the manifest only from a regular file; put the file itself at the root",
+    ]);
+  });
+
+  it("refuses a package.json that is not JSON", () => {
+    const { code, lines } = initDetect(root({ "package.json": "{ name: app }" }));
+    expect(code).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^init detect: package\.json cannot be read as JSON \(.+\): fix the file$/,
+    );
+  });
+
+  it("follows no symlink in place of .github or workflows, and counts regular files only", () => {
+    const dir = root({
+      "package.json": "{}",
+      "real/workflows/ci.yml": "",
+      "real/ci.yml": "",
+    });
+    symlinkSync("real", join(dir, ".github"));
+    expect(initDetect(dir).lines.at(-1)).toBe("ci: none");
+    rmSync(join(dir, ".github"));
+    mkdirSync(join(dir, ".github"));
+    symlinkSync("../real/workflows", join(dir, ".github/workflows"));
+    expect(initDetect(dir).lines.at(-1)).toBe("ci: none");
+    rmSync(join(dir, ".github/workflows"));
+    mkdirSync(join(dir, ".github/workflows/folder.yml"), { recursive: true });
+    symlinkSync("../../real/ci.yml", join(dir, ".github/workflows/linked.yml"));
+    expect(initDetect(dir).lines.at(-1)).toBe("ci: none");
+    writeFileSync(join(dir, ".github/workflows/release.yaml"), "");
+    expect(initDetect(dir).lines.at(-1)).toBe(
+      "ci: github-actions (.github/workflows/release.yaml)",
+    );
+  });
+
+  it("writes nothing into the root", () => {
+    const dir = root({ "package.json": "{}", "yarn.lock": "" });
+    initDetect(dir);
+    const reading = readRepoFacts(dir);
+    expect("facts" in reading && [...reading.facts.entries].sort()).toEqual([
+      "package.json",
+      "yarn.lock",
+    ]);
+  });
+});
