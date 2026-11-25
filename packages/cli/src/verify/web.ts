@@ -1,7 +1,9 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DRIVE_NAME } from "@aletha/core";
-import { DriveWebError, failureLine } from "./failure.ts";
+import { checkEndpoint, timeoutSeconds } from "./attach-endpoint.ts";
+import { attach } from "./attach.ts";
+import { DriveWebError } from "./failure.ts";
 import {
   discardRecordings,
   traceStart,
@@ -11,12 +13,14 @@ import {
   videoStop,
 } from "./media.ts";
 import { artifactPath, baseDir, nextName, outDir } from "./paths.ts";
-import { childEnv, findPlaywright, playwright, sessionConfig } from "./playwright.ts";
+import { childEnv, findPlaywright, sessionConfig } from "./playwright.ts";
+import { closeSession, startSession } from "./session-start.ts";
 import { makeOut, removeCreated, replaceable, run } from "./session.ts";
 import type { Context } from "./session.ts";
 
 export type WebAction =
   | "open"
+  | "attach"
   | "click"
   | "type"
   | "fill"
@@ -31,17 +35,19 @@ export type WebAction =
   | "trace start"
   | "trace stop";
 
-/** Options of every action; `allowOrigin` belongs to `open`, `name` to `screenshot` and the starts. */
+/**
+ * Options of every action; `allowOrigin` belongs to `open`, `timeout` to `attach`, `name` to
+ * `screenshot` and the starts.
+ */
 export interface WebOptions {
   session: string;
   out?: string | undefined;
   allowOrigin?: string[] | undefined;
+  timeout?: string | undefined;
   name?: string | undefined;
 }
 
 const CONSOLE_LEVELS = ["error", "warning", "info", "debug"];
-/** The Playwright CLI config `open` writes into the output directory. */
-const CONFIG_FILE = "cli.config.json";
 
 /** Parses `value` as an http(s) URL or throws naming `what`. */
 function httpUrl(value: string, what: string): URL {
@@ -76,6 +82,13 @@ function checkName(value: string, option: string): void {
   }
 }
 
+/** Refuses a `console` level Playwright does not know; no level lists every message. */
+function checkLevel(level: string | undefined): void {
+  if (level !== undefined && !CONSOLE_LEVELS.includes(level)) {
+    throw new DriveWebError(`console level "${level}" is not one of ${CONSOLE_LEVELS.join(", ")}`);
+  }
+}
+
 /** Refuses a chapter title that is blank or more than one line: it is printed as one line. */
 function checkTitle(title: string): void {
   if (!/\S/.test(title) || /[\n\r]/.test(title)) {
@@ -90,41 +103,10 @@ function validate(action: WebAction, args: readonly string[], options: WebOption
   checkName(options.session, "--session");
   if (options.name !== undefined) checkName(options.name, "--name");
   const [first] = args;
-  if (action === "console" && first !== undefined && !CONSOLE_LEVELS.includes(first)) {
-    throw new DriveWebError(`console level "${first}" is not one of ${CONSOLE_LEVELS.join(", ")}`);
-  }
+  if (action === "console") checkLevel(first);
   if (action === "video chapter") checkTitle(first ?? "");
+  if (action === "attach") checkEndpoint(first ?? "");
   return action === "open" ? openOrigins(first ?? "", options.allowOrigin ?? []) : [];
-}
-
-/**
- * Closes the session; true when it was open, false when it was not. Any answer but Playwright
- * 1.65.1's two close messages is refused, so a changed Playwright cannot pass for "not open".
- */
-function closeSession(ctx: Context): boolean {
-  const name = ctx.session.name;
-  const { code, out } = playwright(ctx.session, ["close"]);
-  if (code !== 0) throw new DriveWebError(failureLine(out, name));
-  const answer = out.trim();
-  if (answer === `Browser '${name}' closed`) return true;
-  if (answer === `Browser '${name}' is not open.`) return false;
-  throw new DriveWebError(
-    `unexpected answer from \`playwright cli close\`: "${answer.split("\n")[0] ?? ""}"; Aletha expects Playwright 1.65.1`,
-  );
-}
-
-/**
- * Undoes a failed `open`: Playwright keeps the browser when only the navigation failed (an
- * unreachable URL), so close it, then remove the config and what `makeOut` created.
- */
-function discardFailedOpen(ctx: Context, config: string, created: string | undefined): void {
-  try {
-    playwright(ctx.session, ["close"]);
-  } catch {
-    // Reported by the failure of `open` itself; the cleanup below still runs.
-  }
-  rmSync(config, { force: true });
-  removeCreated(ctx.out, created);
 }
 
 /**
@@ -133,20 +115,9 @@ function discardFailedOpen(ctx: Context, config: string, created: string | undef
  */
 function open(ctx: Context): void {
   const url = ctx.args[0] ?? "";
-  if (closeSession(ctx)) {
-    console.log(`drive web: closed stale session "${ctx.session.name}" before opening`);
-  }
-  discardRecordings(ctx);
-  const created = makeOut(ctx.out);
-  const config = join(ctx.out, CONFIG_FILE);
-  try {
-    writeFileSync(config, `${JSON.stringify(sessionConfig(ctx.out, ctx.origins), null, 2)}\n`);
+  startSession(ctx, sessionConfig(ctx.out, ctx.origins), (config) => {
     run(ctx, ["open", url, `--config=${config}`]);
-  } catch (error) {
-    discardFailedOpen(ctx, config, created);
-    if (error instanceof DriveWebError) throw error;
-    throw new DriveWebError(`cannot write ${config}: ${String(error)}`);
-  }
+  });
   console.log(`opened: ${url} (session ${ctx.session.name})`);
 }
 
@@ -187,8 +158,9 @@ const read = (action: WebAction) => (ctx: Context) => {
   process.stdout.write(text === "" || text.endsWith("\n") ? text : `${text}\n`);
 };
 
-const HANDLERS: Record<WebAction, (ctx: Context) => void> = {
+const HANDLERS: Record<WebAction, (ctx: Context) => void | Promise<void>> = {
   open,
+  attach,
   click: step("click"),
   type: step("type"),
   fill: step("fill"),
@@ -206,23 +178,26 @@ const HANDLERS: Record<WebAction, (ctx: Context) => void> = {
 
 /**
  * `aletha drive web <action> <args…>`: validates, finds Playwright (`cliDir` is the CLI's own
- * directory), and runs the action. A refusal prints one line `drive web: …` and returns 1.
+ * directory), and runs the action; `attach` is the one that waits on an event. A refusal prints
+ * one line `drive web: …` and resolves to 1.
  */
-export function runWebAction(
+export async function runWebAction(
   action: WebAction,
   args: readonly string[],
   options: WebOptions,
   cliDir: string,
-): number {
+): Promise<number> {
   try {
     const origins = validate(action, args, options);
+    const timeout = timeoutSeconds(options.timeout);
     const cwd = process.cwd();
     const exe = findPlaywright(cwd, process.env, cliDir);
     const out = outDir(cwd, options.session, options.out);
     const session = { exe, name: options.session, env: childEnv(process.env, out) };
     const outOption = options.out === undefined ? undefined : out;
     const base = baseDir(cwd);
-    HANDLERS[action]({ session, args, out, outOption, base, origins, name: options.name });
+    const name = options.name;
+    await HANDLERS[action]({ session, args, out, outOption, base, origins, timeout, name });
     return 0;
   } catch (error) {
     if (!(error instanceof DriveWebError)) throw error;

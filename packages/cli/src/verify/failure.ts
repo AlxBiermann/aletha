@@ -46,7 +46,7 @@ function knownCause(text: string, session: string): string | null {
     const snapshot = `aletha drive web snapshot --session ${session}`;
     return `${firstSentence(target)}; run \`${snapshot}\` and use a ref or selector from it`;
   }
-  const reopen = `run \`aletha drive web open <url> --session ${session}\``;
+  const reopen = `run \`aletha drive web open <url> --session ${session}\` or \`aletha drive web attach <endpoint> --session ${session}\``;
   const browser = /^(?:Error: )?Browser "([^"]+)" is not installed/m.exec(text);
   if (browser !== null) {
     return `browser "${browser[1] ?? "chromium"}" is not installed; run \`${INSTALL_BROWSER}\``;

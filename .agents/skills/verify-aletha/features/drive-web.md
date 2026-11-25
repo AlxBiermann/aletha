@@ -3,7 +3,7 @@ covers:
   - "packages/cli/src/verify/**"
   - "packages/core/src/video-chapters*"
   - "fixtures/drive/web/**"
-last_verified: 2026-11-22
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -19,6 +19,40 @@ status: verified
   `isolated: true` (profile in memory, no logins), `headless: true`, `outputDir`,
   `outputMode: "stdout"`, `timeouts.idle: 900000` and `network.allowedOrigins`: the URL's origin
   plus each `--allow-origin <origin>` (an origin only, no path).
+- `aletha drive web attach <endpoint> [--timeout <seconds>]` drives an app that already runs:
+  Electron or any other Chromium-based app started with `--remote-debugging-port=<port>`. Aletha
+  neither starts nor stops the app. The endpoint is exactly `http://<host>:<port>` with host
+  `127.0.0.1`, `localhost` or `[::1]`; any other form (another host, `https:`, no port, a path
+  or a trailing slash, a query, a fragment, credentials) exits 1 before any connection with
+  `drive web: attach takes a loopback endpoint such as http://127.0.0.1:9222, got "<value>"`.
+  `--timeout` is whole seconds from 1 to 600 (default 30), else
+  `drive web: --timeout takes whole seconds from 1 to 600, got "<value>"`.
+- `attach` waits for a window before Playwright runs, on an event: `GET <endpoint>/json/version`
+  names the browser's DevTools socket, which must be `ws:` on the same host and port; on it
+  `Target.setDiscoverTargets` reports existing and new targets, and the first one of type `page`
+  ends the wait. Both requests go through `node:http` without an agent (`attach-http.ts`, the
+  WebSocket client written by hand): no redirect is followed, no proxy setting applies, the
+  connection is dropped the moment the wait ends, and an answer, a frame or a message above
+  4 MiB, or a message in more than 64 frames, is refused instead of buffered. Refusals, one line
+  and exit 1 each, no Playwright call and nothing written:
+  `nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first`;
+  `<endpoint> is not a DevTools endpoint: <what>; pass the port the app was started with (--remote-debugging-port)`
+  with `<what>` one of `GET /json/version answered <status>`,
+  `GET /json/version names no webSocketDebuggerUrl at ws://<host>:<port>`,
+  `its DevTools socket failed`, `it refused Target.setDiscoverTargets`;
+  `the app at <endpoint> opened no window within <n> s` whenever the deadline passes;
+  `the app at <endpoint> closed its DevTools connection before it opened a window; start it again`
+  when the app quits meanwhile.
+- Then `attach` goes on like `open` (stale session closed with the same line, unfinished
+  recordings discarded) with a config of `outputDir` and `outputMode: "stdout"` only, runs
+  `<playwright> cli -s=<session> attach --cdp=<socket> --config=<file> --idle-timeout=900000 --raw`
+  with the checked socket URL (`ws://<host>:<port>/devtools/browser/<id>`), never the endpoint,
+  then one `run-code` that opens a CDP session on the page, sends
+  `Emulation.setFocusEmulationEnabled { enabled: true }`, leaves that CDP session open and waits
+  for the page's `load` state, and prints `attached: <endpoint> (session <s>)`. A failure of
+  either Playwright call closes the session again and removes the config and the empty
+  directories. Every other action works on the attached session unchanged; `close` ends the
+  session and leaves the app running.
 - Session model: each call is a new process. `open` makes Playwright start a detached daemon per
   session; later calls reach it through Playwright's session file under
   `~/Library/Caches/ms-playwright/daemon/` (macOS) or `~/.cache/ms-playwright/daemon/` (Linux),
@@ -45,11 +79,12 @@ status: verified
 - Playwright failures exit 1 with exactly one line `drive web: <cause>; <fix>`, never a stack
   trace: a target that matches nothing names `aletha drive web snapshot` (checked first, so a
   target text such as `text=Shop is not open` stays a target failure); a session that is not open
-  names `aletha drive web open <url> --session <s>`; a missing browser names
-  `pnpm exec playwright install --only-shell --no-remove chromium`; a session of another
-  Playwright version names `open`; anything else is Playwright's first `Error:` line. An output
-  directory that cannot be created and a `close` answer other than Playwright's two messages are
-  one `drive web:` line as well.
+  (closed, or its attached app quit) names both ways back,
+  `aletha drive web open <url> --session <s>` and `aletha drive web attach <endpoint> --session <s>`,
+  and so does a session of another Playwright version; a missing browser names
+  `pnpm exec playwright install --only-shell --no-remove chromium`; anything else is Playwright's
+  first `Error:` line. An output directory that cannot be created and a `close` answer other than
+  Playwright's two messages are one `drive web:` line as well.
 - Finding Playwright: `ALETHA_PLAYWRIGHT` when set (the only candidate), else
   `node_modules/.bin/playwright` in the working directory or an ancestor, else in an ancestor of
   the CLI's own file. None: exit 1 before writing anything, naming the paths tried,
@@ -90,7 +125,7 @@ status: verified
   without calling Playwright; a second `video start` or `trace start` names the stop; a blank or
   multi-line title is refused before Playwright runs. When Playwright's answer shows the recording
   is gone (`No videos were recorded.`, `Must start tracing before stopping`, or a session that is
-  not open), the state entry is dropped and the line names the start again (or #159's `open` line
+  not open), the state entry is dropped and the line names the start again (or the not-open line
   for a closed session). A start Playwright refuses because it already records (state lost, or
   another `--out`) names `close`. A state file that cannot be read names `open`; one that cannot
   be written names `close`; a chapter file that cannot be written names the video and says the
@@ -107,10 +142,14 @@ repo: `aletha drive web open http://127.0.0.1:5173/`, `aletha drive web snapshot
 `aletha drive web screenshot`, and `aletha drive web close` at the end. For a video:
 `aletha drive web video start`, `aletha drive web video chapter "Sign in"` before each part,
 `aletha drive web video stop`; for a trace: `aletha drive web trace start`, the actions,
-`aletha drive web trace stop`, then `pnpm exec playwright show-trace <zip>`. During development
-the command is `node packages/cli/src/bin.ts drive web …`. A user sees one short line per action,
-the snapshot YAML, the console list, the artifact lines, or one `drive web:` line that names the
-fix.
+`aletha drive web trace stop`, then `pnpm exec playwright show-trace <zip>`. For an Electron app:
+start it with `--remote-debugging-port=<port>` (it prints
+`DevTools listening on ws://127.0.0.1:<port>/…` on stderr), run
+`aletha drive web attach http://127.0.0.1:<port>`, then
+the same actions; `aletha drive web close` ends the session, the app keeps running and is
+stopped by whoever started it. During development the command is
+`node packages/cli/src/bin.ts drive web …`. A user sees one short line per action, the snapshot
+YAML, the console list, the artifact lines, or one `drive web:` line that names the fix.
 
 ## Driving it with the CLI harness
 
@@ -136,10 +175,25 @@ values). `trace start`, a second `trace start` (exit 1 naming `trace stop`), `cl
 (read with Node builtins) lists `trace.trace`. A `video start` and then `close` prints
 `closed: session <session>` and the discard line for `video-2`, leaving neither `video-2.webm` nor
 `media-state.json`; `playwright cli list` no longer shows the session; `video stop` and a click
-after `close` exit 1 with one line. No durations or byte sizes are printed or asserted. A
-`finally` closes the session, stops the server and removes the session's output directory. Unit
-tests (`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, harness
-`drive-web-harness.ts`) use a fake Playwright executable through `ALETHA_PLAYWRIGHT` and never
+after `close` exit 1 with one line. Attach: the driver starts Playwright's own headless Chromium
+through the `playwright` package of the root install
+(`chromium.launchPersistentContext(<temp profile>, { args: ["--remote-debugging-port=0"] })`),
+reads the port from the first line of `<profile>/DevToolsActivePort` (waiting for the file with
+`fs.watch` when it is not there yet), loads the fixture page in its page and prints the endpoint as
+`<endpoint>`. `attach <endpoint>` prints `attached: <endpoint> (session <session>)`; `snapshot`
+shows the heading; `fill #name Ada` and `click #greet` make the next snapshot show `Hello, Ada`;
+`console` lists `[LOG] greeted Ada`; `screenshot --name attached` writes a PNG; `close` prints
+`closed: session <session>`, and the browser the driver started is still connected with
+`Hello, Ada` in its page. Then, exit 1 with one line each: a click names `open` and `attach`;
+with every page of the browser closed, `attach <endpoint> --timeout 1` prints the no-window line;
+`attach <origin>` (the fixture's page server) prints the not-a-DevTools-endpoint line with
+`GET /json/version answered 404`; after the driver closed the browser, `attach <endpoint>` prints
+the nothing-answers line with the port as `<port>`. No durations or byte sizes are printed or
+asserted. A `finally` closes the session and the browser, stops the server and removes the
+session's output directory; the runner removes the temp profile. Unit tests
+(`packages/cli/src/verify/drive-web.test.ts`, `drive-web-media.test.ts`, `attach.test.ts`, harness
+`drive-web-harness.ts`) use a fake Playwright executable through `ALETHA_PLAYWRIGHT` and, for
+`attach`, a fake DevTools endpoint (`node:http`, the WebSocket upgrade done by hand), and never
 start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 
 ## Gotchas
@@ -162,6 +216,36 @@ start a browser; `packages/core/src/video-chapters.test.ts` covers both schemas.
 - Playwright's `tracing-start`/`tracing-stop` leave a loose `traces/` folder rather than a zip;
   the tracing API through `run-code` writes the zip. The `traces/` folder still appears in the
   output directory.
+- Measured 2026-11-25 with Playwright 1.65.1 against the Electron 45.4.1 reference fixture started
+  hidden: Chromium prints `DevTools listening` before Electron opens its window (with the window
+  held back by 4 s the line came after 1.6 s and the page target 4 s after it), and Playwright's
+  `attach` against an app without a page exits 1 with
+  `Error: Protocol error (Target.createTarget): Not supported` and leaves a session behind. So
+  `attach` waits for the page target first. Playwright's own Chromium supports `createTarget`:
+  attached to it without a page, Playwright opens `about:blank` instead of failing.
+- In a window that is not shown, one `screenshot` stops every later screencast frame: a trace
+  recorded after it held 0 JPEG frames and the video was 1530 bytes, against 7 frames and 62 KB
+  without a screenshot. With `Emulation.setFocusEmulationEnabled` on in an open CDP session both
+  recorded normally (8 or 9 frames, 62 to 74 KB, 5 of 5 runs); after `detach()` on that CDP
+  session it was 0 frames and 1530 bytes again. `attach` therefore never detaches it.
+- Without Aletha's checks Playwright's `attach` waits 30 s on a plain HTTP server and then prints
+  a multi-line `TimeoutError`, and prints a multi-line `connect ECONNREFUSED` object when nothing
+  listens. Chromium listens on `127.0.0.1` only: `http://[::1]:<port>` passes the form check and
+  then gets the nothing-answers line; `http://localhost:<port>` works.
+- Playwright is handed the socket URL because, given the `http:` endpoint, it asks
+  `<endpoint>/json/version/` again, follows a redirect there and connects to whatever socket the
+  answer names (review of #457: a second listener got Playwright's request and upgrade). With
+  the `ws:` URL the endpoint saw one `GET` and two upgrades, the other listener nothing. It also
+  attaches with `HTTP_PROXY` set, where the `http:` form failed after 30 s. Not covered:
+  Playwright follows one redirect on its own WebSocket upgrade (read in its bundled source).
+- When the app quits while `attach` waits, the DevTools socket ends (Node's `WebSocket` saw an
+  error and close code 1006, SIGTERM and SIGKILL alike). Node's `WebSocket` cannot drop a
+  connection: against a server that never answered the close frame a client was still alive after
+  8 s. Hence the hand-written client, which destroys the socket: with `--timeout 2` against such
+  a server `attach` ended 3.3 s after its start.
+- `attach` and `open` share `startSession` (`session-start.ts`); `attach` is the one action that
+  waits on an event, so `runWebAction` is async. Its deadline is one `AbortSignal.timeout`: when
+  it passes during the HTTP request the line is the no-window line too.
 - `video chapter` blocks while the card shows (about 2 s with Playwright's default duration), and
   `atMs` is measured by Aletha, so offsets are approximate; a short drive's video is about 100 KB
   for 7 s and a trace about 10 KB, all in the git-ignored output directory.

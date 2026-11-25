@@ -231,7 +231,7 @@ describe("drive web media refuses", () => {
     expect(result.code).toBe(1);
     expectOneLine(
       result.out,
-      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha`',
+      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha` or `aletha drive web attach <endpoint> --session aletha`',
     );
     expect(existsSync(join(out(ws), STATE))).toBe(false);
   });

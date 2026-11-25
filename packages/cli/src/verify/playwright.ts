@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { DriveWebError, INSTALL_BROWSER } from "./failure.ts";
 
 /** Milliseconds without a command after which Playwright ends a session whose caller is gone. */
-const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
 /** `dir` and each of its ancestors, nearest first. */
 function ancestors(dir: string): string[] {

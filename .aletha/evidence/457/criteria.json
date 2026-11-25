@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 457,
+  "hash": "c1b3fd67eaf8cf924f6e095c5a915ca8d90e5ff2eb97b15de71eba198b6bce88",
+  "criteria": "- [ ] **P1** A real Chromium is driven over CDP: `node .agents/skills/verify-aletha/scripts/drive.mjs drive-web` exits 0 and its output matches `^attached: <endpoint> \\(session <session>\\)$[^]*^drive web: the app at <endpoint> opened no window within 1 s$[^]*^drive web: <origin> is not a DevTools endpoint: GET /json/version answered 404; pass the port the app was started with \\(--remote-debugging-port\\)$[^]*^drive web: nothing answers at <endpoint>; start the app with --remote-debugging-port=<port> first$` (the angle-bracket words are the driver's literal stand-ins for the ports and the session name).\n- [ ] **P2** `pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify/attach.test.ts -t \"drive web attach\"` exits 0 and its output matches `Tests +[1-9][0-9]* passed`.\n- [ ] **P3** A remote endpoint is refused before any connection: `node packages/cli/src/bin.ts drive web attach http://example.com:9222` exits 1 and its output matches `^drive web: attach takes a loopback endpoint such as http://127\\.0\\.0\\.1:9222, got \"http://example\\.com:9222\"$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": []
+}
