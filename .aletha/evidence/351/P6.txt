@@ -1,0 +1,1 @@
+verify new: "Not_Kebab" is no app name: kebab-case of lowercase letters and digits, at most 57 characters (the skill is verify-<app>)

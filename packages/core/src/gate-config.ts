@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { CORRECTIONS_PATH } from "./correction.ts";
+import { gateGroupSchema } from "./gate-group.ts";
+import type { GateGroup } from "./gate-group.ts";
 import { matchingFiles } from "./policy-paths.ts";
 import { stopConfigSchema } from "./stop-guard.ts";
 
@@ -57,6 +59,8 @@ export interface RunCheck {
   readonly changed?: string | undefined;
   /** Absent means `exec`; read it through `checkPhase`. */
   readonly phase?: GatePhase | undefined;
+  /** The published result the check counts for; only on a static check. */
+  readonly group?: GateGroup | undefined;
 }
 
 /** A check that runs a built-in command of the running CLI (`use`). */
@@ -66,6 +70,8 @@ export interface BuiltinCheck {
   readonly fix?: string | undefined;
   readonly dir?: string | undefined;
   readonly base?: string | undefined;
+  /** The published result the check counts for. */
+  readonly group?: GateGroup | undefined;
 }
 
 export type GateCheck = RunCheck | BuiltinCheck;
@@ -154,6 +160,7 @@ interface ParsedCheck {
   dir?: string | undefined;
   base?: string | undefined;
   phase?: GatePhase | undefined;
+  group?: GateGroup | undefined;
 }
 
 /** The option keys a built-in takes, each allowed with that `use` only. */
@@ -188,6 +195,13 @@ function useIssues(check: ParsedCheck, use: string): [string, string][] {
   return issues;
 }
 
+/**
+ * Why a `run` check in the `exec` phase takes no `group`: the groups are published by the job
+ * that holds the permission to write check runs, and that job runs only static checks.
+ */
+const GROUP_ON_EXEC =
+  "only on a static check; the job that publishes the groups never runs the judged tree's code";
+
 /** `[key, message]` for each cross-key problem of `check`: exactly one of run and use, options. */
 function checkIssues(check: ParsedCheck): [string, string][] {
   if (check.use !== undefined) return [...useIssues(check, check.use), ...optionIssues(check)];
@@ -196,6 +210,9 @@ function checkIssues(check: ParsedCheck): [string, string][] {
     issues.unshift(["run", "required unless use names a built-in check"]);
   if (check.changed !== undefined && check.files === undefined) {
     issues.push(["files", "required with changed"]);
+  }
+  if (check.group !== undefined && check.phase !== "static") {
+    issues.push(["group", GROUP_ON_EXEC]);
   }
   return issues;
 }
@@ -234,6 +251,8 @@ const checkSchema = z
     base: option.optional(),
     // Whether a `run` check only reads the tree (`static`) or runs its code (`exec`, the default).
     phase: z.enum(GATE_PHASES, { error: `must be one of ${GATE_PHASES.join(", ")}` }).optional(),
+    // The published result (`aletha/<group>`) the check counts for; only on a static check.
+    group: gateGroupSchema.optional(),
   })
   .superRefine((check, ctx) => {
     for (const [key, message] of checkIssues(check)) {

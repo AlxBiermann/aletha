@@ -1,0 +1,9 @@
+fixtures/verify-skill/app/.agents/skills/verify-demo/features/: no feature map; add features/<id>.md and its driver drivers/<id>.mjs
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:3 placeholder "<What this skill drives in the app and what it captures as evidence, in one sentence. Use when verifying the app or capturing evidence for a change to it.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:13 placeholder "<What launch(ctx) in app.mjs starts with ctx.start, and the output line that says the app is ready.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:17 placeholder "<What doctor(ctx) in app.mjs checks without changing anything, and the fix it names for each thing that is missing.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:26 placeholder "<What the drivers do in this app, the tool they drive it with, and what they assert.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:33 placeholder "<What a drive of this app leaves as evidence besides its transcript, and where.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:40 placeholder "<What else a run of this app leaves behind and the command that removes it, or that it leaves nothing.>"
+fixtures/verify-skill/app/.agents/skills/verify-demo/SKILL.md:46 placeholder "<What app.mjs and the drivers share, and what each helper is for, or that there is none.>"
+verify lint: 8 finding(s) in verify-demo

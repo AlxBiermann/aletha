@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "issue": 371,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The installed generator passes this repo's Agent Skills check",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify install --root . > /dev/null && pnpm gate --only skills'",
+      "expectExit": 0,
+      "expectOutput": "^✔ skills",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P1.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P2",
+      "claim": "Install reports what it wrote",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts verify install --root fixtures/verify-skill/app'",
+      "expectExit": 0,
+      "expectOutput": "^installed: \\.agents/skills/create-verification-skill \\([0-9]+ files\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P2.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P3",
+      "claim": "An existing generator is not overwritten",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; node packages/cli/src/bin.ts verify install --root $r > /dev/null && node packages/cli/src/bin.ts verify install --root $r'",
+      "expectExit": 1,
+      "expectOutput": "\\.agents/skills/create-verification-skill already exists",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/371/P3.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P4",
+      "claim": "The skill covers the interview and the proof steps",
+      "command": "for t in \"package manager\" \"port\" \"auth\" \"seed data\" \"ready\" \"aletha verify new\" \"aletha verify lint\" \"aletha verify doctor\" \"aletha verify drive\" \"--record\" \"--require-verified\" \"run.json\" \"status: draft\" \"Launch\" \"Doctor\" \"Drive\" \"Evidence\" \"Cleanup\" \"Helpers\"; do grep -qiF -- \"$t\" packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md || { echo \"missing: $t\"; exit 1; }; done",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P4.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P5",
+      "claim": "The template carries no knowledge of this repo",
+      "command": "! grep -rnE 'verify-aletha|tools/|AlxBiermann|fixtures/reference' packages/cli/src/verify-skill/template/create-verification-skill",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P5.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P6",
+      "claim": "The install tests pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/verify-skill/install.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P6.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P7",
+      "claim": "The feature is driven",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs verify-install",
+      "expectExit": 0,
+      "expectOutput": "^drive verify-install: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P7.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P8",
+      "claim": "The installed generator passes aletha skills lint",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'r=fixtures/verify-skill/app; node packages/cli/src/bin.ts verify install --root $r > /dev/null && node packages/cli/src/bin.ts skills lint $r/.agents/skills'",
+      "expectExit": 0,
+      "expectOutput": "^skills ok: 1 skill\\(s\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P8.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P9",
+      "claim": "aletha skills lint refuses the installed generator under another folder name",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 's=fixtures/verify-skill/app/.agents/skills; node packages/cli/src/bin.ts verify install --root fixtures/verify-skill/app > /dev/null && mv $s/create-verification-skill $s/generator && node packages/cli/src/bin.ts skills lint $s'",
+      "expectExit": 1,
+      "expectOutput": "\"create-verification-skill\" must equal the folder name \"generator\"",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/371/P9.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    },
+    {
+      "id": "P10",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/371/P10.txt",
+      "sourceHash": "3fa7ffa7d2e2e4be8c7b5272ce8c8aa14514cf33ee7cb8754df8bce57963b9eb",
+      "changeHash": "cfd2df607cec3a9b7e185985f215876b86b30ba4e55f7cb5eae50f9e6e73ceed"
+    }
+  ]
+}
