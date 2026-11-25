@@ -4,6 +4,7 @@ import {
   DEFAULT_BASE,
   DEFAULT_BUDGET_SECONDS,
   GATE_CONFIG_PATH,
+  GATE_GROUPS,
   GATE_PHASES,
   checkPhase,
   isGatePhase,
@@ -12,10 +13,11 @@ import {
 import type { GateCheck, GateConfig, GatePhase, PlanContext } from "@aletha/core";
 import type { Command } from "commander";
 import { listChangedFiles } from "./run-changed.ts";
-import { GateRefusal, readGateConfig } from "./run-config.ts";
+import { GateRefusal, readGateConfigFile } from "./run-config.ts";
 import { executeCheck, fixTimedOut, notRun } from "./run-exec.ts";
 import { renderReport } from "./run-report.ts";
 import type { TimedResult } from "./run-report.ts";
+import { openResults, writeResults } from "./run-result.ts";
 
 export interface GateRunOptions {
   /**
@@ -75,6 +77,12 @@ export interface GateRunOptions {
    * Default: `performance.now`.
    */
   readonly clock?: () => number;
+  /**
+   * Write the run's machine-readable result to this file (`--results`), relative to `cwd`, never
+   * to `root`: an existing file is removed before anything else, so a refused run leaves none, and
+   * the file is written after the checks, green or red (`run-result.ts`). Default: no file.
+   */
+  readonly results?: string;
 }
 
 /** True when `path` is a directory; false when it is missing, something else, or unreadable. */
@@ -277,17 +285,20 @@ async function runChecks(
  * directory, the config is missing or invalid, `options.only` names no known check,
  * `options.phase` selects no check, the budget is not a positive whole number, `base` comes
  * without `changed`, the changed files of a `changed` run cannot be listed, or a selected
- * built-in check has no CLI entry script to run.
+ * built-in check has no CLI entry script to run; with `results` also when that file cannot be
+ * replaced or its directory is missing, and after the checks when it cannot be written.
  */
 export async function runGate(
   configPath: string = GATE_CONFIG_PATH,
   options: GateRunOptions = {},
 ): Promise<GateRunResult> {
-  refuseFixWithRoot(options);
   const judge = resolve(options.cwd ?? process.cwd());
+  // First of all: whatever refuses the run below, no results file of an earlier run stays.
+  const sink = openResults(options.results, judge);
+  refuseFixWithRoot(options);
   const tree = judgedTree(options.root, judge);
   const env = options.env ?? process.env;
-  const config = readGateConfig(configPath, judge);
+  const { config, sha256 } = readGateConfigFile(configPath, judge);
   const checks = selectChecks(config.checks, options.only, options.phase);
   const budgetSeconds = budgetOf(config, options.budgetSeconds);
   const changedFiles = changedFilesOf(options, tree, env);
@@ -301,6 +312,8 @@ export async function runGate(
   const context = { cwd: tree, env: checkEnv, budgetSeconds, deadline, clock };
   const fixes = options.fix === true ? await runFixes(checks, context) : undefined;
   const results = await runChecks(checks, plan, context, fixes?.hung);
+  const judged = { tree, env, config: { path: configPath, sha256 }, checks: config.checks };
+  writeResults(sink, judged, results);
   return resultOf(results, options.durations === true, fixes);
 }
 
@@ -314,6 +327,7 @@ interface RunFlags {
   readonly budget?: string | undefined;
   readonly durations?: true | undefined;
   readonly fix?: true | undefined;
+  readonly results?: string | undefined;
 }
 
 /** `--budget` as seconds; refuses, quoting the flag as given, anything but digits for 1 or more. */
@@ -329,12 +343,13 @@ function phaseFlag(phase: string): GatePhase {
   throw new GateRefusal(`unknown phase "${phase}"; valid: ${GATE_PHASES.join(", ")}`);
 }
 
-/** The switches among the flags as `runGate` options, each only when given. */
-function switchesOf({ changed, durations, fix }: RunFlags): GateRunOptions {
+/** The switches and the results file among the flags as `runGate` options, each only when given. */
+function switchesOf({ changed, durations, fix, results }: RunFlags): GateRunOptions {
   return {
     ...(changed === undefined ? {} : { changed: true }),
     ...(durations === undefined ? {} : { durations: true }),
     ...(fix === undefined ? {} : { fix: true }),
+    ...(results === undefined ? {} : { results }),
   };
 }
 
@@ -375,7 +390,7 @@ async function runCommand(flags: RunFlags): Promise<number> {
 
 /**
  * Adds `aletha gate run [--config <path>] [--root <dir>] [--only a,b] [--phase static|exec]
- * [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix]`.
+ * [--changed [--base <ref>]] [--budget <s>] [--durations] [--fix] [--results <file>]`.
  */
 export function addRunCommand(gate: Command): void {
   gate
@@ -401,6 +416,10 @@ export function addRunCommand(gate: Command): void {
     .option(
       "--fix",
       "first run each selected check's autofix command in this tree, within the budget; refused with --root",
+    )
+    .option(
+      "--results <file>",
+      `also write the result as JSON: each check, and a conclusion for each of the groups ${GATE_GROUPS.join(", ")}`,
     )
     .action(async (flags: RunFlags) => {
       process.exitCode = await runCommand(flags);

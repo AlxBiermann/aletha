@@ -1,9 +1,11 @@
 ---
 covers:
   - "packages/core/src/gate-config*"
+  - "packages/core/src/gate-group*"
+  - "packages/core/src/gate-result*"
   - "packages/core/src/stop-guard*"
   - "packages/cli/src/gate/run*"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -207,6 +209,40 @@ status: verified
   text, also when a selected check is a built-in and neither `cliEntry` nor `process.argv[1]`
   names the CLI; `readGateConfig(configPath, judge)` returns the parsed config of
   `configPath` resolved against `judge` or throws that `GateRefusal`.
+- Groups: a check may carry `"group"`, one of `guardrails`, `evidence`, `feature-map`
+  (`GATE_GROUPS` in `packages/core/src/gate-group.ts`; published as `aletha/<group>`), on a `run`
+  check and on a built-in. Any other value is refused at `checks.<i>.group`
+  (`must be one of guardrails, evidence, feature-map`), and so is a group on an `exec` check, which
+  a `run` check without `"phase": "static"` is
+  (`only on a static check; the job that publishes the groups never runs the judged tree's code`).
+  A check without `group` belongs to none and still decides the exit code. Without `--results` a
+  group changes nothing: report and exit code are the same.
+- `--results <file>` also writes the run as JSON (`packages/cli/src/gate/run-result.ts`; schema,
+  builder and the reader `parseGateResult` in `packages/core/src/gate-result.ts`; `runGate` takes
+  it as `results`). `<file>` resolves against the working directory, never against `--root`. An
+  existing `<file>` is removed before anything else, so a refused run leaves no file, also not an
+  older one; refused before a check runs: an empty name (`gate: --results needs a file`), a
+  `<file>` that cannot be removed, such as a directory
+  (`gate: --results <file>: cannot be replaced (<code>)`), and a missing directory
+  (`gate: --results <file>: its directory does not exist`). After the checks, green or red, the
+  file is written through a temporary file beside it and a rename; the report, stderr and the exit
+  code stay as without the flag. A file that cannot be written then ends the run with
+  `gate: --results <file>: cannot be written (<code>)` and exit 1, without the report. Content, keys
+  in this order, two spaces, a final newline: `schema` (1); `head`, the commit of the judged tree
+  (`HEAD` of the git work tree whose top level is the `--root` directory, else the working
+  directory; read without the caller's `GIT_DIR` and its kin), `null` when that is no work tree, has no
+  commit or lies below a work tree's top level; `config` with `path` (`--config` as given) and
+  `sha256` (of the bytes that were parsed); `green`; `checks`, one entry per selected check in
+  file order with `id`, `status` (`pass`, `skip`, `fail`), `seconds` (to the millisecond), `group`
+  when it has one, `reason` for a skip and `lines` for a red check (the lines the report prints
+  under its `✖ <id>`); `groups`, the three in order, each with `group`, `name`, `conclusion`,
+  `checks` (every check of the config in the group, in file order) and `missing` (those the run
+  did not select). A group's `conclusion` is `neutral` when the config has no check in it,
+  `success` only when every one of its checks ran green, else `failure`: one is red (also one the
+  budget left unrun), missing (`--only`, `--phase`) or skipped (`--changed` found none of its
+  files changed). The gate's own exit code still counts a skip as green. `parseGateResult` refuses
+  an unknown key, a missing group or another order, and a stored `green` or `conclusion` that the
+  file's own checks do not imply, each as `<key.path>: <message>` in a `GateResultError`.
 
 ## How to get to it (user POV)
 
@@ -218,6 +254,10 @@ one's config, run from this one:
 `aletha gate run --phase static --root ../pr`. During development the command is
 `node packages/cli/src/bin.ts gate run`. A user sees one line per check and `gate: GREEN`, or the
 output and fix of each red check and `gate: RED (<ids>)`.
+
+For a machine-readable result, add `--results <file>`: the report and the exit code stay, and
+`<file>` holds each check and one conclusion for each of `aletha/guardrails`, `aletha/evidence`
+and `aletha/feature-map`, from the checks whose `group` key names it.
 
 ## Driving it with the CLI harness
 
@@ -288,6 +328,20 @@ without `--fix` `marker` red and no `fixed.txt`; `--fix --root .` refused with n
 red as `not run: its autofix timed out after the gate's budget of 1 s` with the autofix's fix.
 `green.json` with `--fix`, which has no `autofix`, stays green and adds the stderr line
 `gate: --fix: no selected check has an autofix command; nothing was repaired`.
+
+Last, groups and `--results`, in a fifth copy of `fixtures/gate/` (`groups.json`: `format` without
+a group, `lint` and `ratchet` green in `guardrails`, `proofs` red in `evidence` printing
+`P1: stale`, all static; `group-invalid.json`: `lint` with the group `security`, `test` an exec
+check with a group): `groups.json` prints the same red report with and without
+`--results result.json`, and no file without it; the file has no commit (the copy is no git
+repository), `green: false`, `aletha/guardrails` `success`, `aletha/evidence` `failure` and
+`aletha/feature-map` `neutral`. With `--only lint` the gate is green and the file says `failure`
+for `guardrails` (missing `ratchet`) and `evidence` (missing `proofs`). `group-invalid.json` with
+`--results result.json` over a stale `result.json` is refused at `checks.0.group` and
+`checks.1.group` and leaves no file; `--results out/result.json` is refused for the missing
+directory. `red.json --results` prints exactly the red report. Made a git repository,
+`green.json --results` names the copy's `HEAD` as `head`, all three groups `neutral`. The driver
+prints the file's commit as `HEAD`, `none` or `another commit`, never the id.
 
 ## Gotchas
 
