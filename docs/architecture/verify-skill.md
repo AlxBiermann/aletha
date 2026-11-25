@@ -82,7 +82,9 @@ Refusals, one line `verify new: <reason>` each, exit 1, checked before anything 
 `--root` that is no folder; an existing `.agents/skills/verify-<app>` (a broken symlink too); a
 template folder that is missing or empty. The last is what the bundle `tools/vendor/aletha.mjs`
 answers: it does not carry the template, and shipping templates is the publishable build's job
-(#30).
+(#30). An IO error (a file where `.agents/skills` belongs, a folder that may not be written) is
+`verify new: cannot write .agents/skills/verify-<app>: <reason>`; what the command had created
+by then is removed again, so the next try is not refused by the rest of the first.
 
 ## `aletha verify doctor|list|drive <feature>`: the runner
 

@@ -1,4 +1,12 @@
-import { lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { SKILL_NAME_MAX, VERIFY_SKILL_NAME } from "@aletha/core";
 import { Command } from "commander";
@@ -77,24 +85,45 @@ function plan(app: string, root: string, templateDir: string): Planned {
   return { ok: true, files };
 }
 
+/**
+ * Writes `files` and the empty `drivers/` into the new folder `skill`. When a write fails, what
+ * this call created is removed again, parents included, so a second try is not refused by the
+ * rest of the first; the error is thrown on.
+ */
+function write(skill: string, files: ReadonlyMap<string, string>): void {
+  const created = mkdirSync(skill, { recursive: true });
+  try {
+    for (const [path, text] of files) {
+      mkdirSync(dirname(join(skill, path)), { recursive: true });
+      writeFileSync(join(skill, path), text, { flag: "wx" });
+    }
+    // Git keeps no empty folder, so the template has none: the generator adds the drivers here.
+    mkdirSync(join(skill, "drivers"), { recursive: true });
+  } catch (error) {
+    if (created !== undefined) rmSync(created, { recursive: true, force: true });
+    throw error;
+  }
+}
+
 /** Writes the skeleton `<root>/.agents/skills/verify-<app>/`; returns the exit code. */
 function scaffold(app: string, options: NewOptions, templateDir: string): number {
+  const shown = `${SKILLS_DIR}/verify-${app}`;
   const root = options.root ?? ".";
-  const planned = plan(app, root, templateDir);
-  if (!planned.ok) {
-    console.error(`verify new: ${planned.refusal}`);
+  try {
+    const planned = plan(app, root, templateDir);
+    if (!planned.ok) {
+      console.error(`verify new: ${planned.refusal}`);
+      return 1;
+    }
+    write(join(root, shown), planned.files);
+    console.log(`created: ${shown} (${String(planned.files.size)} files)`);
+    return 0;
+  } catch (error) {
+    // An IO error: a file where a folder is needed, a folder that may not be written.
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`verify new: cannot write ${shown}: ${reason}`);
     return 1;
   }
-  const shown = `${SKILLS_DIR}/verify-${app}`;
-  const skill = join(root, shown);
-  for (const [path, text] of planned.files) {
-    mkdirSync(dirname(join(skill, path)), { recursive: true });
-    writeFileSync(join(skill, path), text, { flag: "wx" });
-  }
-  // Git keeps no empty folder, so the template has none: the generator adds the drivers here.
-  mkdirSync(join(skill, "drivers"), { recursive: true });
-  console.log(`created: ${shown} (${String(planned.files.size)} files)`);
-  return 0;
 }
 
 /**
@@ -107,7 +136,7 @@ export function newCommand(templateDir: string = TEMPLATE): Command {
     .description(
       "write the skeleton of a verify-<app> skill to <root>/.agents/skills/verify-<app>: a draft to fill in",
     )
-    .argument("<app>", "the app's name in kebab-case, for example web")
+    .argument("<app>", "the app's name in kebab-case, for example web; the skill is verify-<app>")
     .option("--root <dir>", "the app's repository root (default: the working directory)")
     .action((app: string, options: NewOptions) => {
       process.exitCode = scaffold(app, options, templateDir);

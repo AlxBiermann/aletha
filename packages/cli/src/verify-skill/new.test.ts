@@ -210,20 +210,56 @@ describe("aletha verify new", () => {
     expect(tree(root)).toEqual(["file"]);
   });
 
+  it("refuses with one line when a file is where the skills folder belongs", () => {
+    const root = appRoot();
+    writeFileSync(join(root, ".agents"), "");
+    const { code, out } = aletha(root, "verify", "new", "demo");
+    expect(code).toBe(1);
+    expect(out).toMatch(/^verify new: cannot write \.agents\/skills\/verify-demo: ENOTDIR.*\n$/);
+    expect(tree(root)).toEqual([".agents"]);
+  });
+
+  /** `verify new demo --root <root>` in this process with another template; what it printed as errors. */
+  async function withTemplate(templateDir: string, root: string): Promise<string[]> {
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    });
+    await newCommand(templateDir).parseAsync(["demo", "--root", root], { from: "user" });
+    return errors;
+  }
+
   it("refuses a build without the template, as the bundle is, and writes nothing", async () => {
     const root = appRoot();
     const missing = join(root, "template/verify-app");
-    const errors: unknown[][] = [];
-    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-      errors.push(args);
-    });
-    await newCommand(missing).parseAsync(["demo", "--root", root], { from: "user" });
-    expect(process.exitCode).toBe(1);
-    expect(errors).toEqual([
-      [
-        `verify new: no template at ${missing}: this build of aletha does not carry it; run aletha from its sources`,
-      ],
+    expect(await withTemplate(missing, root)).toEqual([
+      `verify new: no template at ${missing}: this build of aletha does not carry it; run aletha from its sources`,
     ]);
+    expect(process.exitCode).toBe(1);
+    expect(tree(root)).toEqual([]);
+  });
+
+  it("refuses an empty template folder and writes nothing", async () => {
+    const root = appRoot();
+    const empty = appRoot();
+    mkdirSync(join(empty, "features"));
+    expect(await withTemplate(empty, root)).toEqual([
+      `verify new: no template at ${empty}: this build of aletha does not carry it; run aletha from its sources`,
+    ]);
+    expect(process.exitCode).toBe(1);
+    expect(tree(root)).toEqual([]);
+  });
+
+  it("removes what it wrote when a write fails, so a second try is not refused", async () => {
+    const root = appRoot();
+    const template = appRoot();
+    writeFileSync(join(template, "SKILL.md"), "# <app>\n");
+    // A file where the command makes the drivers folder: the last step fails after a file is written.
+    writeFileSync(join(template, "drivers"), "");
+    const errors = await withTemplate(template, root);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^verify new: cannot write \.agents\/skills\/verify-demo: EEXIST/);
+    expect(process.exitCode).toBe(1);
     expect(tree(root)).toEqual([]);
   });
 });

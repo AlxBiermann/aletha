@@ -28,6 +28,9 @@ status: verified
   kebab-case of lowercase letters and digits or longer than 57 characters; a `--root` that is no
   folder; `.agents/skills/verify-<app>` existing (a broken symlink of that name too); and a build
   without the template folder, which is read next to the command's source.
+- An IO error (a file where `.agents/skills` belongs, a folder that may not be written) is one
+  line `verify new: cannot write .agents/skills/verify-<app>: <reason>`, exit 1; what the command
+  had created by then is removed again.
 
 ## How to get to it (user POV)
 
@@ -62,5 +65,6 @@ it scaffolds a second skill through `--root`.
 - The bundle `tools/vendor/aletha.mjs` does not carry the template folder, so `verify new` from a
   promoted bundle is refused with `no template at <dir>`; shipping templates is the publishable
   build's job (#30). The drive runs from sources and does not show that case; `new.test.ts` does,
-  with a template folder that does not exist.
+  with a template folder that does not exist. The IO error is in `new.test.ts` only as well: its
+  reason is the system's message with an absolute temp path, which a transcript must not hold.
 - `created:` names the folder relative to `--root`, not to the working directory.
