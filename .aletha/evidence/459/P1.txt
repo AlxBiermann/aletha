@@ -1,0 +1,1 @@
+✖ the fixture is not installed: run `pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts` first
