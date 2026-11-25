@@ -98,6 +98,8 @@ export {
 export type { CorrectionPullsPage, PagedPull } from "./correction-github-api.ts";
 export { ElectronBoundariesError, electronBoundaries } from "./electron-boundaries.ts";
 export type { ElectronBoundaryRule, ElectronLayout } from "./electron-boundaries.ts";
+export * from "./level.ts";
+export * from "./level-table.ts";
 export {
   EVIDENCE_ROOT,
   EVIDENCE_ROOTS,
@@ -189,8 +191,6 @@ export {
   withJobs,
 } from "./github-snapshot-api.ts";
 export type { ListedJob, ListedRun, PullsPage } from "./github-snapshot-api.ts";
-export * from "./level.ts";
-export * from "./level-table.ts";
 export {
   CHANGES_COLUMNS,
   CHANGES_NOT_MEASURED,
