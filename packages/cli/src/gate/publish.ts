@@ -26,6 +26,8 @@ const RESULTS_MAX = 1024 * 1024;
 /** Problem lines of an invalid results file that are printed, and the characters of each. */
 const ISSUES_MAX = 20;
 const ISSUE_MAX = 200;
+/** Characters of a line about a refused request that are printed; the client cuts the API's message. */
+const API_LINE_MAX = 400;
 const SHA = /^[0-9a-f]{40}$/;
 const DEFAULT_API_URL = "https://api.github.com";
 /**
@@ -78,12 +80,13 @@ function refuse(first: string, ...more: string[]): never {
 }
 
 /**
- * `text` as it may be printed in a job's log: printable ASCII only, so no line break and no
- * escape sequence, without `##[`, which the Actions runner reads as a command anywhere in a line,
- * and cut to `max` characters.
+ * `text` as it may be printed in a job's log: printable ASCII only (the client's `…` as three
+ * dots), so no line break and no escape sequence, without `##[`, which the Actions runner reads
+ * as a command anywhere in a line, and cut to `max` characters.
  */
 function logSafe(text: string, max: number): string {
-  const plain = text.replace(/[^\x20-\x7e]/g, "?").replaceAll("##[", "#?[");
+  const ascii = text.replaceAll("…", "...").replace(/[^\x20-\x7e]/g, "?");
+  const plain = ascii.replaceAll("##[", "#?[");
   return plain.length <= max ? plain : `${plain.slice(0, max - 3)}...`;
 }
 
@@ -264,7 +267,7 @@ async function publishAll(
     }
     for (const line of unsent.lines) {
       if (line === ACCESS_LINE) access = true;
-      else out.error(line);
+      else out.error(logSafe(line, API_LINE_MAX));
     }
     missed.push(request.name);
     if (unsent.stop) {

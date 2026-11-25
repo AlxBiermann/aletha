@@ -157,6 +157,18 @@ describe("gate publish", () => {
     expect(code).toBe(1);
   });
 
+  it("prints a message of the API without escape sequences or ##[", async () => {
+    const message = `no ##[error]x \u001b[31m ${"y".repeat(300)}`;
+    const answer = (index: number) => (index === 0 ? refused(422, message) : created());
+    const { code, err } = await publish({ dir: dirWith({ "results.json": RED }), answer });
+    expect(code).toBe(1);
+    // The client keeps 199 characters of the message and marks the cut.
+    expect(err).toEqual([
+      `gate publish: ${CALL}: 422 no #?[error]x ?[31m ${"y".repeat(179)}...`,
+      "gate publish: not published: aletha/guardrails",
+    ]);
+  });
+
   it("names the needed access once when every request is refused with 403", async () => {
     const answer = () => refused(403, `Resource not accessible by integration (${TOKEN})`);
     const { code, out, err, seen } = await publish({
