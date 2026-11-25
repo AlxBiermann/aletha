@@ -10,7 +10,7 @@ covers:
   - "packages/cli/src/metrics/index.ts"
   - "fixtures/metrics/history/**"
   - "fixtures/metrics/github/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -121,9 +121,9 @@ line), and the refusals of `fixtures/metrics/github/invalid-attempts.json` namin
 
 ## Gotchas
 
-- `packages/cli/src/metrics/index.ts` exports only the `metrics` command: a reader another
-  module wants (`readSummary` for `aletha level`, #23) is exported there when that module
-  imports it; `gate:dead-code` rejects an unread re-export (#114).
+- `packages/cli/src/metrics/index.ts` exports the `metrics` command and what `aletha level`
+  (`packages/cli/src/level/`) imports: `readSummary` and `MetricsFailure`. Another reader is
+  exported there when a module imports it; `gate:dead-code` rejects an unread re-export (#114).
 - The command reads git only; `--github` adds a snapshot file, read offline. `tokens` has no
   data source (#256): its column stays empty and the text output says so.
 - `ci_minutes` is runner time, not billed minutes: GitHub bills private repositories per job

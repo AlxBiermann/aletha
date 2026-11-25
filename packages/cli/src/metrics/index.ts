@@ -7,6 +7,10 @@ import type { FetchOptions } from "./fetch.ts";
 import { SUMMARY_FORMATS, runSummary } from "./summary.ts";
 import type { SummaryOptions } from "./summary.ts";
 
+// What `aletha level` reads: the reader of `metrics summary` and the refusal it throws.
+export { MetricsFailure } from "./git.ts";
+export { readSummary } from "./summary.ts";
+
 /**
  * `aletha metrics summary [--ref <ref>] [--until <date>] [--window <days>] [--days <n>]
  * [--min-sample <n>] [--github <file>] [--format …]`.
