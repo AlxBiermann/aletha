@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 116,
   "reviewer": "omp task subagent Ticket116.Review116",
-  "changedHash": "f0ca85370ca98d2905b1e15b745dbeaed59e4ea7c2b6faa6856c533c124d0b6a",
+  "changedHash": "9da3da37d3eedab8f91ea0b57cb5f34dbe68fce74e153426c540d46a4f8ac6d6",
   "verdict": "approve",
   "findings": [
     {
@@ -39,6 +39,13 @@
       "line": null,
       "summary": "In `check`, `slack = shrunk.length + sized.shrunk.length` counts one file and rule twice in the `count(s) below it` clause when both its count and a value dropped; fix: none needed for the gate, optionally count each file and rule once.",
       "resolution": "wontfix: the clause counts each `lowered:` line `update` would print, and a lowered count and a lowered value are two lines."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/repo-signals.test.ts",
+      "line": 289,
+      "summary": "The title \"is 1 for the three files as init leaves them, with a schema 1 baseline (counts only)\" names a state no init path produces, because `ratchet update --init` now writes schema 2; fix: reword it to \"a schema 1 baseline (counts only), as an older `aletha` wrote it\".",
+      "resolution": "fixed"
     }
   ]
 }
