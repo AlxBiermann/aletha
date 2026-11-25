@@ -40,11 +40,11 @@ function workTree(name: string): string {
   return dir;
 }
 
-/** Runs `aletha gate codeowners <args>` in `cwd` (default: the repo root). */
-function codeowners(args: string[], cwd = REPO_ROOT) {
+/** Runs `aletha gate codeowners <args>` in `cwd` (default: the repo root), `extra` added to its environment. */
+function codeowners(args: string[], cwd = REPO_ROOT, extra: NodeJS.ProcessEnv = {}) {
   const result = spawnSync(process.execPath, [BIN, "gate", "codeowners", ...args], {
     cwd,
-    env: ENV,
+    env: { ...ENV, ...extra },
     encoding: "utf8",
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -132,6 +132,34 @@ describe("aletha gate codeowners", () => {
     );
   });
 
+  it("--check refuses below the work tree's top level, where git lists other names", () => {
+    const dir = workTree("below");
+    mkdirSync(join(dir, "docs"));
+    const file = scratch("CODEOWNERS", EXPECTED, dir);
+    expect(codeowners(["--policy", POLICY_FILE, "--check", file], join(dir, "docs"))).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "codeowners: --check lists a work tree from its top level; the working directory is docs/ below it\n",
+    });
+  });
+
+  it("--check lists the work tree around it, not the one GIT_DIR names", () => {
+    const other = workTree("other");
+    const dir = workTree("hooked");
+    mkdirSync(join(dir, "packages/x/Scripts"), { recursive: true });
+    scratch("packages/x/Scripts/a.mjs", "x\n", dir);
+    const file = scratch("CODEOWNERS", EXPECTED, dir);
+    const hook = { GIT_DIR: join(other, ".git"), GIT_WORK_TREE: other };
+    expect(codeowners(["--policy", POLICY_FILE, "--check", file], dir, hook)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: `packages/x/Scripts/a.mjs ← **/scripts/**${UNOWNED}\n`,
+    });
+  });
+});
+
+describe("aletha gate codeowners: the policy", () => {
   it("refuses a policy without the code-owner keys", () => {
     expect(codeowners(["--policy", "fixtures/protected-paths/repo/.aletha/policy.json"])).toEqual({
       code: 1,
@@ -168,17 +196,19 @@ describe("aletha gate codeowners", () => {
 // The cases Stage 0's `unownedProtectedLines` passes too (tools/gate/checks/codeowners.test.mjs).
 interface UnownedCase {
   readonly name: string;
+  readonly set?: object;
   readonly unset?: string[];
   readonly files: string[];
   readonly hits: string[];
 }
 const unowned = JSON.parse(
   readFileSync(join(REPO_ROOT, "fixtures/codeowners/unowned.json"), "utf8"),
-) as { set: object; suffix: string; cases: UnownedCase[] };
+) as { policy: string; set: object; suffix: string; cases: UnownedCase[] };
 
-/** The fixture policy with the shared cases' lists, without the keys a case unsets. */
-function casePolicy(unset: readonly string[]): object {
-  const input = { ...(JSON.parse(readFileSync(POLICY_FILE, "utf8")) as object), ...unowned.set };
+/** The policy the fixture names with the shared lists and a case's own, without the keys it unsets. */
+function casePolicy({ set = {}, unset = [] }: Pick<UnownedCase, "set" | "unset"> = {}): object {
+  const base = readFileSync(join(REPO_ROOT, "fixtures/codeowners", unowned.policy), "utf8");
+  const input = { ...(JSON.parse(base) as object), ...unowned.set, ...set };
   return Object.fromEntries(Object.entries(input).filter(([key]) => !unset.includes(key)));
 }
 
@@ -206,15 +236,15 @@ describe("aletha gate codeowners --check on the shared unowned cases", () => {
     expect(rendering.length).toBeGreaterThan(4);
   });
 
-  it.each(rendering)("case variant: $name", ({ name, files, hits }) => {
-    const index = rendering.findIndex((shared) => shared.name === name);
-    const dir = indexedTree(`case-${String(index)}`, files, casePolicy([]));
+  it.each(rendering)("case variant: $name", (shared) => {
+    const index = rendering.findIndex(({ name }) => name === shared.name);
+    const dir = indexedTree(`case-${String(index)}`, shared.files, casePolicy(shared));
     const result = codeowners(["--policy", "policy.json", "--check", "CODEOWNERS"], dir);
-    // git lists the index sorted by name; the fixture keeps its files' order.
-    const lines = hits.map((hit) => `${hit}${UNOWNED}\n`).sort();
+    // The command prints in the order of the sorted names; the fixture keeps its files' order.
+    const lines = shared.hits.map((hit) => `${hit}${UNOWNED}\n`).sort();
     const printed = result.stderr.split(/(?<=\n)/).filter((line) => line !== "");
     expect({ ...result, stderr: printed.sort() }).toEqual(
-      hits.length === 0
+      lines.length === 0
         ? { code: 0, stdout: "codeowners ok: CODEOWNERS\n", stderr: [] }
         : { code: 1, stdout: "", stderr: lines },
     );
@@ -223,14 +253,14 @@ describe("aletha gate codeowners --check on the shared unowned cases", () => {
   it("case variant: a policy without agentPaths has none, and cannot be rendered to check", () => {
     const cases = unowned.cases.filter((shared) => shared.unset !== undefined);
     expect(cases).toHaveLength(1);
-    for (const { unset = [], files, hits } of cases) {
-      expect(hits).toEqual([]);
-      expect(unownedProtectedFiles(files, parsePolicy(casePolicy(unset)))).toEqual([]);
+    for (const shared of cases) {
+      expect(shared.hits).toEqual([]);
+      expect(unownedProtectedFiles(shared.files, parsePolicy(casePolicy(shared)))).toEqual([]);
     }
   });
 
   it("case variant: an untracked file is refused, an ignored one is not judged", () => {
-    const dir = indexedTree("untracked", [], casePolicy([]));
+    const dir = indexedTree("untracked", [], casePolicy());
     mkdirSync(join(dir, "docs/x"), { recursive: true });
     scratch("docs/x/agents.md", "x\n", dir);
     const args = ["--policy", "policy.json", "--check", "CODEOWNERS"];
@@ -243,8 +273,22 @@ describe("aletha gate codeowners --check on the shared unowned cases", () => {
     expect(codeowners(args, dir).stdout).toBe("codeowners ok: CODEOWNERS\n");
   });
 
+  it("case variant: hits come sorted by name, tracked and untracked together", () => {
+    const dir = indexedTree("sorted", ["packages/x/Scripts/a.mjs", "docs/PRD.md"], casePolicy());
+    mkdirSync(join(dir, "docs/x"), { recursive: true });
+    scratch("docs/x/agents.md", "x\n", dir);
+    const result = codeowners(["--policy", "policy.json", "--check", "CODEOWNERS"], dir);
+    expect(result.stderr).toBe(
+      [
+        `docs/PRD.md ← docs/prd.md${UNOWNED}\n`,
+        `docs/x/agents.md ← **/AGENTS.md${UNOWNED}\n`,
+        `packages/x/Scripts/a.mjs ← **/scripts/**${UNOWNED}\n`,
+      ].join(""),
+    );
+  });
+
   it("case variant: a stale file is reported first, the tree only for a current one", () => {
-    const dir = indexedTree("stale-first", ["docs/PRD.md"], casePolicy([]));
+    const dir = indexedTree("stale-first", ["docs/PRD.md"], casePolicy());
     scratch("CODEOWNERS", "* @someone\n", dir);
     const result = codeowners(["--policy", "policy.json", "--check", "CODEOWNERS"], dir);
     expect(result.code).toBe(1);

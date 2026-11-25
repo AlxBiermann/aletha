@@ -117,13 +117,38 @@ export function humanMergeFiles(
 }
 
 /**
- * `file` with the two non-ASCII letters that Unicode case folding maps to an ASCII letter written
- * as that letter: U+017F (long s) and U+212A (Kelvin sign). A case-insensitive file system that
- * folds by Unicode (APFS does) opens `tsconfig.json` for `t\u017fconfig.json`, while a regular
- * expression's `i` flag without `u` keeps the two apart.
+ * The non-ASCII characters that a Unicode case mapping (upper, lower, or one after the other)
+ * turns into ASCII letters only, with those letters: the long s and the Kelvin sign, the sharp s
+ * in both cases, the dotless i, and the Latin ligatures U+FB00 to U+FB06. A regular expression's
+ * `i` flag without `u` keeps each apart from its letters, while a file system that ignores case
+ * may not: APFS opens `tsconfig.json` for `t\u017fconfig.json` and for `tscon\ufb01g.json`
+ * (measured over all code points: every entry but the dotless i).
  */
-function asciiFolded(file: string): string {
-  return file.replaceAll("\u017f", "s").replaceAll("\u212a", "k");
+const ASCII_FOLDS: Readonly<Record<string, string>> = {
+  "\u00df": "ss",
+  "\u0131": "i",
+  "\u017f": "s",
+  "\u1e9e": "ss",
+  "\u212a": "k",
+  "\ufb00": "ff",
+  "\ufb01": "fi",
+  "\ufb02": "fl",
+  "\ufb03": "ffi",
+  "\ufb04": "ffl",
+  "\ufb05": "st",
+  "\ufb06": "st",
+};
+
+/**
+ * The first `protectedPaths` pattern that `file` matches with case ignored: as `humanMergeFiles`
+ * ignores it, or else after writing each `ASCII_FOLDS` character as its letters.
+ */
+function caseVariantOf(file: string, protectedPaths: readonly string[]): string | undefined {
+  const folded = file.replace(
+    /[\u00df\u0131\u017f\u1e9e\u212a\ufb00-\ufb06]/g,
+    (char) => ASCII_FOLDS[char] ?? char,
+  );
+  return firstMatch(file, protectedPaths, false) ?? firstMatch(folded, protectedPaths, false);
 }
 
 /**
@@ -131,9 +156,9 @@ function asciiFolded(file: string): string {
  * input order, each with the first `protectedPaths` pattern it matches with case ignored. A file
  * is one when all three hold: an `agentPaths` pattern matches it (case sensitive, so CODEOWNERS
  * leaves it unowned), no `protectedPaths` pattern matches it case-sensitively (so no line owns it
- * again), and a `protectedPaths` pattern matches it with case ignored. Case is ignored at least
- * as widely as `humanMergeFiles` does (the same matcher, after `asciiFolded`), so every file that
- * needs a human by that verdict and is unowned is listed. Without `agentPaths`: none.
+ * again), and a `protectedPaths` pattern matches it with case ignored (`caseVariantOf`: the
+ * matcher of `humanMergeFiles` first, so every file that verdict sends to a human for a protected
+ * pattern and that is unowned is listed). Without `agentPaths`: none.
  */
 export function unownedProtectedFiles(
   files: readonly string[],
@@ -144,7 +169,7 @@ export function unownedProtectedFiles(
   const hits: ProtectedFile[] = [];
   for (const file of matchingFiles(files, agentPaths)) {
     if (firstMatch(file, protectedPaths, true) !== undefined) continue;
-    const pattern = firstMatch(asciiFolded(file), protectedPaths, false);
+    const pattern = caseVariantOf(file, protectedPaths);
     if (pattern !== undefined) hits.push({ file, pattern });
   }
   return hits;

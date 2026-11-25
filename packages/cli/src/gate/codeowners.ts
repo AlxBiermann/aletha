@@ -30,21 +30,52 @@ function regularFileText(file: string): { text: string } | { refusal: string } {
 }
 
 /**
- * The files git would commit from the working directory (tracked plus untracked, minus ignored),
- * relative to it, or the line that says why git cannot list them.
+ * Variables that point git at a repository other than the one around its working directory (the
+ * list of `run-result.ts`): a hook's `GIT_DIR` must not make the check list another tree.
+ */
+const GIT_REPOSITORY_VARIABLES = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_NAMESPACE",
+];
+
+/**
+ * The files git would commit from the work tree whose top level is the working directory (tracked
+ * plus untracked, minus ignored), sorted and unique, or the line that says why they cannot be
+ * listed: no git work tree, or a working directory below its top level, where the names git lists
+ * are not the root-relative ones the policy's patterns match.
  */
 function treeFiles(): { files: string[] } | { refusal: string } {
-  const result = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  // @types/node types both as strings, but they are null when git could not be spawned.
-  const streams: { stdout: string | null; stderr: string | null } = result;
-  if (result.status === 0) {
-    return { files: (streams.stdout ?? "").split("\0").filter((name) => name !== "") };
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !GIT_REPOSITORY_VARIABLES.includes(key)),
+    ),
+    // git's own words, untranslated: the refusal quotes its first line.
+    LC_ALL: "C",
+  };
+  const git = (args: string[]) => {
+    const result = spawnSync("git", args, { env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    // @types/node types both as strings, but they are null when git could not be spawned.
+    const streams: { stdout: string | null; stderr: string | null } = result;
+    const reason = result.error?.message ?? (streams.stderr ?? "").trim().split("\n")[0] ?? "";
+    return { ok: result.status === 0, out: streams.stdout ?? "", reason };
+  };
+  const prefix = git(["rev-parse", "--show-prefix"]);
+  const listed = prefix.ok ? git(["ls-files", "-co", "--exclude-standard", "-z"]) : prefix;
+  if (!listed.ok) {
+    return { refusal: `cannot list the tree's files (${listed.reason}); run it in the repository` };
   }
-  const reason = result.error?.message ?? (streams.stderr ?? "").trim().split("\n")[0] ?? "";
-  return { refusal: `cannot list the tree's files (${reason}); run it in the repository` };
+  const below = prefix.out.trim();
+  if (below !== "") {
+    return {
+      refusal: `--check lists a work tree from its top level; the working directory is ${below} below it`,
+    };
+  }
+  return { files: [...new Set(listed.out.split("\0").filter((name) => name !== ""))].sort() };
 }
 
 /**

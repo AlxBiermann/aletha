@@ -50,11 +50,17 @@ status: verified
   exit 1; the file name is printed as `gate protected-paths` prints it and the pattern is the
   first that matches with case ignored. Such a file needs a human by `gate protected-paths` but
   no CODEOWNERS line owns it. Case is ignored as `gate protected-paths` ignores it (a regular
-  expression's `i` flag) and also for U+017F (long s) and U+212A (Kelvin sign), the only
-  non-ASCII characters that Unicode case folding maps to an ASCII letter: APFS opens
-  `tsconfig.json` for `tſconfig.json`. A variant outside `agentPaths` (`Tools/x.mjs`) is owned by
-  `*` and accepted. Without a git work tree it exits 1 with
-  `codeowners: cannot list the tree's files (<git's first line>); run it in the repository`.
+  expression's `i` flag) and, when that finds no pattern, after writing as their letters the
+  twelve non-ASCII characters that a Unicode case mapping turns into ASCII letters only: `ſ`
+  (U+017F) as `s`, the Kelvin sign (U+212A) as `k`, `ß` and `ẞ` as `ss`, the dotless `ı` as `i`
+  and the ligatures U+FB00 to U+FB06 (`ﬁ` as `fi`, `ﬆ` as `st`). APFS opens `tsconfig.json` for
+  `tſconfig.json` and for `tsconﬁg.json` (measured over all code points: these characters without
+  `ı`). A variant outside `agentPaths` (`Tools/x.mjs`) is owned by `*` and accepted. The names
+  are listed sorted, each once, with git's repository variables (`GIT_DIR`, `GIT_WORK_TREE` and
+  the like) removed and `LC_ALL=C`. Without a git work tree it exits 1 with
+  `codeowners: cannot list the tree's files (<git's first line>); run it in the repository`;
+  below a work tree's top level, where git lists names the policy's patterns do not match, with
+  `codeowners: --check lists a work tree from its top level; the working directory is <path> below it`.
   Printing the rendering (no `--check`) lists nothing and needs no git.
 - `fixtures/codeowners/unowned.json` holds the shared cases of that rule: a policy, path lists
   and the expected lines. Stage 0's `unownedProtectedLines` (`tools/gate/checks/codeowners.mjs`,
@@ -109,8 +115,9 @@ index.
   git lists `packages/x/scripts/b.mjs`, which its protected line owns: no hit. The variant can
   exist there only as a directory or file of its own, and on Linux (GitHub) next to the
   lower-case one. `--check` judges the names git lists.
-- `--check` runs git in the working directory, so it lists that directory's files with paths
-  relative to it: run it from the repository root, where the policy's patterns are anchored.
+- `gate protected-paths` itself does not fold those twelve characters: `packages/x/tſconfig.json`
+  needs no human by its verdict. Inside `agentPaths` `--check` refuses the file; outside them the
+  `*` line owns it; a policy without `agentPaths` has neither.
 - CODEOWNERS follows gitignore rules, under which `/README.md` would also cover a directory of that
   name and everything below it, while the policy matcher matches only the file (not verified on
   GitHub). Agent paths written as directory globs (`docs/**`) or exact files avoid the difference.

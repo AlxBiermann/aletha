@@ -151,15 +151,47 @@ const UNOWNED =
   "a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths";
 
 /**
+ * The non-ASCII characters that a Unicode case mapping (upper, lower, or one after the other)
+ * turns into ASCII letters only, with those letters: the long s and the Kelvin sign, the sharp s
+ * in both cases, the dotless i, and the Latin ligatures U+FB00 to U+FB06. The `i` flag of the glob
+ * matcher keeps each apart from its letters, while a file system that ignores case may not: APFS
+ * opens `tsconfig.json` for `t\u017fconfig.json` and for `tscon\ufb01g.json`.
+ */
+const ASCII_FOLDS = {
+  "\u00df": "ss",
+  "\u0131": "i",
+  "\u017f": "s",
+  "\u1e9e": "ss",
+  "\u212a": "k",
+  "\ufb00": "ff",
+  "\ufb01": "fi",
+  "\ufb02": "fl",
+  "\ufb03": "ffi",
+  "\ufb04": "ffl",
+  "\ufb05": "st",
+  "\ufb06": "st",
+};
+
+/**
+ * The first `protectedPaths` pattern that `file` matches with case ignored: as `humanMergeFiles`
+ * ignores it, or else after writing each `ASCII_FOLDS` character as its letters.
+ */
+function caseVariantOf(file, protectedPaths) {
+  const folded = file.replace(
+    /[\u00df\u0131\u017f\u1e9e\u212a\ufb00-\ufb06]/g,
+    (char) => ASCII_FOLDS[char],
+  );
+  return firstMatch(file, protectedPaths) ?? firstMatch(folded, protectedPaths);
+}
+
+/**
  * One line per file of `files` that nobody owns in the rendered CODEOWNERS although it carries a
  * protected name, in input order: an `agentPaths` pattern matches it (case sensitive, so the file
  * is unowned), no `protectedPaths` pattern matches it case-sensitively (so no line owns it again),
- * and one matches it with case ignored (so `humanMergeFiles` asks for a human). Case is ignored as
- * `humanMergeFiles` ignores it, and also for U+017F (long s) and U+212A (Kelvin sign), the two
- * non-ASCII letters Unicode case folding maps to an ASCII letter: a file system that folds by
- * Unicode (APFS) opens `tsconfig.json` for `t\u017fconfig.json`. Without `agentPaths`: none. The
- * product's `unownedProtectedFiles` (packages/core) gives the same files and patterns;
- * `fixtures/codeowners/unowned.json` pins the lines of both.
+ * and one matches it with case ignored (`caseVariantOf`: the matcher of `humanMergeFiles` first,
+ * so every file that verdict sends to a human for a protected pattern and that is unowned is
+ * listed). Without `agentPaths`: none. The product's `unownedProtectedFiles` (packages/core) gives
+ * the same files and patterns; `fixtures/codeowners/unowned.json` pins the lines of both.
  */
 export function unownedProtectedLines(files, policy) {
   const { protectedPaths, agentPaths } = policy;
@@ -168,18 +200,21 @@ export function unownedProtectedLines(files, policy) {
   for (const file of files) {
     if (outsideAgentPaths(file, agentPaths)) continue;
     if (firstMatch(file, protectedPaths, { caseSensitive: true }) !== null) continue;
-    const folded = file.replaceAll("\u017f", "s").replaceAll("\u212a", "k");
-    const pattern = firstMatch(folded, protectedPaths);
+    const pattern = caseVariantOf(file, protectedPaths);
     if (pattern !== null) lines.push(`${displayName(file)} ← ${pattern}: ${UNOWNED}`);
   }
   return lines;
 }
 
-/** The unowned-file lines of the tree at `root`, or `{ error }` when git cannot list its files. */
+/**
+ * The unowned-file lines of the tree at `root`, or `{ error }`: git cannot list its files (no git
+ * work tree), or `committablePaths` refuses a name, whose message stands as it is.
+ */
 function unownedInTree(root) {
   try {
     return { lines: unownedProtectedLines(committablePaths(root), loadPolicy(root)) };
   } catch (error) {
+    if (!error.message.startsWith("git ")) return { error: error.message };
     const reason = error.message.split("\n")[0];
     return { error: `cannot list the tree's files (${reason}); run it in the repository` };
   }

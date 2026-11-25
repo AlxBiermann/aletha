@@ -16,9 +16,12 @@
   required check `gate` is red and the PR is not mergeable; `aletha gate codeowners --check`
   applies the same rule over `git ls-files -co --exclude-standard`
   (`fixtures/codeowners/unowned.json` pins the lines of both). Case is ignored as
-  `humanMergeFiles` ignores it and also for the long s (U+017F) and the Kelvin sign (U+212A),
-  the two non-ASCII letters that Unicode case folding maps to an ASCII letter and that APFS opens
-  as `s` and `k`. A variant outside `agentPaths` (`Tools/x`) is owned by `*` and is accepted.
+  `humanMergeFiles` ignores it and, when that finds no pattern, after writing as their letters
+  the twelve non-ASCII characters that a Unicode case mapping turns into ASCII letters only (the
+  long s, the Kelvin sign, both sharp s, the dotless i, the ligatures U+FB00 to U+FB06): APFS
+  opens `tsconfig.json` for `tſconfig.json` and `tsconﬁg.json`, and `humanMergeFiles` does not
+  ask for a human there. A variant outside `agentPaths` (`Tools/x`) is owned by `*` and is
+  accepted.
   Why one approval and not zero: whether
   code-owner review blocks anything with zero required approvals is undocumented, and one report
   saw code-owned PRs merge with zero

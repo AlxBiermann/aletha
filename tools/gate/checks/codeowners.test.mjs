@@ -54,8 +54,8 @@ describe("shared CODEOWNERS rendering", () => {
 // (packages/cli/src/gate/codeowners.test.ts reads the same fixture).
 describe("shared unowned cases", () => {
   const unowned = readJson("unowned.json");
-  it.each(unowned.cases)("case variant: $name", ({ unset = [], files, hits }) => {
-    const input = { ...readJson(unowned.policy), ...unowned.set };
+  it.each(unowned.cases)("case variant: $name", ({ set = {}, unset = [], files, hits }) => {
+    const input = { ...readJson(unowned.policy), ...unowned.set, ...set };
     for (const key of unset) delete input[key];
     expect(unownedProtectedLines(files, validatePolicy(input))).toEqual(
       hits.map((hit) => `${hit}${unowned.suffix}`),
@@ -207,9 +207,27 @@ describe("gate check and CLI on a scratch tree", () => {
   it("case variant: fails outside a git work tree, where the files cannot be listed", () => {
     const result = check(tree({ codeowners: current(), git: false }));
     expect(result.status).toBe("fail");
+    // git's own words follow the command; a translated git says them in another language.
     expect(result.output).toMatch(
-      /^cannot list the tree's files \(git ls-files -co --exclude-standard -z failed \(exit 128\): fatal: not a git repository.*\); run it in the repository$/,
+      /^cannot list the tree's files \(git ls-files -co --exclude-standard -z failed \(exit 128\): .+\); run it in the repository$/,
     );
+  });
+
+  it("case variant: a name that is not valid UTF-8 keeps the listing's own refusal", () => {
+    const root = tree({ codeowners: current() });
+    const blob = run("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "" });
+    const entry = Buffer.concat([
+      Buffer.from(`100644 ${blob.stdout.trim()}\tpackages/x/`),
+      Buffer.from([0xff]),
+      Buffer.from(".ts\0"),
+    ]);
+    const added = run("git", ["update-index", "-z", "--index-info"], { cwd: root, input: entry });
+    expect(added.code).toBe(0);
+    expect(check(root)).toEqual({
+      status: "fail",
+      output:
+        "file names that are not valid UTF-8 (shown with U+FFFD): packages/x/\uFFFD.ts; rename them",
+    });
   });
 
   it("names the first differing line of a hand-edited file", () => {

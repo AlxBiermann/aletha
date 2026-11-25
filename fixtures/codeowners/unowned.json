@@ -67,18 +67,27 @@
       "hits": []
     },
     {
-      "name": "the two non-ASCII letters that Unicode case folding maps to ASCII: long s and Kelvin sign",
+      "name": "non-ASCII characters that a case mapping turns into ASCII letters: long s, Kelvin sign, a ligature",
       "files": [
         "packages/x/t\u017fconfig.json",
         "fixtures/reference/vite-react/pac\u212aage.json",
         "packages/x/\u017fcripts/a.mjs",
+        "packages/x/tscon\ufb01g.json",
+        "packages/x/e\u00dflint.config.js",
         "packages/x/tsc\u00f6nfig.json"
       ],
       "hits": [
         "packages/x/t\u017fconfig.json ← **/tsconfig*.json",
         "fixtures/reference/vite-react/pac\u212aage.json ← fixtures/reference/*/package.json",
-        "packages/x/\u017fcripts/a.mjs ← **/scripts/**"
+        "packages/x/\u017fcripts/a.mjs ← **/scripts/**",
+        "packages/x/tscon\ufb01g.json ← **/tsconfig*.json"
       ]
+    },
+    {
+      "name": "a pattern that holds such a character itself matches as humanMergeFiles matches it",
+      "set": { "protectedPaths": ["**/\u017fecrets/**"] },
+      "files": ["packages/x/\u017fECRETS/a", "packages/x/\u017fecrets/a", "packages/x/Secrets/a"],
+      "hits": ["packages/x/\u017fECRETS/a ← **/\u017fecrets/**"]
     },
     {
       "name": "a name with a line break is printed JSON-quoted, as gate protected-paths prints it",
