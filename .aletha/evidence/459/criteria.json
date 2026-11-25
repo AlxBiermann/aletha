@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "issue": 459,
+  "hash": "8cb1825c2e8f0ea8100c013c8977f93e2008f46edefffba152542a2b03e4367f",
+  "criteria": "- [ ] **P1** Without the fixture's install the drive fails closed and names it: `node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node .agents/skills/verify-aletha/scripts/drive.mjs drive-electron'` exits 1 and its output matches `^✖ the fixture is not installed: run .pnpm --dir fixtures/reference/electron install --frozen-lockfile --ignore-scripts. first$`.\n- [ ] **P2** The driver keeps the driver contract, has its map and is listed: `node .agents/skills/verify-aletha/scripts/drive.mjs doctor && node .agents/skills/verify-aletha/scripts/drive.mjs list` exits 0 and its output matches `^drive-electron$`.\n- [ ] **P3** The map covers the attach code and the fixture, so a change to either asks for a new drive: `grep -c -e '\"packages/cli/src/verify/attach\\*\"' -e '\"fixtures/reference/electron/\\*\\*\"' .agents/skills/verify-aletha/features/drive-electron.md` exits 0 and its output matches `^2$`.\n- [ ] **P4** `pnpm gate --phase static` exits 0.",
+  "frozenAt": "2026-11-25",
+  "changes": []
+}
