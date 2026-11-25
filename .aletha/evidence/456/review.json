@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "issue": 456,
+  "reviewer": "omp task (Ticket456.Review456, then Ticket456.Review456R2)",
+  "changedHash": "8f1280e47522520c4d0600c562226adabbb45acd236847f5ef931e46799eb4ec",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/core/src/level-table.ts",
+      "line": 43,
+      "summary": "`text`, `name` and `unlocks` entries only need one character, so whitespace-only or multi-line values pass (`text: \"a\\nb\"` is accepted and `levelText` then prints two lines for that criterion, against item 4's \"exactly one line per criterion\"); refuse blank strings and line breaks in the three fields and add a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/level-table.test.ts",
+      "line": 134,
+      "summary": "Three schema constraints have no rejecting test (checklist 8): an empty `unlocks` entry, an unknown key of a level, and an unknown key of `demotion` (all three are refused today, verified by hand); add one `refuses` row each.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/core/src/level.ts",
+      "line": 94,
+      "summary": "Out of scope (for #458): `evaluateLevels` judges a row of any window, so a `--window 7` row reports `revert rate ≤ 2 % over 30 days` as `met` and only the header says `7 days`; #458 should refuse or mark a row whose `window_days` differs from `table.windowDays`.",
+      "resolution": "ticket:#458"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/level.ts",
+      "line": 180,
+      "summary": "The header singularises `1 day` but prints `1 changes`, and `row.changes ?? 0` prints `0 changes` for a `null` that the summary contract defines as not measured, never zero; print `1 change` and `changes not measured` (or drop the fallback).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/level-table.ts",
+      "line": 89,
+      "summary": "Checklist 13: `3660` repeats the private `SUMMARY_MAX_DAYS`, `windowStart`/`86_400_000` in `level.ts:120` repeat `addDays`/`DAY_MS`, and the excluded columns are listed twice (type `LevelColumn` line 17, runtime lines 11–14); export the two from `metrics-summary.ts` in a follow-up (out of this Scope) and derive the type from the runtime list.",
+      "resolution": "wontfix: `LevelColumn` is now derived from the runtime list; exporting `SUMMARY_MAX_DAYS` and `addDays` changes `metrics-summary.ts`, which is outside this ticket's Scope, so the two repeats stay and are named under Risks in summary.md."
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/level-table.ts",
+      "line": 48,
+      "summary": "A negative `level` or `demotion.to` yields two lines for one problem (`levels.0.level: Too small…` plus `…must be 0…`; `demotion.to: Too small…` plus `…-1 is no level of the table`), against \"one line per problem\"; drop the `.min(0)` on both, since the table-wide checks already refuse them.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/level.test.ts",
+      "line": 16,
+      "summary": "The fixture is documented as this repository's row at `06c3696` but holds `media_evidence_changes: 3` and `media_evidence_share: 0.019`, where `metrics summary --ref 06c3696 --until 2026-11-25 --window 30` gives `0` and `0.0000` (no criterion reads them, so no assertion is affected); set both to 0.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/maturity-levels.md",
+      "line": 19,
+      "summary": "The doc states a rule (\"a change of one number in that data and of the table above, in the same PR\") that nothing enforces, and the criterion texts and thresholds exist in the doc and in `LEVEL_TABLE`; add a test that compares the doc's criterion table with `levelTable()`, or word it as a convention.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "docs/architecture/maturity-levels.md",
+      "line": 58,
+      "summary": "Out of scope (owner-confirmed table, #23): each demotion trigger already leaves a criterion open at or below the target (`flake_rate > 0.02` opens level 2, `revert_rate > 0.02` opens level 3), so the cap never lowers `reached` with the built-in table and the text can read `demotion to level 2: triggered` beside `reached: level 1`; raise it with the owner on #23, no code change here.",
+      "resolution": "wontfix: it follows from the table the owner confirmed and needs no code change here; it is written under Risks in summary.md for the owner and reported to the orchestrator."
+    },
+    {
+      "severity": "nit",
+      "file": ".aletha/evidence/456/summary.md",
+      "line": 25,
+      "summary": "The summary says the ticket's Scope \"asks for one line each\", but Scope asks for `export *` lines only \"once #292 has merged\" and #292 is open; reword to say `export *` was chosen ahead of #292, following the existing `./skill.ts` and `./verify-skill.ts` lines.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/level-table.ts",
+      "line": 25,
+      "summary": "`oneLine` (`/^\\S(.*\\S)?$/u`) still accepts an inner vertical tab, form feed or NEL (`\"a\\vb\"`, `\"a\\fb\"`, `\"a\\u0085b\"` all parse), which many terminals render as a line break, so the \"one line per criterion\" guarantee has a gap; refuse control characters as well (for example `/^(?!.*\\p{Cc})\\S(.*\\S)?$/u`) and add one rejecting row.",
+      "resolution": "wontfix: the table is written in this repository's code and reviewed there, not read from a user; the line breaks JavaScript and the text join know (`\\n`, `\\r`, U+2028, U+2029) are refused, and other control characters are a hardening beyond the ticket."
+    }
+  ]
+}
