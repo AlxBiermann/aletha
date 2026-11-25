@@ -16,6 +16,7 @@ import { UsageError, parseRunArgs } from "./args.ts";
 import { registerArtifacts } from "./artifacts.ts";
 import { removePage, writePage } from "./page.ts";
 import { readBundle, readTranscript, writeBundle, writeTranscript } from "./bundle.ts";
+import { checkBundle } from "./check.ts";
 import { executeProof } from "./proof.ts";
 import { branchChangeKey, mergeBase } from "./change-key.ts";
 import { rewriteReason } from "./rewrite.ts";
@@ -24,6 +25,7 @@ import { EvidenceFailure, shortHead, sourceHash, ticketBranch } from "./repo.ts"
 const USAGE = `usage:
   aletha evidence run <P-id> "<claim>" [--expect-exit <n>] [--expect-output <regex>] -- <command…>
   aletha evidence rerun [--check | --refresh]
+  aletha evidence check
   aletha evidence summary
   aletha evidence artifacts <P-id>
   aletha evidence page`;
@@ -232,7 +234,7 @@ function exitCodeOf(name: string, action: () => number): number {
 }
 
 /**
- * `aletha evidence run|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
+ * `aletha evidence run|check|rerun|summary|artifacts|page`. `run` takes its arguments verbatim (`passThroughOptions`),
  * so `--` and the command's own flags reach `parseRunArgs`; that needs positional options on every
  * ancestor command.
  */
@@ -251,6 +253,12 @@ export function evidenceCommand(): Command {
     .allowUnknownOption()
     .action((args: string[]) => {
       process.exitCode = exitCodeOf("run", () => runEvidence(args));
+    });
+  evidence
+    .command("check")
+    .description("judge the stored runs as data, without running a proof or writing")
+    .action(() => {
+      process.exitCode = exitCodeOf("check", () => checkBundle(process.cwd(), process.env));
     });
   evidence
     .command("rerun")

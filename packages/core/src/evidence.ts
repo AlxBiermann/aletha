@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staleReason } from "./change-key.ts";
 
 // The evidence bundle of an issue: `.aletha/evidence/<N>/evidence.json`, one `P<n>.txt`
 // transcript per run, the optional `review.json` of the `review-pr` skill, the `criteria.json`
@@ -318,6 +319,37 @@ export function runFailure(
     return `output does not match /${run.expectOutput}/`;
   }
   return null;
+}
+
+/** What `evidenceRunProblems` judges: the runs of the parsed bundle of `issue`, and the tree's answers. */
+interface EvidenceRunsInput {
+  readonly issue: number;
+  readonly runs: readonly EvidenceRun[];
+  /** The change key of the branch as it is now. */
+  readonly current: string;
+  /** The stored transcript of a run. */
+  readonly transcriptOf: (run: EvidenceRun) => string;
+}
+
+/**
+ * One line per problem of the stored runs, judged as data (no proof runs): a run that did not pass
+ * against its transcript (`runFailure`), and a run whose `changeHash` is not `current`
+ * (`staleReason`). Each line names the record, the run and the command that captures it again.
+ * The rules of Stage 0's `checkRuns` (`tools/gate/checks/evidence.mjs`) without its proof-command
+ * rule, and with the change key as the only current key.
+ */
+export function evidenceRunProblems(input: EvidenceRunsInput, strip: ControlStripper): string[] {
+  const { issue, runs, current, transcriptOf } = input;
+  return runs.flatMap((run) => {
+    const where = `${evidenceBundlePath(issue)}: ${run.id}`;
+    const failure = runFailure(run, transcriptOf(run), strip);
+    const stale = staleReason(run.changeHash, current);
+    const capture = `aletha evidence run ${run.id} "<claim>" -- <command>`;
+    return [
+      ...(failure === null ? [] : [`${where}: ${failure}; capture it again: ${capture}`]),
+      ...(stale === null ? [] : [`${where}: stale, ${stale}; re-run: aletha evidence rerun`]),
+    ];
+  });
 }
 
 /** A run with its keys in the order `tools/evidence.mjs` writes them. */

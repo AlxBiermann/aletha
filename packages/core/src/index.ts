@@ -108,6 +108,7 @@ export {
   branchPattern,
   evidenceBundlePath,
   evidenceDir,
+  evidenceRunProblems,
   evidenceTranscriptPath,
   isProofId,
   issueFromBranch,

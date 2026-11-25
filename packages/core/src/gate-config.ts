@@ -137,6 +137,13 @@ const BUILTINS = {
     fix: "aletha gate codeowners --policy .aletha/policy.json > .github/CODEOWNERS",
     omit: /^ {2}fix: aletha gate codeowners /,
   },
+  // Judges the bundle of the ticket branch checked out around the tree it runs in, as data: no
+  // proof runs (Stage 0's `evidence` check without this repository's own proof rules).
+  "aletha/evidence": {
+    args: () => ["evidence", "check"],
+    resultLine: /^evidence ok: /m,
+    fix: 'aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun',
+  },
 } satisfies Record<string, Builtin>;
 
 export type BuiltinName = keyof typeof BUILTINS;

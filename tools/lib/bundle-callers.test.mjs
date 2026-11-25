@@ -18,6 +18,7 @@ import { ROOT } from "./sh.mjs";
  */
 const ALLOWED = [
   "correct check",
+  "evidence check",
   "gate codeowners",
   "gate run",
   "hook stop",
@@ -103,11 +104,12 @@ const BUILTIN_ARGS = {
     'args: () => ["gate", "codeowners", "--check", ".github/CODEOWNERS"],',
     "gate codeowners",
   ],
+  "aletha/evidence": ['args: () => ["evidence", "check"],', "evidence check"],
 };
 /** How often `BUILTINS` occurs in its module: a new use of the table fails here first. */
 const BUILTINS_WORDS = 6;
 /** The sha256 of the table, from `const BUILTINS = {` through its `} satisfies …;` line. */
-const BUILTINS_HASH = "efe44c75590158e64167451c930e45540bf64e155abbd48bb3ab53ab8b8fb353";
+const BUILTINS_HASH = "6f9b17f33c053ade585912a05aa25b2d32343a762d9fefedab9ae01c76c9a59a";
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 const wordCount = (text, word) =>

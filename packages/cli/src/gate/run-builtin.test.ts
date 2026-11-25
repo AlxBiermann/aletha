@@ -25,9 +25,18 @@ afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-/** The environment without inherited `GIT_*` variables or user git config, with a fixed identity. */
+/**
+ * The environment without inherited `GIT_*` variables or user git config, with a fixed identity,
+ * and without what would make `evidence check` judge this ticket's branch, pass unread or read
+ * another policy: the branch GitHub Actions names, the marker of a proof run, a gate's judge.
+ */
+const DROPPED = ["GITHUB_ACTIONS", "GITHUB_HEAD_REF", "ALETHA_EVIDENCE_RUN", "ALETHA_GATE_JUDGE"];
 const ENV: NodeJS.ProcessEnv = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("GIT_") && !DROPPED.includes(key),
+    ),
+  ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_NAME: "probe",
@@ -407,6 +416,76 @@ describe("built-ins corrections, skills and codeowners through aletha gate run",
     expect(rendered.status).toBe(0);
     writeFileSync(join(moved, ".github/CODEOWNERS"), rendered.stdout);
     expect(aletha(judge, ...run)).toEqual({ code: 0, out: "✔ codeowners\n\ngate: GREEN\n" });
+  });
+});
+
+describe("built-in aletha/evidence through aletha gate run", SPAWNS, () => {
+  const EVIDENCE_FIX =
+    'fix: aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun';
+  const GREEN = { code: 0, out: "✔ evidence\n\ngate: GREEN\n" };
+  const run = ["gate", "run", "--config", "gate.json"];
+
+  /** This repo's policy with `branchPrefix` set to `prefix`. */
+  function policyWith(prefix: string): string {
+    const policy = JSON.parse(
+      readFileSync(join(REPO_ROOT, ".aletha/policy.json"), "utf8"),
+    ) as object;
+    return JSON.stringify({ ...policy, branchPrefix: prefix });
+  }
+
+  /** The demo repo with a policy whose `branchPrefix` is `prefix`, on its branch `feature`. */
+  function evidenceRepo(name: string, prefix = "agent/"): string {
+    const dir = demoRepo(name, [{ id: "evidence", use: "aletha/evidence" }]);
+    mkdirSync(join(dir, ".aletha"), { recursive: true });
+    writeFileSync(join(dir, ".aletha/policy.json"), policyWith(prefix));
+    return dir;
+  }
+
+  it("aletha/evidence is green off a ticket branch, red without a record and green with a current one", () => {
+    const dir = evidenceRepo("evidence");
+    expect(aletha(dir, ...run)).toEqual(GREEN);
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    const standalone = aletha(dir, "evidence", "check");
+    expect(standalone.code).toBe(1);
+    expect(standalone.out).toMatch(/^\.aletha\/evidence\/7\/evidence\.json is missing; /);
+    expect(aletha(dir, ...run)).toEqual({
+      code: 1,
+      out: `✖ evidence\n\n✖ evidence\n${standalone.out.trim()}\n${EVIDENCE_FIX}\n\ngate: RED (evidence)\n`,
+    });
+    expect(aletha(dir, "evidence", "run", "P1", "true succeeds", "--", "true").code).toBe(0);
+    expect(aletha(dir, ...run)).toEqual(GREEN);
+  });
+
+  it("aletha/evidence is red on a failed run, with the run's line and the built-in's fix", () => {
+    const dir = evidenceRepo("evidence-failed");
+    git(dir, "switch", "-q", "-c", "agent/7-probe");
+    expect(aletha(dir, "evidence", "run", "P1", "false succeeds", "--", "false").code).toBe(1);
+    const gate = aletha(dir, ...run);
+    expect(gate.code).toBe(1);
+    expect(gate.out).toContain(
+      '\n.aletha/evidence/7/evidence.json: P1: exit 1, expected 0; capture it again: aletha evidence run P1 "<claim>" -- <command>\n',
+    );
+    expect(gate.out).toMatch(/\nfix: aletha evidence run <P-id> .*\n\ngate: RED \(evidence\)\n$/);
+  });
+
+  it("aletha/evidence under --root takes the branch prefix from the judge's policy, not the judged tree's", () => {
+    const judge = evidenceRepo("evidence-judge");
+    const judged = evidenceRepo("evidence-judged", "zz/");
+    git(judged, "switch", "-q", "-c", "agent/7-probe");
+    // Alone, the judged tree's own policy says this is no ticket branch.
+    expect(aletha(judged, "evidence", "check")).toEqual({
+      code: 0,
+      out: 'evidence ok: branch "agent/7-probe" is not zz/<N>-…\n',
+    });
+    // An inherited judge that names the judged tree changes nothing: the runner sets its own.
+    const gate = spawnSync(process.execPath, [BIN, ...run, "--root", judged], {
+      cwd: judge,
+      env: { ...ENV, NO_COLOR: "1", FORCE_COLOR: "0", ALETHA_GATE_JUDGE: judged },
+      encoding: "utf8",
+    });
+    expect(gate.status).toBe(1);
+    expect(gate.stdout).toContain("\n.aletha/evidence/7/evidence.json is missing; ");
+    expect(gate.stdout).toMatch(/\ngate: RED \(evidence\)\n$/);
   });
 });
 

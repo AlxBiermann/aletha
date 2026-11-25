@@ -6,7 +6,7 @@ covers:
   - "packages/core/src/policy.*"
   - "packages/cli/src/policy/**"
   - "fixtures/evidence/**"
-last_verified: 2026-11-24
+last_verified: 2026-11-25
 status: verified
 ---
 
@@ -57,6 +57,26 @@ status: verified
   or `stale: <id>, the branch's own change differs from when it ran (its edit, or a merge of main inside or within 3 lines of its hunks; changeHash differs)`.
   A merge of `main` that changes other files, or other parts of the branch's files further than 3
   lines from its hunks, keeps every run current.
+- `evidence check` (#400) judges the record as data: it runs no proof and writes nothing to the
+  working tree. On the ticket branch the record must exist under the current evidence root
+  (`.aletha/evidence/<N>/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>`;
+  a folder under a former root such as `.trellis/evidence/` is no evidence), parse (an invalid
+  record is refused as below, a missing transcript file included) and hold at least one run; every
+  run must have passed against its stored transcript and carry the branch's change key. One line
+  per problem, exit 1:
+  `.aletha/evidence/<N>/evidence.json: <id>: exit 1, expected 0; capture it again: aletha evidence run <id> "<claim>" -- <command>`
+  (or `output does not match /<regex>/`), and
+  `.aletha/evidence/<N>/evidence.json: <id>: stale, <reason as for rerun --check>; re-run: aletha evidence rerun`.
+  Otherwise `evidence ok: <n> run(s) of #<N>`, exit 0. Off a ticket branch it prints
+  `evidence ok: branch "<name>" is not <branchPrefix><N>-…`, and inside a proof run (the variable
+  `ALETHA_EVIDENCE_RUN` that `run` and `rerun` set for the proof command)
+  `evidence ok: inside an evidence run`, both exit 0. Only the branch's own record is read (#229).
+  Under the gate (`ALETHA_GATE_JUDGE` set by `gate run`) the branch prefix comes from the policy
+  in the judge's directory, not from the judged checkout's own, so a branch cannot rename itself
+  out of the check; a judge without a usable policy is refused naming that file, and so is a
+  value that is no absolute path (`evidence check: ALETHA_GATE_JUDGE must be an absolute path, got "<value>"; aletha gate run sets it, outside the gate unset it`).
+  The pure rule is `evidenceRunProblems` in `packages/core/src/evidence.ts`; the gate's built-in
+  `aletha/evidence` runs this command (feature map `gate-run`).
 - `evidence summary` prints the Markdown for a PR body: a table `id | claim | command | result`
   and the first 60 transcript lines per run.
 - `evidence artifacts <P-id>` reads the transcript of run `<P-id>` and stores the files its
@@ -111,7 +131,8 @@ status: verified
 ## How to get to it (user POV)
 
 On a ticket branch, run `aletha evidence run P1 "the claim" -- <command>` for each proof
-criterion, `aletha evidence rerun --check` before pushing, and `aletha evidence summary` for the
+criterion, `aletha evidence check` to see whether the record still holds (it runs nothing),
+`aletha evidence rerun --check` before pushing, and `aletha evidence summary` for the
 PR body. After a proof that drives media (`aletha drive web … --name <name>`), run
 `aletha evidence artifacts P<n>` to record its files and `aletha evidence page` to see them as
 the reviewer will. During development the command is `node packages/cli/src/bin.ts evidence …`. A
@@ -139,10 +160,17 @@ keeps every run (`(transcript kept)`, `git status --porcelain -- .aletha/evidenc
 `main` edits line 12 (two unchanged lines between) and the branch merges it: `rerun --check`
 reports every run stale, naming the branch's own change, `rerun` rewrites every run naming
 `the branch's change differs`, `rerun --refresh` rewrites them again naming `--refresh`, and
-`rerun --check --refresh` is refused. In the second copy, `run`
+`rerun --check --refresh` is refused. Along the way it asserts `evidence check`: red on the
+ticket branch before any run (`evidence.json is missing`), red naming the record, `P3` and its
+capture after the failed output assertion, `evidence ok: 3 run(s) of #1` once every run passes,
+red with a `stale` line per run after the change to `src/app.js`, green again after `rerun`. In
+the second copy, `run`
 is refused naming `bot/<N>-…` on `feature` (where
-`rerun --check` exits 0 with nothing to re-run) and on a branch with this repo's prefix
+`rerun --check` exits 0 with nothing to re-run and `check` prints
+`evidence ok: branch "feature" is not bot/<N>-…`) and on a branch with this repo's prefix
 (`agent/1-probe`); with `branchPrefix` removed from its policy, `rerun --check` is refused. The
+driver takes `ALETHA_EVIDENCE_RUN` and `ALETHA_GATE_JUDGE` out of the CLI's environment for the
+drive, because the proof that drives this feature is itself a proof run. The
 third copy gets `fixtures/evidence/media/demo.mjs` at `media/demo.mjs`, a git-ignored copy of this
 repo's `tools/` and a git-ignored `.aletha/.cache/`, and `origin/main` at its base commit; on
 `bot/1-probe` it captures `node media/demo.mjs` as P1 (the script writes a 1×1 PNG of 70 bytes,
@@ -182,6 +210,20 @@ refused naming P3 and the path, and the page is gone.
   fixture policy may drop `board.owner` and `board.number` unless it names `github-project`.
 - `rerun --check` also fails on stale runs, unlike `node tools/evidence.mjs rerun --check`, which
   leaves staleness to the gate check `evidence`.
+- `evidence check` has the rules of Stage 0's gate check `evidence` that any repository has, and
+  lacks this repository's own: the frozen `criteria.json` and criteria coverage, the `summary.md`
+  lint and requirement, and the rule that no stored proof runs the test suite stay in Stage 0.
+  The content key of #155 is not current here, where Stage 0 still accepts it.
+  `packages/cli/src/evidence/check.test.ts` runs Stage 0's `checkRuns` (imported by URL) and the
+  product's rule on the shared valid cases and on failed and stale runs and asserts the same
+  verdict per run.
+- `evidence check` needs `refs/remotes/origin/main` like `run` (the change key), and an invalid
+  policy is refused; neither is a pass.
+- A caller can force `evidence check` green, the first three as Stage 0's check: any non-empty
+  `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF`
+  that is no ticket branch, or, run by hand, an `ALETHA_GATE_JUDGE` naming a directory whose
+  policy has another prefix (`gate run` sets its own over an inherited one). A job that judges
+  someone else's branch sets these itself.
 - That both `rerun`s keep and rewrite the same runs is pinned by the cases in
   `packages/cli/src/evidence/rerun-cases.test.ts`: each builds a git history and a record, runs
   Stage 0 in one copy and the product in another, and compares lines, exit codes, which files of

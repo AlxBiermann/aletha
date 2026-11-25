@@ -16,7 +16,7 @@ until they run the bundle, a Stage 0 script under `tools/` validates the file.
 | `.aletha/.cache/metrics/github.json` (git-ignored) | Cockpit (`cli/src/metrics`)     | `core/src/github-snapshot.ts`        | none (written by `aletha metrics fetch`)                                        |
 | `.aletha/baseline.json`                            | Guardrails (`cli/src/ratchet`)  | `core/src/baseline.ts`               | Stage 1: `gate:ratchet`                                                         |
 | `.aletha/corrections.jsonl`                        | Loop (`cli/src/correct`)        | `core/src/correction.ts`             | `gate:corrections`                                                              |
-| `.aletha/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence`                                                                 |
+| `.aletha/evidence/<issue>/evidence.json`           | Verify (`cli/src/evidence`)     | `core/src/evidence.ts`               | `gate:evidence`; product: built-in `aletha/evidence` (#400)                     |
 | `.aletha/evidence/<issue>/review.json`             | Gates (`cli/src/gate`)          | `core/src/review.ts`                 | `gate:review` (`tools/review.mjs`)                                              |
 | `.aletha/gate.json`                                | Gates (`cli/src/gate`)          | `core/src/gate-config.ts`            | `tools/gate/gate-json.test.mjs` holds it to `CHECKS`; stop hooks read it (#246) |
 | `.aletha/policy.json`                              | Gates (`cli/src/gate`)          | `core/src/policy.ts`                 | `tools/lib/policy.mjs`                                                          |

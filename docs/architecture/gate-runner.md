@@ -75,3 +75,52 @@
   plain value and on a duplicate key, other wording for a missing frontmatter and broken YAML),
   none of which this repository's five skills use. The rows switch to them in #396, #397 and
   #398, after the promote (#391).
+- **The built-in for the group `evidence` (#400).** `aletha/evidence` runs `evidence check`, one
+  more `BUILTINS` entry started the same way (the running CLI's own entry, static, fail closed on
+  the result line `^evidence ok: `). It is what Stage 0's gate check `evidence`
+  (`tools/gate/checks/evidence.mjs`) judges, as data and without running a proof, cut down to the
+  rules any repository has:
+  - Kept: only the record of the branch's own ticket is read (#229; `<N>` from
+    `policy.branchPrefix`, a record of another ticket is never opened); the record exists, parses
+    (`parseEvidenceBundle` with the folder's entries, so a missing transcript file or a stray file
+    is named) and holds at least one run; every run passed against its stored transcript (exit
+    code equals `expectExit`, `expectOutput` matches); every run's `changeHash` is the branch's
+    change key now (missing: stale). Green with the reason off a ticket branch and inside a proof
+    run (`ALETHA_EVIDENCE_RUN`). Each problem is one line naming the record, the run and the
+    command that captures it again; the pure rule is `evidenceRunProblems` in
+    `packages/core/src/evidence.ts`, and `packages/cli/src/evidence/check.test.ts` holds its
+    verdict per run to Stage 0's `checkRuns` on the shared cases and on failed and stale runs.
+  - Left out on purpose, because they are this repository's own proof rules and stay in Stage 0
+    (`tools/evidence.mjs`, #402): the frozen `criteria.json` and the coverage of proof criteria
+    (the product knows no criteria: they come from the tracker), the `summary.md` lint and
+    requirement, and the proof-command rule over stored runs (#226: no stored proof runs the test
+    suite). The content key of #155 does not count as current either (the product never
+    computed it), and `sourceHash` is not compared, as in Stage 0.
+  - A check of the working tree reads exactly the current evidence root (`EVIDENCE_ROOT`,
+    `.aletha/evidence/`): a folder under a former root (`.trellis/evidence/`, which readers of git
+    history accept since #448) is no evidence.
+  - It works on the git repository around the tree it runs in, as every `evidence` command does:
+    the branch is that checkout's (`GITHUB_HEAD_REF` inside GitHub Actions) and the change key is
+    measured against `refs/remotes/origin/main`, so a judged tree is a checkout, not a bare copy.
+    It writes nothing to the working tree; computing the change key stores blobs in the object
+    database, as Stage 0's does.
+  - What a ticket branch is, the judge says: under the gate the branch prefix comes from the
+    policy in `ALETHA_GATE_JUDGE` (the caller's directory, set by the runner over any inherited
+    value), as Stage 0's check reads the judging tools' policy (`policyRoot`). A judged tree that
+    changes `branchPrefix` in its own policy therefore stays a ticket branch for the judge. Run by
+    hand, outside the gate and without that variable, the command reads the policy of the
+    repository it is in; a judge that calls the command outside `gate run` sets the variable
+    itself, to an absolute path (a relative one is refused). Without `--root` judge and tree are
+    the same directory, so a local gate believes the tree, as a local `pnpm gate` does.
+  - Greens a caller can force, the first three as in Stage 0: any non-empty
+    `ALETHA_EVIDENCE_RUN`, a detached `HEAD` (no branch, so no ticket branch),
+    `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch, and, run by hand, an
+    `ALETHA_GATE_JUDGE` naming a directory whose policy has another prefix (`gate run` overrides
+    an inherited one). They are for the caller's own runs; the job that judges a PR (H-2, #21)
+    sets these itself and must not take them from the tree it judges.
+  - `evidence check` is on the allow-list of `tools/lib/bundle-callers.test.mjs`: it runs no code
+    of the tree it judges. This repository's own row `evidence` switches in #403.
+  - A repository puts it into the published result of the same name with the check's `group` key
+    (#465, `check-runs.md`): `{ "id": "evidence", "use": "aletha/evidence", "group": "evidence" }`.
+    The `use` name selects the command; the `group` key alone decides which published result
+    (`aletha/evidence`) the row counts for.

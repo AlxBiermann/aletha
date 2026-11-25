@@ -1,4 +1,4 @@
-// Driver of features/evidence.md: `aletha evidence run|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
+// Driver of features/evidence.md: `aletha evidence run|check|rerun|summary|artifacts|page`. Contract: ../SKILL.md.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -123,6 +123,13 @@ const runLines = (note) =>
 
 const CHANGE_DIFFERS = "transcript rewritten: the branch's change differs";
 
+const RECORD = ".aletha/evidence/1/evidence.json";
+
+/** `evidence check` in `repo`: its exit code and the text its output must hold. */
+function expectCheck(repo, label, exit, includes) {
+  expectRun({ label, args: ["evidence", "check"], cwd: repo, exit, includes });
+}
+
 /** On a ticket branch of issue 1: captures runs, then checks, summarizes and reads them back. */
 function driveEvidenceCapture(repo) {
   expectRun({
@@ -149,6 +156,9 @@ function driveEvidenceCapture(repo) {
     exit: 1,
     includes: ["✖ P3 output does not match /^bye$/", "hello"],
   });
+  expectCheck(repo, "check names the record, the failed run and its capture", 1, [
+    `${RECORD}: P3: output does not match /^bye$/; capture it again: aletha evidence run P3 "<claim>" -- <command>`,
+  ]);
   expectRun({
     label: "capturing the same id again replaces the run",
     args: ["evidence", "run", "P3", "greets", "--expect-output", "^hello$", "--", "echo hello"],
@@ -164,6 +174,9 @@ function driveEvidenceCapture(repo) {
     exit: 0,
     includes: ["✔ P1", "✔ P2", "✔ P3"],
   });
+  expectCheck(repo, "check passes: every run passed and is current", 0, [
+    "evidence ok: 3 run(s) of #1",
+  ]);
   expectRun({
     label: "summary lists every run",
     args: ["evidence", "summary"],
@@ -183,6 +196,10 @@ function driveEvidenceStale(repo) {
     exit: 1,
     includes: ["stale: P1", "stale: P2", "stale: P3", "3 run(s) stale"],
   });
+  expectCheck(repo, "check reports every run as stale, without running a proof", 1, [
+    ...["P1", "P2", "P3"].map((id) => `${RECORD}: ${id}: stale, the branch's own change differs`),
+    "re-run: aletha evidence rerun",
+  ]);
   expectRun({
     label: "rerun captures again on the current sources, naming the reason",
     args: ["evidence", "rerun"],
@@ -196,6 +213,7 @@ function driveEvidenceStale(repo) {
     cwd: repo,
     exit: 0,
   });
+  expectCheck(repo, "check passes again", 0, ["evidence ok: 3 run(s) of #1"]);
   expectStage0Accepts(repo, 1);
 }
 
@@ -337,6 +355,9 @@ function driveEvidenceRefusals(dir, prefix, ownPrefix) {
     exit: 0,
     includes: [`evidence: ${offBranch}, nothing to re-run`],
   });
+  expectCheck(dir, "check off a ticket branch passes and says why", 0, [
+    `evidence ok: branch "feature" is not ${prefix}<N>-…`,
+  ]);
   git(["switch", "-q", "-c", `${ownPrefix}1-probe`], dir);
   expectRun({
     label: `run on ${ownPrefix}1-probe is refused: the fixture's policy says ${prefix}`,
@@ -612,7 +633,7 @@ function driveEvidencePage(repo) {
   console.log(`${PAGE}: removed by the refused build\n`);
 }
 
-export default function drive() {
+function driveCopies() {
   withFixtures(["evidence/repo", "evidence/repo", "evidence/repo"], (repo, offBranch, media) => {
     const prefix = branchPrefixOf(repo, `fixtures/evidence/repo/${POLICY_FILE}`);
     const ownPrefix = branchPrefixOf(ROOT, POLICY_FILE);
@@ -626,6 +647,9 @@ export default function drive() {
     initGitRepo(repo);
     git(["update-ref", "refs/remotes/origin/main", "main"], repo);
     git(["switch", "-q", "-c", `${prefix}1-probe`], repo);
+    expectCheck(repo, "check on a ticket branch without a record is red", 1, [
+      `${RECORD} is missing; capture each proof criterion: aletha evidence run <P-id>`,
+    ]);
     driveEvidenceCapture(repo);
     driveEvidenceStale(repo);
     driveEvidenceMerges(repo, `${prefix}1-probe`);
@@ -635,4 +659,25 @@ export default function drive() {
     driveEvidenceArtifacts(media, prefix);
     driveEvidencePage(media);
   });
+}
+
+/**
+ * What `evidence check` reads from its environment: the marker of a proof run (it passes unread)
+ * and the gate's judge (its policy names the ticket branch).
+ */
+const CHECK_VARS = ["ALETHA_EVIDENCE_RUN", "ALETHA_GATE_JUDGE"];
+
+/**
+ * Drives the copies with `CHECK_VARS` out of the CLI's environment and puts them back: the proof
+ * that drives this feature is itself a proof run, and the CLI under test must not take the temp
+ * copy for one.
+ */
+export default function drive() {
+  const inherited = CHECK_VARS.map((name) => [name, ENV[name]]);
+  for (const name of CHECK_VARS) delete ENV[name];
+  try {
+    driveCopies();
+  } finally {
+    for (const [name, value] of inherited) if (value !== undefined) ENV[name] = value;
+  }
 }

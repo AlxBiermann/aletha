@@ -46,9 +46,9 @@ status: verified
   whole run before any check, like every other config problem.
 - Built-in checks: a check has exactly one of `run` and `use`; neither is refused at
   `checks.<i>.run` (`required unless use names a built-in check`), both at `checks.<i>.use`.
-  `use` is `aletha/map-lint`, `aletha/map-drift`, `aletha/corrections`, `aletha/skills` or
-  `aletha/codeowners`; any other value is refused at `checks.<i>.use`
-  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/map-drift, aletha/map-lint, aletha/skills`).
+  `use` is `aletha/map-lint`, `aletha/map-drift`, `aletha/corrections`, `aletha/skills`,
+  `aletha/codeowners` or `aletha/evidence`; any other value is refused at `checks.<i>.use`
+  (`unknown built-in check "<name>"; known: aletha/codeowners, aletha/corrections, aletha/evidence, aletha/map-drift, aletha/map-lint, aletha/skills`).
   Options: `dir` (only with `aletha/map-lint`, the `[dir]` of `aletha map lint`; default: every
   `.agents/skills/verify-*/features/*.md`) and `base` (only with `aletha/map-drift`, the `--base`
   of `aletha map drift`), each refused elsewhere (`only with use <name>`), not blank and not
@@ -67,6 +67,19 @@ status: verified
   `aletha map lint exited 0 without its result line (<pattern>)` (or `map drift`). Without its
   own `fix` it shows the fix text of Stage 0's `feature-map` or `map-drift` check. Under
   `--changed` a built-in runs in full and is never skipped.
+- `aletha/evidence` (#400) runs `evidence check` the same way (running CLI, own process group,
+  budget, fail closed; static, no options). Result line `^evidence ok: `; exit 0 without it is red
+  with `aletha evidence check exited 0 without its result line (^evidence ok: )`. Default fix:
+  `aletha evidence run <P-id> "<claim>" -- <command>, or aletha evidence rerun`. It judges the
+  record of the ticket branch checked out at the git root around the tree it runs in, as data: no
+  proof runs, nothing is written to the working tree. Green off a ticket branch and inside a
+  proof run; red without a record, on an invalid record, and on a failed or stale run, each line
+  naming the record and the run (feature map `evidence`). The branch prefix that makes a branch a
+  ticket branch comes from the judge's `.aletha/policy.json` (`ALETHA_GATE_JUDGE`), so under
+  `--root` a judged tree cannot change it. The `use` name only selects the command: the row
+  counts for the published result `aletha/evidence` when it also carries `"group": "evidence"`.
+  Pinned in `packages/cli/src/gate/run-builtin.test.ts` and
+  `packages/core/src/gate-config.test.ts`; the driver of this feature does not run it.
 - `aletha/corrections` runs `correct check --file .aletha/corrections.jsonl`, `aletha/skills`
   runs `skills lint`, `aletha/codeowners` runs `gate codeowners --check .github/CODEOWNERS`, the
   same way (running CLI, own process group, budget, fail closed). Result lines:
