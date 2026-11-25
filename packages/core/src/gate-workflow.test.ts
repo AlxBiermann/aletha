@@ -6,7 +6,8 @@ import { GateWorkflowError, renderGateWorkflow } from "./index.ts";
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const GATE_ARGS = 'gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"';
-const PUBLISH_ARGS = 'gate publish --results "$RUNNER_TEMP/aletha-gate.json" --sha "$HEAD_SHA"';
+const PUBLISH_ARGS =
+  'gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"';
 const SCRIPTS_ON =
   "install: must switch lifecycle scripts off (--ignore-scripts, or --mode=skip-build for Yarn 2+): the judging job runs it in the pull request's tree";
 
@@ -63,6 +64,10 @@ describe("renderGateWorkflow", () => {
     " npm ci --ignore-scripts",
     "npm ci --ignore-scripts ",
     "echo a: b --ignore-scripts # c",
+    // One trigger each, after a plain start.
+    "echo a: b --ignore-scripts",
+    "npm ci --ignore-scripts # c",
+    "npm ci --ignore-scripts x:",
     "--ignore-scripts",
   ];
 

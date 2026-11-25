@@ -10,6 +10,9 @@ const BIN = resolve(import.meta.dirname, "../bin.ts");
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const RESULTS = '"$RUNNER_TEMP/aletha-gate.json"';
+const RECEIVED = '"$RUNNER_TEMP/aletha-gate-results/aletha-gate.json"';
+// Per attempt, so a re-run never takes the file an earlier attempt judged.
+const ARTIFACT = "aletha-gate-results-${{ github.run_attempt }}";
 const HEAD = "${{ github.event.pull_request.head.sha }}";
 const BASE_CHECKOUT = {
   ref: "${{ github.event.repository.default_branch }}",
@@ -197,9 +200,8 @@ describe("the rendered workflow as data", () => {
       if: "${{ !cancelled() }}",
       uses: "actions/upload-artifact",
       with: {
-        name: "aletha-gate-results",
+        name: ARTIFACT,
         path: "${{ runner.temp }}/aletha-gate.json",
-        overwrite: "true",
         "retention-days": "1",
       },
     });
@@ -211,16 +213,18 @@ describe("the rendered workflow as data", () => {
     const [base, node, download, publish] = steps;
     expect(base?.with).toEqual(BASE_CHECKOUT);
     expect(node?.with).toEqual({ "node-version": "24" });
+    // A directory of its own: a forged artifact with more files cannot write beside the runner's
+    // files in the temp directory of the job that holds the token.
     expect({ ...download, uses: download?.uses?.replace(/@.*$/, "") }).toEqual({
       name: "Take the results from the judging job",
       uses: "actions/download-artifact",
-      with: { name: "aletha-gate-results", path: "${{ runner.temp }}" },
+      with: { name: ARTIFACT, path: "${{ runner.temp }}/aletha-gate-results" },
     });
     expect(publish).toEqual({
       name: "Publish the check runs",
       "working-directory": "base",
       env: { GITHUB_TOKEN: "${{ github.token }}", HEAD_SHA: HEAD },
-      run: `${CLI} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
+      run: `${CLI} gate publish --results ${RECEIVED} --sha "$HEAD_SHA"`,
     });
   });
 
@@ -308,6 +312,9 @@ describe("the rendered workflow as data", () => {
     const commands = [
       ...starts.map((start) => `${start}x it's "a" b --ignore-scripts`),
       "echo a: b --ignore-scripts # c",
+      "echo a: b --ignore-scripts",
+      "npm ci --ignore-scripts # c",
+      "npm ci --ignore-scripts x:",
       "--ignore-scripts make install:",
       "npm ci --ignore-scripts ",
       " npm ci --ignore-scripts",
@@ -327,7 +334,7 @@ describe("the rendered workflow as data", () => {
       ]);
       expect(scripts("publish")).toEqual([
         command,
-        `${command} gate publish --results ${RESULTS} --sha "$HEAD_SHA"`,
+        `${command} gate publish --results ${RECEIVED} --sha "$HEAD_SHA"`,
       ]);
       expect(job(text, "judge").steps).toHaveLength(7);
       expect(job(text, "publish").steps).toHaveLength(5);

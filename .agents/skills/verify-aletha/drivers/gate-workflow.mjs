@@ -7,7 +7,8 @@ export const fixtures = [];
 const CLI = "node tools/vendor/aletha.mjs";
 const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
 const GATE = `        run: ${CLI} gate run --phase static --root ../pr --results "$RUNNER_TEMP/aletha-gate.json"\n`;
-const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate.json" --sha "$HEAD_SHA"\n`;
+const PUBLISH = `        run: ${CLI} gate publish --results "$RUNNER_TEMP/aletha-gate-results/aletha-gate.json" --sha "$HEAD_SHA"\n`;
+const ARTIFACT = "          name: aletha-gate-results-${{ github.run_attempt }}\n";
 const TOKEN = "        env:\n          GITHUB_TOKEN: ${{ github.token }}\n";
 const INSTALL_BASE = `        working-directory: base\n        run: ${INSTALL}\n`;
 const INSTALL_PR = `        working-directory: pr\n        run: ${INSTALL}\n`;
@@ -55,10 +56,10 @@ export default function drive() {
       INSTALL_BASE,
       INSTALL_PR,
       GATE,
-      "          name: aletha-gate-results\n          path: ${{ runner.temp }}/aletha-gate.json\n",
+      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate.json\n`,
       PUBLISH_JOB,
       PUBLISH_PERMISSIONS,
-      "          name: aletha-gate-results\n          path: ${{ runner.temp }}\n",
+      `${ARTIFACT}          path: \${{ runner.temp }}/aletha-gate-results\n`,
       TOKEN,
       PUBLISH,
     ],

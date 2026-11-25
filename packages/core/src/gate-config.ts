@@ -196,8 +196,8 @@ function useIssues(check: ParsedCheck, use: string): [string, string][] {
 }
 
 /**
- * Why a `run` check in the `exec` phase takes no `group`: the groups are published by the job
- * that holds the permission to write check runs, and that job runs only static checks.
+ * Why a `run` check in the `exec` phase takes no `group`: the groups are judged in the job whose
+ * results file the publishing job turns into check runs, and that job runs only static checks.
  */
 const GROUP_ON_EXEC =
   "only on a static check; the job that publishes the groups never runs the judged tree's code";
