@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -182,6 +183,21 @@ describe("readTreeTexts", () => {
       read(dir, sha, ["bin/run.sh", app, "README.md"], { ...WIDE, totalBytes: 18 }).texts,
     ).toEqual({ "bin/run.sh": "#!/bin/sh\n", "README.md": "widgets\n" });
     expect(Object.keys(read(dir, sha, paths, { ...WIDE, totalBytes: 29 }).texts)).toHaveLength(3);
+  });
+
+  it("gives no text for a blob git cannot read, and counts the try against the bound of files", () => {
+    const { dir, sha } = tree();
+    // README.md's loose object loses the end of its zlib stream: the header (`blob 8`) still
+    // unpacks, so `git ls-tree -l` lists the file with its size, and `git cat-file blob` fails.
+    const oid = git(dir, ["rev-parse", `${sha}:README.md`]);
+    const object = join(dir, ".git/objects", oid.slice(0, 2), oid.slice(2));
+    const stream = readFileSync(object);
+    chmodSync(object, 0o644);
+    writeFileSync(object, stream.subarray(0, stream.length - 6));
+    const paths = ["README.md", "bin/run.sh"];
+    expect(read(dir, sha, [], WIDE).files.map(({ path }) => path)).toContain("README.md");
+    expect(read(dir, sha, paths, WIDE).texts).toEqual({ "bin/run.sh": "#!/bin/sh\n" });
+    expect(read(dir, sha, paths, { ...WIDE, files: 1 }).texts).toEqual({});
   });
 
   it("runs no program the repository's config names", () => {
