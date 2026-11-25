@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 458,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "This repository's levels at 06c3696, one line per criterion with its measured value",
+      "command": "node packages/cli/src/bin.ts level --ref 06c36968550fc9b9165eaafce5bce830d25c93a8 --until 2026-11-25",
+      "expectExit": 0,
+      "expectOutput": "(?<![\\s\\S])2026-11-25: 30 days, 2026-10-27 to 2026-11-25, 158 changes\\n[\\s\\S]*^  \\[met\\] .*: evidence_changes 157 \\(needs >= 1\\)$[\\s\\S]*^  \\[met\\] .*: evidence_share 0\\.9937 \\(needs >= 0\\.9\\)$[\\s\\S]*^  \\[not measured\\] .*: flake_rate is empty \\(needs < 0\\.02\\)$[\\s\\S]*^  \\[met\\] .*: revert_rate 0\\.0000 \\(needs <= 0\\.02\\)$[\\s\\S]*^reached: none \\(level 0 is open\\)$[\\s\\S]*^demotion to level 2: not triggered",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P1.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P2",
+      "claim": "The evidence share is the one metrics summary prints for the same options",
+      "command": "share=$(node packages/cli/src/bin.ts metrics summary --ref 06c36968550fc9b9165eaafce5bce830d25c93a8 --until 2026-11-25 --format csv | tail -n 1 | cut -d, -f8) && node packages/cli/src/bin.ts level --ref 06c36968550fc9b9165eaafce5bce830d25c93a8 --until 2026-11-25 | grep -c \"evidence_share $share \"",
+      "expectExit": 0,
+      "expectOutput": "^1$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P2.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P3",
+      "claim": "Nine criteria, each on one line",
+      "command": "node packages/cli/src/bin.ts level --ref 06c36968550fc9b9165eaafce5bce830d25c93a8 --until 2026-11-25 | grep -c '^  \\['",
+      "expectExit": 0,
+      "expectOutput": "^9$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P3.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P4",
+      "claim": "The five criteria without a data source are reported, not guessed",
+      "command": "node packages/cli/src/bin.ts level --ref 06c36968550fc9b9165eaafce5bce830d25c93a8 --until 2026-11-25 | grep -c '^  \\[not measured\\] .*: no measurement defined$'",
+      "expectExit": 0,
+      "expectOutput": "^5$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P4.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P5",
+      "claim": "An open criterion, a triggered demotion and the flake rate from a snapshot, on the driver's history",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs level",
+      "expectExit": 0,
+      "expectOutput": "^  \\[open\\] .*: revert_rate 0\\.3333 \\(needs <= 0\\.02\\)$[\\s\\S]*^demotion to level 2: triggered \\(revert_rate 0\\.3333 > 0\\.02[\\s\\S]*^  \\[open\\] .*: flake_rate 0\\.2857 \\(needs < 0\\.02\\)$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P5.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P6",
+      "claim": "An impossible date is refused before git is read",
+      "command": "node packages/cli/src/bin.ts level --until 2026-02-30",
+      "expectExit": 1,
+      "expectOutput": "--until must be a real date",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/458/P6.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P7",
+      "claim": "An invalid snapshot is refused with its key path",
+      "command": "node packages/cli/src/bin.ts level --github fixtures/metrics/github/invalid-job.json",
+      "expectExit": 1,
+      "expectOutput": "runs\\.0\\.attempts\\.0\\.jobs\\.0\\.completedAt",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/458/P7.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    },
+    {
+      "id": "P8",
+      "claim": "Unit tests on a temp repository pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/level",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/458/P8.txt",
+      "sourceHash": "c3beebb4be8a472f58343deb4adb62ffbb0a3ac6533db301c5d969ab03acb33d",
+      "changeHash": "4a77f062c95dc85eb3064f21e36fb869ef4606fd508cd0399f74dbc9288afbeb"
+    }
+  ]
+}
