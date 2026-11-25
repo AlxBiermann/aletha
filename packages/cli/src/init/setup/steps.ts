@@ -1,0 +1,135 @@
+import { STOP_HOOK_HARNESSES, ratchetCommands } from "@aletha/core";
+import { agentsSection } from "./agents-text.ts";
+import { inspect, subfolders } from "./files.ts";
+import type { InitInputs } from "./inputs.ts";
+import { AGENTS_PATH, CLAUDE_SKILLS_PATH, GENERATOR_PATH, PLUGIN } from "./plan.ts";
+import type { Action, Note } from "./plan.ts";
+
+const SKILLS = ".agents/skills";
+const BASELINE = ".aletha/baseline.json";
+const CHECK_RUNS = "aletha/guardrails, aletha/evidence and aletha/feature-map";
+
+/** What the next steps are derived from: the root after the run, the inputs, and what the run did. */
+export interface StepsInput {
+  readonly root: string;
+  readonly inputs: InitInputs;
+  readonly actions: readonly Action[];
+  readonly notes: readonly Note[];
+}
+
+/** One step: its first line, then lines printed below it as they are (a command, a paragraph). */
+type Step = readonly [string, ...string[]];
+
+/** `word` as one word of a POSIX shell command. */
+function quote(word: string): string {
+  return `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+/** Baseline mode needs ESLint and the plugin, which `init` does not install, and the first baseline. */
+function baselineStep({ root, inputs }: StepsInput): Step[] {
+  if (inspect(root, BASELINE).kind !== "absent") return [];
+  const { cli, eslint, detection } = inputs;
+  const packages = ["eslint", PLUGIN, ...(detection.typescript.value ? ["typescript-eslint"] : [])];
+  return [
+    [
+      `Install ${packages.join(", ")} as dev dependencies (init changes no manifest), then create the baseline and commit ${BASELINE}:`,
+      ratchetCommands({ cli, eslint }).init,
+    ],
+  ];
+}
+
+/** The `verify-<app>` skill is the generator skill's to write; the CLI checks what it wrote. */
+function verifyStep({ root, inputs }: StepsInput): Step {
+  const [skill] = subfolders(root, SKILLS).filter((name) => name.startsWith("verify-"));
+  const lint = `${inputs.cli} verify lint ${SKILLS}/${skill ?? "verify-<app>"} --require-verified`;
+  if (skill !== undefined)
+    return [`Check that ${SKILLS}/${skill} has a recorded passing run:`, lint];
+  return [
+    `Run the \`create-verification-skill\` skill in your harness: it writes ${SKILLS}/verify-<app> and drives the app once. Then check the result:`,
+    lint,
+  ];
+}
+
+function harnessStep({ inputs }: StepsInput): Step[] {
+  if (inputs.harnesses.length > 0) return [];
+  return [
+    [
+      `No harness is wired, so nothing holds a session on a red gate. Wire one (${STOP_HOOK_HARNESSES.join(", ")}):`,
+      `${inputs.cli} init --harness <name>`,
+    ],
+  ];
+}
+
+/** The check runs come from the workflow: written for GitHub Actions, the user's to place otherwise. */
+function workflowStep({ inputs }: StepsInput): Step {
+  const { cli, install, detection } = inputs;
+  if (detection.ci.value === "github-actions") {
+    return [
+      `Once .github/workflows/aletha.yml is on the default branch, make ${CHECK_RUNS} required checks in the branch ruleset.`,
+    ];
+  }
+  return [
+    `No GitHub Actions workflow was found, so none was written. The required checks ${CHECK_RUNS} need this workflow as .github/workflows/aletha.yml:`,
+    `${cli} gate workflow --cli ${quote(cli)} --install ${quote(install)}`,
+  ];
+}
+
+function noteSteps({ inputs, notes }: StepsInput): Step[] {
+  const { cli, eslint } = inputs;
+  const steps: Step[] = [];
+  if (notes.includes("agents-kept")) {
+    const ratchetUpdate = ratchetCommands({ cli, eslint }).update;
+    steps.push([
+      `${AGENTS_PATH} is yours and was not touched. Add this to it:`,
+      "",
+      ...agentsSection({ cli, ratchetUpdate }),
+      "",
+    ]);
+  }
+  if (notes.includes("claude-skills-kept")) {
+    const name = GENERATOR_PATH.slice(SKILLS.length + 1);
+    steps.push([
+      `${CLAUDE_SKILLS_PATH} is a folder of your own and was not touched; Claude Code reads skills only from it. Link each skill under ${SKILLS} there, starting with:`,
+      `ln -s ../../${GENERATOR_PATH} ${CLAUDE_SKILLS_PATH}/${name}`,
+    ]);
+  }
+  return steps;
+}
+
+function commitStep({ actions }: StepsInput): Step[] {
+  const written = actions.filter((action) => action.change !== "kept");
+  if (written.length === 0) return [];
+  return [
+    [
+      "Commit what init wrote:",
+      `git add ${written.map((action) => action.path).join(" ")} && git commit -m "chore: set up aletha"`,
+    ],
+  ];
+}
+
+function gateStep({ inputs }: StepsInput): Step {
+  return [
+    "Run the gate. Until the baseline and the verify skill exist, ratchet, feature-map and map-drift are red, each with its fix:",
+    `${inputs.cli} gate run`,
+  ];
+}
+
+/**
+ * The numbered lines after `next:`: what only the user can do, each with its real command. A step
+ * that no longer applies (a baseline that exists, a wired harness, nothing written) is left out.
+ */
+export function nextSteps(input: StepsInput): string[] {
+  const steps: Step[] = [
+    ...baselineStep(input),
+    verifyStep(input),
+    ...harnessStep(input),
+    workflowStep(input),
+    ...noteSteps(input),
+    ...commitStep(input),
+    gateStep(input),
+  ];
+  return steps.flatMap(([first, ...rest], index) => [
+    `${String(index + 1)}. ${first}`,
+    ...rest.map((line) => (line === "" ? "" : `   ${line}`)),
+  ]);
+}

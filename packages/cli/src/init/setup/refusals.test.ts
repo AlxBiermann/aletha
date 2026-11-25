@@ -1,0 +1,269 @@
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { applyPlan } from "./apply.ts";
+import { runInit } from "./run.ts";
+
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "aletha-init-refusals-")));
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+const MANIFEST = JSON.stringify({ name: "app", dependencies: { electron: "40.0.0" } });
+const ALL = "claude,codex,cursor,omp";
+
+/** A fresh folder with a `package.json` and `files` (path to text). */
+function repo(files: Readonly<Record<string, string>> = {}): string {
+  const dir = mkdtempSync(join(SCRATCH, "repo-"));
+  for (const [path, text] of Object.entries({ "package.json": MANIFEST, ...files })) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+/** A fresh folder outside every repository of these tests: where no run may write. */
+function outside(): string {
+  return mkdtempSync(join(SCRATCH, "outside-"));
+}
+
+/** Every path below `dir` with its file's text or its link's target. */
+function tree(dir: string): string {
+  const paths = (readdirSync(dir, { recursive: true }) as string[]).sort();
+  return JSON.stringify(
+    paths.map((path) => {
+      const stat = lstatSync(join(dir, path));
+      if (stat.isSymbolicLink()) return [path, "->", readlinkSync(join(dir, path))];
+      return [path, stat.isFile() ? readFileSync(join(dir, path), "utf8") : null];
+    }),
+  );
+}
+
+/** Runs `init` with every harness and expects it refused with nothing written anywhere. */
+function refusedRun(dir: string, others: readonly string[] = []): readonly string[] {
+  const before = [dir, ...others].map(tree);
+  const result = runInit({ root: dir, repo: "acme/shop", harness: ALL });
+  expect(result.code).toBe(1);
+  expect([dir, ...others].map(tree)).toEqual(before);
+  expect(result.out).toHaveLength(5);
+  expect(result.err.at(-1)).toBe("init: nothing was written");
+  return result.err.slice(0, -1);
+}
+
+describe("aletha init: one refusal leaves everything unwritten", () => {
+  it("prints every refusal with its file and fix", () => {
+    const dir = repo({
+      ".cursor/hooks.json": "[]",
+      ".aletha/policy.json": '{"schema":1}',
+      ".aletha/gate.json": "{ not json",
+    });
+    const lines = refusedRun(dir);
+    expect(lines[0]).toBe(
+      "init: .cursor/hooks.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again",
+    );
+    expect(
+      lines.filter((line) => line.startsWith("init: .aletha/policy.json: ")).length,
+    ).toBeGreaterThan(1);
+    expect(lines).toContain(
+      "init: .aletha/policy.json: protectedPaths: Invalid input: expected array, received undefined; correct the file (`npx aletha policy check` names each key) or move it away, then run again",
+    );
+    expect(lines.at(-1)).toMatch(
+      /^init: \.aletha\/gate\.json: is not JSON \(.+\); correct the file or move it away, then run again$/,
+    );
+  });
+
+  it.each([
+    [".aletha/gate.json", '{"schema":1,"checks":[]}', /^init: \.aletha\/gate\.json: checks: /],
+    [
+      ".claude/settings.json",
+      '{"hooks":[]}',
+      /^init: \.claude\/settings\.json: "hooks" is an array, not an object/,
+    ],
+    [".codex/hooks.json", "// ours\n{}", /^init: \.codex\/hooks\.json: is not valid JSON/],
+    [
+      ".agents/skills/create-verification-skill",
+      "a file",
+      /^init: \.agents\/skills\/create-verification-skill: is a file where the skill's folder is needed/,
+    ],
+    [".claude/skills", "a file", /^init: \.claude\/skills: is a file where the link/],
+    [
+      ".omp/hooks",
+      "a file",
+      /^init: \.omp\/hooks\/pre\/aletha\.ts: \.omp\/hooks is a file where a folder is needed/,
+    ],
+    ["AGENTS.md/x", "a folder", /^init: AGENTS\.md: is a folder where a file is needed/],
+  ])("refuses the existing %s", (path, text, line) => {
+    const lines = refusedRun(repo({ [path]: text }));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(line);
+  });
+
+  it("refuses an unknown harness, a blank --cli and a --repo that is no <owner>/<repo>", () => {
+    const dir = repo();
+    const before = tree(dir);
+    const result = runInit({ root: dir, harness: "claude,vim", cli: " ", repo: "shop" });
+    expect(result.code).toBe(1);
+    expect(result.err).toEqual([
+      'init: --harness: "vim" is no harness init wires; pass names from claude, omp, cursor, codex, separated by commas',
+      'init: --cli: must be the one line that runs the aletha CLI in this repository, such as "npx aletha"',
+      "init: --repo: must be <owner>/<repo>, the repository's name on GitHub",
+    ]);
+    expect(tree(dir)).toBe(before);
+  });
+
+  it("refuses a --cli the workflow cannot hold, only where a workflow is written", () => {
+    const dir = repo({ ".github/workflows/ci.yml": "" });
+    const before = tree(dir);
+    const result = runInit({ root: dir, repo: "acme/shop", cli: "npx aletha ${{ secrets.X }}" });
+    expect(result.code).toBe(1);
+    expect(result.err[0]).toMatch(
+      /^init: \.github\/workflows\/aletha\.yml: cli: must not contain \$\{\{/,
+    );
+    expect(tree(dir)).toBe(before);
+  });
+
+  it("refuses what the detection refuses and prints no detection line", () => {
+    const dir = mkdtempSync(join(SCRATCH, "bare-"));
+    const result = runInit({ root: dir, repo: "acme/shop" });
+    expect(result.code).toBe(1);
+    expect(result.out).toEqual([]);
+    expect(result.err[0]).toMatch(/^init: no package\.json at the root: /);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe("aletha init: writes stay below the root", () => {
+  it.each([
+    [".claude", ".claude/skills"],
+    [".aletha", ".aletha/policy.json"],
+    [".agents", ".agents/skills/create-verification-skill"],
+    [".omp", ".omp/hooks/pre/aletha.ts"],
+  ])("refuses a %s that is a symlink out of the tree", (folder, path) => {
+    const target = outside();
+    const dir = repo();
+    symlinkSync(target, join(dir, folder));
+    const lines = refusedRun(dir, [target]);
+    expect(lines).toContain(
+      `init: ${path}: ${folder} is a symlink: init writes only below real folders of the root, so nothing lands outside it; put the folder itself there`,
+    );
+  });
+
+  it("sees no CI behind a symlinked .github and writes no workflow through it", () => {
+    const target = outside();
+    mkdirSync(join(target, "workflows"));
+    writeFileSync(join(target, "workflows/ci.yml"), "");
+    const dir = repo();
+    symlinkSync(target, join(dir, ".github"));
+    const before = tree(target);
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    expect(result.out[4]).toBe("ci: none");
+    expect(tree(target)).toBe(before);
+  });
+
+  it("refuses a symlinked folder deeper on a path", () => {
+    const target = outside();
+    const dir = repo();
+    mkdirSync(join(dir, ".agents"));
+    symlinkSync(target, join(dir, ".agents/skills"));
+    const lines = refusedRun(dir, [target]);
+    expect(lines).toEqual([
+      "init: .agents/skills/create-verification-skill: .agents/skills is a symlink: init writes only below real folders of the root, so nothing lands outside it; put the folder itself there",
+    ]);
+  });
+
+  it.each([
+    [
+      ".claude/skills",
+      /^init: \.claude\/skills: is a symlink to .+, not to \.\.\/\.agents\/skills: /,
+    ],
+    [
+      ".claude/settings.json",
+      /^init: \.claude\/settings\.json: is a symlink to .+: init reads and writes regular files only/,
+    ],
+    [".aletha/policy.json", /^init: \.aletha\/policy\.json: is a symlink to /],
+    ["eslint.config.ratchet.mjs", /^init: eslint\.config\.ratchet\.mjs: is a symlink to /],
+    [".gitignore", /^init: \.gitignore: is a symlink to /],
+  ])("refuses a %s that is a symlink, and does not read or write through it", (path, line) => {
+    const target = outside();
+    writeFileSync(join(target, "file"), "{}");
+    const dir = repo();
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    symlinkSync(path === ".claude/skills" ? target : join(target, "file"), join(dir, path));
+    const lines = refusedRun(dir, [target]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(line);
+  });
+
+  it("shows a link target's control characters escaped", () => {
+    const dir = repo();
+    symlinkSync("else\nforged: line", join(dir, ".gitignore"));
+    expect(refusedRun(dir)).toEqual([
+      "init: .gitignore: is a symlink to else\\u{a}forged: line: init reads and writes regular files only; put the file itself there",
+    ]);
+  });
+
+  it("creates a planned file exclusively: a link put there after planning is not written through", () => {
+    const target = outside();
+    writeFileSync(join(target, "file"), "theirs");
+    const dir = repo();
+    symlinkSync(join(target, "file"), join(dir, "new.json"));
+    const applied = applyPlan(dir, [
+      { path: "kept.json", change: "kept" },
+      { path: "new.json", change: "created", write: { kind: "file", text: "ours" } },
+      { path: "later.json", change: "created", write: { kind: "file", text: "ours" } },
+    ]);
+    expect(applied.done).toEqual([{ path: "kept.json", change: "kept" }]);
+    expect(applied.failure).toMatch(/^new\.json: could not be written \(EEXIST/);
+    expect(readFileSync(join(target, "file"), "utf8")).toBe("theirs");
+    expect(readdirSync(dir).sort()).toEqual(["new.json", "package.json"]);
+  });
+
+  it("replaces a file's text without following a link, and never replaces a planned link", () => {
+    const target = outside();
+    writeFileSync(join(target, "file"), "theirs");
+    const dir = repo({ "skills-here": "" });
+    symlinkSync(join(target, "file"), join(dir, "hooks.json"));
+    const replaced = applyPlan(dir, [
+      { path: "hooks.json", change: "updated", write: { kind: "replace", text: "ours" } },
+    ]);
+    expect(replaced.failure).toMatch(/^hooks\.json: could not be written \(ELOOP/);
+    const linked = applyPlan(dir, [
+      { path: "skills-here", change: "created", write: { kind: "link", target: "../x" } },
+    ]);
+    expect(linked.failure).toMatch(/^skills-here: could not be written \(EEXIST/);
+    expect(readFileSync(join(target, "file"), "utf8")).toBe("theirs");
+    expect(readFileSync(join(dir, "skills-here"), "utf8")).toBe("");
+  });
+
+  it("reports a write that fails after others succeeded, with what was written", () => {
+    const dir = repo();
+    const result = runInit({ root: dir, repo: "acme/shop", harness: "codex" });
+    expect(result.code).toBe(0);
+    rmSync(join(dir, "AGENTS.md"));
+    const applied = applyPlan(dir, [
+      { path: "AGENTS.md", change: "created", write: { kind: "file", text: "x\n" } },
+      {
+        path: ".agents/skills/create-verification-skill",
+        change: "created",
+        write: { kind: "generator" },
+      },
+    ]);
+    expect(applied.done.map((action) => action.path)).toEqual(["AGENTS.md"]);
+    expect(applied.failure).toBe(
+      ".agents/skills/create-verification-skill: .agents/skills/create-verification-skill already exists; nothing written (remove it to install the generator again)",
+    );
+  });
+});

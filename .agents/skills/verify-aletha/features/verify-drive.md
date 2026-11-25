@@ -134,3 +134,5 @@ drive against the broken page prints
 - The record's `date` is the UTC day of the run, also written as the map's `last_verified`; the
   committed fixture `verify-ok` stays a draft (a committed record would go stale with every
   fixture edit), so every recorded drive runs in a copy.
+- `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
+  (#468); that line changes nothing `verify drive` does. Its feature is `init`.

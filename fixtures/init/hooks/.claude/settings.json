@@ -1,0 +1,9 @@
+{
+  "permissions": { "allow": ["Bash(npm run lint)"] },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node scripts/guard.mjs" }] }
+    ],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node scripts/notify.mjs" }] }]
+  }
+}

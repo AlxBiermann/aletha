@@ -101,3 +101,5 @@ next to a draft map is ignored.
   never reads), not a module they import from elsewhere in the skill, and not the app's source.
 - The record cases record with a browserless driver so this drive needs no Playwright; the real
   browser record runs in the `verify-drive` drive.
+- `packages/cli/src/verify-skill/index.ts` also exports `installGenerator` for `aletha init`
+  (#468); that line changes nothing `verify lint` does. Its feature is `init`.

@@ -1,0 +1,348 @@
+// Driver of features/init.md: `aletha init`. Contract: ../SKILL.md.
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
+import {
+  BIN,
+  DriveFailure,
+  ENV,
+  FIXTURES,
+  OWNER_MARKER,
+  git,
+  initRepo,
+  makeTempDir,
+} from "../scripts/drive.mjs";
+
+const REFERENCE = {
+  "vite-react": "stack: vite-react (dependencies vite and react)",
+  next: "stack: next (dependency next)",
+  electron: "stack: electron (dependency electron)",
+};
+const VERIFY_SKILL = "verify-skill/verify-ok";
+const HOOKS = "init/hooks/.claude/settings.json";
+
+export const fixtures = [
+  ...Object.keys(REFERENCE).map((name) => `reference/${name}/package.json`),
+  `${VERIFY_SKILL}/SKILL.md`,
+  HOOKS,
+];
+
+/** What an install or a build leaves in a reference fixture; `init` needs none of it. */
+const UNTRACKED = ["node_modules", "dist", ".next"];
+/** As `with-copy.mjs` sets it: no pnpm command in a temp repository starts an install. */
+const RUN_ENV = { ...ENV, pnpm_config_verify_deps_before_run: "false" };
+const ALL_HARNESSES = "claude,codex,cursor,omp";
+const POLICY = ".aletha/policy.json";
+const SETTINGS = ".claude/settings.json";
+const WORKFLOW = ".github/workflows/aletha.yml";
+const INSTALL = "corepack enable && pnpm install --frozen-lockfile --ignore-scripts";
+const CREATED = [
+  ".agents/skills/create-verification-skill",
+  ".claude/skills",
+  SETTINGS,
+  ".codex/hooks.json",
+  ".cursor/hooks.json",
+  ".omp/hooks/pre/aletha.ts",
+  POLICY,
+  ".aletha/gate.json",
+  ".aletha/corrections.jsonl",
+  "eslint.config.ratchet.mjs",
+  "AGENTS.md",
+  ".gitignore",
+];
+
+/** `word` as one word of a POSIX shell command. */
+const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+/**
+ * How the temp repositories run this checkout's CLI: the line `init` writes into every file. The
+ * path stays unquoted when the shell reads it as one word, so `masked` finds it wherever it is.
+ */
+const CLI = `node ${/^[\w./-]+$/.test(BIN) ? BIN : quote(BIN)}`;
+/** `text` without this machine's path to the CLI, as the transcript shows it. */
+const masked = (text) => text.replaceAll(BIN, "<BIN>");
+
+/** Runs `aletha <args>` in `cwd`, prints the transcript and returns `{ code, out }`. */
+function run(label, args, cwd) {
+  const result = spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: "utf8",
+    env: RUN_ENV,
+  });
+  if (result.error) throw result.error;
+  const out = result.stdout + result.stderr;
+  const shown = args.map((arg) => (arg === CLI ? `"${arg}"` : arg)).join(" ");
+  console.log(masked(`## ${label}\n$ aletha ${shown}   (cwd: temp repository)`));
+  process.stdout.write(masked(out));
+  console.log(`exit ${result.status}`);
+  return { code: result.status ?? 1, out };
+}
+
+/** Fails the drive unless the run exits `exit` and its output holds every text of `includes`. */
+function expect(label, args, cwd, { exit, includes }) {
+  const { code, out } = run(label, args, cwd);
+  const missing = includes.filter((text) => !out.includes(text));
+  if (code !== exit || missing.length > 0) {
+    throw new DriveFailure(
+      `${label}: expected exit ${exit} and ${JSON.stringify(includes)}, got exit ${code}; missing ${JSON.stringify(missing)}`,
+    );
+  }
+  console.log("ok\n");
+  return out;
+}
+
+/** A temp git repository of a reference fixture: one commit on `main`, `origin/main` at it. */
+function referenceRepo(name) {
+  const dir = makeTempDir();
+  cpSync(join(FIXTURES, "reference", name), dir, {
+    recursive: true,
+    filter: (source) => !UNTRACKED.includes(basename(source)),
+  });
+  initRepo(dir, [OWNER_MARKER]);
+  commit(dir, "base");
+  git(["update-ref", "refs/remotes/origin/main", "HEAD"], dir);
+  return dir;
+}
+
+function commit(dir, message) {
+  git(["add", "-A"], dir);
+  git(["commit", "-q", "-m", message], dir);
+}
+
+const initArgs = (name, extra = []) => ["init", "--repo", `acme/${name}`, "--cli", CLI, ...extra];
+
+/** The first run: the detection, one `created:` line per path, and readers that accept the files. */
+function driveSetup(name, stack, dir) {
+  const { packageManager } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  expect(
+    `${name}: init sets the repository up`,
+    initArgs(name, ["--harness", ALL_HARNESSES]),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        `${stack}\npackage manager: pnpm (packageManager ${packageManager})\ntypescript: no\nharness: none\nci: none\n`,
+        `${CREATED.map((path) => `created: ${path}\n`).join("")}init: ${CREATED.length} created, 0 updated, 0 kept\nnext:\n1. Install eslint, @aletha/eslint-plugin as dev dependencies`,
+        " ratchet update --init --eslint-json .aletha/.cache/ratchet-eslint.json\n",
+        " verify lint .agents/skills/verify-<app> --require-verified\n",
+        " gate run\n",
+      ],
+    },
+  );
+  if (readlinkSync(join(dir, ".claude/skills")) !== "../.agents/skills") {
+    throw new DriveFailure(`${name}: .claude/skills is no link to ../.agents/skills`);
+  }
+  if (existsSync(join(dir, ".github")) || existsSync(join(dir, "node_modules"))) {
+    throw new DriveFailure(`${name}: init wrote a workflow without CI, or installed something`);
+  }
+  expect(`${name}: the written policy is valid`, ["policy", "check", POLICY], dir, {
+    exit: 0,
+    includes: [`policy ok: ${POLICY}\n`],
+  });
+  expect(`${name}: the installed skill passes the skills lint`, ["skills", "lint"], dir, {
+    exit: 0,
+    includes: ["skills ok: 1 skill(s)\n"],
+  });
+}
+
+/** The written gate config is accepted: two rows green at once, the map rows red until a skill exists. */
+function driveGate(name, dir) {
+  expect(
+    `${name}: the gate accepts the config; skills and corrections are green`,
+    ["gate", "run", "--only", "skills,corrections"],
+    dir,
+    { exit: 0, includes: ["✔ skills\n", "✔ corrections\n", "gate: GREEN\n"] },
+  );
+  expect(
+    `${name}: feature-map is red with its own fix until a verify skill exists`,
+    ["gate", "run", "--only", "feature-map"],
+    dir,
+    {
+      exit: 1,
+      includes: [
+        "✖ feature-map\n",
+        "fix: a repository without a verify-<app> skill has no feature map yet: run the `create-verification-skill` skill in your harness",
+        "gate: RED (feature-map)\n",
+      ],
+    },
+  );
+  cpSync(join(FIXTURES, VERIFY_SKILL), join(dir, ".agents/skills/verify-ok"), { recursive: true });
+  commit(dir, "set up aletha, with a verify skill");
+  expect(
+    `${name}: with a committed verify skill the map rows are green`,
+    ["gate", "run", "--only", "feature-map,map-drift"],
+    dir,
+    { exit: 0, includes: ["✔ feature-map\n", "✔ map-drift\n", "gate: GREEN\n"] },
+  );
+}
+
+/** Runs the stop command `init` wrote for Claude Code through the shell, `{}` on stdin. */
+function stopHook(label, dir) {
+  const settings = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8"));
+  const { command } = settings.hooks.Stop.at(-1).hooks[0];
+  const result = spawnSync(command, {
+    shell: true,
+    cwd: dir,
+    input: "{}",
+    encoding: "utf8",
+    env: RUN_ENV,
+  });
+  if (result.error) throw result.error;
+  console.log(masked(`## ${label}\n$ printf '{}' | ${command}`));
+  console.log(masked(`${result.stdout}exit ${result.status}`));
+  return result;
+}
+
+/** The written hook holds a session on a ticket branch while the gate is red, and only there. */
+function driveHook(name, dir) {
+  const onMain = stopHook(`${name}: on main the written stop hook lets the session end`, dir);
+  if (onMain.status !== 0 || onMain.stdout !== "") {
+    throw new DriveFailure(`${name}: the stop hook held a session on main`);
+  }
+  console.log("ok\n");
+  const { branchPrefix } = JSON.parse(readFileSync(join(dir, POLICY), "utf8"));
+  git(["switch", "-q", "-c", `${branchPrefix}1-probe`], dir);
+  const held = stopHook(`${name}: on a ticket branch it holds the session on the red gate`, dir);
+  let verdict;
+  try {
+    verdict = JSON.parse(held.stdout);
+  } catch {
+    throw new DriveFailure(`${name}: the stop hook printed no JSON verdict: ${held.stdout}`);
+  }
+  if (verdict.decision !== "block" || !/^gate: RED \(.*ratchet.*\)$/m.test(verdict.reason)) {
+    throw new DriveFailure(`${name}: expected Claude Code's block verdict naming ratchet`);
+  }
+  console.log("ok\n");
+  git(["switch", "-q", "main"], dir);
+}
+
+function driveReference(name, stack) {
+  const dir = referenceRepo(name);
+  driveSetup(name, stack, dir);
+  driveGate(name, dir);
+  driveHook(name, dir);
+  expect(
+    `${name}: a second run changes nothing`,
+    initArgs(name, ["--harness", ALL_HARNESSES]),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        `init: 0 created, 0 updated, ${CREATED.length} kept\nnext:\n`,
+        " verify lint .agents/skills/verify-ok --require-verified\n",
+      ],
+    },
+  );
+  git(["diff", "--exit-code", "--quiet"], dir);
+}
+
+/** A repository that has an `AGENTS.md`, a Claude Code hook file and a workflow already. */
+function driveExisting() {
+  const dir = referenceRepo("next");
+  const ours = "# Ours\n\nBe kind.\n";
+  writeFileSync(join(dir, "AGENTS.md"), ours);
+  mkdirSync(join(dir, ".claude"));
+  cpSync(join(FIXTURES, HOOKS), join(dir, SETTINGS));
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), "");
+  expect(
+    "existing files: AGENTS.md is kept, the hook file merged, the workflow written",
+    initArgs("next"),
+    dir,
+    {
+      exit: 0,
+      includes: [
+        "harness: claude (.claude)\nci: github-actions (.github/workflows/ci.yml)\n",
+        `updated: ${SETTINGS}\n`,
+        `created: ${WORKFLOW}\n`,
+        "kept: AGENTS.md\n",
+        "init: 8 created, 1 updated, 1 kept\n",
+        "AGENTS.md is yours and was not touched. Add this to it:\n\n   ## The gate\n",
+      ],
+    },
+  );
+  const commands = JSON.parse(readFileSync(join(dir, SETTINGS), "utf8")).hooks.Stop.map(
+    (group) => group.hooks[0].command,
+  );
+  const expected = ["node scripts/notify.mjs", `${CLI} hook stop --harness claude`];
+  if (
+    readFileSync(join(dir, "AGENTS.md"), "utf8") !== ours ||
+    commands.join() !== expected.join()
+  ) {
+    throw new DriveFailure("existing files: AGENTS.md changed, or the hook file lost a hook");
+  }
+  const rendered = run(
+    "the written workflow is what gate workflow renders for the same command lines",
+    ["gate", "workflow", "--cli", CLI, "--install", INSTALL],
+    dir,
+  );
+  if (rendered.code !== 0 || rendered.out !== readFileSync(join(dir, WORKFLOW), "utf8")) {
+    throw new DriveFailure(`${WORKFLOW} differs from the output of gate workflow`);
+  }
+  console.log("ok\n");
+}
+
+/** Every path below `dir` but `.git`: what a refused run leaves as it was. */
+const listing = (dir) =>
+  readdirSync(dir, { recursive: true })
+    .filter((path) => !path.startsWith(".git/"))
+    .sort()
+    .join("\n");
+
+/** One refusal anywhere leaves everything unwritten, inside the repository and outside it. */
+function driveRefusals() {
+  const dir = referenceRepo("electron");
+  const elsewhere = makeTempDir();
+  symlinkSync(elsewhere, join(dir, ".claude"));
+  mkdirSync(join(dir, ".cursor"));
+  writeFileSync(join(dir, ".cursor/hooks.json"), "[]\n");
+  const before = [listing(dir), listing(elsewhere)];
+  expect(
+    "a symlinked .claude and a hook file that is no object: every refusal, nothing written",
+    initArgs("electron", ["--harness", "claude,cursor"]),
+    dir,
+    {
+      exit: 1,
+      includes: [
+        "init: .claude/skills: .claude is a symlink: init writes only below real folders of the root",
+        "init: .claude/settings.json: .claude is a symlink: ",
+        "init: .cursor/hooks.json: holds an array, not a JSON object; make it an object such as {} or delete it, then run again\n",
+        "init: nothing was written\n",
+      ],
+    },
+  );
+  if ([listing(dir), listing(elsewhere)].join("\n") !== before.join("\n")) {
+    throw new DriveFailure("the refused run wrote something");
+  }
+  const bare = makeTempDir();
+  expect("a folder without package.json is refused", ["init", "--repo", "acme/x"], bare, {
+    exit: 1,
+    includes: ["init: no package.json at the root: "],
+  });
+  const noRemote = referenceRepo("vite-react");
+  expect("without --repo and without a remote it names the flag", ["init"], noRemote, {
+    exit: 1,
+    includes: [`init: ${POLICY}: `, "pass --repo <owner>/<repo>\n", "init: nothing was written\n"],
+  });
+  git(["remote", "add", "origin", "git@github.com:acme/shop.git"], noRemote);
+  expect("the remote origin names the repository", ["init"], noRemote, {
+    exit: 0,
+    includes: [`created: ${POLICY}\n`],
+  });
+  const { board } = JSON.parse(readFileSync(join(noRemote, POLICY), "utf8"));
+  if (board.repo !== "acme/shop") throw new DriveFailure(`board.repo is ${board.repo}`);
+}
+
+export default function drive() {
+  for (const [name, stack] of Object.entries(REFERENCE)) driveReference(name, stack);
+  driveExisting();
+  driveRefusals();
+}

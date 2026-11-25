@@ -1,0 +1,105 @@
+---
+covers:
+  - "packages/cli/src/init/index.ts"
+  - "packages/cli/src/init/setup/**"
+  - "fixtures/init/hooks/**"
+last_verified: 2026-11-25
+status: verified
+---
+
+# init
+
+## Sub-features
+
+- `aletha init [--root DIR] [--harness NAMES] [--repo OWNER/REPO] [--cli COMMAND-LINE]` sets a
+  repository up (PRD J1). It prints the five detection lines of `init detect`, then one line per
+  planned path (`created:`, `updated:` or `kept:` and the path), then
+  `init: A created, B updated, C kept` with the counts, `next:` and the numbered next steps. Exit 0.
+- Inputs: the harnesses are `--harness` (names of claude, omp, cursor, codex, separated by commas),
+  else the detected ones, and none is allowed. The CLI's command line, written into every file
+  that calls it, is `--cli`, else the package manager's (`pnpm exec aletha`, `npx aletha`). The
+  repository is `--repo`, else the GitHub repository of the remote `origin` (https and ssh forms)
+  when the root is the top folder of a git work tree.
+- The paths, in the order of the report: `.agents/skills/create-verification-skill` (the generator
+  skill); with `claude`, `.claude/skills`, a symlink to `../.agents/skills`; each harness's
+  stop-hook file (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
+  `.omp/hooks/pre/aletha.ts`); `.aletha/policy.json`; `.aletha/gate.json`; an empty
+  `.aletha/corrections.jsonl`; `eslint.config.ratchet.mjs`; with CI `github-actions`,
+  `.github/workflows/aletha.yml`; `AGENTS.md` (at most 40 lines); `.gitignore` with the line
+  `.aletha/.cache/`.
+- Nothing that exists is overwritten. A hook file is merged (`updated`, the hooks that are there
+  stay) or `kept` when it already holds the entry. A policy and a gate config the product's own
+  reader accepts are kept byte for byte, as are the ratchet config, the corrections file, the
+  workflow, the generator's folder and the link. `.gitignore` gets the line appended unless a line
+  ignores the cache folder. An `AGENTS.md` is never touched: unless it already names the gate's
+  command, the text to add is printed as a next step. A `.claude/skills` folder of the
+  repository's own is kept, and the `ln -s` for the generator skill is a next step.
+- Every path is planned before the first is written. One problem anywhere prints each problem as
+  `init:`, the path, the problem and its fix, then `init: nothing was written`, exit 1: a hook
+  file `planStopHook` cannot merge, an existing policy or gate config that is not JSON or that the
+  reader refuses (one line per key), a `.claude/skills` that is a file or a link to anywhere else,
+  a file where a folder is needed, a folder where a file is needed, a `--cli` the workflow cannot
+  hold, and a policy to write without a known repository (`pass --repo`).
+- Writes stay below the root. A symlink in place of a folder on a planned path (`.claude`,
+  `.aletha`, `.agents`, `.omp` and deeper) is refused wherever it points, as is a symlink in place
+  of a planned file; its target is printed with control characters escaped. A new file and the
+  link are created exclusively and an existing file is opened without following a link.
+- Refused before planning, one `init:` line each, exit 1: what the detection refuses (no
+  `package.json`, two managers' lockfiles and the rest of `init-detect`), a `--harness` name that
+  is none of the four, a `--cli` that is blank or has more than one line, a `--repo` that is not
+  an owner and a name with one slash.
+- A second run on the result changes nothing and reports `0 created, 0 updated`; a later run with
+  one more harness creates only that harness's file.
+- The next steps name real commands: the install of ESLint and the plugin with the command that
+  creates the baseline (`ratchetCommands`' `init`), left out once `.aletha/baseline.json` exists;
+  the `create-verification-skill` skill and `verify lint` with `--require-verified`; without a
+  harness, `init --harness`; without GitHub Actions, `gate workflow` with the command lines to
+  pass; `git add` with the written paths; `gate run`.
+- It installs nothing and changes no manifest and no lockfile.
+
+## How to get to it (user POV)
+
+In the repository's root run `aletha init`; from elsewhere `aletha init --root path/to/repo`. During
+development the command is `node packages/cli/src/bin.ts init`. A user sees the detection, the
+report and the next steps, or the `init:` lines that say why nothing was written.
+
+## Driving it with the CLI harness
+
+Run `node .agents/skills/verify-aletha/scripts/drive.mjs init`. For each reference fixture
+(`vite-react`, `next`, `electron`) it makes a temp git repository with one commit and
+`refs/remotes/origin/main` at it, copied without install and build output, and runs `init` with all
+four harnesses and this checkout's CLI as `--cli`; every command there runs with pnpm's
+install-before-run off. It asserts the detection lines, the twelve `created:` lines and the counts,
+the link, that no workflow and no install appeared, `policy check` and `skills lint` on what was
+written, `gate run --only skills,corrections` green and `--only feature-map` red with the row's own
+fix. After a copy of `fixtures/verify-skill/verify-ok` is committed under `.agents/skills/`, the
+rows `feature-map` and `map-drift` are green. The stop command read from the written
+`.claude/settings.json`, run through the shell with `{}` on stdin, prints nothing on `main` and on a
+ticket branch (the prefix read from the written policy, issue 1) Claude Code's block verdict whose
+report names `ratchet` red. A second `init` reports `0 created, 0 updated, 12 kept` and leaves the
+work tree without a difference. Then on `next` with an `AGENTS.md`, the hook file of
+`fixtures/init/hooks/` and an empty workflow file: `AGENTS.md` is kept with the text to add, the
+hook file is `updated` and holds both stop hooks, and the written workflow equals the output of
+`gate workflow` for the same command lines. Last the refusals: a `.claude` that is a symlink to a
+folder elsewhere together with a `.cursor/hooks.json` holding `[]` (every line, and both folders
+as they were), a folder without `package.json`, a run without `--repo` and without a remote, and
+the same run after `git remote add origin`.
+
+## Gotchas
+
+- The reference fixtures have none of the scripts `lint`, `typecheck` and `test`, so their planned
+  gate has no script row; the script rows are asserted in `packages/cli/src/init/setup/run.test.ts`
+  with the fixture `fixtures/init/hooks/`.
+- The stop hook on the ticket branch runs the whole planned gate. `ratchet` is red there because
+  `pnpm exec eslint` finds no ESLint in a repository without an install; that is the state right
+  after `init`, and the row's fix says so.
+- The transcript shows this checkout's path to the CLI as `<BIN>`; the driver replaces it wherever
+  it appears, also inside the hook's JSON verdict and the workflow text.
+- A symlinked `.github` is not refused: the detection follows no link, sees no CI behind it, and
+  no workflow is planned. The test `refusals.test.ts` asserts that nothing is written through it.
+- A write that fails after others succeeded cannot be driven from outside; `refusals.test.ts` calls
+  `applyPlan` with a link put at a planned path and asserts the exclusive create.
+- From the vendored bundle `init` stops at the generator skill with the refusal of
+  `verify install` (the bundle carries no template, #30); the drive runs the CLI from sources.
+- The fixture `fixtures/init/hooks/` holds no file named `AGENTS.md` (protected at any depth in
+  this repo); the driver and the tests write that file at run time.

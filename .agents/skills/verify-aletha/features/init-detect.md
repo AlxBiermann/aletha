@@ -87,3 +87,6 @@ empty temp folder: the refusal without `package.json`, a `--root` that does not 
   inline data, and the symlink cases in `packages/cli/src/init/detect.test.ts` in temp folders.
 - A fact names one entry per value: with `.claude` and `CLAUDE.md` both there, the line shows
   `.claude`, the first of the row.
+- `aletha init` without a subcommand is the setup itself (feature `init`, #468); it prints these
+  five lines first and writes files. `init detect` stays the command that writes nothing, and its
+  refusals keep the prefix `init detect:` where the setup prints `init:`.
