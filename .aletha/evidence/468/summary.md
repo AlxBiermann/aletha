@@ -19,6 +19,7 @@ none
 ## Risks and deviations
 
 - Scope and criterion P10 were tightened before `start`: the code lives in `packages/cli/src/init/setup/` (not directly in `packages/cli/src/init/`), so the Scope does not overlap #488, and P10 runs the tests of that folder.
+- One file was added to the Scope after `start`: `packages/core/src/init-hooks.ts` (#462). The CLI bundle now contains `planStopHook`, whose omp module text had a line that reads as an import of `@oh-my-pi/pi-coding-agent`; the promote guard (`tools/promote.test.mjs`) took it for a module the bundle loads and the pre-push gate was red. The package name is now put into that text by value; the written omp file is byte for byte the same. The first `ship` stopped there before the push.
 - Deviation from the ticket's "an existing one is kept as it is": an existing `.aletha/policy.json` or `.aletha/gate.json` that is not JSON or that `parsePolicy` or `parseGateConfig` refuses stops the run instead of being kept (agreed with the orchestrator); a valid one is kept byte for byte. A `.claude/skills` that is a link to anywhere else, or a file, is refused; a real folder is kept and named in the next steps, as the ticket says.
 - No `--dry-run` flag: the ticket has none. The report is the plan; every path is planned before the first write.
 - The repository name is required only when the policy file has to be written, so a later run on a set-up repository needs no `--repo`.

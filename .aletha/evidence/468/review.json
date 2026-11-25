@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 468,
-  "reviewer": "omp task (Ticket468.Review468, then Ticket468.Review468R2)",
-  "changedHash": "4ba7831c37e74c4ac8043e8a1193ae4b08ff89ee87b7b02b628afc2fecf9668b",
+  "reviewer": "omp task (Ticket468.Review468, then Ticket468.Review468R2, then Ticket468.Review468R3)",
+  "changedHash": "4f5fdf452f6b786e7861dd53797fa0f427010b70f2df4e272ee32c023752da59",
   "verdict": "approve",
   "findings": [
     {
@@ -81,6 +81,13 @@
       "line": 91,
       "summary": "The catch turns any error carrying a `code` into `cannot be read (<code>)`, which includes Node's own argument errors (`ERR_INVALID_ARG_VALUE` and similar), so a programming error would print as a file-permission refusal; narrow to codes that do not start with `ERR_`.",
       "resolution": "wontfix: no caller reaches it (a bad root fails in readRepoFacts first, the paths are fixed names), and the refusal still names the code and writes nothing"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/init-hooks.test.ts",
+      "line": 219,
+      "summary": "No test pins the import line of the omp module, so the summary's \"byte for byte the same\" is unguarded; add `expect(content).toContain('\\nimport type { ExtensionAPI } from \"@oh-my-pi/pi-coding-agent\";\\n')` to the \"new file\" test.",
+      "resolution": "wontfix: that test file is outside this ticket's Scope; JSON.stringify of the constant yields the same quoted text, which the reviewer confirmed by reading"
     }
   ]
 }
