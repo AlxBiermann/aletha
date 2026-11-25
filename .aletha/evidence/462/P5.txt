@@ -4,6 +4,6 @@
 
  Test Files  2 passed (2)
       Tests  81 passed (81)
-   Start at  20:00:47
-   Duration  6.50s (tests 91%, transform 5%, import 5%)
+   Start at  20:16:38
+   Duration  8.68s (tests 92%, import 5%, transform 3%)
 
