@@ -1,0 +1,2 @@
+fixtures/verify-skill/app/.agents/skills/generator/SKILL.md: `name` "create-verification-skill" must equal the folder name "generator"
+skills lint: 1 finding(s) in 1 skill(s)
