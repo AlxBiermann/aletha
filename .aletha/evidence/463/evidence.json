@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 463,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "The planned policy passes the product's reader",
+      "command": "node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; console.log(JSON.stringify(initialPolicy({ repo: \"acme/shop\" })));' | node packages/cli/src/bin.ts policy check /dev/stdin",
+      "expectExit": 0,
+      "expectOutput": "^policy ok: /dev/stdin$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P1.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P2",
+      "claim": "Stage 0's reader accepts it too, with auto-merge off and no override",
+      "command": "node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; import { validatePolicy } from \"./tools/lib/policy.mjs\"; const policy = validatePolicy(initialPolicy({ repo: \"acme/shop\" })); console.log(policy.autoMerge.enabled, \"override\" in policy.autoMerge, policy.board.repo);'",
+      "expectExit": 0,
+      "expectOutput": "^false false acme/shop$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P2.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P3",
+      "claim": "Auto-merge on without an override stays refused",
+      "command": "node packages/cli/src/bin.ts policy check fixtures/policy/cases/invalid/autoMerge.override--missing-when-enabled.json",
+      "expectExit": 1,
+      "expectOutput": "^  autoMerge\\.override: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/463/P3.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P4",
+      "claim": "A repo name that is not `<owner>/<repo>` is refused",
+      "command": "node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; initialPolicy({ repo: \"shop\" });'",
+      "expectExit": 1,
+      "expectOutput": "PolicyError: board\\.repo: ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/463/P4.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P5",
+      "claim": "The planned policy sends a hook file, the gate config and an instruction file to a human, and leaves source alone",
+      "command": "dir=$(mktemp -d); node --input-type=module -e 'import { initialPolicy } from \"./packages/core/src/index.ts\"; console.log(JSON.stringify(initialPolicy({ repo: \"acme/shop\" })));' > \"$dir/policy.json\"; printf '%s\\n' .claude/settings.json .aletha/gate.json docs/AGENTS.md src/app.ts > \"$dir/files.txt\"; node packages/cli/src/bin.ts gate protected-paths --files-from \"$dir/files.txt\" --policy \"$dir/policy.json\"; code=$?; rm -rf \"$dir\"; exit $code",
+      "expectExit": 1,
+      "expectOutput": "^\\.claude/settings\\.json ← \\.claude/\\*\\*\\n\\.aletha/gate\\.json ← \\.aletha/gate\\.json\\ndocs/AGENTS\\.md ← \\*\\*/AGENTS\\.md$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/463/P5.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P6",
+      "claim": "Both readers agree on the shared cases and this repo's policy",
+      "command": "pnpm exec vitest run --config vitest.config.ts tools/lib/policy.test.mjs packages/cli/src/policy/policy-cases.test.ts packages/core/src/policy.test.ts packages/core/src/init-policy.test.ts",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P6.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P7",
+      "claim": "The four features whose maps cover the policy schema are driven",
+      "command": "for f in policy-check gate-protected-paths gate-codeowners evidence; do node .agents/skills/verify-aletha/scripts/drive.mjs $f || exit 1; done",
+      "expectExit": 0,
+      "expectOutput": "^drive evidence: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P7.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    },
+    {
+      "id": "P8",
+      "claim": "The static gate is green",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/463/P8.txt",
+      "sourceHash": "2cd753e129b333c089e0c5836b098fb34d6cdbff025bd39158dfd8b7796a5451",
+      "changeHash": "da3d4bdaf531d98f426ceee93709598d6d20626a9bc67d759bafa6d1f786ce6f"
+    }
+  ]
+}

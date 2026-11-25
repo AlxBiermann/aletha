@@ -79,8 +79,9 @@ agentPaths are required`), one with `codeOwner` only exits 1 as an invalid polic
   name and everything below it, while the policy matcher matches only the file (not verified on
   GitHub). Agent paths written as directory globs (`docs/**`) or exact files avoid the difference.
 - The whole policy is validated before rendering: an `identity.agent` other than `shared` or `app`
-  (#125), a `tracker.adapter` other than `github-labels` or `github-project` (#127) or an
-  `overrides` entry without `until` (#356) is `policy invalid` here too, although the rendering
-  never reads those keys.
+  (#125), a `tracker.adapter` other than `github-labels` or `github-project` (#127), an
+  `overrides` entry without `until` (#356) or auto-merge switched on without `autoMerge.override`
+  (#463; with auto-merge off the key is optional) is `policy invalid` here too, although the
+  rendering never reads those keys.
 - The rendering does not depend on `--policy`: the header always names `.aletha/policy.json`, so
   Stage 0 and the CLI produce the same bytes for the same policy.

@@ -35,7 +35,9 @@ export default tseslint.config(
   },
   // A branch prefix written into code drifts from `.aletha/policy.json` (#49, #86): string,
   // template and regular expression literals (`/^agent\/(\d+)-/` was the original). Tests may name
-  // branches. Each place gets the helpers that read the prefix there.
+  // branches. Each place gets the helpers that read the prefix there. One file is exempt (#463):
+  // `initialPolicy` plans the policy of a repository that has none yet, so the default prefix it
+  // writes is the value the other places then read.
   ...[
     {
       files: ["tools/**/*.mjs"],
@@ -54,7 +56,7 @@ export default tseslint.config(
     },
   ].map(({ files, read }) => ({
     files,
-    ignores: ["**/*.test.*"],
+    ignores: ["**/*.test.*", "packages/core/src/init-policy.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",

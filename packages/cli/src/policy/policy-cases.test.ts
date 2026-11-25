@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PolicyError, parsePolicy } from "@aletha/core";
+import { pathToFileURL } from "node:url";
+import { PolicyError, initialPolicy, parsePolicy } from "@aletha/core";
 import { describe, expect, it } from "vitest";
 
 // The same cases drive `tools/lib/policy.test.mjs`, so Stage 0 and core agree. core stays pure,
@@ -9,6 +10,11 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const CASES = join(REPO_ROOT, "fixtures/policy/cases");
 /** `<key.path>--<case>.json`: the key path the validator must name. */
 const CASE_NAME = /^([A-Za-z]+(?:\.[A-Za-z0-9]+)*)--[a-z0-9-]+\.json$/;
+
+// Imported by URL: tools/ is untyped Stage 0 ESM (and never imports packages/).
+const stage0 = (await import(pathToFileURL(join(REPO_ROOT, "tools/lib/policy.mjs")).href)) as {
+  validatePolicy: (policy: unknown) => unknown;
+};
 
 function caseFiles(kind: "valid" | "invalid"): string[] {
   return readdirSync(join(CASES, kind))
@@ -47,5 +53,16 @@ describe("policy cases", () => {
 describe("repo policy", () => {
   it("accepts the repo policy", () => {
     expect(parsePolicy(readJson(join(REPO_ROOT, ".aletha/policy.json"))).schema).toBe(1);
+  });
+});
+
+describe("the policy `initialPolicy` plans", () => {
+  it("is accepted unchanged by both readers, as planned and as the JSON file init writes", () => {
+    const planned = initialPolicy({ repo: "acme/shop" });
+    const written = JSON.parse(JSON.stringify(planned)) as unknown;
+    expect(planned.autoMerge).toEqual({ enabled: false, mode: "native", method: "squash" });
+    expect(parsePolicy(written)).toEqual(planned);
+    expect(stage0.validatePolicy(written)).toEqual(planned);
+    expect(stage0.validatePolicy(planned)).toEqual(planned);
   });
 });

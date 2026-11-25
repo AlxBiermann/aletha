@@ -68,6 +68,8 @@ export type {
   ProposalPullRequest,
   ProposalQueueVerdict,
 } from "./correction-proposal.ts";
+export { INITIAL_PROTECTED_PATHS, initialPolicy } from "./init-policy.ts";
+export type { InitialPolicyAnswers } from "./init-policy.ts";
 export {
   SIGNAL_PREFIXES,
   WORKAROUND_TAGS,
