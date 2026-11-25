@@ -1,0 +1,1 @@
+codeowners: .github/CODEOWNERS must be a regular file, not a symlink or directory

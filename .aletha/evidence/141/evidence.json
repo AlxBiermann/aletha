@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 141,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Stage 0's codeowners check refuses a case variant inside agentPaths, naming file and pattern",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir -p packages/x/Scripts && echo x > packages/x/Scripts/a.mjs && pnpm gate --only codeowners'",
+      "expectExit": 1,
+      "expectOutput": "packages/x/Scripts/a\\.mjs ← \\*\\*/scripts/\\*\\*: a case variant of a protected name",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/141/P1.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P2",
+      "claim": "aletha gate codeowners --check refuses a case variant inside agentPaths",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'mkdir -p docs/x && echo x > docs/x/agents.md && node packages/cli/src/bin.ts gate codeowners --check .github/CODEOWNERS'",
+      "expectExit": 1,
+      "expectOutput": "docs/x/agents\\.md ← \\*\\*/AGENTS\\.md: a case variant of a protected name",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/141/P2.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P3",
+      "claim": "aletha gate codeowners --check refuses a CODEOWNERS that is a symlink",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'cp .github/CODEOWNERS real && rm .github/CODEOWNERS && ln -s ../real .github/CODEOWNERS && node packages/cli/src/bin.ts gate codeowners --check .github/CODEOWNERS'",
+      "expectExit": 1,
+      "expectOutput": "^codeowners: \\.github/CODEOWNERS must be a regular file, not a symlink or directory$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/141/P3.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P4",
+      "claim": "this repository's tree passes aletha gate codeowners --check",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts gate codeowners --check .github/CODEOWNERS'",
+      "expectExit": 0,
+      "expectOutput": "^codeowners ok: \\.github/CODEOWNERS$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/141/P4.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P5",
+      "claim": "core, CLI and Stage 0 pass the shared case-variant cases, owned variants and exact-case names included",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/policy-paths.test.ts packages/cli/src/gate/codeowners.test.ts tools/gate/checks/codeowners.test.mjs -t \"case variant\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/141/P5.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P6",
+      "claim": "the gate-codeowners driver shows the case-variant refusal, the regular-file refusal and the accepted tree",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs gate-codeowners",
+      "expectExit": 0,
+      "expectOutput": "a case variant of a protected name[^]*must be a regular file",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/141/P6.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    },
+    {
+      "id": "P7",
+      "claim": "the static gate is green on this tree",
+      "command": "pnpm gate --phase static",
+      "expectExit": 0,
+      "expectOutput": "^gate: GREEN$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/141/P7.txt",
+      "sourceHash": "c4bb305ac855d60dd03879c20d034ab3d4e77df6f30122d9ceebc64bd6a298c6",
+      "changeHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c"
+    }
+  ]
+}

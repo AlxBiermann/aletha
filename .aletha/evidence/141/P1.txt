@@ -1,0 +1,9 @@
+$ node tools/gate/launch.mjs --only codeowners
+✖ codeowners
+
+✖ codeowners
+packages/x/Scripts/a.mjs ← **/scripts/**: a case variant of a protected name inside agentPaths, unowned in CODEOWNERS; rename it to the pattern's case or move it out of agentPaths
+fix: regenerate it: node tools/gate/checks/codeowners.mjs --write, and commit .github/CODEOWNERS; a policy without codeOwner and agentPaths predates them: git merge origin/main
+
+gate: RED (codeowners)
+[ELIFECYCLE] Command failed with exit code 1.

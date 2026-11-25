@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "issue": 141,
+  "reviewer": "omp task subagent (Ticket141.Review141, Review141b, Review141c; three rounds)",
+  "changedHash": "e569b0e71ba279789e54da947c21cc581637033f53f8190a3b8a4c3d252ca94c",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "packages/core/src/policy-paths.ts",
+      "line": 147,
+      "summary": "The rule matches only the folded name, so with a protected pattern that itself holds `ſ` or `K` (for example `**/ſecrets/**`) the file `packages/x/ſECRETS/a` needs a human by `humanMergeFiles`, is unowned, and is not listed (measured: `unownedProtectedLines` returns `[]`), which contradicts the doc comment and the summary's \"every file … is refused\"; fix by matching the unfolded name first and the folded one as a fallback, in both implementations, with a shared case in `fixtures/codeowners/unowned.json`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/141/summary.md",
+      "line": null,
+      "summary": "The claim that U+017F and U+212A are \"the only non-ASCII characters that Unicode case folding maps to an ASCII letter\", justified by APFS, holds only for one-to-one folding; on this machine APFS also opens `tsconfig.json` for `tsconﬁg.json` (U+FB01), `st.txt` for `ﬆ.txt` and `ss` for `ß`, and `--check` accepts `packages/core/tsconﬁg2.json`; fix by saying \"single-character (simple) case folding\" and naming the ligatures as not covered, or by dropping the fold and keeping the ticket's three conditions.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/codeowners.ts",
+      "line": 37,
+      "summary": "`treeFiles` spawns git with the inherited environment, so `GIT_DIR`/`GIT_WORK_TREE` pointing at an empty repository gives `codeowners ok` (exit 0) while `docs/x/agents.md` is in the tree (measured); fix by removing the git repository variables from the child's environment as `judgedHead` in `run-result.ts` does (`GIT_REPOSITORY_VARIABLES`), with a test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/codeowners.ts",
+      "line": 37,
+      "summary": "Run from a subdirectory with `--policy ../.aletha/policy.json --check ../.github/CODEOWNERS`, the command lists cwd-relative names that match no `agentPaths` pattern and prints `codeowners ok` although the tree holds a variant (measured), so it passes having judged nothing; the summary and the map name this as a limit, but the fix is to refuse when `git rev-parse --show-prefix` is non-empty and the policy is not under the working directory, or to state in the `--check` help text that paths are judged relative to the working directory.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/gate/codeowners.test.ts",
+      "line": 131,
+      "summary": "Two tests and the driver assert git's English `fatal: not a git repository` without fixing the locale, so they fail with a translated git (for example Homebrew git under `LANG=de_DE`); fix by setting `LC_ALL=C` in the test and driver environments, or by asserting only the fixed frame `cannot list the tree's files (…); run it in the repository`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/codeowners.ts",
+      "line": 44,
+      "summary": "Hit lines come out in git's order (untracked before tracked, byte order) where Stage 0 sorts and de-duplicates, so the two outputs can differ in line order for the same tree, and the CLI test sorts both sides and so hides it; fix by sorting and de-duplicating the listed names as `committablePaths` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "tools/gate/checks/codeowners.mjs",
+      "line": 183,
+      "summary": "For a file name that is not valid UTF-8 Stage 0 fails with the misleading wrapper `cannot list the tree's files (file names that are not valid UTF-8 …); run it in the repository`, while the product decodes it to U+FFFD and judges on, so the verdicts differ for that input; fix by passing the `committablePaths` message through unwrapped and refusing U+FFFD names in the product too.",
+      "resolution": "wontfix: Stage 0 now passes the message of committablePaths through unwrapped (fixed, with a test); the product keeps judging the decoded name, which summary.md states, because refusing such names is a rule of its own that the product has nowhere else"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/codeowners.test.ts",
+      "line": 174,
+      "summary": "The CLI test hard-codes `fixtures/codeowners/policy.json` and ignores the fixture's `policy` key that the Stage 0 test reads, so a changed key would silently split the two; fix by reading `unowned.policy` in the CLI test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/codeowners/unowned.json",
+      "line": 70,
+      "summary": "Stage 0's `ASCII_FOLDS` is pinned by the shared fixture for only three of its twelve characters (U+017F, U+212A, U+FB01), while only the core test covers all twelve, so a wrong entry in the enforcing copy in `tools/gate/checks/codeowners.mjs` would go unnoticed; add one hit per remaining character (U+00DF, U+0131, U+1E9E, U+FB00, U+FB02 to U+FB06) to the shared case.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/codeowners.ts",
+      "line": 36,
+      "summary": "`GIT_REPOSITORY_VARIABLES` is a second copy of the constant in `packages/cli/src/gate/run-result.ts:70` (checklist item 13) and nothing keeps the two lists equal; export the one in `run-result.ts` with a Scope extension, or add a test that compares them.",
+      "resolution": "wontfix: run-result.ts is outside this ticket's Scope and another ticket in flight works in packages/cli/src/gate; the copy's comment names its source"
+    }
+  ]
+}
