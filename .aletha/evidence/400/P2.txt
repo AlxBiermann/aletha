@@ -1,0 +1,1 @@
+.aletha/evidence/999/evidence.json is missing; capture each proof criterion: aletha evidence run <P-id> "<claim>" -- <command>

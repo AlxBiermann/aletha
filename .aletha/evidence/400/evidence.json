@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 400,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "Off a ticket branch evidence check passes and says why",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'git switch -q main && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 0,
+      "expectOutput": "^evidence ok: branch \"main\" is not agent/<N>-…$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/400/P1.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P2",
+      "claim": "A missing bundle on a ticket branch is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 1,
+      "expectOutput": "\\.aletha/evidence/999/evidence\\.json is missing",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/400/P2.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P3",
+      "claim": "A failed run is red and named",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"false\" -- false; node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 1,
+      "expectOutput": "evidence\\.json: P1: exit 1, expected 0",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/400/P3.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P4",
+      "claim": "A stale run is red",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'printf \"// a\\n\" >> packages/core/src/index.ts && git commit -qam a && node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && printf \"// b\\n\" >> packages/core/src/index.ts && git commit -qam b && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 1,
+      "expectOutput": "evidence\\.json: P1: stale, ",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/400/P4.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P5",
+      "claim": "A current passing run is green",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs --git -- 'node packages/cli/src/bin.ts evidence run P1 \"true\" -- true && node packages/cli/src/bin.ts evidence check'",
+      "expectExit": 0,
+      "expectOutput": "^evidence ok: 1 run\\(s\\) of #999$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/400/P5.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P6",
+      "claim": "The built-in runs evidence check with its result line, and the verdicts equal Stage 0's checkRuns",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/cli/src/evidence packages/core/src/gate-config.test.ts packages/cli/src/gate/run-builtin.test.ts -t \"evidence check|aletha/evidence\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/400/P6.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    },
+    {
+      "id": "P7",
+      "claim": "The evidence driver drives evidence check",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs evidence",
+      "expectExit": 0,
+      "expectOutput": "^drive evidence: ok$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/400/P7.txt",
+      "sourceHash": "21beb76d225ffdf226044ac737b1e8aef7a8da12e9a5076fb9c358b1b440669c",
+      "changeHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77"
+    }
+  ]
+}

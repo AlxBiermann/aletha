@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 400,
+  "reviewer": "omp task Ticket400.Review400, Ticket400.Review400R2, Ticket400.Review400R3",
+  "changedHash": "d175e91fddc264189a08b08dea6165ce1fd1138f43d4afcefc3dcecd1a205d77",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "blocker",
+      "file": "packages/cli/src/evidence/repo.ts",
+      "line": 62,
+      "summary": "`evidence check` takes `branchPrefix` from the judged tree's own `.aletha/policy.json`, so a branch that changes the prefix turns the check green without a record; Stage 0 reads the policy of the judging repo (`policyRoot`). Fix: under the gate, read the policy from the judge (`ALETHA_GATE_JUDGE`) or from the merge base, with a rejecting test.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/gate/run-builtin.test.ts",
+      "line": 29,
+      "summary": "The file's `ENV` keeps `GITHUB_ACTIONS`, `GITHUB_HEAD_REF` and `ALETHA_EVIDENCE_RUN`, so both new tests fail in a GitHub Actions PR run and inside a proof run. Fix: drop the three variables from the environment these tests pass, as `check.test.ts` does.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": ".agents/skills/verify-aletha/drivers/evidence.mjs",
+      "line": 129,
+      "summary": "The driver's new `expectCheck` cases inherit `ALETHA_EVIDENCE_RUN`, because `ENV` in the protected `scripts/drive.mjs` does not drop it, so P7 cannot be captured green. Fix: have `expectCheck` pass an environment without the marker, or have the owner drop it in `drive.mjs`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "packages/cli/src/evidence/check.test.ts",
+      "line": 96,
+      "summary": "Three fail-closed paths of `evidence check` have no rejecting test: a missing or invalid policy on and off a ticket branch, a missing `refs/remotes/origin/main` with a record present, a stray file in the record folder. Fix: add one test each, asserting exit 1 and the message.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/400/summary.md",
+      "line": 27,
+      "summary": "The summary says P8 is captured as written though the folder holds no run yet, does not say that the `run-builtin` tests fail under `GITHUB_ACTIONS=true`, and does not list the policy source as a deviation from Stage 0. Fix: correct it after fixing findings 1 to 3.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/evidence/check.ts",
+      "line": 25,
+      "summary": "The check passes on three inputs an agent can set locally: any non-empty `ALETHA_EVIDENCE_RUN`, a detached `HEAD`, and `GITHUB_ACTIONS=true` with a `GITHUB_HEAD_REF` that is no ticket branch; this matches Stage 0, but neither `summary.md` nor `gate-runner.md` says these greens can be forced. Fix: state it under Risks, or have H-2's CI job fix those variables.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/check.ts",
+      "line": 38,
+      "summary": "`readTranscript(...) ?? \"\"` would judge a missing transcript as empty output; it is unreachable after `readBundle`'s folder check. Fix: throw an `EvidenceFailure` instead.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/check.test.ts",
+      "line": 72,
+      "summary": "The tests copy this repo's `.aletha/policy.json` but hard-code `agent/` in branch names and expected output. Fix: write a fixture policy, or derive the prefix from the copied file.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/core/src/gate-config.ts",
+      "line": 134,
+      "summary": "The header comment above `BUILTINS` still names only the older built-ins. Fix: update it when #465 has landed.",
+      "resolution": "wontfix: the file is shared with #465 (in review) and this ticket may add only its entry there; the entry carries its own comment and summary.md names the gap"
+    },
+    {
+      "severity": "minor",
+      "file": "docs/architecture/gate-runner.md",
+      "line": 107,
+      "summary": "A hand-set `ALETHA_GATE_JUDGE` is a fourth green a caller can force: pointed at a directory whose policy has another prefix, the check went green on a ticket branch with no record. Fix: add it to the forced-greens list in `gate-runner.md`, the gotchas of `features/evidence.md` and `summary.md`, and state that a judge calling the command outside `gate run` must set the variable itself.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/evidence/check.ts",
+      "line": 45,
+      "summary": "A relative `ALETHA_GATE_JUDGE` resolves against the process working directory, so the same value gave exit 0 at the repo root and a refusal from a subdirectory; the empty-value branch has no test. Fix: `resolve` it against the repo root or refuse a non-absolute value, and add one test for the empty value.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/gate/run-builtin.test.ts",
+      "line": 471,
+      "summary": "The `--root` test drops `ALETHA_GATE_JUDGE` from its environment, so \"over inherited values\" is pinned for built-ins only indirectly by the generic `run.test.ts:605`. Fix: run the gate in this test with an inherited `ALETHA_GATE_JUDGE` pointing at the judged tree and assert it stays red.",
+      "resolution": "fixed"
+    }
+  ]
+}

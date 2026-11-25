@@ -1,0 +1,2 @@
+✖ P1 exit 1, expected 0 → .aletha/evidence/999/P1.txt
+.aletha/evidence/999/evidence.json: P1: exit 1, expected 0; capture it again: aletha evidence run P1 "<claim>" -- <command>
