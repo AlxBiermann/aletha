@@ -32,7 +32,11 @@
     count stays the same. The bundle the gate runs reads schema 1 only until the next promote
     carries #116; after it, one run of
     `node tools/vendor/aletha.mjs ratchet update --eslint-json <eslint json> --baseline .aletha/baseline.json --measure`
-    (the lint run as `ratchet.mjs` makes it) writes this repository's values. Code outside
+    (the lint run as `ratchet.mjs` makes it) writes this repository's values. A schema 2
+    baseline compares the values of one file and rule by position in the sorted list, not by
+    function: when the largest violation of a file is removed, a smaller one of the same rule
+    in that file may grow up to the removed value in the same change (the count below the
+    baseline is then red until `update`, which records the new list). Code outside
     `packages/` and
     `tools/` (skill helpers under `.agents/skills/`, fixtures, root config files) is not
     judged, nor is a file without a JS or TS extension (Node can import one; under the

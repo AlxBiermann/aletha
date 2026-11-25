@@ -58,7 +58,7 @@ export function ratchetCommand(): Command {
       )
       .option(
         "--measure",
-        "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation",
+        "turn a counts-only (schema 1) baseline into schema 2: also record the measured value of every complexity, max-depth, max-params, max-lines-per-function and max-lines violation (--init always records them)",
       ),
   ).action(({ eslintJson, baseline, init, admitNewRules, measure }: RatchetOptions) => {
     const action = init === true ? "init" : "update";

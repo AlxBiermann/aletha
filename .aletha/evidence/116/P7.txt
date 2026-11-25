@@ -1,0 +1,2 @@
+ratchet: fixtures/ratchet/baseline-measured-v1.json is schema 1 and holds no measured values: an existing violation can still grow; write them with `aletha ratchet update --eslint-json <file> --measure`
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline fixtures/ratchet/baseline-measured-v1.json

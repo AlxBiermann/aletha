@@ -1,0 +1,1 @@
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline fixtures/ratchet/baseline-measured.json

@@ -241,6 +241,12 @@ equal to `baseline-measured.json`; the same `check` now exits 1 naming the grown
   makes every run fail with `cannot read the measured value`: update the pattern there with a
   test for the new text. `@typescript-eslint/max-params` is a different rule id and is only
   counted.
+- Values are compared by position in the sorted list, not by function. In a file with
+  complexities 30 and 11, removing the first function lets the second grow to 30 in the same
+  change: `check` then reports `1 count(s) below it` and `update` records `[30]`.
+- `update` writes each list on one line. Prettier wraps a list longer than its print width, so
+  a baseline with dozens of violations of one rule in one file needs `prettier --write` after
+  `update` where Prettier checks the file.
 - `--eslint-json` and `--baseline` are relative to the working directory, not to the repo's git
   root; only `--base` calls git.
 - Proofs never touch this repo's own `.aletha/baseline.json`; the tests pass `--baseline` inside

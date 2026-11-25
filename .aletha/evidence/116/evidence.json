@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "issue": 116,
+  "runs": [
+    {
+      "id": "P1",
+      "claim": "a function already over complexity that grows by one branch is refused",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-complexity-grown.json --baseline fixtures/ratchet/baseline-measured.json",
+      "expectExit": 1,
+      "expectOutput": "^src/a\\.js: complexity value 14 > 13 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/116/P1.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P2",
+      "claim": "a file already over max-lines that grows by ten lines is refused",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-lines-grown.json --baseline fixtures/ratchet/baseline-measured.json",
+      "expectExit": 1,
+      "expectOutput": "^src/big\\.js: max-lines value 694 > 684 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/116/P2.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P3",
+      "claim": "the unchanged tree passes with no value below the baseline",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured.json --baseline fixtures/ratchet/baseline-measured.json",
+      "expectExit": 0,
+      "expectOutput": "^ratchet ok: 3 file\\(s\\) linted, 4 violation\\(s\\) within the baseline [^;\\n]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P3.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P4",
+      "claim": "a value below the baseline is reported until the baseline is lowered",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-shrunk.json --baseline fixtures/ratchet/baseline-measured.json",
+      "expectExit": 0,
+      "expectOutput": "^ratchet ok: .*; 1 count\\(s\\) below it",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P4.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P5",
+      "claim": "update lowers the value, and check is then clean",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts ratchet update --eslint-json fixtures/ratchet/measured-shrunk.json --baseline fixtures/ratchet/baseline-measured.json && node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-shrunk.json --baseline fixtures/ratchet/baseline-measured.json'",
+      "expectExit": 0,
+      "expectOutput": "^lowered: src/a\\.js: complexity value 13 → 12$[^]*^ratchet ok: [^;\\n]*$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P5.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P6",
+      "claim": "a message whose value cannot be read is refused",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-unreadable.json --baseline fixtures/ratchet/baseline-measured.json",
+      "expectExit": 1,
+      "expectOutput": "^ratchet: cannot read the measured value of complexity in src/a\\.js",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/116/P6.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P7",
+      "claim": "a schema 1 baseline is still judged by counts and the way to write values is named",
+      "command": "node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-complexity-grown.json --baseline fixtures/ratchet/baseline-measured-v1.json",
+      "expectExit": 0,
+      "expectOutput": "is schema 1 and holds no measured values[^]*--measure[^]*^ratchet ok: 3 file\\(s\\) linted",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P7.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P8",
+      "claim": "update --measure writes schema 2, and the grown value is then refused",
+      "command": "node .agents/skills/verify-aletha/scripts/with-copy.mjs -- 'node packages/cli/src/bin.ts ratchet update --measure --eslint-json fixtures/ratchet/measured.json --baseline fixtures/ratchet/baseline-measured-v1.json && cmp fixtures/ratchet/baseline-measured-v1.json fixtures/ratchet/baseline-measured.json && node packages/cli/src/bin.ts ratchet check --eslint-json fixtures/ratchet/measured-complexity-grown.json --baseline fixtures/ratchet/baseline-measured-v1.json'",
+      "expectExit": 1,
+      "expectOutput": "^src/a\\.js: complexity value 14 > 13 allowed$",
+      "exitCode": 1,
+      "transcript": ".aletha/evidence/116/P8.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P9",
+      "claim": "this repository's committed baseline is unchanged and valid for the product",
+      "command": "node --input-type=module -e 'import { readFileSync } from \"node:fs\"; import { parseBaseline } from \"./packages/core/src/index.ts\"; const b = parseBaseline(JSON.parse(readFileSync(\".aletha/baseline.json\", \"utf8\"))); console.log(\"schema \" + b.schema + \", \" + b.counts.size + \" files\");'",
+      "expectExit": 0,
+      "expectOutput": "^schema 1, [1-9][0-9]* files$",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P9.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P10",
+      "claim": "unit tests of the measured values pass",
+      "command": "pnpm exec vitest run --config vitest.config.ts packages/core/src/baseline.test.ts packages/core/src/baseline-values.test.ts packages/cli/src/ratchet/ratchet.test.ts -t \"measured\"",
+      "expectExit": 0,
+      "expectOutput": "Tests +[1-9][0-9]* passed",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P10.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    },
+    {
+      "id": "P11",
+      "claim": "the driver shows the grown value refused and the lowered value written",
+      "command": "node .agents/skills/verify-aletha/scripts/drive.mjs ratchet",
+      "expectExit": 0,
+      "expectOutput": "complexity value 14 > 13 allowed[^]*lowered: src/a\\.js: complexity value 13 → 12",
+      "exitCode": 0,
+      "transcript": ".aletha/evidence/116/P11.txt",
+      "sourceHash": "26b66a4acfc51a6a1a5e9477dba6390ee522d039192f2099dc8257d45a445334",
+      "changeHash": "cb500f39788007b25e22b304e5e6cd7de4e79f3e67355330bde51535c2d4c0af"
+    }
+  ]
+}

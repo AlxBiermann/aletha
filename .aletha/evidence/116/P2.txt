@@ -1,0 +1,4 @@
+src/big.js: max-lines value 694 > 684 allowed
+  src/big.js:401:1 File has too many lines (694). Maximum allowed is 400.
+ratchet check failed: 0 count(s) above the baseline, 0 message(s) without a rule id, 1 measured value(s) above the baseline
+fix: an existing violation grew: bring the function or file back to its recorded value or below; the baseline only shrinks

@@ -28,7 +28,8 @@
 - The test on this repository's committed baseline checks that the product parses it and re-serializes the same data, not that it is schema 1, so it keeps passing after the step under "After merge"; proof P9 pins schema 1 for this PR.
 - `check` in `packages/cli/src/ratchet/ratchet.ts` went from complexity 12 to 11 and is still the file's one counted violation, so this repository's baseline is unchanged.
 - `@typescript-eslint/max-params` is a different rule id and stays counted only; this repository does not use it.
-- Inside one file and rule the values are compared by position in the sorted list, which is what lets a renamed function keep its place: two functions of 13 and 11 may become 11 and 13.
+- Inside one file and rule the values are compared by position in the sorted list, which is what lets a renamed function keep its place: two functions of 13 and 11 may become 11 and 13. For the same reason, when the largest violation of a file is removed, a smaller one of the same rule in that file can grow up to the removed value in the same change (a file with complexities 30 and 11 may become one function of 30); `check` then reports a count below the baseline and `update` records the new list. The ticket specifies this comparison.
+- `update` writes each list of values on one line; Prettier wraps a list longer than 100 characters, so a baseline with dozens of violations of one rule in one file needs `prettier --write` after `update`. The longest list this repository would get has 9 values.
 
 ## Untested until merge
 

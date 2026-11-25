@@ -1,0 +1,3 @@
+lowered: src/a.js: complexity value 13 → 12
+ratchet update: wrote fixtures/ratchet/baseline-measured.json, 0 count(s) lowered, 1 measured value(s) lowered, 4 violation(s) remain
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline fixtures/ratchet/baseline-measured.json

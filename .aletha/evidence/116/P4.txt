@@ -1,0 +1,1 @@
+ratchet ok: 3 file(s) linted, 4 violation(s) within the baseline fixtures/ratchet/baseline-measured.json; 1 count(s) below it, run `aletha ratchet update` to lower it
