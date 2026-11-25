@@ -284,7 +284,7 @@ describe("drive web session", () => {
         out: "The browser 'aletha' is not open, please run open first\n\n  playwright-cli -s=aletha open [params]\n",
         code: 1,
       },
-      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha`',
+      'drive web: session "aletha" is not open; run `aletha drive web open <url> --session aletha` or `aletha drive web attach <endpoint> --session aletha`',
     ],
     [
       "a target whose text reads like a closed session",
@@ -320,7 +320,7 @@ describe("drive web session", () => {
         out: "Error: Client is v1.65.1, session 'aletha' is v1.66.0. Run\n\n  playwright-cli open\n\nto restart the browser session.\n",
         code: 1,
       },
-      'drive web: session "aletha" was opened by Playwright v1.66.0, this is v1.65.1; run `aletha drive web open <url> --session aletha`',
+      'drive web: session "aletha" was opened by Playwright v1.66.0, this is v1.65.1; run `aletha drive web open <url> --session aletha` or `aletha drive web attach <endpoint> --session aletha`',
     ],
     [
       "an unknown error with a stack trace",

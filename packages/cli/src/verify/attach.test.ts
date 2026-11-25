@@ -1,0 +1,231 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  actions,
+  calls,
+  cleanTemps,
+  closeEndpoints,
+  drive,
+  driveAsync,
+  expectOneLine,
+  fakeEndpoint,
+  out,
+  workspace,
+} from "./drive-web-harness.ts";
+import type { EndpointOptions } from "./drive-web-harness.ts";
+
+afterEach(cleanTemps);
+afterEach(closeEndpoints);
+
+const notLoopback = (value: string) =>
+  `drive web: attach takes a loopback endpoint such as http://127.0.0.1:9222, got "${value}"`;
+const notDevTools = (url: string, what: string) =>
+  `drive web: ${url} is not a DevTools endpoint: ${what}; pass the port the app was started with (--remote-debugging-port)`;
+const answers = (body: unknown) => () => ({ status: 200, body: JSON.stringify(body) });
+
+describe("drive web attach", () => {
+  it("refuses every endpoint but http://<loopback host>:<port>, with no connection and no Playwright call", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint({ targets: ["page"] });
+    const { port } = new URL(endpoint.url);
+    const forms = [
+      "http://example.com:9222",
+      "http://192.168.0.2:9222",
+      "http://0.0.0.0:9222",
+      `https://127.0.0.1:${port}`,
+      `ws://127.0.0.1:${port}`,
+      `127.0.0.1:${port}`,
+      `localhost:${port}`,
+      "http://127.0.0.1",
+      `${endpoint.url}/`,
+      `${endpoint.url}/json`,
+      `${endpoint.url}?x=1`,
+      `${endpoint.url}#top`,
+      `http://user@127.0.0.1:${port}`,
+      `http://LOCALHOST:${port}`,
+      "",
+    ];
+    for (const form of forms) {
+      const result = await driveAsync(ws, ["attach", form]);
+      expect(result.code).toBe(1);
+      expectOneLine(result.out, notLoopback(form));
+    }
+    expect(endpoint.requests).toEqual([]);
+    expect(actions(ws)).toEqual([]);
+  });
+
+  it("refuses a --timeout that is not a whole number of seconds from 1 to 600", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint({ targets: ["page"] });
+    for (const value of ["0", "601", "1.5", "soon"]) {
+      const result = await driveAsync(ws, ["attach", endpoint.url, "--timeout", value]);
+      expect(result.code).toBe(1);
+      expectOneLine(
+        result.out,
+        `drive web: --timeout takes whole seconds from 1 to 600, got "${value}"`,
+      );
+    }
+    expect(endpoint.requests).toEqual([]);
+    expect(actions(ws)).toEqual([]);
+  });
+
+  it("says at once when nothing answers at the endpoint", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint();
+    await endpoint.close();
+    const result = drive(ws, ["attach", endpoint.url]);
+    expect(result.code).toBe(1);
+    expectOneLine(
+      result.out,
+      `drive web: nothing answers at ${endpoint.url}; start the app with --remote-debugging-port=${new URL(endpoint.url).port} first`,
+    );
+    expect(actions(ws)).toEqual([]);
+    expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
+  });
+
+  it("refuses an endpoint that answers, but not as a DevTools endpoint", async () => {
+    const noSocket = (host: string) =>
+      `GET /json/version names no webSocketDebuggerUrl at ws://${host}`;
+    const cases: [EndpointOptions, (host: string) => string, string[]][] = [
+      [
+        { version: () => ({ status: 404, body: "Not Found" }) },
+        () => "GET /json/version answered 404",
+        ["/json/version"],
+      ],
+      [{ version: () => ({ status: 200, body: "<!doctype html>" }) }, noSocket, ["/json/version"]],
+      [
+        { version: answers({ Browser: "node.js/v24.14.1", "Protocol-Version": "1.1" }) },
+        noSocket,
+        ["/json/version"],
+      ],
+      [
+        { version: answers({ webSocketDebuggerUrl: "ws://example.com/devtools/browser/x" }) },
+        noSocket,
+        ["/json/version"],
+      ],
+      [
+        {
+          version: (host) =>
+            answers({ webSocketDebuggerUrl: `wss://${host}/devtools/browser/x` })(),
+        },
+        noSocket,
+        ["/json/version"],
+      ],
+      [{ upgrade: false }, () => "its DevTools socket failed", ["/json/version", "upgrade"]],
+      [
+        { discovery: false },
+        () => "it refused Target.setDiscoverTargets",
+        ["/json/version", "upgrade"],
+      ],
+    ];
+    for (const [options, what, requests] of cases) {
+      const ws = workspace();
+      const endpoint = await fakeEndpoint(options);
+      const result = await driveAsync(ws, ["attach", endpoint.url]);
+      expect(result.code).toBe(1);
+      expectOneLine(result.out, notDevTools(endpoint.url, what(new URL(endpoint.url).host)));
+      expect(endpoint.requests).toEqual(requests);
+      expect(actions(ws)).toEqual([]);
+    }
+  });
+
+  it("gives up when the app opened no window within --timeout", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint({ targets: ["browser", "service_worker"] });
+    const result = await driveAsync(ws, ["attach", endpoint.url, "--timeout", "1"]);
+    expect(result.code).toBe(1);
+    expectOneLine(result.out, `drive web: the app at ${endpoint.url} opened no window within 1 s`);
+    expect(actions(ws)).toEqual([]);
+    expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
+  });
+
+  it("says so when the app quits before it opened a window", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint();
+    const running = driveAsync(ws, ["attach", endpoint.url]);
+    await endpoint.discovering;
+    endpoint.quit();
+    const result = await running;
+    expect(result.code).toBe(1);
+    expectOneLine(
+      result.out,
+      `drive web: the app at ${endpoint.url} closed its DevTools connection before it opened a window; start it again`,
+    );
+    expect(actions(ws)).toEqual([]);
+  });
+
+  it("waits for a window that opens after the wait began, then attaches Playwright with an output-only config and keeps the page rendering", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint();
+    const running = driveAsync(ws, ["attach", endpoint.url, "--session", "s1"]);
+    await endpoint.discovering;
+    expect(actions(ws)).toEqual([]);
+    endpoint.createTarget("service_worker");
+    endpoint.createTarget("page");
+    expect(await running).toEqual({ code: 0, out: `attached: ${endpoint.url} (session s1)\n` });
+    expect(endpoint.requests).toEqual(["/json/version", "upgrade"]);
+    expect(actions(ws)).toEqual(["close", "attach", "run-code"]);
+    const [, attach, keep] = calls(ws);
+    const configFile = join(out(ws, "s1"), "cli.config.json");
+    expect(attach?.args).toEqual([
+      "cli",
+      "-s=s1",
+      "attach",
+      `--cdp=${endpoint.url}`,
+      `--config=${configFile}`,
+      "--idle-timeout=900000",
+      "--raw",
+    ]);
+    expect(attach?.config).toEqual({ outputDir: out(ws, "s1"), outputMode: "stdout" });
+    expect(keep?.args.slice(0, 3)).toEqual(["cli", "-s=s1", "run-code"]);
+    const code = keep?.args[3] ?? "";
+    expect(code).toContain("page.context().newCDPSession(page)");
+    expect(code).toContain("'Emulation.setFocusEmulationEnabled', { enabled: true }");
+    expect(code).toContain("page.waitForLoadState('load')");
+    expect(code).not.toContain("detach(");
+  });
+
+  it("attaches at once to an app whose window is open, closing a stale session of the name first", async () => {
+    const ws = workspace();
+    const endpoint = await fakeEndpoint({ targets: ["browser", "page"] });
+    const replies = { close: { out: "Browser 'aletha' closed\n", code: 0 } };
+    expect(await driveAsync(ws, ["attach", endpoint.url], { replies })).toEqual({
+      code: 0,
+      out: `drive web: closed stale session "aletha" before opening\nattached: ${endpoint.url} (session aletha)\n`,
+    });
+    expect(actions(ws)).toEqual(["close", "attach", "run-code"]);
+  });
+
+  it("closes the session again and leaves no config and no directory when Playwright's attach or its run-code fails", async () => {
+    const refused = "### Error\nError: Protocol error (Target.createTarget): Not supported\n";
+    const cases: [string, string, string[]][] = [
+      ["attach", `### Session \`aletha\` created.\n\n${refused}`, ["close", "attach", "close"]],
+      ["run-code", refused, ["close", "attach", "run-code", "close"]],
+    ];
+    for (const [action, text, expected] of cases) {
+      const ws = workspace();
+      const endpoint = await fakeEndpoint({ targets: ["page"] });
+      const replies = { [action]: { out: text, code: 1 } };
+      const result = await driveAsync(ws, ["attach", endpoint.url], { replies });
+      expect(result.code).toBe(1);
+      expectOneLine(result.out, "drive web: Protocol error (Target.createTarget): Not supported");
+      expect(actions(ws)).toEqual(expected);
+      expect(existsSync(join(ws.top, ".aletha"))).toBe(false);
+    }
+  });
+
+  it("an action on a session that is not open names open and attach", () => {
+    const ws = workspace();
+    const gone =
+      "The browser 's1' is not open, please run open first\n\n  playwright-cli -s=s1 open [params]\n";
+    const result = drive(ws, ["click", "#greet", "--session", "s1"], {
+      replies: { click: { out: gone, code: 1 } },
+    });
+    expect(result.code).toBe(1);
+    expectOneLine(
+      result.out,
+      'drive web: session "s1" is not open; run `aletha drive web open <url> --session s1` or `aletha drive web attach <endpoint> --session s1`',
+    );
+  });
+});

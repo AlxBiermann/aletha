@@ -13,6 +13,8 @@ export interface Context {
   readonly outOption: string | undefined;
   readonly base: string;
   readonly origins: readonly string[];
+  /** Seconds `attach` waits for the app's window. */
+  readonly timeout: number;
   readonly name: string | undefined;
 }
 

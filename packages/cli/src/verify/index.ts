@@ -11,6 +11,12 @@ const ACTIONS: readonly { action: WebAction; args: string; description: string; 
       description: "open a headless Chromium session at an http(s) URL",
     },
     {
+      action: "attach",
+      args: "<endpoint>",
+      description:
+        "attach to a running Chromium-based app (Electron) at its --remote-debugging-port, e.g. http://127.0.0.1:9222",
+    },
+    {
       action: "click",
       args: "<target>",
       description: "click a snapshot ref, CSS selector or locator",
@@ -97,21 +103,28 @@ function addAction(web: Command, spec: (typeof ACTIONS)[number]): void {
   if (action === "open") {
     command.option("--allow-origin <origin>", "another origin the page may load from", collect, []);
   }
+  if (action === "attach") {
+    command.option(
+      "--timeout <seconds>",
+      "seconds to wait for the app's window, 1 to 600 (default: 30)",
+    );
+  }
   if (spec.name !== undefined) command.option("--name <name>", spec.name);
-  command.action((...params: unknown[]) => {
+  command.action(async (...params: unknown[]) => {
     const self = params.at(-1) as Command;
     const values = self.processedArgs.filter((value): value is string => typeof value === "string");
-    process.exitCode = runWebAction(action, values, self.opts<WebOptions>(), import.meta.dirname);
+    const options = self.opts<WebOptions>();
+    process.exitCode = await runWebAction(action, values, options, import.meta.dirname);
   });
 }
 
-/** `aletha drive web <action>`: drive a web page through Playwright CLI in its own session. */
+/** `aletha drive web <action>`: drive a web page or a running app through Playwright CLI in its own session. */
 export function driveCommand(): Command {
   const drive = new Command("drive").description("drive an app through a real browser (V-2)");
   const web = drive
     .command("web")
     .description(
-      "drive a web page in a headless Chromium session over Playwright CLI; options follow the action",
+      "drive a web page in a headless Chromium session, or a running Chromium-based app, over Playwright CLI; options follow the action",
     );
   for (const spec of ACTIONS) addAction(web, spec);
   return drive;
