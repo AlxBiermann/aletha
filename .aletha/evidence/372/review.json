@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 372,
+  "reviewer": "omp task (Ticket372.Review372; re-reviews Ticket372.Review372R2, Ticket372.Review372R3)",
+  "changedHash": "f6f03466f0d3707090be434fac433658ab1ce2d6277d91eda7d5bf1de6d93b93",
+  "verdict": "approve",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/features/counter.md",
+      "line": 16,
+      "summary": "Round 1 (same defect in `features/todos.md` line 17): Both verified maps list the sub-feature \"a page that is opened again starts at 0 / with an empty list\", but neither driver opens the page a second time, which contradicts the template's new rule against recording a cut-down feature; fix by adding to template step 3 that every `Sub-features` bullet of a recorded feature is asserted by its driver or moved to `Gotchas`, then regenerate so the drivers do a second `open` and assert `button \"Count: 0\"` / no `listitem`.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/drivers/todos.mjs",
+      "line": 39,
+      "summary": "Round 1: The step \"blanks are refused as well\" asserts `includes: [\"Enter a todo first\"]` while the message is still on the page from the empty-`Add` step, so the \"shows the message\" half would pass even if blanks showed none; fix in a regeneration by driving the blank submit when the message is absent (for example after the first successful add).",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 76,
+      "summary": "Round 1: \"`doctor` and `drive` refuse a skill that the lint still has a finding for\" is wrong for stale-record findings, which `verify lint` counts as findings but `resolveTarget` in `target.ts` does not check, and it contradicts line 236 (\"drive with `--record` again\"); fix by limiting the sentence to findings of the skill's shape (placeholders, missing files, sections), not a stale or missing run record.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 68,
+      "summary": "Round 1: The naming rule \"without the name of the organisation\" was written so the skill would not be called `verify-aletha-reference-app` and trip proof P3, as the summary itself admits; either keep it as an accepted, disclosed owner decision or drop the organisation clause and narrow P3 through `ship --criteria-changed`.",
+      "resolution": "wontfix: kept as a disclosed decision for the owner; the rule stands on its own (a skill in the organisation's repository need not repeat its name), and summary.md says what would change together if he wants the full title"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/372/summary.md",
+      "line": null,
+      "summary": "Round 1: \"Changes\" states as fact that the generated `doctor` fails closed without the build and on a stale build, but only the missing install is proven (P5); move those two cases to \"Untested until merge\" or mark them as observed locally without a proof.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/SKILL.md",
+      "line": 213,
+      "summary": "Round 1: Checklist item 3: the template now tells the generating agent to run the repository's own formatter or linter over the skill folder; acceptable as is, but writing \"its check or write mode on the skill folder only\" would stop an agent reformatting the whole repo.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 83,
+      "summary": "Round 1: \"A line whose name or text holds a colon is printed in quotes\" is shown only for a name; state whether a text with a colon is quoted too and how, because the example regex on line 112 and the generated `listItems` would then capture the quotes.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/SKILL.md",
+      "line": 52,
+      "summary": "Round 1: \"`click`, `fill` and `press` on targets\" is inexact because `press` takes a key and no target; correct it in the next regeneration.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "major",
+      "file": "fixtures/verify-generated/vite-react/verify-reference-app/drivers/counter.mjs",
+      "line": 23,
+      "summary": "Round 2 (same in `drivers/todos.mjs` lines 65–69, `features/counter.md` line 16, `features/todos.md` line 17): The second `open` starts a new isolated browser with an empty profile (`packages/cli/src/verify/playwright.ts` line 75, `isolated: true`; template `references/web.md` lines 63–65), so \"starts over\" would also pass if the app kept the count or list in `localStorage`, as this app does for dark mode. Fix: add to the `references/web.md` \"Actions\" paragraph that a second `open` shows only what the server kept, then generate again so the bullet goes to `Gotchas` or the feature stays a draft.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 114,
+      "summary": "Round 2: \"A text that holds a colon arrives with its quotes; keep colons out\" names one of several quoting cases; Playwright quotes only a colon followed by a blank or the line end, and also quotes numbers, `yes`/`no`/`on`/`off`/`true`/`false`/`null`, a leading `-` or `[`, and a blank followed by `#`. Fix: say that a text is double-quoted when it would not be plain YAML, with those examples, and tell the driver to type plain words.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "minor",
+      "file": ".aletha/evidence/372/summary.md",
+      "line": 21,
+      "summary": "Round 2: The summary presents round-1's major finding as closed by fix (3) and the regeneration, but the reopen assertions prove only that the server keeps nothing. Fix: after finding 1 is resolved, state what the reopen step does and does not show.",
+      "resolution": "fixed"
+    },
+    {
+      "severity": "nit",
+      "file": "packages/cli/src/verify-skill/template/create-verification-skill/references/web.md",
+      "line": 87,
+      "summary": "Round 3: The list of quoted texts reads as complete, but Playwright also quotes a text that ends in a colon, starts with `-`, a quote or `#`, or holds `{`, `}`, a backtick or ` #`; optionally write \"for example when\" instead of \"when\". No code change is needed for the merge, since the lead sentence gives the rule and line 118 tells the driver to type plain words.",
+      "resolution": "wontfix: optional; the lead sentence gives the rule and the driver is told to type plain words, and a change to the generator's text means generating the skill again"
+    }
+  ]
+}
