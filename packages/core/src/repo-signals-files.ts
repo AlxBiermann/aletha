@@ -52,9 +52,9 @@ export function noText(tree: Tree, path: string): string {
 const CONTROLS = /[\p{Cc}\u2028\u2029]+/u;
 
 /**
- * `text` on one line a terminal prints as it is: its parts between control characters (line
- * breaks, tabs, escapes), without the blanks around them, joined by one blank. Linear in the
- * text's length, whatever it holds.
+ * `text` on one line without control characters: its parts between them (line breaks, tabs,
+ * escapes), without the blanks around them, joined by one blank. Format characters (a bidi
+ * override) stay. Linear in the text's length, whatever it holds.
  */
 export function oneLine(text: string): string {
   return text
